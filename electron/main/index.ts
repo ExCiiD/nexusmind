@@ -995,7 +995,10 @@ function setupAutoUpdater() {
   })
 
   ipcMain.handle('updater:install-now', () => {
-    autoUpdater.quitAndInstall()
+    // Silent (/S) and relaunch: our NSIS installer is the assisted kind (oneClick: false), so a
+    // plain quitAndInstall() showed the whole setup wizard and the update looked like a manual
+    // reinstall. Silent mode keeps the folder the user chose at first install.
+    autoUpdater.quitAndInstall(true, true)
   })
 
   ipcMain.handle('updater:check', async () => {
