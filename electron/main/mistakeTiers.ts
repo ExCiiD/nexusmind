@@ -33,7 +33,7 @@ const sigOf = (rows: Array<{ id: string; tag: { slug: string }; gameTimeSec: num
   createHash('sha1').update(`v${TIER_VERSION}|` + rows.map((r) => `${r.id}:${r.tag.slug}:${r.gameTimeSec}:${r.autoDetected ? 1 : 0}`).sort().join(',')).digest('hex').slice(0, 20)
 
 /** The tiers of one game's mistakes (mistake id → tier); a mistake missing from the map has an unknown tier (no timeline). */
-export async function ensureGameTiers(gameId: string): Promise<Map<string, StoredTier>> {
+export async function ensureGameTiers(gameId: string, parsed?: { match: unknown; timeline: unknown } | null): Promise<Map<string, StoredTier>> {
   await ensureTable()
   const prisma = getPrisma()
   const rows = await prisma.mistake.findMany({ where: { gameId }, include: { tag: { select: { slug: true } } } })
@@ -46,7 +46,7 @@ export async function ensureGameTiers(gameId: string): Promise<Map<string, Store
     for (const s of stored) out.set(s.mistakeId, { tier: s.tier as MistakeTier, tierReason: s.reason ? JSON.parse(s.reason) : null, chainId: s.chainId, chainRole: (s.chainRole as 'cause' | 'effect' | null) ?? null })
     return out
   }
-  const computed = await compute(gameId, rows)
+  const computed = await compute(gameId, rows, parsed)
   await prisma.$executeRawUnsafe('DELETE FROM "MistakeTierCache" WHERE gameId = ?', gameId)
   if (!computed) return out
   for (const r of rows) {
@@ -60,15 +60,26 @@ export async function ensureGameTiers(gameId: string): Promise<Map<string, Store
   return out
 }
 
-async function compute(gameId: string, rows: Array<{ id: string; tag: { slug: string }; gameTimeSec: number; autoDetected: boolean }>): Promise<Map<string, TierResult> | null> {
+async function compute(gameId: string, rows: Array<{ id: string; tag: { slug: string }; gameTimeSec: number; autoDetected: boolean }>, parsed?: { match: unknown; timeline: unknown } | null): Promise<Map<string, TierResult> | null> {
   const prisma = getPrisma()
   try {
     const game = await prisma.game.findUnique({ where: { id: gameId } })
     if (!game?.matchId) return NO_TIER
-    const cache = await prisma.matchCache.findUnique({ where: { matchId: game.matchId } })
-    const timeline = cache ? timelineFromRow(prisma, game.matchId, cache.timelineJson) : null
-    if (!cache?.matchJson || !timeline) return NO_TIER
-    const match: any = typeof cache.matchJson === 'string' ? JSON.parse(cache.matchJson) : cache.matchJson
+    let match: any
+    let timeline: unknown
+    if (parsed) {
+      // The post-game path parsed them already (audit E09: the timeline is parsed once).
+      match = typeof parsed.match === 'string' ? JSON.parse(parsed.match) : parsed.match
+      timeline = typeof parsed.timeline === 'string' ? JSON.parse(parsed.timeline) : parsed.timeline
+    } else {
+      const cache = await prisma.matchCache.findUnique({ where: { matchId: game.matchId } })
+      // timelineFromRow gives the JSON TEXT: it must be parsed (beta.27/.28 passed the string, every tier came out unknown
+      // and the Lab hid the tiers, 29/11/2026).
+      const timelineJson = cache ? timelineFromRow(prisma, game.matchId, cache.timelineJson) : null
+      if (!cache?.matchJson || !timelineJson) return NO_TIER
+      timeline = JSON.parse(timelineJson)
+      match = typeof cache.matchJson === 'string' ? JSON.parse(cache.matchJson) : cache.matchJson
+    }
     if (seasonOf(match) !== 'current') return NO_TIER
     const user = await prisma.user.findFirst({ where: { isActive: true } })
     const accounts = user ? await prisma.account.findMany({ where: { userId: user.id } }) : []

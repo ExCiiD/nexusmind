@@ -51,6 +51,9 @@ export async function autoDetectMistakes(gameId: string, parsed?: ParsedMatch | 
   let candidates: MistakeCandidate[]
   try {
     const matchBody: any = typeof source.match === 'string' ? JSON.parse(source.match) : source.match
+    // Parsed once here, then shared with the tiers below (audit E09).
+    if (typeof source.timeline === 'string') source = { match: matchBody, timeline: JSON.parse(source.timeline) }
+    else source = { match: matchBody, timeline: source.timeline }
     candidates = detectMistakes(source.timeline as any, matchBody, {
       puuids: userPuuids,
       championName: game.champion,
@@ -109,7 +112,7 @@ export async function autoDetectMistakes(gameId: string, parsed?: ParsedMatch | 
   // 28/11/2026: the automatic bookmark follows the TIER (fatal or critical) instead of the rule's severity 3. A game with no
   // timeline has no tier: the rule's severity stays the judge.
   try {
-    const tiers = await ensureGameTiers(gameId)
+    const tiers = await ensureGameTiers(gameId, source)
     newlyCreated.forEach((cand, i) => {
       const t = tiers.get(createdIds[i])?.tier
       if (t) cand.severity = t === 'fatal' || t === 'critical' ? 3 : 1

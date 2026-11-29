@@ -26,6 +26,14 @@ vi.mock('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false },
 }))
 
+// The bookmark follows the mistake's TIER since 28/11/2026, and a game without a tier keeps the rule's severity. These
+// tests check the bookmark plumbing on that no-tier path: the tiers themselves are tested in mistakeTiers*.test.ts.
+// (Until 29/11 the tiers always came out unknown in the app, a bug, so these tests passed without this.)
+vi.mock('../../electron/main/mistakeTiers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../electron/main/mistakeTiers')>()),
+  ensureGameTiers: async () => new Map(),
+}))
+
 import { initDatabase, closeDatabase, getPrisma } from '../../electron/main/database'
 import { registerStatsHandlers, prefetchGameAnalysis } from '../../electron/main/ipc/stats.ipc'
 import { registerAssistantHandlers } from '../../electron/main/assistant/assistant.ipc'
@@ -339,8 +347,8 @@ describe('lot 5 — Mon plan endpoints', () => {
 
     const rows = await invoke('coach:games-by-ids', [g2.id, 'not-a-real-id', g1.id])
     expect(rows).toEqual([
-      { id: g2.id, champion: 'Zed', win: false, endedAt: 2_000_000, reviewed: false },
-      { id: g1.id, champion: 'Ahri', win: true, endedAt: 1_000_000, reviewed: true },
+      { id: g2.id, champion: 'Zed', win: false, endedAt: 2_000_000, reviewed: false, reviewLevel: 'none' },
+      { id: g1.id, champion: 'Ahri', win: true, endedAt: 1_000_000, reviewed: true, reviewLevel: 'complete' },
     ])
     expect(await invoke('coach:games-by-ids', [])).toEqual([])
   })
