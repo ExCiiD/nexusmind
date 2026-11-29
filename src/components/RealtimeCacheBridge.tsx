@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useCollab } from '@/hooks/useCollab'
-import { groupKey, invalidateGroupCalendar } from '@/lib/groupQueries'
+import { groupKey, invalidateGroupCalendar, invalidateGroupTasks, userKey } from '@/lib/groupQueries'
 import { invalidateCached } from '@/lib/queryCache'
 import type { RealtimeEvent } from '@/lib/realtimeCore'
 
@@ -9,13 +9,28 @@ import type { RealtimeEvent } from '@/lib/realtimeCore'
  * stale, so an open page refetches at once (still showing the old data meanwhile) and a page opened later does too.
  * Without it, a cached screen kept another member's change until its 30 s were up and it was opened again.
  *
- * Events of an `rls` table carry no group: every group of mine is refreshed for that topic. Bursts are debounced.
- * The `POLL` catch-ups (Realtime back after a drop) count like changes. Renders nothing.
+ * Events of an `rls` table carry no group: every group of mine is refreshed for that topic. Bursts are debounced
+ * (one pass per topic and group, 500 ms after the first event). The `POLL` catch-ups (Realtime back after a drop)
+ * count like changes. Renders nothing. Mounted by the desktop (App.tsx) and the web (WebLayout.tsx).
+ *
+ * 29/11 (shared team data): a `members` change (the group, its members, roles, looks) reloads the group list every
+ * screen reads (useCollab): the Lobby's roster then re-syncs (GroupTeamGate), and the player cards' looks refetch.
  */
 const DEBOUNCE_MS = 500
 
-export function invalidateForRealtime(e: Pick<RealtimeEvent, 'topic' | 'groupId'>, myGroupIds: string[]) {
+export interface RealtimeCacheEffects {
+  /** Reload the group list (useCollab): roles, members, names, logos. */
+  reloadGroups: boolean
+}
+
+/** Pure, tested: what an event marks stale, and whether the group list must be read again. */
+export function invalidateForRealtime(e: Pick<RealtimeEvent, 'topic' | 'groupId'>, myGroupIds: string[], myUserId: string | null = null): RealtimeCacheEffects {
   const groups = e.groupId ? [e.groupId] : myGroupIds
+  let reloadGroups = false
+  if (e.topic === 'members') {
+    reloadGroups = true
+    if (myUserId) invalidateCached(userKey(myUserId, 'member-looks'))
+  }
   for (const gid of groups) {
     switch (e.topic) {
       case 'calendar':
@@ -28,16 +43,27 @@ export function invalidateForRealtime(e: Pick<RealtimeEvent, 'topic' | 'groupId'
       case 'announcements':
         invalidateCached(groupKey(gid, 'announcements'))
         break
+      case 'coaching':
+        invalidateGroupTasks(gid)
+        invalidateCached(groupKey(gid, 'trials'))
+        break
       default:
-        break // notifications: not in the page cache
+        // notifications: not in the page cache. members: the group list above. team: the Lobby and the team tabs
+        // read local or uncached data and listen for it themselves (GroupTeamGate, useRealtimeRefresh).
+        break
     }
   }
+  return { reloadGroups }
 }
 
 export function RealtimeCacheBridge() {
-  const { groups } = useCollab()
+  const { groups, myUserId, reload } = useCollab()
   const groupIdsRef = useRef<string[]>([])
   groupIdsRef.current = groups.map((g) => g.id)
+  const userRef = useRef<string | null>(null)
+  userRef.current = myUserId
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
 
   useEffect(() => {
     const api = (window as unknown as { api?: { onCloudRealtime?: (cb: (e: RealtimeEvent) => void) => () => void } }).api
@@ -49,8 +75,10 @@ export function RealtimeCacheBridge() {
       if (timer) return
       timer = setTimeout(() => {
         timer = null
-        for (const ev of pending.values()) invalidateForRealtime(ev, groupIdsRef.current)
+        let reloadGroups = false
+        for (const ev of pending.values()) reloadGroups = invalidateForRealtime(ev, groupIdsRef.current, userRef.current).reloadGroups || reloadGroups
         pending.clear()
+        if (reloadGroups) void reloadRef.current()
       }, DEBOUNCE_MS)
     })
     return () => {

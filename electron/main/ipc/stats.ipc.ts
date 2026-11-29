@@ -1,3 +1,4 @@
+import { reviewLevelOfRow } from '../reviewProgress'
 import { ipcMain } from 'electron'
 import { existsSync as fsExistsSync, statSync as fsStatSync } from 'fs'
 import { getPrisma } from '../database'
@@ -638,6 +639,9 @@ export function registerStatsHandlers() {
             ...stats,
             imported: !!dbGame,
             reviewed: !!dbGame?.review,
+            // 29/11/2026 « Review partielle / complète » (docs/contracts/review-progress.md)
+            reviewLevel: dbGame ? reviewLevelOfRow(dbGame) : 'none',
+            watchedSec: dbGame?.watchedSec ?? 0,
             reviewStatus: dbGame?.reviewStatus ?? (dbGame?.review ? 'reviewed' : 'pending'),
             accountName: resolveAccountName(puuid, user, accounts),
             accountProfileIconId: resolveAccountIconId(puuid, user, accounts),

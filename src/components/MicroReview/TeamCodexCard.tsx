@@ -30,6 +30,7 @@ import { PLAYED_ROLES, groupCodexRules, rolesToStore, type CodexRuleGroup, type 
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { SuggestField, type SuggestGroup, type SuggestOption } from './SuggestField'
 import { tagLabel } from './text'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 type Phase = TeamCodexRuleInput['phase']
 
@@ -78,6 +79,8 @@ export function TeamCodexCard({ staffGroups }: { staffGroups: Group[] }) {
   }, [groupId])
   const loadTags = useCallback(() => { window.api.listMistakeTags().then((x) => setTags(x as LibraryTag[])).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team'], load, { groupId, enabled: !!groupId })
   useEffect(() => { loadTags() }, [loadTags])
 
   // ── Suggestions ──

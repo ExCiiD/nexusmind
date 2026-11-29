@@ -32,6 +32,7 @@ export interface LaneRecord {
   goldDiff14?: number | null
 }
 
+import { reviewRateSummary, type ReviewLevel } from '../../../src/lib/reviewStatusCore'
 import type { GameBilan } from '../../../src/lib/microReview/bilanSummary'
 
 export interface GameRecord {
@@ -51,7 +52,10 @@ export interface GameRecord {
   champion: string
   /** Objectives of the session the game was played in. */
   objectiveIds: string[]
+  /** Partial or complete review (DECISIONS 29/11): out of the backlog. */
   reviewed: boolean
+  /** 29/11/2026 (src/lib/reviewStatusCore.ts); absent = complete when `reviewed`, none otherwise. */
+  reviewLevel?: ReviewLevel
   kpiScores?: Record<string, number> | null
   objectiveRespected?: boolean | null
   lane?: LaneRecord | null
@@ -110,6 +114,7 @@ export interface GameFeatures {
   champion: string
   objectiveIds: string[]
   reviewed: boolean
+  reviewLevel: ReviewLevel
   values: Record<Metric, number | null>
   mistakeCounts: Record<string, number>
   /** Kept to resolve "re-watch" actions. */
@@ -204,6 +209,7 @@ export function computeGameFeatures(g: GameRecord): GameFeatures {
     champion: g.champion,
     objectiveIds: g.objectiveIds,
     reviewed: g.reviewed,
+    reviewLevel: g.reviewLevel ?? (g.reviewed ? 'complete' : 'none'),
     values,
     mistakeCounts,
     deathTimesSec: deathTimes,
@@ -474,7 +480,8 @@ export function buildPlayerContext({ games, sessions, now, statsOptions }: Build
   }
 
   const last10 = features.slice(0, 10)
-  const reviewRate = last10.length ? last10.filter((g) => g.reviewed).length / last10.length : null
+  // 29/11/2026: a complete review counts 1, a partial one 0.5 (src/lib/reviewStatusCore.ts).
+  const reviewRate = reviewRateSummary(last10.map((g) => g.reviewLevel)).rate
 
   // Self-assessment vs objective stats over reviewed games.
   const reviewed = features.filter((g) => g.values.kpiAvg != null)

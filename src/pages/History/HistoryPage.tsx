@@ -37,7 +37,8 @@ import { wrText } from '@/lib/winrate'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { HISTORY_KEY, fetchHistory } from '@/lib/pageQueries'
 import { invalidateCached } from '@/lib/queryCache'
-import { isShortReview } from '@/lib/shortReview'
+import { levelOfGame } from '@/lib/reviewLevelView'
+import type { ReviewLevel } from '@/lib/reviewStatusCore'
 import { parseObjectives } from '@/lib/customObjectives'
 import { soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import { CustomObjectivesList } from '@/components/Session/CustomObjectivesList'
@@ -82,6 +83,8 @@ interface GameEntry {
   champion: string
   opponentChampion: string | null
   reviewStatus: 'pending' | 'to_be_reviewed' | 'reviewed'
+  reviewLevel?: ReviewLevel
+  watchedSec?: number
   role: string
   kills: number
   deaths: number
@@ -124,6 +127,7 @@ interface RiotGameEntry {
   imported: boolean
   reviewed: boolean
   reviewStatus: 'pending' | 'to_be_reviewed' | 'reviewed'
+  reviewLevel?: ReviewLevel
 }
 
 type Tab = 'sessions' | 'games'
@@ -470,7 +474,7 @@ function GamesTab() {
                   <AccountBadge name={game.accountName} profileIconId={game.accountProfileIconId} />
                 )}
 
-                {game.reviewed ? (
+                {levelOfGame(game) === 'complete' ? (
                   <button
                     onClick={() => navigateToReview(game.gameId)}
                     className="flex items-center gap-1 rounded-full border border-hextech-green/50 bg-hextech-green/5 px-2 py-0.5 text-[10px] text-hextech-green hover:bg-hextech-green/15 transition-colors cursor-pointer"
@@ -478,14 +482,14 @@ function GamesTab() {
                     <CheckCircle className="h-3 w-3" />
                     {t('history.gamesTab.reviewed')}
                   </button>
-                ) : isShortReview({ reviewStatus: game.reviewStatus, hasFullReview: !!game.reviewed }) ? (
+                ) : levelOfGame(game) === 'partial' ? (
                   <button
                     onClick={() => navigateToReview(game.gameId)}
-                    className="flex items-center gap-1 rounded-full border border-hextech-cyan/50 bg-hextech-cyan/5 px-2 py-0.5 text-[10px] text-hextech-cyan hover:bg-hextech-cyan/15 transition-colors cursor-pointer"
-                    title={t('history.gamesTab.shortReviewHint')}
+                    className="flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors cursor-pointer"
+                    title={t('history.gamesTab.partialReviewHint')}
                   >
                     <CheckCircle className="h-3 w-3" />
-                    {t('history.gamesTab.shortReview')}
+                    {t('history.gamesTab.partialReview')}
                   </button>
                 ) : game.imported && game.reviewStatus === 'to_be_reviewed' ? (
                   <button
@@ -1148,7 +1152,7 @@ function GameRow({ game, index, hasRecording, onDelete, statsPath }: { game: Gam
             <AccountBadge name={game.accountName} profileIconId={game.accountProfileIconId} />
           )}
 
-          {game.review ? (
+          {levelOfGame(game) === 'complete' ? (
             <button
               onClick={() => navigate(`/review?gameId=${game.id}`)}
               className="flex items-center gap-1 rounded-full border border-hextech-green/50 bg-hextech-green/5 px-2 py-0.5 text-[10px] text-hextech-green hover:bg-hextech-green/15 transition-colors cursor-pointer"
@@ -1156,14 +1160,14 @@ function GameRow({ game, index, hasRecording, onDelete, statsPath }: { game: Gam
               <CheckCircle className="h-3 w-3" />
               {t('history.gamesTab.reviewed')}
             </button>
-          ) : isShortReview({ reviewStatus: game.reviewStatus, hasFullReview: !!game.review }) ? (
+          ) : levelOfGame(game) === 'partial' ? (
             <button
                     onClick={() => navigate(`/review?gameId=${game.id}`)}
-                    className="flex items-center gap-1 rounded-full border border-hextech-cyan/50 bg-hextech-cyan/5 px-2 py-0.5 text-[10px] text-hextech-cyan hover:bg-hextech-cyan/15 transition-colors cursor-pointer"
-                    title={t('history.gamesTab.shortReviewHint')}
+                    className="flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors cursor-pointer"
+                    title={t('history.gamesTab.partialReviewHint')}
                   >
                     <CheckCircle className="h-3 w-3" />
-                    {t('history.gamesTab.shortReview')}
+                    {t('history.gamesTab.partialReview')}
                   </button>
           ) : game.reviewStatus === 'to_be_reviewed' ? (
             <button

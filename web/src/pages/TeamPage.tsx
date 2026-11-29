@@ -15,6 +15,7 @@ import { ScoutingTab } from '@/pages/Team/ScoutingTab'
 import { DraftSimSection } from '@/components/analyst/DraftJournalSection'
 import { useTabParam } from '@/components/team/TeamSection'
 import { NoTeamPage } from '@/components/team/NoTeamPage'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 type TabId = 'roster' | 'pool' | 'draft' | 'scouting'
 const TAB_IDS: readonly TabId[] = ['roster', 'pool', 'draft', 'scouting']
@@ -67,6 +68,13 @@ export function TeamPage() {
   }, [groupId])
 
   useEffect(() => { load() }, [load])
+  // 29/11: the shared roster, pools, drafts and scouting another member changed (Realtime), the tab coming back,
+  // or 2 min while Realtime is down. Quiet: the tabs stay on screen while the new copy loads.
+  const refresh = useCallback(async () => {
+    if (!groupId) return
+    try { setMyTeam((await window.api.listTeams({ isOpponent: false }))[0] ?? null) } catch { /* keep what is shown */ }
+  }, [groupId])
+  useSharedDataRefresh(['team', 'members'], refresh, { groupId, enabled: !!groupId })
 
   if (collabLoading) {
     return <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" />

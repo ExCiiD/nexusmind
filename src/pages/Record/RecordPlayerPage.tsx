@@ -18,7 +18,7 @@ import i18n from '@/i18n/config'
 import { useToast } from '@/hooks/useToast'
 import { formatFileSize, formatMs, toNxmUrl } from '@/lib/mediaCore'
 import { useYoutubeUploadAvailable } from '@/hooks/useYoutubeUploadAvailable'
-import { useShortReviewWatch } from '@/hooks/useShortReviewWatch'
+import { useReviewWatchTime } from '@/hooks/useReviewWatchTime'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
 import { deriveOffsetSec } from '@/lib/eventSync'
 import { NOTE_BOOKMARK_COLOR } from '@/lib/playerLayers'
@@ -450,9 +450,9 @@ export function RecordPlayerPage() {
     } catch (err: any) { setYtError(err?.message ?? t('record.youtube.failed')); setYtState('error') }
   }
 
-  // « Review courte » (20/11): 60 s of this game's recording watched marks it as short-reviewed.
+  // « Review partielle » (29/11): the played time of this game's recording, by batches (60 s = partial review).
   const rootRef = useRef<HTMLDivElement>(null)
-  useShortReviewWatch(rootRef, recording?.gameId ?? null)
+  useReviewWatchTime(rootRef, recording?.gameId ?? null)
 
   if (loading) return (
     <div className="flex items-center justify-center py-20 text-hextech-text-dim">

@@ -63,8 +63,8 @@ class SupabaseSyncRemote implements SyncRemote {
  * the outbox watcher, so the rest interval only bounds how stale other devices' changes can be.
  */
 // The cadence itself (60 s, 15 s while a team session is live, 5 min / 60 s hidden) is livePollDelay in
-// teamSessionsCore, shared with the web. The 15 s while live is fast enough to feel "live" across devices without
-// a Realtime/websocket transport (a deliberate decision: the app has no Realtime infrastructure).
+// teamSessionsCore, shared with the web. Since 20/11 Realtime (cloud/realtime.ts) carries the team changes: while it is
+// live this cycle slows to nextSyncDelay below and only pulls this account's other devices.
 /** After a local change, sync soon but not on every keystroke. */
 const DEBOUNCE_MS = 5_000
 
@@ -78,6 +78,8 @@ let hasLiveSession = false
 const verifiedOwners = new Set<string>()
 /** The wait of the scheduled cycle, so a window coming back can cut a hidden-mode wait short. */
 let scheduledDelay = 0
+/** When the last cycle ended (ms), for the sync on focus. */
+let lastCycleAt = 0
 
 /** True when some window is shown and not minimised. */
 function anyWindowVisible(): boolean {
@@ -126,6 +128,22 @@ export function nextSyncDelay(visible: boolean, liveSession: boolean, realtime =
   return livePollDelay(visible, liveSession)
 }
 
+/** A window coming back syncs at once when the last cycle is at least this old (29/11). */
+export const FOCUS_SYNC_MIN_GAP_MS = 60_000
+
+/**
+ * Pure, tested (29/11, "la synchro est lente"): a window that comes back syncs now, instead of waiting for the rest
+ * of a 5 min wait (Realtime live, or hidden mode), unless the last cycle is younger than a minute (no burst when the
+ * user switches windows). Before, it only cut a hidden-mode wait short, never the 5 min wait of Realtime live.
+ *
+ * What this cycle carries is this account's own data from its other devices (sync_records, filtered by uid): the
+ * team data other members change is not in it. That data reaches the screens through Realtime events and the
+ * screens' own reload on open and on focus (useSharedDataRefresh, useRealtimeRefresh), never through this wait.
+ */
+export function syncOnFocus(sinceLastSyncMs: number, scheduledDelayMs: number, visibleDelayMs: number): boolean {
+  return scheduledDelayMs > visibleDelayMs || sinceLastSyncMs >= FOCUS_SYNC_MIN_GAP_MS
+}
+
 function broadcast(channel: string, payload: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send(channel, payload)
@@ -169,7 +187,7 @@ export function syncNow(): Promise<void> {
       setStatus({ phase: err instanceof SyncError ? 'blocked' : 'error', error: code, pending: await engine.pendingCount().catch(() => status.pending) })
       console.warn('[sync] failed:', (err as Error)?.message)
     }
-  })().finally(() => { running = null })
+  })().finally(() => { running = null; lastCycleAt = Date.now() })
   return running
 }
 
@@ -201,9 +219,10 @@ export function startSyncService(): void {
     liveRefresh = setTimeout(() => { liveRefresh = null; void refreshLiveSessions() }, 1_000)
   })
 
-  // A window coming back while a hidden-mode wait (up to 5 min) is pending: back to the visible cadence now.
+  // A window coming back while a wait is pending (5 min with Realtime live, or hidden mode): sync now, unless the
+  // last cycle is less than a minute old (syncOnFocus).
   app.on('browser-window-focus', () => {
-    if (!timer || scheduledDelay <= nextSyncDelay(true, hasLiveSession, realtimeLive())) return
+    if (!timer || !syncOnFocus(Date.now() - lastCycleAt, scheduledDelay, nextSyncDelay(true, hasLiveSession, realtimeLive()))) return
     clearTimeout(timer)
     timer = null
     syncNow().catch(() => {}).finally(() => { if (!timer) scheduleNextSync() })

@@ -1476,8 +1476,8 @@
       "toBeReviewed": "To Be Reviewed",
       "notImported": "Not imported",
       "details": "Stats",
-      "shortReview": "Short review",
-      "shortReviewHint": "Watched or micro-reviewed, without notes. Click to complete it."
+      "partialReview": "Partial review",
+      "partialReviewHint": "Video watched for over a minute, nothing else done. Click to complete it."
     },
     "status": {
       "active": "Active",
@@ -3293,7 +3293,8 @@
       "mostRepeated": "Most worked objective: <b>{{objective}}</b> <dim>({{count}} sessions)</dim>",
       "highDeaths": "Avg. <red>{{deaths}} deaths per game</red> over your last 20 games — work on <gold>death control</gold> (Tempo objective)",
       "reviewRateLow": "Review rate: <red>{{rate}}%</red> — review more games for accurate data",
-      "reviewRate": "Review rate: <green>{{rate}}%</green>"
+      "reviewRate": "Review rate: <green>{{rate}}%</green>",
+      "reviewRateDetail": "{{complete}} complete, {{partial}} partial (a partial counts for half)"
     }
   },
   "assistant": {

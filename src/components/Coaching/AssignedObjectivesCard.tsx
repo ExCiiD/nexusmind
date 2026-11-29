@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { useCollab } from '@/hooks/useCollab'
 import type { AssignedObjective } from '@/lib/collab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 /**
  * Player side: objectives a coach assigned. Optional `onUse` lets the session
@@ -28,6 +29,8 @@ export function AssignedObjectivesCard({ onUse, planLink = false }: {
   }, [available])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load, { enabled: available })
 
   if (!available || groups.length === 0 || items.length === 0) return null
 

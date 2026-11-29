@@ -18,6 +18,7 @@ import type { TeamSession } from '@/lib/teamSessions'
 import type { NameOf } from '@/hooks/useCollab'
 import type { PlayerSessionObjectives, SessionDraft, SessionPrep } from '@/lib/sessionPrep'
 import { invalidateGroupCalendar } from '@/lib/groupQueries'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 const panel = 'space-y-3 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
 const MAX_PLAYER_OBJECTIVES = 2
@@ -58,6 +59,8 @@ export function SessionPrepPanel({ session, event, group, myUserId, nameOf, obje
     try { setPrep(await window.api.sessionPrepGet(session.id)); setFailed(null) } catch (err) { setFailed(prepErrorKey(err)); setPrep(null) }
   }, [session.id])
   useEffect(() => { void load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team_sessions'], load, { groupId: group.id })
 
   if (prep === undefined) return <div className="h-32 animate-pulse rounded-lg bg-hextech-elevated/60" aria-busy />
   if (!prep || !prep.available) {

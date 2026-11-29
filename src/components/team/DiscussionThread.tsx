@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/useToast'
 import { collabErrorKey } from '@/lib/collab'
 import type { DiscussionComment, DiscussionSubjectType } from '@/lib/discussion'
 import type { NameOf } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 /**
  * Discussion thread on a scrim or a draft (E7 v2) — a plain, non-timestamped
@@ -36,6 +37,8 @@ export function DiscussionThread({ groupId, subjectType, subjectId, myUserId, na
     window.api.discussionList(subjectType, subjectId).then(setComments).catch(() => setComments([]))
   }, [subjectType, subjectId])
   useEffect(() => { setComments(null); load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team'], load, { groupId })
 
   const post = async () => {
     const trimmed = body.trim()

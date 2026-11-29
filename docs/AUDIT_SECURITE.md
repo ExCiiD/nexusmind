@@ -931,3 +931,109 @@ Note : pendant la revue, j'ai relancé `node scripts/gen-rls-perf-migration.mjs`
 - **T3 :** `exception when others` répond `error` sans rien journaliser. Si un incident survient, il faudra le reproduire pour le diagnostiquer.
 
 Non vérifié : l'interface (affichage du bouton selon `canDelete`), et le comportement avec un vrai jeton passé par PostgREST plutôt qu'avec des claims simulées.
+
+## 29/11/2026 — Données d'équipe en temps réel (migration 20261129120000, non appliquée)
+
+**Verdict : OK avec un correctif conseillé (M1), rien de bloquant.** Fichiers revus : `supabase/migrations/20261129120000_realtime_shared_team_data.sql`, `supabase/rollback/20261129120000_rollback.sql`, `src/lib/realtimeCore.ts` (REALTIME_TABLES lignes 86-131, plan de canaux 174-192, reconnexion 334-344).
+
+**Fuite d'une équipe à l'autre (INSERT et UPDATE) : aucune.** Realtime n'envoie une modification à un abonné que si les politiques de lecture de cet abonné l'autorisent à lire la ligne. Le filtre `group_id=eq.…` du client ne compte pas pour la sécurité. Vérifications en lecture sur la production :
+- **Politiques de lecture :** les 40 tables ont la RLS activée, et chacune limite la lecture aux membres du groupe, au staff ou à l'auteur (`private.group_role`, `is_group_staff`, `team_session_group`, `vod_session_group`, `scrim_group`, `can_prepare_session`). Aucune politique n'est ouverte à tous. La migration refuse en plus de publier une table sans RLS.
+- **Test dans un bloc annulé :** un utilisateur connecté mais non membre lit 0 ligne dans chacune des 40 tables. Un membre repassé joueur lit 0 ligne des données réservées au staff (`staff_notes`, `trial_candidates`, `trial_evaluations`, `dev_plans` et `assigned_objectives` des autres joueurs) et toutes les données d'équipe.
+- **Limite du test :** la production n'a qu'un seul groupe, donc le cas « membre d'une autre équipe » n'a pas pu être testé avec de vraies données. Il ne dépend que des mêmes fonctions d'appartenance, déjà vérifiées.
+- **Données personnelles :** les colonnes diffusées sont celles que l'API REST rend déjà lisibles aux coéquipiers (`group_members` : riot_id, puuid, rôles). Les données de santé (`wellbeing_checkins`) et `sync_records` restent hors publication.
+
+**M1 (moyen, non bloquant) : les événements DELETE ne passent pas par la RLS.** C'est documenté par Supabase : à la suppression d'une ligne, la clé primaire de l'ancienne ligne part vers tout abonné de la table, sans contrôle de lecture. Les apps ne s'abonnent pas aux DELETE, mais n'importe qui peut le faire :
+- un utilisateur connecté de n'importe quelle équipe ;
+- un visiteur non connecté avec la clé publique de l'app, puisque `anon` a le droit SELECT sur ces tables.
+
+Pour 6 tables ajoutées, la clé primaire contient un `user_id` : `group_members` (group_id, user_id), `scrim_availability`, `calendar_event_attendees`, `team_session_feedback`, `team_session_attendance` et `team_session_player_objectives`. C'est déjà le cas pour `calendar_event_responses`, publiée depuis le 20/11. Un observateur extérieur peut donc voir qui quitte quelle équipe, ou qui retire sa présence, sous forme d'ids uuid. Le contenu des lignes ne fuit pas.
+
+Correctifs proposés :
+1. `revoke select on` ces 7 tables `from anon` : `anon` n'y a aucun accès par la RLS (vérifié le 28/11), donc l'app n'est pas touchée. Il reste à vérifier, après le changement, que Realtime refuse alors l'abonnement d'`anon`.
+2. Pour la partie qui reste entre utilisateurs connectés : soit l'accepter (ids opaques, sans contenu), soit retirer `group_members` de la publication et laisser `groups` et `team_rosters` déclencher le rechargement.
+
+**Charge et coût :**
+- **Canaux :** 2 + 2 × (nombre de groupes) par app ouverte, sur une seule connexion, soit environ 50 abonnements `postgres_changes` par utilisateur. Le plafond du plan gratuit est de 100 canaux par connexion.
+- **Messages :** un message n'est livré qu'aux abonnés autorisés à lire la ligne. Le volume suit donc à peu près le nombre de modifications multiplié par la taille de l'équipe, loin des 2 millions de messages par mois et des 100 messages par seconde du plan gratuit.
+- **Limite à surveiller :** 200 connexions simultanées au plus en gratuit, soit environ 200 apps ouvertes en même temps. Au-delà, les connexions sont refusées et les apps repassent sur la relecture toutes les 3 minutes ; la reconnexion attend de plus en plus longtemps entre deux essais.
+- **Coût :** le plan gratuit ne facture pas de dépassement, donc 0 €, dans le plafond de 2 €.
+- **Charge de la base :** chaque modification d'une table sans filtre de groupe (15 tables en `rls`) déclenche le contrôle de lecture de chaque abonné connecté. C'est négligeable aujourd'hui, à mesurer vers 300 utilisateurs.
+
+**Rollback : correct.** Aucune des 40 tables n'était publiée avant (vérifié en production), donc les retirer de la publication ne touche pas les 6 tables du 20/11.
+
+Non vérifié : le flux Realtime réel, avec deux comptes connectés à deux équipes. Le contrôle de lecture a été reproduit en SQL, sans passer par le serveur Realtime.
+
+## 29/11/2026 — Tryouts, joueurs invités, titulaires et remplaçants (migration 20261129200000, non appliquée)
+
+**Verdict : NON en l'état, à cause d'un défaut bloquant (B1, la fusion). Le reste est OK.** Fichiers revus : `supabase/migrations/20261129200000_tryouts_guests_lineup.sql`, `supabase/rollback/20261129200000_rollback.sql`, `supabase/functions/resolve-guest-puuid/index.ts`, `src/lib/tryoutsLogic.ts` (parseGuestInput), `electron/main/ipc/tryouts.ipc.ts`.
+
+**Exécution réelle en production, annulée.** La migration et les scénarios ont tourné dans un seul bloc `DO` terminé par une exception (PG 17.6). Une lecture faite ensuite confirme qu'aucune table ou fonction ne reste, que les politiques d'origine sont là et que les membres sont intacts. Résultats :
+- **Joueur :** `add_group_guest` et `remove_group_guest` répondent FORBIDDEN. L'INSERT direct sur `group_guest_players` et sur `trial_candidates` est refusé (42501). Il lit 0 dossier d'essai, même après la fusion, et voit bien l'invité dans l'effectif.
+- **Non-membre :** `remove_group_guest` répond NOT_FOUND et il voit 0 invité. On ne peut pas découvrir les ids d'une autre équipe.
+- **Analyste :** il lit les dossiers d'essai, mais son UPDATE ne modifie aucune ligne.
+- **Propriétaire :** l'ajout fonctionne, le doublon de Riot ID (casse et espaces ignorés) répond DUPLICATE, une plateforme inventée répond INVALID, `record_guest_games` accepte une partie valide et répond INVALID à un id malformé.
+- **Retrait d'un invité :** l'invité et ses parties sont supprimés, mais son dossier d'essai reste (voir F2).
+
+**B1 (bloquant) : la fusion avec un compte réel peut être détournée** (`20261129200000_tryouts_guests_lineup.sql:105-135` pour le déclencheur, `resolve-guest-puuid/index.ts:96-110` pour la fusion faite par l'edge function).
+- Le statut `verified` de `group_members.puuid` prouve seulement que le Riot ID déclaré existe. `verify-member-puuid` le résout sans aucune preuve que le compte appartient au membre (limite déjà connue du #38).
+- Scénario testé : un simple joueur du groupe déclare le Riot ID d'un invité (`riot_id` fait partie des colonnes qu'il peut modifier), puis la vérification écrit le même puuid avec le statut `verified`.
+- Conséquences observées : l'invité est fusionné dans le compte du joueur et quitte l'effectif, le joueur prend sa place de titulaire, et le dossier d'essai de l'invité passe à son `user_id`. Le joueur ne peut toujours pas lire les notes (0 ligne), mais il récupère l'historique et la place de l'invité.
+- Aucune RPC ne permet d'annuler une fusion.
+- Correctif proposé : plus de fusion automatique. Le déclencheur et l'edge function ne font que proposer la fusion (par exemple une colonne `merge_candidate_user_id`), et une RPC `confirm_guest_merge` réservée à `can_manage_roster` la valide. Ajouter aussi une RPC pour annuler une fusion.
+
+**Points OK :**
+- **Seul le staff écrit, et c'est contrôlé côté serveur.** L'écriture passe uniquement par des RPC `security definer` avec `search_path=''`, qui vérifient `can_manage_roster` (propriétaire, coach, manager). La table n'accorde à `authenticated` que la lecture, et rien à `anon`. Les dossiers d'essai sont lisibles par le staff et l'analyste, modifiables par le staff seulement. La colonne `lineup` n'est pas modifiable directement.
+- **Les notes restent invisibles** aux joueurs et aux candidats : aucune politique ne s'appuie sur `trial_candidates.user_id`.
+- **L'edge function n'est pas un proxy Riot ouvert.**
+  - Elle exige une session (`getUser`), un `guestId` au format uuid et le rôle propriétaire, coach ou manager dans le groupe de l'invité. Un invité d'un autre groupe répond 404.
+  - Elle n'appelle qu'un seul endpoint (account by-riot-id), avec un Riot ID lu en base (borné par des contraintes, passé par `encodeURIComponent`) et une région choisie dans une liste fixe.
+  - Elle ne détient aucune clé Riot : elle appelle le proxy avec le jeton de l'appelant, donc la limite d'appels par utilisateur du proxy s'applique. CORS est limité à la liste des origines autorisées.
+- **Lien op.gg : pas d'injection ni de SSRF.** Le lien est seulement découpé côté client (`parseGuestInput`), jamais appelé. Seuls le nom et le tag en sortent, validés par l'IPC (zod) puis par les contraintes de la base.
+- **Rollback correct** : ordre des suppressions bon, statuts et politiques e10 rétablis. Le 28/11 ne touche que les index de ces tables, sans conflit.
+
+**Faibles, non bloquants :**
+- **F1 :** l'edge function n'a pas de limite d'appels propre. Elle dépend de celle du proxy, qui suffit aujourd'hui.
+- **F2 (RGPD) :** retirer un invité garde son dossier d'essai (nom, notes du staff), et un invité fusionné garde son puuid sans limite de durée. Le décider explicitement (proposer la suppression du dossier au retrait) et l'écrire dans `docs/contracts/tryouts.md` et dans la politique de confidentialité.
+- **F3 :** le rollback dit « Run it as one transaction » mais ne contient pas `begin; … commit;` (même remarque que T1).
+- **F4 :** le plafond de 30 invités peut être dépassé de peu par deux ajouts simultanés. Négligeable.
+
+Non vérifié : l'edge function n'a pas été exécutée (elle n'est pas déployée et je n'ai fait aucun appel Riot) ; l'interface.
+
+### 29/11 — Contre-revue du correctif M1 (migration 20261129120000 modifiée)
+
+**Verdict : OK.** Testé en production dans un bloc annulé. Une lecture faite ensuite confirme que la colonne, la fonction et les abonnements de test n'existent pas, et que les 4 membres et le droit SELECT d'`anon` sont intacts.
+
+**Déclencheur `private.groups_touch_members_changed` :**
+- Il est `security definer` avec `search_path=''`, et sa fonction n'est appelable par aucun utilisateur.
+- Une modification qui ne change rien ne déclenche aucune écriture sur `groups`.
+- Quatre membres modifiés puis un départ, dans la même transaction, donnent une seule écriture sur `groups`, grâce au test `is distinct from now()`.
+- `groups` n'a aucun déclencheur, donc pas de boucle possible.
+- Supprimer un groupe qui a des membres fonctionne : la cascade passe sans erreur.
+- Entre deux transactions, chaque modification de profil d'un membre (icône, carte, puuid) envoie une mise à jour de `groups` et recharge le Lobby de l'équipe. Ce rythme suit les actions des membres, ce qui est acceptable.
+
+**Colonne `groups.members_changed_at` :** pas de fuite. Elle n'est lisible que par les membres (la RLS de `groups` donne 0 groupe à un non-membre) et ne contient qu'une date.
+
+**Refus d'`anon`, précision :** Realtime ne refuse pas l'abonnement d'`anon` aux DELETE. Son contrôle 401 exclut explicitement DELETE (`realtime.apply_rls`). En revanche, `old_record` ne garde que les colonnes que le rôle peut lire (`has_column_privilege`). Test avec `realtime.apply_rls` sur un DELETE simulé de `calendar_event_responses` :
+- `anon` reçoit `old_record: null, columns: null`, donc ni `user_id` ni `event_id`. Le correctif est efficace.
+- Un utilisateur connecté d'une autre équipe reçoit encore `{event_id, user_id}`. C'est le reste accepté de M1, et `group_members` n'est plus publiée.
+
+**Rollback : correct.** Il retire le déclencheur, la fonction et la colonne, et rend le droit SELECT à `anon` sur 6 tables (`team_session_player_objectives` ne l'avait pas, ce qui a été vérifié le 29/11). Il ne contient toujours pas `begin; … commit;` (T1).
+
+### 29/11 — Contre-revue du correctif B1 (tryouts, migration 20261129200000 modifiée)
+
+**Verdict : OK, B1 est levé.** Fichiers relus :
+- `20261129200000_tryouts_guests_lineup.sql`, lignes 66-74 (colonnes), 119-157 (déclencheur de proposition) et 473-556 (`confirm_guest_merge`, `undo_guest_merge`) ;
+- `resolve-guest-puuid/index.ts:97-110`, qui ne fait plus que proposer (`member_match`) ;
+- le rollback, qui retire les deux RPC, le nouveau déclencheur et l'ancien.
+
+**Test dans un bloc annulé sur la production**, avec le déclencheur et les deux RPC copiés tels quels du fichier ; le reste du schéma est réduit à ce que le test utilise. Une lecture faite ensuite confirme que la production est intacte. Résultats :
+- **L'attaque B1 ne fusionne plus.** Le joueur déclare le Riot ID de l'invité : cela ne crée qu'une proposition (`merge_candidate_user_id` = le joueur). `merged_user_id` reste vide, le dossier d'essai garde `user_id` vide et le joueur n'obtient pas la place de titulaire.
+- **Un non-staff ne peut ni confirmer ni annuler.** Le joueur reçoit FORBIDDEN pour `confirm_guest_merge` comme pour `undo_guest_merge`. Un non-membre reçoit NOT_FOUND.
+- **Le staff ne peut pas rattacher n'importe qui.** Confirmer avec un membre qui n'a pas ce puuid vérifié répond NOT_MATCHING. Une seconde confirmation répond ALREADY_MERGED, et annuler une fusion qui n'existe pas répond NOT_MERGED.
+- **Confirmation :** l'invité est fusionné, le joueur prend sa place de titulaire et le dossier d'essai passe à son compte. Les indicateurs `merge_took_lineup` et `merge_took_trial` sont mis à vrai.
+- **L'annulation est complète.** L'invité revient dans l'effectif, la place de titulaire est retirée, le `user_id` du dossier d'essai est vidé et les indicateurs repassent à faux.
+- **Rien n'est révélé au déclarant** avant la confirmation : il lit toujours 0 dossier d'essai. La ligne de l'invité (Riot ID, puuid) lui était déjà visible, comme à tout le groupe. La proposition indique seulement à l'équipe que ce membre a déclaré ce Riot ID.
+
+**Faibles :**
+- Après une annulation, la proposition n'est pas recréée tant que le puuid du membre ne change pas. Ce n'est pas gênant : la confirmation ne dépend pas de la proposition.
+- Le rollback ne contient toujours pas `begin; … commit;` (T1).

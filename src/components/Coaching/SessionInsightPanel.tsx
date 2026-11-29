@@ -1,3 +1,4 @@
+import { levelOfGame } from '@/lib/reviewLevelView'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -19,6 +20,7 @@ interface Game {
   deaths: number
   assists: number
   reviewStatus: 'pending' | 'to_be_reviewed' | 'reviewed'
+  reviewLevel?: 'none' | 'partial' | 'complete'
   review: Review | null
 }
 
@@ -61,7 +63,7 @@ function buildSessionInsights(games: Game[], t: TFunction): InsightLine[] {
   })
 
   // Review completion
-  const reviewed = counted.filter((g) => g.review !== null).length
+  const reviewed = counted.filter((g) => levelOfGame(g) !== 'none').length
   const pending = counted.length - reviewed
   if (reviewed === counted.length && reviewed > 0) {
     lines.push({

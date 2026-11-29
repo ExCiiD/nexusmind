@@ -18,6 +18,7 @@ import { randomUUID } from 'crypto'
 import type { Prisma } from '../../../prisma-client'
 import { getPrisma } from '../database'
 import { markShortReview } from '../shortReview'
+import { noteReviewAction } from '../reviewProgress'
 import { isPlausibleOffset, mistakeVideoTimeMs } from '../mistakeBookmarks'
 import { mistakeWindow } from '../mistakeWindowCore'
 import { removeMistake, undoMistakeCorrection } from '../mistakeCorrections'
@@ -274,6 +275,7 @@ export function registerMicroReviewHandlers(): void {
       extraMistakeIds: JSON.stringify(dismissedMistakeIds), bookmarkId: null, errorAtSec: null, consequenceAtSec: null,
     }
     await prisma.microReviewAnswer.upsert({ where: answerKey, create: { gameId, momentKey, ...data }, update: data })
+    noteReviewAction(gameId) // « Review complète » (29/11): micro-review interaction
     return { success: true, dismissedMistakeIds }
   })
 

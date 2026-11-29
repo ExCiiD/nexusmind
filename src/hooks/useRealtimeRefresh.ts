@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useVisiblePolling } from './useVisiblePolling'
-import type { RealtimeStatus, RealtimeTopic } from '@/lib/realtimeCore'
+import { createRefreshTrigger, type RealtimeStatus, type RealtimeTopic } from '@/lib/realtimeCore'
 
 /** While Realtime is live, the screen's own poll only backs it up. */
 export const REALTIME_BACKUP_POLL_MS = 15 * 60_000
-const DEBOUNCE_MS = 1_000
 
 /**
  * Drop-in for `useVisiblePolling` on screens that show Realtime tables (docs/contracts/realtime.md):
@@ -23,18 +22,13 @@ export function useRealtimeRefresh(topics: RealtimeTopic[], fn: () => unknown, i
   useEffect(() => {
     const api = (window as unknown as { api?: Record<string, any> }).api
     if (!enabled || !api?.onCloudRealtime) return
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const wanted = new Set(key.split(','))
-    const offEvent = api.onCloudRealtime((e: { topic: string; groupId: string | null }) => {
-      if (!wanted.has(e.topic)) return
-      if (opts.groupId && e.groupId && e.groupId !== opts.groupId) return
-      if (timer) return
-      timer = setTimeout(() => { timer = null; void fnRef.current() }, DEBOUNCE_MS)
-    })
+    // Topic and group filter, one run per burst (realtimeCore, tested).
+    const trigger = createRefreshTrigger({ topics: key.split(',') as RealtimeTopic[], groupId: opts.groupId, run: () => { void fnRef.current() } })
+    const offEvent = api.onCloudRealtime((e: { topic: RealtimeTopic; groupId: string | null }) => trigger.onEvent(e))
     const offStatus = api.onCloudRealtimeStatus?.((s: RealtimeStatus) => setStatus(s))
     void api.cloudRealtimeStatus?.().then((s: RealtimeStatus) => setStatus(s)).catch(() => {})
     return () => {
-      if (timer) clearTimeout(timer)
+      trigger.dispose()
       offEvent?.()
       offStatus?.()
     }
@@ -42,4 +36,17 @@ export function useRealtimeRefresh(topics: RealtimeTopic[], fn: () => unknown, i
 
   useVisiblePolling(fn, status === 'live' ? Math.max(intervalMs, REALTIME_BACKUP_POLL_MS) : intervalMs, enabled, opts.immediate ?? true)
   return status
+}
+
+/** The fallback poll of the team screens while Realtime is not live (29/11): their data never waits 5 min. */
+export const SHARED_SCREEN_POLL_MS = 2 * 60_000
+
+/**
+ * 29/11 ("le lobby d'équipe ne change pas") : a team screen that loads on mount reloads when another member changes
+ * what it shows (a Realtime event of `topics`, of `groupId` when given, ~1 s after a burst), when the window comes
+ * back (30 s apart at most), and every 2 min while Realtime is not live (15 min once it is). `load` must keep what
+ * the screen shows while it reloads (no spinner, no reset of what the user is typing).
+ */
+export function useSharedDataRefresh(topics: RealtimeTopic[], load: () => unknown, opts: { groupId?: string | null; enabled?: boolean } = {}): RealtimeStatus {
+  return useRealtimeRefresh(topics, load, SHARED_SCREEN_POLL_MS, { groupId: opts.groupId, enabled: opts.enabled, immediate: false })
 }

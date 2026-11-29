@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart3, Send } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +11,7 @@ import { ReviewRecorder } from './ReviewRecorder'
 import type { TeamSessionGame } from '@/lib/teamSessions'
 import type { ReviewStatus, TeamSessionFeedback, TeamSessionReview, TeamSessionReviewPatch } from '@/lib/teamSessionReviews'
 import type { NameOf } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 interface Props {
   sessionId: string
@@ -42,6 +43,8 @@ export function SessionReviewPanel({ sessionId, games, canManage, myUserId, name
   const [myFeedbackDraft, setMyFeedbackDraft] = useState('')
   const [submittingFeedback, setSubmittingFeedback] = useState(false)
 
+  // My own feedback seeds the draft once: a background reload (another member's feedback) never resets my typing.
+  const draftSeeded = useRef(false)
   const load = useCallback(async () => {
     try {
       const [rev, fb] = await Promise.all([
@@ -51,13 +54,15 @@ export function SessionReviewPanel({ sessionId, games, canManage, myUserId, name
       setReview(rev)
       setFeedback(fb)
       const mine = fb.find((f) => f.userId === myUserId)
-      if (mine) setMyFeedbackDraft(mine.body)
+      if (mine && !draftSeeded.current) { draftSeeded.current = true; setMyFeedbackDraft(mine.body) }
     } catch (err) {
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
     }
   }, [sessionId, myUserId, t, toast])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team_sessions', 'team_session_reviews'], load)
 
   const performance = buildSessionPerformance(games)
 

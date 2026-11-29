@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/useToast'
 import { collabErrorKey } from '@/lib/collab'
 import type { CalendarEventRequest } from '@/lib/calendar'
 import type { NameOf } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 /** Staff-visible queue of "request an event" submissions (Phase 1). */
 export function EventRequestsQueue({ groupId, nameOf }: { groupId: string; nameOf: NameOf }) {
@@ -17,6 +18,8 @@ export function EventRequestsQueue({ groupId, nameOf }: { groupId: string; nameO
     window.api.calendarListRequests(groupId).then(setRequests).catch(() => setRequests([]))
   }, [groupId])
   useEffect(() => { setRequests(null); load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['calendar'], load, { groupId })
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? []
   if (requests !== null && pending.length === 0) return null

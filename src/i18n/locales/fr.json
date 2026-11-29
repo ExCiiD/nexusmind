@@ -1476,8 +1476,8 @@
       "toBeReviewed": "À revoir",
       "notImported": "Non importée",
       "details": "Stats",
-      "shortReview": "Review courte",
-      "shortReviewHint": "Revue en vidéo ou en micro-review, sans notes. Clique pour la compléter."
+      "partialReview": "Revue partielle",
+      "partialReviewHint": "Vidéo regardée plus d’une minute, sans autre action. Clique pour la compléter."
     },
     "status": {
       "active": "Active",
@@ -3293,7 +3293,8 @@
       "mostRepeated": "Objectif le plus travaillé : <b>{{objective}}</b> <dim>({{count}} sessions)</dim>",
       "highDeaths": "Moy. <red>{{deaths}} morts/partie</red> sur tes 20 dernières games — travaille <gold>Régulation des morts</gold> (objectif Tempo)",
       "reviewRateLow": "Taux de review : <red>{{rate}} %</red> — pense à reviewer plus de parties pour des données précises",
-      "reviewRate": "Taux de review : <green>{{rate}} %</green>"
+      "reviewRate": "Taux de review : <green>{{rate}} %</green>",
+      "reviewRateDetail": "{{complete}} complètes, {{partial}} partielles (une partielle compte pour moitié)"
     }
   },
   "assistant": {

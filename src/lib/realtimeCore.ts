@@ -3,7 +3,9 @@
  * the web. Contract: docs/contracts/realtime.md.
  *
  * - **Channels**: one per user (`user:<uid>`: their notifications, plus the tables with no group column, filtered by
- *   RLS) and one per group (`group:<gid>`: team sessions, calendar events, announcements of that group).
+ *   RLS) and one per group (`group:<gid>`: team sessions, calendar events, announcements of that group). Since
+ *   29/11 the rest of the team data (Lobby, roster, team session content, scouting, coaching, Planning) has its own
+ *   pair, `user-shared:<uid>` and `group-shared:<gid>` (REALTIME_TABLES, set 'shared').
  * - **What arrives**: a light event (topic, table, group, row id). The screen reloads what it shows with the
  *   existing Core calls: one request per actual change instead of one per poll.
  * - **INSERT and UPDATE only**: Postgres DELETE events are not filtered (by column or by RLS) and would reach every
@@ -20,7 +22,14 @@
  *   `POLL` per topic catches up what was missed.
  */
 
-export type RealtimeTopic = 'notifications' | 'team_sessions' | 'calendar' | 'announcements' | 'team_session_reviews'
+/**
+ * - members: the group itself and its members (roster, roles, staff roles, card looks, card champion).
+ * - team: the team data the staff publish (Lobby lanes, scouting, drafts, dossiers, draft log, codex).
+ * - coaching: tasks, staff notes, dev plans, assignments, comments, VOD reviews, trials, micro-review verdicts.
+ */
+export type RealtimeTopic =
+  | 'notifications' | 'team_sessions' | 'calendar' | 'announcements' | 'team_session_reviews'
+  | 'members' | 'team' | 'coaching'
 export type RealtimeEventKind = 'INSERT' | 'UPDATE' | 'POLL'
 
 export interface RealtimeEvent {
@@ -43,17 +52,89 @@ export interface RealtimeTableSpec {
   /** user: filtered on `column = uid`. group: on `column = groupId`. rls: no column to filter on, RLS alone. */
   scope: 'user' | 'group' | 'rls'
   column?: string
+  /**
+   * core: the first six tables (migration 20261120130207), on `user:` / `group:` channels.
+   * shared: the team data added on 29/11 (migration 20261129120000), on their own `user-shared:` / `group-shared:`
+   * channels, so an app that runs before that migration (tables not published: the server refuses the bindings)
+   * only loses these, never the core channels.
+   */
+  set: 'core' | 'shared'
 }
 
-/** The tables in the `supabase_realtime` publication (migration 20261120130207_realtime_publication). */
+const core = (table: string, topic: RealtimeTopic, scope: RealtimeTableSpec['scope'], column?: string): RealtimeTableSpec =>
+  ({ table, topic, scope, ...(column ? { column } : {}), set: 'core' })
+const shared = (table: string, topic: RealtimeTopic, scope: RealtimeTableSpec['scope'], column?: string): RealtimeTableSpec =>
+  ({ table, topic, scope, ...(column ? { column } : {}), set: 'shared' })
+
+/**
+ * The tables in the `supabase_realtime` publication. Every one has RLS on with SELECT policies scoped to the user
+ * or to the user's groups (checked on production, 29/11): Realtime runs them as the subscriber for each change.
+ *
+ * Left out on purpose (docs/contracts/realtime.md): `sync_records` (large json, own devices), `team_pool_entries`
+ * (a publish rewrites ~100 rows: 100 messages per member for nothing, the `team_rosters` rows of the same publish
+ * already say "reload"), `wellbeing_checkins` (consent-scoped health data, staff screen reloads on open and focus).
+ */
 export const REALTIME_TABLES: RealtimeTableSpec[] = [
-  { table: 'notifications', topic: 'notifications', scope: 'user', column: 'user_id' },
-  { table: 'team_sessions', topic: 'team_sessions', scope: 'group', column: 'group_id' },
-  { table: 'calendar_events', topic: 'calendar', scope: 'group', column: 'group_id' },
-  { table: 'announcements', topic: 'announcements', scope: 'group', column: 'group_id' },
-  { table: 'calendar_event_responses', topic: 'calendar', scope: 'rls' },
-  { table: 'team_session_reviews', topic: 'team_session_reviews', scope: 'rls' },
+  core('notifications', 'notifications', 'user', 'user_id'),
+  core('team_sessions', 'team_sessions', 'group', 'group_id'),
+  core('calendar_events', 'calendar', 'group', 'group_id'),
+  core('announcements', 'announcements', 'group', 'group_id'),
+  core('calendar_event_responses', 'calendar', 'rls'),
+  core('team_session_reviews', 'team_session_reviews', 'rls'),
+
+  // The Lobby. `group_members` is not published (Cyber M1, 29/11: a DELETE event sends its key, group_id + user_id,
+  // to any subscriber without RLS). Instead a trigger stamps `groups.members_changed_at` at each join, leave, role or
+  // look change, so one `groups` UPDATE tells every member to reload. Unfiltered on the user channel: RLS limits it to
+  // my groups, including one I was just added to whose group channel is not open yet.
+  shared('groups', 'members', 'rls'),
+  // The team data the staff publish (Lobby lanes, scouting, drafts, dossiers, draft log, codex, custom games).
+  shared('team_rosters', 'team', 'group', 'group_id'),
+  shared('team_scouting', 'team', 'group', 'group_id'),
+  shared('team_drafts', 'team', 'group', 'group_id'),
+  shared('team_custom_games', 'team', 'group', 'group_id'),
+  shared('opponent_dossiers', 'team', 'group', 'group_id'),
+  shared('draft_log', 'team', 'group', 'group_id'),
+  shared('team_codex_rules', 'team', 'group', 'group_id'),
+  shared('team_discussion_comments', 'team', 'group', 'group_id'),
+  // Planning.
+  shared('scrims', 'calendar', 'group', 'group_id'),
+  shared('availability_rules', 'calendar', 'group', 'group_id'),
+  shared('availability_exceptions', 'calendar', 'group', 'group_id'),
+  shared('calendar_event_requests', 'calendar', 'group', 'group_id'),
+  shared('calendar_event_attendees', 'calendar', 'rls'),
+  shared('scrim_availability', 'calendar', 'rls'),
+  // A team session's content (no group column: the session's group is checked by RLS).
+  shared('team_session_games', 'team_sessions', 'rls'),
+  shared('team_session_attendance', 'team_sessions', 'rls'),
+  shared('team_session_objectives', 'team_sessions', 'rls'),
+  shared('team_session_player_objectives', 'team_sessions', 'rls'),
+  shared('team_session_objective_results', 'team_sessions', 'rls'),
+  shared('team_session_drafts', 'team_sessions', 'rls'),
+  shared('team_session_prep_notes', 'team_sessions', 'rls'),
+  shared('team_session_feedback', 'team_sessions', 'rls'),
+  // Coaching.
+  shared('tasks', 'coaching', 'group', 'group_id'),
+  shared('staff_notes', 'coaching', 'group', 'group_id'),
+  shared('dev_plans', 'coaching', 'group', 'group_id'),
+  shared('assigned_objectives', 'coaching', 'group', 'group_id'),
+  shared('review_comments', 'coaching', 'group', 'group_id'),
+  shared('vod_review_sessions', 'coaching', 'group', 'group_id'),
+  shared('trial_candidates', 'coaching', 'group', 'group_id'),
+  shared('group_fundamentals', 'coaching', 'group', 'group_id'),
+  shared('micro_review_verdicts', 'coaching', 'group', 'group_id'),
+  shared('vod_review_assignments', 'coaching', 'rls'),
+  shared('vod_review_action_items', 'coaching', 'rls'),
+  shared('vod_review_comments', 'coaching', 'rls'),
+  shared('dev_plan_axes', 'coaching', 'rls'),
+  shared('dev_plan_progress', 'coaching', 'rls'),
+  shared('dev_plan_checkins', 'coaching', 'rls'),
+  shared('trial_evaluations', 'coaching', 'rls'),
 ]
+
+/** The tables a migration must publish, per set (tests compare them with the migrations). */
+export function publishedTables(set?: RealtimeTableSpec['set']): string[] {
+  return [...new Set(REALTIME_TABLES.filter((t) => !set || t.set === set).map((t) => t.table))].sort()
+}
 
 export const FALLBACK_POLL_MS = 3 * 60_000
 export const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
@@ -87,31 +168,60 @@ const SAFE_ID = /^[A-Za-z0-9-]{1,64}$/
 
 export interface ChannelPlan { name: string; tables: Array<{ table: string; topic: RealtimeTopic; filter?: string }> }
 
-/** Pure: the channels a user needs. */
+const CHANNEL_PREFIX = { core: { user: 'user', group: 'group' }, shared: { user: 'user-shared', group: 'group-shared' } } as const
+
+/**
+ * Pure: the channels a user needs. Two per scope: the core set (`user:<uid>`, `group:<gid>`) and the shared set
+ * (`user-shared:<uid>`, `group-shared:<gid>`), so 2 + 2 × groups channels on one connection.
+ */
 export function planChannels(uid: string, groupIds: string[]): ChannelPlan[] {
   if (!SAFE_ID.test(uid)) return []
-  const user: ChannelPlan = {
-    name: `user:${uid}`,
-    tables: REALTIME_TABLES.filter((t) => t.scope !== 'group').map((t) => ({
-      table: t.table, topic: t.topic, ...(t.scope === 'user' ? { filter: `${t.column}=eq.${uid}` } : {}),
-    })),
+  const gids = [...new Set(groupIds)].filter((g) => SAFE_ID.test(g)).sort()
+  const plans: ChannelPlan[] = []
+  for (const set of ['core', 'shared'] as const) {
+    const specs = REALTIME_TABLES.filter((t) => t.set === set)
+    plans.push({
+      name: `${CHANNEL_PREFIX[set].user}:${uid}`,
+      tables: specs.filter((t) => t.scope !== 'group').map((t) => ({
+        table: t.table, topic: t.topic, ...(t.scope === 'user' ? { filter: `${t.column}=eq.${uid}` } : {}),
+      })),
+    })
+    for (const gid of gids) {
+      plans.push({
+        name: `${CHANNEL_PREFIX[set].group}:${gid}`,
+        tables: specs.filter((t) => t.scope === 'group').map((t) => ({ table: t.table, topic: t.topic, filter: `${t.column}=eq.${gid}` })),
+      })
+    }
   }
-  const groups = [...new Set(groupIds)].filter((g) => SAFE_ID.test(g)).sort().map((gid) => ({
-    name: `group:${gid}`,
-    tables: REALTIME_TABLES.filter((t) => t.scope === 'group').map((t) => ({ table: t.table, topic: t.topic, filter: `${t.column}=eq.${gid}` })),
-  }))
-  return [user, ...groups]
+  return plans
 }
 
-/** Pure: a change payload as the event the screens get. */
-export function toRealtimeEvent(table: string, topic: RealtimeTopic, payload: { new?: Record<string, unknown> | null; eventType?: string }): RealtimeEvent {
+/**
+ * Pure: a membership of mine in a group I have no channel for yet (someone added me, or my role there changed
+ * before the group list was read again): the caller reads my groups again so its channels open.
+ */
+export function joinsUnknownGroup(e: Pick<RealtimeEvent, 'topic' | 'table' | 'groupId'>, knownGroups: ReadonlySet<string>): boolean {
+  return e.topic === 'members' && e.table === 'groups' && !!e.groupId && !knownGroups.has(e.groupId)
+}
+
+/** The group a channel is about (`group:<gid>`, `group-shared:<gid>`), else null. */
+export function channelGroup(name: string): string | null {
+  const m = /^group(?:-shared)?:(.+)$/.exec(name)
+  return m ? m[1] : null
+}
+
+/**
+ * Pure: a change payload as the event the screens get. `channelGroupId`: the group of the channel it came in on (a
+ * group-filtered binding), which also names the group of a `groups` row (its column is `id`).
+ */
+export function toRealtimeEvent(table: string, topic: RealtimeTopic, payload: { new?: Record<string, unknown> | null; eventType?: string }, channelGroupId: string | null = null): RealtimeEvent {
   const row = payload.new ?? {}
   const str = (v: unknown) => (typeof v === 'string' ? v : null)
   return {
     topic,
     table,
     event: payload.eventType === 'UPDATE' ? 'UPDATE' : 'INSERT',
-    groupId: str(row.group_id),
+    groupId: channelGroupId ?? str(table === 'groups' ? row.id : row.group_id),
     id: str(row.id) ?? str(row.event_id) ?? null,
   }
 }
@@ -148,7 +258,7 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
 
   const emit = (e: RealtimeEvent) => { try { opts.onEvent(e) } catch { /* a listener must not break the hub */ } }
   const topicsOf = (plan: ChannelPlan) => [...new Set(plan.tables.map((t) => t.topic))]
-  const groupOf = (plan: ChannelPlan) => (plan.name.startsWith('group:') ? plan.name.slice(6) : null)
+  const groupOf = (plan: ChannelPlan) => channelGroup(plan.name)
   const pollEvents = (plan: ChannelPlan) => { for (const topic of topicsOf(plan)) emit({ topic, table: '', event: 'POLL', groupId: groupOf(plan), id: null }) }
 
   function status(): RealtimeStatus {
@@ -194,10 +304,11 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
   function open(st: ChannelState) {
     const gen = ++st.gen
     const current = () => states.get(st.plan.name) === st && st.gen === gen // not closed, not replaced
+    const gid = groupOf(st.plan)
     let ch = client.channel(st.plan.name)
     for (const t of st.plan.tables) {
       for (const event of ['INSERT', 'UPDATE']) {
-        ch = ch.on('postgres_changes', { event, schema: 'public', table: t.table, ...(t.filter ? { filter: t.filter } : {}) }, (payload) => { if (current()) emit(toRealtimeEvent(t.table, t.topic, payload)) })
+        ch = ch.on('postgres_changes', { event, schema: 'public', table: t.table, ...(t.filter ? { filter: t.filter } : {}) }, (payload) => { if (current()) emit(toRealtimeEvent(t.table, t.topic, payload, gid)) })
       }
     }
     // The server's answer to the postgres_changes bindings: only an `ok` makes the channel live.
@@ -280,3 +391,28 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
 }
 
 export type RealtimeHub = ReturnType<typeof createRealtimeHub>
+
+/** The wait between the first event of a burst and the screen's reload (useRealtimeRefresh). */
+export const REFRESH_DEBOUNCE_MS = 1_000
+
+/**
+ * Pure, tested: the event handler of a screen (useRealtimeRefresh). Only `topics`; with `groupId`, only that group's
+ * events (an event without a group, from an RLS-only table or a user-channel POLL, always counts). A burst (a publish
+ * that rewrites the roster, several games reported together) gives one `run`, `delayMs` after its first event.
+ */
+export function createRefreshTrigger(opts: { topics: readonly RealtimeTopic[]; groupId?: string | null; run: () => void; delayMs?: number; timers?: Pick<RealtimeTimers, 'setTimeout' | 'clearTimeout'> }) {
+  const timers = opts.timers ?? defaultTimers
+  const wanted = new Set<string>(opts.topics)
+  let pending: unknown = null
+  return {
+    onEvent(e: Pick<RealtimeEvent, 'topic' | 'groupId'>): void {
+      if (!wanted.has(e.topic)) return
+      if (opts.groupId && e.groupId && e.groupId !== opts.groupId) return
+      if (pending) return
+      pending = timers.setTimeout(() => { pending = null; opts.run() }, opts.delayMs ?? REFRESH_DEBOUNCE_MS)
+    },
+    dispose(): void {
+      if (pending) { timers.clearTimeout(pending); pending = null }
+    },
+  }
+}

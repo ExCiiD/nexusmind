@@ -6,6 +6,7 @@
  * Everything runs locally; nothing here touches the network.
  */
 
+import { reviewLevelOfRow } from '../reviewProgress'
 import { z } from 'zod'
 import { getPrisma } from '../database'
 import { timelineFromRow } from '../matchStore'
@@ -120,7 +121,9 @@ async function loadInputs(userId: string, puuids: string[]): Promise<{ games: Ga
       role: g.role,
       champion: g.champion,
       objectiveIds: parseIds(g.session.objectiveIds, g.session.objectiveId),
-      reviewed: g.review != null,
+      // 29/11/2026: a partial or complete review takes the game out of the backlog (reviewProgress.ts).
+      reviewed: reviewLevelOfRow(g) !== 'none',
+      reviewLevel: reviewLevelOfRow(g),
       kpiScores: parseScores(g.review?.kpiScores),
       objectiveRespected: g.review?.objectiveRespected ?? null,
       lane,
@@ -506,12 +509,12 @@ export function registerAssistantHandlers(): void {
     if (gameIds.length === 0) return []
     const games = await getPrisma().game.findMany({
       where: { id: { in: gameIds } },
-      select: { id: true, champion: true, win: true, gameEndAt: true, review: { select: { id: true } } },
+      select: { id: true, champion: true, win: true, gameEndAt: true, reviewStatus: true, watchedSec: true, reviewActionAt: true, review: { select: { id: true } } },
     })
     const byId = new Map(games.map((g) => [g.id, g]))
     // Preserve the caller's order (newest-first, as sent).
     return gameIds.map((gid) => byId.get(gid)).filter((g): g is NonNullable<typeof g> => g != null)
-      .map((g) => ({ id: g.id, champion: g.champion, win: g.win, endedAt: g.gameEndAt.getTime(), reviewed: !!g.review }))
+      .map((g) => ({ id: g.id, champion: g.champion, win: g.win, endedAt: g.gameEndAt.getTime(), reviewed: reviewLevelOfRow(g) !== 'none', reviewLevel: reviewLevelOfRow(g) }))
   })
 
   /** vote: 1 = 👍, -1 = 👎, 0 = withdraw the vote. */

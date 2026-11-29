@@ -28,6 +28,10 @@ const api = {
   setGameReviewStatus: (gameId: string, reviewStatus: 'pending' | 'to_be_reviewed') =>
     ipcRenderer.invoke('session:set-review-status', gameId, reviewStatus),
   gameMarkShortReview: (gameId: string, source: 'player' | 'microReview') => ipcRenderer.invoke('game:mark-short-review', gameId, source),
+  // 29/11/2026 « Review partielle / complète » (docs/contracts/review-progress.md)
+  reviewAddWatchTime: (gameId: string, seconds: number) => ipcRenderer.invoke('review-progress:add-watch', gameId, seconds),
+  reviewProgress: (gameIds: string[]) => ipcRenderer.invoke('review-progress:get', gameIds),
+  reviewRate: (scope?: { gameIds?: string[]; sessionId?: string; last?: number }) => ipcRenderer.invoke('review-progress:rate', scope),
 
   saveReview: (data: {
     gameId: string
@@ -313,10 +317,26 @@ const api = {
   // E10: recruitment trials
   trialsList: (groupId: string) => ipcRenderer.invoke('trials:list', groupId),
   trialsCreate: (groupId: string, input: unknown) => ipcRenderer.invoke('trials:create', groupId, input),
-  trialsSetStatus: (id: string, status: 'trialing' | 'kept' | 'rejected') => ipcRenderer.invoke('trials:set-status', id, status),
+  trialsSetStatus: (id: string, status: 'invited' | 'trialing' | 'kept' | 'rejected') => ipcRenderer.invoke('trials:set-status', id, status),
   trialsDelete: (id: string) => ipcRenderer.invoke('trials:delete', id),
   trialsAddEvaluation: (candidateId: string, input: unknown) => ipcRenderer.invoke('trials:add-evaluation', candidateId, input),
   trialsDeleteEvaluation: (id: string) => ipcRenderer.invoke('trials:delete-evaluation', id),
+  // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
+  trialsUpdate: (id: string, patch: unknown) => ipcRenderer.invoke('trials:update', id, patch),
+  trialsInvite: (groupId: string, input: unknown) => ipcRenderer.invoke('trials:invite', groupId, input),
+  rosterList: (groupId: string) => ipcRenderer.invoke('roster:list', groupId),
+  rosterSetLineup: (groupId: string, target: unknown, lineup: 'starter' | 'sub' | null) => ipcRenderer.invoke('roster:set-lineup', groupId, target, lineup),
+  guestsList: (groupId: string) => ipcRenderer.invoke('guests:list', groupId),
+  guestAdd: (groupId: string, input: unknown) => ipcRenderer.invoke('guests:add', groupId, input),
+  guestUpdate: (guestId: string, patch: unknown) => ipcRenderer.invoke('guests:update', guestId, patch),
+  guestRemove: (guestId: string) => ipcRenderer.invoke('guests:remove', guestId),
+  guestConfirmMerge: (guestId: string, userId: string) => ipcRenderer.invoke('guests:confirm-merge', guestId, userId),
+  guestUndoMerge: (guestId: string) => ipcRenderer.invoke('guests:undo-merge', guestId),
+  guestResolve: (guestId: string) => ipcRenderer.invoke('guests:resolve', guestId),
+  guestGamesList: (groupId: string) => ipcRenderer.invoke('guests:games', groupId),
+  guestDetectGames: (groupId: string) => ipcRenderer.invoke('guests:detect-games', groupId),
+  statsSelectionGet: (groupId: string) => ipcRenderer.invoke('stats-selection:get', groupId),
+  statsSelectionSet: (groupId: string, keys: string[] | null) => ipcRenderer.invoke('stats-selection:set', groupId, keys),
 
   // E5 follow-up: read-only scrims list (for "link to a scrim" pickers)
   scrimsListForGroup: (groupId: string) => ipcRenderer.invoke('scrims:list-for-group', groupId),

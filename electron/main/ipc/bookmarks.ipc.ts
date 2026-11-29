@@ -14,6 +14,7 @@
 
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
+import { noteReviewActionForRecording } from '../reviewProgress'
 
 export function registerBookmarkHandlers() {
   ipcMain.handle('bookmark:list-by-recording', async (_e, recordingId: string) => {
@@ -27,6 +28,8 @@ export function registerBookmarkHandlers() {
   ipcMain.handle('bookmark:create', async (_e, args: { recordingId: string; videoTimeMs: number; label?: string; color?: string }) => {
     if (!args.recordingId) throw new Error('recordingId required')
     const prisma = getPrisma()
+    // « Review complète » (29/11): a written note on the game's recording (a bare marker is not one).
+    if (args.label?.trim()) noteReviewActionForRecording(args.recordingId)
     return prisma.bookmark.create({
       data: {
         recordingId: args.recordingId,

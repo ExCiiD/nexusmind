@@ -13,6 +13,7 @@ import { ExperimentPanel, criterionText } from '@/components/Assistant/Experimen
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import type { AssistantInsight, AssistantReport, CoachExperimentState } from '@/components/Assistant/types'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 interface RelatedGame {
   id: string
@@ -311,6 +312,8 @@ function VodActions() {
     window.api.myVodActionItems?.().then(setItems).catch(() => setItems([]))
   }, [])
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load)
   if (items.length === 0) return null
   const toggle = async (item: MyVodActionItem) => {
     setItems((list) => list.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x)))

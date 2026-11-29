@@ -5,7 +5,7 @@
  * Contract: docs/contracts/realtime.md.
  */
 import { sb, supabaseConfigured } from './supabase'
-import { createRealtimeHub, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus } from '@/lib/realtimeCore'
+import { createRealtimeHub, joinsUnknownGroup, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus } from '@/lib/realtimeCore'
 
 const GROUPS_REFRESH_MS = 15 * 60_000
 
@@ -15,6 +15,10 @@ let hub: RealtimeHub | null = null
 let uid: string | null = null
 let groupsTimer: ReturnType<typeof setInterval> | null = null
 let started = false
+/** The groups the hub has channels for, and one pending read of them after a membership change. */
+let knownGroups = new Set<string>()
+let groupsFollow: ReturnType<typeof setTimeout> | null = null
+const GROUPS_FOLLOW_MS = 2_000
 
 async function myGroupIds(userId: string): Promise<string[]> {
   const { data, error } = await sb.from('group_members').select('group_id').eq('user_id', userId)
@@ -25,7 +29,12 @@ async function myGroupIds(userId: string): Promise<string[]> {
 function ensureHub(): RealtimeHub {
   if (!hub) {
     hub = createRealtimeHub(sb as unknown as RealtimeClientLike, {
-      onEvent: (e) => { for (const fn of eventListeners) { try { fn(e) } catch { /* ignore */ } } },
+      onEvent: (e) => {
+        if (joinsUnknownGroup(e, knownGroups) && !groupsFollow) {
+          groupsFollow = setTimeout(() => { groupsFollow = null; void refreshRealtimeGroups() }, GROUPS_FOLLOW_MS)
+        }
+        for (const fn of eventListeners) { try { fn(e) } catch { /* ignore */ } }
+      },
       onStatus: (s) => { for (const fn of statusListeners) { try { fn(s) } catch { /* ignore */ } } },
     })
   }
@@ -36,12 +45,15 @@ async function follow(userId: string | null): Promise<void> {
   if (!userId) {
     hub?.stop()
     uid = null
+    knownGroups = new Set()
     if (groupsTimer) { clearInterval(groupsTimer); groupsTimer = null }
     return
   }
   if (userId === uid) return
   uid = userId
-  ensureHub().start(userId, await myGroupIds(userId).catch(() => []))
+  const ids = await myGroupIds(userId).catch(() => [])
+  knownGroups = new Set(ids)
+  ensureHub().start(userId, ids)
   if (!groupsTimer) groupsTimer = setInterval(() => { void refreshRealtimeGroups() }, GROUPS_REFRESH_MS)
 }
 
@@ -62,7 +74,11 @@ function startOnce(): void {
 /** After joining, leaving or creating a group on the web: its channel opens or closes. */
 export async function refreshRealtimeGroups(): Promise<void> {
   if (!hub || !uid) return
-  try { hub.setGroups(await myGroupIds(uid)) } catch { /* next refresh */ }
+  try {
+    const ids = await myGroupIds(uid)
+    knownGroups = new Set(ids)
+    hub.setGroups(ids)
+  } catch { /* next refresh */ }
 }
 
 export const realtimeWebApi = {

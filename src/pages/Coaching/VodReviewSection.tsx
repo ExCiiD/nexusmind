@@ -13,6 +13,7 @@ import { isLegacyStaff } from '@/lib/permissions'
 import type { NewVodAssignmentInput, TeamMistakeTag, VodReviewSession } from '@/lib/vodReview'
 import type { ScrimSummary } from '@/lib/scrims'
 import type { NameOf } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 const TEAM_TAGS: TeamMistakeTag[] = ['rotation', 'objective_setup', 'communication', 'other']
 
@@ -39,9 +40,10 @@ export function VodReviewSection({ groups, myUserId, nameOf }: Props) {
   const vodParam = vodSearch.get('vod')
   const [scrims, setScrims] = useState<ScrimSummary[]>([])
 
+  // A reload keeps the list on screen: the spinner only for another group.
+  useEffect(() => { setSessions(null) }, [groupId])
   const load = useCallback(async () => {
     if (!groupId) return
-    setSessions(null)
     try {
       const [s, sc] = await Promise.all([window.api.vodReviewListSessions(groupId), window.api.scrimsListForGroup(groupId).catch(() => [])])
       setSessions(s)
@@ -55,6 +57,8 @@ export function VodReviewSection({ groups, myUserId, nameOf }: Props) {
   }, [groupId, t, toast, vodParam])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching', 'calendar'], load, { groupId, enabled: !!groupId })
 
   if (groups.length === 0) return null
   const session = sessions?.find((s) => s.id === selectedId) ?? null

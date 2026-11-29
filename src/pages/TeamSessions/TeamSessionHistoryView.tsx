@@ -19,6 +19,7 @@ import type { NameOf } from '@/hooks/useCollab'
 import { MeetingHistoryView } from './MeetingHistoryView'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { historyApi, type HistoryGame, type HistoryObjective, type SideTotals, type TeamSessionHistoryDetail, type TeamTotals } from './historyContract'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
@@ -73,6 +74,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
     }
   }, [sessionId])
   useEffect(() => { void load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team_sessions', 'team_session_reviews'], load)
 
   // Games without cached stats or timeline: fetch them once, then reload.
   useEffect(() => {

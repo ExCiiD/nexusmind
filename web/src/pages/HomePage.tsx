@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CalendarDays, MessageSquare } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import { useCollab } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import type { ReviewComment } from '@/lib/collab'
 import { listUpcomingScrims, type Scrim } from '../scrims'
 import { DownloadButton } from '../DownloadButton'
@@ -16,15 +17,22 @@ export function HomePage() {
   const [comments, setComments] = useState<ReviewComment[]>([])
   const [scrims, setScrims] = useState<Scrim[]>([])
 
-  useEffect(() => {
+  const loadComments = useCallback(() => {
     window.api.collabMyOpenComments().then(setComments).catch(() => setComments([]))
   }, [])
-  useEffect(() => {
+  useEffect(() => { loadComments() }, [loadComments])
+  const groupIds = groups.map((g) => g.id).join(',')
+  const loadScrims = useCallback(() => {
     // The 3 next planned scrims, filtered by the server (from 3 h before now), instead of loading them all (WSC-08).
-    listUpcomingScrims(groups.map((g) => g.id), 3)
+    listUpcomingScrims(groupIds ? groupIds.split(',') : [], 3)
       .then(setScrims)
       .catch(() => setScrims([]))
-  }, [groups])
+  }, [groupIds])
+  useEffect(() => { loadScrims() }, [loadScrims])
+  // 29/11: a coach's new comment, a scrim planned by another member (Realtime), the tab coming back, or 2 min while
+  // Realtime is down.
+  useSharedDataRefresh(['coaching'], loadComments)
+  useSharedDataRefresh(['calendar'], loadScrims)
 
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? ''
 

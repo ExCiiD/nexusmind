@@ -13,6 +13,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { deriveOffsetSec } from '@/lib/eventSync'
 import { useNavigate } from 'react-router-dom'
 import { NOTE_BOOKMARK_COLOR } from '@/lib/playerLayers'
+import { useReviewWatchTime } from '@/hooks/useReviewWatchTime'
 
 // ── Types & helpers ───────────────────────────────────────────────────────────
 
@@ -76,6 +77,8 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   // « Je tague mes erreurs moi-même »: no « Erreurs détectées » filter.
   const hideMistakes = !!useUserStore((s) => s.user?.selfTagMistakes)
   const rootRef = useRef<HTMLDivElement>(null)
+  // « Review partielle » (29/11): the played time of the game's video on « Revoir », by batches (60 s = partial review).
+  useReviewWatchTime(rootRef, gameId)
   // A seek from the micro-review box opens the player and brings it into view.
   useEffect(() => {
     if (!seek) return

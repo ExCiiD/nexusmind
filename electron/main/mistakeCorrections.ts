@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto'
 import { getPrisma } from './database'
 import { ANALYSIS_VERSION } from './ipc/microReview.ipc'
+import { noteReviewAction } from './reviewProgress'
 import { CORRECTION_NOTE_MAX, CORRECTION_REASONS, summarizeCorrections, type CorrectionReason, type RuleCorrectionStats } from './mistakeCorrectionsCore'
 
 export { CORRECTION_REASONS, CORRECTION_NOTE_MAX, summarizeCorrections } from './mistakeCorrectionsCore'
@@ -65,6 +66,7 @@ export async function removeMistake(mistakeId: string, input?: CorrectionInput |
   if (!m.autoDetected) {
     await prisma.mistake.delete({ where: { id: m.id } })
     rememberUndo(m.id, { kind: 'removed', snapshot, ignoredId: null, correctionId: null, at: Date.now() })
+    noteReviewAction(m.gameId) // « Review complète » (29/11): a mistake removed
     return { autoDetected: false, tagId: m.tagId }
   }
   const ctx = await contextOf(m.gameId)
@@ -79,6 +81,7 @@ export async function removeMistake(mistakeId: string, input?: CorrectionInput |
     prisma.mistake.delete({ where: { id: m.id } }),
   ])
   rememberUndo(m.id, { kind: 'removed', snapshot, ignoredId, correctionId, at: Date.now() })
+  noteReviewAction(m.gameId) // « Review complète » (29/11): a mistake removed
   return { autoDetected: true, tagId: m.tagId }
 }
 
@@ -104,6 +107,7 @@ export async function retagMistake(mistakeId: string, newTagId: string, newTagSl
     )
   }
   await prisma.$transaction(writes)
+  noteReviewAction(m.gameId) // « Review complète » (29/11): a mistake retagged
   // Retagging twice then undoing goes back to the state before the first retag (the original tag).
   const prev = undoable.get(m.id)
   if (prev?.kind === 'retagged') rememberUndo(m.id, { ...prev, ignoredId: prev.ignoredId ?? ignoredId, correctionId: prev.correctionId ?? correctionId, at: Date.now() })

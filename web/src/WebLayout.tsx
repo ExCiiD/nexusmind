@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { FeedbackButton } from '@/components/Feedback/FeedbackDialog'
 import { NotificationBell } from '@/components/Notifications/NotificationBell'
 import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
+import { RealtimeCacheBridge } from '@/components/RealtimeCacheBridge'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
 import { TeamSessionBanner } from '@/components/TeamSession/TeamSessionBanner'
 import { BackgroundJobsIndicator } from '@/components/BackgroundJobsIndicator'
@@ -90,6 +91,8 @@ export function WebLayout() {
           </NavLink>
         ))}
       </nav>
+      {/* 29/11: another member's change marks the cached screens stale and reloads the group list (as on the desktop). */}
+      <RealtimeCacheBridge />
       <AnnouncementBubbleStack />
       <TeamSessionBanner />
       <SessionCheckinToast />

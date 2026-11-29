@@ -26,6 +26,7 @@ import { validatedHandle, id } from './validate'
 import { autoDetectMistakes } from '../mistakeAutoDetect'
 import { ensureGameTiers, ensureTiersForGames, tierFields } from '../mistakeTiers'
 import { nextTuning } from '../mistakeTuning'
+import { noteReviewAction } from '../reviewProgress'
 import { ensureGameAnalysis } from './microReview.ipc'
 import { isGarbageTime, winProbAt } from '../../../src/lib/microReview/winProbability'
 import { mistakeSlug } from '../../../src/lib/mistakeSlug'
@@ -162,6 +163,8 @@ export function registerMistakeHandlers() {
     if (!game) throw new Error('NOT_FOUND')
     const offset = game.recording?.startOffsetSec
     const gameTimeSec = resolveMistakeGameTime(args.gameTimeSec, args.videoTimeMs, isPlausibleOffset(offset) ? offset : null, game.duration)
+    // « Review complète » (29/11): a mistake the player added.
+    if (!args.autoDetected) noteReviewAction(args.gameId)
     return prisma.mistake.create({
       data: {
         gameId: args.gameId,

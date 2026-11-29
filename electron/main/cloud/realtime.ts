@@ -6,16 +6,25 @@
  * - The group list is read again every 15 minutes, and after a group change made in this app.
  * - A team session that changes refreshes the live-session list at once (syncService.ts), which no longer has to
  *   poll it quickly while Realtime is live.
+ * - The main-process listeners (onRealtimeEvent) run before the windows hear of an event: a `members` change (29/11:
+ *   the group, its members, their roles and looks) drops the group list collab.ts caches for 60 s (registered in
+ *   collab.ipc.ts), so the windows' reload reads the new list. A membership of mine in a group whose channel is not
+ *   open (someone added me) reads my groups again, so its channels open.
  */
 import { BrowserWindow, ipcMain } from 'electron'
-import { createRealtimeHub, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus } from '../../../src/lib/realtimeCore'
+import { createRealtimeHub, joinsUnknownGroup, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus } from '../../../src/lib/realtimeCore'
 import { getSupabase, getSessionUserId, isCloudConfigured } from './supabase'
 
 const GROUPS_REFRESH_MS = 15 * 60_000
+/** A burst of membership changes (a publish, a role edit): one read of my groups. */
+const GROUPS_FOLLOW_MS = 2_000
 
 let hub: RealtimeHub | null = null
 let currentUid: string | null = null
 let groupsTimer: ReturnType<typeof setInterval> | null = null
+let groupsFollow: ReturnType<typeof setTimeout> | null = null
+/** The groups the hub has channels for. */
+let currentGroups = new Set<string>()
 const listeners = new Set<(e: RealtimeEvent) => void>()
 
 function broadcast(channel: string, payload: unknown): void {
@@ -48,7 +57,17 @@ async function myGroupIds(uid: string): Promise<string[]> {
 /** The user joined, left or was removed from a group: their channels follow. */
 export async function refreshRealtimeGroups(): Promise<void> {
   if (!hub || !currentUid) return
-  try { hub.setGroups(await myGroupIds(currentUid)) } catch { /* next refresh */ }
+  try {
+    const ids = await myGroupIds(currentUid)
+    currentGroups = new Set(ids)
+    hub.setGroups(ids)
+  } catch { /* next refresh */ }
+}
+
+function followGroups(e: RealtimeEvent): void {
+  if (joinsUnknownGroup(e, currentGroups) && !groupsFollow) {
+    groupsFollow = setTimeout(() => { groupsFollow = null; void refreshRealtimeGroups() }, GROUPS_FOLLOW_MS)
+  }
 }
 
 async function startFor(uid: string): Promise<void> {
@@ -56,21 +75,27 @@ async function startFor(uid: string): Promise<void> {
     // supabase-js overloads channel().on() per event type: the hub uses the postgres_changes one only.
     hub = createRealtimeHub(getSupabase() as unknown as RealtimeClientLike, {
       onEvent: (e) => {
-        broadcast('cloud:realtime', e)
+        // Main first (caches dropped), then the windows: their reload reads fresh data.
+        try { followGroups(e) } catch { /* ignore */ }
         for (const fn of listeners) { try { fn(e) } catch { /* ignore */ } }
+        broadcast('cloud:realtime', e)
       },
       onStatus: (s) => broadcast('cloud:realtime-status', s),
     })
   }
   currentUid = uid
-  hub.start(uid, await myGroupIds(uid).catch(() => []))
+  const ids = await myGroupIds(uid).catch(() => [])
+  currentGroups = new Set(ids)
+  hub.start(uid, ids)
   if (!groupsTimer) groupsTimer = setInterval(() => { void refreshRealtimeGroups() }, GROUPS_REFRESH_MS)
 }
 
 function stopAll(): void {
   hub?.stop()
   currentUid = null
+  currentGroups = new Set()
   if (groupsTimer) { clearInterval(groupsTimer); groupsTimer = null }
+  if (groupsFollow) { clearTimeout(groupsFollow); groupsFollow = null }
 }
 
 /** `cloud:realtime-status`: the renderer's initial status (then `cloud:realtime-status` events). */

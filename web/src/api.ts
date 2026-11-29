@@ -10,6 +10,7 @@ import { teamSessionHistoryWebApi } from './teamSessionHistoryWeb'
 import { sessionPrepWebApi } from './sessionPrepWeb'
 import { myTeamWebApi } from './myTeamWeb'
 import { organisationWebApi } from './organisationWeb'
+import { tryoutsWebApi } from './tryoutsWeb'
 import { realtimeWebApi } from './realtimeWeb'
 import * as matchEvents from '@/lib/matchEventCore'
 import * as dashboardCore from '@/lib/staffDashboardCore'
@@ -463,7 +464,9 @@ export const webApi = {
   // ── E10: recruitment trials ──
   trialsList: (groupId: string) => trialsCore.listCandidates(sb, groupId),
   trialsCreate: (groupId: string, input: Parameters<typeof trialsCore.createCandidate>[2]) => trialsCore.createCandidate(sb, groupId, input),
-  trialsSetStatus: (id: string, status: 'trialing' | 'kept' | 'rejected') => trialsCore.setCandidateStatus(sb, id, status),
+  trialsSetStatus: (id: string, status: 'invited' | 'trialing' | 'kept' | 'rejected') => trialsCore.setCandidateStatus(sb, id, status),
+  // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
+  ...tryoutsWebApi,
   trialsDelete: (id: string) => trialsCore.deleteCandidate(sb, id),
   trialsAddEvaluation: (candidateId: string, input: Parameters<typeof trialsCore.addEvaluation>[2]) => trialsCore.addEvaluation(sb, candidateId, input),
   trialsDeleteEvaluation: (id: string) => trialsCore.deleteEvaluation(sb, id),

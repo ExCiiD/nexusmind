@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { CommentThread } from '@/components/Coaching/CommentThread'
 import { useCollab } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import type { PlayerSessionView } from '@/lib/collab'
@@ -23,10 +24,13 @@ export function MyReviewsPage() {
   const [sessions, setSessions] = useState<PlayerSessionView[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!myUserId) return
     window.api.collabPlayerSessions(myUserId).then(setSessions).catch(() => setSessions([]))
   }, [myUserId])
+  useEffect(() => { load() }, [load])
+  // 29/11: a coach's comment or objective (Realtime), the tab coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load, { enabled: !!myUserId })
 
   // Deep link from the home page: open the session that holds the review.
   const focusedSession = useMemo(

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createRealtimeHub, planChannels, toRealtimeEvent, FALLBACK_POLL_MS, RETRY_DELAYS_MS, type RealtimeEvent, type RealtimeTimers } from '../../src/lib/realtimeCore'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { channelGroup, createRealtimeHub, joinsUnknownGroup, planChannels, publishedTables, REALTIME_TABLES, toRealtimeEvent, FALLBACK_POLL_MS, RETRY_DELAYS_MS, type RealtimeEvent, type RealtimeTimers } from '../../src/lib/realtimeCore'
 
 const UID = '00000000-0000-0000-0000-000000000001'
 const G1 = '10000000-0000-0000-0000-000000000001'
@@ -57,10 +59,18 @@ function fakeTimers() {
   return { timers, advance, pending: () => jobs.length }
 }
 
+/** Confirms every channel of the user and these groups (core and shared sets). */
+const confirmAll = (f: ReturnType<typeof fakeClient>, groups: string[]) => {
+  for (const n of [`user:${UID}`, `user-shared:${UID}`, ...groups.flatMap((g) => [`group:${g}`, `group-shared:${g}`])]) f.confirm(n)
+}
+
 describe('realtime channels plan', () => {
-  it('one channel for the user, one per group, filtered', () => {
+  it('one channel for the user, one per group, filtered (core set), and the same pair for the shared set', () => {
     const plan = planChannels(UID, [G2, G1, G1])
-    expect(plan.map((p) => p.name)).toEqual([`user:${UID}`, `group:${G1}`, `group:${G2}`])
+    expect(plan.map((p) => p.name)).toEqual([
+      `user:${UID}`, `group:${G1}`, `group:${G2}`,
+      `user-shared:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`,
+    ])
     expect(plan[0].tables).toEqual([
       { table: 'notifications', topic: 'notifications', filter: `user_id=eq.${UID}` },
       { table: 'calendar_event_responses', topic: 'calendar' },
@@ -73,7 +83,79 @@ describe('realtime channels plan', () => {
 
   it('never puts an unsafe id in a filter', () => {
     expect(planChannels('x,or(1=1)', [])).toEqual([])
-    expect(planChannels(UID, ['g1),or(true']).map((p) => p.name)).toEqual([`user:${UID}`])
+    expect(planChannels(UID, ['g1),or(true']).map((p) => p.name)).toEqual([`user:${UID}`, `user-shared:${UID}`])
+  })
+
+  it('shared set (29/11): every group table is filtered on its group, nothing unfiltered there', () => {
+    const plan = planChannels(UID, [G1])
+    const group = plan.find((p) => p.name === `group-shared:${G1}`)!
+    expect(group.tables.every((t) => t.filter === `group_id=eq.${G1}`)).toBe(true)
+    expect(group.tables.map((t) => t.table)).toEqual(expect.arrayContaining(['team_rosters', 'team_scouting', 'scrims', 'tasks', 'staff_notes']))
+    // The user channel: the tables RLS alone scopes (the Lobby's groups row, session content, VOD…).
+    const user = plan.find((p) => p.name === `user-shared:${UID}`)!
+    expect(user.tables.find((t) => t.table === 'groups')).toEqual({ table: 'groups', topic: 'members' })
+    expect(user.tables.filter((t) => !t.filter).map((t) => t.table)).toEqual(expect.arrayContaining(['groups', 'team_session_games', 'team_session_attendance', 'vod_review_comments', 'calendar_event_attendees']))
+    // Core channels unchanged: an app before the shared migration keeps them.
+    expect(plan.find((p) => p.name === `group:${G1}`)!.tables.map((t) => t.table)).toEqual(['team_sessions', 'calendar_events', 'announcements'])
+  })
+
+  it('channel count: 2 + 2 per group, the same bindings count whatever the group', () => {
+    expect(planChannels(UID, [])).toHaveLength(2)
+    expect(planChannels(UID, [G1, G2])).toHaveLength(6)
+    const bindings = (gids: string[]) => planChannels(UID, gids).reduce((n, p) => n + p.tables.length * 2, 0)
+    expect(bindings([G1, G2]) - bindings([G1])).toBe(bindings([G1]) - bindings([]))
+  })
+
+  it('left out on purpose: sync_records, team_pool_entries, wellbeing_checkins, group_members (Cyber M1)', () => {
+    for (const t of ['sync_records', 'team_pool_entries', 'wellbeing_checkins', 'group_members']) expect(publishedTables()).not.toContain(t)
+    expect(REALTIME_TABLES.some((t) => t.table === 'group_members')).toBe(false)
+  })
+
+  it('Cyber M1: the migration takes SELECT from anon on the seven user-keyed tables, the rollback gives six back', () => {
+    const read = (file: string) => readFileSync(join(__dirname, '../../supabase', file), 'utf-8')
+    const tablesIn = (sql: string, from: string, to: string) => {
+      const start = sql.indexOf(from)
+      return [...sql.slice(start, sql.indexOf(to, start)).matchAll(/public.([a-z_]+)/g)].map((m) => m[1]).sort()
+    }
+    const keyed = ['calendar_event_attendees', 'calendar_event_responses', 'group_members', 'scrim_availability', 'team_session_attendance', 'team_session_feedback', 'team_session_player_objectives']
+    expect(tablesIn(read('migrations/20261129120000_realtime_shared_team_data.sql'), 'revoke select on', 'from anon')).toEqual(keyed)
+    expect(tablesIn(read('rollback/20261129120000_rollback.sql'), 'grant select on', 'to anon')).toEqual(keyed.filter((t) => t !== 'team_session_player_objectives'))
+  })
+
+  it('the migrations publish exactly the tables the hub subscribes to, per set', () => {
+    const tablesOf = (file: string) => {
+      const sql = readFileSync(join(__dirname, '../../supabase', file), 'utf-8')
+      const start = sql.indexOf('foreach')
+      const list = sql.slice(start, sql.indexOf(' loop', start))
+      return [...new Set([...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))].sort()
+    }
+    expect(tablesOf('migrations/20261120130207_realtime_publication.sql')).toEqual(publishedTables('core'))
+    expect(tablesOf('migrations/20261129120000_realtime_shared_team_data.sql')).toEqual(publishedTables('shared'))
+    expect(tablesOf('rollback/20261129120000_rollback.sql')).toEqual(publishedTables('shared'))
+  })
+
+  it('every table has a scope that can be filtered or is RLS-only, and a group table names its column', () => {
+    for (const t of REALTIME_TABLES) {
+      if (t.scope !== 'rls') expect(t.column, t.table).toMatch(/^[a-z_]+$/)
+    }
+  })
+
+  it('a channel names its group; a group-table event carries the channel group (a groups row: its id)', () => {
+    expect(channelGroup(`group:${G1}`)).toBe(G1)
+    expect(channelGroup(`group-shared:${G1}`)).toBe(G1)
+    expect(channelGroup(`user-shared:${UID}`)).toBeNull()
+    expect(toRealtimeEvent('groups', 'members', { eventType: 'UPDATE', new: { id: G1, name: 'x' } }, G1)).toMatchObject({ groupId: G1, topic: 'members' })
+    // On the user channel (no channel group): a groups row names its group by its id.
+    expect(toRealtimeEvent('groups', 'members', { eventType: 'UPDATE', new: { id: G2, members_changed_at: 'now' } })).toMatchObject({ groupId: G2, id: G2 })
+    expect(toRealtimeEvent('team_session_games', 'team_sessions', { eventType: 'INSERT', new: { id: 'g', session_id: 's' } })).toMatchObject({ groupId: null, id: 'g' })
+  })
+
+  it('a group I was just added to (its groups row, stamped by the trigger) asks for my groups again', () => {
+    const known = new Set([G1])
+    expect(joinsUnknownGroup({ topic: 'members', table: 'groups', groupId: G2 }, known)).toBe(true)
+    expect(joinsUnknownGroup({ topic: 'members', table: 'groups', groupId: G1 }, known)).toBe(false)
+    expect(joinsUnknownGroup({ topic: 'members', table: 'groups', groupId: null }, known)).toBe(false)
+    expect(joinsUnknownGroup({ topic: 'team', table: 'team_rosters', groupId: G2 }, known)).toBe(false)
   })
 
   it('maps a change to a light event', () => {
@@ -107,6 +189,9 @@ describe('realtime hub', () => {
     for (const cb of f.byName(`user:${UID}`).system) cb({ extension: 'postgres_changes', status: 'ok' })
     expect(hub.isLive()).toBe(false)
     f.confirm(`group:${G1}`)
+    expect(hub.isLive()).toBe(false) // the shared set is not confirmed yet
+    f.confirm(`user-shared:${UID}`)
+    f.confirm(`group-shared:${G1}`)
     expect(hub.isLive()).toBe(true)
     expect(statuses).toEqual(['connecting', 'live'])
   })
@@ -117,8 +202,7 @@ describe('realtime hub', () => {
     const events: RealtimeEvent[] = []
     const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers })
     hub.start(UID, [G1])
-    f.confirm(`user:${UID}`)
-    f.confirm(`group:${G1}`)
+    confirmAll(f, [G1])
 
     f.byName(`group:${G1}`).status!('CHANNEL_ERROR')
     expect(hub.status()).toBe('fallback')
@@ -153,6 +237,8 @@ describe('realtime hub', () => {
     hub.start(UID, [G1])
     f.refuse(`user:${UID}`)
     f.confirm(`group:${G1}`)
+    f.confirm(`user-shared:${UID}`)
+    f.confirm(`group-shared:${G1}`)
     expect(hub.isLive()).toBe(false)
     expect(hub.status()).toBe('fallback')
     expect(statuses).not.toContain('live')
@@ -170,6 +256,52 @@ describe('realtime hub', () => {
     expect(hub.isLive()).toBe(true)
   })
 
+  it('shared tables not published yet (app before 20261129120000): only the shared channels fall back, core events still arrive', () => {
+    const f = fakeClient()
+    const t = fakeTimers()
+    const events: RealtimeEvent[] = []
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers })
+    hub.start(UID, [G1])
+    f.confirm(`user:${UID}`)
+    f.confirm(`group:${G1}`)
+    f.refuse(`user-shared:${UID}`)
+    f.refuse(`group-shared:${G1}`)
+    expect(hub.status()).toBe('fallback') // the screens keep their normal polling for everything
+    f.byName(`group:${G1}`).ons.find((o) => o.filter.table === 'team_sessions')!.cb({ eventType: 'UPDATE', new: { id: 's1', group_id: G1 } })
+    expect(events.at(-1)).toMatchObject({ topic: 'team_sessions', groupId: G1 })
+    t.advance(FALLBACK_POLL_MS)
+    const polled = new Set(events.filter((e) => e.event === 'POLL').map((e) => e.topic))
+    expect(polled).toEqual(new Set(['members', 'team', 'calendar', 'team_sessions', 'coaching']))
+  })
+
+  it('a change on a shared group channel carries that group', () => {
+    const f = fakeClient()
+    const events: RealtimeEvent[] = []
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers })
+    hub.start(UID, [G1])
+    f.byName(`group-shared:${G1}`).ons.find((o) => o.filter.table === 'scrims')!.cb({ eventType: 'INSERT', new: { id: 's1', group_id: 'spoofed' } })
+    expect(events).toEqual([{ topic: 'calendar', table: 'scrims', event: 'INSERT', groupId: G1, id: 's1' }])
+  })
+
+  it('Cyber M1: a join or leave reaches the Lobby as the groups row the trigger stamps, on the user channel', () => {
+    const f = fakeClient()
+    const events: RealtimeEvent[] = []
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers })
+    hub.start(UID, [G1])
+    // Nobody subscribes to group_members any more, on any channel.
+    expect(f.channels.flatMap((c) => c.ons).some((o) => o.filter.table === 'group_members')).toBe(false)
+    const groups = f.byName(`user-shared:${UID}`).ons.find((o) => o.filter.table === 'groups')!
+    expect(groups.filter.filter).toBeUndefined()
+    expect(groups.filter.event).not.toBe('DELETE')
+    groups.cb({ eventType: 'UPDATE', new: { id: G1, members_changed_at: '2026-11-29T10:00:00Z' } })
+    groups.cb({ eventType: 'UPDATE', new: { id: G2, members_changed_at: '2026-11-29T10:00:00Z' } }) // a group I just joined
+    expect(events).toEqual([
+      { topic: 'members', table: 'groups', event: 'UPDATE', groupId: G1, id: G1 },
+      { topic: 'members', table: 'groups', event: 'UPDATE', groupId: G2, id: G2 },
+    ])
+    expect(joinsUnknownGroup(events[1], new Set([G1]))).toBe(true)
+  })
+
   it('joined but never confirmed: stays connecting, so the screens keep their normal polling', () => {
     const f = fakeClient()
     const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers })
@@ -184,6 +316,7 @@ describe('realtime hub', () => {
     const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: t.timers })
     hub.start(UID, [])
     const first = f.byName(`user:${UID}`)
+    f.confirm(`user-shared:${UID}`)
     first.status!('CHANNEL_ERROR')
     t.advance(RETRY_DELAYS_MS[0])
     f.confirm(`user:${UID}`)
@@ -197,8 +330,8 @@ describe('realtime hub', () => {
     const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers })
     hub.start(UID, [G1])
     hub.setGroups([G1, G2])
-    expect(hub.channels().sort()).toEqual([`group:${G1}`, `group:${G2}`, `user:${UID}`].sort())
-    expect(f.channels).toHaveLength(3)
+    expect(hub.channels().sort()).toEqual([`group:${G1}`, `group:${G2}`, `user:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`, `user-shared:${UID}`].sort())
+    expect(f.channels).toHaveLength(6)
     hub.setGroups([G2])
     expect(f.channels.find((c) => c.name === `group:${G1}`)!.removed).toBe(true)
     expect(hub.channels()).not.toContain(`group:${G1}`)
@@ -211,7 +344,7 @@ describe('realtime hub', () => {
     hub.start(UID, [G1])
     f.byName(`group:${G1}`).status!('CHANNEL_ERROR')
     hub.start('00000000-0000-0000-0000-000000000009', [])
-    expect(f.live().map((c) => c.name)).toEqual(['user:00000000-0000-0000-0000-000000000009'])
+    expect(f.live().map((c) => c.name)).toEqual(['user:00000000-0000-0000-0000-000000000009', 'user-shared:00000000-0000-0000-0000-000000000009'])
     hub.stop()
     expect(f.live()).toHaveLength(0)
     expect(t.pending()).toBe(0)

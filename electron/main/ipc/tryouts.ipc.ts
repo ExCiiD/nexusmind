@@ -1,0 +1,72 @@
+/**
+ * Tryouts, guest players, starters / subs and the team stats selection (29/11/2026, docs/contracts/tryouts.md).
+ * The rights are checked server side (RLS and RPCs of 20261129200000_tryouts_guests_lineup): these handlers only
+ * validate the shapes. The older trials:* handlers stay in collab.ipc.ts.
+ */
+import { z } from 'zod'
+import { validatedHandle } from './validate'
+import * as tryouts from '../cloud/tryouts'
+import { TRIAL_STATUSES } from '../../../src/lib/trials'
+
+const uuid = z.string().uuid()
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const role = z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])
+const status = z.enum(TRIAL_STATUSES as [string, ...string[]]) as z.ZodType<(typeof TRIAL_STATUSES)[number]>
+const lineup = z.enum(['starter', 'sub']).nullable()
+/** A Riot ID or an op.gg link (parsed by tryoutsLogic.parseGuestInput in the core). */
+const riotInput = z.string().trim().min(3).max(300)
+const platform = z.string().trim().min(2).max(5)
+
+const guestInput = z.object({
+  input: riotInput,
+  platform: platform.nullable().optional(),
+  displayName: z.string().trim().max(64).nullable().optional(),
+  lane: role.nullable().optional(),
+  lineup: lineup.optional(),
+})
+const guestPatch = z.object({
+  displayName: z.string().trim().min(1).max(64).optional(),
+  input: riotInput.optional(),
+  platform: platform.optional(),
+  lane: role.nullable().optional(),
+  lineup: lineup.optional(),
+})
+const candidatePatch = z.object({
+  displayName: z.string().trim().min(1).max(64).optional(),
+  role: role.optional(),
+  status: status.optional(),
+  periodStart: dateOnly.nullable().optional(),
+  periodEnd: dateOnly.nullable().optional(),
+  notes: z.string().max(4000).nullable().optional(),
+  guestId: uuid.nullable().optional(),
+})
+const inviteInput = guestInput.extend({
+  role,
+  status: status.optional(),
+  notes: z.string().max(4000).nullable().optional(),
+  periodStart: dateOnly.nullable().optional(),
+  periodEnd: dateOnly.nullable().optional(),
+})
+const lineupTarget = z.union([z.object({ userId: uuid }).strict(), z.object({ guestId: uuid }).strict()])
+const statsKeys = z.array(z.string().min(1).max(120)).max(30).nullable()
+
+export function registerTryoutsHandlers() {
+  validatedHandle('trials:update', z.tuple([uuid, candidatePatch]), (_e, id, patch) => tryouts.trialsUpdate(id, patch))
+  validatedHandle('trials:invite', z.tuple([uuid, inviteInput]), (_e, groupId, input) => tryouts.trialsInvite(groupId, input))
+
+  validatedHandle('roster:list', z.tuple([uuid]), (_e, groupId) => tryouts.rosterList(groupId))
+  validatedHandle('roster:set-lineup', z.tuple([uuid, lineupTarget, lineup]), (_e, groupId, target, value) => tryouts.rosterSetLineup(groupId, target, value))
+
+  validatedHandle('guests:list', z.tuple([uuid]), (_e, groupId) => tryouts.guestsList(groupId))
+  validatedHandle('guests:add', z.tuple([uuid, guestInput]), (_e, groupId, input) => tryouts.guestAdd(groupId, input))
+  validatedHandle('guests:update', z.tuple([uuid, guestPatch]), (_e, guestId, patch) => tryouts.guestUpdate(guestId, patch))
+  validatedHandle('guests:remove', z.tuple([uuid]), (_e, guestId) => tryouts.guestRemove(guestId))
+  validatedHandle('guests:confirm-merge', z.tuple([uuid, uuid]), (_e, guestId, userId) => tryouts.guestConfirmMerge(guestId, userId))
+  validatedHandle('guests:undo-merge', z.tuple([uuid]), (_e, guestId) => tryouts.guestUndoMerge(guestId))
+  validatedHandle('guests:resolve', z.tuple([uuid]), (_e, guestId) => tryouts.guestResolve(guestId))
+  validatedHandle('guests:games', z.tuple([uuid]), (_e, groupId) => tryouts.guestGamesList(groupId))
+  validatedHandle('guests:detect-games', z.tuple([uuid]), (_e, groupId) => tryouts.guestDetectGames(groupId))
+
+  validatedHandle('stats-selection:get', z.tuple([uuid]), (_e, groupId) => tryouts.statsSelectionGet(groupId))
+  validatedHandle('stats-selection:set', z.tuple([uuid, statsKeys]), (_e, groupId, keys) => tryouts.statsSelectionSet(groupId, keys))
+}

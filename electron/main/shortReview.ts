@@ -6,11 +6,17 @@
  * - No Review row is created, so the charts get no score from it.
  */
 import { getPrisma } from './database'
+import { markReviewAction } from './reviewProgress'
 
 export type ShortReviewSource = 'player' | 'microReview'
 export type ReviewStatus = 'reviewed' | 'pending' | 'to_be_reviewed'
 
 export async function markShortReview(gameId: string, _source: ShortReviewSource): Promise<{ reviewStatus: ReviewStatus }> {
+  // 29/11/2026: a micro-review answer is a complete review (reviewProgress.ts); watching stays the partial one.
+  if (_source === 'microReview') {
+    if (!(await markReviewAction(gameId))) throw new Error('NOT_FOUND')
+    return { reviewStatus: 'reviewed' }
+  }
   const prisma = getPrisma()
   const game = await prisma.game.findUnique({ where: { id: gameId }, select: { reviewStatus: true, review: { select: { id: true } } } })
   if (!game) throw new Error('NOT_FOUND')

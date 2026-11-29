@@ -139,3 +139,11 @@ fin, 4e tier visible ; jungler contre jungler, duo contre duo. Effort ≈ 4 j (B
 (14:00-20:00), **demi-fatale d'équipe après 20:00**, jungler et support au coût d'équipe, snowball de lane limité aux
 erreurs de lane, dès 3:00, cassure de pente × 2, `cs-deficit` critique seulement s'il persiste à 14:00 ; cibles
 révisées (critique 12-20 %, ≥ 12 points sous la base) ; variantes V1-V4 à faire tourner ; 3 points à valider.
+
+**29/11 — phase 2, organisation en late game** : rapport [`engine-reports/2026-11-29-phase2-late-game.md`](engine-reports/2026-11-29-phase2-late-game.md),
+calibré sur 488 parties (827 objectifs après 20:00 ; script et sortie dans le dossier de notes du Chief). T_obj après
+20:00 = max(référence phase 1, prise − 60 s). ADC seul en sidelane : 2,9 %, objectif pris 37,5 % contre 51,5 % → tag ;
+« wave côté objectif puis rejoint » = meilleur cas (70 %) → repère positif. Top seul sans pression : 27 %, − 15 points
+devant comme derrière → tag seulement pour les cas nets (seul côté objectif / au mid / split sans pression, 10 %). Tank :
+8 cas, pas de signal → fusionné dans la règle du top, `late-missed-rejoin` retiré. Prio du mid après 20:00 : 60 % contre
+43,6 % → règle maintenue. 6 questions.

@@ -250,8 +250,12 @@ export const LOOK_ID = /^[a-z0-9_-]{1,32}$/
 
 export async function setMyLook(sb: SupabaseClient, uid: string, look: { iconId: string; bannerId: string }): Promise<boolean> {
   if (!LOOK_ID.test(look.iconId) || !LOOK_ID.test(look.bannerId)) return false
+  // 29/11: only the memberships whose look differs. group_members is in the Realtime publication, so a no-op write
+  // on every app start would send every teammate an event (and a group list reload) for nothing. The ids are
+  // checked above (LOOK_ID: letters, digits, _ and -), so they are safe in the filter.
   const { error } = await sb.from('group_members')
     .update({ profile_icon: look.iconId, profile_banner: look.bannerId })
+    .or(`profile_icon.is.null,profile_icon.neq.${look.iconId},profile_banner.is.null,profile_banner.neq.${look.bannerId}`)
     .eq('user_id', uid)
   return !error
 }

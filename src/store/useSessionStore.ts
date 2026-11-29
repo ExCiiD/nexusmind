@@ -25,6 +25,9 @@ interface Game {
   champion: string
   opponentChampion: string | null
   reviewStatus: 'pending' | 'to_be_reviewed' | 'reviewed'
+  /** Sent by analytics:get-sessions (docs/contracts/review-progress.md). */
+  reviewLevel?: 'none' | 'partial' | 'complete'
+  watchedSec?: number
   role: string
   kills: number
   deaths: number

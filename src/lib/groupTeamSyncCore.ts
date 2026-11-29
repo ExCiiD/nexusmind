@@ -41,6 +41,8 @@ export interface MemberToUpdate {
   puuid?: string
   /** #38: the old Riot ID when this is a rename (the screens show it instead of switching silently). */
   previousRiotId?: string
+  /** 29/11: the lane the staff published for this player, when it differs from this device's (adoptPublishedLanes). */
+  role?: Lane
 }
 
 export interface GroupTeamSyncPlan {
@@ -75,6 +77,12 @@ export function planGroupTeamSync(
   groupMembers: SyncGroupMember[],
   teamMembers: SyncTeamMember[],
   preferredLane: (riotIdKey: string) => string | null | undefined = () => null,
+  /**
+   * 29/11 ("le lobby ne change pas") : a player already on the team takes the lane the group's published roster
+   * gives them, so a lane the staff changed on another device (or the web) shows here too, and this device's next
+   * publish no longer puts the old lane back. A player the published roster does not list keeps their lane.
+   */
+  opts: { adoptPublishedLanes?: boolean } = {},
 ): GroupTeamSyncPlan {
   const players: Array<{ key: string; m: SyncGroupMember }> = []
   const byKey = new Map<string, number>()
@@ -100,7 +108,6 @@ export function planGroupTeamSync(
     const idx = viaPuuid ?? (viaKey !== undefined && !(tm.puuid && players[viaKey].m.puuid && players[viaKey].m.puuid !== tm.puuid) ? viaKey : undefined)
     if (idx === undefined || kept.has(idx)) { remove.push(tm.id); continue }
     kept.add(idx)
-    taken.add(tm.role)
     const { key, m } = players[idx]
     const change: MemberToUpdate = { id: tm.id }
     if (key !== tmKey) {
@@ -113,6 +120,12 @@ export function planGroupTeamSync(
       if (!shown || shown === (tm.ign ?? '').trim()) change.displayName = m.displayName || ign
     }
     if (m.puuid && m.puuid !== tm.puuid) change.puuid = m.puuid
+    if (opts.adoptPublishedLanes) {
+      // Looked up under the current Riot ID: a rename keeps the lane the roster published under the old one.
+      const published = preferredLane(key) ?? (tmKey ? preferredLane(tmKey) : null)
+      if (published && (LANES as readonly string[]).includes(published) && published !== tm.role) change.role = published as Lane
+    }
+    taken.add(change.role ?? tm.role)
     if (Object.keys(change).length > 1) update.push(change)
   }
 

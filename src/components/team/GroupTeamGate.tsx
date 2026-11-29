@@ -9,6 +9,7 @@ import { riotIdKey } from '@/lib/playerCard'
 import { planGroupTeamSync } from '@/lib/groupTeamSyncCore'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { OWN_TEAMS_KEY } from '@/lib/groupQueries'
+import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 const NO_TEAMS: Team[] = []
 
 /** This device's own teams, and the one that is the roster of `groupId`. */
@@ -56,13 +57,16 @@ async function doSync(group: Group): Promise<Team> {
   }
   const current = team.members ?? []
   const region = current.find((m) => m.region)?.region ?? 'EUW1'
-  const plan = planGroupTeamSync(group.members, current, (k) => lanes.get(k))
+  // 29/11: the lanes the staff published win over this device's (a lane changed on another device shows here).
+  const plan = planGroupTeamSync(group.members, current, (k) => lanes.get(k), { adoptPublishedLanes: true })
   for (const id of plan.remove) await window.api.removeTeamMember(id)
   for (const m of plan.add) await window.api.addTeamMember(team.id, { ...m, region })
   // #38: a player who renamed their Riot account (same puuid) keeps their team
   // member (history, pool, stats) — updated in place, not removed and re-added.
   for (const { id, ...change } of plan.update) await window.api.updateTeamMember(id, change)
-  if ((plan.add.length || plan.remove.length || plan.update.length) && isLegacyStaff(group.myRole, group.myStaffRoles)) {
+  // A lane taken from the published roster is already published: no publish back for it alone.
+  const ownChange = plan.add.length || plan.remove.length || plan.update.some(({ id: _id, role: _role, ...rest }) => Object.keys(rest).length > 0)
+  if (ownChange && isLegacyStaff(group.myRole, group.myStaffRoles)) {
     window.api.teamPublishToGroup?.(group.id, team.id).catch(() => { /* retried on the next change */ })
   }
   return team
@@ -73,6 +77,10 @@ async function doSync(group: Group): Promise<Team> {
  * Espace d'équipe, Champion Pool, Draft Sim): the group's team, built from
  * the players who joined the group with their Riot account (19/11/2026 —
  * no team to pick or link by hand any more). Synced each time it mounts.
+ *
+ * 29/11 ("le lobby d'équipe ne change pas") : synced again when another member changes the group (its members,
+ * roles or Riot IDs: the group list reloads, see RealtimeCacheBridge) or the team the staff published (a Realtime
+ * `team` event: lanes), when the window comes back (30 s apart at most), and every 2 min while Realtime is down.
  */
 export function GroupTeamGate({ group, children }: {
   group: Group
@@ -82,17 +90,27 @@ export function GroupTeamGate({ group, children }: {
   const { team, reload } = useGroupTeam(group.id)
   const [state, setState] = useState<'syncing' | 'ready' | 'failed'>('syncing')
   const [error, setError] = useState<string | null>(null)
-  const membersKey = group.members.map((m) => `${m.userId}:${m.role}:${m.riotId ?? ''}`).join('|')
+  const membersKey = group.members.map((m) => `${m.userId}:${m.role}:${m.riotId ?? ''}:${m.puuid ?? ''}:${m.alsoPlays ? 1 : 0}`).join('|')
   const run = useRef(0)
+  const groupRef = useRef(group)
+  groupRef.current = group
+
+  const resync = useCallback((quiet: boolean) => {
+    const id = ++run.current
+    // A background re-sync keeps the roster on screen (no spinner); the first one shows the spinner.
+    if (!quiet) setState('syncing')
+    return syncGroupTeam(groupRef.current)
+      .then(async () => { await reload(); if (id === run.current) setState('ready') })
+      .catch((err: Error) => { if (id === run.current && !quiet) { setError(err.message); setState('failed') } })
+  }, [reload])
 
   useEffect(() => {
-    const id = ++run.current
-    setState('syncing')
-    syncGroupTeam(group)
-      .then(async () => { await reload(); if (id === run.current) setState('ready') })
-      .catch((err: Error) => { if (id === run.current) { setError(err.message); setState('failed') } })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-sync when the group's players change, not on every render
-  }, [group.id, membersKey, reload])
+    void resync(false)
+    // group.id and membersKey are the triggers: the sync reads the group through groupRef.
+  }, [group.id, membersKey, resync])
+
+  // The staff's published team (lanes) changed elsewhere, or the window came back.
+  useRealtimeRefresh(['team'], () => resync(true), 2 * 60_000, { groupId: group.id, immediate: false })
 
   if (state === 'syncing' && !team) return <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
   if (state === 'failed' && !team) {

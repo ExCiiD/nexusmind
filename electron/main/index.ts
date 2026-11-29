@@ -41,6 +41,8 @@ import { registerAssessmentHandlers } from './ipc/assessment.ipc'
 import { registerAnalyticsHandlers } from './ipc/analytics.ipc'
 import { registerStatsHandlers, prefetchGameAnalysis, backfillLanePhaseReports } from './ipc/stats.ipc'
 import { recoverStrandedGames } from './strandedGames'
+import { backfillReviewProgress } from './reviewProgress'
+import { registerReviewProgressHandlers } from './ipc/reviewProgress.ipc'
 import { catchUpRecentGames } from './gameCatchUp'
 import { registerRealtimeHandlers } from './cloud/realtime'
 import { installPerfLog } from './perfLog'
@@ -81,6 +83,7 @@ import { registerSyncHandlers } from './ipc/sync.ipc'
 import { registerAssistantHandlers } from './assistant/assistant.ipc'
 import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
+import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
 import { registerTeamSessionReviewHandlers } from './ipc/teamSessionReview.ipc'
 import { registerTranscriptionHandlers } from './ipc/transcription.ipc'
@@ -448,12 +451,18 @@ async function bootstrap() {
   })
 
   await initDatabase()
+  // 29/11/2026 « Review partielle / complète »: the games already played get their review level from the existing
+  // data (reviewProgress.ts). A few grouped counts; in the background, done before the first screen asks.
+  backfillReviewProgress()
+    .then((r) => { if (r.stamped || r.statusChanged) console.log(`[review-progress] ${r.stamped} stamped, ${r.statusChanged} out of pending`) })
+    .catch((err) => console.warn('[review-progress] catch-up failed:', (err as Error)?.message))
   // The last Riot match lists, so the first screens after a restart do not wait for Riot (matchIdsCache.ts).
   initMatchIdsPersistence(join(app.getPath('userData'), 'match-ids-cache.json'))
 
   registerAuthHandlers()
   registerSessionHandlers()
   registerReviewHandlers()
+  registerReviewProgressHandlers()
   registerAssessmentHandlers()
   registerAnalyticsHandlers()
   registerStatsHandlers()
@@ -478,6 +487,7 @@ async function bootstrap() {
   registerCloudHandlers()
   registerSyncHandlers()
   registerCollabHandlers()
+  registerTryoutsHandlers()
   registerTeamSessionHandlers()
   registerTeamSessionReviewHandlers()
   registerTranscriptionHandlers()

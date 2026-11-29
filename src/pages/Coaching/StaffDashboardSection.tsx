@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 import type { Group } from '@/lib/collab'
 import type { DashboardAlert, PlayerDashboardRow } from '@/lib/staffDashboard'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { useVisiblePolling } from '@/hooks/useVisiblePolling'
+import { REALTIME_BACKUP_POLL_MS } from '@/hooks/useRealtimeRefresh'
 import { fetchStaffDashboard, staffDashboardKey } from '@/lib/staffQueries'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
@@ -35,6 +37,10 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
   // Cached (useCachedQuery): back on the dashboard, the rows show at once and refresh behind.
   const q = useCachedQuery<PlayerDashboardRow[]>(groupId ? staffDashboardKey(groupId) : null, () => fetchStaffDashboard(groupId!))
   const rows: PlayerDashboardRow[] | null = q.data ?? (q.error ? [] : null)
+  // 29/11: the players' figures come from their own sync (not Realtime): read again when the window comes back
+  // (30 s apart at most) and every 15 min while it stays open, never on a timer while hidden.
+  const reload = q.reload
+  useVisiblePolling(() => reload().catch(() => undefined), REALTIME_BACKUP_POLL_MS, !!groupId, false)
 
   if (staffGroups.length === 0) return null
 

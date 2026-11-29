@@ -3,6 +3,7 @@ import { getPrisma } from '../database'
 import { readMatch, readTimeline, saveMatch, saveTimeline } from '../matchStore'
 import { platformOfMatchId } from '../gameCatchUpCore'
 import { tryUnlockBadge } from '../badgeUnlock'
+import { noteReviewAction, refreshAfterReviewRemoved } from '../reviewProgress'
 import { normalizeCustomResults, objectiveRespectedOf, sessionObjectivesOf } from '../../../src/lib/sessionObjectives'
 import { extractDetailedStats, getMatch, getMatchTimeline } from '../riotClient'
 export function registerReviewHandlers() {
@@ -57,6 +58,8 @@ export function registerReviewHandlers() {
         where: { id: data.gameId },
         data: { reviewStatus: 'reviewed' },
       })
+      // « Review complète » (29/11): objectives ticked, notes written.
+      noteReviewAction(data.gameId)
 
       const user = await prisma.user.findFirst({ where: { isActive: true } })
       if (user && !existingReview) {
@@ -110,7 +113,8 @@ export function registerReviewHandlers() {
     const review = await prisma.review.findUnique({ where: { gameId } })
     if (!review) return { success: false }
     await prisma.review.delete({ where: { gameId } })
-    await prisma.game.update({ where: { id: gameId }, data: { reviewStatus: 'pending' } })
+    // 29/11: back to pending only when nothing else reviewed the game (other actions, 60 s watched).
+    await refreshAfterReviewRemoved(gameId)
     return { success: true }
   })
 

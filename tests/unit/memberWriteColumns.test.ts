@@ -30,6 +30,7 @@ function fakeSupabase() {
       const query: Record<string, unknown> = {
         update: (payload: Record<string, unknown>) => { updates.push({ table, payload }); return query },
         eq: () => query,
+        or: () => query,
         then: (resolve: (v: unknown) => unknown) => resolve({ data: null, error: null }),
       }
       return query

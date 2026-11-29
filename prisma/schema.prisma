@@ -139,6 +139,12 @@ model Game {
   champion         String
   opponentChampion String?
   reviewStatus     String   @default("pending")
+  /// 29/11/2026 « Review partielle » (src/lib/reviewStatusCore.ts): cumulated seconds of the game's video played
+  /// (real playback only, sent by batches). 60 s = partial review. Synced with the row.
+  watchedSec       Float    @default(0)
+  /// 29/11/2026 « Review complète »: first action of the player on the game (micro-review, mistake added / removed /
+  /// retagged, objective ticked, note). Caught up at launch from the existing data. Synced with the row.
+  reviewActionAt   DateTime?
   role             String
   kills            Int
   deaths           Int

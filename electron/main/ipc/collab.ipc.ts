@@ -1,4 +1,4 @@
-import { refreshRealtimeGroups } from '../cloud/realtime'
+import { onRealtimeEvent, refreshRealtimeGroups } from '../cloud/realtime'
 import { availabilityExceptionInput, availabilityRuleInput } from '../availabilityTime'
 import { z } from 'zod'
 import { validatedHandle } from './validate'
@@ -15,6 +15,9 @@ const role = z.enum(['coach', 'manager', 'analyst', 'player'])
 const objectiveId = z.string().min(1).max(64)
 
 export function registerCollabHandlers() {
+  // 29/11: another member changed the group, its members, roles or looks (Realtime `members`): the cached group list
+  // goes before the windows reload it (main listeners run first, cloud/realtime.ts).
+  onRealtimeEvent((e) => { if (e.topic === 'members') collab.invalidateGroupsCache() })
   validatedHandle('collab:list-groups', z.tuple([]), () => collab.listMyGroups())
   // Perf gain 4: status + groups in one call at start-up.
   validatedHandle('collab:bootstrap', z.tuple([]), () => collab.bootstrap())
@@ -285,10 +288,12 @@ export function registerCollabHandlers() {
   validatedHandle('report:revoke-share', z.tuple([uuid]), (_e, id) => collab.reportRevokeShare(id))
 
   const trialRole = z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])
-  const trialStatus = z.enum(['trialing', 'kept', 'rejected'])
+  // 29/11 (tryouts): 'invited', and a candidate can point at a guest player (tryouts.ipc.ts holds the new handlers).
+  const trialStatus = z.enum(['invited', 'trialing', 'kept', 'rejected'])
   const candidateInput = z.object({
     displayName: z.string().trim().min(1).max(64), role: trialRole,
     periodStart: dateOnly.nullable().optional(), periodEnd: dateOnly.nullable().optional(), notes: z.string().max(4000).nullable().optional(),
+    status: trialStatus.optional(), guestId: uuid.nullable().optional(),
   })
   const evaluationInput = z.object({ criterion: z.string().trim().min(1).max(80), score: z.number().int().min(1).max(5), note: z.string().max(1000).nullable().optional() })
 

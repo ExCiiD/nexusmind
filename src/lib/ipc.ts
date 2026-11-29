@@ -27,6 +27,7 @@ import type {
   CoachObjectiveCheck,
 } from '../components/Assistant/types'
 import type { WeeklyAwards } from './weeklyAwardsCore'
+import type { GameReviewProgress, ReviewRateScope, ReviewRateSummary } from './reviewStatusCore'
 
 /** Weekly MVP / Grinder awards of a team roster (team:weekly-awards); rules in weeklyAwardsCore.ts. */
 export type { AwardKind, AwardHolder, AwardRaceEntry, WeeklyAwards } from './weeklyAwardsCore'
@@ -383,6 +384,15 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
    * does it). Desktop only.
    */
   gameMarkShortReview?: (gameId: string, source: 'player' | 'microReview') => Promise<{ reviewStatus: 'reviewed' | 'pending' | 'to_be_reviewed' }>
+  /**
+   * « Review partielle / complète » (DECISIONS 29/11, docs/contracts/review-progress.md). Desktop only (optional).
+   * reviewAddWatchTime: one batch of played seconds of the game's video (60 s cumulated = partial review).
+   */
+  reviewAddWatchTime?: (gameId: string, seconds: number) => Promise<GameReviewProgress>
+  /** Level ('none' | 'partial' | 'complete'), played seconds and status of some games, by id (unknown ids left out). */
+  reviewProgress?: (gameIds: string[]) => Promise<Record<string, GameReviewProgress>>
+  /** Review rate (complete 1, partial 0.5) with the counts « X complètes, Y partielles ». */
+  reviewRate?: (scope?: ReviewRateScope) => Promise<ReviewRateSummary>
 
   saveReview: (data: {
     gameId: string

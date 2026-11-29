@@ -1,3 +1,4 @@
+import { levelOfGame } from '@/lib/reviewLevelView'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChampionMatchup } from '@/components/ChampionMatchup'
@@ -148,8 +149,8 @@ export function ReviewPage() {
     }
     if (!session) return null
     return (
-      session.games?.find((g: any) => !g.review && g.reviewStatus !== 'to_be_reviewed') ??
-      session.games?.find((g: any) => !g.review && g.reviewStatus === 'to_be_reviewed') ??
+      session.games?.find((g: any) => levelOfGame(g) === 'none' && g.reviewStatus !== 'to_be_reviewed') ??
+      session.games?.find((g: any) => levelOfGame(g) === 'none' && g.reviewStatus === 'to_be_reviewed') ??
       null
     )
   }, [session, historicContext, requestedGameId])

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
+import { reviewLevelOfRow } from '../reviewProgress'
 import { OFF_SESSION_OBJECTIVE_ID } from '../offSessionGames'
 import { FUNDAMENTALS } from '../../../src/lib/constants/fundamentals'
 
@@ -155,6 +156,9 @@ export function registerAnalyticsHandlers() {
           champion: g.champion,
           opponentChampion: g.opponentChampion,
           reviewStatus: g.reviewStatus,
+          // 29/11/2026 « Review partielle / complète » (docs/contracts/review-progress.md)
+          reviewLevel: reviewLevelOfRow(g),
+          watchedSec: g.watchedSec,
           role: g.role,
           kills: g.kills,
           deaths: g.deaths,
@@ -214,6 +218,7 @@ export function registerAnalyticsHandlers() {
     return sessions.flatMap((s) =>
       s.games.map((g) => ({
         ...g,
+        reviewLevel: reviewLevelOfRow(g),
         objectiveId: s.objectiveId,
         subObjective: s.subObjective,
         offSession: s.objectiveId === OFF_SESSION_OBJECTIVE_ID,

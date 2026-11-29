@@ -9,6 +9,7 @@ function fakeSupabase(results: Array<{ data?: unknown; error?: unknown }>) {
   const query = {
     select: (...a: unknown[]) => { calls.push(['select', ...a]); return query },
     update: (...a: unknown[]) => { calls.push(['update', ...a]); return query },
+    or: (...a: unknown[]) => { calls.push(['or', ...a]); return query },
     eq: (...a: unknown[]) => { calls.push(['eq', ...a]); return next() },
     in: (...a: unknown[]) => { calls.push(['in', ...a]); return next() },
   }
@@ -17,12 +18,13 @@ function fakeSupabase(results: Array<{ data?: unknown; error?: unknown }>) {
 }
 
 describe('setMyLook', () => {
-  it("writes the icon and banner on the player's own memberships", async () => {
+  it("writes the icon and banner on the player's own memberships, only where they differ (no Realtime echo)", async () => {
     const { sb, calls } = fakeSupabase([{ error: null }])
     await expect(setMyLook(sb, 'u1', { iconId: 'halo', bannerId: 'abysse' })).resolves.toBe(true)
     expect(calls).toEqual([
       ['from', 'group_members'],
       ['update', { profile_icon: 'halo', profile_banner: 'abysse' }],
+      ['or', 'profile_icon.is.null,profile_icon.neq.halo,profile_banner.is.null,profile_banner.neq.abysse'],
       ['eq', 'user_id', 'u1'],
     ])
   })

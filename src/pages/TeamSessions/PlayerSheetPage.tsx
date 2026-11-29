@@ -15,6 +15,7 @@ import type { IndivState } from '@/components/TeamSession/PlayerIndivBlocks'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { cn } from '@/lib/utils'
 import { historyApi, type PlayerSessionStats, type TeamSessionHistoryDetail } from './historyContract'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
@@ -56,6 +57,8 @@ export function PlayerSheetPage() {
     }
   }, [calendarEventId])
   useEffect(() => { void load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['team_sessions', 'team_session_reviews'], load)
 
   // Timeline figures (isolation, gaps, radar…). Games whose cached timeline lacks the per-player block are extracted
   // automatically once on opening (enrich); `extract` also fetches the timelines that were never cached.

@@ -11,6 +11,7 @@ import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import { collabErrorKey } from '@/lib/collab'
 import type { DevPlan, NewAxisInput } from '@/lib/devPlan'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 interface Props {
   groupId: string
@@ -31,8 +32,9 @@ export function DevPlanCard({ groupId, playerId, mode, meta }: Props) {
 
   const [plan, setPlan] = useState<DevPlan | null | undefined>(undefined)
 
+  // A reload keeps the plan on screen: the spinner only for another player or group.
+  useEffect(() => { setPlan(undefined) }, [groupId, playerId, mode])
   const load = useCallback(async () => {
-    setPlan(undefined)
     try {
       const p = mode === 'staff' ? await window.api.devPlanGetForPlayer(groupId, playerId) : await window.api.devPlanGetMine(groupId)
       setPlan(p)
@@ -43,6 +45,8 @@ export function DevPlanCard({ groupId, playerId, mode, meta }: Props) {
   }, [groupId, playerId, mode, t, toast])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load, { groupId })
 
   if (plan === undefined) return <Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" />
 

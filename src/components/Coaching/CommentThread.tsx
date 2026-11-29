@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
 import { collabErrorKey, type ReviewComment } from '@/lib/collab'
 import type { NameOf } from '@/hooks/useCollab'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60)
@@ -55,6 +56,8 @@ export function CommentThread({ reviewId, playerId, groupId, gameId, myUserId, a
   }, [reviewId, playerId, onLoaded])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load, { groupId: groupId ?? null })
 
   const targetGroup = groupId ?? comments?.[0]?.groupId
   const isPlayer = !playerId

@@ -22,6 +22,7 @@ import {
   NOTE_TAGS, composeNote, groupByDay, mainRole, parseNote, playerStatus, reviewStats, topChampions,
   type NoteTag, type SessionDay,
 } from '@/lib/playerDossier'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 interface Props {
   staffGroups: Group[]
@@ -104,6 +105,8 @@ function PlayerView({ player, picker, myUserId, nameOf }: { player: PlayerRef; p
   }, [player.userId, player.groupId, t, toast])
 
   useEffect(() => { load() }, [load])
+  // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
+  useSharedDataRefresh(['coaching'], load, { groupId: player.groupId })
 
   const list = useMemo(() => sessions ?? [], [sessions])
   const stats = reviewStats(list)
@@ -451,6 +454,7 @@ function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: st
   }, [groupId, playerId, t, toast])
 
   useEffect(() => { load() }, [load])
+  useSharedDataRefresh(['coaching'], load, { groupId })
 
   const add = async () => {
     if (!body.trim()) return

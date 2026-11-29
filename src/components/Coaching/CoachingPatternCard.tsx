@@ -5,6 +5,7 @@ import { AlertTriangle, Repeat, BarChart2, CheckCircle2 } from 'lucide-react'
 import { useLocalizedFundamentalList } from '@/lib/constants/useFundamentals'
 import { findFundamentalLabel, findKpiLabel } from '@/lib/fundamentals'
 import type { CoachingPatterns } from '@/lib/ipc'
+import type { ReviewRateSummary } from '@/lib/reviewStatusCore'
 import { cn } from '@/lib/utils'
 
 /**
@@ -16,12 +17,15 @@ export function CoachingPatternCard() {
   const allFundamentals = useLocalizedFundamentalList()
   const [patterns, setPatterns] = useState<CoachingPatterns | null>(null)
   const [loading, setLoading] = useState(true)
+  // Complete = 1, partial = 0.5 (decision 29/11); absent on the web build: the patterns' own rate is used then.
+  const [rate, setRate] = useState<ReviewRateSummary | null>(null)
 
   useEffect(() => {
     window.api.getCoachingPatterns()
       .then(setPatterns)
       .catch(() => setPatterns(null))
       .finally(() => setLoading(false))
+    window.api.reviewRate?.().then(setRate).catch(() => setRate(null))
   }, [])
 
   if (loading || !patterns || patterns.totalSessionsAnalyzed < 2) return null
@@ -29,7 +33,9 @@ export function CoachingPatternCard() {
   const hasWeakKpis = patterns.weakKpis.length > 0
   const hasRepeatedObjective =
     patterns.mostRepeatedObjective && patterns.mostRepeatedObjective.count >= 3
-  const lowCompletionRate = patterns.reviewCompletionRate < 60
+  const rateValue = rate && rate.ratePct != null ? rate.ratePct : patterns.reviewCompletionRate
+  const detail = rate && rate.ratePct != null ? t('coaching.patterns.reviewRateDetail', { complete: rate.complete, partial: rate.partial }) : null
+  const lowCompletionRate = rateValue < 60
   const hasHighDeaths = patterns.highDeathsWarning
 
   if (!hasWeakKpis && !hasRepeatedObjective && !lowCompletionRate && !hasHighDeaths) return null
@@ -117,9 +123,10 @@ export function CoachingPatternCard() {
             <p className="text-sm text-hextech-text">
               <Trans
                 i18nKey="coaching.patterns.reviewRateLow"
-                values={{ rate: patterns.reviewCompletionRate }}
+                values={{ rate: rateValue }}
                 components={{ red: <span className="font-semibold text-hextech-red" /> }}
               />
+              {detail && <span className="text-hextech-text-dim"> · {detail}</span>}
             </p>
           </div>
         ) : (
@@ -128,9 +135,10 @@ export function CoachingPatternCard() {
             <p className="text-sm text-hextech-text">
               <Trans
                 i18nKey="coaching.patterns.reviewRate"
-                values={{ rate: patterns.reviewCompletionRate }}
+                values={{ rate: rateValue }}
                 components={{ green: <span className="font-semibold text-hextech-green" /> }}
               />
+              {detail && <span className="text-hextech-text-dim"> · {detail}</span>}
             </p>
           </div>
         )}
