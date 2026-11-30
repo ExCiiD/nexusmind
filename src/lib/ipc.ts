@@ -729,11 +729,16 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   ) => Promise<TeamSynergyStats>
   importCustomGameCsv: (
     teamId: string,
-    opts?: { csvContent?: string; filename?: string; forceType?: 'scrim' | 'tournament' },
+    opts?: {
+      csvContent?: string; filename?: string; forceType?: 'scrim' | 'tournament'
+      /** A .rofl replay: its first 64 bytes, its last ≤ 4 MB + 4 bytes, its size and last-modified time. */
+      rofl?: { head: Uint8Array; tail: Uint8Array; size: number; lastModified?: number }
+    },
   ) => Promise<
     | { canceled: true }
     | { canceled: false; warning: 'filename-missing-type'; filename: string }
-    | { canceled: false; gameId: string; gameType: 'scrim' | 'tournament'; participants: number; filename: string; win: boolean | null }
+    | { canceled: false; duplicate: true; existingId: string; filename: string; teamSessionFilled: number }
+    | { canceled: false; gameId: string; gameType: 'scrim' | 'tournament'; participants: number; filename: string; win: boolean | null; teamSessionFilled: number }
   >
   listCustomGames: (teamId: string, gameType?: 'scrim' | 'tournament') => Promise<CustomGame[]>
   deleteCustomGame: (id: string) => Promise<{ ok: true }>

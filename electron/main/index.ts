@@ -79,7 +79,8 @@ import { registerBookmarkHandlers } from './ipc/bookmarks.ipc'
 import { registerDataHandlers } from './ipc/data.ipc'
 import { registerCloudHandlers } from './ipc/cloud.ipc'
 import { isCloudConfigured, getSupabase, retryPendingSecretDeletes } from './cloud/supabase'
-import { listMyLiveSessions, reportSessionGame, setOurTeamId } from '../../src/lib/teamSessionsCore'
+import { listMyLiveSessions, reportSessionGame } from '../../src/lib/teamSessionsCore'
+import { uploadTeamMatchJson } from './teamMatchUpload'
 import { startSessionAutoClose } from './sessionAutoClose'
 import { startMatchCachePurge } from './matchCachePurge'
 import { registerVideoRetentionHandlers, startVideoRetention, scheduleVideoPurgeSoon } from './videoRetention'
@@ -422,28 +423,6 @@ async function reportCustomToLiveTeamSessions(matchId: string): Promise<void> {
   }
 }
 
-/**
- * 01/12/2026 (« Oui, lecture LCU »): a custom game read from the League client (lcuImport.ts) also fills the team
- * session's copy: the rows of this match with no data yet get the client's match (same shape as Riot's).
- */
-async function uploadTeamMatchJson(matchId: string, match: unknown, selfTeamId?: 100 | 200): Promise<void> {
-  if (!isCloudConfigured()) return
-  try {
-    const sb = getSupabase()
-    const { data, error } = await sb.from('team_session_games').select('id').eq('match_id', matchId).is('match_json', null)
-    if (error || !data?.length) return
-    for (const row of data as Array<{ id: string }>) {
-      // Cyber L1: the update itself re-checks that the row is still empty (a teammate may have filled it meanwhile).
-      const { error: upErr } = await sb.from('team_session_games').update({ match_json: match, status: 'fetched' }).eq('id', row.id).is('match_json', null)
-      if (upErr) { console.warn('[main] team match upload failed:', upErr.message); continue }
-      // The uploader played in this team game: its side is ours (the client's raw puuids rarely match the roster).
-      if (selfTeamId) await setOurTeamId(sb, row.id, selfTeamId).catch(() => {})
-    }
-    console.log(`[main] client data of ${matchId} uploaded to ${data.length} team game(s)`)
-  } catch (err) {
-    console.warn('[main] uploadTeamMatchJson failed:', (err as Error)?.message)
-  }
-}
 
 /** The usual post-game work for a game read from the client: refresh, analysis (timeline cached), team copy. */
 async function afterCustomImported(r: Extract<LcuImportResult, { ok: true }>): Promise<void> {

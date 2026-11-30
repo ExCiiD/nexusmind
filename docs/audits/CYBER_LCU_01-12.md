@@ -98,3 +98,76 @@ Demandée par le Chief (décision utilisateur « Oui, lecture LCU », en lecture
   `git diff --stat` ne touche que `confidentialite.html`. Les deux versions doivent dire la même chose. **Correctif :**
   ajouter à `privacy.html` la traduction de la ligne française. Si M1 n'est pas appliqué, mentionner aussi l'identifiant
   Riot des autres joueurs.
+
+## Passe rapide : import .rofl dans Team › Scrim / Tournament (01/12/2026)
+
+Fichiers : `electron/main/customGameImportCore.ts`, `electron/main/teamMatchUpload.ts`, `team:import-custom-game-csv`
+dans `electron/main/ipc/team.ipc.ts`, et `buildMatchFromRofl` (option `shared`) dans `roflCore.ts`. Revue de code, plus
+une lecture seule des politiques RLS et des droits sur la production.
+
+**Verdict : OK, aucun correctif requis.**
+
+| Point | Verdict |
+| --- | --- |
+| Bornes des tranches et fichiers hostiles | OK |
+| Aucun identifiant brut ne fuit | OK |
+| Garde `.is('match_json', null)` | OK (L1 corrigé) |
+| Aucun remplissage de la session d'un autre groupe | OK |
+| Correctifs de la revue LCU | M1 corrigé, T1 non relu ici |
+
+### Bornes des tranches et fichiers hostiles : OK
+
+`parseRoflSlices` revérifie tout ce que le renderer envoie :
+- La taille doit être un entier entre 70 octets et 300 Mo.
+- `head` doit être un `Uint8Array` d'exactement 64 octets, et `tail` un `Uint8Array` d'exactement `min(taille, 4 Mo + 4)`.
+- La longueur des métadonnées est relue sur les 4 derniers octets puis bornée par `roflMetadataSpan` (4 Mo au plus,
+  après l'en-tête).
+- Le bloc doit tomber entièrement dans la tranche reçue, sans quoi l'import échoue avec `bad-metadata-length`.
+
+La suite est la même analyse que pour l'import .rofl déjà revu (R1 à R3) :
+- `JSON.parse` sur 4 Mo au plus, sous `try` : une « bombe » d'imbrication donne `bad-metadata`.
+- 16 joueurs au plus, entiers entre 0 et 10 M, champion conforme à `^[A-Za-z0-9]{1,30}$`, filtre bidi et contrôle.
+- Les blocs zstd ne sont jamais lus.
+
+Chemins :
+- Le nom de fichier ne sert qu'à `matchIdFromRoflName`, qui retire tout répertoire, impose une regex et une liste
+  blanche des plateformes, puis à la détection scrim / tournoi par sous-chaîne. Il n'est jamais utilisé pour ouvrir un
+  fichier.
+- Si le fichier est choisi dans la boîte de dialogue, le chemin vient du processus main, et `readRoflFile` fait les
+  contrôles `lstat` / `fstat` déjà revus.
+
+### Aucun identifiant brut ne fuit : OK
+
+- Copie partagée (`shared`) :
+  - un joueur que l'app connaît reçoit son puuid d'app ;
+  - le joueur du PC reçoit son propre puuid d'app ;
+  - **tous les autres reçoivent `rofl-unknown-<n>`**, jamais le puuid brut du replay (`roflCore.ts:248-250`).
+- Le même correctif est appliqué au chemin LCU : `lcuCore.ts:153` donne `lcu-unknown-<pid>`. **M1 est corrigé.**
+- Il ne reste que les champs déjà revus : Riot ID, champion, équipe, positions et compteurs.
+
+### Garde `match_json` vide : OK
+
+- `teamMatchUpload.ts:18-19` fait la mise à jour avec `.eq('id', …).is('match_json', null).select('id')`. Une ligne
+  remplie entre la lecture et l'écriture n'est donc pas touchée. **L1 est corrigé** pour les deux chemins, LCU et .rofl.
+- `our_team_id` n'est posé qu'après une écriture réussie, et seulement depuis le camp du joueur du PC.
+
+### Aucun remplissage de la session d'un autre groupe : OK
+
+Vérifié en lecture seule sur la production :
+- La lecture exige `group_role` non nul : un utilisateur ne voit que les parties de session de ses propres groupes.
+- La mise à jour exige d'avoir déclaré la partie (`reported_by = auth.uid()`) ou `can_manage_session` sur le groupe de la
+  session.
+- authenticated ne peut modifier que 4 colonnes (`enemy_team_name`, `match_json`, `our_team_id`, `status`). Il n'a pas
+  l'UPDATE sur la table, donc ne peut pas déplacer une ligne vers une autre session (`session_id`).
+
+Conséquence fonctionnelle, pas de sécurité : un simple membre qui n'a pas déclaré la partie ne remplit rien, et l'import
+indique 0 partie remplie.
+
+### Remarques (préexistantes, hors de ce lot)
+
+- Le handler `team:import-custom-game-csv` utilise `ipcMain.handle` sans schéma zod. `csvContent` et `filename`
+  venant du renderer ne sont pas bornés, contrairement à l'import ReplayBook (2 Mo). Pour plus de sûreté, passer à
+  `validatedHandle`, avec `csvContent` de 2 Mo au plus et `filename` en `shortText`.
+- authenticated a `TRUNCATE` sur `team_session_games` (droit par défaut de Supabase). PostgREST ne l'expose pas, donc
+  ce n'est pas exploitable par l'API, mais il peut être retiré.
+- Confiance : comme pour L2, une copie issue d'un replay ou du client n'a aucune garantie Riot.

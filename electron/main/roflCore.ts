@@ -237,12 +237,20 @@ export function buildMatchFromRofl(input: {
    * (hence the app) an app-encrypted one: without this, History and the per-account summaries never find the player.
    */
   self?: { index: number; puuid: string }
+  /**
+   * For a copy shared with a team (Cyber M1, 01/12/2026): the app puuids by riotIdKey; every other player is
+   * rofl-unknown-<n>, never the replay's raw puuid.
+   */
+  shared?: { appPuuids: ReadonlyMap<string, string>; riotIdKey: (gameName: string | null, tagLine: string | null) => string }
 }): any {
   const durationSec = Math.round(input.meta.gameLengthMs / 1000)
   const end = input.gameEndAt.getTime()
+  const otherPuuid = (p: RoflPlayer, i: number): string => input.shared
+    ? input.shared.appPuuids.get(input.shared.riotIdKey(p.riotIdGameName, p.riotIdTagline)) ?? `rofl-unknown-${i + 1}`
+    : p.puuid ?? `rofl-unknown-${i + 1}`
   const participants = input.meta.players.map((p, i) => ({
     participantId: i + 1,
-    puuid: input.self?.index === i ? input.self.puuid : p.puuid ?? `rofl-unknown-${i + 1}`,
+    puuid: input.self?.index === i ? input.self.puuid : otherPuuid(p, i),
     riotIdGameName: p.riotIdGameName ?? '',
     riotIdTagline: p.riotIdTagline ?? '',
     championName: p.championName,

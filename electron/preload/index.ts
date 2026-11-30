@@ -590,7 +590,10 @@ const api = {
   dedupeTeamMembers: (teamId: string) => ipcRenderer.invoke('team:dedupe-members', teamId),
   computeTeamSynergyStats: (teamId: string, opts?: { matchesPerMember?: number; minTogether?: number }) =>
     ipcRenderer.invoke('team:compute-synergy-stats', teamId, opts),
-  importCustomGameCsv: (teamId: string, opts?: { csvContent?: string; filename?: string; forceType?: 'scrim' | 'tournament' }) =>
+  importCustomGameCsv: (teamId: string, opts?: {
+    csvContent?: string; filename?: string; forceType?: 'scrim' | 'tournament'
+    rofl?: { head: Uint8Array; tail: Uint8Array; size: number; lastModified?: number }
+  }) =>
     ipcRenderer.invoke('team:import-custom-game-csv', teamId, opts),
   listCustomGames: (teamId: string, gameType?: 'scrim' | 'tournament') =>
     ipcRenderer.invoke('team:list-custom-games', teamId, gameType),

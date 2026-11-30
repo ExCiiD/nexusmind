@@ -143,7 +143,7 @@ describe('the client is only ever read, and only these paths', () => {
     expect(src).toMatch(/method: 'GET'/)
     expect(src).not.toMatch(/method: '(POST|PUT|PATCH|DELETE)'/)
     // Cyber L1: the team copy is only written while still empty, re-checked by the update itself.
-    const index = (await import('fs')).readFileSync(require('path').join(__dirname, '../../electron/main/index.ts'), 'utf8')
+    const index = (await import('fs')).readFileSync(require('path').join(__dirname, '../../electron/main/teamMatchUpload.ts'), 'utf8')
     expect(index).toContain(".update({ match_json: match, status: 'fetched' }).eq('id', row.id).is('match_json', null)")
   })
 })

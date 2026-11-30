@@ -8,8 +8,13 @@
 
 import { ipcMain, dialog, BrowserWindow } from 'electron'
 import { inBackground, withRiotPriority } from '../riotPriority'
-import { readFileSync, existsSync } from 'node:fs'
-import { basename } from 'node:path'
+import { readFileSync, existsSync, statSync } from 'node:fs'
+import { basename, extname } from 'node:path'
+import { RoflParseError, buildMatchFromRofl, findRoflPlayer, matchIdFromRoflName, ownPuuidFor, type RoflHeader, type RoflMetadata } from '../roflCore'
+import { readRoflFile } from '../roflImport'
+import { findDuplicateCustomGame, gameEndFromFileTime, parseRoflSlices, participantsFromRofl, roflDurationSec } from '../customGameImportCore'
+import { riotIdKey } from '../lcuCore'
+import { uploadTeamMatchJson } from '../teamMatchUpload'
 import { getPrisma } from '../database'
 import { getMatchIds, getMatch, getAccountByRiotId, getChampionMasteries, getSeasonMatchIds, RiotNotFoundError } from '../riotClient'
 import { RiotAuthError } from '../riotTransport'
@@ -479,6 +484,43 @@ async function customGamesOf(team: { id: string; groupId: string | null; isOppon
   } catch (err) {
     console.warn('[team] could not read the group custom games:', (err as Error)?.message)
     return local
+  }
+}
+
+/**
+ * 01/12/2026: a .rofl imported in Scrim stats whose game is also a team session game with no data yet fills that copy.
+ * The match id comes from the file name (EUW1-1234567890.rofl); a renamed replay fills nothing. Players are stamped with
+ * the app puuids this PC knows (its accounts, its rosters' players); every other one is rofl-unknown-<n>, never the
+ * replay's raw puuid (Cyber M1). Returns how many team games were filled; never throws.
+ */
+async function shareRoflWithTeamSessions(filename: string, parsed: { header: RoflHeader; meta: RoflMetadata }, lastModifiedMs?: number): Promise<number> {
+  const matchId = matchIdFromRoflName(filename)
+  if (!matchId || !isCloudConfigured()) return 0
+  try {
+    const prisma = getPrisma()
+    const user = await getActiveUser()
+    const accounts = user ? await prisma.account.findMany({ where: { userId: user.id } }) : []
+    const own = [
+      ...(user ? [{ puuid: user.puuid, gameName: user.summonerName, tagLine: user.tagLine }] : []),
+      ...accounts.map((a) => ({ puuid: a.puuid, gameName: a.gameName ?? '', tagLine: a.tagLine ?? '' })),
+    ].filter((a) => !!a.puuid)
+    const appPuuids = new Map<string, string>()
+    const members = await prisma.teamMember.findMany({ where: { puuid: { not: null } }, select: { ign: true, tagLine: true, puuid: true } }).catch(() => [])
+    for (const m of members) if (m.puuid && m.ign) appPuuids.set(riotIdKey(m.ign, m.tagLine), m.puuid)
+    for (const a of own) if (a.gameName) appPuuids.set(riotIdKey(a.gameName, a.tagLine), a.puuid)
+    const players = parsed.meta.players
+    const idx = findRoflPlayer(players, { puuids: own.map((a) => a.puuid), riotIds: own })
+    const selfPuuid = idx >= 0 ? ownPuuidFor(players[idx], own) : null
+    const match = buildMatchFromRofl({
+      matchId, gameVersion: parsed.header.gameVersion, meta: parsed.meta, queueType: 'custom',
+      gameEndAt: gameEndFromFileTime(lastModifiedMs, Date.now()),
+      ...(selfPuuid ? { self: { index: idx, puuid: selfPuuid } } : {}),
+      shared: { appPuuids, riotIdKey },
+    })
+    return await uploadTeamMatchJson(matchId, match, idx >= 0 ? players[idx].teamId : undefined)
+  } catch (err) {
+    console.warn('[team] could not share the replay with the team session:', (err as Error)?.message)
+    return 0
   }
 }
 
@@ -1313,15 +1355,27 @@ export function registerTeamHandlers() {
     /** Override the auto-detected type; useful when the user confirms a
      *  filename-warning dialog on the renderer side. */
     forceType?: 'scrim' | 'tournament'
+    /**
+     * 01/12/2026: a .rofl replay instead of a CSV, as two bounded slices read by the renderer (its first 64 bytes and
+     * its last ≤ 4 MB + 4, customGameImportCore.ts), its size, and its last-modified time (≈ the game's end).
+     */
+    rofl?: { head: Uint8Array; tail: Uint8Array; size: number; lastModified?: number }
   } = {}) => {
     let csvText = opts.csvContent
     let filename = opts.filename
+    let readRofl: (() => { header: RoflHeader; meta: RoflMetadata }) | null = null
+    let roflModifiedMs: number | undefined
+    if (opts.rofl) {
+      const { head, tail, size } = opts.rofl
+      readRofl = () => parseRoflSlices(head, tail, size)
+      roflModifiedMs = opts.rofl.lastModified
+    }
 
-    if (!csvText) {
+    if (!csvText && !readRofl) {
       const parentWindow = BrowserWindow.getFocusedWindow() ?? undefined
       const dialogOptions: Electron.OpenDialogOptions = {
-        title: 'Import scrim / tournament CSV',
-        filters: [{ name: 'CSV (Replaybook export)', extensions: ['csv'] }],
+        title: 'Import scrim / tournament (CSV or .rofl)',
+        filters: [{ name: 'Replaybook CSV or League replay', extensions: ['csv', 'rofl'] }],
         properties: ['openFile'],
       }
       const result = parentWindow
@@ -1330,10 +1384,15 @@ export function registerTeamHandlers() {
       if (result.canceled || !result.filePaths[0]) return { canceled: true as const }
       const path = result.filePaths[0]
       if (!existsSync(path)) throw new Error(`File not found: ${path}`)
-      csvText = readFileSync(path, 'utf-8')
+      if (extname(path).toLowerCase() === '.rofl') {
+        readRofl = () => readRoflFile(path)
+        roflModifiedMs = statSync(path).mtimeMs
+      } else {
+        csvText = readFileSync(path, 'utf-8')
+      }
       filename = basename(path)
     }
-    if (!filename) filename = 'imported.csv'
+    if (!filename) filename = readRofl ? 'imported.rofl' : 'imported.csv'
 
     // Filename-based type detection. Case-insensitive substring match. Accept
     // both "tournoi" (FR) and "tournament" (EN) since the user mixes both.
@@ -1353,72 +1412,87 @@ export function registerTeamHandlers() {
       }
     }
 
-    // Parse CSV
-    const rows = parseCsv(csvText)
-    if (rows.length === 0) throw new Error('CSV appears to be empty (no parseable rows).')
-
-    // Build a key-normalizer so callers can write CSV with either UPPER or
-    // lower case headers, and so multiple aliases for the same field work.
-    const getField = (row: Record<string, string>, ...keys: string[]): string | undefined => {
-      for (const k of keys) {
-        const found = Object.keys(row).find((rk) => rk.toLowerCase() === k.toLowerCase())
-        if (found && row[found] !== undefined && row[found] !== '') return row[found]
+    let participants: Array<{ playerName: string; teamId: number; win: boolean }>
+    let durationSec: number
+    let roflParsed: { header: RoflHeader; meta: RoflMetadata } | null = null
+    if (readRofl) {
+      // The replay's own end-of-game rows, mapped like the CSV export of the same game (customGameImportCore.ts).
+      try {
+        roflParsed = readRofl()
+      } catch (err) {
+        throw new Error(err instanceof RoflParseError ? `rofl:${err.code}` : 'rofl:not-a-file')
       }
-      return undefined
-    }
-    const num = (v: string | undefined): number => {
-      if (v === undefined || v === '') return 0
-      const n = Number(v.replace(/[,_\s]/g, ''))
-      return Number.isFinite(n) ? n : 0
-    }
-    const bool = (v: string | undefined): boolean => {
-      if (!v) return false
-      const t = v.trim().toLowerCase()
-      return t === '1' || t === 'true' || t === 'win' || t === 'yes' || t === 'y'
-    }
+      participants = participantsFromRofl(roflParsed.meta)
+      durationSec = roflDurationSec(roflParsed.meta)
+      if (durationSec < 60) throw new Error('rofl:bad-metadata')
+    } else {
+      // Parse CSV
+      const rows = parseCsv(csvText ?? '')
+      if (rows.length === 0) throw new Error('CSV appears to be empty (no parseable rows).')
 
-    // Each row = one participant. Map into a shape that mirrors Riot's
-    // match-V5 participant object so the synergy aggregator can stay
-    // schema-agnostic. We default missing fields to 0 / null.
-    const participants = rows.map((row) => {
-      const teamRaw = getField(row, 'TEAM', 'teamId', 'team', 'PLAYER_SUBTEAM_ID') ?? '100'
-      // Replaybook usually emits 100/200; some tools use 0/1 or "Blue"/"Red".
-      const teamNum = Number(teamRaw)
-      const teamId = teamNum === 200 || teamRaw.toLowerCase().includes('red') ? 200 : 100
-      return {
-        playerName: getField(row, 'RIOT_ID_GAME_NAME', 'NAME', 'playerName', 'SUMMONER_NAME', 'summonerName') ?? '',
-        riotTagLine: getField(row, 'RIOT_ID_TAG_LINE', 'tagLine'),
-        championName: getField(row, 'SKIN', 'championName', 'CHAMPION', 'champion') ?? 'Unknown',
-        teamId,
-        teamPosition: (getField(row, 'TEAM_POSITION', 'teamPosition', 'INDIVIDUAL_POSITION', 'PLAYER_POSITION', 'position') ?? '').toUpperCase(),
-        win: bool(getField(row, 'WIN', 'win', 'won')),
-        kills: num(getField(row, 'CHAMPIONS_KILLED', 'kills', 'KILLS')),
-        deaths: num(getField(row, 'NUM_DEATHS', 'deaths', 'DEATHS')),
-        assists: num(getField(row, 'ASSISTS', 'assists')),
-        totalDamageDealtToChampions: num(getField(row, 'TOTAL_DAMAGE_DEALT_TO_CHAMPIONS', 'totalDamageDealtToChampions', 'damageToChampions')),
-        totalDamageTaken: num(getField(row, 'TOTAL_DAMAGE_TAKEN', 'totalDamageTaken', 'damageTaken')),
-        goldEarned: num(getField(row, 'GOLD_EARNED', 'goldEarned', 'gold')),
-        totalMinionsKilled: num(getField(row, 'MINIONS_KILLED', 'totalMinionsKilled', 'cs')),
-        neutralMinionsKilled: num(getField(row, 'NEUTRAL_MINIONS_KILLED', 'neutralMinionsKilled')),
-        visionScore: num(getField(row, 'VISION_SCORE', 'visionScore')),
-        wardsPlaced: num(getField(row, 'WARD_PLACED', 'wardsPlaced')),
-        wardsKilled: num(getField(row, 'WARD_KILLED', 'wardsKilled')),
-        detectorWardsPurchased: num(getField(row, 'VISION_WARDS_BOUGHT_IN_GAME', 'detectorWardsPurchased', 'controlWards', 'pinkWards')),
-        // Stored under the Riot-canonical name so the aggregator picks it
-        // up the same way as Riot match data. Replaybook's column is
-        // TIME_CCING_OTHERS; older custom rows from earlier imports use
-        // totalTimeCCDealt and are handled via fallback in the aggregator.
-        timeCCingOthers: num(getField(row, 'TIME_CCING_OTHERS', 'timeCCingOthers', 'TOTAL_TIME_CC_DEALT', 'totalTimeCCDealt', 'TOTAL_TIME_CROWD_CONTROL_DEALT')),
-        champExperience: num(getField(row, 'EXP', 'champExperience', 'experience')),
+      // Build a key-normalizer so callers can write CSV with either UPPER or
+      // lower case headers, and so multiple aliases for the same field work.
+      const getField = (row: Record<string, string>, ...keys: string[]): string | undefined => {
+        for (const k of keys) {
+          const found = Object.keys(row).find((rk) => rk.toLowerCase() === k.toLowerCase())
+          if (found && row[found] !== undefined && row[found] !== '') return row[found]
+        }
+        return undefined
       }
-    })
+      const num = (v: string | undefined): number => {
+        if (v === undefined || v === '') return 0
+        const n = Number(v.replace(/[,_\s]/g, ''))
+        return Number.isFinite(n) ? n : 0
+      }
+      const bool = (v: string | undefined): boolean => {
+        if (!v) return false
+        const t = v.trim().toLowerCase()
+        return t === '1' || t === 'true' || t === 'win' || t === 'yes' || t === 'y'
+      }
 
-    // Derive game-level metadata from the first participant (TIME_PLAYED is
-    // per-player but always equals game duration in standard 5v5).
-    const firstRow = rows[0]
-    const durationSec = Math.round(num(getField(firstRow, 'TIME_PLAYED', 'gameDuration', 'duration', 'GAME_LENGTH')))
-    if (!durationSec || durationSec < 60) {
-      throw new Error('Could not determine game duration (TIME_PLAYED column missing or invalid).')
+      // Each row = one participant. Map into a shape that mirrors Riot's
+      // match-V5 participant object so the synergy aggregator can stay
+      // schema-agnostic. We default missing fields to 0 / null.
+      participants = rows.map((row) => {
+        const teamRaw = getField(row, 'TEAM', 'teamId', 'team', 'PLAYER_SUBTEAM_ID') ?? '100'
+        // Replaybook usually emits 100/200; some tools use 0/1 or "Blue"/"Red".
+        const teamNum = Number(teamRaw)
+        const teamId = teamNum === 200 || teamRaw.toLowerCase().includes('red') ? 200 : 100
+        return {
+          playerName: getField(row, 'RIOT_ID_GAME_NAME', 'NAME', 'playerName', 'SUMMONER_NAME', 'summonerName') ?? '',
+          riotTagLine: getField(row, 'RIOT_ID_TAG_LINE', 'tagLine'),
+          championName: getField(row, 'SKIN', 'championName', 'CHAMPION', 'champion') ?? 'Unknown',
+          teamId,
+          teamPosition: (getField(row, 'TEAM_POSITION', 'teamPosition', 'INDIVIDUAL_POSITION', 'PLAYER_POSITION', 'position') ?? '').toUpperCase(),
+          win: bool(getField(row, 'WIN', 'win', 'won')),
+          kills: num(getField(row, 'CHAMPIONS_KILLED', 'kills', 'KILLS')),
+          deaths: num(getField(row, 'NUM_DEATHS', 'deaths', 'DEATHS')),
+          assists: num(getField(row, 'ASSISTS', 'assists')),
+          totalDamageDealtToChampions: num(getField(row, 'TOTAL_DAMAGE_DEALT_TO_CHAMPIONS', 'totalDamageDealtToChampions', 'damageToChampions')),
+          totalDamageTaken: num(getField(row, 'TOTAL_DAMAGE_TAKEN', 'totalDamageTaken', 'damageTaken')),
+          goldEarned: num(getField(row, 'GOLD_EARNED', 'goldEarned', 'gold')),
+          totalMinionsKilled: num(getField(row, 'MINIONS_KILLED', 'totalMinionsKilled', 'cs')),
+          neutralMinionsKilled: num(getField(row, 'NEUTRAL_MINIONS_KILLED', 'neutralMinionsKilled')),
+          visionScore: num(getField(row, 'VISION_SCORE', 'visionScore')),
+          wardsPlaced: num(getField(row, 'WARD_PLACED', 'wardsPlaced')),
+          wardsKilled: num(getField(row, 'WARD_KILLED', 'wardsKilled')),
+          detectorWardsPurchased: num(getField(row, 'VISION_WARDS_BOUGHT_IN_GAME', 'detectorWardsPurchased', 'controlWards', 'pinkWards')),
+          // Stored under the Riot-canonical name so the aggregator picks it
+          // up the same way as Riot match data. Replaybook's column is
+          // TIME_CCING_OTHERS; older custom rows from earlier imports use
+          // totalTimeCCDealt and are handled via fallback in the aggregator.
+          timeCCingOthers: num(getField(row, 'TIME_CCING_OTHERS', 'timeCCingOthers', 'TOTAL_TIME_CC_DEALT', 'totalTimeCCDealt', 'TOTAL_TIME_CROWD_CONTROL_DEALT')),
+          champExperience: num(getField(row, 'EXP', 'champExperience', 'experience')),
+        }
+      })
+
+      // Derive game-level metadata from the first participant (TIME_PLAYED is
+      // per-player but always equals game duration in standard 5v5).
+      const firstRow = rows[0]
+      durationSec = Math.round(num(getField(firstRow, 'TIME_PLAYED', 'gameDuration', 'duration', 'GAME_LENGTH')))
+      if (!durationSec || durationSec < 60) {
+        throw new Error('Could not determine game duration (TIME_PLAYED column missing or invalid).')
+      }
     }
 
     // Resolve "did our team win?" by matching player names against the team
@@ -1434,6 +1508,15 @@ export function registerTeamHandlers() {
     const ourTeam = blueMatches >= redMatches ? 100 : 200
     const ourPlayer = participants.find((p) => p.teamId === ourTeam && rosterNames.has(normName(p.playerName)))
     const win = ourPlayer ? ourPlayer.win : null
+
+    // A .rofl of a team session game also fills that game's empty shared copy (Cyber L1 guard, M1 placeholders).
+    const teamSessionFilled = roflParsed ? await shareRoflWithTeamSessions(filename, roflParsed, roflModifiedMs) : 0
+
+    // The same game is never imported twice, whatever file it came from (CSV, .rofl, a teammate's shared copy).
+    const duplicate = findDuplicateCustomGame({ durationSec, participantsJson: participants }, await customGamesOf(team))
+    if (duplicate) {
+      return { canceled: false as const, duplicate: true as const, existingId: duplicate.id, filename, teamSessionFilled }
+    }
 
     const customGame = await prisma.customGame.create({
       data: {
@@ -1468,6 +1551,7 @@ export function registerTeamHandlers() {
       filename,
       win,
       published,
+      teamSessionFilled,
     }
   })
 

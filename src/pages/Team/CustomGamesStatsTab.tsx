@@ -23,6 +23,7 @@ import { compareByRole } from '@/lib/championRoles'
 import type { Team, TeamSynergyStats, CustomGame } from '@/lib/ipc'
 import { SynergyPlayerCard } from './SynergyPlayerCard'
 import { fmtDate } from '@/lib/format'
+import { isRoflFileName, roflSlices } from '@/lib/roflSlices'
 
 interface Props {
   team: Team
@@ -115,20 +116,27 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
   const importBatch = async (
     files: File[],
     forceType?: 'scrim' | 'tournament',
-  ): Promise<{ imported: number; participants: number; failed: { name: string; reason: string }[] }> => {
-    if (files.length === 0) return { imported: 0, participants: 0, failed: [] }
+  ): Promise<{ imported: number; participants: number; skipped: number; failed: { name: string; reason: string }[] }> => {
+    if (files.length === 0) return { imported: 0, participants: 0, skipped: 0, failed: [] }
     let imported = 0
     let participants = 0
+    let skipped = 0
     const failed: { name: string; reason: string }[] = []
     for (const file of files) {
       try {
-        const csvContent = await file.text()
+        // A .rofl goes as two bounded slices (src/lib/roflSlices.ts), a CSV as its text.
+        const content = isRoflFileName(file.name) ? { rofl: await roflSlices(file) } : { csvContent: await file.text() }
         const res = await window.api.importCustomGameCsv(team.id, {
-          csvContent,
+          ...content,
           filename: file.name,
           ...(forceType ? { forceType } : {}),
         })
         if ('canceled' in res && res.canceled) continue
+        // Already imported (same game from a CSV, a .rofl or a teammate's shared copy): skipped, not an error.
+        if ('duplicate' in res) {
+          skipped++
+          continue
+        }
         // Backend "filename-missing-type" warnings shouldn't happen here
         // because we only call importBatch with files we've already
         // classified or after the user confirms a forceType. Treat as
@@ -143,7 +151,11 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
         failed.push({ name: file.name, reason: (err as Error).message })
       }
     }
-    return { imported, participants, failed }
+    return { imported, participants, skipped, failed }
+  }
+
+  const toastSkipped = (skipped: number) => {
+    if (skipped > 0) toast({ title: t('team.custom.skippedDuplicates', { defaultValue: '{{n}} game(s) already imported, skipped', n: skipped }) })
   }
 
   const handleFilesChosen = async (files: File[]) => {
@@ -177,6 +189,7 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
           }),
         })
       }
+      toastSkipped(matchedResult.skipped)
       if (matchedResult.failed.length > 0) {
         toast({
           title: t('team.custom.someFailed', {
@@ -212,6 +225,7 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
           }),
         })
       }
+      toastSkipped(result.skipped)
       if (result.failed.length > 0) {
         toast({
           title: t('team.custom.someFailed', {
@@ -281,7 +295,7 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.rofl"
               multiple
               className="hidden"
               onChange={(e) => {
@@ -429,20 +443,20 @@ function labelsFor(gameType: 'scrim' | 'tournament', t: (k: string, opts?: any) 
   if (gameType === 'scrim') {
     return {
       title: t('team.custom.scrim.title', { defaultValue: 'Scrim stats' }),
-      subtitle: t('team.custom.scrim.subtitle', { defaultValue: 'Import Replaybook CSV exports of your scrim games.' }),
-      importBtn: t('team.custom.scrim.import', { defaultValue: 'Import scrim CSV' }),
+      subtitle: t('team.custom.scrim.subtitle', { defaultValue: 'Import the Replaybook CSV exports or the .rofl replays of your scrim games.' }),
+      importBtn: t('team.custom.scrim.import', { defaultValue: 'Import scrim (CSV or .rofl)' }),
       filenameHint: t('team.custom.scrim.filenameHint', {
-        defaultValue: 'CSV filename must contain "scrim" (case-insensitive) to be auto-detected.',
+        defaultValue: 'CSV or .rofl: a filename containing "scrim" is imported directly; otherwise you confirm the type. A game already imported is skipped.',
       }),
       emptyList: t('team.custom.scrim.empty', { defaultValue: 'No scrim games imported yet.' }),
     }
   }
   return {
     title: t('team.custom.tournament.title', { defaultValue: 'Tournament stats' }),
-    subtitle: t('team.custom.tournament.subtitle', { defaultValue: 'Import Replaybook CSV exports of your tournament games.' }),
-    importBtn: t('team.custom.tournament.import', { defaultValue: 'Import tournament CSV' }),
+    subtitle: t('team.custom.tournament.subtitle', { defaultValue: 'Import the Replaybook CSV exports or the .rofl replays of your tournament games.' }),
+    importBtn: t('team.custom.tournament.import', { defaultValue: 'Import tournament (CSV or .rofl)' }),
     filenameHint: t('team.custom.tournament.filenameHint', {
-      defaultValue: 'CSV filename must contain "tournoi" or "tournament" to be auto-detected.',
+      defaultValue: 'CSV or .rofl: a filename containing "tournoi" or "tournament" is imported directly; otherwise you confirm the type. A game already imported is skipped.',
     }),
     emptyList: t('team.custom.tournament.empty', { defaultValue: 'No tournament games imported yet.' }),
   }
