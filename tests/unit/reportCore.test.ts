@@ -4,7 +4,7 @@ import type { TeamWeeklyReport } from '../../src/lib/report'
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'in', 'limit']) c[m] = vi.fn().mockReturnValue(c)
+  for (const m of ['select', 'eq', 'in', 'limit', 'order', 'range']) c[m] = vi.fn().mockReturnValue(c)
   c.single = vi.fn().mockResolvedValue(result)
   c.then = (resolve: (v: unknown) => void) => resolve(result)
   return c

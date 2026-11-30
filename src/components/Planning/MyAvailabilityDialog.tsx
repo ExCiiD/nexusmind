@@ -210,7 +210,7 @@ function ModeGroup({ value, onChange, labelledBy }: { value: DayMode; onChange: 
             onClick={() => onChange(m)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              'px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hextech-gold',
+              'px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link',
               checked ? MODE_STYLE[m] : 'text-hextech-text-dim hover:text-hextech-text',
             )}
           >

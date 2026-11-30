@@ -1,0 +1,340 @@
+[
+ {
+  "name": "team-stats",
+  "hash": "team",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-fr-1280.png",
+  "ms": 4238,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 226,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   34,
+   36,
+   40
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "contrast": {
+   "low": 0,
+   "ex": [],
+   "sideBg": "color(srgb 0.101961 0.0666667 0.027451)",
+   "bodyBg": "rgb(17, 12, 7)",
+   "mainBg": "rgba(0, 0, 0, 0)"
+  },
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".px-4.py-2.border-hextech-border-dim > h3"
+   }
+  ]
+ },
+ {
+  "name": "team-stats-flex",
+  "hash": "team?tab=stats",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-flex-fr-1280.png",
+  "ms": 4227,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 274,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "contrast": {
+   "low": 0,
+   "ex": [],
+   "sideBg": "color(srgb 0.101961 0.0666667 0.027451)",
+   "bodyBg": "rgb(17, 12, 7)",
+   "mainBg": "rgba(0, 0, 0, 0)"
+  },
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.space-y-3.panel-surface:nth-child(1) > .items-baseline.gap-2.justify"
+   }
+  ]
+ },
+ {
+  "name": "team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-session-fr-1280.png",
+  "ms": 4179,
+  "msgs": [],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 189,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 26,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   34,
+   44
+  ],
+  "cards": 11,
+  "nested": 5,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "contrast": {
+   "low": 0,
+   "ex": [],
+   "sideBg": "color(srgb 0.101961 0.0666667 0.027451)",
+   "bodyBg": "rgb(17, 12, 7)",
+   "mainBg": "rgba(0, 0, 0, 0)"
+  },
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Sessions d’équipe Scrim vs Karmine Academy dimanche 29 novembre · 20:00 – 22:40 · Bo3 Responsables : Coach ExCiiD 2 – 1 Revoir dans le Plannin",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "player-sheet",
+  "hash": "team-session/ev-hist-kca/player/u-mid",
+  "lang": "fr",
+  "w": 1280,
+  "file": "player-sheet-fr-1280.png",
+  "ms": 4276,
+  "msgs": [],
+  "h1": "Nyra",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 15,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 422,
+   "Sofia Sans Condensed": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 24,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   58,
+   172
+  ],
+  "cards": 16,
+  "nested": 1,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "contrast": {
+   "low": 0,
+   "ex": [],
+   "sideBg": "color(srgb 0.101961 0.0666667 0.027451)",
+   "bodyBg": "rgb(17, 12, 7)",
+   "mainBg": "rgba(0, 0, 0, 0)"
+  },
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt ← Sessions d’équipe / vs Karmine Academy / Nyra MID Nyra Scrim Orianna ×2 · 2 parties · 2 V – 0 D · 29 nov. Vexa · JUNGLE Rook · ADC Toute la ",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Points forts et à travailler\"] > .justify-between.flex-wrap.gap-2 > h3"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 2,
+    "ex": "header > .flex-wrap.gap-2.flex > .whitespace-nowrap.transition-\\[transform\\,background-col"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "fr",
+  "w": 1280,
+  "file": "mgmt-planning-fr-1280.png",
+  "ms": 4158,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 5,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 135,
+   "Sofia Sans Condensed": 15
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 24,
+  "btnStyles": 13,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   22,
+   29,
+   30,
+   32,
+   36,
+   40,
+   110,
+   138,
+   168
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "contrast": {
+   "low": 0,
+   "ex": [],
+   "sideBg": "color(srgb 0.101961 0.0666667 0.027451)",
+   "bodyBg": "rgb(17, 12, 7)",
+   "mainBg": "rgba(0, 0, 0, 0)"
+  },
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Management Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. Groupe AE Ascend Esport · Propriétaire Vu",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ }
+]

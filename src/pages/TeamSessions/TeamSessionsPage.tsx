@@ -7,12 +7,11 @@ import { Segmented } from '@/components/analyst/shared'
 import { EmptyState, ErrorState } from '@/components/ui/data-state'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { KIND_STYLE } from '@/lib/planningView'
 import { wrText } from '@/lib/winrate'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import { formatPlayed, groupByWeek, type WeekGroup } from '@/lib/teamSessionHistoryView'
 import { initialsOf } from '@/lib/playerCard'
-import { historyApi, type HistoryPeriod, type SessionKind, type TeamSessionHistoryPage, type TeamSessionHistoryRow } from './historyContract'
+import { historyApi, type HistoryPeriod, type TeamSessionHistoryPage, type TeamSessionHistoryRow } from './historyContract'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupSessions } from '@/lib/groupQueries'
 import { DeleteSessionsDialog, deleteInChunks, type DeleteTarget } from '@/components/TeamSession/DeleteSessionsDialog'
@@ -49,7 +48,7 @@ export const sessionHref = (row: Pick<TeamSessionHistoryRow, 'sessionId' | 'cale
 function RowCheckbox({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: () => void; label: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={indeterminate && !checked ? 'mixed' : checked} aria-label={label} onClick={onChange}
-      className={cn('flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
+      className={cn('flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
         checked || indeterminate ? 'border-hextech-gold bg-hextech-gold' : 'border-white/30 bg-black/40 hover:border-hextech-gold/60')}>
       {indeterminate && !checked && <span aria-hidden className="h-0.5 w-2.5 rounded bg-black" />}
       {checked && <Check className="h-3 w-3 text-black" aria-hidden />}
@@ -59,7 +58,6 @@ function RowCheckbox({ checked, indeterminate, onChange, label }: { checked: boo
 
 interface Selection { checked: boolean; onToggle: () => void }
 
-const accentOf = (kind: SessionKind) => KIND_STYLE[kind]?.accent ?? KIND_STYLE.other.accent
 
 /**
  * Team sessions history (docs/DESIGN_STATE.md § 15.1), desktop and web: the group's finished team sessions, filtered
@@ -280,8 +278,8 @@ function WeekBlock({ week, selectionOf }: { week: WeekGroup<TeamSessionHistoryRo
   const title = week.weeksAgo === 0 ? t('teamSessions.week.this') : week.weeksAgo === 1 ? t('teamSessions.week.last') : t('teamSessions.week.of')
   return (
     <section aria-label={`${title} · ${range}`}>
-      <h2 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{title} · {range}</h2>
-      <ul className="space-y-2">{week.rows.map((r) => (r.kind === 'meeting' && r.meeting ? <MeetingRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} /> : <SessionRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} />))}</ul>
+      <h2 className="mb-1 text-sm font-medium text-ink-low">{title} · {range}</h2>
+      <ul>{week.rows.map((r) => (r.kind === 'meeting' && r.meeting ? <MeetingRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} /> : <SessionRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} />))}</ul>
     </section>
   )
 }
@@ -299,12 +297,11 @@ function SessionRow({ row, select }: { row: TeamSessionHistoryRow; select?: Sele
       {select && <RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} />}
       <Link
         to={href}
-        className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg border border-hextech-border-dim bg-hextech-dark/40 py-3 pl-4 pr-3 transition-colors hover:border-hextech-border hover:bg-hextech-elevated hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
-        style={{ borderLeft: `3px solid ${accentOf(row.kind)}` }}
+        className="group flex min-w-0 flex-1 items-center gap-4 border-b border-rule py-3 pl-2 pr-2 transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
       >
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 truncate">
-            <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: accentOf(row.kind), backgroundColor: `${accentOf(row.kind)}22` }}>
+            <span className="text-xs font-semibold text-ink-low">
               {t(`teamSessions.type.${row.kind}`)}
             </span>
             <span className="truncate text-sm font-semibold text-hextech-text-bright">{row.title}</span>
@@ -374,19 +371,17 @@ function MeetingRow({ row, select }: { row: TeamSessionHistoryRow; select?: Sele
   const start = new Date(row.startsAt)
   const time = (d: Date) => d.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
   const day = start.toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
-  const accent = KIND_STYLE.meeting.accent
   const who = m.scope === 'custom' ? t('teamSessions.meeting.people', { count: m.concerned }) : t(`teamSessions.meeting.scope.${m.scope}`)
   return (
     <li className={select ? 'flex items-center gap-2' : undefined}>
       {select && <RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} />}
       <Link
         to={sessionHref(row)}
-        className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg border border-hextech-border-dim bg-hextech-dark/40 py-3 pl-4 pr-3 transition-colors hover:border-hextech-border hover:bg-hextech-elevated hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
-        style={{ borderLeft: `3px solid ${accent}` }}
+        className="group flex min-w-0 flex-1 items-center gap-4 border-b border-rule py-3 pl-2 pr-2 transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
       >
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 truncate">
-            <span className={badge} style={{ color: accent, backgroundColor: `${accent}22` }}>{t('teamSessions.type.meeting')}</span>
+            <span className="text-xs font-semibold text-ink-low">{t('teamSessions.type.meeting')}</span>
             <span className="truncate text-sm font-semibold text-hextech-text-bright">{row.title}</span>
           </p>
           <p className="mt-1 font-mono text-[11px] text-hextech-text-dim">

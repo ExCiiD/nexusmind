@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ChevronRight, UserCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 interface ProfileStepProps {
   onNext: (displayName: string) => void
+  /** The name typed before going back from the next step. */
+  initialName?: string
 }
 
-export function ProfileStep({ onNext }: ProfileStepProps) {
+/** Step 1 of the onboarding (refonte v2 lot 3): the display name, the principal button always active (an empty name is said). */
+export function ProfileStep({ onNext, initialName = '' }: ProfileStepProps) {
   const { t } = useTranslation()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName)
   const [error, setError] = useState(false)
 
   const handleNext = () => {
@@ -21,35 +22,26 @@ export function ProfileStep({ onNext }: ProfileStepProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <UserCircle2 className="h-5 w-5 text-hextech-gold" />
-          {t('profileStep.title')}
-        </CardTitle>
-        <CardDescription>{t('profileStep.subtitle')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="displayName">{t('profileStep.label')}</Label>
-          <Input
-            id="displayName"
-            placeholder={t('profileStep.placeholder')}
-            value={name}
-            onChange={(e) => { setName(e.target.value); setError(false) }}
-            onKeyDown={(e) => e.key === 'Enter' && handleNext()}
-            className={error ? 'border-[#E24C3A]' : ''}
-            autoFocus
-          />
-          {error && (
-            <p className="text-xs text-[#E24C3A]">{t('profileStep.error')}</p>
-          )}
-        </div>
-        <Button onClick={handleNext} disabled={!name.trim()} className="w-full gap-2">
-          {t('profileStep.nextButton')}
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </CardContent>
-    </Card>
+    <form onSubmit={(e) => { e.preventDefault(); handleNext() }} noValidate data-testid="profile-step">
+      <h1 className="t-page">{t('profileStep.title')}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-ink">{t('profileStep.subtitle')}</p>
+      <div className="mt-8 space-y-2">
+        <Label htmlFor="displayName">{t('profileStep.label')}</Label>
+        <Input
+          id="displayName"
+          placeholder={t('profileStep.placeholder')}
+          value={name}
+          onChange={(e) => { setName(e.target.value); setError(false) }}
+          aria-invalid={error || undefined}
+          aria-describedby={error ? 'displayName-error' : undefined}
+          className="h-11"
+          autoFocus
+        />
+        {error && <p id="displayName-error" role="alert" className="text-xs font-medium text-fatale">{t('profileStep.error')}</p>}
+      </div>
+      <div className="mt-10 flex justify-end">
+        <Button type="submit" className="h-11 w-[200px]">{t('profileStep.nextButton')}</Button>
+      </div>
+    </form>
   )
 }

@@ -26,3 +26,10 @@ site/.cache/
 
 # Dev database backups made by the app before migrations
 backups/
+
+# Audit screenshots and clips stay local (30/11: ~500 MB from the v2 reviews). Reports (.md), scripts and json are kept.
+docs/audits/**/*.png
+docs/audits/**/*.gif
+docs/audits/**/*.webp
+docs/audits/**/*.webm
+docs/audits/**/*.jpg

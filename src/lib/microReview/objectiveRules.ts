@@ -1,6 +1,8 @@
 /**
  * Prio before an objective, crossmap when an objective is not contested, duo botlane attribution
- * (docs/moteur/engine-reports/2026-11-27-prio-crossmap-duo.md, phase 1: FIGURES ONLY, no Mistake Lab tag yet).
+ * (docs/moteur/engine-reports/2026-11-27-prio-crossmap-duo.md, phase 1: FIGURES ONLY, no Mistake Lab tag yet), and the
+ * late-game organisation around the objectives after 20:00 (2026-11-29-phase2-late-game.md, phase 2, figures only too),
+ * and the win conditions of both teams (2026-11-29-phase3-win-conditions.md, phase 3: `winCondition.ts`, tags off too).
  *
  * Pure: reads a Match-V5 + Timeline-V5 pair through the shared ledger track (ledgerCore.ts), no Riot request, nothing
  * shown here. Every threshold lives in OBJECTIVE_RULES_SPEC so the calibration (scripts/calibrate-prio-crossmap.ts) can
@@ -11,17 +13,19 @@ import {
   ALLY_RADIUS, BARON_PIT, DRAGON_PIT, PIT_FIGHT_RADIUS, PIT_INSIDE_RADIUS, TURRETS, dist, inBaseBox, laneOf, tempoLineD, territoryOf,
   type Point, type TeamId,
 } from './geometry'
-import { buildLedgerTrack, type LedgerTrack } from './ledgerCore'
-import { GARBAGE_HIGH, GARBAGE_LOW, winProbAt, winProbabilityCurve } from './winProbability'
+import { buildLedgerTrack, plateGold, type LedgerTrack } from './ledgerCore'
+import { isTank } from './championClasses'
+import { WINCON_SPEC, winconBlock, winconsAt, type WinconBlock } from './winCondition'
+import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveGoldEq, winProbAt, winProbabilityCurve } from './winProbability'
 import { ROAM_THRESHOLDS, roamLedger, type RoamEntry, type RoamThresholds } from './roamLedger'
 
 // ── Spec ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const OBJECTIVE_RULES_SPEC = {
   /** Bump when the output changes: stored blocks with an older version are computed again. */
-  version: 1,
+  version: 4,
   /** The Mistake Lab tags stay off until the video review (phase 3). The figures are always computed. */
-  tagsEnabled: { prio: false, crossmap: false, duo: false },
+  tagsEnabled: { prio: false, crossmap: false, duo: false, lateGame: false, wincon: false },
   prio: {
     /** Wave grid (wiki Minion, 26.1): first wave 0:30, every 30 s, 25 s from 14:00, 20 s from 30:00. */
     waveFirstSec: 30, waveStepSec: 30, waveStepLateSec: 25, lateFromSec: 840, waveStepVeryLateSec: 20, veryLateFromSec: 1800,
@@ -58,6 +62,13 @@ export const OBJECTIVE_RULES_SPEC = {
     presenceShare: { JUNGLE: 0.5, MIDDLE: 0.3, UTILITY: 0.3 } as Record<string, number>,
     /** Roles judged on an uncontested objective (top and ADC keep the 20/11 exemption before 14:00 in soloQ). */
     roles: ['JUNGLE', 'MIDDLE', 'UTILITY'] as readonly string[],
+    /**
+     * « Traded » only when what was taken across is worth at least this share of the objective conceded (30/11, 404
+     * uncontested objectives: below 1× the team still loses 900-1 500 g in the next 2 min and wins 24-42 %; from 1× it
+     * gains 167 g and wins 50.7 %). A plate, a kill, an invade alone no longer trade a Dragon. Gold: plates at their
+     * price, 300 a tower and a kill, an objective across = the full value.
+     */
+    tradeMinShare: 1, towerGold: 300, killGold: 300,
   },
   duo: {
     adcBehindGold: 1500, adcBehindLevels: 2,
@@ -72,10 +83,29 @@ export const OBJECTIVE_RULES_SPEC = {
     advanceStepSec: 10, advanceMinSec: 10, advanceMergeSec: 30,
     crashLookbackSec: 60,
   },
+  /**
+   * Late game (phase 2, 29/11): objectives whose reference is from 20:00. Calibrated on 488 cached games
+   * (scripts/calibrate-late-game.ts): the ADC alone in a side lane takes the objective 37.5 % of the time (51.5 % otherwise),
+   * the top alone with no pressure ~15 points less, ahead or behind.
+   */
+  late: {
+    fromSec: 1200,
+    /** After 20:00 the setup is judged in the minute before the take: reference = max(phase 1 reference, take − this). */
+    refBeforeTakeSec: 60,
+    windowBeforeSec: 90, windowAfterSec: 15, sampleSec: 5,
+    /** "Alone" = no living ally this close. */
+    allyRadius: ALLY_RADIUS,
+    /** "At the objective" = this close to the pit in [take − before, take + after], or in a kill around it. */
+    presentRadius: PIT_FIGHT_RADIUS, presentBeforeSec: 30, presentAfterSec: 10,
+    /** Botlane: the two snapshots read before the reference, and a death alone in a side lane in this lookback. */
+    botlaneSamplesSec: [60, 0] as readonly number[], diedLookbackSec: 90,
+    /** Top: share of the window on the opposite side lane, share of it alone; a held enemy = this close, on so many points. */
+    oppositeShare: 0.5, aloneShare: 0.5, holdRadius: 2500, holdMinSamples: 2, resourceRadius: 1500,
+  },
   garbage: { low: GARBAGE_LOW, high: GARBAGE_HIGH },
 } as const
 
-type Widen<T> = T extends number ? number : T extends boolean ? boolean : T extends readonly string[] ? readonly string[] : T extends object ? { [K in keyof T]: Widen<T[K]> } : T
+type Widen<T> = T extends number ? number : T extends boolean ? boolean : T extends readonly string[] ? readonly string[] : T extends readonly number[] ? readonly number[] : T extends object ? { [K in keyof T]: Widen<T[K]> } : T
 /** The spec with its numbers widened: a calibration (or a test) can pass its own values. */
 export type ObjectiveRulesSpec = Widen<typeof OBJECTIVE_RULES_SPEC>
 
@@ -98,6 +128,9 @@ export interface CrossmapRead {
   resources: { objective: boolean; plates: number; towers: number; kills: number; invade: boolean; numbers: boolean }
   /** Our players that crossed (a resource, or enough time on the other half), whatever their role. */
   crossed: number[]
+  /** v4 (30/11): gold of what was taken across, and the gold equivalent of the objective conceded. */
+  value?: number
+  objectiveValue?: number
 }
 
 export interface ObjectiveRuleEntry {
@@ -114,7 +147,7 @@ export interface ObjectiveRuleEntry {
   sideLane: LaneRead
   mid: LaneRead
   /** Gold + XP edge of each side of the map (ours minus theirs, bonuses included) and the side to play, when one stands out. */
-  edge: { top: number; bot: number; favoured: 'top' | 'bot' | null; otherSideAvailable: boolean; junglerEdge: boolean }
+  edge: { top: number; bot: number; favoured: 'top' | 'bot' | null; otherSideAvailable: boolean; junglerEdge: boolean; winconSide: 'top' | 'bot' | null }
   blocked: BlockedReason | null
   /** Our jungler started the objective (in the pit, or a fight of ours around it, or we took it). */
   engaged: boolean
@@ -124,7 +157,36 @@ export interface ObjectiveRuleEntry {
   contested: boolean | null
   /** Only for an objective taken by THEM and not contested. */
   crossmap: CrossmapRead | null
+  /** The late-game organisation (reference from 20:00, out of garbage time); null otherwise. */
+  late: LateRead | null
 }
+
+/**
+ * Our ADC / support before a late objective: picked up a wave on the objective's side then came back (the benchmark),
+ * with the team, alone in a side lane, died alone in a side lane, or dead / in base.
+ */
+export type BotlaneLate = 'side-and-back' | 'grouped' | 'alone' | 'died-alone' | 'away'
+/**
+ * Our top (a tank follows the same rule): at the objective, split on the opposite side with a resource or holding an
+ * enemy, with the team, or alone with none of that (on the objective's side, in mid, on the opposite side, elsewhere).
+ */
+export type TopLate =
+  | 'at-objective' | 'split-resource' | 'split-holds' | 'grouped'
+  | 'alone-objective-side' | 'alone-mid' | 'split-no-pressure' | 'alone-elsewhere' | 'away'
+export interface LateRead {
+  /** `winCondition`: the player is a win condition of our team at the reference (the ADC tag then weighs one more, § 3ter.5). */
+  botlane: Array<{ pid: number; role: 'BOTTOM' | 'UTILITY'; read: BotlaneLate; winCondition: boolean }>
+  top: { pid: number; tank: boolean; read: TopLate; winCondition: boolean } | null
+}
+/** The late readings that will carry a Mistake Lab tag after the video review (the clear cases only, decision 29/11). */
+export const LATE_BOTLANE_FLAGS: readonly BotlaneLate[] = ['alone', 'died-alone']
+export const LATE_TOP_FLAGS: readonly TopLate[] = ['alone-objective-side', 'alone-mid', 'split-no-pressure']
+/**
+ * A top reading that will carry the tag: the clear cases, never for a tank (calibration 29/11: the tank readings do not
+ * separate, 57 % of objectives taken when flagged against 54 % otherwise; they stay figures), and never when the top is a
+ * win condition (phase 3 exemption: the team plays around him; 38 of the 69 clear cases, the 31 left take 25.8 %).
+ */
+export const lateTopFlagged = (top: LateRead['top']): boolean => !!top && !top.tank && !top.winCondition && LATE_TOP_FLAGS.includes(top.read)
 
 export type DuoFault = 'support' | 'adc' | 'shared' | 'none'
 export type DuoReason =
@@ -149,6 +211,8 @@ export interface ObjectiveRulesBlock {
   roles: Array<{ pid: number; role: string }>
   objectives: ObjectiveRuleEntry[]
   duo: { deaths: DuoDeath[]; advances: DuoAdvance[] }
+  /** Win conditions of both teams, deaths and fights around them, the enemy win condition (phase 3). */
+  wincon: WinconBlock
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -184,6 +248,7 @@ interface Ctx {
   plates: Array<{ t: number; lane: Lane; by: TeamId; killer: number; assists: number[]; pos: Point | null }>
   towers: Array<{ t: number; lane: Lane | null; by: TeamId; killer: number; assists: number[]; pos: Point | null }>
   curve: number[]
+  wincon: WinconBlock
 }
 
 function buildCtx(match: any, timeline: any, us: TeamId, trIn?: LedgerTrack | null): Ctx | null {
@@ -220,7 +285,7 @@ function buildCtx(match: any, timeline: any, us: TeamId, trIn?: LedgerTrack | nu
     }
   }
   const curve = winProbabilityCurve(tr.frames, (pid) => tr.teamOf(pid), us)
-  return { tr, us, them, pidOf, idsOf, fell, plates, towers, curve }
+  return { tr, us, them, pidOf, idsOf, fell, plates, towers, curve, wincon: winconBlock(tr, us) }
 }
 
 /** The turret still standing in a lane (outer, then inner, then the inhibitor one), or null. */
@@ -538,9 +603,104 @@ function crossmapRead(c: Ctx, o: RawObjective, blocked: BlockedReason | null, X:
     const there = pts.filter((t) => { const p = active(c, id, t); return p != null && onSide(p, opp) && laneOf(p) !== HOME_LANE[role] && dist(p, pitOf(o.kind)) > PIT_FIGHT_RADIUS }).length
     if (there / span >= (X.presenceShare[role] ?? 0.5)) crossed.add(id)
   }
-  // The team verdict reads proven resources only; time spent on the other half is a per-player figure (`crossed`).
-  const any = res.objective || res.plates > 0 || res.towers > 0 || res.kills > 0 || res.invade || res.numbers
-  return { verdict: any ? 'traded' : blocked ? 'justified' : 'no-trade', resources: res, crossed: [...crossed].sort((a, b) => a - b) }
+  // The team verdict reads proven resources only, worth at least tradeMinShare of the objective (30/11); time spent on
+  // the other half is a per-player figure (`crossed`).
+  const minutes = o.atSec / 60
+  const objectiveValue = objectiveGoldEq(OBJECTIVE_WEIGHT[o.kind], minutes)
+  const value = Math.round(res.plates * plateGold(minutes) + res.towers * X.towerGold + res.kills * X.killGold + (res.objective ? objectiveValue : 0))
+  const traded = value > 0 && value >= X.tradeMinShare * objectiveValue
+  return { verdict: traded ? 'traded' : blocked ? 'justified' : 'no-trade', resources: res, crossed: [...crossed].sort((a, b) => a - b), value, objectiveValue }
+}
+
+// ── Late game (phase 2) ─────────────────────────────────────────────────────────────────────────────────────────
+
+const isSideLane = (p: Point) => { const l = laneOf(p); return l === 'TOP' || l === 'BOT' }
+
+/** Living allies of `id` within `radius` at `ms`. */
+function alliesAround(c: Ctx, id: number, ms: number, radius: number): number {
+  const p = c.tr.posAt(id, ms)
+  if (!p) return 0
+  return c.idsOf(c.us).filter((x) => x !== id && alive(c, x, ms) && (() => { const q = c.tr.posAt(x, ms); return !!q && dist(q, p) <= radius })()).length
+}
+
+/** At the objective: near the pit around the take, or in a kill around it. */
+function presentAtObjective(c: Ctx, o: RawObjective, id: number, L: ObjectiveRulesSpec['late']): boolean {
+  const pit = pitOf(o.kind)
+  const from = (o.atSec - L.presentBeforeSec) * 1000, to = (o.atSec + L.presentAfterSec) * 1000
+  for (const t of samples(from, to, L.sampleSec * 1000)) { const p = active(c, id, t); if (p && dist(p, pit) <= L.presentRadius) return true }
+  return c.tr.kills.some((k) => k.timestamp >= from && k.timestamp <= to && k.position && dist(k.position, pit) <= L.presentRadius && (c.tr.involves(k, id) || k.victimId === id))
+}
+
+function botlaneLate(c: Ctx, o: RawObjective, refSec: number, id: number, L: ObjectiveRulesSpec['late']): BotlaneLate {
+  const ref = refSec * 1000
+  const side = sideOf(o.kind)
+  const diedAlone = c.tr.kills.some((k) => k.victimId === id && k.timestamp >= ref - L.diedLookbackSec * 1000 && k.timestamp <= ref
+    && k.position && isSideLane(k.position) && alliesAround(c, id, k.timestamp, L.allyRadius) === 0)
+  if (diedAlone) return 'died-alone'
+  let n = 0, alone = 0
+  for (const back of L.botlaneSamplesSec) {
+    const t = ref - back * 1000
+    const p = active(c, id, t)
+    if (!p) continue
+    n++
+    if (isSideLane(p) && alliesAround(c, id, t, L.allyRadius) === 0) alone++
+  }
+  if (n === 0) return 'away'
+  // The benchmark: in a side lane on the objective's side at the first snapshot (a wave picked up), then at the objective.
+  const first = active(c, id, ref - (L.botlaneSamplesSec[0] ?? 60) * 1000)
+  const sideAndBack = !!first && isSideLane(first) && halfOf(first) === side && presentAtObjective(c, o, id, L)
+  if (sideAndBack) return 'side-and-back'
+  return alone === n ? 'alone' : 'grouped'
+}
+
+function topLate(c: Ctx, o: RawObjective, refSec: number, id: number, L: ObjectiveRulesSpec['late']): TopLate {
+  const side = sideOf(o.kind)
+  const from = (refSec - L.windowBeforeSec) * 1000, to = (o.atSec + L.windowAfterSec) * 1000
+  const foes = c.idsOf(c.them)
+  let n = 0, opposite = 0, held = 0, alone = 0
+  for (const t of samples(from, to, L.sampleSec * 1000)) {
+    const p = active(c, id, t)
+    if (!p) continue
+    n++
+    if (isSideLane(p) && halfOf(p) !== side) opposite++
+    if (alliesAround(c, id, t, L.allyRadius) === 0) alone++
+    if (foes.some((e) => alive(c, e, t) && (() => { const q = c.tr.posAt(e, t); return !!q && dist(q, p) <= L.holdRadius })())) held++
+  }
+  if (n === 0) return 'away'
+  if (presentAtObjective(c, o, id, L)) return 'at-objective'
+  const near = (pos: Point | null, t: number) => { const q = active(c, id, t); return !!q && !!pos && dist(q, pos) <= L.resourceRadius }
+  const resource = [...c.plates, ...c.towers].some((x) => x.by === c.us && x.t >= from && x.t <= to && (x.killer === id || x.assists.includes(id) || near(x.pos, x.t)))
+    || c.tr.kills.some((k) => k.timestamp >= from && k.timestamp <= to && c.tr.involves(k, id) && k.position && halfOf(k.position) !== side)
+  const onOpposite = opposite / n >= L.oppositeShare
+  if (onOpposite && resource) return 'split-resource'
+  if (onOpposite && held >= L.holdMinSamples) return 'split-holds'
+  if (alone / n < L.aloneShare) return 'grouped'
+  if (onOpposite) return 'split-no-pressure'
+  const at = c.tr.posAt(id, refSec * 1000)
+  if (at && isSideLane(at) && halfOf(at) === side) return 'alone-objective-side'
+  if (at && laneOf(at) === 'MID') return 'alone-mid'
+  return 'alone-elsewhere'
+}
+
+/** The late-game organisation of our ADC, support and top around one objective (report § 2-4). */
+function lateRead(c: Ctx, o: RawObjective, refSec: number, L: ObjectiveRulesSpec['late']): LateRead {
+  const wcs = winconsAt(c.wincon.ours, refSec)
+  const isWc = (id: number) => wcs.includes(id)
+  const botlane: LateRead['botlane'] = []
+  for (const role of ['BOTTOM', 'UTILITY'] as const) {
+    const id = c.pidOf(c.us, role)
+    if (id != null) botlane.push({ pid: id, role, read: botlaneLate(c, o, refSec, id, L), winCondition: isWc(id) })
+  }
+  const topId = c.pidOf(c.us, 'TOP')
+  const champ = topId == null ? null : c.tr.parts.find((p) => p.participantId === topId)?.championName
+  return { botlane, top: topId == null ? null : { pid: topId, tank: isTank(champ), read: topLate(c, o, refSec, topId, L), winCondition: isWc(topId) } }
+}
+
+/** The half of the map all our win conditions stand on at `refSec` (from 14:00; mid excluded), or null. */
+function winconSideAt(c: Ctx, refSec: number): 'top' | 'bot' | null {
+  if (refSec < WINCON_SPEC.playFromSec) return null
+  const sides = winconsAt(c.wincon.ours, refSec).map((id) => active(c, id, refSec * 1000)).filter((p): p is Point => !!p && laneOf(p) !== 'MID').map(halfOf)
+  return sides.length && sides.every((x) => x === sides[0]) ? sides[0] : null
 }
 
 // ── Objectives ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -551,7 +711,7 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
   const out: ObjectiveRuleEntry[] = []
   const unread: LaneRead = { state: 'unknown', proof: null, signal: null }
   for (const o of raws) {
-    const refSec = referenceSec(c, o, P)
+    const refSec = o.atSec >= spec.late.fromSec ? Math.max(referenceSec(c, o, P), o.atSec - spec.late.refBeforeTakeSec) : referenceSec(c, o, P)
     const win = climaxWindow(refSec, o.atSec, P)
     const side = sideOf(o.kind)
     const read = (lane: Lane) => (win ? laneStateAt(c, lane, c.us, win.fromSec, win.toSec, P) : unread)
@@ -563,7 +723,9 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
     const botRead = side === 'bot' ? sideLane : win ? laneStateAt(c, 'BOT', c.us, win.fromSec, win.toSec, P) : unread
     const top = sideEdgeOf(c, 'top', atEdge, topRead, w, P)
     const bot = sideEdgeOf(c, 'bot', atEdge, botRead, w, P)
-    const favoured = bot - top >= P.sideGap && bot >= P.sideMinEdge ? 'bot' : top - bot >= P.sideGap && top >= P.sideMinEdge ? 'top' : null
+    // From 14:00 the side to play is the side of our win conditions when they all stand on one (phase 3, § 7); else sideEdge.
+    const winconSide = winconSideAt(c, refSec)
+    const favoured = winconSide ?? (bot - top >= P.sideGap && bot >= P.sideMinEdge ? 'bot' : top - bot >= P.sideGap && top >= P.sideMinEdge ? 'top' : null)
     const otherSide = side === 'top' ? 'bot' : 'top'
     const otherSideAvailable = raws.some((x) => x !== o && sideOf(x.kind) === otherSide && x.spawnSec <= refSec + P.otherSideAvailSec && x.atSec > refSec)
     const ji = Math.max(0, Math.min(c.tr.frames.length - 1, Math.floor(atEdge / 60)))
@@ -576,9 +738,10 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
     out.push({
       kind: o.kind, atSec: o.atSec, spawnSec: o.spawnSec, refSec, ours: !theirs, side,
       window: win ? [win.fromSec, win.toSec] : null, sideLane, mid,
-      edge: { top: Math.round(top), bot: Math.round(bot), favoured, otherSideAvailable, junglerEdge },
+      edge: { top: Math.round(top), bot: Math.round(bot), favoured, otherSideAvailable, junglerEdge, winconSide },
       blocked, engaged: junglerEngaged(c, o, refSec, P), helped: supportsWhoHelped(c, o, refSec, P),
       contested, crossmap: theirs && contested === false ? crossmapRead(c, o, blocked, spec.crossmap) : null,
+      late: refSec >= spec.late.fromSec && blocked !== 'garbage' ? lateRead(c, o, refSec, spec.late) : null,
     })
   }
   return out
@@ -702,11 +865,20 @@ export function adcAdvances(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RULES_S
 export function objectiveRules(match: any, timeline: any, ourTeamId: TeamId, track?: LedgerTrack | null, spec: ObjectiveRulesSpec = OBJECTIVE_RULES_SPEC): ObjectiveRulesBlock | null {
   const c = buildCtx(match, timeline, ourTeamId, track)
   if (!c) return null
+  const objectives = objectiveEntries(c, spec)
+  const duo = { deaths: duoDeaths(c, match, timeline, spec), advances: adcAdvances(c, spec) }
+  // One death, one reading: duo → late game → enemy win condition → far from ours. A death read by the duo (a fault) or
+  // by the late game (died alone in a side lane before an objective) carries no win condition tag.
+  const readElsewhere = (pid: number, tSec: number) =>
+    duo.deaths.some((d) => d.pid === pid && Math.abs(d.tSec - tSec) <= 2 && d.fault !== 'none')
+    || objectives.some((o) => o.late?.botlane.some((b) => b.pid === pid && b.read === 'died-alone') && tSec >= o.refSec - spec.late.diedLookbackSec && tSec <= o.refSec)
+  const wincon: WinconBlock = { ...c.wincon, deaths: c.wincon.deaths.map((d) => (d.tag && readElsewhere(d.pid, d.tSec) ? { ...d, tag: null } : d)) }
   return {
     v: spec.version,
     roles: c.tr.parts.filter((p) => p.teamId === ourTeamId).map((p) => ({ pid: p.participantId as number, role: c.tr.positionOf(p) })),
-    objectives: objectiveEntries(c, spec),
-    duo: { deaths: duoDeaths(c, match, timeline, spec), advances: adcAdvances(c, spec) },
+    objectives,
+    duo,
+    wincon,
   }
 }
 

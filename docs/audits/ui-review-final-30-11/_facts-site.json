@@ -1,0 +1,1885 @@
+[
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 375,
+  "ms": 4340,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 109,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 454,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2796,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 5276,
+    "h": 44
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 6897,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 324
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 375,
+  "ms": 2550,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 43,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 4387,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 375,
+  "ms": 3161,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 162,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web"
+  ],
+  "smallN": 11,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 13609,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 375,
+  "ms": 4323,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 109,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 454,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2796,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 5276,
+    "h": 44
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 6897,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 140
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 375,
+  "ms": 4178,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — recording, review and progress tracking for your LoL games, in one place",
+   "lang": "en",
+   "desc": 202,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your whole post-game, in one tool.",
+   "H2:How it works",
+   "H3:Record.",
+   "H3:Review and take notes.",
+   "H3:Track your progress.",
+   "H2:A reviewed game",
+   "H2:Try the demo",
+   "H2:Never reviewed before?",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 108,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 454,
+    "h": 44
+   },
+   {
+    "t": "Launch the demo",
+    "href": "/demo/?lang=en",
+    "y": 2779,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 5200,
+    "h": 44
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "/demo/?lang=en",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Privacy policy",
+   "Riot’s rules for thi",
+   "Questions",
+   "Release notes",
+   "Open the web app"
+  ],
+  "smallN": 11,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 6613,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Your whole post-game, in one tool. Ascend records your games, guides your review and keeps your progress tracking. If you have never reviewed, it gives you a framework: one objective per session and the same steps after every game. Request access See an annotated game Windows 10 and 11 · closed beta",
+  "cls": 0,
+  "lcp": 116
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 375,
+  "ms": 4064,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 42,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 3931,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 375,
+  "ms": 4562,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 161,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 12229,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 92
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1280,
+  "ms": 4129,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 112,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 483,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2578,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 4773,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 5877,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 132
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1280,
+  "ms": 4005,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 46,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3008,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 72
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1280,
+  "ms": 4212,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 165,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7136,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 84
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1280,
+  "ms": 4262,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 112,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 483,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2578,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 4773,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 5877,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 140
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1280,
+  "ms": 4168,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Ascend — recording, review and progress tracking for your LoL games, in one place",
+   "lang": "en",
+   "desc": 202,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your whole post-game, in one tool.",
+   "H2:How it works",
+   "H3:Record.",
+   "H3:Review and take notes.",
+   "H3:Track your progress.",
+   "H2:A reviewed game",
+   "H2:Try the demo",
+   "H2:Never reviewed before?",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 111,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 483,
+    "h": 44
+   },
+   {
+    "t": "Launch the demo",
+    "href": "/demo/?lang=en",
+    "y": 2602,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 4821,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "/demo/?lang=en",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 5852,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Your whole post-game, in one tool. Ascend records your games, guides your review and keeps your progress tracking. If you have never reviewed, it gives you a framework: one objective per session and the same steps after every game. Request access See an annotated game Windows 10 and 11 · closed beta",
+  "cls": 0,
+  "lcp": 148
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1280,
+  "ms": 3986,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 45,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 2728,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 76
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1280,
+  "ms": 4251,
+  "msgs": [],
+  "axe": [],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 164,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6513,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 92
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1920,
+  "ms": 2230,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 112,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 488,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2622,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 4849,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 5929,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 152
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1920,
+  "ms": 2150,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 46,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3014,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1920,
+  "ms": 2155,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 165,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7142,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 80
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1920,
+  "ms": 2187,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — l’enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
+   "lang": "fr",
+   "desc": 222,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Tout ton post-game, dans un seul outil.",
+   "H2:Comment ça marche",
+   "H3:Enregistre.",
+   "H3:Revois et note.",
+   "H3:Suis ta progression.",
+   "H2:Une partie revue",
+   "H2:Essaie la démo",
+   "H2:Jamais fait de review ?",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 112,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 488,
+    "h": 44
+   },
+   {
+    "t": "Lancer la démo",
+    "href": "/demo/?lang=fr",
+    "y": 2622,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 4849,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "/demo/?lang=fr",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 5929,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Tout ton post-game, dans un seul outil. Ascend enregistre tes parties, te guide dans ta review et tient ton suivi de progression. Si tu n’as jamais reviewé, il te donne un cadre : un objectif par session et les mêmes étapes après chaque partie. Demander l’accès Voir une partie annotée Windows 10 et ",
+  "cls": 0,
+  "lcp": 108
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1920,
+  "ms": 2191,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — recording, review and progress tracking for your LoL games, in one place",
+   "lang": "en",
+   "desc": 202,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your whole post-game, in one tool.",
+   "H2:How it works",
+   "H3:Record.",
+   "H3:Review and take notes.",
+   "H3:Track your progress.",
+   "H2:A reviewed game",
+   "H2:Try the demo",
+   "H2:Never reviewed before?",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 111,
+   "Big Shoulders Display": 5,
+   "Sofia Sans Condensed": 7
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 488,
+    "h": 44
+   },
+   {
+    "t": "Launch the demo",
+    "href": "/demo/?lang=en",
+    "y": 2622,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 4850,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "/demo/?lang=en",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://developer.riotgames.com/policies/general",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Privacy policy",
+   "Riot’s rules for thi",
+   "Questions",
+   "Release notes",
+   "Open the web app"
+  ],
+  "smallN": 11,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 5861,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Your whole post-game, in one tool. Ascend records your games, guides your review and keeps your progress tracking. If you have never reviewed, it gives you a framework: one objective per session and the same steps after every game. Request access See an annotated game Windows 10 and 11 · closed beta",
+  "cls": 0,
+  "lcp": 112
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1920,
+  "ms": 2144,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 45,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 2735,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 68
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1920,
+  "ms": 2148,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 164,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6520,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 72
+ }
+]

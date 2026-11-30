@@ -7,6 +7,9 @@ compatibility_date = "2025-09-01"
 
 [vars]
 SUPABASE_URL = "https://zwubyzrfpelhxjjezvrh.supabase.co"
+# Beta access requests from the site (decision 29/11, S-2): the ID of a private staff channel the bot can post in.
+# Each new request is posted there once, within 15 minutes (the cron below). Leave it out to keep them in Supabase only.
+# ACCESS_REQUESTS_CHANNEL_ID = ""
 
 # Every 15 minutes: posts upcoming-event/scrim reminders and newly-found
 # common-availability windows to each linked guild's notify channel.

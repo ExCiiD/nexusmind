@@ -10,7 +10,7 @@ import type { PrioPill } from '@/lib/playerSessionStatsCore'
 
 export function PartlyEstimated() {
   const { t } = useTranslation()
-  return <span className="rounded bg-hextech-elevated px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('prioRules.partlyEstimated')}</span>
+  return <span className="rounded bg-hextech-elevated px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t('prioRules.partlyEstimated')}</span>
 }
 
 /** Bar of one prio tally: sure · estimated · even · theirs · unknown (always this order). */
@@ -66,7 +66,7 @@ export function DuoTable({ rows, caption }: { rows: Array<{ label: string; split
   const { t } = useTranslation()
   return (
     <div role="table" aria-label={caption} className="text-xs">
-      <div role="row" className="grid grid-cols-[minmax(6rem,1fr)_repeat(4,3.4rem)] items-center gap-1 border-b border-hextech-border-dim pb-1 font-mono text-[9px] uppercase leading-tight tracking-wider text-hextech-text-dim sm:grid-cols-[minmax(6rem,1fr)_repeat(4,5.2rem)]">
+      <div role="row" className="grid grid-cols-[minmax(6rem,1fr)_repeat(4,3.4rem)] items-center gap-1 border-b border-hextech-border-dim pb-1 font-mono text-xs uppercase leading-tight tracking-wider text-hextech-text-dim sm:grid-cols-[minmax(6rem,1fr)_repeat(4,5.2rem)]">
         <span role="columnheader" className="sr-only">{caption}</span><span aria-hidden />
         {FAULT_ORDER.map((f) => <span key={f} role="columnheader" className="text-right">{t(`prioRules.fault.${f}`)}</span>)}
       </div>
@@ -96,7 +96,7 @@ export function Row({ label, value, tone, note }: { label: ReactNode; value: Rea
 /** « prio nous / ≈ nous / eux / ? » and « crossmap ✓ / ✗ » pills of one objective of the list. Nothing when the event has no reading (after 20:00, or not exposed yet). */
 export function RulePills({ prio: p, crossmap: cm }: { prio: PrioPill | null; crossmap: 'traded' | 'no-trade' | 'justified' | null }) {
   const { t } = useTranslation()
-  const base = 'rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold'
+  const base = 'rounded border px-1.5 py-0.5 font-mono text-xs font-bold'
   const gold = 'border-hextech-gold/40 bg-hextech-gold/10 text-hextech-gold'
   const red = 'border-hextech-red/50 bg-hextech-red/10 text-hextech-red'
   const dim = 'border-hextech-border-dim bg-hextech-elevated text-hextech-text-dim'

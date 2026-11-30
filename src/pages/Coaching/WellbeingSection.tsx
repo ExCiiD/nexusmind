@@ -111,7 +111,7 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
           <label key={key} className="flex items-center gap-2 text-sm text-hextech-text">
             {t(label, { defaultValue: key })}
             <Select value={value} onValueChange={setter}>
-              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('a11y.scoreValue')} className="w-16"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {SCALE.map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
               </SelectContent>

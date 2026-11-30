@@ -11,8 +11,10 @@
  * ID, their 5 best win rates among their most-played champions
  * (src/lib/playerCard.ts), and the edit and remove actions.
  *
- * The weekly awards (team:weekly-awards) frame the card: gold MVP frame with
- * a sweeping sheen and a flame coloured by the MVP streak, blue Grinder frame.
+ * The card's frame (DECISIONS 30/11 « Cadres et flamme »): a player holding weekly awards wears ONE award frame, the
+ * v1 art (AwardFrame: MVP gold, Grinder sapphire, Addicted, or the special frame of their combination,
+ * src/lib/cardAwardCore.ts), with the streak fire licking its outer edge (LobbyFlames, the Lobby's shared canvas). Without an award, the lot 9 status
+ * frame (CardFrame: review streak › captain › trial › new › starter › sub, or the one they picked for their own card).
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +25,10 @@ import type { Role } from '@/lib/championRoles'
 import { RoleGlyph } from '@/components/team/RoleGlyph'
 import { CardGlare, TiltCard, parallax } from '@/components/team/TiltCard'
 import { AwardFrame } from '@/components/team/AwardFrame'
+import { FlameGlow, useFlameFallback } from '@/components/team/LobbyFlames'
+import { awardFrameOf, awardStreak } from '@/lib/cardAwardCore'
+import { CardFrame } from '@/components/team/CardFrame'
+import { shownFrame, type CardFrameId } from '@/lib/cardFrameCore'
 import { RenamedNote } from '@/components/team/RenamedNote'
 import { CardChampionArt } from './CardChampionArt'
 import { useChampionIconUrl } from '@/hooks/useChampionIconUrl'
@@ -75,25 +81,19 @@ function TeamCrest({ team }: { team: CardTeam }) {
   )
 }
 
-function CardFront({ member, role, team, artChampion, artSkin = 0, holders, totals, onFlip }: {
+function CardFront({ member, role, team, artChampion, artSkin = 0, frame, onFlip }: {
   member: TeamMember
   role: Role
   team: CardTeam
   artChampion: string | null
   artSkin?: number
-  holders: AwardHolder[]
-  totals?: { mvp: number; grinder: number }
+  frame: CardFrameId | null
   /** Absent: the live preview, not clickable. */
   onFlip?: () => void
 }) {
   const { t } = useTranslation()
   const name = member.displayName.trim() || member.ign || '?'
   const roleLabel = t(`team.roster.roles.${role}`, { defaultValue: role })
-  const badges = [
-    { kind: 'mvp' as const, count: totals?.mvp ?? 0, held: holders.some((h) => h.kind === 'mvp') },
-    { kind: 'grinder' as const, count: totals?.grinder ?? 0, held: holders.some((h) => h.kind === 'grinder') },
-  ].filter((b) => b.count > 0 || b.held)
-
   return (
     <button
       type="button"
@@ -101,10 +101,12 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, holders, tota
       // The picker's preview: not a control (the caption under it names the skin).
       disabled={!onFlip}
       aria-hidden={onFlip ? undefined : true}
-      aria-label={t('team.roster.card.showDetails', { name })}
-      className="group/front absolute inset-0 disabled:cursor-default overflow-hidden rounded-lg bg-[#120b19] text-left shadow-[0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
+      className="group/front absolute inset-0 disabled:cursor-default overflow-hidden rounded-lg bg-[#120b19] text-left shadow-[0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
       style={{ ['--stroke' as string]: '0.55cqw' }}
     >
+      {/* The name of the control is its sr-only label; the card art and figures are decorative for it (axe label-content-name-mismatch). */}
+      <span className="sr-only">{t('team.roster.card.showDetails', { name })}</span>
+      <span aria-hidden className="contents">
       <CardLookBackground memberId={member.id} />
 
       {/* The main champion's hosted cut-out (never the raw art); without a champion, the role's silhouette. */}
@@ -117,9 +119,8 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, holders, tota
       )}
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-[#0c0812]/85 via-[#0c0812]/35 to-transparent" />
 
-      {/* Double frame. */}
-      <div aria-hidden className="absolute inset-[3.5cqw] rounded-[2px] border border-[#E4C285]/55" />
-      <div aria-hidden className="absolute inset-[5.5cqw] rounded-[1px] border border-[#E4C285]/20" />
+      {/* Lot 9: the frame the player wears (none without data behind it). */}
+      {frame && <CardFrame frame={frame} />}
 
       {/* Crest, role, role icon. */}
       <div className="absolute inset-x-0 top-[8cqw] flex flex-col items-center" style={{ transform: parallax(-4) }}>
@@ -140,38 +141,11 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, holders, tota
         </span>
       )}
 
-      {/* The name, reading downward along the right edge. */}
-      <div className="absolute bottom-[8cqw] right-[6.5cqw] top-[55cqw] flex flex-col justify-end" style={{ transform: parallax(-11) }}>
-        <span
-          className={cn('whitespace-nowrap font-display uppercase leading-[0.86] tracking-[0.02em] text-[#F3DCA4] [writing-mode:vertical-rl] drop-shadow-[0_3px_6px_rgba(0,0,0,0.75)]', OUTLINED)}
-          style={{ fontSize: `${verticalNameSize(name)}cqw`, ['--stroke' as string]: '0.09em' }}
-        >
-          {name}
-        </span>
-      </div>
-
-      {/* Weekly awards won. */}
-      {badges.length > 0 && (
-        // Above the frames' corner ornaments.
-        <div className="absolute bottom-[16cqw] left-[8cqw] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
-          {badges.map((b) => (
-            <span
-              key={b.kind}
-              className={cn(
-                'rounded-[3px] border px-[2cqw] py-[0.6cqw] font-mono text-[4.4cqw] font-bold uppercase leading-none tracking-wider shadow',
-                b.kind === 'mvp' ? 'border-[#E4C285]/70 bg-[#2a1a08]/85 text-[#F3DCA4]' : 'border-sky-300/60 bg-[#071a33]/85 text-sky-200',
-              )}
-            >
-              {b.kind === 'mvp' ? 'MVP' : 'Grinder'}{b.count > 1 ? ` ×${b.count}` : ''}
-            </span>
-          ))}
-        </div>
-      )}
-
       <span aria-hidden className="absolute right-[7cqw] top-[7cqw] rounded-full bg-black/40 p-[1.6cqw] text-[#E4C285]/70 opacity-0 transition-opacity group-hover/front:opacity-100 group-focus-visible/front:opacity-100">
         <RotateCcw className="h-[5cqw] w-[5cqw]" />
       </span>
       <CardGlare />
+      </span>
     </button>
   )
 }
@@ -193,12 +167,12 @@ function CardLookBackground({ memberId, parallaxOn = true }: { memberId: string;
         <div
           aria-hidden
           className="absolute inset-[-6%]"
-          style={{ opacity: CARD_PATTERN_OPACITY[look.background], backgroundImage: `url(${CARD_PATTERN_URLS[look.background]})`, backgroundSize: '135% auto', backgroundPosition: `${(sx * 100).toFixed(0)}% ${(sy * 100).toFixed(0)}%`, transform: depth(-5) }}
+          style={{ opacity: CARD_PATTERN_OPACITY[look.background], backgroundImage: `url("${CARD_PATTERN_URLS[look.background]}")`, backgroundSize: '135% auto', backgroundPosition: `${(sx * 100).toFixed(0)}% ${(sy * 100).toFixed(0)}%`, transform: depth(-5) }}
         />
         <div
           aria-hidden
           className="absolute inset-[-6%] opacity-50"
-          style={{ backgroundImage: `url(${scratchesUrl})`, backgroundSize: '120% auto', backgroundPosition: `${(sy * 100).toFixed(0)}% ${(sx * 100).toFixed(0)}%`, transform: depth(-3) }}
+          style={{ backgroundImage: `url("${scratchesUrl}")`, backgroundSize: '120% auto', backgroundPosition: `${(sy * 100).toFixed(0)}% ${(sx * 100).toFixed(0)}%`, transform: depth(-3) }}
         />
       </div>
       {lookStyle.tint && (
@@ -239,7 +213,7 @@ function CardAvatar({ look, name }: { look: Look | null; name: string }) {
         <div
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the player tooltip.
           tabIndex={0}
-          className="flex h-[25cqw] w-[25cqw] shrink-0 cursor-help items-center justify-center rounded-full border-2 border-hextech-black bg-hextech-elevated font-display text-[9cqw] text-hextech-text ring-1 ring-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
+          className="flex h-[25cqw] w-[25cqw] shrink-0 cursor-help items-center justify-center rounded-full border-2 border-hextech-black bg-hextech-elevated font-display text-[9cqw] text-hextech-text ring-1 ring-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
         >
           {initialsOf(name)}
         </div>
@@ -301,7 +275,7 @@ function ChampionTile({ champion, name, picker }: {
             </button>
           ) : (
             /* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the champion tooltip. */
-            <div tabIndex={0} className="flex cursor-default flex-col items-center gap-[1cqw] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+            <div tabIndex={0} className="flex cursor-default flex-col items-center gap-[1cqw] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
               {inner}
             </div>
           )}
@@ -393,6 +367,66 @@ function ChampionsSection({ data, nameOf, hasRiotId, fetching, onFetch, picker }
   )
 }
 
+const AWARD_LABEL = { mvp: 'MVP', grinder: 'Grinder', addicted: 'Addicted' } as const
+const AWARD_BADGE = {
+  mvp: 'border-[#E4C285]/70 bg-[#2a1a08]/85 text-[#F3DCA4]',
+  grinder: 'border-sky-300/60 bg-[#071a33]/85 text-sky-200',
+  addicted: 'border-emerald-300/60 bg-[#062419]/85 text-emerald-200',
+} as const
+const AWARD_LINE: Record<string, string> = {
+  mvp: 'border-[#E4C285]/40 bg-[#E4C285]/10 text-[#F3DCA4]',
+  grinder: 'border-sky-400/35 bg-sky-500/10 text-sky-200',
+  addicted: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
+}
+
+/**
+ * The player's name, reading downward along the right edge of the front. Drawn in the `around` layer, ABOVE the award
+ * frame and the flame (30/11, the user's frame art reached over it), with its ink outline and a dark halo so it reads on
+ * any frame.
+ */
+function CardName({ name }: { name: string }) {
+  return (
+    <div aria-hidden data-card-name className="absolute bottom-[8cqw] right-[6.5cqw] top-[55cqw] flex flex-col justify-end" style={{ transform: parallax(-11) }}>
+      <span
+        className={cn('whitespace-nowrap font-display uppercase leading-[0.86] tracking-[0.02em] text-[#F3DCA4] [writing-mode:vertical-rl] [filter:drop-shadow(0_0_3px_rgba(0,0,0,0.9))_drop-shadow(0_3px_6px_rgba(0,0,0,0.75))]', OUTLINED)}
+        style={{ fontSize: `${verticalNameSize(name)}cqw`, ['--stroke' as string]: '0.09em' }}
+      >
+        {name}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The weekly awards won, bottom left of the front. Drawn in the card's `around` layer, ABOVE the award frame and the
+ * flame (30/11): the user's frame art reaches into the card (Addicted's embers, the triple's ornaments), and no art may
+ * hide a badge, whatever frame comes next.
+ */
+function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { mvp: number; grinder: number } }) {
+  const holds = (kind: string) => holders.some((h) => (h.kind as string) === kind)
+  const badges = [
+    { kind: 'mvp' as const, count: totals?.mvp ?? 0, held: holds('mvp') },
+    { kind: 'grinder' as const, count: totals?.grinder ?? 0, held: holds('grinder') },
+    { kind: 'addicted' as const, count: (totals as { addicted?: number } | undefined)?.addicted ?? 0, held: holds('addicted') },
+  ].filter((b) => b.count > 0 || b.held)
+  if (badges.length === 0) return null
+  return (
+    <div aria-hidden className="absolute bottom-[16cqw] left-[8cqw] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
+      {badges.map((b) => (
+        <span
+          key={b.kind}
+          className={cn(
+            'rounded-[3px] border px-[2cqw] py-[0.6cqw] font-mono text-[4.4cqw] font-bold uppercase leading-none tracking-wider shadow',
+            AWARD_BADGE[b.kind],
+          )}
+        >
+          {AWARD_LABEL[b.kind]}{b.count > 1 ? ` ×${b.count}` : ''}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /** One line per award the player holds, on the back of the card. */
 function AwardLines({ holders }: { holders: AwardHolder[] }) {
   const { t } = useTranslation()
@@ -404,7 +438,7 @@ function AwardLines({ holders }: { holders: AwardHolder[] }) {
           key={h.kind}
           className={cn(
             'rounded-[4px] border px-[2.5cqw] py-[1.2cqw] text-center text-[4.4cqw] leading-snug',
-            h.kind === 'mvp' ? 'border-[#E4C285]/40 bg-[#E4C285]/10 text-[#F3DCA4]' : 'border-sky-400/35 bg-sky-500/10 text-sky-200',
+            AWARD_LINE[h.kind] ?? AWARD_LINE.grinder,
           )}
         >
           <span className="font-semibold">{t(`team.roster.card.award.${h.kind}`)}</span>
@@ -444,6 +478,10 @@ interface PlayerCardProps {
   holders?: AwardHolder[]
   /** Completed weeks this player won, per award. */
   totals?: { mvp: number; grinder: number }
+  /** Lot 9: the frames the player holds, highest first (cardFrameCore.heldFrames); the awards are added from `holders`. */
+  frames?: CardFrameId[]
+  /** My own card: the frame I picked among the ones I hold. */
+  frameChoice?: CardFrameId | null
   /** A champion fetch is running for this team. */
   fetching: boolean
   /** Starts the champion fetch; null when the member has no Riot ID. */
@@ -458,20 +496,32 @@ interface PlayerCardProps {
 }
 
 export function PlayerCard({
-  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen,
+  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, frames = [], frameChoice = null, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen,
 }: PlayerCardProps) {
   const { t } = useTranslation()
   const [turned, setTurned] = useState(false)
   const flipped = turned || !!editForm
   const riotId = member.ign ? `${member.ign}${member.tagLine ? `#${member.tagLine}` : ''}` : null
-  // MVP first: a player holding both wears the gold frame.
-  const frame = holders.find((h) => h.kind === 'mvp') ?? holders.find((h) => h.kind === 'grinder') ?? null
+  // One award frame for all the awards held; the status frame only on a card without one.
+  const awardFrame = awardFrameOf(holders.map((h) => h.kind))
+  const frame = awardFrame ? null : shownFrame(frames, frameChoice)
+  const streak = awardStreak(holders)
+  const flameFallback = useFlameFallback()
 
   return (
     <TiltCard
       className="mx-auto w-full max-w-[250px]"
       flipped={flipped}
-      around={frame && <AwardFrame kind={frame.kind} mvpStreak={frame.kind === 'mvp' ? frame.streak : 0} />}
+      // The award frame around the card, drawn with the front face, the name and the award badges on top. The streak
+      // fire burns under the cards, on the Lobby's shared canvas (LobbyFlames); without WebGL, a static glow behind.
+      behind={awardFrame && flameFallback && streak >= 1 ? <FlameGlow streak={streak} /> : undefined}
+      around={(
+        <>
+          {awardFrame && <AwardFrame frame={awardFrame} streak={streak} />}
+          <CardName name={member.displayName.trim() || member.ign || '?'} />
+          <AwardBadges holders={holders} totals={totals} />
+        </>
+      )}
       front={(
         <CardFront
           member={member}
@@ -479,8 +529,7 @@ export function PlayerCard({
           team={team}
           artChampion={artChampion}
           artSkin={artSkin}
-          holders={holders}
-          totals={totals}
+          frame={frame}
           onFlip={preview ? undefined : () => setTurned(true)}
         />
       )}
@@ -497,7 +546,7 @@ export function PlayerCard({
               disabled={!!editForm}
               title={t('team.roster.card.back')}
               aria-label={t('team.roster.card.back')}
-              className="rounded-md border border-white/10 bg-black/60 p-[2cqw] text-hextech-text-dim transition-colors hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold disabled:opacity-40"
+              className="rounded-md border border-white/10 bg-black/60 p-[2cqw] text-hextech-text-dim transition-colors hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-40"
             >
               <RotateCcw className="h-[5cqw] w-[5cqw]" />
             </button>
@@ -510,7 +559,7 @@ export function PlayerCard({
               onClick={onRemove}
               title={t('team.roster.card.remove')}
               aria-label={t('team.roster.card.remove')}
-              className="rounded-md border border-white/10 bg-black/60 p-[2cqw] text-hextech-text-dim transition-colors hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
+              className="rounded-md border border-white/10 bg-black/60 p-[2cqw] text-hextech-text-dim transition-colors hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
             >
               <Trash2 className="h-[5cqw] w-[5cqw]" />
             </button> : <span className="w-[9cqw]" aria-hidden />}

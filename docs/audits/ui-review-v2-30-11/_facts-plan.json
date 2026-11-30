@@ -1,0 +1,126 @@
+[
+ {
+  "name": "plan",
+  "hash": "plan",
+  "lang": "fr",
+  "w": 1280,
+  "file": "plan-fr-1280.png",
+  "ms": 4521,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Mon plan",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 11,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 81,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 5,
+  "btns": 16,
+  "btnStyles": 4,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   17,
+   32,
+   36
+  ],
+  "cards": 11,
+  "nested": 6,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Mon plan Ce que l'app propose en ce moment, pourquoi, et ce qui a déjà marché. Cette semaine : 4 jours actifs Calibration flash 16 parties dep",
+  "axe": []
+ },
+ {
+  "name": "mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "fr",
+  "w": 1280,
+  "file": "mgmt-planning-fr-1280.png",
+  "ms": 4078,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 5,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 99,
+   "Sofia Sans Condensed": 15
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 24,
+  "btnStyles": 13,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   22,
+   29,
+   30,
+   32,
+   36,
+   40,
+   110,
+   138,
+   168
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Management Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. Groupe AE Ascend Esport · Propriétaire Vu",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · lun : 19:00–23:00\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 2,
+    "ex": "button[title=\"Flex à 5\"] > .w-fit.bg-hextech-red\\/20.text-hextech-red"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ }
+]

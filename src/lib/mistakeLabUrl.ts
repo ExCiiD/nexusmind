@@ -23,7 +23,7 @@ export interface LabUrlState {
   showAll: boolean
 }
 
-export const LAB_DEFAULTS: LabUrlState = { days: 30, role: '', champion: '', family: 'all', tier: 'all', sort: 'frequency', focus: null, showAll: false }
+export const LAB_DEFAULTS: LabUrlState = { days: 30, role: '', champion: '', family: 'all', tier: 'all', sort: 'cost', focus: null, showAll: false }
 
 const KEY: Record<keyof LabUrlState, string> = { days: 'd', role: 'role', champion: 'q', family: 'fam', tier: 'tier', sort: 'sort', focus: 'm', showAll: 'all' }
 
@@ -38,7 +38,7 @@ export function parseLabParams(sp: URLSearchParams): LabUrlState {
     champion: sp.get(KEY.champion) ?? '',
     family: pick(sp.get(KEY.family), ['all', ...FAMILIES] as const, 'all'),
     tier: pick(sp.get(KEY.tier), ['all', ...TIERS] as const, 'all'),
-    sort: pick(sp.get(KEY.sort), ['frequency', 'severity'] as const, 'frequency'),
+    sort: pick(sp.get(KEY.sort), ['frequency', 'severity', 'cost'] as const, 'cost'),
     focus: sp.get(KEY.focus) || null,
     showAll: sp.get(KEY.showAll) === '1',
   }

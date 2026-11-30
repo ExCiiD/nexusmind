@@ -52,6 +52,7 @@ import { registerAccountHandlers } from './ipc/account.ipc'
 import { initAccountRegions, registerAccountRegionHandlers } from './accountRegions'
 import { registerDevHandlers } from './ipc/dev.ipc'
 import { registerRecordingHandlers, backfillOrphanRecordings } from './ipc/recording.ipc'
+import { registerRoflHandlers } from './ipc/rofl.ipc'
 import { registerExternalReviewHandlers } from './ipc/externalReview.ipc'
 import { registerShareHandlers } from './ipc/share.ipc'
 import { registerCoachingHandlers } from './ipc/coaching.ipc'
@@ -69,7 +70,8 @@ const isPrimaryInstance = claimSingleInstance()
 if (!isPrimaryInstance) app.quit()
 import { registerMistakeHandlers } from './ipc/mistakes.ipc'
 import { recheckAutoDoveTowerOnce } from './mistakeAutoDetect'
-import { registerMicroReviewHandlers } from './ipc/microReview.ipc'
+import { registerMicroReviewHandlers, ensureGameAnalysis } from './ipc/microReview.ipc'
+import { currentRecordingFinalize, trackRecordingFinalize } from './recordingFinalizeState'
 import { registerBookmarkHandlers } from './ipc/bookmarks.ipc'
 import { registerDataHandlers } from './ipc/data.ipc'
 import { registerCloudHandlers } from './ipc/cloud.ipc'
@@ -84,6 +86,7 @@ import { registerAssistantHandlers } from './assistant/assistant.ipc'
 import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
+import { registerRefonteDataHandlers } from './ipc/refonte.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
 import { registerTeamSessionReviewHandlers } from './ipc/teamSessionReview.ipc'
 import { registerTranscriptionHandlers } from './ipc/transcription.ipc'
@@ -244,6 +247,132 @@ async function stopSystemAudioCapture(): Promise<SystemAudioResult | null> {
  *  roster-overlap against the full match participants, which Phase 4's
  *  per-game stats fetch already does and can re-validate against.
  */
+/**
+ * The finalisation of a recording stopped at game end (was the tail of onGameRawEnd): wait for the recorder (WGC remux
+ * to mp4, ~3 s since 29/11/2026), merge the ddagrab audio, check the file reads, pre-persist the Recording row, then
+ * `recording:ready`. Runs alongside the instant game end and the Riot lookup (recordingFinalizeState.ts).
+ */
+async function finalizeStoppedRecording(initialStopPath: string): Promise<void> {
+  const activeRecorder = getActiveRecorder()
+  // Video retention "after each game" check, once the file is finalised (the new video itself is protected).
+  scheduleVideoPurgeSoon(3 * 60_000)
+
+  // Tell the UI to display a "finalizing…" overlay immediately. Otherwise
+  // the user reaches the review page with a 0:00 player and no clue why
+  // it's not playable yet.
+  mainWindow?.webContents.send('recording:processing', { source: 'auto' })
+
+  // Bumped 30s → 90s. Remuxing a 35-min WGC capture on a modest PC can
+  // exceed 30s; that's the dominant cause of "post-game video stays at
+  // 0:00" — `waitForDone` returned early and the .webm path was persisted
+  // before the remux finished.
+  const [, sysAudio] = await Promise.all([
+    activeRecorder.waitForDone(90_000),
+    RECORDER_BACKEND === 'wgc' ? Promise.resolve(null) : stopSystemAudioCapture(),
+  ])
+
+  // The WGC backend remuxes `.webm` → `.mp4` during finalize, so the final
+  // on-disk path is only known after `waitForDone`. Re-read it here.
+  const finalPath = activeRecorder.getPendingRecording() ?? initialStopPath
+  console.log(`[main] Recording finalized → ${finalPath}`)
+
+  const fileSize = existsSync(finalPath)
+    ? (() => { try { return statSync(finalPath).size } catch { return 0 } })()
+    : 0
+
+  if (fileSize === 0) {
+    console.warn(`[main] Recording file empty or missing — skipping DB persist: ${finalPath}`)
+    activeRecorder.clearPendingRecording()
+    mainWindow?.webContents.send('recording:failed', { reason: 'empty_file', filePath: finalPath })
+    return
+  }
+
+  if (sysAudio) {
+    console.log(`[main] System audio received (${(sysAudio.buffer.length / 1024).toFixed(0)} KB, ${sysAudio.encoding}) — merging…`)
+    try {
+      await mergeAudioIntoVideo(finalPath, sysAudio.buffer, {
+        encoding: sysAudio.encoding,
+        sampleRate: sysAudio.sampleRate,
+        channels: sysAudio.channels,
+      })
+    } catch (err) {
+      console.error('[main] Audio merge failed:', err)
+    }
+  } else if (RECORDER_BACKEND === 'ddagrab') {
+    console.log('[main] No system audio captured — video keeps mic-only audio')
+  }
+
+  // Readability gate — even after waitForDone + audio merge, ffmpeg may
+  // still be writing the moov atom (especially with `+faststart` which
+  // reorders metadata to the front of the file). We poll until the file
+  // demuxes cleanly OR refuse to persist a broken `.webm` path.
+  let probe = await probeReadable(finalPath)
+  if (!probe.ok) {
+    console.log(`[main] File not yet readable (${finalPath}) — waiting up to 60s for finalization…`)
+    const dur = await waitUntilReadable(finalPath, { timeoutMs: 60_000, intervalMs: 2_000 })
+    probe = { ok: dur > 0, durationSec: dur }
+  }
+
+  // Hard guard: never persist a `.webm` (raw MediaRecorder output has no
+  // SeekHead/Cues, plays as 0:00 in the UI). If we're stuck with one
+  // post-timeout, treat it as failed.
+  if (finalPath.toLowerCase().endsWith('.webm')) {
+    console.warn(`[main] Refusing to persist raw .webm — remux likely failed: ${finalPath}`)
+    activeRecorder.clearPendingRecording()
+    mainWindow?.webContents.send('recording:failed', { reason: 'remux_timeout', filePath: finalPath })
+    return
+  }
+
+  if (!probe.ok) {
+    console.warn(`[main] Recording never became readable — persisting anyway but UI will need a retry: ${finalPath}`)
+  }
+
+  // Compute startOffsetSec from file birthtime vs derived game start.
+  // The game-start derivation lives in onGameEnd (we don't have matchData
+  // here), so we store birthtime in ms; onGameEnd computes the offset.
+  let recordingCreatedAtMs: number | null = null
+  try {
+    recordingCreatedAtMs = statSync(finalPath).birthtimeMs || statSync(finalPath).mtimeMs
+  } catch { /* ignore */ }
+
+  let createdRecordingId: string | null = null
+  try {
+    const prisma = getPrisma()
+    const existing = await prisma.recording.findFirst({ where: { filePath: finalPath } })
+    if (existing) {
+      createdRecordingId = existing.id
+    } else {
+      const created = await prisma.recording.create({
+        data: {
+          filePath: finalPath,
+          source: 'capture',
+          ...(recordingCreatedAtMs ? { createdAt: new Date(recordingCreatedAtMs) } : {}),
+        },
+      })
+      createdRecordingId = created.id
+    }
+  } catch (err) {
+    console.error('[main] Failed to pre-persist recording:', err)
+  }
+
+  mainWindow?.webContents.send('recording:stopped', { filePath: finalPath })
+  mainWindow?.webContents.send('recording:ready', {
+    recordingId: createdRecordingId,
+    filePath: finalPath,
+    durationSec: probe.durationSec,
+  })
+}
+
+/** Settings → Recording → "Ouvrir la review": Ascend comes to the front on the review page GameEndNav opens. */
+async function bringReviewToFront(matchData: { game?: { id: string } | null; isSessionEligible?: boolean }): Promise<void> {
+  if (!matchData.game?.id || matchData.isSessionEligible === false) return
+  const popup = await getPrisma().user
+    .findFirst({ where: { isActive: true }, select: { reviewPopup: true } })
+    .then((u) => u?.reviewPopup ?? true)
+    .catch(() => true)
+  if (popup) bringToFront(mainWindow)
+}
+
 /** What follows a game's match-v5 enrichment, from the detector or from
  *  the stranded-game recovery: the renderer refreshes (authoritative
  *  win/loss instead of the provisional placeholder), the timeline and the
@@ -257,7 +386,17 @@ async function afterGameEnriched(info: { gameId: string; matchId: string; win: b
   } catch (err) {
     console.warn('[main] Failed to emit game:updated:', err)
   }
-  prefetchGameAnalysis(info.gameId).catch((err) => console.warn('[main] post-game analysis failed:', (err as Error)?.message))
+  // 29/11/2026: the review page is open before the data now; each stage tells it to reload what it shows.
+  prefetchGameAnalysis(info.gameId, {
+    afterMistakes: async () => {
+      mainWindow?.webContents.send('game:analysis-ready', { gameId: info.gameId, stage: 'mistakes' })
+      // The micro-review cards, computed from the timeline just cached, so the box fills without a Riot wait.
+      const selfReview = await getPrisma().user.findFirst({ where: { isActive: true }, select: { selfReview: true } }).then((u) => !!u?.selfReview).catch(() => false)
+      if (selfReview) return
+      await ensureGameAnalysis(info.gameId, false).catch(() => null)
+      mainWindow?.webContents.send('game:analysis-ready', { gameId: info.gameId, stage: 'micro-review' })
+    },
+  }).catch((err) => console.warn('[main] post-game analysis failed:', (err as Error)?.message))
   reportGameToLiveTeamSessions(info).catch((err) => console.warn('[main] reportGameToLiveTeamSessions failed:', (err as Error)?.message))
 }
 
@@ -471,6 +610,7 @@ async function bootstrap() {
   // The server of each account, from its puuid (transfers, accounts on several servers): in the background.
   initAccountRegions().catch((err) => console.warn('[regions] init failed:', (err as Error)?.message))
   registerRecordingHandlers()
+  registerRoflHandlers()
   registerExternalReviewHandlers()
   registerShareHandlers()
   registerCoachingHandlers()
@@ -488,6 +628,7 @@ async function bootstrap() {
   registerSyncHandlers()
   registerCollabHandlers()
   registerTryoutsHandlers()
+  registerRefonteDataHandlers()
   registerTeamSessionHandlers()
   registerTeamSessionReviewHandlers()
   registerTranscriptionHandlers()
@@ -531,9 +672,20 @@ async function bootstrap() {
   setupAutoUpdater()
 
   gameDetector = new GameDetector(
-    // onGameEnd: called once the game is over, after onGameRawEnd has
-    // stopped and finalized the recording (the Riot API enrich follows).
+    // onGameEnd: called once the game is over, right after onGameRawEnd has
+    // stopped the recording (its finalisation and the Riot API enrich run alongside).
     async (matchData) => {
+      // 29/11/2026, "replay playable instantly": the review page opens now, while the recording is still being
+      // finalised (onGameRawEnd no longer holds this call back); its player shows "Finalizing…" until the video is
+      // linked below. The Riot lookup runs meanwhile (gameDetector.ts).
+      if (matchData.game?.id) {
+        invalidateMatchIds()
+        mainWindow?.webContents.send('game:ended', matchData)
+        void bringReviewToFront(matchData)
+      }
+      const finalizing = currentRecordingFinalize()
+      if (finalizing) await finalizing
+
       const activeRecorder = getActiveRecorder()
       const pendingRecording = activeRecorder.getPendingRecording()
 
@@ -625,32 +777,20 @@ async function bootstrap() {
         }
       }
 
-      let captureRecordingId: string | undefined
-      try {
-        captureRecordingId = await resolveCaptureRecordingIdForGameEnd(matchData, pendingRecording)
-      } catch {
-        /* ignore */
-      }
-
-      const payload = {
-        ...matchData,
-        captureRecordingId,
-        suggestExternalReview: !matchData.game?.id && Boolean(captureRecordingId),
-      }
-
-      invalidateMatchIds()
-      mainWindow?.webContents.send('game:ended', payload)
-
-      // Settings → Recording → "Ouvrir la review": Ascend comes to the front on
-      // the review page (the renderer opens it on `game:ended`, same rule as
-      // here: GameEndNav). Only when a review opens: no pop-up for a game
-      // that has nothing to review.
-      if (matchData.game?.id && matchData.isSessionEligible !== false) {
-        const popup = await getPrisma().user
-          .findFirst({ where: { isActive: true }, select: { reviewPopup: true } })
-          .then((u) => u?.reviewPopup ?? true)
-          .catch(() => true)
-        if (popup) bringToFront(mainWindow)
+      // No game row (ARAM without one, unknown mode…): game:ended goes now, with the recording found for it.
+      if (!matchData.game?.id) {
+        let captureRecordingId: string | undefined
+        try {
+          captureRecordingId = await resolveCaptureRecordingIdForGameEnd(matchData, pendingRecording)
+        } catch {
+          /* ignore */
+        }
+        invalidateMatchIds()
+        mainWindow?.webContents.send('game:ended', {
+          ...matchData,
+          captureRecordingId,
+          suggestExternalReview: Boolean(captureRecordingId),
+        })
       }
 
       if (matchData.isSessionEligible === false) {
@@ -760,113 +900,7 @@ async function bootstrap() {
       if (!initialStopPath) return
 
       console.log(`[main] Recording stop signal sent → ${initialStopPath}`)
-      // Video retention "after each game" check, once the file is finalised (the new video itself is protected).
-      scheduleVideoPurgeSoon(3 * 60_000)
-
-      // Tell the UI to display a "finalizing…" overlay immediately. Otherwise
-      // the user reaches the review page with a 0:00 player and no clue why
-      // it's not playable yet.
-      mainWindow?.webContents.send('recording:processing', { source: 'auto' })
-
-      // Bumped 30s → 90s. Remuxing a 35-min WGC capture on a modest PC can
-      // exceed 30s; that's the dominant cause of "post-game video stays at
-      // 0:00" — `waitForDone` returned early and the .webm path was persisted
-      // before the remux finished.
-      const [, sysAudio] = await Promise.all([
-        activeRecorder.waitForDone(90_000),
-        RECORDER_BACKEND === 'wgc' ? Promise.resolve(null) : stopSystemAudioCapture(),
-      ])
-
-      // The WGC backend remuxes `.webm` → `.mp4` during finalize, so the final
-      // on-disk path is only known after `waitForDone`. Re-read it here.
-      const finalPath = activeRecorder.getPendingRecording() ?? initialStopPath
-      console.log(`[main] Recording finalized → ${finalPath}`)
-
-      const fileSize = existsSync(finalPath)
-        ? (() => { try { return statSync(finalPath).size } catch { return 0 } })()
-        : 0
-
-      if (fileSize === 0) {
-        console.warn(`[main] Recording file empty or missing — skipping DB persist: ${finalPath}`)
-        activeRecorder.clearPendingRecording()
-        mainWindow?.webContents.send('recording:failed', { reason: 'empty_file', filePath: finalPath })
-        return
-      }
-
-      if (sysAudio) {
-        console.log(`[main] System audio received (${(sysAudio.buffer.length / 1024).toFixed(0)} KB, ${sysAudio.encoding}) — merging…`)
-        try {
-          await mergeAudioIntoVideo(finalPath, sysAudio.buffer, {
-            encoding: sysAudio.encoding,
-            sampleRate: sysAudio.sampleRate,
-            channels: sysAudio.channels,
-          })
-        } catch (err) {
-          console.error('[main] Audio merge failed:', err)
-        }
-      } else if (RECORDER_BACKEND === 'ddagrab') {
-        console.log('[main] No system audio captured — video keeps mic-only audio')
-      }
-
-      // Readability gate — even after waitForDone + audio merge, ffmpeg may
-      // still be writing the moov atom (especially with `+faststart` which
-      // reorders metadata to the front of the file). We poll until the file
-      // demuxes cleanly OR refuse to persist a broken `.webm` path.
-      let probe = await probeReadable(finalPath)
-      if (!probe.ok) {
-        console.log(`[main] File not yet readable (${finalPath}) — waiting up to 60s for finalization…`)
-        const dur = await waitUntilReadable(finalPath, { timeoutMs: 60_000, intervalMs: 2_000 })
-        probe = { ok: dur > 0, durationSec: dur }
-      }
-
-      // Hard guard: never persist a `.webm` (raw MediaRecorder output has no
-      // SeekHead/Cues, plays as 0:00 in the UI). If we're stuck with one
-      // post-timeout, treat it as failed.
-      if (finalPath.toLowerCase().endsWith('.webm')) {
-        console.warn(`[main] Refusing to persist raw .webm — remux likely failed: ${finalPath}`)
-        activeRecorder.clearPendingRecording()
-        mainWindow?.webContents.send('recording:failed', { reason: 'remux_timeout', filePath: finalPath })
-        return
-      }
-
-      if (!probe.ok) {
-        console.warn(`[main] Recording never became readable — persisting anyway but UI will need a retry: ${finalPath}`)
-      }
-
-      // Compute startOffsetSec from file birthtime vs derived game start.
-      // The game-start derivation lives in onGameEnd (we don't have matchData
-      // here), so we store birthtime in ms; onGameEnd computes the offset.
-      let recordingCreatedAtMs: number | null = null
-      try {
-        recordingCreatedAtMs = statSync(finalPath).birthtimeMs || statSync(finalPath).mtimeMs
-      } catch { /* ignore */ }
-
-      let createdRecordingId: string | null = null
-      try {
-        const prisma = getPrisma()
-        const existing = await prisma.recording.findFirst({ where: { filePath: finalPath } })
-        if (existing) {
-          createdRecordingId = existing.id
-        } else {
-          const created = await prisma.recording.create({
-            data: {
-              filePath: finalPath,
-              source: 'capture',
-              ...(recordingCreatedAtMs ? { createdAt: new Date(recordingCreatedAtMs) } : {}),
-            },
-          })
-          createdRecordingId = created.id
-        }
-      } catch (err) {
-        console.error('[main] Failed to pre-persist recording:', err)
-      }
-
-      mainWindow?.webContents.send('recording:stopped', { filePath: finalPath })
-      mainWindow?.webContents.send('recording:ready', {
-        recordingId: createdRecordingId,
-        filePath: finalPath,
-        durationSec: probe.durationSec,
-      })
+      await trackRecordingFinalize(finalizeStoppedRecording(initialStopPath))
     },
 
     // onGameEnriched: background Match-V5 enrich finished — push a

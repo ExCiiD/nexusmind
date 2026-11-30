@@ -1,3 +1,4 @@
+import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -31,11 +32,12 @@ import { StatsInsightsTab } from './StatsInsightsTab'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { invalidateCached } from '@/lib/queryCache'
 import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
+import { CHART_GRID, seriesColorIn } from '@/lib/chartTheme'
+import { nf, fmtDate, appLocale } from '@/lib/format'
 
 const NO_ACCOUNTS: any[] = []
 const NO_SNAPSHOTS: any[] = []
 
-type ActiveTab = 'insights' | 'averages' | 'progression'
 
 const ROLE_LABELS: Record<string, string> = {
   TOP: 'Top',
@@ -57,10 +59,13 @@ interface LinkedAccount {
 /** Rendered as the "Stats détaillées" tab of the Statistics page
  *  (AnalyticsPage) — no page title of its own there. */
 /** The "Page" tab of /stats (AnalyticsPage), which supplies the page title. */
-export function StatsLandingPage() {
+/** F-2 (final review): no sub-tabs. `analysis` = the insights, then the 20-game averages; `progression` = the snapshots comparison. */
+export function StatsLandingPage({ view = 'analysis' }: { view?: 'analysis' | 'progression' }) {
   const { t } = useTranslation()
   const user = useUserStore((s) => s.user)
-  const [activeTab, setActiveTab] = useState<ActiveTab>('insights')
+  const showInsights = view === 'analysis'
+  const showAverages = view === 'analysis'
+  const showProgression = view === 'progression'
   const [avgChartSeries, setAvgChartSeries] = useState<string[]>(DEFAULT_SERIES)
   const [autoSnapMsg, setAutoSnapMsg] = useState<string | null>(null)
 
@@ -194,28 +199,12 @@ export function StatsLandingPage() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-hextech-border-dim">
-        {(['insights', 'averages', 'progression'] as ActiveTab[]).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
-              activeTab === tab
-                ? 'border-hextech-gold text-hextech-gold-bright'
-                : 'border-transparent text-hextech-text-dim hover:text-hextech-text'
-            }`}
-          >
-            {t(`statsAvg.tabs.${tab}`)}
-          </button>
-        ))}
-      </div>
+      {showInsights && <StatsInsightsTab />}
 
-      {activeTab === 'insights' && <StatsInsightsTab />}
-
-      {/* Averages Tab */}
-      {activeTab === 'averages' && (
+      {/* The 20-game averages, under the analysis. */}
+      {showAverages && (
         <>
+          <h2 className="t-section pt-4">{t('statsAvg.tabs.averages')}</h2>
           {!averages && !accountLoading && (
             <Card>
               <CardContent className="py-16 text-center text-hextech-text-dim">
@@ -239,14 +228,14 @@ export function StatsLandingPage() {
                 <p className="text-xs text-hextech-text-dim">
                   {t('statsAvg.basedOnGames', { count: averagesMeta.gameCount })}
                   {' · '}
-                  {new Date(averagesMeta.firstGameAt).toLocaleDateString()} → {new Date(averagesMeta.lastGameAt).toLocaleDateString()}
+                  {fmtDate(averagesMeta.firstGameAt, { day: 'numeric', month: 'short', year: 'numeric' })} → {fmtDate(averagesMeta.lastGameAt, { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               )}
 
               {/* Highlights — the one thing this page was missing: a direct
                   answer to "so what changed", instead of making the user
                   scan 6 cards of ~45 rows to find it themselves. */}
-              <HighlightsCard snapshots={snapshots} />
+              <PanelErrorBoundary label="highlights"><HighlightsCard snapshots={snapshots} /></PanelErrorBoundary>
 
               {/* Summary banner */}
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -335,7 +324,7 @@ export function StatsLandingPage() {
       )}
 
       {/* Progression Tab */}
-      {activeTab === 'progression' && (
+      {showProgression && (
         <ProgressionTab snapshots={snapshots} />
       )}
     </div>
@@ -407,7 +396,7 @@ function HighlightsCard({ snapshots }: { snapshots: any[] }) {
   const worst = [...moves].sort((a, b) => a.signed - b.signed)[0]
 
   const renderMove = (m: typeof best, positive: boolean) => {
-    const fmt = m.row.format ?? ((v: number) => v.toLocaleString())
+    const fmt = m.row.format ?? ((v: number) => nf(v))
     return (
       <div className={cn(
         'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 flex-1 min-w-0',
@@ -459,7 +448,7 @@ function AvgCard({ icon: Icon, color, title, rows }: {
                 : 'text-hextech-text-bright'
             }`}>
               {row.value !== null && row.value !== undefined
-                ? (row.diff && row.value > 0 ? `+${typeof row.value === 'number' ? row.value.toLocaleString() : row.value}` : typeof row.value === 'number' ? row.value.toLocaleString() : row.value)
+                ? (row.diff && row.value > 0 ? `+${typeof row.value === 'number' ? nf(row.value) : row.value}` : typeof row.value === 'number' ? nf(row.value) : row.value)
                 : '—'}
             </span>
           </div>
@@ -475,28 +464,27 @@ interface LineSeries {
   key: string
   label: string
   category: string
-  color: string
   get: (snap: any) => number | null
 }
 
 const LINE_SERIES: LineSeries[] = [
-  { key: 'winRate',    label: 'Win Rate %',    category: 'general',    color: '#27AE60', get: (s) => s.stats.meta.winRate },
-  { key: 'xpPerMin',   label: 'XP/min',        category: 'economy',    color: '#F08C2B', get: (s) => s.stats.economy.xpPerMin },
-  { key: 'csPerMin',   label: 'CS/min',        category: 'economy',    color: '#D4A24C', get: (s) => s.stats.economy.csPerMin },
-  { key: 'goldPerMin', label: 'Gold/min',      category: 'economy',    color: '#F4C874', get: (s) => s.stats.economy.goldPerMin },
-  { key: 'kp',         label: 'Kill Part. %',  category: 'combat',     color: '#3E8E7E', get: (s) => s.stats.combat.killParticipation },
-  { key: 'dpm',        label: 'DMG/min',       category: 'combat',     color: '#9D48E0', get: (s) => s.stats.combat.damagePerMin },
-  { key: 'teamDmg',    label: '% Team DMG',    category: 'combat',     color: '#E24C3A', get: (s) => s.stats.combat.teamDamagePercent },
-  { key: 'damage15',   label: 'DMG @15',       category: 'laning',     color: '#D65DB1', get: (s) => s.stats.laning.damage15 },
-  { key: 'dpm15',      label: 'DMG/min @15',   category: 'laning',     color: '#FF6F91', get: (s) => s.stats.laning.damagePerMin15 },
-  { key: 'xpPerMin15', label: 'XP/min @15',    category: 'laning',     color: '#F08C2B', get: (s) => s.stats.laning.xpPerMin15 },
-  { key: 'goldDiff15', label: 'Gold Diff @15', category: 'laning',     color: '#576CCE', get: (s) => s.stats.laning.goldDiff15 },
-  { key: 'xpDiff15',   label: 'XP Diff @15',   category: 'laning',     color: '#7D5FFF', get: (s) => s.stats.laning.xpDiff15 },
-  { key: 'csDiff15',   label: 'CS Diff @15',   category: 'laning',     color: '#E0C874', get: (s) => s.stats.laning.csDiff15 },
-  { key: 'plates15',   label: 'Plates @15',    category: 'laning',     color: '#C86DD7', get: (s) => s.stats.laning.turretPlates15 },
-  { key: 'vsPerMin',   label: 'VS/min',         category: 'vision',    color: '#005A82', get: (s) => s.stats.vision.visionScorePerMin },
-  { key: 'epicMonsterDmg', label: 'Epic Monster DMG', category: 'objectives', color: '#6FA84A', get: (s) => s.stats.objectives.damageToEpicMonsters },
-  { key: 'epicMonsterDmgPct', label: 'Epic Monster DMG %', category: 'objectives', color: '#23D5AB', get: (s) => s.stats.objectives.teamEpicMonsterDmgPercent },
+  { key: 'winRate',    label: 'Win Rate %',    category: 'general',    get: (s) => s.stats.meta.winRate },
+  { key: 'xpPerMin',   label: 'XP/min',        category: 'economy',    get: (s) => s.stats.economy.xpPerMin },
+  { key: 'csPerMin',   label: 'CS/min',        category: 'economy',    get: (s) => s.stats.economy.csPerMin },
+  { key: 'goldPerMin', label: 'Gold/min',      category: 'economy',    get: (s) => s.stats.economy.goldPerMin },
+  { key: 'kp',         label: 'Kill Part. %',  category: 'combat',     get: (s) => s.stats.combat.killParticipation },
+  { key: 'dpm',        label: 'DMG/min',       category: 'combat',     get: (s) => s.stats.combat.damagePerMin },
+  { key: 'teamDmg',    label: '% Team DMG',    category: 'combat',     get: (s) => s.stats.combat.teamDamagePercent },
+  { key: 'damage15',   label: 'DMG @15',       category: 'laning',     get: (s) => s.stats.laning.damage15 },
+  { key: 'dpm15',      label: 'DMG/min @15',   category: 'laning',     get: (s) => s.stats.laning.damagePerMin15 },
+  { key: 'xpPerMin15', label: 'XP/min @15',    category: 'laning',     get: (s) => s.stats.laning.xpPerMin15 },
+  { key: 'goldDiff15', label: 'Gold Diff @15', category: 'laning',     get: (s) => s.stats.laning.goldDiff15 },
+  { key: 'xpDiff15',   label: 'XP Diff @15',   category: 'laning',     get: (s) => s.stats.laning.xpDiff15 },
+  { key: 'csDiff15',   label: 'CS Diff @15',   category: 'laning',     get: (s) => s.stats.laning.csDiff15 },
+  { key: 'plates15',   label: 'Plates @15',    category: 'laning',     get: (s) => s.stats.laning.turretPlates15 },
+  { key: 'vsPerMin',   label: 'VS/min',         category: 'vision',    get: (s) => s.stats.vision.visionScorePerMin },
+  { key: 'epicMonsterDmg', label: 'Epic Monster DMG', category: 'objectives', get: (s) => s.stats.objectives.damageToEpicMonsters },
+  { key: 'epicMonsterDmgPct', label: 'Epic Monster DMG %', category: 'objectives', get: (s) => s.stats.objectives.teamEpicMonsterDmgPercent },
 ]
 
 const LINE_CATEGORIES = ['general', 'economy', 'combat', 'laning', 'vision', 'objectives'] as const
@@ -542,8 +530,8 @@ function SeriesFilterBar({ selected, onChange }: { selected: string[]; onChange:
             <button key={s.key} onClick={() => toggleSeries(s.key)} aria-pressed={on}
               className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                 on ? 'text-hextech-text-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')}
-              style={on ? { borderColor: s.color, backgroundColor: `${s.color}22` } : undefined}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+              style={on ? { borderColor: seriesColorIn(selected, s.key), backgroundColor: `color-mix(in oklab, ${seriesColorIn(selected, s.key)} 14%, transparent)` } : undefined}>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: seriesColorIn(selected, s.key) }} />
               {s.label}
             </button>
           )
@@ -567,7 +555,7 @@ function IndexedTooltip({ active, payload, label }: any) {
         const rawKey = `${entry.dataKey}_raw`
         const raw = entry.payload[rawKey]
         const rawStr = raw !== null && raw !== undefined
-          ? (typeof raw === 'number' ? raw.toLocaleString(undefined, { maximumFractionDigits: 2 }) : raw)
+          ? (typeof raw === 'number' ? raw.toLocaleString(appLocale(), { maximumFractionDigits: 2 }) : raw)
           : null
         return (
           <div key={entry.dataKey} className="flex items-center justify-between gap-4 py-0.5">
@@ -615,7 +603,7 @@ function ProgressionLineChart({ snapshots, selectedSeries }: { snapshots: any[];
   const data = snapshots.map((snap, i) => {
     const row: Record<string, any> = {
       name: `#${i + 1}`,
-      date: new Date(snap.lastGameAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+      date: fmtDate(snap.lastGameAt),
     }
     for (const s of LINE_SERIES) {
       const raw = s.get(snap)
@@ -631,7 +619,7 @@ function ProgressionLineChart({ snapshots, selectedSeries }: { snapshots: any[];
     <div className="space-y-1">
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--hextech-border-dim)" />
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
           <XAxis dataKey="date" tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
           <YAxis
             tick={{ fill: 'var(--hextech-text)', fontSize: 11 }}
@@ -640,7 +628,7 @@ function ProgressionLineChart({ snapshots, selectedSeries }: { snapshots: any[];
           <RTooltip content={<IndexedTooltip />} />
           <Legend />
           {activeSeries.map((s) => (
-            <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} name={s.label} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+            <Line key={s.key} type="monotone" dataKey={s.key} stroke={seriesColorIn(selectedSeries, s.key)} name={s.label} strokeWidth={2} dot={{ r: 3 }} connectNulls />
           ))}
         </LineChart>
       </ResponsiveContainer>
@@ -661,35 +649,35 @@ interface StatRowDef {
 }
 
 const STAT_ROWS: StatRowDef[] = [
-  { label: 'Win Rate %', path: (s) => s.meta.winRate, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'KDA (kills)', path: (s) => s.meta.avgKills, higherIsBetter: true },
-  { label: 'KDA (deaths)', path: (s) => s.meta.avgDeaths, higherIsBetter: false },
-  { label: 'KDA (assists)', path: (s) => s.meta.avgAssists, higherIsBetter: true },
-  { label: 'XP/min', path: (s) => s.economy.xpPerMin, higherIsBetter: true },
-  { label: 'CS/min', path: (s) => s.economy.csPerMin, higherIsBetter: true },
-  { label: 'Gold/min', path: (s) => s.economy.goldPerMin, higherIsBetter: true },
-  { label: 'DMG @15', path: (s) => s.laning.damage15, higherIsBetter: true },
-  { label: 'DMG/min @15', path: (s) => s.laning.damagePerMin15, higherIsBetter: true },
-  { label: 'XP/min @15', path: (s) => s.laning.xpPerMin15, higherIsBetter: true },
-  { label: 'Gold Diff @15', path: (s) => s.laning.goldDiff15, higherIsBetter: true },
-  { label: 'XP Diff @15', path: (s) => s.laning.xpDiff15, higherIsBetter: true },
-  { label: 'CS Diff @15', path: (s) => s.laning.csDiff15, higherIsBetter: true },
-  { label: 'DMG Diff @15', path: (s) => s.laning.damageDiff15, higherIsBetter: true },
-  { label: 'Turret Plates @15', path: (s) => s.laning.turretPlates15, higherIsBetter: true },
-  { label: 'Turret Plates Total', path: (s) => s.objectives.turretPlates, higherIsBetter: true },
-  { label: 'Kill Part. %', path: (s) => s.combat.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'DMG/min', path: (s) => s.combat.damagePerMin, higherIsBetter: true },
-  { label: 'Epic Monster DMG', path: (s) => s.objectives.damageToEpicMonsters, higherIsBetter: true },
-  { label: 'Epic Monster DMG %', path: (s) => s.objectives.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'Building DMG', path: (s) => s.objectives.damageToBuildings, higherIsBetter: true },
-  { label: 'Inhibitors', path: (s) => s.objectives.inhibitorTakedowns, higherIsBetter: true },
-  { label: '% Team DMG', path: (s) => s.combat.teamDamagePercent, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'Solo Kills', path: (s) => s.combat.soloKills, higherIsBetter: true },
-  { label: 'Vision Score/min', path: (s) => s.vision.visionScorePerMin, higherIsBetter: true },
-  { label: 'Control Wards', path: (s) => s.vision.controlWardsPurchased, higherIsBetter: true },
-  { label: 'Wards Placed', path: (s) => s.vision.wardsPlaced, higherIsBetter: true },
-  { label: 'Wards Destroyed', path: (s) => s.vision.wardsDestroyed, higherIsBetter: true },
-  { label: 'Skillshots Dodged', path: (s) => s.behavioral.skillshotsDodged, higherIsBetter: true },
+  { label: 'Win Rate %', path: (s) => s.meta?.winRate, higherIsBetter: true, format: (v) => `${v}%` },
+  { label: 'KDA (kills)', path: (s) => s.meta?.avgKills, higherIsBetter: true },
+  { label: 'KDA (deaths)', path: (s) => s.meta?.avgDeaths, higherIsBetter: false },
+  { label: 'KDA (assists)', path: (s) => s.meta?.avgAssists, higherIsBetter: true },
+  { label: 'XP/min', path: (s) => s.economy?.xpPerMin, higherIsBetter: true },
+  { label: 'CS/min', path: (s) => s.economy?.csPerMin, higherIsBetter: true },
+  { label: 'Gold/min', path: (s) => s.economy?.goldPerMin, higherIsBetter: true },
+  { label: 'DMG @15', path: (s) => s.laning?.damage15, higherIsBetter: true },
+  { label: 'DMG/min @15', path: (s) => s.laning?.damagePerMin15, higherIsBetter: true },
+  { label: 'XP/min @15', path: (s) => s.laning?.xpPerMin15, higherIsBetter: true },
+  { label: 'Gold Diff @15', path: (s) => s.laning?.goldDiff15, higherIsBetter: true },
+  { label: 'XP Diff @15', path: (s) => s.laning?.xpDiff15, higherIsBetter: true },
+  { label: 'CS Diff @15', path: (s) => s.laning?.csDiff15, higherIsBetter: true },
+  { label: 'DMG Diff @15', path: (s) => s.laning?.damageDiff15, higherIsBetter: true },
+  { label: 'Turret Plates @15', path: (s) => s.laning?.turretPlates15, higherIsBetter: true },
+  { label: 'Turret Plates Total', path: (s) => s.objectives?.turretPlates, higherIsBetter: true },
+  { label: 'Kill Part. %', path: (s) => s.combat?.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
+  { label: 'DMG/min', path: (s) => s.combat?.damagePerMin, higherIsBetter: true },
+  { label: 'Epic Monster DMG', path: (s) => s.objectives?.damageToEpicMonsters, higherIsBetter: true },
+  { label: 'Epic Monster DMG %', path: (s) => s.objectives?.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { label: 'Building DMG', path: (s) => s.objectives?.damageToBuildings, higherIsBetter: true },
+  { label: 'Inhibitors', path: (s) => s.objectives?.inhibitorTakedowns, higherIsBetter: true },
+  { label: '% Team DMG', path: (s) => s.combat?.teamDamagePercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { label: 'Solo Kills', path: (s) => s.combat?.soloKills, higherIsBetter: true },
+  { label: 'Vision Score/min', path: (s) => s.vision?.visionScorePerMin, higherIsBetter: true },
+  { label: 'Control Wards', path: (s) => s.vision?.controlWardsPurchased, higherIsBetter: true },
+  { label: 'Wards Placed', path: (s) => s.vision?.wardsPlaced, higherIsBetter: true },
+  { label: 'Wards Destroyed', path: (s) => s.vision?.wardsDestroyed, higherIsBetter: true },
+  { label: 'Skillshots Dodged', path: (s) => s.behavioral?.skillshotsDodged, higherIsBetter: true },
 ]
 
 const SNAPSHOTS_PAGE = 10
@@ -735,9 +723,9 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
       >
         #{idx + 1}
         <span className="ml-1 opacity-60">
-          {new Date(s.firstGameAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+          {fmtDate(s.firstGameAt)}
           {' → '}
-          {new Date(s.lastGameAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+          {fmtDate(s.lastGameAt)}
         </span>
       </button>
     )
@@ -786,7 +774,7 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
             const baseVal = row.path(base.stats)
             const targetVal = row.path(target.stats)
             const diff = baseVal != null && targetVal != null ? targetVal - baseVal : null
-            const fmt = row.format ?? ((v: number) => typeof v === 'number' ? v.toLocaleString() : String(v))
+            const fmt = row.format ?? ((v: number) => typeof v === 'number' ? nf(v) : String(v))
             const isPositive = diff !== null && (row.higherIsBetter ? diff > 0 : diff < 0)
             const isNegative = diff !== null && (row.higherIsBetter ? diff < 0 : diff > 0)
 
@@ -802,7 +790,7 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
                   {diff !== null ? (
                     <>
                       {isPositive ? <TrendingUp className="h-3 w-3" /> : isNegative ? <TrendingDown className="h-3 w-3" /> : null}
-                      {diff > 0 ? '+' : ''}{diff.toFixed(1)}
+                      {diff > 0 ? '+' : ''}{nf(diff, 1)}
                     </>
                   ) : '—'}
                 </span>

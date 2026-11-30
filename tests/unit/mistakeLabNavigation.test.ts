@@ -19,7 +19,7 @@ describe('Mistake Lab state in the URL', () => {
   })
   it('ignores invalid values and keeps params that are not the Lab\'s', () => {
     expect(parseLabParams(new URLSearchParams('d=12&fam=zzz&tier=x&sort=y&role=Q')).days).toBe(30)
-    expect(parseLabParams(new URLSearchParams('d=12&fam=zzz&tier=x&sort=y&role=Q'))).toMatchObject({ family: 'all', tier: 'all', sort: 'frequency', role: '' })
+    expect(parseLabParams(new URLSearchParams('d=12&fam=zzz&tier=x&sort=y&role=Q'))).toMatchObject({ family: 'all', tier: 'all', sort: 'cost', role: '' })
     expect(patchLabParams(new URLSearchParams('keep=1'), { focus: 'x' }).get('keep')).toBe('1')
   })
 })

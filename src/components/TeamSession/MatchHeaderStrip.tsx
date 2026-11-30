@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn, formatGameTime } from '@/lib/utils'
 import type { MatchHeaderSummary } from '@/lib/teamSessionStatsCore'
+import { nf } from '@/lib/format'
 
 interface Props {
   header: MatchHeaderSummary
@@ -48,14 +49,14 @@ export function MatchHeaderStrip({ header, ourTeamName, enemyTeamName, canEditEn
             {editing ? (
               <div className="flex items-center gap-1">
                 <Input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={80} className="h-7 w-40 text-sm" />
-                <button onClick={save} disabled={saving} className="text-hextech-green hover:text-hextech-green/80"><Check className="h-4 w-4" /></button>
-                <button onClick={() => setEditing(false)} className="text-hextech-text-dim hover:text-hextech-text"><X className="h-4 w-4" /></button>
+                <button aria-label={t('common.confirm')} onClick={save} disabled={saving} className="text-hextech-green hover:text-hextech-green/80"><Check className="h-4 w-4" /></button>
+                <button aria-label={t('common.cancel')} onClick={() => setEditing(false)} className="text-hextech-text-dim hover:text-hextech-text"><X className="h-4 w-4" /></button>
               </div>
             ) : (
               <div className="flex items-center gap-1">
                 <span>{enemyLabel}</span>
                 {canEditEnemyName && (
-                  <button onClick={() => { setDraft(enemyTeamName ?? ''); setEditing(true) }} className="text-hextech-text-dim hover:text-hextech-gold">
+                  <button aria-label={t('common.edit')} onClick={() => { setDraft(enemyTeamName ?? ''); setEditing(true) }} className="text-hextech-text-dim hover:text-hextech-gold">
                     <Pencil className="h-3 w-3" />
                   </button>
                 )}
@@ -71,8 +72,8 @@ export function MatchHeaderStrip({ header, ourTeamName, enemyTeamName, canEditEn
         </div>
 
         <div className="grid grid-cols-3 gap-3 text-center text-sm">
-          <HeaderStat label={t('teamSession.statKda', { defaultValue: 'KDA' })} ours={ourKda.toFixed(2)} enemy={enemyKda.toFixed(2)} oursHigher={ourKda >= enemyKda} />
-          <HeaderStat label={t('teamSession.statGold', { defaultValue: 'Gold' })} ours={Math.round(header.our.gold).toLocaleString()} enemy={Math.round(header.enemy.gold).toLocaleString()} oursHigher={header.our.gold >= header.enemy.gold} />
+          <HeaderStat label={t('teamSession.statKda', { defaultValue: 'KDA' })} ours={nf(ourKda, 2)} enemy={nf(enemyKda, 2)} oursHigher={ourKda >= enemyKda} />
+          <HeaderStat label={t('teamSession.statGold', { defaultValue: 'Gold' })} ours={nf(Math.round(header.our.gold))} enemy={nf(Math.round(header.enemy.gold))} oursHigher={header.our.gold >= header.enemy.gold} />
           <HeaderStat label={t('teamSession.statVision', { defaultValue: 'Vision' })} ours={Math.round(header.our.vision).toString()} enemy={Math.round(header.enemy.vision).toString()} oursHigher={header.our.vision >= header.enemy.vision} />
         </div>
       </CardContent>

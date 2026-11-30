@@ -11,6 +11,7 @@ import { DraftManualDialog } from './DraftManualDialog'
 import { Segmented } from './shared'
 import { analystErrorText, isMissingTableError } from './analystErrors'
 import { useAnalystCanEdit } from './useAnalystAccess'
+import { fmtDate } from '@/lib/format'
 
 /**
  * #40 · 2/3, Coaching → Draft Sim: the « Préparation » (the Draft Sim, unchanged) and « Journal » sub-tabs, the
@@ -82,7 +83,7 @@ function DraftJournal({ groupId, onOpenedInPrep }: { groupId: string; onOpenedIn
     const red = e.side === 'blue' ? theirs : ours
     try {
       const created = await window.api.createDraft({
-        name: t('analyst.draftLog.copyName', { name: e.opponentName ?? t('analyst.common.unknownOpponent'), date: new Date(e.playedAt).toLocaleDateString() }),
+        name: t('analyst.draftLog.copyName', { name: e.opponentName ?? t('analyst.common.unknownOpponent'), date: fmtDate(e.playedAt, { day: 'numeric', month: 'short', year: 'numeric' }) }),
         bluePicks: blue.picks, blueBans: blue.bans, redPicks: red.picks, redBans: red.bans, myTeamSide: e.side, notes: e.notes ?? undefined,
       })
       onOpenedInPrep(created.id)

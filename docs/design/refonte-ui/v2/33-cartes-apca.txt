@@ -1,0 +1,34 @@
+Cadre | token | thème | Lc sur surface | Lc sur raised+motif 16 % | seuil | verdict
+starter | text #DBD1C5 | Or | 78.6 | 68.4 | 45 | ok
+starter | text #D1D1D1 | Noir | 78.1 | 68.6 | 45 | ok
+starter | text #C7D4E2 | Marine | 78.6 | 68.5 | 45 | ok
+starter | text #CAD6D0 | Foret | 79.0 | 68.7 | 45 | ok
+sub | textLow #C0B4A6 | Or | 61.8 | 51.6 | 45 | ok
+sub | textLow #B4B4B4 | Noir | 61.2 | 51.7 | 45 | ok
+sub | textLow #A8B8C9 | Marine | 62.0 | 52.0 | 45 | ok
+sub | textLow #ABBAB3 | Foret | 62.2 | 51.9 | 45 | ok
+trial | textLow #C0B4A6 | Or | 61.8 | 51.6 | 45 | ok
+trial | textLow #B4B4B4 | Noir | 61.2 | 51.7 | 45 | ok
+trial | textLow #A8B8C9 | Marine | 62.0 | 52.0 | 45 | ok
+trial | textLow #ABBAB3 | Foret | 62.2 | 51.9 | 45 | ok
+new | textLow #C0B4A6 | Or | 61.8 | 51.6 | 45 | ok
+new | textLow #B4B4B4 | Noir | 61.2 | 51.7 | 45 | ok
+new | textLow #A8B8C9 | Marine | 62.0 | 52.0 | 45 | ok
+new | textLow #ABBAB3 | Foret | 62.2 | 51.9 | 45 | ok
+captain | textHi #F3ECE3 | Or | 95.1 | 85.0 | 45 | ok
+captain | textHi #E4E4E4 | Noir | 89.8 | 80.3 | 45 | ok
+captain | textHi #E5EEF8 | Marine | 95.1 | 85.1 | 45 | ok
+captain | textHi #E6EFEB | Foret | 95.1 | 84.8 | 45 | ok
+mvp | accent #F3DE8C | Or | 85.9 | 75.7 | 45 | ok
+mvp | accent #E8E8E8 | Noir | 92.3 | 82.8 | 45 | ok
+mvp | accent #A9E4E7 | Marine | 82.9 | 72.9 | 45 | ok
+mvp | accent #EDD8AE | Foret | 83.3 | 73.0 | 45 | ok
+grinder | win #75D78D | Or | 69.4 | 59.3 | 45 | ok
+grinder | win #75D78D | Noir | 69.8 | 60.2 | 45 | ok
+grinder | win #75D78D | Marine | 69.4 | 59.4 | 45 | ok
+grinder | win #75D78D | Foret | 69.4 | 59.1 | 45 | ok
+review-streak | blue #81BCEF | Or | 62.2 | 52.0 | 45 | ok
+review-streak | blue #81BCEF | Noir | 62.5 | 53.0 | 45 | ok
+review-streak | blue #81BCEF | Marine | 62.1 | 52.1 | 45 | ok
+review-streak | blue #81BCEF | Foret | 62.2 | 51.9 | 45 | ok
+Aucun échec.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { CloudAccountCard } from '@/components/Cloud/CloudAccountCard'
@@ -13,6 +13,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { AccountRegionControl, RedetectButton, useAccountRegions } from '@/components/Settings/AccountRegionControl'
 import { useDiscordWebhooks, type DiscordWebhook } from '@/hooks/useDiscordWebhooks'
 import { UserCircle2, Plus, Trash2, Loader2, ShieldCheck, Target, Video, Circle, FolderOpen, X, Pencil, Check, FlaskConical, Youtube, Volume2, Mic, AlertTriangle, ExternalLink } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { AppearanceCard } from './AppearanceCard'
 import { StartupCard } from './StartupCard'
 import { Switch } from '@/components/ui/switch'
@@ -36,6 +37,14 @@ interface AccountEntry {
   tagLine: string
   region: string
   createdAt: string
+}
+
+const SECTIONS = ['comptes', 'enregistrement', 'videos', 'confidentialite', 'apparence'] as const
+type SettingsSection = (typeof SECTIONS)[number]
+
+/** One group of cards: all stay mounted (their state is kept), only the chosen section shows. */
+function Sec({ id, active, children }: { id: SettingsSection; active: SettingsSection; children: ReactNode }) {
+  return <div hidden={id !== active} className="space-y-4">{children}</div>
 }
 
 export function SettingsPage() {
@@ -209,22 +218,47 @@ export function SettingsPage() {
     }
   }
 
-  return (
-    <div className="space-y-4 animate-fade-in">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('settings.title')}</h1>
-        <p className="text-sm text-hextech-text mt-1">{t('settings.subtitle')}</p>
-      </div>
+  const [params, setParams] = useSearchParams()
+  const rawSection = params.get('section')
+  const section: SettingsSection = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? (rawSection as SettingsSection) : 'comptes'
+  const setSection = (id: SettingsSection) => setParams((p) => { const n = new URLSearchParams(p); n.set('section', id); return n }, { replace: true })
 
+  return (
+    <div className="animate-fade-in">
+      <div>
+        <h1 className="t-page">{t('settings.title')}</h1>
+        <p className="mt-1 text-sm text-ink-low">{t('settings.subtitle')}</p>
+      </div>
+      <div className="mt-6 grid gap-8 lg:grid-cols-[200px_1fr]">
+        <nav aria-label={t('settings.sections.label')} className="lg:sticky lg:top-0 lg:self-start">
+          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+            {SECTIONS.map((id) => (
+              <li key={id}>
+                <button type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}
+                  className={cn('h-9 w-full whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', section === id ? 'bg-raised font-semibold text-brand' : 'font-medium text-ink hover:bg-raised hover:text-ink-hi')}>
+                  {t(`settings.sections.${id}`)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="min-w-0 space-y-4">
+      <Sec id="apparence" active={section}>
       {/* Appearance */}
       <AppearanceCard />
+      </Sec>
 
+      <Sec id="enregistrement" active={section}>
       {/* Launch with Windows */}
       <StartupCard />
+      </Sec>
 
+      <Sec id="confidentialite" active={section}>
       {/* Privacy: wellbeing consent (policy v0.3 § 3 bis) */}
       <WellbeingPrivacyCard />
+      </Sec>
 
+      <Sec id="enregistrement" active={section}>
       {/* Main role for stats */}
       <Card>
         <CardHeader>
@@ -863,13 +897,17 @@ export function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+      </Sec>
 
+      <Sec id="videos" active={section}>
       {/* ── YouTube upload ──────────────────────────────────────────────────── */}
       {youtubeUpload && <YouTubeCard />}
 
       {/* ── Discord sharing ──────────────────────────────────────────────────── */}
       <DiscordWebhookCard />
+      </Sec>
 
+      <Sec id="comptes" active={section}>
       {/* Accounts management */}
       <Card>
         <CardHeader>
@@ -950,7 +988,7 @@ export function SettingsPage() {
                         </Button>
                       </div>
                     ) : (
-                      <button
+                      <button aria-label={t('common.delete')}
                         onClick={() => setConfirmRemoveId(acc.id)}
                         className="rounded p-1.5 text-hextech-text-dim hover:text-[#E24C3A] hover:bg-[#E24C3A]/10 transition-colors"
                       >
@@ -1032,14 +1070,22 @@ export function SettingsPage() {
       {/* ── Ascend account: cloud backups, sign-out, account deletion ──────── */}
       <CloudAccountCard />
       <AccessInvitesCard webUrl={DEFAULT_WEB_URL} />
+      </Sec>
 
+      <Sec id="comptes" active={section}>
       {/* ── Backup & Sync (manual multi-PC) ──────────────────────────────────── */}
       <BackupCard />
+      </Sec>
 
+      <Sec id="confidentialite" active={section}>
       {/* ── Danger Zone — destructive bulk cleanups ──────────────────────────── */}
       <SelfJudgementCard />
 
-      <DangerZoneCard />
+      <DangerZoneCard />      </Sec>
+
+
+        </div>
+      </div>
     </div>
   )
 }

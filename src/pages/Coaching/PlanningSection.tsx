@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Download, Link2, Loader2, Pencil, Plus, RotateCw, Trash2, Users, X } from 'lucide-react'
+import { CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, Link2, Loader2, Pencil, Plus, RotateCw, Trash2, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { findCommonAvailability } from '@/lib/calendarCore'
 import type { ScrimSummary } from '@/lib/scrims'
 import { WeekGrid, GRID_MODES, type GridMode, type HourRange } from '@/components/Planning/WeekGrid'
 import {
-  KIND_STYLE, availableAnyTime, canRespond, dayAvailability, localDateKey, planningPlayers, presenceOf, windowLabel, type Presence,
+  KIND_STYLE, kindTint, availableAnyTime, canRespond, dayAvailability, localDateKey, planningPlayers, presenceOf, windowLabel, type Presence,
 } from '@/lib/planningView'
 import type { CalendarEventKind } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
@@ -38,7 +38,9 @@ interface PlanningWeek {
 }
 const EMPTY_WEEK: PlanningWeek = { events: [], scrims: [], rules: [], exceptions: [], rosterStarterIds: [], roster: [] }
 import { useCachedResource } from '@/hooks/useCachedResource'
+import { PhoneDayList } from '@/components/Planning/PhoneDayList'
 import { groupKey, invalidateGroupCalendar } from '@/lib/groupQueries'
+import { laneLabel } from '@/lib/laneLabel'
 
 function startOfWeek(d: Date): Date {
   const out = new Date(d)
@@ -264,20 +266,15 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   return (
     <div className="space-y-4">
       {/* Page header */}
-      <div className="flex flex-col gap-3 border-b border-hextech-border-dim pb-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-rule pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-hextech-gold">{t('planning.kicker')}</span>
-            {starterIds.length > 0 && (
-              <span className="rounded border border-hextech-green/40 bg-hextech-green/10 px-2 py-0.5 font-mono text-[10px] font-bold text-hextech-green">
-                {t('planning.windowsBadge', { count: commonFree.length })}
-              </span>
-            )}
-          </div>
-          <h2 className="mt-1 flex items-center gap-2 font-condensed text-3xl font-extrabold uppercase leading-none text-hextech-text-bright">
-            <CalendarDays className="h-6 w-6 text-hextech-gold" />{t('planning.heading')}
-          </h2>
-          <p className="mt-1 text-xs text-hextech-text">{t('planning.hint')}</p>
+          {/* Refonte v2 (V3, lot 4): a section title in normal case, the windows as a coloured word; the grid's hint only
+              where the grid is (768 px and up). */}
+          <h2 className="t-section">{t('planning.heading')}</h2>
+          <p className="mt-1 text-[13px] font-medium text-ink">
+            {starterIds.length > 0 && <span className="text-win">{t('planning.windowsBadge', { count: commonFree.length })}</span>}
+            <span className="hidden md:inline">{starterIds.length > 0 ? ' · ' : ''}{t('planning.hint')}</span>
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!canEdit && groupId && <RequestEventDialog groupId={groupId} onSent={load} />}
@@ -316,8 +313,13 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           {canEdit && groupId && <EventRequestsQueue groupId={groupId} nameOf={nameOf} />}
 
           {events === null ? (
-            <Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" />
+            <Loader2 className="h-5 w-5 animate-spin text-ink-low" />
           ) : (
+            <>
+            {/* Refonte v2 lot 4 (A-5 / S-4): a list per day on a phone, the week grid from 768 px. */}
+            <PhoneDayList className="md:hidden" days={days} events={events} selectedId={selectedId}
+              onSelect={(e) => setSelectedId((cur) => (cur === e.id ? null : e.id))} onAdd={canEdit && groupId ? openNewEvent : undefined} />
+            <div className="hidden md:block">
             <WeekGrid
               days={days}
               mode={mode}
@@ -336,37 +338,39 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
               onEventClick={(e) => setSelectedId((cur) => (cur === e.id ? null : e.id))}
               selectedEventId={selectedId}
             />
+            </div>
+            </>
           )}
         </div>
 
         <aside className="space-y-4 xl:col-span-3">
           {/* Common windows */}
-          <section className="panel-surface rounded-xl border border-hextech-border-dim p-4">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 border-b border-hextech-border-dim pb-2">
-              <h3 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-condensed text-lg font-extrabold uppercase text-hextech-text-bright">
-                <Users className="h-4 w-4 shrink-0 text-hextech-green" />{t('planning.windows.title')}
+          <section className="panel-surface rounded-xl border border-rule p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 border-b border-rule pb-2">
+              <h3 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-condensed text-lg font-extrabold text-ink-hi">
+                <Users className="h-4 w-4 shrink-0 text-win" />{t('planning.windows.title')}
               </h3>
-              {starterIds.length > 0 && <span className="shrink-0 font-mono text-[10px] text-hextech-green">{t('planning.windows.starters', { n: starterIds.length })}</span>}
+              {starterIds.length > 0 && <span className="shrink-0 tabular-nums text-xs text-win">{t('planning.windows.starters', { n: starterIds.length })}</span>}
             </div>
             {starterIds.length === 0 ? (
-              <p className="text-xs text-hextech-text-dim">{t('planning.noStarters', { defaultValue: 'No starters with a linked account in the published roster yet.' })}</p>
+              <p className="text-xs text-ink-low">{t('planning.noStarters', { defaultValue: 'No starters with a linked account in the published roster yet.' })}</p>
             ) : windows.length === 0 ? (
-              <p className="text-xs text-hextech-text-dim">{t('planning.noCommonSlot', { defaultValue: 'No common free slot this week.' })}</p>
+              <p className="text-xs text-ink-low">{t('planning.noCommonSlot', { defaultValue: 'No common free slot this week.' })}</p>
             ) : (
               <ul className="space-y-2">
                 {windows.map((w, i) => (
-                  <li key={i} className={cn('rounded-md border p-2.5', w.busy ? 'border-hextech-border-dim bg-hextech-black/30' : 'border-hextech-green/35 bg-hextech-green/[0.07]')}>
+                  <li key={i} className={cn('rounded-md border p-2.5', w.busy ? 'border-rule bg-ground/30' : 'border-win/35 bg-win/[0.07]')}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold uppercase text-hextech-text-bright">
+                      <span className="tabular-nums text-xs font-bold text-ink-hi">
                         {new Date(`${w.date}T12:00:00`).toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric' })} · {w.startTime}–{w.endTime}
                       </span>
                       {!w.busy && canEdit && (
-                        <button onClick={() => bookWindow(w)} className="flex items-center gap-0.5 rounded border border-hextech-gold/50 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-hextech-gold hover:bg-hextech-gold/15">
+                        <button onClick={() => bookWindow(w)} className="flex items-center gap-0.5 rounded border border-brand/50 px-1.5 py-0.5 tabular-nums text-xs font-bold text-brand hover:bg-brand/15">
                           <Plus className="h-3 w-3" />{t('planning.windows.book')}
                         </button>
                       )}
                     </div>
-                    <p className={cn('mt-0.5 truncate font-mono text-[10px]', w.busy ? 'text-amber-300' : 'text-hextech-green')}>
+                    <p className={cn('mt-0.5 truncate tabular-nums text-xs', w.busy ? 'text-grave' : 'text-win')}>
                       {w.busy ? t('planning.windows.busy', { title: w.busy.title }) : t('planning.windows.free')}
                     </p>
                   </li>
@@ -376,9 +380,9 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           </section>
 
           {/* Selected event inspector */}
-          <section className="panel-surface rounded-xl border border-hextech-border-dim p-4">
+          <section className="panel-surface rounded-xl border border-rule p-4">
             {!selected ? (
-              <p className="text-xs text-hextech-text-dim">{t('planning.inspector.empty')}</p>
+              <p className="text-xs text-ink-low">{t('planning.inspector.empty')}</p>
             ) : isMatchKind(selected.kind) && selected.match && window.api.calendarGetMatchEvent && groupId ? (
               // #49: a Scrim / Officiel slot with its match detail — the 8-block panel.
               <MatchInspector
@@ -423,16 +427,16 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           />
 
           {/* Legend */}
-          <section className="panel-surface rounded-xl border border-hextech-border-dim p-4">
-            <h3 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-hextech-text">{t('planning.legend')}</h3>
+          <section className="panel-surface rounded-xl border border-rule p-4">
+            <h3 className="mb-2 tabular-nums text-xs font-bold text-ink">{t('planning.legend')}</h3>
             <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
               {(['scrim', 'tournament', 'team_review', 'warmup_draft', 'one_on_one', 'meeting', 'soloq_block', 'rest'] as CalendarEventKind[]).map((k) => (
-                <li key={k} className="flex items-center gap-1.5 text-[11px] text-hextech-text">
+                <li key={k} className="flex items-center gap-1.5 text-[11px] text-ink">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: KIND_STYLE[k].accent }} />{t(`planning.tag.${k}`, { defaultValue: k })}
                 </li>
               ))}
-              <li className="col-span-2 flex items-center gap-1.5 text-[11px] text-hextech-text">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-sm border border-hextech-green/50 bg-hextech-green/20" />{t('planning.legendFree')}
+              <li className="col-span-2 flex items-center gap-1.5 text-[11px] text-ink">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-sm border border-win/50 bg-win/20" />{t('planning.legendFree')}
               </li>
             </ul>
           </section>
@@ -476,10 +480,10 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
 }
 
 const PRESENCE_STYLE: Record<Presence, string> = {
-  confirmed: 'bg-hextech-green/25 text-hextech-green',
-  declined: 'bg-hextech-red/20 text-hextech-red',
-  free: 'bg-hextech-green/10 text-hextech-green/80',
-  unknown: 'bg-amber-400/15 text-amber-300',
+  confirmed: 'bg-win/25 text-win',
+  declined: 'bg-fatale/20 text-fatale',
+  free: 'bg-win/10 text-win',
+  unknown: 'bg-grave/15 text-grave',
 }
 
 /** Side panel for the event clicked in the grid: details, who will be
@@ -521,33 +525,33 @@ function EventInspector({ event, roster, members, rules, exceptions, canEdit, my
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-2">
-        <span className="rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase" style={{ borderColor: `${accent}66`, color: accent }}>
+        <span className="rounded border px-1.5 py-0.5 tabular-nums text-xs font-bold" style={{ borderColor: kindTint(accent, 40), color: accent }}>
           {t(`planning.tag.${event.kind}`, { defaultValue: event.kind })}
         </span>
-        <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-hextech-text-dim hover:text-hextech-text-bright"><X className="h-3.5 w-3.5" /></button>
+        <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-ink-low hover:text-ink-hi"><X className="h-3.5 w-3.5" /></button>
       </div>
       <div>
-        <h3 className="font-condensed text-xl font-extrabold uppercase leading-tight text-hextech-text-bright">{event.title}</h3>
-        <p className="mt-0.5 font-mono text-[11px] text-hextech-text">
+        <h3 className="font-condensed text-xl font-extrabold leading-tight text-ink-hi">{event.title}</h3>
+        <p className="mt-0.5 tabular-nums text-[11px] text-ink">
           {start.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'short' })} · {hm(start)}–{hm(new Date(event.endsAt))}
         </p>
       </div>
-      {event.notes && <p className="whitespace-pre-wrap rounded-md border border-hextech-border-dim bg-hextech-black/30 p-2 text-xs text-hextech-text">{event.notes}</p>}
+      {event.notes && <p className="whitespace-pre-wrap rounded-md border border-rule bg-ground/30 p-2 text-xs text-ink">{event.notes}</p>}
       {SESSION_KINDS.includes(event.kind) && (
         <Button size="sm" className="w-full gap-1.5" onClick={() => navigate(`/team-session/${event.id}`)}>
           <CalendarClock className="h-3.5 w-3.5" />{canEdit && new Date(event.startsAt).getTime() > Date.now() ? t('sessionPrep.prepare') : t('planning.openTeamSession')}
         </Button>
       )}
       {answerable && (
-        <div className="space-y-2 rounded-md border border-hextech-border-dim bg-hextech-black/30 p-2.5">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-hextech-text">{t('planning.respond.title')}</div>
+        <div className="space-y-2 rounded-md border border-rule bg-ground/30 p-2.5">
+          <div className="tabular-nums text-xs font-bold text-ink">{t('planning.respond.title')}</div>
           <div className="flex gap-2">
             <Button size="sm" variant={mine?.status === 'confirmed' ? 'default' : 'outline'} className="flex-1 gap-1" disabled={sending}
               onClick={() => send('confirmed')}>
               <Check className="h-3.5 w-3.5" />{t('planning.respond.confirm')}
             </Button>
             <Button size="sm" variant="outline" disabled={sending}
-              className={cn('flex-1 gap-1', mine?.status === 'declined' && 'border-hextech-red/60 bg-hextech-red/15 text-hextech-red hover:text-hextech-red')}
+              className={cn('flex-1 gap-1', mine?.status === 'declined' && 'border-fatale/60 bg-fatale/15 text-fatale hover:text-fatale')}
               onClick={() => setDeclining((v) => !v)}>
               <X className="h-3.5 w-3.5" />{t('planning.respond.decline')}
             </Button>
@@ -559,16 +563,16 @@ function EventInspector({ event, roster, members, rules, exceptions, canEdit, my
             </form>
           )}
           {mine && !declining && (
-            <p className={cn('text-[11px]', mine.status === 'declined' ? 'text-hextech-red' : 'text-hextech-green')}>
+            <p className={cn('text-[11px]', mine.status === 'declined' ? 'text-fatale' : 'text-win')}>
               {mine.status === 'declined' ? t('planning.respond.youDeclined') : t('planning.respond.youConfirmed')}
-              {mine.status === 'declined' && mine.note && <span className="text-hextech-text-dim"> — « {mine.note} »</span>}
+              {mine.status === 'declined' && mine.note && <span className="text-ink-low"> — « {mine.note} »</span>}
             </p>
           )}
         </div>
       )}
       {ids.length > 0 && (
         <div>
-          <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-hextech-text">{t('planning.inspector.presence')}</div>
+          <div className="mb-1.5 tabular-nums text-xs font-bold text-ink">{t('planning.inspector.presence')}</div>
           <ul className="space-y-1">
             {ids.map((id) => {
               const { presence, note: why } = presenceOf(event, id, rules, exceptions)
@@ -576,14 +580,14 @@ function EventInspector({ event, roster, members, rules, exceptions, canEdit, my
               return (
                 <li key={id} className="text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-hextech-text-bright">
-                      {r?.displayName || nameOf(id)}{r?.role && <span className="ml-1 font-mono text-[10px] uppercase text-hextech-text-dim">{r.role}</span>}
+                    <span className="min-w-0 truncate text-ink-hi">
+                      {r?.displayName || nameOf(id)}{r?.role && <span className="ml-1 tabular-nums text-xs text-ink-low">{laneLabel(r.role)}</span>}
                     </span>
-                    <span className={cn('shrink-0 rounded px-1.5 font-mono text-[9px] font-bold uppercase', PRESENCE_STYLE[presence])}>
+                    <span className={cn('shrink-0 rounded px-1.5 tabular-nums text-xs font-bold ', PRESENCE_STYLE[presence])}>
                       {t(`planning.inspector.${presence}`)}
                     </span>
                   </div>
-                  {why && <p className="mt-0.5 truncate text-[11px] text-hextech-text-dim" title={why}>« {why} »</p>}
+                  {why && <p className="mt-0.5 truncate text-[11px] text-ink-low" title={why}>« {why} »</p>}
                 </li>
               )
             })}
@@ -593,7 +597,7 @@ function EventInspector({ event, roster, members, rules, exceptions, canEdit, my
       {canEdit && (
         <div className="flex gap-2 pt-1">
           <Button size="sm" variant="outline" className="flex-1 gap-1" onClick={onEdit}><Pencil className="h-3.5 w-3.5" />{t('planning.inspector.edit')}</Button>
-          <Button size="sm" variant="outline" className="gap-1 text-hextech-red hover:text-hextech-red" onClick={() => (confirming ? onDelete() : setConfirming(true))}><Trash2 className="h-3.5 w-3.5" />{confirming ? t('planning.inspector.confirmDelete') : t('common.delete', { defaultValue: 'Delete' })}</Button>
+          <Button size="sm" variant="outline" className="gap-1 text-fatale hover:text-fatale" onClick={() => (confirming ? onDelete() : setConfirming(true))}><Trash2 className="h-3.5 w-3.5" />{confirming ? t('planning.inspector.confirmDelete') : t('common.delete', { defaultValue: 'Delete' })}</Button>
         </div>
       )}
     </div>
@@ -614,26 +618,26 @@ export function PlayersAvailability({ ids, fromRoster, days, rules, exceptions, 
   const { t, i18n } = useTranslation()
   const dayName = (d: Date) => d.toLocaleDateString(i18n.language, { weekday: 'short' }).replace('.', '')
   return (
-    <section className="panel-surface rounded-xl border border-hextech-border-dim p-4">
-      <h3 className="mb-3 flex items-center gap-1.5 border-b border-hextech-border-dim pb-2 font-condensed text-lg font-extrabold uppercase text-hextech-text-bright">
-        <CalendarCheck className="h-4 w-4 shrink-0 text-hextech-gold" />{t('planning.players.title')}
+    <section className="panel-surface rounded-xl border border-rule p-4">
+      <h3 className="mb-3 flex items-center gap-1.5 border-b border-rule pb-2 font-condensed text-lg font-extrabold text-ink-hi">
+        <CalendarCheck className="h-4 w-4 shrink-0 text-brand" />{t('planning.players.title')}
       </h3>
       {ids.length === 0 ? (
-        <p className="text-xs text-hextech-text-dim">{t('planning.players.none')}</p>
+        <p className="text-xs text-ink-low">{t('planning.players.none')}</p>
       ) : (
         <table className="w-full table-fixed border-separate border-spacing-[3px] text-xs">
           <thead>
             <tr>
               <th className="w-[38%]" />
               {days.map((d) => (
-                <th key={d.toISOString()} className="font-mono text-[9px] font-semibold uppercase text-hextech-text-dim">{dayName(d).slice(0, 2)}</th>
+                <th key={d.toISOString()} className="tabular-nums text-xs font-semibold text-ink-low">{dayName(d).slice(0, 2)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {ids.map((id) => (
               <tr key={id}>
-                <td className="truncate pr-1 text-hextech-text-bright" title={nameOf(id)}>{nameOf(id)}</td>
+                <td className="truncate pr-1 text-ink-hi" title={nameOf(id)}>{nameOf(id)}</td>
                 {days.map((d) => {
                   const day = dayAvailability(rules, exceptions, id, toDateKey(d))
                   const label = day.state === 'free'
@@ -645,12 +649,11 @@ export function PlayersAvailability({ ids, fromRoster, days, rules, exceptions, 
                     <td key={d.toISOString()} className="p-0">
                       <div
                         title={label}
-                        aria-label={`${nameOf(id)} · ${label}`}
                         className={cn('h-5 rounded-sm border',
-                          day.state === 'free' && 'border-hextech-green/60 bg-hextech-green/35',
-                          day.state === 'off' && 'border-hextech-red/50 bg-hextech-red/25',
-                          day.state === 'unknown' && 'border-dashed border-hextech-border-dim')}
-                      />
+                          day.state === 'free' && 'border-win/60 bg-win/35',
+                          day.state === 'off' && 'border-fatale/50 bg-fatale/25',
+                          day.state === 'unknown' && 'border-dashed border-rule')}
+                      ><span className="sr-only">{`${nameOf(id)} · ${label}`}</span></div>
                     </td>
                   )
                 })}
@@ -659,12 +662,12 @@ export function PlayersAvailability({ ids, fromRoster, days, rules, exceptions, 
           </tbody>
         </table>
       )}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-hextech-text-dim">
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-hextech-green/60 bg-hextech-green/35" />{t('planning.players.legendFree')}</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-hextech-red/50 bg-hextech-red/25" />{t('planning.players.legendOff')}</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-hextech-border-dim" />{t('planning.players.legendUnknown')}</span>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-low">
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-win/60 bg-win/35" />{t('planning.players.legendFree')}</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-fatale/50 bg-fatale/25" />{t('planning.players.legendOff')}</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-rule" />{t('planning.players.legendUnknown')}</span>
       </div>
-      {ids.length > 0 && <p className="mt-1.5 text-[10px] text-hextech-text-dim">{t(fromRoster ? 'planning.players.fromRoster' : 'planning.players.fromGroup')}</p>}
+      {ids.length > 0 && <p className="mt-1.5 text-xs text-ink-low">{t(fromRoster ? 'planning.players.fromRoster' : 'planning.players.fromGroup')}</p>}
     </section>
   )
 }
@@ -681,28 +684,28 @@ function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, 
   onMode: (m: GridMode) => void
 }) {
   const { t } = useTranslation()
-  const fmt = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()
+  const fmt = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   const allFree = todayFree !== null && todayFree === starters
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => onShift(-1)} aria-label={t('planning.grid.prevWeek')}><ChevronLeft className="h-4 w-4" /></Button>
+        <Button size="icon" variant="outline" className="h-10 w-10 md:h-9 md:w-9" onClick={() => onShift(-1)} aria-label={t('planning.grid.prevWeek')}><ChevronLeft className="h-4 w-4" /></Button>
         <div className="text-center">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-hextech-gold">{t('planning.grid.week', { n: isoWeek(weekStart) })}</p>
-          <p className="font-condensed text-2xl font-extrabold uppercase leading-tight text-hextech-text-bright">{fmt(weekStart)} – {fmt(lastDay)}</p>
+          <p className="text-xs font-medium tabular-nums text-ink-low">{t('planning.grid.week', { n: isoWeek(weekStart) })}</p>
+          <p className="text-base font-semibold tabular-nums text-ink-hi md:font-condensed md:text-xl md:font-bold">{fmt(weekStart)} – {fmt(lastDay)}</p>
         </div>
-        <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => onShift(1)} aria-label={t('planning.grid.nextWeek')}><ChevronRight className="h-4 w-4" /></Button>
+        <Button size="icon" variant="outline" className="h-10 w-10 md:h-9 md:w-9" onClick={() => onShift(1)} aria-label={t('planning.grid.nextWeek')}><ChevronRight className="h-4 w-4" /></Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {todayFree !== null && (
-          <span className={cn('flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-[11px] uppercase', allFree ? 'border-hextech-green/40 bg-hextech-green/10 text-hextech-green' : 'border-amber-400/40 bg-amber-400/10 text-amber-300')}>
+          <span className={cn('flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 tabular-nums text-[11px] ', allFree ? 'border-rule text-win' : 'border-rule text-grave')}>
             <Users className="h-3.5 w-3.5" />{t('planning.grid.todayAvail', { free: todayFree, total: starters })} {allFree ? t('common.yes', { defaultValue: 'oui' }) : t('common.no', { defaultValue: 'non' })}
           </span>
         )}
-        <div className="flex rounded-lg border border-hextech-border-dim p-0.5" role="group" aria-label={t('planning.grid.hours')}>
+        <div className="hidden rounded-lg border border-rule p-0.5 md:flex" role="group" aria-label={t('planning.grid.hours')}>
           {(Object.keys(GRID_MODES) as GridMode[]).map((m) => (
             <button key={m} onClick={() => onMode(m)} aria-pressed={mode === m}
-              className={cn('rounded-md px-3 py-1.5 font-mono text-[11px] font-semibold uppercase', mode === m ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text-bright hover:bg-hextech-elevated')}>
+              className={cn('rounded-md px-3 py-1.5 tabular-nums text-[11px] font-semibold ', mode === m ? 'bg-brand text-ground' : 'text-ink-hi hover:bg-raised')}>
               {t(`planning.grid.mode.${m}`, { from: String(GRID_MODES[m].start).padStart(2, '0'), to: GRID_MODES[m].end - 1 })}
             </button>
           ))}
@@ -774,16 +777,16 @@ function LiveSyncButton({ groupId }: { groupId: string }) {
         <Link2 className="mr-1 h-3.5 w-3.5" />{t('planning.liveSync', { defaultValue: 'Live sync' })}
       </Button>
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 w-80 rounded-lg border border-hextech-border-dim bg-hextech-elevated p-3 shadow-lg">
-          <p className="mb-2 text-xs text-hextech-text-dim">
+        <div className="absolute right-0 top-full z-20 mt-1 w-80 rounded-lg border border-rule bg-raised p-3 shadow-lg">
+          <p className="mb-2 text-xs text-ink-low">
             {t('planning.liveSyncHint', { defaultValue: 'Paste this URL into Google/Apple/Outlook "subscribe by URL" — it updates on its own.' })}
           </p>
           <div className="flex items-center gap-1">
             <Input readOnly value={sub.icsUrl} className="flex-1 text-xs" onFocus={(e) => e.currentTarget.select()} />
-            <Button size="sm" variant="outline" onClick={copy}><Copy className="h-3.5 w-3.5" /></Button>
+            <Button aria-label={t('common.copy')} size="sm" variant="outline" onClick={copy}><Copy className="h-3.5 w-3.5" /></Button>
           </div>
           <div className="mt-2 flex justify-end">
-            <Button size="sm" variant="ghost" onClick={regenerate} disabled={busy} className="text-hextech-text-dim">
+            <Button size="sm" variant="ghost" onClick={regenerate} disabled={busy} className="text-ink-low">
               <RotateCw className="mr-1 h-3.5 w-3.5" />{t('planning.regenerateLiveSync', { defaultValue: 'Revoke & regenerate' })}
             </Button>
           </div>

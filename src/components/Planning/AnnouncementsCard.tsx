@@ -72,7 +72,7 @@ export function AnnouncementsCard({ groupId, canEdit, nameOf }: { groupId: strin
             <Loader2 className="mt-2 h-4 w-4 animate-spin text-hextech-text-dim" />
           ) : head ? (
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                 <span className="font-bold uppercase tracking-wider text-hextech-gold">{head.pinned ? t('announcements.pinned') : t('announcements.latest')}</span>
                 <span className="text-hextech-text-dim">{nameOf(head.createdBy)} · {new Date(head.createdAt).toLocaleDateString(i18n.language)}</span>
               </div>
@@ -85,13 +85,13 @@ export function AnnouncementsCard({ groupId, canEdit, nameOf }: { groupId: strin
         <div className="flex shrink-0 items-center gap-2">
           {head && (
             <button onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}
-              className="flex items-center gap-1 rounded-md border border-hextech-border-dim px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-hextech-text-bright hover:border-hextech-gold">
+              className="flex items-center gap-1 rounded-md border border-hextech-border-dim px-2.5 py-1.5 font-mono text-xs font-bold uppercase text-hextech-text-bright hover:border-hextech-gold">
               {t('announcements.seeAll', { count: sorted.length })}<ChevronDown className={cn('h-3 w-3 transition-transform', expanded && 'rotate-180')} />
             </button>
           )}
           {canEdit && (
             <button onClick={() => setComposing((v) => !v)} aria-expanded={composing}
-              className="flex items-center gap-1 rounded-md border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-hextech-gold hover:bg-hextech-gold/20">
+              className="flex items-center gap-1 rounded-md border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-xs font-bold uppercase text-hextech-gold hover:bg-hextech-gold/20">
               {composing ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}{composing ? t('common.cancel', { defaultValue: 'Cancel' }) : t('announcements.publish')}
             </button>
           )}

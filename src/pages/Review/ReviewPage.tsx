@@ -1,10 +1,11 @@
 import { levelOfGame } from '@/lib/reviewLevelView'
+import { championDisplayName } from '@/lib/championDisplay'
+import { ChampName } from '@/components/ChampName'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChampionMatchup } from '@/components/ChampionMatchup'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { useSessionStore } from '@/store/useSessionStore'
 import { useUserStore } from '@/store/useUserStore'
 import { TimelineNotesGuide, type TimelineNote } from '@/components/ReviewForm/TimelineNoteInput'
@@ -28,7 +29,6 @@ import {
   Square,
   Swords,
   Clock,
-  Eye,
   Target as TargetIcon,
   AlertTriangle,
   ExternalLink,
@@ -41,6 +41,8 @@ import { useToast } from '@/hooks/useToast'
 import { formatGameTime, formatKDA, formatCSPerMin, cn } from '@/lib/utils'
 import { GameRecordingPanel } from '@/components/Recording/GameRecordingPanel'
 import { CoachFeedbackPanel } from '@/components/Coaching/CoachFeedbackPanel'
+import { MomentsQualify } from '@/components/Review/MomentsQualify'
+import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
 import { ObjectiveAutoCheck } from '@/components/MicroReview/ObjectiveAutoCheck'
 import { Skeleton } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -48,12 +50,14 @@ import { invalidateCached } from '@/lib/queryCache'
 import { gameContextKey } from '@/lib/pageQueries'
 import { CustomObjectiveResults } from '@/components/Session/CustomObjectiveResults'
 import { DetectedMistakesButton } from '@/components/Review/DetectedMistakesDialog'
+import { RoflImportCard } from '@/components/Review/RoflImportCard'
 import { allObjectivesAnswered, parseObjectives, parseResults, type CustomObjectiveResult } from '@/lib/customObjectives'
 import { ReviewSidePanel } from '@/components/Review/ReviewSidePanel'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
 import { NotepadCard } from '@/components/Review/NotepadCard'
 
 export function ReviewPage() {
+  const [qualifyLeft, setQualifyLeft] = useState(0)
   const { t } = useTranslation()
   const [showExternalWizard, setShowExternalWizard] = useState(false)
   const [activeTab, setActiveTab] = useState<'review' | 'external'>('review')
@@ -638,9 +642,9 @@ export function ReviewPage() {
     <div className="space-y-4 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('review.title')}</h1>
-          <p className="text-sm text-hextech-text mt-1">
-            {t('review.objective')} <span className="text-hextech-gold">{objectiveLabel}</span>
+          <h1 className="t-page">{t('review.title')}</h1>
+          <p className="mt-1 text-sm text-ink-low">
+            {t('review.objective')} <span className="font-semibold text-ink-hi">{objectiveLabel}</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -649,7 +653,7 @@ export function ReviewPage() {
           <ShareButton
             data={{
               title: latestGame.champion
-                ? `${latestGame.champion}${latestGame.opponentChampion ? ` vs ${latestGame.opponentChampion}` : ''}`
+                ? `${championDisplayName(latestGame.champion)}${latestGame.opponentChampion ? ` vs ${championDisplayName(latestGame.opponentChampion)}` : ''}`
                 : t('review.title'),
               gameEndAt: latestGame.gameEndAt,
               win: latestGame.win,
@@ -669,28 +673,28 @@ export function ReviewPage() {
               aiSummary: latestGame.review?.aiSummary ?? undefined,
             }}
           />
-          <Badge variant={latestGame.win ? 'success' : 'destructive'} className="text-base px-4 py-1">
-            {latestGame.win ? t('review.victory') : t('review.defeat')}
-          </Badge>
+          <span className={cn('text-base font-bold', latestGame.win ? 'text-win' : 'text-fatale')}>{latestGame.win ? t('review.victory') : t('review.defeat')}</span>
         </div>
       </div>
 
       {/* Off-role banner — shown when game role doesn't match main role in a live session */}
+      {/* 30/11/2026: Riot never returned this game: import it from its .rofl replay. */}
+      <RoflImportCard game={latestGame} onImported={() => { refreshSession(); void contextQuery.reload().catch(() => null) }} />
       {showOffRoleBanner && (
-        <div className="flex items-start gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3">
-          <ShieldAlert className="h-5 w-5 text-yellow-400 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 rounded-lg border border-grave/40 bg-grave/10 px-4 py-3">
+          <ShieldAlert className="h-5 w-5 text-grave shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-yellow-300">
+            <p className="text-sm font-medium text-ink-hi">
               {t('review.offRole.title', { role: latestGame.role })}
             </p>
-            <p className="text-xs text-yellow-400/70 mt-0.5">
+            <p className="text-xs text-ink-low mt-0.5">
               {t('review.offRole.desc', { mainRole: user?.mainRole })}
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
             <button
               onClick={() => setOffRoleDismissed(true)}
-              className="rounded border border-yellow-500/40 px-3 py-1 text-xs text-yellow-300 hover:bg-yellow-500/10 transition-colors"
+              className="rounded border border-grave/50 px-3 py-1 text-xs text-ink-hi hover:bg-grave/10 transition-colors"
             >
               {t('review.offRole.keep')}
             </button>
@@ -714,7 +718,7 @@ export function ReviewPage() {
         <div className="flex flex-col gap-1">
           {latestGame.opponentChampion && (
             <span className="text-xs text-hextech-text-dim">
-              {latestGame.champion} <span className="text-hextech-text-dim">vs</span> {latestGame.opponentChampion}
+              <ChampName id={latestGame.champion} /> <span className="text-hextech-text-dim">vs</span> <ChampName id={latestGame.opponentChampion} />
             </span>
           )}
           {latestGame.accountName && (
@@ -723,13 +727,16 @@ export function ReviewPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatPill icon={Swords} label={t('review.stats.kda')} value={formatKDA(latestGame.kills, latestGame.deaths, latestGame.assists)} />
-        <StatPill icon={TargetIcon} label={t('review.stats.cs')} value={`${latestGame.cs} (${formatCSPerMin(latestGame.cs, latestGame.duration)}/m)`} />
-        <StatPill icon={Eye} label={t('review.stats.vision')} value={latestGame.visionScore.toString()} />
-        <StatPill icon={Clock} label={t('review.stats.duration')} value={formatGameTime(latestGame.duration)} />
-      </div>
+      <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-ink" aria-label={t('review.stats.kda')}>
+        <span className="t-key tabular-nums">{formatKDA(latestGame.kills, latestGame.deaths, latestGame.assists)}</span>
+        <span className="tabular-nums">{latestGame.cs} CS ({formatCSPerMin(latestGame.cs, latestGame.duration)}/min)</span>
+        <span className="tabular-nums">{t('review.stats.vision')} {latestGame.visionScore}</span>
+        <span className="tabular-nums">{formatGameTime(latestGame.duration)}</span>
+      </p>
 
+      {(latestGame as { partialReplay?: boolean }).partialReplay
+        ? <div className="space-y-1"><PartialBadge /><PartialNote /></div>
+        : <MomentsQualify gameId={latestGame.id} onRemaining={setQualifyLeft} />}
 
       {/* Recording panel — passes notes for video markers + receives new video-timestamped notes */}
       {/* The single player + its right panel « Micro-review · Notes marquées » (DECISIONS 21/11, spec § 19 point 3). */}
@@ -824,6 +831,7 @@ export function ReviewPage() {
         </p>
       )}
 
+      {qualifyLeft > 0 && <p className="text-right text-sm text-ink-low">{t('review.qualify.remaining', { count: qualifyLeft })}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {!latestGame.review && latestGame.reviewStatus !== 'to_be_reviewed' && (
           <Button variant="outline" onClick={handleReviewLater} disabled={saving} size="lg">
@@ -837,16 +845,6 @@ export function ReviewPage() {
         </Button>
       </div>
 
-    </div>
-  )
-}
-
-function StatPill({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-hextech-elevated border border-hextech-border-dim p-3 text-center">
-      <Icon className="h-4 w-4 mx-auto text-hextech-gold mb-1" />
-      <div className="text-sm font-semibold text-hextech-text-bright">{value}</div>
-      <div className="text-xs text-hextech-text-dim">{label}</div>
     </div>
   )
 }

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ascend v2 · prototype</title>
+<style>
+:root{--ground:#120d08;--surface:#1c150e;--raised:#271d13;--rule:#3a2c1c;--text:#d9cbb0;--textHi:#f3e6cc;--textLow:#a8987c;--accent:#e9c46a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--rule)}
+header b{color:var(--textHi);font-weight:700;margin-right:8px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--text);padding:6px 12px;font:inherit;cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--accent)}
+select,.nav{background:var(--raised);color:var(--textHi);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;font:inherit}
+.nav{cursor:pointer;min-width:36px}
+select{max-width:min(340px,60vw)}
+.hint{margin-left:auto;color:var(--textLow);font-size:12px}
+.hint kbd{border:1px solid var(--rule);border-radius:4px;padding:0 5px;color:var(--text)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding:24px 16px 48px;display:flex;justify-content:center}
+.frame{position:relative;width:100%;line-height:0}
+.frame.phone{max-width:375px;border-radius:28px;overflow:hidden;box-shadow:0 0 0 10px #000,0 0 0 11px var(--rule)}
+.frame img{width:100%;height:auto;display:block}
+.frame a{position:absolute;display:block;border-radius:4px}
+body.show .frame a{outline:2px solid rgba(233,196,106,.85);background:rgba(233,196,106,.12)}
+.frame.flash a{animation:fl .6s ease-out}
+@keyframes fl{0%{outline:2px solid rgba(233,196,106,.9);background:rgba(233,196,106,.15)}100%{outline:2px solid rgba(233,196,106,0);background:transparent}}
+@media (prefers-reduced-motion:reduce){.frame.flash a{animation:none;outline:2px solid rgba(233,196,106,.9)}}
+.cap{text-align:center;color:var(--textLow);font-size:12px;padding:0 16px 24px}
+@media (max-width:700px){.hint{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <b>Ascend v2</b>
+  <div class="seg" id="groups" role="group" aria-label="Surface"></div>
+  <button class="nav" id="prev" title="Écran précédent (←)" aria-label="Écran précédent">‹</button>
+  <select id="pick" aria-label="Aller à un écran"></select>
+  <button class="nav" id="next" title="Écran suivant (→)" aria-label="Écran suivant">›</button>
+  <span class="hint"><kbd>H</kbd> zones cliquables · <kbd>←</kbd><kbd>→</kbd> écrans</span>
+</header>
+<main><div class="frame" id="frame"><img id="img" alt=""></div></main>
+<p class="cap" id="cap"></p>
+<script>
+// Écrans : clé, fichier, titre, groupe, largeur, hauteur
+const S=[
+['login','5-connexion.png','Connexion','app',1440,900],
+['onboard','6-onboarding-compte.png','Onboarding · compte','app',1440,900],
+['first','32-tableau-de-bord-premier-lancement.png','Tableau de bord · premier lancement','app',1440,900],
+['dash','1-coque-tableau-de-bord.png','Tableau de bord','app',1440,900],
+['plan','13-mon-plan.png','Mon plan','app',1440,900],
+['session','14-session.png','Session','app',1440,900],
+['play','19-lecteur-lecture.png','Enregistrement · lecture','app',1440,900],
+['load','20-lecteur-chargement.png','Enregistrement · chargement progressif','app',1440,900],
+['modes','21-lecteur-modes-etats.png','Enregistrement · modes et états','app',1440,1500],
+['revue','15-revue.png','Revue','app',1440,900],
+['hist','12-historique.png','Historique','app',1440,900],
+['stats','3-statistiques.png','Statistiques','app',1440,900],
+['labo','2-labo-erreurs.png','Labo d’erreurs','app',1440,900],
+['lobby','27-lobby-desktop.png','Lobby','app',1440,900],
+['scrims','16-scrims.png','Sessions d’équipe · scrims','app',1440,900],
+['tstats','28-stats-equipe-selecteur.png','Management · stats d’équipe','app',1440,900],
+['coaching','7-coaching-joueurs.png','Coaching · joueurs','app',1440,900],
+['draft','18-draft.png','Coaching · draft','app',1440,900],
+['tfiche','22-essais-fiche.png','Essais · fiche','app',1440,900],
+['tsoloq','23-essais-soloq.png','Essais · onglet SoloQ','app',1440,900],
+['tajout','24-essais-ajout.png','Essais · ajouter un candidat','app',1440,900],
+['teval','25-essais-evaluation.png','Essais · évaluation','app',1440,900],
+['tetats','26-essais-etats.png','Essais · états','app',1440,1600],
+['notifs','17-notifications.png','Notifications','app',1440,900],
+['params','4-parametres-apparence.png','Paramètres · apparence','app',1440,900],
+['web','29-web-coque-accueil.png','Web · accueil','app',1440,900],
+['weblogin','30-web-connexion-tel.png','Web · connexion (téléphone)','phone',375,812],
+['tlobby','8-tel-lobby.png','Téléphone · lobby','phone',375,812],
+['tplan','9-tel-planning.png','Téléphone · planning','phone',375,812],
+['tsess','10-tel-session-equipe.png','Téléphone · session d’équipe','phone',375,812],
+['tscout','11-tel-scouting.png','Téléphone · scouting','phone',375,812],
+['site','31-site-vitrine.png','Site vitrine','site',1440,3680],
+['ds1','ds-1-couleurs.png','Design system · couleurs','ds',1440,1180],
+['ds2','ds-2-typo-espacement-mouvement.png','Design system · typo, espacement, mouvement','ds',1440,1180],
+['ds3','ds-3-composants.png','Design system · composants','ds',1440,1140]
+];
+const G=[['app','Bureau'],['phone','Téléphone'],['site','Site'],['ds','Design system']];
+// Zones : [x, y, l, h, cible] en pixels de la maquette ; une cible "#1040" fait défiler à cette hauteur
+const H={"dash":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[858,97,214,35,"play"],[968,436,38,34,"play"],[968,466,38,34,"play"],[968,496,38,34,"play"],[1006,639,44,34,"play"],[1006,675,44,34,"play"],[1006,711,44,34,"play"],[1088,792,96,34,"play"],[896,568,176,34,"labo"],[1088,221,170,35,"scrims"],[896,764,176,34,"hist"],[968,803,57,34,"revue"],[968,839,57,34,"revue"]],"labo":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1320,415,38,34,"play"],[1346,498,38,34,"play"],[1346,532,38,34,"play"],[1346,566,38,34,"play"],[1346,600,38,34,"play"],[884,638,113,34,"hist"]],"stats":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1072,668,109,34,"hist"]],"params":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"]],"coaching":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[389,80,48,35,"draft"],[1104,692,150,34,"play"]],"hist":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1320,171,96,34,"play"],[1320,211,96,34,"play"],[1320,251,96,34,"play"],[1320,291,96,34,"play"],[1320,331,96,34,"play"],[1320,371,96,34,"play"],[1320,411,96,34,"play"],[1320,451,96,34,"play"],[336,171,41,35,"revue"],[336,251,41,35,"revue"],[336,371,41,35,"revue"],[336,451,41,35,"revue"],[336,211,59,35,"revue"],[336,411,59,35,"revue"],[336,291,64,35,"revue"],[336,331,59,35,"revue"]],"plan":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1024,209,392,35,"session"]],"session":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1024,189,392,35,"play"],[1024,283,392,35,"dash"]],"revue":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1304,332,96,34,"play"],[1304,392,96,34,"play"],[1304,488,96,34,"play"],[1304,548,96,34,"play"],[552,629,196,35,"dash"]],"scrims":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1320,252,96,34,"tsess"],[1320,296,96,34,"tsess"],[1320,340,96,34,"tsess"],[1320,384,96,34,"tsess"],[1320,208,96,34,"draft"]],"draft":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,80,62,35,"coaching"]],"play":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,12,180,34,"hist"],[958,680,38,34,"modes"],[1036,680,51,34,"modes"],[1130,680,44,34,"modes"],[1264,680,112,34,"modes"],[1200,780,216,34,"modes"],[1314,40,102,34,"revue"],[854,40,162,34,"load"]],"load":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,12,180,34,"hist"],[958,680,38,34,"modes"],[1036,680,51,34,"modes"],[1130,680,44,34,"modes"],[1264,680,112,34,"modes"],[1200,780,216,34,"modes"],[1314,40,102,34,"revue"],[1136,158,264,34,"play"],[854,40,162,34,"play"]],"tfiche":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,142,92,37,"tfiche"],[256,396,52,37,"teval"],[256,200,98,37,"tfiche"],[256,298,88,37,"tetats"],[1210,30,206,34,"tajout"],[866,260,52,35,"tsoloq"],[1100,609,316,34,"teval"],[792,764,119,34,"tetats"]],"tsoloq":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,142,92,37,"tfiche"],[256,396,52,37,"teval"],[256,200,98,37,"tfiche"],[256,298,88,37,"tetats"],[1210,30,206,34,"tajout"],[792,260,57,35,"tfiche"],[792,730,216,34,"tetats"]],"tajout":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,142,92,37,"tfiche"],[256,396,52,37,"teval"],[256,200,98,37,"tfiche"],[256,298,88,37,"tetats"],[1054,590,116,34,"tfiche"],[792,590,266,34,"tetats"]],"teval":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[256,142,92,37,"tfiche"],[256,396,52,37,"teval"],[256,200,98,37,"tfiche"],[256,298,88,37,"tetats"],[1210,30,206,34,"tajout"],[1014,744,116,34,"tfiche"],[792,744,226,34,"tfiche"]],"lobby":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1280,600,136,34,"tfiche"],[856,624,92,35,"tfiche"],[256,744,92,35,"tfiche"],[856,660,97,35,"tfiche"],[256,780,97,35,"tfiche"],[1244,124,152,34,"draft"]],"tstats":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"],[1086,376,92,35,"tfiche"],[1086,406,86,35,"tfiche"]],"notifs":[[8,89,224,33,"dash"],[8,121,224,33,"plan"],[8,153,224,33,"session"],[8,185,224,33,"play"],[8,257,224,33,"revue"],[8,289,224,33,"hist"],[8,321,224,33,"stats"],[8,353,224,33,"labo"],[8,425,224,33,"lobby"],[8,457,224,33,"scrims"],[8,489,224,33,"tstats"],[8,521,224,33,"coaching"],[8,553,224,33,"tfiche"],[8,801,224,33,"params"]],"tlobby":[[0,744,75,56,"tlobby"],[75,744,75,56,"tsess"],[150,744,75,56,"tlobby"],[225,744,75,56,"tscout"],[300,744,75,56,"tplan"],[78,64,57,35,"tplan"],[8,641,359,35,"tlobby"]],"tplan":[[0,744,75,56,"tlobby"],[75,744,75,56,"tsess"],[150,744,75,56,"tlobby"],[225,744,75,56,"tscout"],[300,744,75,56,"tplan"],[76,430,146,35,"tsess"]],"tsess":[[0,744,75,56,"tlobby"],[75,744,75,56,"tsess"],[150,744,75,56,"tlobby"],[225,744,75,56,"tscout"],[300,744,75,56,"tplan"],[8,64,73,34,"tplan"],[8,700,50,37,"draft"]],"tscout":[[0,744,75,56,"tlobby"],[75,744,75,56,"tsess"],[150,744,75,56,"tlobby"],[225,744,75,56,"tscout"],[300,744,75,56,"tplan"]],"web":[[8,65,224,33,"web"],[8,97,224,33,"revue"],[8,257,224,33,"tstats"],[8,225,224,33,"coaching"],[8,129,224,33,"tlobby"],[8,161,224,33,"tsess"],[8,193,224,33,"tstats"],[8,813,224,33,"weblogin"],[856,252,136,34,"draft"],[1024,386,151,34,"tstats"],[856,208,136,34,"tsess"],[856,164,136,34,"tlobby"],[12,776,165,34,"site"]],"login":[[872,445,456,35,"onboard"],[1008,656,176,35,"site"]],"onboard":[[792,625,216,35,"first"],[432,625,112,35,"login"]],"modes":[[56,1128,608,34,"play"],[1154,840,216,34,"play"],[56,1062,224,35,"load"],[160,278,126,34,"play"],[508,560,156,34,"play"],[1228,578,156,34,"play"]],"tetats":[[776,656,206,34,"tajout"],[130,1214,52,35,"tsoloq"],[850,1214,52,35,"tsoloq"],[130,1428,52,35,"tsoloq"]],"weblogin":[[8,383,359,35,"web"]],"site":[[552,28,143,35,"#1040"],[712,28,115,35,"#2420"],[1176,25,208,35,"#2780"],[56,447,216,35,"#2780"],[280,446,168,37,"#1380"]]};
+// Premier lancement : barre latérale, objectif, cadres de ce qui viendra
+H.first=H.dash.slice(0,14).concat([[1064,404,200,40,"plan"],[264,168,368,300,"session"],[264,700,1144,148,"dash"]]);
+// Le panneau Notifications se ferme en cliquant à côté
+H.notifs.push([232,0,790,900,"dash"]);
+
+const byKey=Object.fromEntries(S.map((s,i)=>[s[0],i]));
+const $=id=>document.getElementById(id);
+const pick=$('pick'),frame=$('frame'),img=$('img'),groups=$('groups');
+G.forEach(([g,l])=>{const og=document.createElement('optgroup');og.label=l;S.filter(s=>s[3]===g).forEach(s=>{const o=document.createElement('option');o.value=s[0];o.textContent=s[2];og.appendChild(o)});pick.appendChild(og);
+  const b=document.createElement('button');b.textContent=l;b.dataset.g=g;b.onclick=()=>go(S.find(s=>s[3]===g)[0]);groups.appendChild(b)});
+let cur=null;
+function render(k){
+  const i=byKey[k]??byKey.login,[key,file,title,g,w,h]=S[i];cur=key;
+  frame.className='frame'+(g==='phone'?' phone':'');
+  frame.style.maxWidth=g==='phone'?'375px':w+'px';
+  img.src='../'+file;img.alt=title;img.width=w;img.height=h;
+  frame.querySelectorAll('a').forEach(a=>a.remove());
+  (H[key]||[]).forEach(([x,y,ww,hh,to])=>{const a=document.createElement('a');
+    a.style.cssText=`left:${x/w*100}%;top:${y/h*100}%;width:${ww/w*100}%;height:${hh/h*100}%`;
+    if(to[0]==='#'){a.href='#'+key;a.setAttribute('aria-label','Aller plus bas');a.onclick=e=>{e.preventDefault();window.scrollTo({top:frame.offsetTop+(+to.slice(1))*frame.clientWidth/w-document.querySelector('header').offsetHeight-16,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}
+    else{a.href='#'+to;a.setAttribute('aria-label',S[byKey[to]][2])}
+    frame.appendChild(a)});
+  pick.value=key;document.title=title+' · Ascend v2';
+  groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g));
+  const n=(H[key]||[]).length;$('cap').textContent=`${i+1} / ${S.length} · ${title} · ${n} zone${n>1?'s':''} cliquable${n>1?'s':''}`;
+  window.scrollTo(0,0);
+}
+function go(k){if(location.hash!=='#'+k)location.hash=k;else render(k)}
+window.addEventListener('hashchange',()=>render(location.hash.slice(1)));
+pick.onchange=()=>go(pick.value);
+const step=d=>go(S[(byKey[cur]+d+S.length)%S.length][0]);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{if(e.target===pick||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key==='h'||e.key==='H')document.body.classList.toggle('show')});
+// Clic hors d'une zone : les zones clignotent pour montrer où cliquer
+frame.addEventListener('click',e=>{if(e.target.tagName!=='A'){frame.classList.remove('flash');void frame.offsetWidth;frame.classList.add('flash')}});
+render(location.hash.slice(1)||'login');
+</script>
+</body>
+</html>

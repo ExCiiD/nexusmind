@@ -1,0 +1,24 @@
+team-stats fr 1280 craie Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 1 
+team-stats-flex fr 1280 craie Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives fr 1280 craie Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-session fr 1280 craie vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1280 craie Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-planning fr 1280 craie Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+team-stats fr 1280 custom-white Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex fr 1280 custom-white Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives fr 1280 custom-white Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-session fr 1280 custom-white vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1280 custom-white Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-planning fr 1280 custom-white Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+team-stats fr 1280 custom-red Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex fr 1280 custom-red Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives fr 1280 custom-red Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-session fr 1280 custom-red vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1280 custom-red Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-planning fr 1280 custom-red Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+team-stats en 1280 givre Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex en 1280 givre Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives en 1280 givre Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-session en 1280 givre vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet en 1280 givre Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-planning en 1280 givre Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 

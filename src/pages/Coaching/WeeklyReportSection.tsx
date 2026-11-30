@@ -1,3 +1,4 @@
+import { problemLabel } from '@/lib/problemLabel'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClipboardCopy, FileBarChart, Link2, Loader2 } from 'lucide-react'
@@ -149,7 +150,7 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <Select value={mode} onValueChange={(v) => setMode(v as 'week' | 'tournament' | 'period')}>
-          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={t('a11y.reportMode')} className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="week">{t('weeklyReport.modeWeek', { defaultValue: 'Weekly' })}</SelectItem>
             <SelectItem value="period">{t('weeklyReport.modePeriod', { defaultValue: 'Period' })}</SelectItem>
@@ -197,7 +198,7 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
           <p className="text-sm text-hextech-text-dim">{t('weeklyReport.noTournaments', { defaultValue: 'No tournament on the calendar yet — add one as an event in Planning.' })}</p>
         ) : (
           <Select value={tournamentId} onValueChange={setTournamentId}>
-            <SelectTrigger className="w-full md:w-96"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={t('a11y.tournament')} className="w-full md:w-96"><SelectValue /></SelectTrigger>
             <SelectContent>
               {tournaments.map((ev) => (
                 <SelectItem key={ev.id} value={ev.id}>{ev.title} — {new Date(ev.startsAt).toLocaleDateString(i18n.language)}</SelectItem>
@@ -229,7 +230,7 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
             {share && (
               <div className="flex items-center gap-2 rounded-lg border border-hextech-border-dim p-2">
                 <Input readOnly value={share.url} className="flex-1 text-xs" onFocus={(e) => e.currentTarget.select()} />
-                <Button size="sm" variant="outline" onClick={copyShareUrl}><ClipboardCopy className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="outline" aria-label={t('common.copy')} onClick={copyShareUrl}><ClipboardCopy className="h-3.5 w-3.5" /></Button>
                 <Button size="sm" variant="ghost" onClick={revokeShare} className="text-hextech-text-dim">{t('weeklyReport.revokeLink', { defaultValue: 'Revoke' })}</Button>
               </div>
             )}
@@ -278,7 +279,7 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                         <td className="py-2 pr-3 text-hextech-text">{top ? `${top.label} ${arrow} (${top.lastWeek}→${top.thisWeek})` : '—'}</td>
                         <td className="py-2 pr-3 text-hextech-text">{p.objectivesAssigned > 0 ? `${p.objectivesCompleted}/${p.objectivesAssigned}` : '—'}</td>
                         <td className="py-2 text-hextech-text">
-                          {p.experimentVerdicts.length === 0 ? '—' : p.experimentVerdicts.map((e) => `${e.problemId}: ${e.verdict ?? t('weeklyReport.inProgress', { defaultValue: 'in progress' })}`).join(', ')}
+                          {p.experimentVerdicts.length === 0 ? '—' : p.experimentVerdicts.map((e) => `${problemLabel(t, e.problemId)}: ${e.verdict ?? t('weeklyReport.inProgress', { defaultValue: 'in progress' })}`).join(', ')}
                         </td>
                       </tr>
                     )

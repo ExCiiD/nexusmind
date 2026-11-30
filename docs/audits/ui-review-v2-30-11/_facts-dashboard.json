@@ -1,0 +1,64 @@
+[
+ {
+  "name": "dashboard",
+  "hash": "",
+  "lang": "fr",
+  "w": 1280,
+  "file": "dashboard-fr-1280.png",
+  "ms": 4303,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Tableau de bord",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 12,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 223,
+   "Sofia Sans Condensed": 19
+  },
+  "mono": 0,
+  "tiny": 21,
+  "btns": 26,
+  "btnStyles": 10,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   17,
+   20,
+   22,
+   23,
+   32,
+   36
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 8,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Tableau de bord Bon retour, ExCiiD · Série active : 4 jours · Sur tes 10 dernières parties : 60% de victoires (+5 pts vs global) Forme V V D V",
+  "axe": [
+   {
+    "id": "definition-list",
+    "impact": "serious",
+    "n": 2,
+    "ex": ".gap-x-10"
+   }
+  ]
+ }
+]

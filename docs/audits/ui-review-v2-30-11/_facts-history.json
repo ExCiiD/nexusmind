@@ -1,0 +1,54 @@
+[
+ {
+  "name": "history",
+  "hash": "history",
+  "lang": "fr",
+  "w": 1280,
+  "file": "history-fr-1280.png",
+  "ms": 4595,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Historique",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 305,
+   "Sofia Sans Condensed": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 68,
+  "btnStyles": 6,
+  "btnRadii": [
+   "0px",
+   "4px",
+   "6px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   32,
+   34
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Historique Parcours ton historique de parties et de sessions de coaching Historique des parties Sessions JGL seulement Tous les rôles 50 parti",
+  "axe": []
+ }
+]

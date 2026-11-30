@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { addGuest, confirmGuestMerge, undoGuestMerge, getStatsSelection, listGuests, listRoster, recordGuestGames, resolveGuest, setLineup, setStatsSelection, updateGuest } from '../../src/lib/tryoutsCore'
+import { addGuest, confirmGuestMerge, undoGuestMerge, getStatsSelection, listGuestGames, listGuests, listRoster, recordGuestGames, resolveGuest, setLineup, setStatsSelection, updateGuest } from '../../src/lib/tryoutsCore'
 
 const P = (c: string) => c.repeat(30)
 const guestRow = {
@@ -95,14 +95,16 @@ describe('reads before / after the migration', () => {
     let memberCalls = 0
     const members = [{ user_id: 'u1', role: 'player', display_name: 'Ana', riot_id: 'Ana#EUW', puuid: P('a'), puuid_status: 'verified' }]
     const sb = {
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'no list_group_roster' } }), 
       from: vi.fn((t: string) => t === 'group_members'
         ? chain(memberCalls++ === 0 ? { data: null, error: { code: '42703', message: 'no lineup' } } : { data: members, error: null })
         : chain({ data: [guestRow], error: null })),
     } as never
     const roster = await listRoster(sb, 'g1')
-    // No lineup set: by lane (the guest's MID) before the member without a lane.
-    expect(roster.map((r) => r.kind)).toEqual(['guest', 'member'])
-    expect(roster.find((r) => r.kind === 'member')?.lineup).toBeNull()
+    // Before the roles migration: a member who plays with no place counts as sub (same rule as the migration), so
+    // before the guest with no lineup; its lineup column stays null.
+    expect(roster.map((r) => r.kind)).toEqual(['member', 'guest'])
+    expect(roster.find((r) => r.kind === 'member')).toMatchObject({ lineup: null, roles: ['sub'], plays: true })
   })
 })
 
@@ -134,6 +136,38 @@ describe('recordGuestGames', () => {
     expect(await recordGuestGames(sb, 'g1', games)).toBe(300)
     expect(rpc).toHaveBeenCalledTimes(2)
     expect(rpc.mock.calls[1][1].p_games).toHaveLength(50)
+  })
+
+  it('T-6: sends the champion, K/D/A and the teammates as two arrays in the same order', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 1, error: null })
+    await recordGuestGames({ rpc } as never, 'g1', [{
+      guestId: 'gu1', matchId: 'EUW1_1', queueId: 440, playedAt: null, win: true, teammates: 2,
+      champion: 'Ahri', kills: 1, deaths: 2, assists: 3, teammateList: [{ puuid: P('a'), name: 'A' }, { puuid: P('b'), name: 'B' }],
+    }, { guestId: 'gu1', matchId: 'EUW1_2', queueId: 440, playedAt: null, win: false, teammates: 2 }])
+    expect(rpc.mock.calls[0][1].p_games).toEqual([
+      { guest_id: 'gu1', match_id: 'EUW1_1', queue_id: 440, played_at: null, win: true, teammates: 2, champion: 'Ahri', kills: 1, deaths: 2, assists: 3, teammate_puuids: [P('a'), P('b')], teammate_names: ['A', 'B'] },
+      { guest_id: 'gu1', match_id: 'EUW1_2', queue_id: 440, played_at: null, win: false, teammates: 2, champion: null, kills: null, deaths: null, assists: null, teammate_puuids: null, teammate_names: null },
+    ])
+  })
+})
+
+describe('listGuestGames (T-6 details)', () => {
+  const row = { guest_id: 'gu1', match_id: 'EUW1_1', queue_id: 440, played_at: 't', win: true, teammates: 2 }
+  it('reads the details and pairs the teammates', async () => {
+    const sb = { from: vi.fn(() => chain({ data: [{ ...row, champion: 'Ahri', kills: 1, deaths: 2, assists: 3, teammate_puuids: [P('a'), P('b')], teammate_names: ['A', 'B'] }], error: null })) } as never
+    expect(await listGuestGames(sb, 'g1')).toEqual([{
+      guestId: 'gu1', matchId: 'EUW1_1', queueId: 440, playedAt: 't', win: true, teammates: 2, champion: 'Ahri', kills: 1, deaths: 2, assists: 3,
+      teammateList: [{ puuid: P('a'), name: 'A' }, { puuid: P('b'), name: 'B' }],
+    }])
+  })
+
+  it('falls back to the older columns before the migration, details null', async () => {
+    const from = vi.fn()
+      .mockReturnValueOnce(chain({ data: null, error: { code: '42703', message: 'column champion does not exist' } }))
+      .mockReturnValueOnce(chain({ data: [row], error: null }))
+    const out = await listGuestGames({ from } as never, 'g1')
+    expect(from).toHaveBeenCalledTimes(2)
+    expect(out[0]).toMatchObject({ champion: null, kills: null, teammateList: null, teammates: 2 })
   })
 })
 

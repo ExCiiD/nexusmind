@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { setCached } from '@/lib/queryCache'
 import { lanePhaseKey } from '@/lib/pageQueries'
+import { nf } from '@/lib/format'
 
 // ── Grade color mapping ─────────────────────────────────────────────────────
 const GRADE_COLORS: Record<LanePhaseGrade, { text: string; bg: string; border: string }> = {
@@ -52,7 +53,7 @@ function fmtSigned(n: number, suffix = ''): string {
 
 /** Compact number: 1234 → "1.2k", 850 → "850". Keeps the sign on negatives. */
 function fmtK(n: number): string {
-  return Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`
+  return Math.abs(n) >= 1000 ? `${nf((n / 1000), 1)}k` : `${Math.round(n)}`
 }
 
 function fmtSignedK(n: number): string {

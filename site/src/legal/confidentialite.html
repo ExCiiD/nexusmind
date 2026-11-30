@@ -1,5 +1,5 @@
 <h1>Politique de confidentialité</h1>
-<p class="meta">Version 0.3 · mise à jour le 21 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
+<p class="meta">Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
 
 <h2>1. Qui est responsable de vos données</h2>
 <p>Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
@@ -18,7 +18,7 @@
     <tr><td>Groupes, rôles, invitations, réglages de partage</td><td>Si vous rejoignez une équipe ou un groupe de coaching</td><td>Faire fonctionner le travail à plusieurs, dans les limites que vous fixez.</td></tr>
     <tr><td>Commentaires, objectifs assignés, scrims, disponibilités, planning, annonces, tâches, drafts</td><td>Si vous utilisez les fonctions d'équipe ou de coaching</td><td>Les partager avec les membres concernés du groupe.</td></tr>
     <tr><td>Sessions d'équipe : présence ou absence aux réunions (et qui l'a notée), parties jouées, retours et reviews de session</td><td>Quand le staff ou le capitaine organise une session d'équipe</td><td>Suivre l'assiduité et le travail collectif ; visibles par les membres du groupe.</td></tr>
-    <tr><td>Récompenses hebdomadaires (MVP, Grinder)</td><td>Si vous êtes dans le roster d'une équipe</td><td>Calculées sur l'ordinateur des membres à partir de vos parties classées (données publiques de l'API Riot), et affichées sur les cartes joueurs du groupe.</td></tr>
+    <tr><td>Récompenses hebdomadaires (MVP, Grinder, Addicted)</td><td>Si vous êtes dans le roster d'une équipe</td><td>Calculées sur l'ordinateur des membres à partir de vos parties classées, et du nombre de vos parties de toutes les files pour l'Addicted (données publiques de l'API Riot), et affichées sur les cartes joueurs du groupe.</td></tr>
     <tr><td>Logo de l'équipe</td><td>Si le staff en envoie un</td><td>Afficher l'équipe. L'image est publique : quiconque a son adresse peut la voir.</td></tr>
     <tr><td>Rapports d'équipe partagés par lien</td><td>Si le staff crée un lien de rapport</td><td>Une copie figée du rapport de la semaine (nom de l'équipe, noms des joueurs, statistiques), lisible <strong>sans connexion</strong> par toute personne qui a le lien, jusqu'à ce que le staff le révoque.</td></tr>
     <tr><td>Abonnement au calendrier (<code>.ics</code>)</td><td>Si le staff crée une adresse d'abonnement</td><td>Le planning de l'équipe, lisible <strong>sans connexion</strong> par toute personne qui a l'adresse, jusqu'à ce qu'elle soit révoquée.</td></tr>
@@ -26,6 +26,7 @@
     <tr><td>Notifications</td><td>Selon votre activité de groupe</td><td>Vous prévenir (commentaire reçu, objectif assigné, rappel de scrim).</td></tr>
     <tr><td>Signalements de bug et suggestions</td><td>Quand vous en envoyez un</td><td>Corriger et améliorer l'app. Le diagnostic technique n'est joint que si vous cochez la case ; il est expurgé des données personnelles.</td></tr>
     <tr><td>Identifiant Discord et salon lié</td><td>Si votre équipe utilise le bot Discord et que vous liez votre compte</td><td>Répondre aux commandes du bot (planning, disponibilités, scrims). Si vous êtes membre du staff et avez lié votre compte, le bot peut aussi vous envoyer en message privé les absences et retours des joueurs. Les commandes de planning du bot sont visibles par les membres du serveur Discord lié à l'équipe.</td></tr>
+    <tr><td>Demande d'accès à la bêta : Riot ID, région, rôle principal, contact (pseudo Discord ou adresse e-mail), message facultatif, date de votre accord</td><td>Quand vous remplissez le formulaire « Demander l'accès » de ce site</td><td>Vous répondre et vous envoyer un code d'invitation, sur la base de votre consentement (case à cocher). Un avis est publié dans un salon Discord privé de l'équipe Ascend avec votre Riot ID, votre région et votre rôle seulement ; votre contact et votre message restent dans notre base. Pour limiter les abus, nous gardons une empreinte chiffrée (HMAC) de votre adresse IP (pour une adresse IPv6, de son préfixe /64), jamais l'adresse elle-même.</td></tr>
     <tr><td>Requêtes vers l'API Riot (Riot ID, identifiants de match)</td><td>À chaque récupération de données de jeu</td><td>Transmises par notre relais, qui ajoute la clé d'API et limite le volume par compte.</td></tr>
   </tbody>
 </table>
@@ -67,7 +68,7 @@
   <li><strong>Supabase</strong> : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés et calendriers. Hébergement Union européenne / Suisse (région Zurich).</li>
   <li><strong>Cloudflare</strong> : relais vers l'API Riot Games, app web, bot Discord et ce site (réseau mondial).</li>
   <li><strong>Riot Games</strong> : reçoit les requêtes d'API nécessaires, selon sa propre politique de confidentialité.</li>
-  <li><strong>Discord</strong> : uniquement si vous utilisez cette intégration.</li>
+  <li><strong>Discord</strong> : si vous utilisez cette intégration, et pour les demandes d'accès à la bêta : un avis (Riot ID, région, rôle) dans un salon privé de l'équipe Ascend.</li>
   <li><strong>YouTube (Google)</strong> : uniquement si vous connectez YouTube et y publiez une vidéo (§ 4 bis).</li>
   <li><strong>litterbox.catbox.moe</strong> : uniquement quand vous créez un lien temporaire pour partager un clip. Ce service anonyme héberge la vidéo ; le lien est lisible par toute personne qui l'a, pendant 72 heures au plus, et ne peut pas être supprimé avant.</li>
   <li><strong>GitHub</strong> : héberge les fichiers d'installation et les mises à jour de l'application ; ce site interroge l'API publique de GitHub pour afficher la dernière version.</li>
@@ -85,6 +86,7 @@
   <li>Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.</li>
   <li>Cache des parties Riot du relais : 90 jours.</li>
   <li>Signalements de bug : jusqu'à leur traitement, puis supprimés sur simple demande.</li>
+  <li>Demandes d'accès à la bêta : 6 mois, puis supprimées automatiquement ; l'empreinte de l'adresse IP est effacée au bout de 2 jours. L'avis Discord (Riot ID, région, rôle) est supprimé automatiquement par notre bot avant la demande elle-même. Vous pouvez demander leur suppression plus tôt.</li>
 </ul>
 <p><strong>Quand vous quittez un groupe</strong> : votre accès cesse immédiatement et le groupe ne voit plus vos données partagées (reviews, statistiques, bien-être). Ce que vous avez écrit <strong>pour le groupe</strong> (commentaires, retours de session, demandes au planning) et ce que le staff a noté vous concernant (présence, objectifs assignés) restent dans le groupe, car ils font partie de son historique. Vous pouvez demander leur suppression à <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
 <p><strong>Quand vous supprimez votre compte</strong> : vos données personnelles sont supprimées : votre compte, vos données synchronisées, vos sauvegardes, vos check-ins de bien-être, vos retours de session, vos partages et vos liens Discord. Vos autres contributions aux groupes (commentaires, présences notées, éléments du planning) restent dans leur historique, mais rendues anonymes : votre nom n'y apparaît plus. Si vous êtes le propriétaire d'un groupe, ce rôle est transmis à un autre membre, dans cet ordre : un coach, sinon un manager, un analyste, le capitaine, puis le joueur le plus ancien du groupe. Le groupe n'est supprimé que s'il ne reste aucun autre membre.</p>

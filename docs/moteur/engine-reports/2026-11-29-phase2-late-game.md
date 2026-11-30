@@ -154,3 +154,56 @@ désactivés jusque-là (`lateGame.enabled` à `false`), chiffres calculés tout
 **Effort** : Back ≈ 1,5 j (T_obj corrigée, deux règles, chiffres, `TANKS`, portage du script, tests), Front ≈ 0,5 j
 (lignes de stats late game, repère positif, textes fr / en), pas de maquette nouvelle (lignes dans le bloc de stats déjà
 prévu). `ANALYSIS_VERSION` + 1 avec le reste de la phase.
+
+## 9. Implémentation (29/11, après accord de l'utilisateur)
+
+Réponses de l'utilisateur au § 7 (`DECISIONS.md`, 29/11) : repère positif oui ; « top seul ailleurs » en chiffres
+seulement ; tank fusionné dans la règle du top, `late-missed-rejoin` retiré ; support = règle de l'ADC (chiffres
+ci-dessous) ; référence = minute avant la prise, appliquée aussi aux objectifs de la phase 1 ; rien de plus pour le
+jungler et le mid. Tags désactivés jusqu'à la relecture vidéo.
+
+**Code (Engine, rien de commité)** :
+- `src/lib/microReview/objectiveRules.ts` : `OBJECTIVE_RULES_SPEC.version` **2** (les résumés en cache se recalculent),
+  `tagsEnabled.lateGame: false`, bloc `late` du spec (seuils du § 2-3) ; **référence corrigée** pour tout objectif pris
+  après 20:00 (`max(référence, prise − 60 s)`, donc aussi la prio et le crossmap de la phase 1) ; `ObjectiveRuleEntry.late`
+  (`botlane[]` ADC + support, `top` avec `tank`) ; `LATE_BOTLANE_FLAGS`, `LATE_TOP_FLAGS`, `lateTopFlagged` (jamais
+  pour un tank, voir plus bas).
+- `src/lib/microReview/championClasses.ts` : `TANKS`, `isTank`.
+- `src/lib/objectiveRuleFigures.ts` : `RuleCounts.late` (par lecture, et objectifs pris), sommé par `sumRuleCounts`
+  (un ancien `RuleCounts` sans `late` compte 0) ; types réexportés par `teamSessionHistory.ts`.
+- `tests/unit/objectiveRules.test.ts` : 9 tests de late game (référence corrigée, ADC / support seuls, repère, top
+  à l'objectif / split avec ressource / qui retient / sans pression / seul côté objectif / seul au mid, tank, chiffres,
+  ancien `RuleCounts`).
+- `scripts/calibrate-late-game.ts` : calibrage lu **dans le module** (plus de copie de la logique) ; sortie dans le
+  dossier de notes du Chief, `calibration-late-game-29-11-module.txt`.
+- Contrat Front : addendum du 29/11 dans `docs/contracts/player-session-stats.md`.
+
+**Chiffres avec le code final** (488 parties, 836 objectifs de late game) — une correction en codant : le repère
+« wave côté objectif puis retour » exige maintenant d'être **dans une sidelane** du côté de l'objectif au premier relevé
+(dans le script du § 2, être déjà près de la fosse comptait aussi, d'où 206 cas). Le repère devient rare mais net :
+
+| Lecture | n | Objectif pris | Partie gagnée |
+|---|---|---|---|
+| ADC : wave côté objectif puis retour | 10 | **90,0 %** | 80,0 % |
+| ADC : groupé | 792 | 51,3 % | 51,0 % |
+| ADC : seul / mort seul en sidelane (tag) | 23 (2,8 %) | **34,8 %** (51,7 % sinon) | 34,8 % (51,4 %) |
+| Support : wave côté objectif puis retour | 15 | 80,0 % | 46,7 % |
+| **Support : seul / mort seul en sidelane (tag)** | 20 (2,4 %) | **45,0 %** (51,8 % sinon) | 50,0 % (51,4 %) |
+| Support tagué, équipe devant / derrière | 11 / 9 | 45,5 % (57,4 %) / 44,4 % (45,7 %) | — |
+| Top non-tank : cas nets (tag) | 69 (10,1 %) | **33,3 %** (52,6 % sinon) | 53,6 % (50,5 %) |
+| idem, équipe devant / derrière | 33 / 36 | 48,5 % (59,0 %) / **19,4 %** (45,5 %) | — |
+| Top tank : cas « nets » | 14 (9,1 %) | 57,1 % (54,3 % sinon) | 42,9 % (55,7 %) |
+| Prio du mid prouvée, nous / eux | 183 / 181 | 59,0 % / 44,8 % | — |
+
+**Lecture** :
+- **Support** (demandé par l'utilisateur) : la règle de l'ADC s'applique, mais l'effet est **plus faible** (− 7 points
+  d'objectif au lieu de − 17, et seulement quand l'équipe est devant). Le tag du support reste dans le lot désactivé ; la
+  relecture vidéo dira s'il le garde.
+- **Tank** : avec la règle du top, ses cas « nets » ne séparent pas (57 % contre 54 %). `lateTopFlagged` ne tague donc
+  **jamais un tank** ; ses lectures restent des chiffres (`top.tank`), avec le texte « ramasse la wave puis revient ».
+- Le repère positif (10 ADC, 15 supports sur 836 objectifs) est rare en soloQ : il sera affiché comme repère, sans
+  pourcentage sous 3 cas (contrat Front).
+
+**Vérifié** : `npx vitest run tests/unit/objectiveRules.test.ts` (36 verts) ; `npm run check` vert (typecheck, lint, i18n,
+2 695 tests). **Pas fait** : affichage (Front, contrat), tags au Labo (après vidéo), `ANALYSIS_VERSION` (rien du détecteur de
+micro-review ni des règles M\* ne change ; le bloc a sa propre version).

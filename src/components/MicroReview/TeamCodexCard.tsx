@@ -162,7 +162,7 @@ export function TeamCodexCard({ staffGroups }: { staffGroups: Group[] }) {
   })
 
   const chip = (on: boolean) => cn(
-    'h-8 rounded border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+    'h-8 rounded border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
     on ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border hover:text-hextech-text-bright',
   )
   const allRoles = rolesToStore(form.roles)[0] === 'any'

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
+import { sessionSummaryOf } from '../sessionUnits'
 import { z } from 'zod'
 import { validatedHandle, id } from './validate'
 import { markShortReview } from '../shortReview'
@@ -51,9 +52,8 @@ export async function endSessionCore(id: string, manualSummary?: string, session
     })
 
     // Badges: sessions_10, sessions_50
-    const completedCount = await prisma.session.count({
-      where: { userId: user.id, status: 'completed' },
-    })
+    // 30/11: day sessions count like completed ones (sessionUnitsCore.ts).
+    const completedCount = (await sessionSummaryOf(user.id)).completed
     if (completedCount >= 10) await tryUnlockBadge(user.id, 'sessions_10')
     if (completedCount >= 50) await tryUnlockBadge(user.id, 'sessions_50')
   }

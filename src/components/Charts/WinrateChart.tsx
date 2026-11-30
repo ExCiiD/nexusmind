@@ -21,7 +21,7 @@ export function WinrateChart({ wins, losses }: WinrateChartProps) {
     { name: t('charts.wins'), value: wins },
     { name: t('charts.losses'), value: losses },
   ]
-  const colors = ['#6FA84A', '#E24C3A']
+  const colors = ['var(--win)', 'var(--fatale)']
   const winrate = Math.round((wins / total) * 100)
 
   return (
@@ -44,10 +44,10 @@ export function WinrateChart({ wins, losses }: WinrateChartProps) {
           </Pie>
           <Tooltip
             contentStyle={{
-              backgroundColor: '#1C140C',
-              border: '1px solid #3A2C18',
+              backgroundColor: 'var(--surface)',
+              border: '1px solid var(--rule-strong)',
               borderRadius: '8px',
-              color: '#F5E3BE',
+              color: 'var(--text)',
             }}
           />
         </PieChart>

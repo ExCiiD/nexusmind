@@ -1,6 +1,8 @@
+import { CHART_AXIS_TICK, CHART_GRID, SERIES_TOKENS, seriesColor } from '@/lib/chartTheme'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
+import { fmtDate } from '@/lib/format'
 
 interface DataPoint {
   date: string
@@ -13,7 +15,6 @@ interface ProgressChartProps {
   fundamentalIds?: string[]
 }
 
-const CHART_COLORS = ['#D4A24C', '#3E8E7E', '#6FA84A', '#E24C3A', '#576CCE', '#9D48E0', '#F4C874']
 
 export function ProgressChart({ data, fundamentalIds }: ProgressChartProps) {
   const { t } = useTranslation()
@@ -36,7 +37,7 @@ export function ProgressChart({ data, fundamentalIds }: ProgressChartProps) {
   const dateMap = new Map<string, { minIso: string; scores: Record<string, number> }>()
   for (const point of data) {
     if (!ids.includes(point.fundamentalId)) continue
-    const display = new Date(point.date).toLocaleDateString()
+    const display = fmtDate(point.date, { day: 'numeric', month: 'short', year: 'numeric' })
     if (!dateMap.has(display)) {
       dateMap.set(display, { minIso: point.date, scores: {} })
     } else {
@@ -53,26 +54,26 @@ export function ProgressChart({ data, fundamentalIds }: ProgressChartProps) {
   return (
     <ResponsiveContainer width="100%" height={300}>
       <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#2A1D11" />
-        <XAxis dataKey="date" tick={{ fill: '#B5A68C', fontSize: 11 }} />
-        <YAxis domain={[0, 10]} tick={{ fill: '#B5A68C', fontSize: 11 }} />
+        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+        <XAxis dataKey="date" tick={CHART_AXIS_TICK} />
+        <YAxis domain={[0, 10]} tick={CHART_AXIS_TICK} />
         <Tooltip
           contentStyle={{
-            backgroundColor: '#1C140C',
-            border: '1px solid #3A2C18',
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--rule-strong)',
             borderRadius: '8px',
-            color: '#F5E3BE',
+            color: 'var(--text)',
           }}
         />
-        <Legend wrapperStyle={{ color: '#B5A68C', fontSize: 12 }} />
+        <Legend wrapperStyle={{ color: 'var(--text-low)', fontSize: 12 }} />
         {ids.map((id, i) => (
           <Line
             key={id}
             type="monotone"
             dataKey={id}
-            stroke={CHART_COLORS[i % CHART_COLORS.length]}
+            stroke={seriesColor(i % SERIES_TOKENS.length)}
             strokeWidth={2}
-            dot={{ r: 4, fill: CHART_COLORS[i % CHART_COLORS.length] }}
+            dot={{ r: 4, fill: seriesColor(i % SERIES_TOKENS.length) }}
             connectNulls
             name={allFundamentals.flatMap((c) => c.fundamentals).find((f) => f.id === id)?.label || id.replace(/_/g, ' ')}
           />

@@ -17,34 +17,35 @@ export function GroupSwitcher({ groups, active }: { groups: Group[]; active: Gro
 
   const label = (g: Group) => (
     <span className="flex min-w-0 items-center gap-2">
-      <GroupLogo group={g} className="h-5 w-5 rounded text-[0.5rem]" />
-      <span className="truncate text-hextech-text-bright">{g.name}</span>
-      <span className="shrink-0 rounded bg-hextech-gold/10 px-1.5 py-px font-mono text-[10px] text-hextech-gold">{t(`coaching.roles.${g.myRole}`)}</span>
+      <GroupLogo group={g} className="h-5 w-5 rounded text-xs" />
+      <span className="truncate text-ink-hi">{g.name}</span>{' '}
+      <span className="shrink-0 text-xs font-medium text-ink-low">· {t(`coaching.roles.${g.myRole}`)}</span>
     </span>
   )
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">
-        <Users className="h-3.5 w-3.5" />{t('coaching.switcher.label')}
+    // Refonte v2 (lot 4): full width on a phone (it used to leave the screen), 40 px high.
+    <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink-low">
+        <Users className="h-3.5 w-3.5" aria-hidden />{t('coaching.switcher.label')}
       </span>
       {groups.length > 1 ? (
         <Select value={active.id} onValueChange={setGroupId}>
-          <SelectTrigger className="h-9 w-64" aria-label={t('coaching.switcher.label')}>{label(active)}</SelectTrigger>
+          <SelectTrigger className="h-10 min-w-0 flex-1 md:h-9 md:w-64 md:flex-none" aria-label={t('coaching.switcher.label')}>{label(active)}</SelectTrigger>
           <SelectContent className="max-h-80">
             {groups.map((g) => (
               <SelectItem key={g.id} value={g.id}>
                 <span className="flex items-center gap-2">
-                  <GroupLogo group={g} className="h-5 w-5 rounded text-[0.5rem]" />
-                  {g.name}
-                  <span className="text-[10px] text-hextech-text-dim">· {t(`coaching.kinds.${g.kind}`)} · {t(`coaching.roles.${g.myRole}`)}</span>
+                  <GroupLogo group={g} className="h-5 w-5 rounded text-xs" />
+                  {g.name}{' '}
+                  <span className="text-xs text-ink-low">· {t(`coaching.kinds.${g.kind}`)} · {t(`coaching.roles.${g.myRole}`)}</span>
                 </span>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       ) : (
-        <div className="flex h-9 max-w-64 items-center rounded-md border border-hextech-border-dim px-3 text-sm">{label(active)}</div>
+        <div className="flex h-10 min-w-0 flex-1 items-center rounded-md border border-rule px-3 text-sm md:h-9 md:max-w-64 md:flex-none">{label(active)}</div>
       )}
     </div>
   )

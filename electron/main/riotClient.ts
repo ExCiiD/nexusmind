@@ -643,6 +643,26 @@ export async function getMatchIdsBetween(puuid: string, region: string, startSec
 }
 
 /**
+ * 30/11 (weekly Addicted award): every queue's match ids since a Unix timestamp, 100 a page, up to `maxPages` pages,
+ * most recent first. The old server's too after a transfer.
+ */
+export async function getAllQueueIdsSince(puuid: string, region: string, startSec: number, maxPages: number): Promise<string[]> {
+  return regionResolver.list(puuid, region, async (platform) => {
+    const out: string[] = []
+    for (let page = 0; page < maxPages; page++) {
+      const ids = await riotFetchWithRoutingFallback(
+        `/lol/match/v5/matches/by-puuid/${puuid}/ids?startTime=${Math.floor(startSec)}&start=${page * 100}&count=100`,
+        REGION_TO_ROUTING[platform] || 'europe',
+      )
+      if (!Array.isArray(ids) || ids.length === 0) break
+      out.push(...ids.filter((x): x is string => typeof x === 'string'))
+      if (ids.length < 100) break
+    }
+    return out
+  }, { mergePrevious: true })
+}
+
+/**
  * Paginated fetch of match IDs for a single queue, since a Unix timestamp.
  * Iterates 100-at-a-time until either an empty page is returned (no more
  * games in window) or maxPages is reached. We expose a hard cap to keep
@@ -657,6 +677,29 @@ export async function getMatchIdsInRange(
   maxPages: number = RIOT_LIMITS.SEASON_LIST_MAX_PAGES_RANKED,
 ): Promise<string[]> {
   return regionResolver.list(puuid, region, (platform) => matchIdsInRangeOn(puuid, platform, queueId, startTimestampSec, maxPages), { mergePrevious: true })
+}
+
+/**
+ * Tryouts SoloQ tab (29/11): one page of one queue's match ids since a Unix timestamp, ids `start` to
+ * `start + count - 1`, most recent first. One request per platform (the old server's too after a transfer).
+ */
+export async function getMatchIdsPage(
+  puuid: string,
+  region: string,
+  queueId: 420 | 440 | 700,
+  startTimestampSec: number,
+  start: number,
+  count: number,
+): Promise<string[]> {
+  const n = Math.max(1, Math.min(count, RIOT_LIMITS.MAX_IDS_PER_REQUEST))
+  const ids = await regionResolver.list(puuid, region, async (platform) => {
+    const page = await riotFetchWithRoutingFallback(
+      `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${queueId}&startTime=${Math.floor(startTimestampSec)}&start=${Math.max(0, Math.floor(start))}&count=${n}`,
+      REGION_TO_ROUTING[platform] || 'europe',
+    )
+    return Array.isArray(page) ? page.filter((x: unknown): x is string => typeof x === 'string') : []
+  }, { mergePrevious: start === 0 })
+  return ids.slice(0, n)
 }
 
 async function matchIdsInRangeOn(puuid: string, region: string, queueId: number, startTimestampSec: number, maxPages: number): Promise<string[]> {

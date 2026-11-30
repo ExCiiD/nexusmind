@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,6 +11,7 @@ import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import { ExperimentPanel } from './ExperimentPanel'
 import type { AssistantAction, AssistantInsight, AssistantMoment, AssistantReport, AssistantTone } from './types'
+import { nf } from '@/lib/format'
 
 interface AssistantCardProps {
   moment: AssistantMoment
@@ -46,7 +48,7 @@ const INTEGER_METRICS = new Set(['deaths', 'laneScore', 'goldDiff14'])
 
 /** Best/worst profile values, formatted per metric (integers for counts/scores, one decimal otherwise). */
 function formatMetricValue(metric: string, value: number): string {
-  return value.toFixed(INTEGER_METRICS.has(metric) ? 0 : 1)
+  return nf(value, INTEGER_METRICS.has(metric) ? 0 : 1)
 }
 
 /**
@@ -314,7 +316,7 @@ function ActionRow({
               onClick={() => navigate(c.recordingId ? `/record/${c.recordingId}?at=${c.gameTimeSec}` : `/lane-phase/${c.gameId}`)}
             >
               <PlayCircle className="h-3 w-3 text-hextech-cyan" />
-              {c.champion} {formatTime(c.gameTimeSec)}
+              <ChampName id={c.champion} /> {formatTime(c.gameTimeSec)}
             </button>
           ))}
         </div>

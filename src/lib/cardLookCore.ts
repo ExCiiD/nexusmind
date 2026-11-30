@@ -6,7 +6,9 @@
  */
 
 /** Line patterns (src/assets/cards/*.svg), the original first. */
-export const CARD_BACKGROUNDS = ['topo', 'hextech', 'ripples', 'currents', 'shards', 'constellation', 'circuit'] as const
+export const CARD_BACKGROUNDS = ['topo', 'hextech', 'ripples', 'currents', 'shards', 'constellation', 'circuit',
+  'river', 'jungle-paths', 'pit', 'lane-top', 'lane-mid', 'lane-bot', 'contours', 'strata', 'grid', 'fault', 'waves', 'towers',
+] as const
 export type CardBackgroundId = (typeof CARD_BACKGROUNDS)[number]
 
 /** How strongly each pattern shows: the sparse ones a little more. */
@@ -19,6 +21,19 @@ export const CARD_PATTERN_OPACITY: Record<CardBackgroundId, number> = {
   shards: 0.14,
   constellation: 0.16,
   circuit: 0.15,
+  // Lot 9 (30/11), Graphic Design: map, terrain and structure patterns.
+  river: 0.15,
+  'jungle-paths': 0.18,
+  pit: 0.14,
+  'lane-top': 0.16,
+  'lane-mid': 0.16,
+  'lane-bot': 0.16,
+  contours: 0.13,
+  strata: 0.14,
+  grid: 0.15,
+  fault: 0.15,
+  waves: 0.15,
+  towers: 0.18,
 }
 
 export interface CardLook {

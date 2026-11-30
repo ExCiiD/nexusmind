@@ -19,7 +19,7 @@ By default, your sessions, reviews, notes, scores, statistics and **video record
 - **Groups, roles, invitations, sharing settings** — when: If you join a team or coaching group — why: Make collaboration work, within the limits you set.
 - **Comments, assigned goals, scrims, availability, schedule, announcements, tasks, drafts** — when: If you use team or coaching features — why: Share them with the relevant group members.
 - **Team sessions: attendance at meetings (and who recorded it), games played, session feedback and reviews** — when: When the staff or the captain runs a team session — why: Track attendance and team work; visible to the group's members.
-- **Weekly awards (MVP, Grinder)** — when: If you are on a team's roster — why: Computed on the members' computers from your ranked games (public Riot API data), and shown on the group's player cards.
+- **Weekly awards (MVP, Grinder, Addicted)** — when: If you are on a team's roster — why: Computed on the members' computers from your ranked games, and from how many games you played in every queue for the Addicted (public Riot API data), and shown on the group's player cards.
 - **Team logo** — when: If the staff uploads one — why: Display the team. The image is public: anyone with its address can see it.
 - **Team reports shared by link** — when: If the staff creates a report link — why: A frozen copy of the weekly report (team name, player names, statistics), readable **without signing in** by anyone who has the link, until the staff revokes it.
 - **Calendar subscription (`.ics`)** — when: If the staff creates a subscription address — why: The team's schedule, readable **without signing in** by anyone who has the address, until it is revoked.

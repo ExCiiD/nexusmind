@@ -254,3 +254,77 @@ Inchangé côté signature. Ajouts : les champs B1/B2 ; `avg30d` posé en deskto
 - Le Front peut lire `timelineStatus` pour proposer l'extraction ; en solo il n'y a **pas** d'`enrich` (aucun appel Riot) : `'no-timeline'` / `'no-players'` restent tels quels.
 - `PlayerGameStats` / `PlayerSessionStats` et tous les types B1-B5 sont ré-exportés par `src/lib/teamSessionHistory.ts` (`import type { PlayerEvent, … } from '@/lib/teamSessionHistory'`).
 - Solo : `soloSessionPlayerStats` n'existe que sur desktop ; le web n'a pas de session solo.
+
+# Addendum (29/11) — late game (phase 2), pour le Front
+
+Source : `docs/moteur/engine-reports/2026-11-29-phase2-late-game.md` (§ 9 pour l'état codé). Back fait : le calcul et les
+chiffres ; **reste au Front : l'affichage** (≈ 0,5 j). Aucun tag au Labo pour l'instant (`OBJECTIVE_RULES_SPEC.tagsEnabled.lateGame = false`
+jusqu'à la relecture vidéo).
+
+**Données.** Nouveau champ `late: LateFigures` dans `RuleCounts` (`src/lib/objectiveRuleFigures.ts`), donc présent sur
+`PlayerGameStats.objectiveRules`, `total.objectiveRules`, `GameCollective.rules`, `SessionCollective.rules` (types
+réexportés par `src/lib/teamSessionHistory.ts`). `objectiveRules` passe en **v2** : les résumés en cache se recalculent
+d'eux-mêmes ; un `RuleCounts` sans `late` (ancien) compte 0.
+
+```ts
+late: {
+  objectives: number                       // objectifs lus après 20:00, hors garbage time
+  botlane: { judged; by: Record<BotlaneLate, n>; taken: Record<BotlaneLate, n> }   // joueur : sa lecture (ADC / support) ; équipe : ADC + support
+  top:     { judged; by: Record<TopLate, n>;     taken: Record<TopLate, n>; tank: n } // joueur : top ; équipe : le top
+}
+BotlaneLate = 'side-and-back' | 'grouped' | 'alone' | 'died-alone' | 'away'
+TopLate = 'at-objective' | 'split-resource' | 'split-holds' | 'grouped' | 'alone-objective-side' | 'alone-mid'
+        | 'split-no-pressure' | 'alone-elsewhere' | 'away'
+```
+`taken[k]` = parmi ces objectifs, ceux pris par notre équipe. `away` (mort ou en base) est compté mais jugé par personne
+(hors de `judged`). Par objectif : `ObjectiveRuleEntry.late` (`botlane[]`, `top`), null avant 20:00.
+
+**À afficher** (carte « Prio, crossmap & duo » du joueur et bloc collectif, une ligne « Late game (après 20:00) ») :
+- **ADC / support** : « Wave côté objectif puis retour : n » = `by['side-and-back']` — **repère positif** (décision du
+  29/11), à montrer comme le bon timing ; « Seul en sidelane avant l'objectif : n » = `by.alone + by['died-alone']`.
+- **Top** : « À l'objectif n · Split avec pression n (`split-resource` + `split-holds`) · Seul sans pression n »
+  (`alone-objective-side` + `alone-mid` + `split-no-pressure`) ; « seul ailleurs » (`alone-elsewhere`) en chiffre
+  secondaire, jamais en erreur. Pour un tank (`top.tank`), libellé « ramasse la wave puis revient » au lieu de « split ».
+- Pas de pourcentage si `judged` < 3 (échantillon trop petit) ; rien du tout si `late.objectives` = 0.
+- Textes fr + en, jargon en anglais (split push, wave, sidelane, late game).
+
+# Addendum (29/11) — win conditions (phase 3), pour le Front
+
+Source : `docs/moteur/engine-reports/2026-11-29-phase3-win-conditions.md` (§ 10 pour l'état codé). Back fait : calcul,
+chiffres, poids ×2 sur les erreurs. **Reste au Front : l'affichage.** Les deux tags restent désactivés
+(`OBJECTIVE_RULES_SPEC.tagsEnabled.wincon = false`) jusqu'à la relecture vidéo. **En attente (pas codé)** : le choix du
+coach après une partie d'équipe (W3, migration + revue Cyber) ; d'ici là, la win condition est toujours la règle « le
+plus fed ».
+
+**1. Erreurs ×2 (Labo, Review).** Chaque occurrence renvoyée par les IPC des erreurs porte en plus `weight: 1 | 2` et
+`weightReason: WeightReason | null` (type dans `src/lib/microReview/winCondition.ts`, réexporté par `mistakeInsights.ts`) :
+```ts
+WeightReason = { kind: 'leader'; since: number; until: number | null; fedScore: number; goldGap: number; xpGap: number; coWinCons: number[] }
+```
+`weight` 2 seulement pour une erreur détectée (jamais manuelle, jamais anodine) faite pendant que le joueur était une win
+condition. À afficher (décision W2, l'app doit le dire) : badge « ×2 » sur l'erreur, et au survol / dépliage « ×2 — tu
+étais le leader de la game (+ {goldGap} or / + {xpGap} XP sur ton vis-à-vis, depuis {since}) » / « ×2 — you were the
+game leader (+{goldGap} gold / +{xpGap} XP over your opponent, since {since}) » ; `coWinCons` non vide → « avec
+{champion} ». Stats de session : « Erreurs : 12 (14 pondérées) » + ligne dépliable « 2 erreurs comptées double : tu étais
+le leader de la game ». Le classement par fréquence et le coût lisent `weight` (compte brut toujours visible à côté).
+
+**2. Chiffres de session.** Nouveau `wincon: WinconFigures` dans `RuleCounts` (mêmes porteurs que `late`) :
+```ts
+wincon: {
+  games; leaderGames                       // joueur : parties où il a été win condition ; équipe : parties avec une win condition à nous
+  deaths: Record<'far-alone' | 'near-alone' | 'not-alone' | 'to-enemy-wincon-alone', n>
+  tagged: Record<'died-far-from-wincon' | 'died-alone-to-enemy-wincon', n>   // ce qui sera tagué une fois les tags actifs
+  fights: { total; eligible; joined; shortHanded; shortHandedLost }        // fights de nos win conditions
+  enemy: { fights; died; diedEarly; takedowns; ourDeaths; caused }         // la win condition adverse
+}
+```
+Lignes proposées (carte joueur et bloc collectif, « Win condition », dès 14:00) : « Leader de la game : n parties » ;
+« Morts seul loin de ta win condition : n » ; « Morts seul face à la win condition adverse : n » ; « Fights de ta win
+condition rejoints : joined / eligible » (joueur) ou « fights joués à 3 ou moins : shortHanded (perdus shortHandedLost) »
+(équipe) ; « Win condition adverse : tuée dans died / fights de ses fights, en 1re ou 2e diedEarly ; tes takedowns sur
+elle : takedowns ; morts qu'elle t'a causées : caused ». Rien si `games` = 0 ; pas de pourcentage sous 3 cas.
+
+**3. Par objectif** (liste « Toute la session ») : `ObjectiveRuleEntry.edge.winconSide` (côté de notre win condition dès
+14:00, il devient le côté « à jouer ») ; `late.top.winCondition` / `late.botlane[].winCondition` (un top win condition
+n'est jamais tagué « seul sans pression »). Frise des win conditions : `ObjectiveRulesBlock.wincon.ours` / `.theirs`
+(`{ pid, fromSec, untilSec }`) pour la Review.

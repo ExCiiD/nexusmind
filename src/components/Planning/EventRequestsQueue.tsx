@@ -54,8 +54,8 @@ export function EventRequestsQueue({ groupId, nameOf }: { groupId: string; nameO
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button size="sm" variant="ghost" onClick={() => setStatus(r.id, 'accepted')} title={t('planning.requestAccept', { defaultValue: 'Accept' })}><Check className="h-3.5 w-3.5 text-hextech-green" /></Button>
-              <Button size="sm" variant="ghost" onClick={() => setStatus(r.id, 'declined')} title={t('planning.requestDecline', { defaultValue: 'Decline' })}><X className="h-3.5 w-3.5 text-[#E24C3A]" /></Button>
-              <Button size="sm" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => setStatus(r.id, 'declined')} title={t('planning.requestDecline', { defaultValue: 'Decline' })}><X className="h-3.5 w-3.5 text-fatale" /></Button>
+              <Button aria-label={t('common.delete')} size="sm" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>
             </div>
           </li>
         ))}

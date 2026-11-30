@@ -1,0 +1,274 @@
+[
+ {
+  "name": "stats",
+  "hash": "stats",
+  "lang": "fr",
+  "w": 1280,
+  "file": "stats-fr-1280.png",
+  "ms": 3449,
+  "msgs": [
+   "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5199/#/stats\nCall log",
+   "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "h1": "Hmmm… can't reach this page",
+  "h1Transform": "none",
+  "h1Font": "system-ui",
+  "h1Size": "24px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 1,
+  "capsEx": [
+   "ERR_CONNECTION_REFUSED"
+  ],
+  "fonts": {
+   "Segoe UI": 8,
+   "system-ui": 1
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Hmmm… can't reach this page localhost refused to connect. Try: Checking the connection Checking the proxy and the firewall ERR_CONNECTION_REFUSED Refresh Micros",
+  "axe": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "html"
+   },
+   {
+    "id": "meta-viewport",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "meta[name=\"viewport\"]"
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "n": 6,
+    "ex": "h1"
+   }
+  ]
+ },
+ {
+  "name": "stats-progress",
+  "hash": "stats?tab=progress",
+  "lang": "fr",
+  "w": 1280,
+  "file": "stats-progress-fr-1280.png",
+  "ms": 3390,
+  "msgs": [
+   "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5199/#/stats?tab=prog",
+   "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "h1": "Hmmm… can't reach this page",
+  "h1Transform": "none",
+  "h1Font": "system-ui",
+  "h1Size": "24px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 1,
+  "capsEx": [
+   "ERR_CONNECTION_REFUSED"
+  ],
+  "fonts": {
+   "Segoe UI": 8,
+   "system-ui": 1
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Hmmm… can't reach this page localhost refused to connect. Try: Checking the connection Checking the proxy and the firewall ERR_CONNECTION_REFUSED Refresh Micros",
+  "axe": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "html"
+   },
+   {
+    "id": "meta-viewport",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "meta[name=\"viewport\"]"
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "n": 6,
+    "ex": "h1"
+   }
+  ]
+ },
+ {
+  "name": "team-stats",
+  "hash": "team",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-fr-1280.png",
+  "ms": 3396,
+  "msgs": [
+   "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5199/#/team\nCall log:",
+   "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "h1": "Hmmm… can't reach this page",
+  "h1Transform": "none",
+  "h1Font": "system-ui",
+  "h1Size": "24px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 1,
+  "capsEx": [
+   "ERR_CONNECTION_REFUSED"
+  ],
+  "fonts": {
+   "Segoe UI": 8,
+   "system-ui": 1
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Hmmm… can't reach this page localhost refused to connect. Try: Checking the connection Checking the proxy and the firewall ERR_CONNECTION_REFUSED Refresh Micros",
+  "axe": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "html"
+   },
+   {
+    "id": "meta-viewport",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "meta[name=\"viewport\"]"
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "n": 6,
+    "ex": "h1"
+   }
+  ]
+ },
+ {
+  "name": "team-stats-flex",
+  "hash": "team?tab=stats",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-flex-fr-1280.png",
+  "ms": 3392,
+  "msgs": [
+   "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:5199/#/team?tab=stats",
+   "pageerror: Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  "h1": "Hmmm… can't reach this page",
+  "h1Transform": "none",
+  "h1Font": "system-ui",
+  "h1Size": "24px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 1,
+  "capsEx": [
+   "ERR_CONNECTION_REFUSED"
+  ],
+  "fonts": {
+   "Segoe UI": 8,
+   "system-ui": 1
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Hmmm… can't reach this page localhost refused to connect. Try: Checking the connection Checking the proxy and the firewall ERR_CONNECTION_REFUSED Refresh Micros",
+  "axe": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "html"
+   },
+   {
+    "id": "meta-viewport",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "meta[name=\"viewport\"]"
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "n": 6,
+    "ex": "h1"
+   }
+  ]
+ }
+]

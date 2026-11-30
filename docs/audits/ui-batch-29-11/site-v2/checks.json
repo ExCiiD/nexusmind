@@ -1,0 +1,293 @@
+{
+  "pages": [
+    {
+      "lang": "fr",
+      "width": 375,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 448,
+      "cls": 0,
+      "height": 6025,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 96,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 454,
+      "exampleY": 1538,
+      "console": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw=')"
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 375,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 136,
+      "cls": 0,
+      "height": 5753,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 95,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 454,
+      "exampleY": 1474,
+      "console": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw=')"
+      ]
+    },
+    {
+      "lang": "fr",
+      "width": 1280,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 152,
+      "cls": 0,
+      "height": 4821,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 99,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 483,
+      "exampleY": 1373,
+      "console": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw=')"
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 100,
+      "cls": 0,
+      "height": 4796,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 98,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 483,
+      "exampleY": 1397,
+      "console": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw=')"
+      ]
+    },
+    {
+      "lang": "fr",
+      "width": 1920,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 224,
+      "cls": 0,
+      "height": 4808,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 99,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 488,
+      "exampleY": 1385,
+      "console": []
+    },
+    {
+      "lang": "en",
+      "width": 1920,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 160,
+      "cls": 0,
+      "height": 4740,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 98,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 488,
+      "exampleY": 1385,
+      "console": []
+    },
+    {
+      "lang": "fr",
+      "width": 1440,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 168,
+      "cls": 0,
+      "height": 4808,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 99,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 488,
+      "exampleY": 1385,
+      "console": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'uns…",
+      "lcp": 124,
+      "cls": 0,
+      "height": 4740,
+      "overflowX": false,
+      "fonts": {
+        "Sofia Sans": 98,
+        "Big Shoulders Display": 5,
+        "Sofia Sans Condensed": 6
+      },
+      "display": [
+        "SPAN.",
+        "SPAN.ln",
+        "SPAN.nw",
+        "SPAN.ln",
+        "SPAN."
+      ],
+      "caps": 0,
+      "todos": 0,
+      "version": [
+        "1.0.0-beta.29"
+      ],
+      "ctaY": 488,
+      "exampleY": 1385,
+      "console": []
+    }
+  ],
+  "redirects": [
+    {
+      "from": "/entrainement-solo",
+      "status": 301,
+      "to": "/"
+    },
+    {
+      "from": "/environnement-equipe",
+      "status": 301,
+      "to": "/"
+    },
+    {
+      "from": "/en/solo-training",
+      "status": 301,
+      "to": "/en/"
+    },
+    {
+      "from": "/en/team-environment",
+      "status": 301,
+      "to": "/en/"
+    },
+    {
+      "from": "/entrainement-solo.html",
+      "status": 301,
+      "to": "/"
+    }
+  ],
+  "axe": [
+    {
+      "lang": "fr",
+      "width": 375,
+      "violations": []
+    },
+    {
+      "lang": "en",
+      "width": 375,
+      "violations": []
+    },
+    {
+      "lang": "fr",
+      "width": 1280,
+      "violations": []
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "violations": []
+    }
+  ]
+}

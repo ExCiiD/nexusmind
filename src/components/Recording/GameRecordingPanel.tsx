@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Video, Youtube, Link2, Trash2, Loader2, ExternalLink, RefreshCw, Unlink, FileX2, Target } from 'lucide-react'
-import { VideoReviewPlayer } from './VideoReviewPlayer'
+import { Youtube, Link2, Trash2, Loader2, ExternalLink, RefreshCw, Unlink, FileX2, ChevronDown, AlertTriangle } from 'lucide-react'
+import { clockOf, isTruncatedRecording } from '@/lib/recordingCoverage'
+import { VideoReviewPlayer, type PlayerLoadState } from './VideoReviewPlayer'
+import { cn } from '@/lib/utils'
 import { RecordingMediaPanel } from './RecordingMediaPanel'
 import { useToast } from '@/hooks/useToast'
 import { useTranslation } from 'react-i18next'
@@ -107,6 +109,10 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   const [clipModeOn, setClipModeOn] = useState(false)
   const openClipMode = (gameWindow?: { startSec: number; endSec: number } | null) => setClipOpen((c) => ({ nonce: (c?.nonce ?? 0) + 1, gameWindow }))
   const timeRef = useRef({ sec: 0, durationSec: 0 })
+  // 29/11/2026: the video's real length, to say so when it covers much less than the game (0:08 recordings).
+  const [videoDurationSec, setVideoDurationSec] = useState(0)
+  useEffect(() => { setVideoDurationSec(0) }, [recording?.filePath])
+  const truncated = isTruncatedRecording(videoDurationSec, gameMeta?.gameDurationSec)
   const [seekVideo, setSeekVideo] = useState<{ ms: number; nonce: number } | null>(null)
   const navigate = useNavigate()
   const clipRequest = useReviewPlayerStore((s) => (shared ? s.clipRequest : null))
@@ -124,15 +130,33 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
 
   useEffect(() => { load() }, [load])
 
-  // Fetch the compact game-event list once per gameId. The backend lazily
-  // fetches + caches the timeline blob if needed; we just consume the result.
+  // The compact game-event list. The backend lazily fetches + caches the timeline blob if needed; we just consume
+  // the result. 29/11/2026: the page opens right at game end, before the Riot data, so the list is asked again when
+  // the game gets its match (game:updated) and when the post-game analysis has the timeline (game:analysis-ready).
+  const [dataNonce, setDataNonce] = useState(0)
   useEffect(() => {
     let cancelled = false
     window.api.getGameEvents(gameId)
-      .then((evts) => { if (!cancelled) setGameEvents(evts ?? []) })
+      .then((evts) => { if (!cancelled && (evts?.length || !dataNonce)) setGameEvents(evts ?? []) })
       .catch(() => { /* best-effort, timeline often unavailable */ })
     return () => { cancelled = true }
+  }, [gameId, dataNonce])
+  useEffect(() => {
+    const bump = (info: { gameId: string }) => { if (info.gameId === gameId) setDataNonce((n) => n + 1) }
+    const offUpdated = window.api.onGameUpdated(bump)
+    const offReady = window.api.onGameAnalysisReady?.((info) => { if (info.stage === 'mistakes') { if (info.gameId === gameId) setMistakesArrived(true); bump(info) } })
+    return () => { offUpdated(); offReady?.() }
   }, [gameId])
+  // « Replay instantané » (29/11): within 6 min of the game's end, what has not arrived yet shows as « en cours… ».
+  const [mistakesArrived, setMistakesArrived] = useState(false)
+  const endedAt = gameMeta?.gameEndAt ? new Date(gameMeta.gameEndAt).getTime() : NaN
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const recent = Number.isFinite(endedAt) && nowMs - endedAt < 6 * 60_000
+  useEffect(() => {
+    if (!recent) return
+    const timer = setTimeout(() => setNowMs(Date.now()), Math.max(1000, endedAt + 6 * 60_000 - Date.now()))
+    return () => clearTimeout(timer)
+  }, [recent, endedAt])
 
   // Mistake tags are a near-static catalog (seeded on app start) — load once.
   useEffect(() => {
@@ -182,7 +206,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
     }
   }, [gameId])
 
-  useEffect(() => { reloadMistakes() }, [reloadMistakes])
+  useEffect(() => { reloadMistakes() }, [reloadMistakes, dataNonce])
 
   const handleAddMistake = useCallback(async (payload: {
     tagId: string
@@ -240,7 +264,9 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
 
   useEffect(() => {
     const off = window.api.onRecordingLinked((data) => {
-      if (data.gameId === gameId) load()
+      if (data.gameId !== gameId) return
+      setProcessing(false)
+      load()
     })
     return off
   }, [gameId, load])
@@ -248,6 +274,9 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   // Subscribe to finalization lifecycle so the panel can show a
   // "Finalizing video…" overlay instead of a 0:00 broken player.
   useEffect(() => {
+    // 29/11/2026: this panel mounts right at game end, after recording:processing was sent: ask whether it runs.
+    let alive = true
+    window.api.isRecordingFinalizing?.().then((on) => { if (alive && on) setProcessing(true) }).catch(() => {})
     const offProcessing = window.api.onRecordingProcessing((data) => {
       // Auto path doesn't always know the gameId yet, but if it does and
       // it's NOT ours, ignore. If gameId is undefined, assume it's for the
@@ -255,12 +284,17 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
       if (data.gameId && data.gameId !== gameId) return
       setProcessing(true)
     })
+    let readyFallback: ReturnType<typeof setTimeout> | null = null
     const offReady = window.api.onRecordingReady((data) => {
       if (data.gameId && data.gameId !== gameId) return
-      setProcessing(false)
-      // Reload to pick up the new filePath / recording row that the backend
-      // just created/updated post-finalization.
-      load()
+      // The file is final; the game gets it a moment later (recording:linked, just above). Until then the overlay
+      // stays, instead of the "link a file" options; after 5 s without a link the panel shows what it has.
+      window.api.getRecording(gameId).then((r) => {
+        if (!alive) return
+        if (r?.filePath) { setRecording(r); setProcessing(false); return }
+        if (readyFallback) clearTimeout(readyFallback)
+        readyFallback = setTimeout(() => { if (alive) { setProcessing(false); load() } }, 5_000)
+      }).catch(() => { if (alive) { setProcessing(false); load() } })
     })
     const offFailed = window.api.onRecordingFailed((data) => {
       setProcessing(false)
@@ -270,7 +304,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
         variant: 'destructive',
       })
     })
-    return () => { offProcessing(); offReady(); offFailed() }
+    return () => { alive = false; if (readyFallback) clearTimeout(readyFallback); offProcessing(); offReady(); offFailed() }
   }, [gameId, load, toast, t])
 
   // ── Handlers ─────────────────────────────────────────────────────────────
@@ -365,45 +399,45 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   // ── Render ────────────────────────────────────────────────────────────────
 
   const youtubeId = recording?.youtubeUrl ? extractYoutubeId(recording.youtubeUrl) : null
+  const loadState: PlayerLoadState | undefined = recent ? {
+    events: gameEvents.length > 0 ? 'ready' : 'pending',
+    eventsCount: gameEvents.length,
+    mistakes: !hideMistakes && !mistakesArrived && !mistakes.some((m) => m.autoDetected) ? 'pending' : 'ready',
+  } : undefined
+  const momentCount = timelineNotes.filter((n) => n.videoTime !== undefined).length
+  // Direction A (29/11): plain text actions on the panel's last line (Délier · Supprimer la vidéo · Supprimer la review).
+  const quiet = 'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-ink hover:bg-raised hover:text-ink-hi'
+  const danger = 'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-fatale hover:bg-raised'
 
   if (loading) return null
 
   return (
-    <div ref={rootRef} className="rounded-lg border border-hextech-border-dim bg-hextech-dark overflow-hidden" data-testid="game-recording-panel">
-      {/* Collapsible header */}
+    <div ref={rootRef} className="overflow-hidden rounded-md border border-rule bg-surface" data-testid="game-recording-panel">
+      {/* Collapsible header (direction A, 29/11): the title, then the source and the moments as plain text. */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center gap-2 px-4 py-3 text-sm font-medium text-hextech-text hover:text-hextech-gold-bright transition-colors text-left"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-raised/40"
       >
-        <Video className="h-4 w-4 text-hextech-gold shrink-0" aria-hidden />
-        <span>{t('recording.panel.title')}</span>
-        {recording && (
-          <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] bg-hextech-gold/20 text-hextech-gold capitalize">
-            {recording.source}
-          </span>
-        )}
-        {timelineNotes.filter((n) => n.videoTime !== undefined).length > 0 && (
-          <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] bg-hextech-cyan/20 text-hextech-cyan">
-            {timelineNotes.filter((n) => n.videoTime !== undefined).length} moment{timelineNotes.filter((n) => n.videoTime !== undefined).length !== 1 ? 's' : ''}
-          </span>
-        )}
-        <span className="ml-auto text-hextech-text-dim text-xs">{open ? '▲' : '▼'}</span>
+        <span className="text-[15px] font-semibold text-ink-hi">{t('recording.panel.title')}</span>
+        {recording && <span className="text-[12px] capitalize text-ink-low">{recording.source}</span>}
+        {momentCount > 0 && <span className="text-[12px] tabular-nums text-ink">{t('recordPlayer.panelRecording.moments', { count: momentCount })}</span>}
+        <ChevronDown className={cn('ml-auto h-4 w-4 text-ink-low transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
 
       {open && (
-        <div className="border-t border-hextech-border-dim">
+        <div className="border-t border-rule">
           {/* Finalization overlay — shown while ffmpeg/remux is still writing
               the file. Without this, the user lands on a 0:00 player and
               thinks the recording is broken. */}
           {processing && !recording?.filePath && (
-            <div className="p-6 flex flex-col items-center gap-3 text-center bg-[#050A10]">
-              <Loader2 className="h-8 w-8 animate-spin text-hextech-gold" />
-              <p className="text-sm font-medium text-hextech-text-bright">
+            <div className="flex flex-col items-center gap-2 bg-ground p-8 text-center" role="status" data-testid="recording-finalizing">
+              <Loader2 className="h-5 w-5 animate-spin text-ink-low" />
+              <p className="text-[15px] font-semibold text-ink-hi">
                 {t('recording.finalizing', { defaultValue: 'Finalizing video…' })}
               </p>
-              <p className="text-xs text-hextech-text-dim max-w-md">
+              <p className="max-w-md text-[13px] text-ink">
                 {t('recording.finalizingDesc', {
                   defaultValue: 'The recording is being processed. This usually takes 10-60 seconds for a full game. The player will appear automatically when it\'s ready.',
                 })}
@@ -414,9 +448,15 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
           {/* Local file — VideoReviewPlayer + clips + share */}
           {recording?.filePath && (
             <div className="p-4 space-y-2">
+              {truncated && !processing && (
+                <div className="flex items-start gap-2 rounded-md border border-rule bg-ground px-3 py-2 text-[13px] text-ink-hi" role="status" data-testid="recording-truncated">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-low" aria-hidden />
+                  <span>{t('recording.truncated', { video: clockOf(videoDurationSec), game: clockOf(gameMeta?.gameDurationSec ?? 0) })}</span>
+                </div>
+              )}
               {processing && (
-                <div className="rounded-lg bg-hextech-gold/10 border border-hextech-gold/40 px-3 py-2 flex items-center gap-2 text-xs text-hextech-gold">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                <div className="flex items-center gap-2 rounded-md border border-rule bg-ground px-3 py-2 text-[13px] text-ink-hi" role="status">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-low" />
                   <span>{t('recording.finalizing', { defaultValue: 'Finalizing video — playback may be limited until it\'s done.' })}</span>
                 </div>
               )}
@@ -438,11 +478,13 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 barExtra={shared ? (
                   <button type="button" onClick={() => navigate(`/lane-phase/${gameId}?rec=${recording.id}`)} data-testid="laning-phase-button"
                     title={t('record.player.lanePhaseHint')}
-                    className="mr-1 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-hextech-border-dim px-2.5 text-xs text-hextech-text hover:border-hextech-gold/60 hover:text-hextech-gold-bright">
-                    <Target className="h-3.5 w-3.5" />{t('recording.bar.laningPhase')}
+                    className="flex h-8 items-center whitespace-nowrap rounded-md border border-rule px-3 text-[13px] text-ink hover:border-rule-strong hover:text-ink-hi">
+                    {t('recording.bar.laningPhase')}
                   </button>
                 ) : undefined}
                 onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec } }}
+                onDurationKnown={setVideoDurationSec}
+                loadState={loadState}
                 seekVideo={seekVideo}
                 clipRecordingId={shared && !readonly ? recording.id : undefined}
                 clipOpen={clipOpen}
@@ -469,43 +511,27 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
               />
 
               {fileNotFound && !readonly ? (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="outline" size="sm" onClick={handleLinkFile} className="gap-1.5">
-                    <Link2 className="h-3.5 w-3.5" />Re-link file
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={handleUnlink} className="gap-1.5">
-                    <Unlink className="h-3.5 w-3.5" />Unlink
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={handleDeleteVideo} className="text-[#E24C3A] hover:text-[#E24C3A] gap-1.5">
-                    <Trash2 className="h-3.5 w-3.5" />Remove entry
-                  </Button>
+                <div className="flex flex-wrap items-center gap-1 pt-1" data-testid="file-not-found-actions">
+                  <button type="button" onClick={handleLinkFile} className={quiet}><Link2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.relink')}</button>
+                  <button type="button" onClick={handleUnlink} className={quiet}><Unlink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.unlink')}</button>
+                  <button type="button" onClick={handleDeleteVideo} className={danger}><Trash2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.removeEntry')}</button>
                 </div>
               ) : !readonly && (
                 <>
                   <div className="flex items-center justify-between gap-2 px-0.5">
-                    <span className="text-xs text-hextech-text-dim truncate max-w-[70%]">{recording.filePath}</span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {hasReview && (
-                        <Button variant="ghost" size="sm" onClick={handleDeleteReview} className="text-amber-400 hover:text-amber-400 h-7" title={t('recording.deleteReviewButton')}>
-                          <FileX2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={handleUnlink} className="text-hextech-text-dim hover:text-hextech-gold h-7" title={t('recording.unlinkButton')}>
-                        <Unlink className="h-3.5 w-3.5" />
-                      </Button>
+                    <span className="max-w-[55%] truncate text-[12px] text-ink-low" title={recording.filePath}>{recording.filePath}</span>
+                    <div className="flex shrink-0 items-center gap-1" data-testid="recording-actions">
+                      <button type="button" onClick={handleUnlink} className={quiet} title={t('recording.unlinkButton')}><Unlink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.unlink')}</button>
                       {confirmDeleteVideo ? (
-                        <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="sm" onClick={handleDeleteVideo} className="text-[#E24C3A] hover:text-[#E24C3A] h-7 text-[10px] font-bold">
-                            {t('recording.confirmDeleteVideo')}
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteVideo(false)} className="text-hextech-text-dim h-7 text-[10px]">
-                            ✕
-                          </Button>
-                        </div>
+                        <>
+                          <button type="button" onClick={handleDeleteVideo} className={cn(danger, 'font-semibold')}>{t('recording.confirmDeleteVideo')}</button>
+                          <button type="button" onClick={() => setConfirmDeleteVideo(false)} className={quiet}>{t('common.cancel')}</button>
+                        </>
                       ) : (
-                        <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteVideo(true)} className="text-[#E24C3A] hover:text-[#E24C3A] h-7" title={t('recording.deleteVideoButton')}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <button type="button" onClick={() => setConfirmDeleteVideo(true)} className={danger} title={t('recording.deleteVideoButton')}><Trash2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteVideo')}</button>
+                      )}
+                      {hasReview && (
+                        <button type="button" onClick={handleDeleteReview} className={danger} title={t('recording.deleteReviewButton')}><FileX2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteReview')}</button>
                       )}
                     </div>
                   </div>
@@ -536,22 +562,15 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
               </div>
               {!readonly && (
                 <div className="flex items-center justify-between">
-                  <a href={recording!.youtubeUrl!} target="_blank" rel="noreferrer"
-                    className="flex items-center gap-1 text-xs text-hextech-text-dim hover:text-hextech-gold transition-colors">
-                    <ExternalLink className="h-3 w-3" />Open on YouTube
+                  <a href={recording!.youtubeUrl!} target="_blank" rel="noreferrer" className={quiet}>
+                    <ExternalLink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.openYoutube')}
                   </a>
                   <div className="flex items-center gap-1">
+                    <button type="button" onClick={handleUnlink} className={quiet} title={t('recording.unlinkButton')}><Unlink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.unlink')}</button>
+                    <button type="button" onClick={handleDeleteVideo} className={danger} title={t('recording.deleteVideoButton')}><Trash2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteVideo')}</button>
                     {hasReview && (
-                      <Button variant="ghost" size="sm" onClick={handleDeleteReview} className="text-amber-400 hover:text-amber-400" title={t('recording.deleteReviewButton')}>
-                        <FileX2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <button type="button" onClick={handleDeleteReview} className={danger} title={t('recording.deleteReviewButton')}><FileX2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteReview')}</button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={handleUnlink} className="text-hextech-text-dim hover:text-hextech-gold" title={t('recording.unlinkButton')}>
-                      <Unlink className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={handleDeleteVideo} className="text-[#E24C3A] hover:text-[#E24C3A]" title={t('recording.deleteVideoButton')}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
                   </div>
                 </div>
               )}
@@ -561,30 +580,23 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
           {/* YouTube URL only (no embed) */}
           {recording?.youtubeUrl && !youtubeId && (
             <div className="px-4 py-3 flex items-center justify-between">
-              <a href={recording.youtubeUrl} target="_blank" rel="noreferrer"
-                className="flex items-center gap-1 text-sm text-hextech-gold hover:underline">
-                <ExternalLink className="h-3.5 w-3.5" />Open YouTube link
+              <a href={recording.youtubeUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:text-ink-hi">
+                <ExternalLink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.openYoutubeLink')}
               </a>
               {!readonly && (
                 <div className="flex items-center gap-1">
+                  <button type="button" onClick={handleUnlink} className={quiet} title={t('recording.unlinkButton')}><Unlink className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.unlink')}</button>
+                  <button type="button" onClick={handleDeleteVideo} className={danger} title={t('recording.deleteVideoButton')}><Trash2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteVideo')}</button>
                   {hasReview && (
-                    <Button variant="ghost" size="sm" onClick={handleDeleteReview} className="text-amber-400 hover:text-amber-400" title={t('recording.deleteReviewButton')}>
-                      <FileX2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <button type="button" onClick={handleDeleteReview} className={danger} title={t('recording.deleteReviewButton')}><FileX2 className="h-3.5 w-3.5" />{t('recordPlayer.panelRecording.deleteReview')}</button>
                   )}
-                  <Button variant="ghost" size="sm" onClick={handleUnlink} className="text-hextech-text-dim hover:text-hextech-gold" title={t('recording.unlinkButton')}>
-                    <Unlink className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={handleDeleteVideo} className="text-[#E24C3A] hover:text-[#E24C3A]" title={t('recording.deleteVideoButton')}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
                 </div>
               )}
             </div>
           )}
 
           {/* No recording yet — link options */}
-          {!recording && !readonly && (
+          {!recording && !readonly && !processing && (
             <div className="p-4 space-y-3">
               {showYtInput ? (
                 <div className="space-y-2">
@@ -594,7 +606,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                     onChange={(e) => setYtUrl(e.target.value)}
                     placeholder="https://youtube.com/watch?v=..."
                     aria-label={t('recording.panel.youtubeUrl')}
-                    className="w-full rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2 text-sm text-hextech-text placeholder:text-hextech-text-dim/50 focus:outline-none focus:border-hextech-gold"
+                    className="w-full rounded-md border border-rule bg-raised px-3 py-2 text-sm text-ink placeholder:text-ink-low/50 focus:outline-none focus:border-brand"
                     autoFocus
                   />
                   <div className="flex gap-2">
@@ -606,17 +618,17 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={handleScan} disabled={scanning} className="gap-1.5">
-                    {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                    {t('recording.panel.scan')}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={handleLinkFile} className="gap-1.5">
-                    <Link2 className="h-3.5 w-3.5" aria-hidden />{t('recording.panel.linkFile')}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setShowYtInput(true)} className="gap-1.5">
-                    <Youtube className="h-3.5 w-3.5" aria-hidden />{t('recording.panel.addYoutube')}
-                  </Button>
+                <div data-testid="recording-link-options">
+                  <p className="text-[14px] font-semibold text-ink-hi">{t('record.player.noVideo')}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px]">
+                    <button type="button" onClick={handleScan} disabled={scanning} className="flex items-center gap-1 text-brand hover:text-ink-hi disabled:opacity-60">
+                      {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3 w-3" />}{t('recording.panel.scan')}
+                    </button>
+                    <span aria-hidden className="text-ink-low">·</span>
+                    <button type="button" onClick={handleLinkFile} className="text-brand hover:text-ink-hi">{t('recording.panel.linkFile')}</button>
+                    <span aria-hidden className="text-ink-low">·</span>
+                    <button type="button" onClick={() => setShowYtInput(true)} className="text-brand hover:text-ink-hi">{t('recording.panel.addYoutube')}</button>
+                  </p>
                 </div>
               )}
             </div>

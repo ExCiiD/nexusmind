@@ -1,0 +1,172 @@
+dashboard fr 1280 or Tableau de bord | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":224,"Sofia Sans Condensed":19} | err 1 
+plan fr 1280 or Mon plan | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":80,"Sofia Sans Condensed":6} | err 0 
+session fr 1280 or Session active | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":77,"Sofia Sans Condensed":4} | err 0 
+record fr 1280 or Record Hub | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":31,"Sofia Sans Condensed":1} | err 0 
+player fr 1280 or Kai’Sa | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":85,"Sofia Sans Condensed":1} | err 0 
+review fr 1280 or Revue post-partie | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":121,"Sofia Sans Condensed":3} | err 0 
+history fr 1280 or Historique | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":533,"Sofia Sans Condensed":1} | err 0 
+solo-sheet fr 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5} | err 0 
+stats fr 1280 or Statistiques | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":362,"Sofia Sans Condensed":15} | err 0 
+stats-progress fr 1280 or Statistiques | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":136,"Sofia Sans Condensed":1} | err 0 
+mistake-lab fr 1280 or Labo d’erreurs | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":113,"Sofia Sans Condensed":9} | err 0 
+assessment fr 1280 or Réévaluation | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":28,"Sofia Sans Condensed":2} | err 0 
+profile fr 1280 or Mon profil | ph [] | lowC 2 | caps 0 | fonts {"Sofia Sans":75,"Sofia Sans Condensed":2} | err 0 
+settings fr 1280 or Paramètres | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":47,"Sofia Sans Condensed":1} | err 0 
+appearance fr 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":112,"Sofia Sans Condensed":1} | err 0 
+help fr 1280 or Aide | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":49,"Sofia Sans Condensed":2} | err 0 
+lobby fr 1280 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":238,"Sofia Sans Condensed":13,"Big Shoulders Display":5} | err 2 
+team-stats fr 1280 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex fr 1280 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives fr 1280 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-sessions fr 1280 or Sessions d’équipe | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":59,"Sofia Sans Condensed":7} | err 0 
+team-session fr 1280 or vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1280 or Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-overview fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":256,"Sofia Sans Condensed":2} | err 0 
+mgmt-planning fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+mgmt-wellbeing fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":33,"Sofia Sans Condensed":2} | err 0 
+mgmt-ops fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":37,"Sofia Sans Condensed":2} | err 0 
+mgmt-trials fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":69,"Sofia Sans Condensed":11} | err 0 
+mgmt-groups fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":116,"Sofia Sans Condensed":6} | err 0 
+coach-vod fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":67,"Sofia Sans Condensed":2} | err 0 
+coach-players fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":134,"Sofia Sans Condensed":4} | err 0 
+coach-pool fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":60,"Sofia Sans Condensed":9} | err 0 
+coach-draft fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":138,"Sofia Sans Condensed":2} | err 0 
+coach-scouting fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":288,"Sofia Sans Condensed":2} | err 0 
+coach-reports fr 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":53,"Sofia Sans Condensed":2} | err 0 
+analyst-dossier fr 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":128,"Sofia Sans Condensed":2} | err 0 
+external-reviews fr 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5,"Sofia Sans Condensed":1} | err 2 
+login fr 1280 or Connexion | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":25,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+web-team fr 1280 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":107,"Sofia Sans Condensed":12,"Big Shoulders Display":5} | err 1 
+notifications fr 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":13} | err 0 
+onboarding fr 1280 or Comment veux-tu être appelé ? | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":11,"Big Shoulders Display":1,"Sofia Sans Condensed":1} | err 0 
+login-web fr 1280 or Connexion | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":27,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+coaching-players-v2 fr 1280 or null | ph [] | lowC 1 | caps 0 | fonts {"Sofia Sans":124,"Sofia Sans Condensed":2} | err 0 
+dashboard en 1280 or Dashboard | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":224,"Sofia Sans Condensed":19} | err 0 
+plan en 1280 or My plan | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":80,"Sofia Sans Condensed":6} | err 0 
+session en 1280 or Active Session | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":76,"Sofia Sans Condensed":4} | err 0 
+record en 1280 or Record Hub | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":31,"Sofia Sans Condensed":1} | err 0 
+player en 1280 or Kai’Sa | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":85,"Sofia Sans Condensed":1} | err 0 
+review en 1280 or Post-Game Review | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":121,"Sofia Sans Condensed":3} | err 0 
+history en 1280 or History | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":533,"Sofia Sans Condensed":1} | err 0 
+solo-sheet en 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5} | err 0 
+stats en 1280 or Analytics | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":362,"Sofia Sans Condensed":15} | err 0 
+stats-progress en 1280 or Analytics | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":136,"Sofia Sans Condensed":1} | err 0 
+mistake-lab en 1280 or Mistake Lab | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":113,"Sofia Sans Condensed":9} | err 0 
+assessment en 1280 or Reassessment | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":28,"Sofia Sans Condensed":2} | err 0 
+profile en 1280 or My profile | ph [] | lowC 2 | caps 0 | fonts {"Sofia Sans":75,"Sofia Sans Condensed":2} | err 0 
+settings en 1280 or Settings | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":47,"Sofia Sans Condensed":1} | err 0 
+appearance en 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":112,"Sofia Sans Condensed":1} | err 0 
+help en 1280 or Help | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":49,"Sofia Sans Condensed":2} | err 0 
+lobby en 1280 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":238,"Sofia Sans Condensed":13,"Big Shoulders Display":5} | err 2 
+team-stats en 1280 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex en 1280 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives en 1280 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-sessions en 1280 or Team sessions | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":59,"Sofia Sans Condensed":7} | err 0 
+team-session en 1280 or vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet en 1280 or Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-overview en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":256,"Sofia Sans Condensed":2} | err 0 
+mgmt-planning en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+mgmt-wellbeing en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":33,"Sofia Sans Condensed":2} | err 0 
+mgmt-ops en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":37,"Sofia Sans Condensed":2} | err 0 
+mgmt-trials en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":69,"Sofia Sans Condensed":11} | err 0 
+mgmt-groups en 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":117,"Sofia Sans Condensed":6} | err 0 
+coach-vod en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":67,"Sofia Sans Condensed":2} | err 0 
+coach-players en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":134,"Sofia Sans Condensed":4} | err 0 
+coach-pool en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":60,"Sofia Sans Condensed":9} | err 0 
+coach-draft en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":138,"Sofia Sans Condensed":2} | err 0 
+coach-scouting en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":288,"Sofia Sans Condensed":2} | err 0 
+coach-reports en 1280 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":53,"Sofia Sans Condensed":2} | err 0 
+analyst-dossier en 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":128,"Sofia Sans Condensed":2} | err 0 
+external-reviews en 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5,"Sofia Sans Condensed":1} | err 2 
+login en 1280 or Sign in | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":24,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+web-team en 1280 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":107,"Sofia Sans Condensed":12,"Big Shoulders Display":5} | err 1 
+notifications en 1280 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":13} | err 0 
+onboarding en 1280 or How do you want to be called? | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":10,"Big Shoulders Display":1,"Sofia Sans Condensed":1} | err 0 
+login-web en 1280 or Sign in | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":26,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+coaching-players-v2 en 1280 or null | ph [] | lowC 1 | caps 0 | fonts {"Sofia Sans":124,"Sofia Sans Condensed":2} | err 0 
+dashboard fr 1920 or Tableau de bord | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":224,"Sofia Sans Condensed":19} | err 0 
+plan fr 1920 or Mon plan | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":80,"Sofia Sans Condensed":6} | err 0 
+session fr 1920 or Session active | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":82,"Sofia Sans Condensed":4} | err 0 
+record fr 1920 or Record Hub | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":31,"Sofia Sans Condensed":1} | err 0 
+player fr 1920 or Kai’Sa | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":88,"Sofia Sans Condensed":1} | err 0 
+review fr 1920 or Revue post-partie | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":121,"Sofia Sans Condensed":3} | err 0 
+history fr 1920 or Historique | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":533,"Sofia Sans Condensed":1} | err 0 
+solo-sheet fr 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5} | err 0 
+stats fr 1920 or Statistiques | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":362,"Sofia Sans Condensed":15} | err 0 
+stats-progress fr 1920 or Statistiques | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":155,"Sofia Sans Condensed":1} | err 0 
+mistake-lab fr 1920 or Labo d’erreurs | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":113,"Sofia Sans Condensed":9} | err 0 
+assessment fr 1920 or Réévaluation | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":28,"Sofia Sans Condensed":2} | err 0 
+profile fr 1920 or Mon profil | ph [] | lowC 2 | caps 0 | fonts {"Sofia Sans":75,"Sofia Sans Condensed":2} | err 0 
+settings fr 1920 or Paramètres | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":47,"Sofia Sans Condensed":1} | err 0 
+appearance fr 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":112,"Sofia Sans Condensed":1} | err 0 
+help fr 1920 or Aide | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":49,"Sofia Sans Condensed":2} | err 0 
+lobby fr 1920 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":238,"Sofia Sans Condensed":13,"Big Shoulders Display":5} | err 2 
+team-stats fr 1920 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex fr 1920 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives fr 1920 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-sessions fr 1920 or Sessions d’équipe | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":59,"Sofia Sans Condensed":7} | err 0 
+team-session fr 1920 or vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1920 or Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-overview fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":256,"Sofia Sans Condensed":2} | err 0 
+mgmt-planning fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+mgmt-wellbeing fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":33,"Sofia Sans Condensed":2} | err 0 
+mgmt-ops fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":37,"Sofia Sans Condensed":2} | err 0 
+mgmt-trials fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":69,"Sofia Sans Condensed":11} | err 0 
+mgmt-groups fr 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":116,"Sofia Sans Condensed":6} | err 0 
+coach-vod fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":67,"Sofia Sans Condensed":2} | err 0 
+coach-players fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":134,"Sofia Sans Condensed":4} | err 0 
+coach-pool fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":60,"Sofia Sans Condensed":9} | err 0 
+coach-draft fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":138,"Sofia Sans Condensed":2} | err 0 
+coach-scouting fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":288,"Sofia Sans Condensed":2} | err 0 
+coach-reports fr 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":53,"Sofia Sans Condensed":2} | err 0 
+analyst-dossier fr 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":132,"Sofia Sans Condensed":2} | err 0 
+external-reviews fr 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5,"Sofia Sans Condensed":1} | err 2 
+login fr 1920 or Connexion | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":25,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+web-team fr 1920 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":107,"Sofia Sans Condensed":12,"Big Shoulders Display":5} | err 1 
+notifications fr 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":13} | err 0 
+onboarding fr 1920 or Comment veux-tu être appelé ? | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":11,"Big Shoulders Display":1,"Sofia Sans Condensed":1} | err 0 
+login-web fr 1920 or Connexion | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":27,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+coaching-players-v2 fr 1920 or null | ph [] | lowC 1 | caps 0 | fonts {"Sofia Sans":124,"Sofia Sans Condensed":2} | err 0 
+dashboard en 1920 or Dashboard | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":224,"Sofia Sans Condensed":19} | err 0 
+plan en 1920 or My plan | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":80,"Sofia Sans Condensed":6} | err 0 
+session en 1920 or Active Session | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":82,"Sofia Sans Condensed":4} | err 0 
+record en 1920 or Record Hub | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":31,"Sofia Sans Condensed":1} | err 0 
+player en 1920 or Kai’Sa | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":88,"Sofia Sans Condensed":1} | err 0 
+review en 1920 or Post-Game Review | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":121,"Sofia Sans Condensed":3} | err 0 
+history en 1920 or History | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":533,"Sofia Sans Condensed":1} | err 0 
+solo-sheet en 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5} | err 0 
+stats en 1920 or Analytics | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":362,"Sofia Sans Condensed":15} | err 0 
+stats-progress en 1920 or Analytics | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":155,"Sofia Sans Condensed":1} | err 0 
+mistake-lab en 1920 or Mistake Lab | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":113,"Sofia Sans Condensed":9} | err 0 
+assessment en 1920 or Reassessment | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":28,"Sofia Sans Condensed":2} | err 0 
+profile en 1920 or My profile | ph [] | lowC 2 | caps 0 | fonts {"Sofia Sans":75,"Sofia Sans Condensed":2} | err 0 
+settings en 1920 or Settings | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":47,"Sofia Sans Condensed":1} | err 0 
+appearance en 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":112,"Sofia Sans Condensed":1} | err 0 
+help en 1920 or Help | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":49,"Sofia Sans Condensed":2} | err 0 
+lobby en 1920 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":238,"Sofia Sans Condensed":13,"Big Shoulders Display":5} | err 2 
+team-stats en 1920 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 0 
+team-stats-flex en 1920 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-objectives en 1920 or Team stats | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":149,"Sofia Sans Condensed":2} | err 0 
+team-sessions en 1920 or Team sessions | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":59,"Sofia Sans Condensed":7} | err 0 
+team-session en 1920 or vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet en 1920 or Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-overview en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":256,"Sofia Sans Condensed":2} | err 0 
+mgmt-planning en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 
+mgmt-wellbeing en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":33,"Sofia Sans Condensed":2} | err 0 
+mgmt-ops en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":37,"Sofia Sans Condensed":2} | err 0 
+mgmt-trials en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":69,"Sofia Sans Condensed":11} | err 0 
+mgmt-groups en 1920 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":117,"Sofia Sans Condensed":6} | err 0 
+coach-vod en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":67,"Sofia Sans Condensed":2} | err 0 
+coach-players en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":134,"Sofia Sans Condensed":4} | err 0 
+coach-pool en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":60,"Sofia Sans Condensed":9} | err 0 
+coach-draft en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":138,"Sofia Sans Condensed":2} | err 0 
+coach-scouting en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":288,"Sofia Sans Condensed":2} | err 0 
+coach-reports en 1920 or Coaching | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":53,"Sofia Sans Condensed":2} | err 0 
+analyst-dossier en 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":132,"Sofia Sans Condensed":2} | err 0 
+external-reviews en 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":5,"Sofia Sans Condensed":1} | err 2 
+login en 1920 or Sign in | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":24,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+web-team en 1920 or Ascend Esport | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":107,"Sofia Sans Condensed":12,"Big Shoulders Display":5} | err 1 
+notifications en 1920 or null | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":13} | err 0 
+onboarding en 1920 or How do you want to be called? | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":10,"Big Shoulders Display":1,"Sofia Sans Condensed":1} | err 0 
+login-web en 1920 or Sign in | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":26,"Big Shoulders Display":1,"Sofia Sans Condensed":2} | err 0 
+coaching-players-v2 en 1920 or null | ph [] | lowC 1 | caps 0 | fonts {"Sofia Sans":124,"Sofia Sans Condensed":2} | err 0 

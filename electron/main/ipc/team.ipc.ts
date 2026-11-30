@@ -133,7 +133,8 @@ async function fetchMatchShared(id: string, region: string): Promise<any | null>
   }
 }
 
-async function getMatchesBulkCached(
+/** Exported for the tryouts SoloQ tab (electron/main/cloud/tryouts.ts): same cache and in-flight sharing. */
+export async function getMatchesBulkCached(
   matchIds: string[],
   region: string,
   // The rate limiter (MultiWindowLimiter in riotClient.ts) is the real

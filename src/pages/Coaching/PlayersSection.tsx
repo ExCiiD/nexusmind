@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { laneLabel } from '@/lib/laneLabel'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, ChevronRight, Flag, Loader2, Lock, MessageSquare, Plus, Search, Trash2, Check } from 'lucide-react'
+import { ChevronRight, Loader2, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
@@ -13,7 +15,6 @@ import { CommentThread } from '@/components/Coaching/CommentThread'
 import { DevPlanCard } from '@/components/Coaching/DevPlanCard'
 import { PlayerMicroReviewsCard } from '@/components/MicroReview/CoachMicroReviews'
 import { collabErrorKey, type AssignedObjective, type Group, type PlayerSessionView } from '@/lib/collab'
-import type { DevPlan } from '@/lib/devPlan'
 import type { StaffNote } from '@/lib/teamOps'
 import type { NameOf } from '@/hooks/useCollab'
 import { localizeConclusion } from '@/lib/autoConclusion'
@@ -32,11 +33,18 @@ interface Props {
 
 interface PlayerRef { userId: string; groupId: string; name: string; group: string }
 
-const panel = 'panel-surface rounded-xl border border-hextech-border-dim p-5'
-const kicker = 'font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-hextech-gold'
+/** Section headings of the dossier (V3: Sofia Sans 16/600, no kicker, no icon). */
+const h3 = 't-panel'
+/** Dates on the day: JJ/MM only (lot 3). */
+const dayMonth = (v: string | number | null | undefined, lang: string) =>
+  (v ? new Date(typeof v === 'number' ? v : Date.parse(v)).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' }) : '—')
 
-/** Coach / analyst view of one player: dossier, plan, session journal,
- *  assigned goals and private staff notes (redesign 17/11/2026). */
+/**
+ * Coaching › Joueurs, refonte v2 lot 3 (docs/design/refonte-ui/v2/7-coaching-joueurs.png, A-16): three columns —
+ * the roster (a dot flags an alert), the dossier (the alert in one sentence, the plan, the assigned goals as a table,
+ * the staff notes with their author, the session journal, the micro-reviews) and the action (assign a goal, the next
+ * deadline). No tiles, no nested cards. Every feature of the previous dossier stays.
+ */
 export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
   const { t } = useTranslation()
   const players = useMemo<PlayerRef[]>(() => {
@@ -56,28 +64,61 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
     if (!selected && players[0]) setSelected(players[0].userId)
   }, [players, selected])
 
+  // The roster's dots and lanes: every player's shared sessions, fetched together (one call each, in parallel).
+  const [roster, setRoster] = useState<Record<string, { alert: boolean; role: string | null }>>({})
+  const playerKey = players.map((p) => p.userId).join(',')
+  useEffect(() => {
+    let alive = true
+    Promise.all(players.map(async (p) => {
+      try {
+        const s = await window.api.collabPlayerSessions(p.userId)
+        const st = playerStatus(groupByDay(s), reviewStats(s))
+        return [p.userId, { alert: st.tone === 'warn', role: mainRole(s) }] as const
+      } catch { return [p.userId, { alert: false, role: null }] as const }
+    })).then((rows) => { if (alive) setRoster(Object.fromEntries(rows)) })
+    return () => { alive = false }
+  }, [playerKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the players' ids are the input
+
   const player = players.find((p) => p.userId === selected)
 
   if (players.length === 0) {
-    return <div className={cn(panel, 'text-sm text-hextech-text-dim')}>{t('coaching.players.none')}</div>
+    return <p className="py-6 text-sm text-ink">{t('coaching.players.none')}</p>
   }
 
-  const picker = (
-    <div className="w-full sm:w-80">
-      <span className={cn(kicker, 'mb-1 block text-hextech-text')}>{t('coaching.dossier.pickPlayer')}</span>
-      <Select value={selected} onValueChange={setSelected}>
-        <SelectTrigger><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {players.map((p) => <SelectItem key={p.userId} value={p.userId}>{p.name} · {p.group}</SelectItem>)}
-        </SelectContent>
-      </Select>
+  return (
+    <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[208px_minmax(0,1fr)] 2xl:grid-cols-[208px_minmax(0,1fr)_320px]" data-testid="coaching-players">
+      <nav aria-label={t('coachingV2.rosterLabel')} className="lg:pt-1">
+        <p className="t-meta mb-2 px-2">{t('coachingV2.roster', { count: players.length })}</p>
+        <ul className="space-y-0.5">
+          {players.map((p) => {
+            const info = roster[p.userId]
+            const active = p.userId === selected
+            return (
+              <li key={p.userId}>
+                <button type="button" onClick={() => setSelected(p.userId)} aria-current={active ? 'true' : undefined} data-testid={`roster-${p.userId}`}
+                  className={cn('flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-1',
+                    active ? 'bg-raised' : 'hover:bg-raised')}>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block truncate text-sm', active ? 'font-semibold text-ink-hi' : 'text-ink-hi')}>{p.name}</span>
+                    <span className="block truncate text-xs font-medium text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ') || p.group}</span>
+                  </span>
+                  {info?.alert && (
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-fatale" title={t('coachingV2.alertDot')}>
+                      <span className="sr-only">{t('coachingV2.alertDot')}</span>
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+      {player && <PlayerView key={player.userId} player={player} myUserId={myUserId} nameOf={nameOf} />}
     </div>
   )
-
-  return player ? <PlayerView key={player.userId} player={player} picker={picker} myUserId={myUserId} nameOf={nameOf} /> : null
 }
 
-function PlayerView({ player, picker, myUserId, nameOf }: { player: PlayerRef; picker: React.ReactNode; myUserId: string; nameOf: NameOf }) {
+function PlayerView({ player, myUserId, nameOf }: { player: PlayerRef; myUserId: string; nameOf: NameOf }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const fundamentals = useLocalizedFundamentals()
@@ -86,23 +127,20 @@ function PlayerView({ player, picker, myUserId, nameOf }: { player: PlayerRef; p
 
   const [sessions, setSessions] = useState<PlayerSessionView[] | null>(null)
   const [assignments, setAssignments] = useState<AssignedObjective[]>([])
-  const [plan, setPlan] = useState<DevPlan | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [s, a, p] = await Promise.all([
+      const [s, a] = await Promise.all([
         window.api.collabPlayerSessions(player.userId),
         window.api.collabListAssignments(player.userId, true),
-        window.api.devPlanGetForPlayer(player.groupId, player.userId).catch(() => null),
       ])
       setSessions(s)
       setAssignments(a)
-      setPlan(p)
     } catch (err) {
       setSessions([])
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
     }
-  }, [player.userId, player.groupId, t, toast])
+  }, [player.userId, t, toast])
 
   useEffect(() => { load() }, [load])
   // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
@@ -112,99 +150,190 @@ function PlayerView({ player, picker, myUserId, nameOf }: { player: PlayerRef; p
   const stats = reviewStats(list)
   const days = useMemo(() => groupByDay(list), [list])
   const status = playerStatus(days, stats)
-  const role = mainRole(list)
+  const role = laneLabel(mainRole(list))
   const champs = topChampions(list)
   const open = assignments.filter((a) => a.status === 'open')
-  const done = assignments.filter((a) => a.status === 'done')
-  const nextDue = open.map((a) => a.dueDate).filter(Boolean).sort()[0]
-  const fmt = (v: string | number | null | undefined) => (v ? new Date(typeof v === 'number' ? v : Date.parse(v)).toLocaleDateString(i18n.language) : '—')
+  const nextDue = open.filter((a) => a.dueDate).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
+
+  const meta = [
+    role,
+    stats.games ? t('coachingV2.reviewRate', { pct: stats.pct, reviewed: stats.reviewed, games: stats.games }) : null,
+    champs.length ? champs.map(championLabel).join(', ') : null,
+  ].filter(Boolean)
 
   return (
-    <div className="space-y-5">
-      {/* Dossier header + summary */}
-      <section className={panel}>
-        <div className="flex flex-col gap-4 border-b border-hextech-border-dim pb-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-hextech-gold bg-hextech-gold/15 font-condensed text-xl font-extrabold text-hextech-gold-bright">
-              {(role ?? '?').slice(0, 3)}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={kicker}>{t('coaching.dossier.kicker', { role: role ?? '—' })}</span>
-                <span className={cn('rounded border px-2 py-0.5 font-mono text-[10px] font-bold',
-                  status.tone === 'warn' ? 'border-hextech-red/50 bg-hextech-red/15 text-hextech-red'
-                    : status.tone === 'good' ? 'border-hextech-green/50 bg-hextech-green/15 text-hextech-green'
-                      : 'border-hextech-border-dim text-hextech-text')}>
-                  {t(`coaching.dossier.status.${status.key}`, { date: fmt(status.date), games: status.games, pct: status.pct })}
-                </span>
-              </div>
-              <h2 className="mt-1 font-condensed text-3xl font-extrabold uppercase leading-none text-hextech-text-bright">
-                {player.name} <span className="font-mono text-sm font-normal normal-case text-hextech-text-dim">· {player.group}</span>
-              </h2>
-              <p className="mt-1 text-xs text-hextech-text">{t('coaching.players.desc')}</p>
-            </div>
+    <>
+      <div className="min-w-0 space-y-10" data-testid="player-dossier">
+        <header>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h2 className="t-key">{player.name}</h2>
+            <span className="text-sm text-ink">{meta.join(' · ') || player.group}</span>
           </div>
-          {picker}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile title={t('coaching.dossier.tile.discipline')}>
-            <div className="flex items-baseline justify-between">
-              <span className="font-condensed text-3xl font-extrabold text-hextech-text-bright">{stats.pct}%</span>
-              <span className="font-mono text-[11px] text-hextech-green">{t('coaching.dossier.reviewedOf', { reviewed: stats.reviewed, games: stats.games })}</span>
-            </div>
-            <div className="mt-1.5 h-1.5 bg-hextech-elevated"><div className="h-full bg-hextech-green" style={{ width: `${stats.pct}%` }} /></div>
-          </Tile>
-          <Tile title={t('coaching.dossier.tile.axes')}>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="font-condensed text-3xl font-extrabold text-hextech-gold">{t('coaching.dossier.axesCount', { count: plan?.axes.length ?? 0 })}</span>
-              {plan?.periodStart && <span className="font-mono text-[10px] text-hextech-text-dim">{fmt(plan.periodStart)} → {fmt(plan.periodEnd)}</span>}
-            </div>
-            <p className="mt-1 truncate text-[11px] text-hextech-text">{plan?.title ?? t('coaching.dossier.noPlan')}</p>
-          </Tile>
-          <Tile title={t('coaching.dossier.tile.goals')}>
-            <div className="flex items-baseline justify-between">
-              <span className="font-condensed text-3xl font-extrabold text-hextech-text-bright">{t('coaching.dossier.openGoals', { count: open.length })}</span>
-              <span className="font-mono text-[10px] text-hextech-green">{t('coaching.dossier.doneGoals', { count: done.length })}</span>
-            </div>
-            <p className="mt-1 truncate text-[11px] text-hextech-text-dim">{nextDue ? t('coaching.dossier.nextDue', { date: fmt(nextDue) }) : t('coaching.dossier.noDue')}</p>
-          </Tile>
-          <Tile title={t('coaching.dossier.tile.pool')}>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {champs.length ? champs.map((c) => (
-                <span key={c} className="rounded border border-hextech-border-dim bg-hextech-elevated px-2 py-0.5 font-mono text-[11px] font-bold text-hextech-text-bright">{championLabel(c)}</span>
-              )) : <span className="text-[11px] text-hextech-text-dim">—</span>}
-            </div>
-            <p className="mt-1.5 font-mono text-[10px] text-hextech-text-dim">{t('coaching.dossier.fromShared')}</p>
-          </Tile>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <div className="space-y-5 xl:col-span-7">
-          <DevPlanCard groupId={player.groupId} playerId={player.userId} mode="staff" />
-          <PlayerMicroReviewsCard playerId={player.userId} groupId={player.groupId} />
-          {sessions === null ? (
-            <div className={panel}><Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" /></div>
+          {/* The alert in one sentence (a dot, the word in fatale), else the review discipline. */}
+          {status.tone === 'warn' ? (
+            <p className="mt-4 flex items-center gap-2.5 rounded-md bg-surface px-4 py-2.5 text-sm text-ink-hi" role="status" data-testid="player-alert">
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-fatale" />
+              {t('coaching.dossier.status.alert', { date: dayMonth(status.date, i18n.language), games: status.games })}
+            </p>
           ) : (
-            <SessionJournal days={days} label={label} player={player} myUserId={myUserId} nameOf={nameOf} />
+            <p className="mt-2 text-[13px] font-medium text-ink-low">
+              {t(`coaching.dossier.status.${status.key}`, { date: dayMonth(status.date, i18n.language), games: status.games, pct: status.pct })}
+              {' · '}{t('coaching.players.desc')}
+            </p>
           )}
-        </div>
-        <aside className="space-y-5 xl:col-span-5">
-          <AssignCard player={player} assignments={assignments} objectives={allObjectives} label={label} onChanged={load} />
-          <StaffNotesCard groupId={player.groupId} playerId={player.userId} playerName={player.name} nameOf={nameOf} />
-        </aside>
+        </header>
+
+        <DevPlanCard groupId={player.groupId} playerId={player.userId} mode="staff" bare />
+
+        <AssignedTable assignments={assignments} label={label} onChanged={load} />
+
+        <StaffNotesCard groupId={player.groupId} playerId={player.userId} playerName={player.name} nameOf={nameOf} />
+
+        <PlayerMicroReviewsCard playerId={player.userId} groupId={player.groupId} bare />
+
+        {sessions === null ? (
+          <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
+        ) : (
+          <SessionJournal days={days} label={label} player={player} myUserId={myUserId} nameOf={nameOf} />
+        )}
       </div>
-    </div>
+
+      {/* The action column: assign a goal, then the next deadline. Under 1536 px it goes under the dossier. */}
+      <aside className="space-y-8 border-rule lg:col-start-2 2xl:col-start-auto 2xl:border-l 2xl:pl-8" data-testid="player-actions">
+        <AssignForm player={player} objectives={allObjectives} onChanged={load} />
+        <section className="border-t border-rule pt-6">
+          <h3 className={h3}>{t('coachingV2.nextDue')}</h3>
+          {nextDue ? (
+            <>
+              <p className="t-key mt-3">{dayMonth(nextDue.dueDate, i18n.language)}</p>
+              <p className="mt-1 text-[13px] font-medium text-ink">{nextDue.objectiveIds.map(label).join(', ')}</p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-ink">{t('coaching.dossier.noDue')}</p>
+          )}
+        </section>
+      </aside>
+    </>
   )
 }
 
-function Tile({ title, children }: { title: string; children: React.ReactNode }) {
+/* ─── Assigned goals: a table (objective, focus, deadline, state) ─── */
+
+function AssignedTable({ assignments, label, onChanged }: { assignments: AssignedObjective[]; label: (id: string) => string; onChanged: () => void }) {
+  const { t, i18n } = useTranslation()
+  const { toast } = useToast()
+  const visible = assignments.filter((a) => a.status !== 'dismissed')
+  const today = new Date().toISOString().slice(0, 10)
+
+  const toggle = async (a: AssignedObjective) => {
+    try {
+      await window.api.collabSetAssignmentStatus(a.id, a.status === 'done' ? 'open' : 'done')
+      onChanged()
+    } catch (err) {
+      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
+    }
+  }
+
   return (
-    <div className="rounded-lg border border-hextech-border-dim bg-hextech-black/40 p-3">
-      <span className="font-mono text-[10px] uppercase tracking-wide text-hextech-text">{title}</span>
-      <div className="mt-1">{children}</div>
-    </div>
+    <section data-testid="assigned-goals">
+      <h3 className={h3}>{t('coachingV2.assigned')}</h3>
+      {visible.length === 0 ? (
+        <p className="mt-2 text-sm text-ink">{t('coachingV2.noAssigned')}</p>
+      ) : (
+        <table className="mt-3 w-full text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-rule">
+              <th className="t-colhead py-2 pr-4 font-semibold">{t('coachingV2.col.objective')}</th>
+              <th className="t-colhead hidden py-2 pr-4 font-semibold md:table-cell">{t('coachingV2.col.focus')}</th>
+              <th className="t-colhead py-2 pr-4 text-right font-semibold">{t('coachingV2.col.due')}</th>
+              <th className="t-colhead py-2 font-semibold">{t('coachingV2.col.state')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((a) => {
+              const done = a.status === 'done'
+              const late = !done && !!a.dueDate && a.dueDate.slice(0, 10) < today
+              return (
+                <tr key={a.id} className="border-b border-rule align-top">
+                  <td className="py-2.5 pr-4 text-sm font-medium text-ink-hi">{a.objectiveIds.map(label).join(', ')}</td>
+                  <td className="hidden max-w-[280px] py-2.5 pr-4 text-ink md:table-cell">{a.note || '—'}</td>
+                  <td className="py-2.5 pr-4 text-right font-medium tabular-nums text-ink-hi">{dayMonth(a.dueDate, i18n.language)}</td>
+                  <td className="py-2.5">
+                    {/* The state is a coloured word (V6), a click switches done / open. */}
+                    <button type="button" onClick={() => void toggle(a)} title={t('coaching.assign.toggleHint')}
+                      className={cn('text-[13px] font-semibold underline-offset-4 hover:underline', done ? 'text-win' : late ? 'text-grave' : 'text-ink')}>
+                      {done ? t('coachingV2.state.done') : late ? t('coachingV2.state.late') : t('coachingV2.state.open')}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+/* ─── Assign a goal (the action column) ─── */
+
+function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; objectives: Array<{ id: string; label: string }>; onChanged: () => void }) {
+  const { t } = useTranslation()
+  const { toast } = useToast()
+  const [objective, setObjective] = useState('')
+  const [note, setNote] = useState('')
+  const [due, setDue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [missing, setMissing] = useState(false)
+  const presets = t('coaching.assign.presets', { returnObjects: true }) as string[]
+
+  const assign = async () => {
+    if (!objective) { setMissing(true); return }
+    setBusy(true)
+    try {
+      await window.api.collabAssignObjective({ groupId: player.groupId, playerId: player.userId, objectiveIds: [objective], note: note.trim() || null, dueDate: due || null })
+      setObjective(''); setNote(''); setDue('')
+      toast({ title: t('coaching.assign.sent'), variant: 'gold' })
+      onChanged()
+    } catch (err) {
+      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (!busy) void assign() }} noValidate data-testid="assign-form">
+      <h3 className={h3}>{t('coachingV2.assignTitle')}</h3>
+      <div className="mt-4 space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="assign-objective">{t('coachingV2.indicator')}</Label>
+          <Select value={objective} onValueChange={(v) => { setObjective(v); setMissing(false) }}>
+            <SelectTrigger id="assign-objective" className="h-10" aria-invalid={missing || undefined}><SelectValue placeholder={t('coaching.assign.pick')} /></SelectTrigger>
+            <SelectContent>{objectives.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
+          </Select>
+          {missing && <p role="alert" className="text-xs font-medium text-fatale">{t('coachingV2.pickFirst')}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="assign-due">{t('coaching.assign.due')}</Label>
+          <Input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-10" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="assign-note">{t('coachingV2.focus')}</Label>
+          <Textarea id="assign-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder={t('coaching.assign.notePlaceholder')} />
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Array.isArray(presets) && presets.map((p) => (
+              <button key={p} type="button" onClick={() => setNote(p)}
+                className="rounded border border-rule px-2 py-1 text-xs font-medium text-ink hover:bg-raised hover:text-ink-hi">{p}</button>
+            ))}
+          </div>
+        </div>
+        <Button type="submit" className="h-10 w-full" disabled={busy}>
+          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+          {t('coaching.assign.titleFor', { name: player.name })}
+        </Button>
+      </div>
+    </form>
   )
 }
 
@@ -234,88 +363,66 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
   })
 
   return (
-    <section className={cn(panel, 'space-y-4')}>
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hextech-border-dim pb-3">
-        <div>
-          <span className={kicker}>{t('coaching.journal.kicker')}</span>
-          <h3 className="mt-0.5 font-condensed text-2xl font-extrabold uppercase text-hextech-text-bright">{t('coaching.journal.title', { count: shown.length })}</h3>
-        </div>
+    <section data-testid="session-journal">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className={h3}>{t('coaching.journal.kicker')} <span className="font-medium text-ink-low">· {t('coaching.journal.title', { count: shown.length })}</span></h3>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-md border border-hextech-border-dim p-0.5" role="group">
+          <div className="flex rounded-md border border-rule-strong p-0.5" role="group" aria-label={t('coaching.journal.kicker')}>
             {(['all', 'incomplete', 'complete'] as DayFilter[]).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}
-                className={cn('rounded px-2.5 py-1 font-mono text-[10px] font-bold uppercase', filter === f ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text-bright hover:bg-hextech-elevated')}>
+              <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
+                className={cn('h-7 rounded px-2.5 text-xs font-medium', filter === f ? 'bg-raised font-semibold text-ink-hi' : 'text-ink hover:text-ink-hi')}>
                 {t(`coaching.journal.filter.${f}`)}
               </button>
             ))}
           </div>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hextech-text-dim" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('coaching.journal.search')} className="h-8 w-40 pl-7 text-xs" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-low" aria-hidden />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('coaching.journal.search')} aria-label={t('coaching.journal.search')} className="h-8 w-44 pl-7 text-xs" />
           </div>
         </div>
       </div>
 
       {shown.length === 0 ? (
-        <p className="py-6 text-center text-sm text-hextech-text-dim">{days.length ? t('coaching.journal.noMatch') : t('coaching.players.noData')}</p>
+        <p className="mt-3 text-sm text-ink">{days.length ? t('coaching.journal.noMatch') : t('coaching.players.noData')}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="mt-3 border-t border-rule">
           {shown.map((day) => {
             const isOpen = open === day.key
-            const ratio = day.games ? Math.min(100, Math.round((day.reviews / day.games) * 100)) : 100
-            const color = day.status === 'alert' ? 'var(--hextech-red)' : day.status === 'complete' ? 'var(--hextech-green)' : '#F59E0B'
+            const tone = day.status === 'alert' ? 'text-fatale' : day.status === 'complete' ? 'text-win' : 'text-grave'
             return (
-              <li key={day.key} className={cn('overflow-hidden rounded-lg border transition-colors',
-                day.status === 'alert' ? 'border-hextech-red/50 bg-hextech-red/[0.06]' : isOpen ? 'border-hextech-gold bg-hextech-elevated/40' : 'border-hextech-border-dim hover:border-hextech-border')}>
-                <button className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(isOpen ? null : day.key)} aria-expanded={isOpen}>
-                  <ChevronRight className={cn('h-4 w-4 shrink-0 text-hextech-gold transition-transform', isOpen && 'rotate-90')} />
-                  <span className="shrink-0 font-mono text-xs font-bold text-hextech-text-bright">{new Date(day.date).toLocaleDateString(i18n.language)}</span>
-                  <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                    {day.objectiveIds.length || day.customObjectives.length ? (<>
-                      {day.objectiveIds.map((id) => (
-                        <span key={id} className="rounded border border-hextech-border-dim bg-hextech-elevated px-2 py-0.5 text-[11px] text-hextech-text-bright">{label(id)}</span>
-                      ))}
-                      {/* 20/11: the player's written objectives. */}
-                      {day.customObjectives.map((o) => (
-                        <span key={o.id} className="max-w-[16rem] truncate rounded border border-hextech-gold/30 bg-hextech-gold/5 px-2 py-0.5 text-[11px] text-hextech-text-bright" title={o.text}>{o.text}</span>
-                      ))}
-                    </>) : (
-                      <span className="inline-flex items-center gap-1 rounded border border-hextech-red/40 bg-hextech-red/15 px-2 py-0.5 font-mono text-[10px] font-bold text-hextech-red">
-                        <AlertCircle className="h-3 w-3" />{t('coaching.journal.autopilot')}
-                      </span>
-                    )}
+              <li key={day.key} className="border-b border-rule">
+                <button type="button" className="flex w-full flex-wrap items-center gap-3 py-2.5 text-left hover:bg-raised" onClick={() => setOpen(isOpen ? null : day.key)} aria-expanded={isOpen}>
+                  <ChevronRight className={cn('h-4 w-4 shrink-0 text-ink-low', isOpen && 'rotate-90')} aria-hidden />
+                  <span className="w-12 shrink-0 text-[13px] font-medium tabular-nums text-ink-hi">{dayMonth(day.date, i18n.language)}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                    {day.objectiveIds.length || day.customObjectives.length
+                      ? [...day.objectiveIds.map(label), ...day.customObjectives.map((o) => o.text)].join(' · ')
+                      : <span className="font-medium text-fatale">{t('coaching.journal.autopilot')}</span>}
                   </span>
-                  <span className="hidden h-1.5 w-24 bg-hextech-black sm:block"><span className="block h-full" style={{ width: `${ratio}%`, backgroundColor: color }} /></span>
-                  <span className="min-w-[140px] rounded border px-2 py-0.5 text-right font-mono text-[11px] font-bold" style={{ color, borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }}>
-                    {t('coaching.journal.counts', { games: day.games, reviews: day.reviews })}
-                  </span>
+                  <span className={cn('shrink-0 text-[13px] font-semibold tabular-nums', tone)}>{t('coaching.journal.counts', { games: day.games, reviews: day.reviews })}</span>
                 </button>
                 {isOpen && (
-                  <div className="space-y-3 border-t border-hextech-border-dim bg-hextech-black/40 p-4">
-                    {day.sessions.map((s) => s.sessionConclusion && <p key={s.id} className="text-sm italic text-hextech-text">« {localizeConclusion(s.sessionConclusion, t)} »</p>)}
+                  <div className="space-y-3 pb-4 pl-7">
+                    {day.sessions.map((s) => s.sessionConclusion && <p key={s.id} className="text-sm italic text-ink">« {localizeConclusion(s.sessionConclusion, t)} »</p>)}
                     {day.sessions.flatMap((s) => s.games).map((g) => (
-                      <div key={g.id} className="space-y-2 rounded-md border border-hextech-border-dim/70 bg-hextech-dark p-3">
-                        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                          <span className={cn('rounded px-1.5 py-0.5 font-mono text-[10px] font-bold', g.win ? 'bg-hextech-green/20 text-hextech-green' : 'bg-hextech-red/20 text-hextech-red')}>
-                            {g.win ? t('coaching.journal.w') : t('coaching.journal.l')}
-                          </span>
-                          <span className="font-bold text-hextech-text-bright">{championLabel(g.champion)}</span>
-                          <span className="font-mono text-hextech-gold">{g.kills}/{g.deaths}/{g.assists}</span>
-                          {g.role && <span className="font-mono text-[10px] text-hextech-text-dim">{g.role}</span>}
-                          {!g.review && <span className="ml-auto font-mono text-[10px] text-amber-300">{t('coaching.players.noReview')}</span>}
+                      <div key={g.id} className="space-y-2 border-l-0 pt-1">
+                        <div className="flex flex-wrap items-baseline gap-2.5 text-[13px]">
+                          <span className={cn('font-semibold', g.win ? 'text-win' : 'text-fatale')}>{g.win ? t('coaching.journal.w') : t('coaching.journal.l')}</span>
+                          <span className="font-semibold text-ink-hi">{championLabel(g.champion)}</span>
+                          <span className="font-medium tabular-nums text-ink-hi">{g.kills}/{g.deaths}/{g.assists}</span>
+                          {g.role && <span className="font-medium text-ink-low">{laneLabel(g.role)}</span>}
+                          {!g.review && <span className="ml-auto font-medium text-grave">{t('coaching.players.noReview')}</span>}
                         </div>
                         {g.review && (
                           <>
-                            {g.review.freeText && <p className="whitespace-pre-wrap text-sm text-hextech-text">{g.review.freeText}</p>}
+                            {g.review.freeText && <p className="whitespace-pre-wrap text-sm text-ink">{g.review.freeText}</p>}
                             {g.review.timelineNotes.length > 0 && (
-                              <ul className="space-y-0.5 text-xs text-hextech-text">
-                                {g.review.timelineNotes.map((n, i) => <li key={i}><span className="font-mono text-hextech-gold">{n.time}</span> {n.note}</li>)}
+                              <ul className="space-y-0.5 text-[13px] text-ink">
+                                {g.review.timelineNotes.map((n, i) => <li key={i}><span className="inline-block w-11 font-medium tabular-nums text-ink-low">{n.time}</span>{n.note}</li>)}
                               </ul>
                             )}
                             {Object.keys(g.review.kpiScores).length > 0 && (
-                              <div className="flex flex-wrap gap-1 text-xs">
-                                {Object.entries(g.review.kpiScores).map(([k, v]) => <span key={k} className="rounded bg-hextech-elevated px-1.5 py-0.5 text-hextech-text">{k}: {v}/10</span>)}
-                              </div>
+                              <p className="text-[13px] text-ink">{Object.entries(g.review.kpiScores).map(([k, v]) => `${k} ${v}/10`).join(' · ')}</p>
                             )}
                             <CommentThread reviewId={g.review.id} playerId={player.userId} groupId={player.groupId} gameId={g.id} myUserId={myUserId} authorName={nameOf} />
                           </>
@@ -333,111 +440,7 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
   )
 }
 
-/* ─── Assign a goal ─── */
-
-function AssignCard({ player, assignments, objectives, label, onChanged }: {
-  player: PlayerRef
-  assignments: AssignedObjective[]
-  objectives: Array<{ id: string; label: string }>
-  label: (id: string) => string
-  onChanged: () => void
-}) {
-  const { t, i18n } = useTranslation()
-  const { toast } = useToast()
-  const [objective, setObjective] = useState('')
-  const [note, setNote] = useState('')
-  const [due, setDue] = useState('')
-  const [busy, setBusy] = useState(false)
-  const presets = t('coaching.assign.presets', { returnObjects: true }) as string[]
-
-  const assign = async () => {
-    if (!objective) return
-    setBusy(true)
-    try {
-      await window.api.collabAssignObjective({ groupId: player.groupId, playerId: player.userId, objectiveIds: [objective], note: note.trim() || null, dueDate: due || null })
-      setObjective(''); setNote(''); setDue('')
-      toast({ title: t('coaching.assign.sent'), variant: 'gold' })
-      onChanged()
-    } catch (err) {
-      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const toggle = async (a: AssignedObjective) => {
-    try {
-      await window.api.collabSetAssignmentStatus(a.id, a.status === 'done' ? 'open' : 'done')
-      onChanged()
-    } catch (err) {
-      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
-    }
-  }
-
-  const visible = assignments.filter((a) => a.status !== 'dismissed')
-
-  return (
-    <section className={cn(panel, 'space-y-4')}>
-      <div className="border-b border-hextech-border-dim pb-3">
-        <span className={kicker}>{t('coaching.assign.kicker')}</span>
-        <h3 className="mt-0.5 flex items-center gap-2 font-condensed text-2xl font-extrabold uppercase text-hextech-text-bright">
-          <Flag className="h-4 w-4 text-hextech-gold" />{t('coaching.assign.titleFor', { name: player.name })}
-        </h3>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <span className="mb-1 block font-mono text-[10px] uppercase text-hextech-text">{t('coaching.assign.pick')}</span>
-          <Select value={objective} onValueChange={setObjective}>
-            <SelectTrigger><SelectValue placeholder={t('coaching.assign.pick')} /></SelectTrigger>
-            <SelectContent>{objectives.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
-        <div>
-          <span className="mb-1 block font-mono text-[10px] uppercase text-hextech-text">{t('coaching.assign.due')}</span>
-          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t('coaching.assign.due')} />
-        </div>
-      </div>
-      <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder={t('coaching.assign.notePlaceholder')} />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-mono text-[9px] uppercase text-hextech-text-dim">{t('coaching.assign.presetsLabel')}</span>
-        {Array.isArray(presets) && presets.map((p) => (
-          <button key={p} type="button" onClick={() => setNote(p)} className="rounded border border-hextech-border-dim px-2 py-0.5 text-[10px] text-hextech-text hover:border-hextech-gold hover:text-hextech-text-bright">+ {p}</button>
-        ))}
-      </div>
-      <Button className="w-full gap-2 font-condensed text-base font-extrabold uppercase tracking-wide" onClick={assign} disabled={!objective || busy}>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Flag className="h-4 w-4" />}{t('coaching.assign.send')}
-      </Button>
-
-      {visible.length > 0 && (
-        <div className="space-y-2 border-t border-hextech-border-dim pt-3">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-hextech-text-dim">{t('coaching.assign.listTitle', { count: visible.length })}</div>
-          {visible.map((a) => {
-            const isDone = a.status === 'done'
-            return (
-              <button key={a.id} onClick={() => toggle(a)} title={t('coaching.assign.toggleHint')}
-                className={cn('flex w-full items-start justify-between gap-3 rounded-md border p-3 text-left transition-colors',
-                  isDone ? 'border-hextech-green/35 bg-hextech-green/10 opacity-80' : 'border-hextech-border-dim hover:border-hextech-gold')}>
-                <span className="min-w-0 space-y-1">
-                  <span className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                    <span className="font-bold text-hextech-gold">{a.objectiveIds.map(label).join(', ')}</span>
-                    {a.dueDate && <span className="text-hextech-text-dim">• {t('coaching.assign.dueOn', { date: new Date(a.dueDate).toLocaleDateString(i18n.language) })}</span>}
-                  </span>
-                  {a.note && <span className={cn('block text-xs text-hextech-text-bright', isDone && 'text-hextech-text-dim line-through')}>{a.note}</span>}
-                </span>
-                <span className={cn('shrink-0 rounded border px-2 py-0.5 font-mono text-[9px] font-bold uppercase',
-                  isDone ? 'border-hextech-green bg-hextech-green/20 text-hextech-green' : 'border-hextech-border-dim text-hextech-text')}>
-                  {isDone ? <span className="flex items-center gap-1">{t('coaching.assign.status.done')}<Check className="h-3 w-3" /></span> : t('coaching.assign.status.open')}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </section>
-  )
-}
-
-/* ─── Private staff notes ─── */
+/* ─── Private staff notes (« Notes 1:1 », with their author) ─── */
 
 /** Staff-private notes (RLS-enforced: the player this is about can never read these). */
 function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: string; playerId: string; playerName: string; nameOf: NameOf }) {
@@ -447,6 +450,7 @@ function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: st
   const [body, setBody] = useState('')
   const [tag, setTag] = useState<NoteTag>('followup')
   const [adding, setAdding] = useState(false)
+  const [writing, setWriting] = useState(false)
 
   const load = useCallback(async () => {
     try { setNotes(await window.api.staffNotesList(groupId, playerId)) }
@@ -459,7 +463,7 @@ function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: st
   const add = async () => {
     if (!body.trim()) return
     setAdding(true)
-    try { await window.api.staffNotesAdd(groupId, playerId, composeNote(tag, body.trim())); setBody(''); await load() }
+    try { await window.api.staffNotesAdd(groupId, playerId, composeNote(tag, body.trim())); setBody(''); setWriting(false); await load() }
     catch (err) { toast({ title: t(collabErrorKey(err)), variant: 'destructive' }) }
     finally { setAdding(false) }
   }
@@ -469,62 +473,60 @@ function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: st
   }
 
   return (
-    <section className={cn(panel, 'space-y-4')}>
-      <div className="border-b border-hextech-border-dim pb-3">
-        <span className={cn(kicker, 'text-hextech-red')}>{t('coaching.staffNotes.kicker')}</span>
-        <h3 className="mt-0.5 flex items-center gap-2 font-condensed text-2xl font-extrabold uppercase text-hextech-text-bright">
-          <Lock className="h-4 w-4 text-hextech-red" />{t('coaching.staffNotes.title', { defaultValue: 'Private staff notes' })}
-        </h3>
-        <p className="text-[11px] text-hextech-text-dim">{t('coaching.staffNotes.hint', { defaultValue: 'Only visible to this group\'s staff — the player never sees these.' })}</p>
+    <section data-testid="staff-notes">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className={h3}>{t('coaching.staffNotes.title')}</h3>
+        {!writing && <button type="button" onClick={() => setWriting(true)} className="text-[13px] font-semibold text-brand underline-offset-4 hover:underline">{t('coachingV2.addNote')}</button>}
       </div>
+      <p className="mt-1 text-xs font-medium text-ink-low">{t('coaching.staffNotes.hint')}</p>
+
+      {writing && (
+        <div className="mt-4 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('coaching.staffNotes.tagLabel')}>
+            {NOTE_TAGS.map((x) => (
+              <button key={x} type="button" onClick={() => setTag(x)} aria-pressed={tag === x}
+                className={cn('h-7 rounded border px-2.5 text-xs font-medium', tag === x ? 'border-rule-strong bg-raised text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
+                {t(`coaching.staffNotes.tag.${x}`)}
+              </button>
+            ))}
+          </div>
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={4000} autoFocus placeholder={t('coaching.staffNotes.placeholder')} aria-label={t('coaching.staffNotes.placeholder')} />
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => void add()} disabled={adding}>
+              {adding && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}{t('coaching.staffNotes.add')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setWriting(false); setBody('') }}>{t('common.cancel')}</Button>
+          </div>
+          <p className="text-xs font-medium text-ink-low">{t('coaching.staffNotes.commentHint')}</p>
+        </div>
+      )}
 
       {notes === null ? (
-        <Loader2 className="h-4 w-4 animate-spin text-hextech-text-dim" />
+        <Loader2 className="mt-3 h-4 w-4 animate-spin text-ink-low" aria-hidden />
       ) : notes.length === 0 ? (
-        <p className="text-xs text-hextech-text-dim">{t('coaching.staffNotes.empty', { name: playerName })}</p>
+        <p className="mt-3 text-sm text-ink">{t('coaching.staffNotes.empty', { name: playerName })}</p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="mt-4 space-y-4">
           {notes.map((n) => {
             const { tag: nTag, text } = parseNote(n.body)
             return (
-              <li key={n.id} className="group space-y-1.5 rounded-md border border-hextech-border-dim bg-hextech-black/40 p-3">
-                <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                  <span className="font-bold text-hextech-gold-bright">{nameOf(n.createdBy)}</span>
-                  <span className="flex items-center gap-2">
-                    {nTag && <span className="rounded border border-hextech-red/40 bg-hextech-red/15 px-1.5 text-[9px] font-bold uppercase text-hextech-red">{t(`coaching.staffNotes.tag.${nTag}`)}</span>}
-                    <span className="text-hextech-text-dim">{new Date(n.createdAt).toLocaleString(i18n.language, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-                    <button onClick={() => remove(n.id)} aria-label={t('common.delete', { defaultValue: 'Delete' })} className="text-hextech-text-dim opacity-0 transition-opacity hover:text-hextech-red group-hover:opacity-100 focus:opacity-100">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </span>
-                </div>
-                <p className="whitespace-pre-wrap text-xs leading-relaxed text-hextech-text-bright">{text}</p>
+              <li key={n.id} className="group">
+                <p className="flex items-center gap-2 text-xs font-medium text-ink-low">
+                  <span className="tabular-nums">{dayMonth(n.createdAt, i18n.language)}</span>
+                  <span>·</span>
+                  <span>{nameOf(n.createdBy)}</span>
+                  {nTag && <><span>·</span><span>{t(`coaching.staffNotes.tag.${nTag}`)}</span></>}
+                  <button type="button" onClick={() => void remove(n.id)} aria-label={t('common.delete')} title={t('common.delete')}
+                    className="ml-1 flex h-6 w-6 items-center justify-center rounded-md text-ink-low opacity-0 transition-opacity hover:text-fatale focus:opacity-100 group-hover:opacity-100">
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-hi">{text}</p>
               </li>
             )
           })}
         </ul>
       )}
-
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase text-hextech-text">{t('coaching.staffNotes.tagLabel')}</span>
-          <div className="flex flex-wrap gap-1">
-            {NOTE_TAGS.map((x) => (
-              <button key={x} type="button" onClick={() => setTag(x)} aria-pressed={tag === x}
-                className={cn('rounded border px-2 py-0.5 font-mono text-[9px] font-bold uppercase', tag === x ? 'border-hextech-gold bg-hextech-gold text-hextech-black' : 'border-hextech-border-dim text-hextech-text')}>
-                {t(`coaching.staffNotes.tag.${x}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={4000} className="flex-1" placeholder={t('coaching.staffNotes.placeholder', { defaultValue: 'Private note…' })} />
-          <Button size="sm" onClick={add} disabled={!body.trim() || adding} className="self-end gap-1">
-            {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}{t('coaching.staffNotes.add')}
-          </Button>
-        </div>
-        <p className="flex items-center gap-1 text-[10px] text-hextech-text-dim"><MessageSquare className="h-3 w-3" />{t('coaching.staffNotes.commentHint')}</p>
-      </div>
     </section>
   )
 }

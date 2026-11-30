@@ -147,3 +147,55 @@ calibré sur 488 parties (827 objectifs après 20:00 ; script et sortie dans le 
 devant comme derrière → tag seulement pour les cas nets (seul côté objectif / au mid / split sans pression, 10 %). Tank :
 8 cas, pas de signal → fusionné dans la règle du top, `late-missed-rejoin` retiré. Prio du mid après 20:00 : 60 % contre
 43,6 % → règle maintenue. 6 questions.
+**Codé le 29/11 (accord de l'utilisateur, rien de commité)** : `objectiveRules.ts` v2 (`late`, référence corrigée
+après 20:00 pour toutes les lectures, `lateTopFlagged` jamais pour un tank), `TANKS` dans `championClasses.ts`,
+`RuleCounts.late`, 9 tests, `scripts/calibrate-late-game.ts`, addendum Front dans `docs/contracts/player-session-stats.md`.
+Tags désactivés (`tagsEnabled.lateGame`). Support : − 7 points seulement (ADC − 17) ; repère « wave côté objectif puis
+retour » rare (10 ADC, 15 supports) mais net (80-90 %). Rapport § 9.
+
+**29/11 — phase 3, win conditions (calibrage)** : rapport [`engine-reports/2026-11-29-phase3-win-conditions.md`](engine-reports/2026-11-29-phase3-win-conditions.md)
+(488 parties, 976 vues d'équipe ; script et sortie dans le dossier de notes du Chief). À 2 000 / 1 000 : win condition
+dans 86 % des équipes, 34,6 % des parties-joueur « leader » → **recommandé 3 000 / 1 500** (75 %, 26 %). Mort seul loin
+(> 5 000) : objectif perdu 50,4 % contre 36,8 % près → tag. Mort seul face à la win condition adverse : 63,5 %, − 1 472 or,
+25,8 % de victoires → tag. Absent du fight : 1 absent = aucun effet, 2+ = 39-44 % de fights perdus → chiffres seulement.
+Exemption top win condition pour `late-split-no-pressure` : 38 / 69 cas, restants à 25,8 % → confirmée. Côté de la win
+condition : 55 % contre 42 % → confirmé. Support win condition : 0-4 cas. 6 questions avec recommandations.
+**Codé le 29/11 (6 recommandations suivies, rien de commité)** : `winCondition.ts` (frise, hystérésis, ×2, morts, fights,
+win condition adverse), `objectiveRules.ts` v3 (bloc `wincon`, ordre des lectures, exemption du top, `edge.winconSide`),
+`RuleCounts.wincon`, ×2 dans `computeTiers` (`TIER_VERSION` 2, colonne locale `weight` de `MistakeTierCache`), 18 tests,
+`scripts/calibrate-win-conditions.ts`, addendum Front. Tags désactivés. En attente : W3 (choix du coach, migration),
+ganks sur la lane adverse. Rapport § 10.
+
+**29/11 — refonte v2 : or, gravité, moments, références** : rapport [`engine-reports/2026-11-29-refonte-v2-gold.md`](engine-reports/2026-11-29-refonte-v2-gold.md)
+(488 parties avec timeline, 30 810 erreurs ; 1 787 classées solo ; script et sortie dans le dossier de notes du Chief).
+Coût d'une erreur = coût d'équipe du sillage des tiers (médiane 322 g, 2 327 g par partie). Seuils fixes du V1 → 0,2 %
+de fatales avant 10:00, 30 % après 20:00 ; proposé selon l'heure : fatale ≥ F(t), grave ≥ 0,45 F, moyenne ≥ 0,2 F (7,4 /
+24,7 / 22,3 / 45,6 %, victoires 15,6 → 55,8 %) ; la gravité v2 remplace les tiers et la règle « critique » en attente.
+Bon moment = tueur d'un fight ≥ F(t) (1,45 par partie). Courbe = `teamGap` par minute. Références à 0 € : lobbies du
+cache (Émeraude / Diamant) puis script Émeraude II par patch (API Riot, JSON figé). 7 questions.
+
+**Codé le 29/11 (7 décisions suivies, rien de commité)** : gravité v2 dans `mistakeTiers.ts` (`TIER_VERSION` 3, ids
+gardés : fatal = fatale, critical = grave, medium = moyenne, trivial = anodine ; `tierOfGold`, `severityThresholds`,
+`goldLost`, `gold` par occurrence ; voie de lane, `deficit` et snowball de lane retirés) ; `gameMoments.ts` (erreurs,
+bons moments, occasions d'objectif, `goldCurve` or seul, `top`, `recordingId` + `clipSec`) ; `rankReferenceCore.ts` +
+`rankReference.json` (lobbies, 1 787 parties) + radar en percentiles (`buildFundamentalsRadar`, 4e paramètre) ;
+`scripts/build-rank-reference.ts` (`--cache`, `--riot` Émeraude II, non lancé : clé locale) ;
+`scripts/calibrate-gold-moments.ts`. Après les règles de partie : fatale 8,8 % (25,7 % de victoires), grave 17,3 %,
+moyenne 11,0 %, anodine 62,9 % ; 2 287 g perdus par partie ; 1,45 bon moment ; 0,21 occasion par partie ; 8,7 ms par
+partie-joueur. Contrat Front : `docs/contracts/refonte-v2-data.md` § Or. `mistakeAutoDetect.ts` non touché (le signet
+suit toujours fatal / critical).
+
+**30/11 — upgrade de nuit (mandat du Chief, chiffres seulement)** : rapport [`engine-reports/2026-11-30-upgrade-nuit.md`](engine-reports/2026-11-30-upgrade-nuit.md).
+Codé : `timelineFigures.ts` (écarts de lane @10/@15, recalls avec l'or dépensé, vision posée + détruite 90 s avant
+objectif), `engineFiguresCore.ts` + IPC `engine:figures` (cache local seulement), 8 mesures de plus dans
+`rankReference.json` (construction déplacée dans `rankReferenceBuild.ts`), crossmap v4 (`tradeMinShare` 1 : sous 1× la
+valeur de l'objectif, l'équipe perd 900-2 000 g et gagne 24-42 %). Mesures : or @15 r = 0,29 ; vision devant → objectif
+60-72 % (sens en partie inversé : chiffre seulement) ; or au 1er recall 46 → 55 % ; « mort avec ≥ 1 500 g » sans signal.
+Question en attente : faute support du duo après 14:00 (51,9 % de victoires, ne sépare pas). Contrat § Moteur nuit.
+
+**30/11 — croisement de la recherche Antigravity** : rapport [`engine-reports/2026-11-30-croisement-antigravity.md`](engine-reports/2026-11-30-croisement-antigravity.md).
+Gardé et codé (chiffres) : `challenges` Riot (8 clés, la bonne est `wardTakedownsBefore20M`), CS de jungle à 3:00, morts au pic
+niveau 6 adverse (35,8 % de victoires), morts sur le 1er clear adverse, Baron power play (≤ 0 → 54 % contre 87 %).
+Rejeté : dégâts − or, or en poche du jungler avant objectif, filtre ITEM_UNDO, tables multi-rangs recopiées. **Point
+ouvert majeur** : les notes 26.1 donnent des timers de mort de 10-40 s sans effet de l'heure avant 25:00, alors que
+`gameClock.ts` suit l'ancienne table du wiki ; les wards ne tranchent pas, il faut une vidéo (niveau 18 après 30:00).

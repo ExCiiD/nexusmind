@@ -28,3 +28,8 @@ export function invalidateGroupTasks(groupId: string) {
 export function invalidateGroupSessions(groupId: string) {
   invalidateCached(groupKey(groupId, 'sessions'))
 }
+
+/** After a change to the guests, the trial files or the lineup (tryouts): every list built on them refetches. */
+export function invalidateGroupTryouts(groupId: string) {
+  for (const k of ['trials', 'roster', 'roster-all', 'guestGames', 'guestsKey', 'statsSelection', 'trials-lobby']) invalidateCached(groupKey(groupId, k))
+}

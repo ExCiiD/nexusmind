@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { championDisplayName } from '@/lib/championDisplay'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, GraduationCap, ListChecks, Target } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {ChevronDown, ChevronUp } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ReassessmentBanner } from '@/components/Coaching/ReassessmentBanner'
 import { DevPlanCard } from '@/components/Coaching/DevPlanCard'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import type { MySessionObjectives, MyVodActionItem } from '@/lib/myTeam'
 import { useCollab } from '@/hooks/useCollab'
+import { useCachedQuery } from '@/hooks/useCachedQuery'
 import type { DevPlan } from '@/lib/devPlan'
 import { ExperimentPanel, criterionText } from '@/components/Assistant/ExperimentPanel'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import type { AssistantInsight, AssistantReport, CoachExperimentState } from '@/components/Assistant/types'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { fmtDate } from '@/lib/format'
 
 interface RelatedGame {
   id: string
@@ -31,6 +35,8 @@ interface RelatedGame {
  * diagnosis logic, just a dedicated place to see it all together.
  */
 export function MyPlanPage() {
+  // The streak, weekly and discreet (decision 30/11): sessions this week (day sessions count) and weeks in a row.
+  const summary = useCachedQuery('games:sessions-summary', async () => (window.api as unknown as { sessionsSummary?: () => Promise<{ thisWeek: number; weeksInARow: number } | null> }).sessionsSummary?.() ?? null).data ?? null
   const { t } = useTranslation()
   const navigate = useNavigate()
   const fundamentals = useLocalizedFundamentals()
@@ -64,15 +70,19 @@ export function MyPlanPage() {
   const insights = report?.insights ?? []
   const focus = insights.find((i) => i.focus) ?? null
   const others = insights.filter((i) => i !== focus)
+  // The streak, weekly and discreet (decision 30/11): days of this week on the current run, out of the sidebar.
   const experiment = experiments?.active ?? experiments?.recent ?? null
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="animate-fade-in">
       <div>
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('plan.title')}</h1>
-        <p className="text-sm text-hextech-text mt-0.5">{t('plan.subtitle')}</p>
+        <h1 className="t-page">{t('plan.title')}</h1>
+        <p className="mt-1 text-sm text-ink-low">{t('plan.subtitle')}</p>
+        {summary && summary.thisWeek > 0 && <p className="mt-1 text-xs text-ink-low">{t('plan.weekStreak', { count: summary.thisWeek })}{summary.weeksInARow > 1 ? ` · ${t('plan.weeksInARow', { count: summary.weeksInARow })}` : ''}</p>}
       </div>
 
+      <div className="mt-4 grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-6">
       <ReassessmentBanner />
 
       {/* 20/11 (docs/DECISIONS.md): the axes and notes my staff gave me, read here too. Nothing without a group or a plan. */}
@@ -85,57 +95,40 @@ export function MyPlanPage() {
       )}
 
       {focus && (
-        <Card className="border-hextech-gold/40 bg-gradient-to-b from-hextech-gold/5 to-hextech-gold/5" data-testid="plan-focus">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Target className="h-4 w-4 text-hextech-gold" />
-              {t('plan.focusTitle')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <InsightBlock insight={focus} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />
-            {experiment && <ExperimentPanel experiment={experiment} objectiveLabel={objectiveLabel} />}
-          </CardContent>
-        </Card>
+        <section data-testid="plan-focus" aria-label={t('plan.focusTitle')} className="space-y-3">
+          <p className="t-meta">{t('plan.focusTitle')}</p>
+          <InsightBlock insight={focus} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />
+          {experiment && <ExperimentPanel experiment={experiment} objectiveLabel={objectiveLabel} />}
+        </section>
       )}
 
       {others.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">{t('plan.otherTitle')}</CardTitle>
-            <CardDescription>{t('plan.otherDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {others.map((i) => <InsightBlock key={i.key} insight={i} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />)}
-          </CardContent>
-        </Card>
+        <section aria-label={t('plan.otherTitle')} className="space-y-3">
+          <div><h2 className="t-section">{t('plan.otherTitle')}</h2><p className="text-sm text-ink-low">{t('plan.otherDesc')}</p></div>
+          {others.map((i) => <InsightBlock key={i.key} insight={i} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />)}
+        </section>
       )}
 
       {experiments && experiments.history.length > 0 && (
-        <Card data-testid="plan-history">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <ListChecks className="h-4 w-4 text-hextech-cyan" />
-              {t('plan.historyTitle')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y divide-hextech-border-dim">
+        <section data-testid="plan-history" aria-label={t('plan.historyTitle')}>
+          <h2 className="t-section mb-1">{t('plan.historyTitle')}</h2>
+          <div>
+            <ul className="divide-y divide-rule border-y border-rule">
               {experiments.history.map((exp) => (
                 <li key={exp.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
                     <p className="text-hextech-text-bright truncate">{criterionText(t, exp.criterion, exp.problemId)}</p>
                     <p className="text-[11px] text-hextech-text-dim">
                       {exp.fundamentalId ? objectiveLabel(exp.fundamentalId) : t(`coach.problems.${exp.problemId}`)}
-                      {exp.endedAt && ` · ${new Date(exp.endedAt).toLocaleDateString()}`}
+                      {exp.endedAt && ` · ${fmtDate(exp.endedAt)}`}
                     </p>
                   </div>
                   <span
                     className={cn(
-                      'shrink-0 rounded px-2 py-0.5 text-[11px] font-medium',
-                      exp.verdict === 'acquired' && 'bg-hextech-green/15 text-hextech-green',
-                      exp.verdict === 'progressing' && 'bg-hextech-gold/15 text-hextech-gold',
-                      exp.verdict === 'no_effect' && 'bg-hextech-text-dim/15 text-hextech-text-dim',
+                      'shrink-0 text-[13px] font-medium',
+                      exp.verdict === 'acquired' && 'text-win',
+                      exp.verdict === 'progressing' && 'text-brand',
+                      exp.verdict === 'no_effect' && 'text-ink-low',
                     )}
                   >
                     {t(`plan.verdict.${exp.verdict}`)}
@@ -143,27 +136,26 @@ export function MyPlanPage() {
                 </li>
               ))}
             </ul>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       {experiments && experiments.graduated.length > 0 && (
-        <Card data-testid="plan-graduated">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <GraduationCap className="h-4 w-4 text-hextech-green" />
-              {t('plan.graduatedTitle')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {experiments.graduated.map((fid) => (
-              <span key={fid} className="rounded-full border border-hextech-green/40 bg-hextech-green/10 px-3 py-1 text-xs text-hextech-green">
-                {objectiveLabel(fid)}
-              </span>
-            ))}
-          </CardContent>
-        </Card>
+        <section data-testid="plan-graduated" aria-label={t('plan.graduatedTitle')}>
+          <h2 className="t-section mb-1">{t('plan.graduatedTitle')}</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-win">
+            {experiments.graduated.map((fid) => <li key={fid}>{objectiveLabel(fid)}</li>)}
+          </ul>
+        </section>
       )}
+      </div>
+
+      <aside className="min-w-0 space-y-4 xl:border-l xl:border-rule xl:pl-6" aria-label={t('plan.next.title')}>
+        <h2 className="t-panel">{t('plan.next.title')}</h2>
+        <p className="text-sm text-ink">{focus ? t('plan.next.withFocus') : t('plan.next.noFocus')}</p>
+        <Button className="w-full" onClick={() => navigate('/session')}>{t('plan.next.start')}</Button>
+      </aside>
+      </div>
     </div>
   )
 }
@@ -215,7 +207,7 @@ function InsightBlock({
               onClick={() => navigate(g.reviewed ? `/history` : `/review?gameId=${g.id}`)}
             >
               <span className={g.win ? 'text-hextech-green' : 'text-[#E24C3A]'}>{g.win ? 'W' : 'L'}</span>
-              {g.champion} · {new Date(g.endedAt).toLocaleDateString()}
+              {championDisplayName(g.champion)} · {fmtDate(g.endedAt)}
             </button>
           ))}
         </div>

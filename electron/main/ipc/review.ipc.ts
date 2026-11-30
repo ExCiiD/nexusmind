@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
-import { readMatch, readTimeline, saveMatch, saveTimeline } from '../matchStore'
+import { readMatch, readTimeline, roflMatchIdsIn, saveMatch, saveTimeline } from '../matchStore'
 import { platformOfMatchId } from '../gameCatchUpCore'
 import { tryUnlockBadge } from '../badgeUnlock'
 import { noteReviewAction, refreshAfterReviewRemoved } from '../reviewProgress'
@@ -105,7 +105,11 @@ export function registerReviewHandlers() {
       },
     })
     if (!game) return null
-    return { game, session: game.session }
+    // 30/11/2026: « partiel (replay) » for a game imported from its replay (no timeline).
+    const partial = await roflMatchIdsIn(prisma, [game.matchId, ...game.session.games.map((g) => g.matchId)])
+    const flag = <T extends { matchId: string }>(g: T) => ({ ...g, partialReplay: partial.has(g.matchId) })
+    const session = { ...game.session, games: game.session.games.map(flag) }
+    return { game: { ...flag(game), session }, session }
   })
 
   ipcMain.handle('review:delete', async (_event, gameId: string) => {

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,14 @@ import { cn } from '@/lib/utils'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useCollab } from '@/hooks/useCollab'
 import { userKey } from '@/lib/groupQueries'
+import { statsPlayerKeys } from '@/lib/tryoutsLogic'
+import type { RosterEntry } from '@/lib/trials'
+import { CARD_FRAMES, isCardFrameId, type CardFrameId } from '@/lib/cardFrameCore'
+import { useCardFrameChoice } from '@/components/team/cardBackgrounds'
+import { frameReach, type FrameReach } from '@/components/team/AwardFrame'
+import { LobbyFlames } from '@/components/team/LobbyFlames'
+import { awardStreak } from '@/lib/cardAwardCore'
+import { awardFrameOf } from '@/lib/cardAwardCore'
 const NO_LOOKS: MemberLook[] = []
 
 
@@ -43,6 +51,15 @@ interface RosterTabProps {
   /** Espace d'équipe: the card row fills the remaining height of the page, centred vertically, and the cards
    *  shrink to fit the window's height (a 1 : 1.75 card under the header and the action row). */
   fill?: boolean
+  /** 29/11 tryouts: starters and subs. With a starter set, only the starters get a card; the others are listed under the cards. */
+  lineup?: { roster: RosterEntry[]; panel: ReactNode }
+  /**
+   * Refonte v2 (v2/27): what shows under a starter's card (champions, last 5 results, KDA). The Lobby passes it; until
+   * Back serves that data it returns null and nothing is drawn (no empty boxes, no fake numbers).
+   */
+  cardFooter?: (member: TeamMember) => ReactNode
+  /** Lot 9: the status frames a member holds (lineup, captain, trial, new, review streak); the awards are added here. */
+  framesOf?: (member: TeamMember) => CardFrameId[]
 }
 
 /** Looks the members of my cloud groups shared (empty when signed out). */
@@ -56,7 +73,7 @@ function useMemberLooks(): MemberLook[] {
   return q.data ?? NO_LOOKS
 }
 
-export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = false }: RosterTabProps) {
+export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = false, lineup, cardFooter, framesOf }: RosterTabProps) {
   const { t } = useTranslation()
   const [editingId, setEditingId] = useState<string | null>(null)
   /** #46.2: the card whose first champions (masteries, a few seconds) are being read. */
@@ -98,6 +115,19 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
     for (const h of awards?.holders ?? []) by.set(h.memberId, [...(by.get(h.memberId) ?? []), h])
     return (memberId: string) => by.get(memberId) ?? []
   }, [awards])
+  const [frameChoice] = useCardFrameChoice()
+  /** Every frame a member holds, highest first: this week's awards plus the status frames. */
+  const heldOf = (member: TeamMember): CardFrameId[] => {
+    const held = new Set<CardFrameId>([...holdersOf(member.id).map((h) => h.kind).filter(isCardFrameId), ...(framesOf?.(member) ?? [])])
+    return CARD_FRAMES.filter((f) => held.has(f))
+  }
+
+  /** The award frame a member's card wears (one per set of awards), for the room it needs. */
+  const reachOf = (member: TeamMember) => {
+    const held = holdersOf(member.id)
+    return frameReach(awardFrameOf(held.map((h) => h.kind)), awardStreak(held))
+  }
+  const flamesRoot = useRef<HTMLDivElement>(null)
 
   if (loading) return <Card className="p-6 text-center text-hextech-text-dim">{t('common.loading')}</Card>
   if (!team) {
@@ -113,7 +143,15 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
   // are listed after the five, so nobody of the group is hidden.
   const starters = new Map<Role, TeamMember>()
   const others: TeamMember[] = []
-  for (const m of members) {
+  const lineupOf = (m: TeamMember) => {
+    const keys = statsPlayerKeys(m)
+    return lineup?.roster.find((r) => (r.key && keys.includes(r.key)) || statsPlayerKeys(r).some((k) => keys.includes(k)))?.lineup ?? null
+  }
+  const hasStarters = !!lineup?.roster.some((r) => r.lineup === 'starter')
+  // With starters set, a lane's card goes to its starter and everyone else is listed under the cards.
+  const ordered = hasStarters ? [...members].sort((a, b) => Number(lineupOf(b) === 'starter') - Number(lineupOf(a) === 'starter')) : members
+  for (const m of ordered) {
+    if (hasStarters && lineupOf(m) !== 'starter') continue
     const lane = m.role as Role
     if (ROLES.includes(lane) && !starters.has(lane)) starters.set(lane, m)
     else others.push(m)
@@ -178,6 +216,8 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
           : undefined}
         holders={holdersOf(member.id)}
         totals={awards?.totals[member.id]}
+        frames={heldOf(member)}
+        frameChoice={own ? frameChoice : null}
         nameOf={nameOf}
         fetching={fetching || quickId === member.id}
         onFetch={canFetch ? () => { void fetchChampions(member) } : null}
@@ -195,6 +235,29 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
     )
   }
 
+  // One slot per lane (the starter, else an empty slot), then the players beyond the five.
+  const slots: Array<{ key: string; node: ReactNode; reach: FrameReach }> = [
+    ...ROLES.map((role) => {
+      const member = starters.get(role)
+      if (!member) {
+        return {
+          key: role,
+          reach: frameReach(null),
+          node: (
+            <EmptySlotCard role={role}>
+              <p className="text-center text-[11px] text-hextech-text-dim">{t('team.roster.emptyFromGroup')}</p>
+            </EmptySlotCard>
+          ),
+        }
+      }
+      const footer = cardFooter?.(member)
+      return { key: member.id, reach: reachOf(member), node: footer ? <div className="flex flex-col gap-2">{card(member, role)}{footer}</div> : card(member, role) }
+    }),
+    ...others.map((m) => ({ key: m.id, reach: reachOf(m), node: card(m, (ROLES.includes(m.role as Role) ? m.role : 'TOP') as Role) })),
+  ]
+  /** The deepest frame below a card, the same under every slot so the cards' bottoms line up. */
+  const deepest = Math.max(0, ...slots.map((x) => x.reach.bottom))
+
   return (
     <TooltipProvider delayDuration={150}>
       <div className={fill ? 'flex flex-1 flex-col gap-3' : 'space-y-3'}>
@@ -203,23 +266,36 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
           <div className="flex flex-wrap gap-2">{actions}</div>
         </div>
 
-        {/* Room between the cards for the award frames (6 % outside each card). */}
+        {/* Room for the award frames (30/11): each card sits in a slot as wide as its OWN frame reaches past it
+            (frameReach), and as tall as its own crown above plus the deepest frame of this Lobby below; the slots wrap,
+            bottoms aligned. So the cards keep their 250 px, two frames never touch, and a tall crown (the triple) only
+            raises its own row. */}
         <div
-          className={cn('grid grid-cols-2 gap-x-6 gap-y-8 px-2 pt-2 sm:grid-cols-3 xl:grid-cols-5', fill && 'my-auto w-full [&>*]:max-w-[var(--card-max)]')}
-          // Under 16rem of header, tabs and actions, a card is 1.75 times as tall as it is wide.
-          style={fill ? { ['--card-max' as string]: 'min(250px, calc((100dvh - 16rem) / 1.75))' } : undefined}
+          ref={flamesRoot}
+          className={cn('relative flex flex-wrap items-end justify-center gap-x-4 gap-y-4 [container-type:inline-size] [--cols:2] sm:[--cols:3] lg:[--cols:4] 2xl:[--cols:5]', fill && 'my-auto w-full')}
+          style={{
+            // Under 18.5rem of header, tabs, actions and the flames' headroom, a card is 1.75 times as tall as it is wide.
+            ...(fill ? { ['--card-max' as string]: 'min(250px, calc((100dvh - 18.5rem) / 1.75))' } : {}),
+            // 2 / 3 / 4 / 5 cards a row as the width grows, never wider than 250 px (or --card-max); wider frames wrap.
+            ['--card-w' as string]: 'min(var(--card-max, 250px), 100cqw / var(--cols) - 2rem)',
+          }}
         >
-          {ROLES.map((role) => {
-            const member = starters.get(role)
-            if (member) return card(member, role)
-            return (
-              <EmptySlotCard key={role} role={role}>
-                <p className="text-center text-[11px] text-hextech-text-dim">{t('team.roster.emptyFromGroup')}</p>
-              </EmptySlotCard>
-            )
-          })}
-          {others.map((m) => card(m, (ROLES.includes(m.role as Role) ? m.role : 'TOP') as Role))}
+          {/* The streak fire of every burning card, one canvas under the slots. */}
+          <LobbyFlames root={flamesRoot} />
+          {slots.map(({ key, node, reach }) => (
+            <div
+              key={key}
+              className="relative box-content shrink-0"
+              style={{
+                width: 'var(--card-w)',
+                padding: `calc(${(reach.top * 1.75).toFixed(3)} * var(--card-w)) calc(${reach.x.toFixed(3)} * var(--card-w)) calc(${(deepest * 1.75).toFixed(3)} * var(--card-w))`,
+              }}
+            >
+              {node}
+            </div>
+          ))}
         </div>
+        {lineup?.panel}
         {picking && (() => {
           const member = members.find((m) => m.id === picking.memberId)
           if (!member) return null
@@ -244,6 +320,8 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
                   artSkin={skinNum}
                   holders={holdersOf(member.id)}
                   totals={awards?.totals[member.id]}
+                  frames={heldOf(member)}
+                  frameChoice={frameChoice}
                   nameOf={nameOf}
                   fetching={false}
                   onFetch={null}

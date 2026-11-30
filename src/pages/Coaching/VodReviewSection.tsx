@@ -83,7 +83,7 @@ export function VodReviewSection({ groups, myUserId, nameOf }: Props) {
         ) : (
           <>
             <Select value={selectedId ?? ''} onValueChange={setSelectedId}>
-              <SelectTrigger className="w-full md:w-96"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('a11y.reviewSession')} className="w-full md:w-96"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {sessions.map((s) => (
                   <SelectItem key={s.id} value={s.id}>{s.title} — {new Date(s.createdAt).toLocaleDateString(i18n.language)}</SelectItem>
@@ -226,7 +226,7 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
             )}
           </div>
           {isStaff && (
-            <Button size="sm" variant="ghost" onClick={async () => { try { await window.api.vodReviewDeleteSession(session.id); onChanged() } catch (e) { err(e) } }}>
+            <Button aria-label={t('common.delete')} size="sm" variant="ghost" onClick={async () => { try { await window.api.vodReviewDeleteSession(session.id); onChanged() } catch (e) { err(e) } }}>
               <Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" />
             </Button>
           )}
@@ -269,14 +269,14 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
         <div className="flex flex-wrap gap-2">
           <Input value={commentTime} onChange={(e) => setCommentTime(e.target.value)} type="number" min={0} className="w-24" placeholder={t('vodReview.seconds', { defaultValue: 'sec' })} />
           <Select value={commentTag} onValueChange={(v) => setCommentTag(v as TeamMistakeTag | 'none')}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={t('a11y.commentTag')} className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">{t('vodReview.tag.none', { defaultValue: 'No tag' })}</SelectItem>
               {TEAM_TAGS.map((tag) => <SelectItem key={tag} value={tag}>{t(`vodReview.tag.${tag}`)}</SelectItem>)}
             </SelectContent>
           </Select>
           <Textarea value={commentBody} onChange={(e) => setCommentBody(e.target.value)} rows={1} maxLength={2000} className="flex-1 min-w-[10rem]" placeholder={t('vodReview.commentPlaceholder', { defaultValue: 'Comment…' })} />
-          <Button size="sm" onClick={addComment} disabled={!commentBody.trim() || addingComment}>
+          <Button size="sm" aria-label={t('common.add')} onClick={addComment} disabled={!commentBody.trim() || addingComment}>
             {addingComment ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
         </div>
@@ -292,14 +292,14 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
                   {a.done ? <CheckSquare className="h-4 w-4 text-hextech-green" /> : <Square className="h-4 w-4 text-hextech-text-dim" />}
                   <span className={a.done ? 'line-through text-hextech-text-dim' : ''}>{a.text}</span>
                 </button>
-                <Button size="sm" variant="ghost" onClick={() => removeAction(a.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>
+                <Button aria-label={t('common.delete')} size="sm" variant="ghost" onClick={() => removeAction(a.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>
               </li>
             ))}
           </ul>
         )}
         <div className="flex gap-2">
           <Input value={newAction} onChange={(e) => setNewAction(e.target.value)} maxLength={500} className="flex-1" placeholder={t('vodReview.actionPlaceholder', { defaultValue: 'New action item…' })} />
-          <Button size="sm" variant="outline" onClick={addAction} disabled={!newAction.trim()}><Plus className="h-3.5 w-3.5" /></Button>
+          <Button aria-label={t('common.add')} size="sm" variant="outline" onClick={addAction} disabled={!newAction.trim()}><Plus className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
 
@@ -317,7 +317,7 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
                       {t(a.status === 'done' ? 'vodReview.markPending' : 'vodReview.markDone', { defaultValue: a.status === 'done' ? 'Mark pending' : 'Mark done' })}
                     </Button>
                   )}
-                  {isStaff && <Button size="sm" variant="ghost" onClick={() => removeAssignment(a.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>}
+                  {isStaff && <Button aria-label={t('common.delete')} size="sm" variant="ghost" onClick={() => removeAssignment(a.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>}
                 </div>
               </li>
             ))}

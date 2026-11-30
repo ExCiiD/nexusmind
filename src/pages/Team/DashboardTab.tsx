@@ -21,6 +21,8 @@ import { Loader2, RefreshCw, Users, BarChart3 } from 'lucide-react'
 import { compareByRole } from '@/lib/championRoles'
 import type { Team, TeamSynergyStats } from '@/lib/ipc'
 import { DashboardLayout } from './DashboardLayout'
+import { StatsPlayerPicker, useStatsSelection } from '@/components/team/StatsPlayerPicker'
+import { filterStatsPlayers } from '@/lib/tryoutsLogic'
 import { riotErrorText } from '@/lib/riotErrors'
 
 interface Props {
@@ -54,10 +56,13 @@ export function DashboardTab({ team }: Props) {
 
   // Lane-ordered so the table reads TOP → JG → MID → ADC → SUP, matching
   // the rest of the Team Management UI.
+  // 29/11 tryouts: above 5 players each user picks the players shown (starters by default); totals and games counted stay the same.
+  const { roster, selection, save: saveSelection } = useStatsSelection(team.groupId)
   const sortedPlayers = useMemo(() => {
     if (!stats) return []
-    return [...stats.players].sort(compareByRole)
-  }, [stats])
+    const shown = selection ? filterStatsPlayers(stats.players, team.members ?? [], selection) : stats.players
+    return [...shown].sort(compareByRole)
+  }, [stats, selection, team.members])
 
   // Hydrate from cache when team changes, falling back to any cached entry
   // if the selected `minTogether` doesn't have one yet.
@@ -145,6 +150,7 @@ export function DashboardTab({ team }: Props) {
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
+          {roster && selection && <StatsPlayerPicker roster={roster} selection={selection} onChange={(k) => { void saveSelection(k) }} />}
           <label className="flex items-center gap-1.5 text-xs text-hextech-text-dim">
             {t('team.stats.minTogether', { defaultValue: 'Min players together:' })}
             <select

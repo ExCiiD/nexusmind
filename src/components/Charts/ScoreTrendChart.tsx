@@ -1,3 +1,4 @@
+import { CHART_AXIS_TICK, CHART_GRID } from '@/lib/chartTheme'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { useTranslation } from 'react-i18next'
 
@@ -27,27 +28,27 @@ export function ScoreTrendChart({ data, scoreName, previousScoreName }: ScoreTre
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 40 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#2A1D11" />
+        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
         <XAxis
           dataKey="label"
-          tick={{ fill: '#B5A68C', fontSize: 10 }}
+          tick={{ ...CHART_AXIS_TICK, fontSize: 10 }}
           angle={-35}
           textAnchor="end"
           height={60}
         />
-        <YAxis domain={[0, 10]} tick={{ fill: '#B5A68C', fontSize: 11 }} />
+        <YAxis domain={[0, 10]} tick={CHART_AXIS_TICK} />
         <Tooltip
           contentStyle={{
-            backgroundColor: '#1C140C',
-            border: '1px solid #3A2C18',
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--rule-strong)',
             borderRadius: '8px',
-            color: '#F5E3BE',
+            color: 'var(--text)',
           }}
         />
         {data.some((d) => d.previousScore !== undefined) && (
-          <Bar dataKey="previousScore" fill="#6B5330" radius={[4, 4, 0, 0]} name={previousScoreName ?? t('charts.previous')} />
+          <Bar dataKey="previousScore" fill="var(--field)" radius={[4, 4, 0, 0]} name={previousScoreName ?? t('charts.previous')} />
         )}
-        <Bar dataKey="score" fill="#D4A24C" radius={[4, 4, 0, 0]} name={scoreName ?? t('charts.current')} />
+        <Bar dataKey="score" fill="var(--series-gold)" radius={[4, 4, 0, 0]} name={scoreName ?? t('charts.current')} />
       </BarChart>
     </ResponsiveContainer>
   )

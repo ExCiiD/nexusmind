@@ -1,12 +1,14 @@
 /**
- * Session figures of the prio / crossmap / duo rules (docs/moteur/engine-reports/2026-11-27-prio-crossmap-duo.md § 4.1, 4.2).
+ * Session figures of the prio / crossmap / duo rules (docs/moteur/engine-reports/2026-11-27-prio-crossmap-duo.md § 4.1, 4.2)
+ * and of the late-game organisation (2026-11-29-phase2-late-game.md § 2-3) and the win conditions (2026-11-29-phase3-win-conditions.md).
  * Pure and ADDITIVE: one `RuleCounts` per game (for a player, or for the whole team), summed over a session with
  * `addRuleCounts`. Nothing here asks Riot for anything: the block is read from the summary (`TimelinePlayers.objectiveRules`),
  * null when a game has none (the figure is then unknown, never 0).
  */
 import {
-  OBJECTIVE_RULES_SPEC, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind,
+  OBJECTIVE_RULES_SPEC, type BotlaneLate, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind, type TopLate,
 } from './microReview/objectiveRules'
+import type { WinconDeathKind, WinconTag } from './microReview/winCondition'
 
 export const RULE_KINDS: readonly RuleKind[] = ['dragon', 'elder', 'grubs', 'herald', 'baron']
 const FAULTS: readonly DuoFault[] = ['support', 'adc', 'shared', 'none']
@@ -28,6 +30,40 @@ export interface CrossmapSplit {
   judged: number
   crossed: number
 }
+
+/**
+ * Late game (objectives from 20:00, out of garbage time). Counts of readings: for a player, their own (ADC / support:
+ * `botlane`, top: `top`); for the team, the ADC and the support summed in `botlane` and the top in `top`.
+ * `taken` = of those, objectives our team took (to show the benchmark « wave on the objective's side then back » against
+ * the rest). `away` (dead or in base) is counted but judged by nobody.
+ */
+export interface LateSplit<K extends string> { judged: number; by: Record<K, number>; taken: Record<K, number> }
+export interface LateFigures {
+  objectives: number
+  botlane: LateSplit<BotlaneLate>
+  top: LateSplit<TopLate> & { tank: number }
+}
+export const BOTLANE_LATE: readonly BotlaneLate[] = ['side-and-back', 'grouped', 'alone', 'died-alone', 'away']
+export const TOP_LATE: readonly TopLate[] = ['at-objective', 'split-resource', 'split-holds', 'grouped', 'alone-objective-side', 'alone-mid', 'split-no-pressure', 'alone-elsewhere', 'away']
+
+/**
+ * Win conditions (from 14:00). For a player: their own deaths, the fights of a win condition they could join, their
+ * takedowns on the enemy win condition and the deaths it caused them; for the team: everyone summed. `leaderGames`: the
+ * player was a win condition at some point (team: games with at least one win condition of ours).
+ */
+export interface WinconFigures {
+  games: number
+  leaderGames: number
+  deaths: Record<WinconDeathKind, number>
+  /** Deaths that will carry a tag once the tags are on (after the duo / late-game readings took theirs). */
+  tagged: Record<WinconTag, number>
+  /** Fights of our win conditions: total; places an ally could take (eligible) and took (joined); fights with 2+ allies missing, and those lost. */
+  fights: { total: number; eligible: number; joined: number; shortHanded: number; shortHandedLost: number }
+  /** The enemy win condition: its fights, died in them, died 1st or 2nd (the focus); our takedowns on it; our deaths and those it caused. */
+  enemy: { fights: number; died: number; diedEarly: number; takedowns: number; ourDeaths: number; caused: number }
+}
+export const WINCON_DEATH_KINDS: readonly WinconDeathKind[] = ['far-alone', 'near-alone', 'not-alone', 'to-enemy-wincon-alone']
+export const WINCON_TAGS: readonly WinconTag[] = ['died-far-from-wincon', 'died-alone-to-enemy-wincon']
 
 export type GameContext = 'soloQ' | 'team'
 /** Normal / ranked solo queues are soloQ; flex, scrims, tournament and custom games are team play (the rules weigh more there, decision 27/11). */
@@ -69,12 +105,24 @@ export interface RuleCounts {
     advances: number
     advancesDied: number
   }
+  late: LateFigures
+  wincon: WinconFigures
 }
 
 const tally = (): PrioTally => ({ ours: 0, oursProven: 0, even: 0, theirs: 0, unknown: 0 })
 const faults = (): Record<DuoFault, number> => ({ support: 0, adc: 0, shared: 0, none: 0 })
 const split = (): CrossmapSplit => ({ uncontested: 0, traded: 0, noTrade: 0, justified: 0, judged: 0, crossed: 0 })
 const duoSplit = (): DuoSplit => ({ adcDeaths: faults(), supDeaths: faults() })
+
+const zeros = <K extends string>(keys: readonly K[]): Record<K, number> => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>
+const lateSplit = <K extends string>(keys: readonly K[]): LateSplit<K> => ({ judged: 0, by: zeros(keys), taken: zeros(keys) })
+const emptyLate = (): LateFigures => ({ objectives: 0, botlane: lateSplit(BOTLANE_LATE), top: { ...lateSplit(TOP_LATE), tank: 0 } })
+
+const emptyWincon = (): WinconFigures => ({
+  games: 0, leaderGames: 0, deaths: zeros(WINCON_DEATH_KINDS), tagged: zeros(WINCON_TAGS),
+  fights: { total: 0, eligible: 0, joined: 0, shortHanded: 0, shortHandedLost: 0 },
+  enemy: { fights: 0, died: 0, diedEarly: 0, takedowns: 0, ourDeaths: 0, caused: 0 },
+})
 
 const emptyContext = (): ContextFigures => ({ games: 0, own: { n: 0, tally: tally() }, dropped: { ...split(), objectivesTheirs: 0, contested: 0 } })
 
@@ -91,6 +139,8 @@ export function emptyRuleCounts(): RuleCounts {
     },
     crossmap: { objectivesTheirs: 0, contested: 0, resources: { objective: 0, plates: 0, towers: 0, kills: 0, invade: 0, numbers: 0 }, before14: split(), after14: split() },
     duo: { before14: duoSplit(), after14: duoSplit(), advances: 0, advancesDied: 0 },
+    late: emptyLate(),
+    wincon: emptyWincon(),
   }
 }
 
@@ -142,6 +192,23 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
         if (pid == null ? o.helped.length > 0 : o.helped.includes(pid)) c.prio.support.helped++
       }
     }
+    // ── Late game (from 20:00) ──
+    if (o.late) {
+      c.late.objectives++
+      for (const b of o.late.botlane) {
+        if (pid != null && b.pid !== pid) continue
+        if (b.read !== 'away') c.late.botlane.judged++
+        c.late.botlane.by[b.read]++
+        if (o.ours) c.late.botlane.taken[b.read]++
+      }
+      const t = o.late.top
+      if (t && (pid == null || t.pid === pid)) {
+        if (t.read !== 'away') c.late.top.judged++
+        c.late.top.by[t.read]++
+        if (o.ours) c.late.top.taken[t.read]++
+        if (t.tank) c.late.top.tank++
+      }
+    }
     // ── Crossmap (objectives taken by them) ──
     if (!o.ours) {
       c.crossmap.objectivesTheirs++
@@ -172,6 +239,30 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
     const s = d.after14 ? c.duo.after14 : c.duo.before14
     ;(d.role === 'BOTTOM' ? s.adcDeaths : s.supDeaths)[d.fault]++
   }
+  // ── Win conditions ──
+  const w = block.wincon
+  if (w) {
+    const W = c.wincon
+    W.games = 1
+    W.leaderGames = (pid == null ? w.ours.length > 0 : w.ours.some((s) => s.pid === pid)) ? 1 : 0
+    for (const d of w.deaths) {
+      if (pid != null && d.pid !== pid) continue
+      W.deaths[d.kind]++
+      if (d.tag) W.tagged[d.tag]++
+    }
+    for (const f of w.fights) {
+      if (pid != null && !f.eligible.includes(pid)) continue
+      W.fights.total++
+      const places = pid == null ? f.eligible : [pid]
+      W.fights.eligible += places.length
+      W.fights.joined += places.filter((id) => !f.missing.includes(id)).length
+      if (f.missing.length >= 2) { W.fights.shortHanded++; if (f.lost) W.fights.shortHandedLost++ }
+    }
+    W.enemy.fights = w.enemy.fights; W.enemy.died = w.enemy.died; W.enemy.diedEarly = w.enemy.diedEarly
+    W.enemy.takedowns = w.enemy.takedowns.filter((x) => pid == null || x.pid === pid).reduce((s, x) => s + x.n, 0)
+    W.enemy.caused = w.enemy.caused.filter((x) => pid == null || x.pid === pid).reduce((s, x) => s + x.n, 0)
+    W.enemy.ourDeaths = w.enemy.ourDeaths
+  }
   c.duo.advances = block.duo.advances.length
   c.duo.advancesDied = block.duo.advances.filter((a) => a.died).length
   return c
@@ -180,6 +271,11 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
 const addTally = (a: PrioTally, b: PrioTally): void => { a.ours += b.ours; a.oursProven += b.oursProven; a.even += b.even; a.theirs += b.theirs; a.unknown += b.unknown }
 const addSplit = (a: CrossmapSplit, b: CrossmapSplit): void => { for (const k of Object.keys(a) as Array<keyof CrossmapSplit>) a[k] += b[k] }
 const addFaults = (a: Record<DuoFault, number>, b: Record<DuoFault, number>): void => { for (const f of FAULTS) a[f] += b[f] }
+
+const addLate = <K extends string>(a: LateSplit<K>, b: LateSplit<K>, keys: readonly K[]): void => {
+  a.judged += b.judged
+  for (const k of keys) { a.by[k] += b.by[k]; a.taken[k] += b.taken[k] }
+}
 
 /** Sum of the games' counts; null when no game has one. */
 export function sumRuleCounts(list: Array<RuleCounts | null | undefined>): RuleCounts | null {
@@ -204,6 +300,19 @@ export function sumRuleCounts(list: Array<RuleCounts | null | undefined>): RuleC
     addSplit(t.crossmap.before14, r.crossmap.before14); addSplit(t.crossmap.after14, r.crossmap.after14)
     for (const s of ['before14', 'after14'] as const) { addFaults(t.duo[s].adcDeaths, r.duo[s].adcDeaths); addFaults(t.duo[s].supDeaths, r.duo[s].supDeaths) }
     t.duo.advances += r.duo.advances; t.duo.advancesDied += r.duo.advancesDied
+    // Counts built before the late-game figures existed have no `late`: they add nothing to it.
+    if (r.late) {
+      t.late.objectives += r.late.objectives
+      addLate(t.late.botlane, r.late.botlane, BOTLANE_LATE); addLate(t.late.top, r.late.top, TOP_LATE); t.late.top.tank += r.late.top.tank
+    }
+    if (r.wincon) {
+      const a = t.wincon, b = r.wincon
+      a.games += b.games; a.leaderGames += b.leaderGames
+      for (const k of WINCON_DEATH_KINDS) a.deaths[k] += b.deaths[k]
+      for (const k of WINCON_TAGS) a.tagged[k] += b.tagged[k]
+      for (const k of Object.keys(a.fights) as Array<keyof WinconFigures['fights']>) a.fights[k] += b.fights[k]
+      for (const k of Object.keys(a.enemy) as Array<keyof WinconFigures['enemy']>) a.enemy[k] += b.enemy[k]
+    }
   }
   return t
 }

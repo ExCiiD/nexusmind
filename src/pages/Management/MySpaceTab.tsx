@@ -145,12 +145,12 @@ function ThisWeek({ group, myUserId }: { group: Group; myUserId: string }) {
                           <div className="mt-1 flex gap-0.5">
                             <button type="button" onClick={() => { void respond(e, 'confirmed') }} aria-pressed={answer === 'confirmed'}
                               aria-label={t('mySpace.willBeThere', { title: e.title })} title={t('planning.match.iWillBeThere')}
-                              className={cn('flex h-5 flex-1 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold', answer === 'confirmed' ? 'bg-hextech-green/25 text-hextech-green' : 'text-hextech-text-dim hover:bg-hextech-elevated')}>
+                              className={cn('flex h-5 flex-1 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link', answer === 'confirmed' ? 'bg-hextech-green/25 text-hextech-green' : 'text-hextech-text-dim hover:bg-hextech-elevated')}>
                               <Check className="h-3 w-3" />
                             </button>
                             <button type="button" onClick={() => { void respond(e, 'declined') }} aria-pressed={answer === 'declined'}
                               aria-label={t('mySpace.cannot', { title: e.title })} title={t('planning.match.iCannot')}
-                              className={cn('flex h-5 flex-1 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold', answer === 'declined' ? 'bg-hextech-red/25 text-hextech-red' : 'text-hextech-text-dim hover:bg-hextech-elevated')}>
+                              className={cn('flex h-5 flex-1 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link', answer === 'declined' ? 'bg-hextech-red/25 text-hextech-red' : 'text-hextech-text-dim hover:bg-hextech-elevated')}>
                               <X className="h-3 w-3" />
                             </button>
                           </div>

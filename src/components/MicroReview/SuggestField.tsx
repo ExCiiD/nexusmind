@@ -92,7 +92,7 @@ export function SuggestField({
                 onFocus={() => show(g.id)}
                 onClick={() => (active ? setOpen(null) : show(g.id))}
                 className={cn(
-                  'flex h-7 w-7 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+                  'flex h-7 w-7 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
                   active
                     ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright'
                     : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border hover:text-hextech-text-bright',
@@ -159,7 +159,7 @@ export function SuggestField({
                   aria-selected={o.label === value}
                   onClick={() => pick(o.label)}
                   className={cn(
-                    'rounded border px-2 py-1 text-left text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+                    'rounded border px-2 py-1 text-left text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
                     o.label === value
                       ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright'
                       : 'border-hextech-border-dim text-hextech-text-bright hover:border-hextech-gold/60',

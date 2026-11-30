@@ -182,7 +182,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('coaching.groups.namePlaceholder')} />
             <div className="flex gap-2">
               <Select value={kind} onValueChange={(v) => setKind(v as GroupKind)}>
-                <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={t('a11y.groupKind')} className="w-44"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="team">{t('coaching.kinds.team')}</SelectItem>
                   <SelectItem value="coaching">{t('coaching.kinds.coaching')}</SelectItem>
@@ -373,7 +373,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
               {staff && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={inviteRole[g.id] ?? 'player'} onValueChange={(v) => setInviteRole((p) => ({ ...p, [g.id]: v as Exclude<GroupRole, 'owner'> }))}>
-                    <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={t('a11y.inviteRole')} className="w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="player">{roleLabel('player')}</SelectItem>
                       <SelectItem value="analyst">{roleLabel('analyst')}</SelectItem>

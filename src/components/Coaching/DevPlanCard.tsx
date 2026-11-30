@@ -20,10 +20,12 @@ interface Props {
   mode: 'staff' | 'player'
   /** A line under the description (« Mon plan »: the group, the plan's update, the last note's author). */
   meta?: (plan: DevPlan) => ReactNode
+  /** Coaching › Joueurs (refonte v2 lot 3): a plain section with its 16/600 heading, no card. */
+  bare?: boolean
 }
 
 /** E3 (docs/PLAN_GESTION_EQUIPE.md): one quarterly dev plan per (group, player), shared desktop/web. */
-export function DevPlanCard({ groupId, playerId, mode, meta }: Props) {
+export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const fundamentals = useLocalizedFundamentals()
@@ -49,6 +51,39 @@ export function DevPlanCard({ groupId, playerId, mode, meta }: Props) {
   useSharedDataRefresh(['coaching'], load, { groupId })
 
   if (plan === undefined) return <Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" />
+
+  if (bare) {
+    const dm = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString(i18n.language, { day: '2-digit', month: '2-digit' }) : '…')
+    return (
+      <section data-testid="dev-plan">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="t-panel">{t('devPlan.title', { defaultValue: 'Development plan' })}</h3>
+          {plan && (plan.periodStart || plan.periodEnd) && <span className="text-xs font-medium tabular-nums text-ink-low">{dm(plan.periodStart)} → {dm(plan.periodEnd)}</span>}
+        </div>
+        {plan === null ? (
+          <div className="mt-3">
+            {mode === 'staff'
+              ? <CreatePlanForm groupId={groupId} playerId={playerId} allFundamentals={allFundamentals} onCreated={load} />
+              : <p className="text-sm text-ink">{t('devPlan.none', { defaultValue: 'No development plan yet.' })}</p>}
+          </div>
+        ) : (
+          <div className="mt-3 space-y-4">
+            {plan.title && <p className="text-sm font-medium text-ink-hi">{plan.title}</p>}
+            <div className="space-y-2">
+              {plan.axes.map((axis) => (
+                <AxisRow key={axis.id} axis={axis} mode={mode} label={labelOf(axis.fundamentalId)} onChanged={load} />
+              ))}
+              {plan.axes.length === 0 && <p className="text-sm text-ink">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
+            </div>
+            {mode === 'staff' && plan.axes.length < 3 && (
+              <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
+            )}
+            <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />
+          </div>
+        )}
+      </section>
+    )
+  }
 
   return (
     <Card>
@@ -149,7 +184,7 @@ function AxisRow({ axis, mode, label, onChanged }: { axis: DevPlan['axes'][numbe
         {mode === 'staff' ? (
           <div className="flex items-center gap-2">
             <Select value={axis.status} onValueChange={(v) => setStatus(v as 'active' | 'done' | 'dropped')}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('a11y.axisStatus')} className="w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="active">{t('devPlan.status.active', { defaultValue: 'Active' })}</SelectItem>
                 <SelectItem value="done">{t('devPlan.status.done', { defaultValue: 'Done' })}</SelectItem>
@@ -269,7 +304,7 @@ function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: s
       {mode === 'staff' && (
         <div className="flex gap-2">
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} maxLength={4000} className="flex-1" placeholder={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} />
-          <Button size="sm" onClick={add} disabled={adding || !note.trim()}>
+          <Button size="sm" aria-label={t('common.add')} onClick={add} disabled={adding || !note.trim()}>
             {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
         </div>

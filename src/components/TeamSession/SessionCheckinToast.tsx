@@ -82,7 +82,7 @@ export function SessionCheckinToast() {
           <div role="radiogroup" aria-labelledby={`checkin-${k}`} className="flex gap-1">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" role="radio" aria-checked={values[k] === n} onClick={() => setValues((v) => ({ ...v, [k]: n }))}
-                className={cn('h-7 w-7 rounded-full border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
+                className={cn('h-7 w-7 rounded-full border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
                   values[k] === n ? 'border-hextech-gold bg-hextech-gold text-hextech-black' : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border hover:text-hextech-text')}>
                 {n}
               </button>

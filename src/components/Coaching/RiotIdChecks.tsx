@@ -30,7 +30,7 @@ export function RiotIdChecks({ group, myUserId, onRemove }: {
       onClick={() => setPending(m)}
       disabled={removing !== null}
       aria-label={t('coaching.groups.riotChecks.removeLabel', { name: nameOf(m) })}
-      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-hextech-text-dim hover:bg-red-500/10 hover:text-[#E24C3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold disabled:opacity-50"
+      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-hextech-text-dim hover:bg-red-500/10 hover:text-[#E24C3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-50"
     >
       {removing === m.userId ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserMinus className="h-3 w-3" />}
       {t('coaching.groups.remove')}

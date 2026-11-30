@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
-import { KIND_STYLE } from '@/lib/planningView'
+import { KIND_STYLE, kindTint } from '@/lib/planningView'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import { buildPlayerStatsSheet } from '@/lib/playerStatsSheetCore'
 import { formatClock, parseGameParam, selectGame } from '@/lib/teamSessionHistoryView'
@@ -16,6 +16,7 @@ import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { cn } from '@/lib/utils'
 import { historyApi, type PlayerSessionStats, type TeamSessionHistoryDetail } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { fmtDate } from '@/lib/format'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
@@ -145,8 +146,8 @@ export function PlayerSheetPage() {
   const wins = playedGames.filter((p) => p.win === true).length, losses = playedGames.filter((p) => p.win === false).length
   const seconds = playedGames.reduce((n, p) => n + (p.durationSec ?? 0), 0)
   const indiv = facts?.find((p) => p.memberId === userId) ?? null
-  const day = new Date(h.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  const crumb = 'text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold rounded'
+  const day = fmtDate(h.startsAt)
+  const crumb = 'text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link rounded'
 
   return (
     <div className="w-full space-y-4 py-4 animate-fade-in">
@@ -164,7 +165,7 @@ export function PlayerSheetPage() {
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-3xl font-bold text-hextech-text-bright">{name}</h1>
-              <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: `${accent}22` }}>{t(`teamSessions.type.${h.kind}`)}</span>
+              <span className="rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: kindTint(accent, 13) }}>{t(`teamSessions.type.${h.kind}`)}</span>
             </div>
             <p className="font-mono text-xs text-hextech-text-dim">
               {[champs, t('teamSessions.detail.gamesCount', { count: playedGames.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, day].filter(Boolean).join(' · ')}

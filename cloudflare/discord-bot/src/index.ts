@@ -1,5 +1,6 @@
 import { verifyDiscordRequest } from './verify'
-import { jsonResponse, postChannelMessage, sendDirectMessage } from './discordApi'
+import { deleteChannelMessage, jsonResponse, postChannelMessage, sendDirectMessage } from './discordApi'
+import { relayAccessRequests } from './accessRequests'
 import { adminClient } from './supabaseAdmin'
 import { missingConfig } from './config'
 import {
@@ -13,12 +14,16 @@ import {
 import { listEvents, listAvailabilityRules, listAvailabilityExceptions, findCommonAvailability } from '../../../src/lib/calendarCore'
 import { describeMatch, listScrimsForGroup } from '../../../src/lib/scrimsCore'
 import { getGroupRosterUserIds } from '../../../src/lib/teamCore'
-
 export interface Env {
   SUPABASE_URL: string
   SUPABASE_SERVICE_ROLE_KEY: string
   DISCORD_PUBLIC_KEY: string
   DISCORD_BOT_TOKEN: string
+  /**
+   * Optional [vars] entry: the private staff channel where each new beta access request from the site is posted once
+   * (decision 29/11, S-2). Unset: requests stay in Supabase only.
+   */
+  ACCESS_REQUESTS_CHANNEL_ID?: string
 }
 
 const InteractionType = { PING: 1, APPLICATION_COMMAND: 2 } as const
@@ -93,6 +98,20 @@ export default {
       }
     } catch (err) {
       console.error('[discord-bot] direct messages failed', (err as Error)?.message)
+    }
+
+    // Beta access requests from the showcase site: posted once, deleted by the bot itself after 175 days
+    // (accessRequests.ts).
+    const accessChannel = env.ACCESS_REQUESTS_CHANNEL_ID
+    if (accessChannel) {
+      try {
+        await relayAccessRequests(sb, {
+          post: (content) => postChannelMessage(env.DISCORD_BOT_TOKEN, accessChannel, content, { noMentions: true, suppressEmbeds: true }),
+          remove: (messageId) => deleteChannelMessage(env.DISCORD_BOT_TOKEN, accessChannel, messageId),
+        }, now)
+      } catch (err) {
+        console.error('[discord-bot] access requests failed', (err as Error)?.message)
+      }
     }
 
     for (const guild of guilds) {

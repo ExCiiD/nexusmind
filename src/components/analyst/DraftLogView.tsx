@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, FilterX, Plus, X, BarChart3, Film, ClipboardCopy } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -157,7 +158,7 @@ export function DraftLogTable({ rows, selectedId, onSelect, onOpenOpponent }: {
                       opponent: r.opponentName ?? t('analyst.common.unknownOpponent'),
                       result: r.win === null ? t('analyst.draftLog.manual.noResult') : t(r.win ? 'analyst.common.win' : 'analyst.common.loss'),
                     })}
-                    className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+                    className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
                     {date(r.playedAt)}
                   </button>
                 ) : date(r.playedAt)}
@@ -165,7 +166,7 @@ export function DraftLogTable({ rows, selectedId, onSelect, onOpenOpponent }: {
               <td className="whitespace-nowrap px-2 py-1.5">
                 {r.opponentKey && onOpenOpponent ? (
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpenOpponent(r.opponentKey!) }}
-                    className="text-left text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+                    className="text-left text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
                     {r.opponentName ?? r.opponentKey}
                   </button>
                 ) : <span className="text-hextech-text-bright">{r.opponentName ?? t('analyst.common.unknownOpponent')}</span>}
@@ -224,7 +225,7 @@ export function DraftDetailPanel({ entry, canEdit, onClose, onSaveNotes, onSaveP
           <h3 className="text-sm font-semibold text-hextech-text-bright">{t('analyst.draftLog.detail.vs', { name: entry.opponentName ?? t('analyst.common.unknownOpponent') })}</h3>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs"><SidePill side={entry.side} /><ResultBadge win={entry.win} /></p>
         </div>
-        <button type="button" onClick={onClose} aria-label={t('common.close')} className="rounded p-1 text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+        <button type="button" onClick={onClose} aria-label={t('common.close')} className="rounded p-1 text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -270,7 +271,7 @@ function ChampionList({ title, rows }: { title: string; rows: DraftChampionRow[]
             return (
               <li key={c.champion} className="flex items-center gap-2 text-xs">
                 <ChampIcon championKey={c.champion} size={22} />
-                <span className="min-w-0 flex-1 truncate text-hextech-text-bright">{c.champion}{c.role && <span className="ml-1 text-hextech-text-dim">· {ROLE_SHORT[c.role] ?? c.role}</span>}</span>
+                <span className="min-w-0 flex-1 truncate text-hextech-text-bright"><ChampName id={c.champion} />{c.role && <span className="ml-1 text-hextech-text-dim">· {ROLE_SHORT[c.role] ?? c.role}</span>}</span>
                 <span className="font-mono text-hextech-text-dim">{t('analyst.common.games', { count: c.games })}</span>
                 <span className={cn('w-10 text-right font-mono font-semibold', p == null ? 'text-hextech-text-dim' : wrText(p, c.games))}>{p == null ? '—' : `${p} %`}</span>
               </li>

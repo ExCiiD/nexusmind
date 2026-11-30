@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DashboardAlert, PlayerDashboardRow } from './staffDashboard'
+import { fetchAllPages } from './supabasePages'
 
 /**
  * E2 staff dashboard: one row per player, aggregated client-side from
@@ -45,12 +46,14 @@ export async function getStaffDashboard(sb: SupabaseClient, groupId: string): Pr
   const [syncRes, checkinsRes] = await Promise.all([
     // Only the JSON fields read below (20/11/2026: the whole `data` of every Game, Review — notes included — and
     // Mistake was downloaded to build a few lines). `data->x` keeps each value's JSON type.
-    sb.from('sync_records')
+    // Every row, by pages of 1 000 (the API's per-request cap; supabasePages.ts). `seq` is unique: stable pages.
+    fetchAllPages((from, to) => sb.from('sync_records')
       .select(DASHBOARD_FIELDS)
       .in('user_id', playerIds)
       .eq('deleted', false)
       .in('table_name', ['Game', 'Review', 'Mistake', 'MistakeTag', 'CoachingExperiment', 'Assessment', 'AssessmentScore'])
-      .limit(20000),
+      .order('seq')
+      .range(from, to), { max: 20000 }),
     // RLS-filtered: only players who opted in via `share_wellbeing` (E6) are returned here.
     sb.from('wellbeing_checkins').select('user_id, mood, created_at').in('user_id', playerIds).order('created_at', { ascending: false }).limit(500),
   ])

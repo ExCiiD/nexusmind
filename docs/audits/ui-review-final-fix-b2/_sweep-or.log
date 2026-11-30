@@ -1,0 +1,5 @@
+team-stats fr 1280 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":226,"Sofia Sans Condensed":2} | err 1 
+team-stats-flex fr 1280 or Stats collectives | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":274,"Sofia Sans Condensed":2} | err 0 
+team-session fr 1280 or vs Karmine Academy | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":189,"Sofia Sans Condensed":6} | err 0 
+player-sheet fr 1280 or Nyra | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":422,"Sofia Sans Condensed":1} | err 0 
+mgmt-planning fr 1280 or Management | ph [] | lowC 0 | caps 0 | fonts {"Sofia Sans":135,"Sofia Sans Condensed":15} | err 0 

@@ -198,7 +198,8 @@ export function ProfilePage() {
               <p className="py-6 text-center text-xs text-hextech-text-dim">{t('profile.loadingStats')}</p>
             ) : (
               // Unlocked first, then the closest to unlocking; 12 at most, in a short scrolling box.
-              <div className="grid max-h-[17rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
+              <div tabIndex={0} role="region" aria-label={t('profile.titlesRegion')} className="grid max-h-[17rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                 {[...titles].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.progress - a.progress).slice(0, TITLES_SHOWN).map((title) => (
                   <TitleRow key={title.id} title={title} />
                 ))}
@@ -311,7 +312,7 @@ function TierPath({ currentTierId, level, iconId }: { currentTierId: string; lev
                   <span className={cn('mt-2 h-8 w-8 rotate-45 rounded-md border-2', !reached && 'opacity-40')}
                     style={{ borderColor: tier.to, background: reached ? `linear-gradient(135deg, ${tier.to}, ${tier.from})` : 'transparent' }} />
                 )}
-                <span className={cn('mt-3 text-[10px] font-bold uppercase tracking-wider', !reached && 'opacity-50')} style={{ color: tier.to }}>{t(`profile.tiers.${tier.id}`)}</span>
+                <span className={cn('mt-3 text-[10px] font-bold uppercase tracking-wider', !reached && 'opacity-80')} style={{ color: tier.to }}>{t(`profile.tiers.${tier.id}`)}</span>
                 <span className="text-[9px] text-hextech-text-dim">{t('profile.path.level', { level: tier.minLevel })}</span>
                 {unlocks.length > 0 && (
                   <div className="mt-1.5 flex -space-x-1.5">

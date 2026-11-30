@@ -64,7 +64,7 @@ export function SoloPlayerSheet({ games, onBack, sessionId = null, live = true, 
   return (
     <div className="space-y-4 animate-fade-in">
       <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
-        <button type="button" onClick={onBack} className="rounded text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">← {backLabel ?? t('playerSheet.soloBack')}</button>
+        <button type="button" onClick={onBack} className="rounded text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">← {backLabel ?? t('playerSheet.soloBack')}</button>
         <span aria-hidden className="text-hextech-text-dim">/</span>
         <span aria-current="page" className="text-hextech-text-bright">{t('playerSheet.mySheet')}{gameIndex != null ? ` · G${gameIndex}` : ''}</span>
       </nav>

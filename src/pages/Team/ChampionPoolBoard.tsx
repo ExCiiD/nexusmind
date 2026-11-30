@@ -85,7 +85,7 @@ export function PlayerSelector({ members, selectedId, onSelect, lookOf, countsOf
             title={`${m.displayName} · ${counts ?? t('team.pool.board.notFetched')}`}
             onClick={() => onSelect(m.id)}
             className={cn(
-              'flex min-w-0 items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
+              'flex min-w-0 items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
               on ? 'border-hextech-gold bg-hextech-elevated' : 'panel-surface border-hextech-border-dim hover:border-hextech-border',
             )}
           >
@@ -319,7 +319,7 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         title={details}
-        className="flex w-full cursor-grab items-center gap-3 rounded-lg border border-hextech-border-dim bg-hextech-elevated/70 p-3 text-left transition-colors hover:border-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold active:cursor-grabbing"
+        className="flex w-full cursor-grab items-center gap-3 rounded-lg border border-hextech-border-dim bg-hextech-elevated/70 p-3 text-left transition-colors hover:border-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link active:cursor-grabbing"
       >
         {icon ? (
           <img src={icon} alt="" draggable={false} className="h-12 w-12 shrink-0 rounded-md border-2 object-cover" style={{ borderColor: color }} />
@@ -433,7 +433,7 @@ export function TierLane(props: LaneProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the tier tooltip. */}
-            <h3 tabIndex={0} className="mt-2 w-fit cursor-help text-2xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold" style={{ color }}>
+            <h3 tabIndex={0} className="mt-2 w-fit cursor-help text-2xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color }}>
               {tier}
             </h3>
           </TooltipTrigger>
@@ -477,7 +477,7 @@ export function LearningLane(props: Omit<LaneProps, 'tier'>) {
           <Tooltip>
             <TooltipTrigger asChild>
               {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the tier tooltip. */}
-              <h3 tabIndex={0} className="cursor-help text-xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold" style={{ color }}>
+              <h3 tabIndex={0} className="cursor-help text-xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color }}>
                 learning
               </h3>
             </TooltipTrigger>
@@ -544,7 +544,7 @@ function PickableChampion({ champion, entry, onPick, onRemove }: {
         aria-haspopup="menu"
         aria-expanded={open}
         title={tier ? `${champion.name} (${tier})` : champion.name}
-        className="flex w-full flex-col items-center gap-1 rounded-md p-1 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
+        className="flex w-full flex-col items-center gap-1 rounded-md p-1 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
       >
         <span className="relative block aspect-square w-full overflow-hidden rounded-md border-2" style={{ borderColor: tier ? TIER_COLOR[tier] : 'transparent' }}>
           {icon && <img src={icon} alt="" draggable={false} className="h-full w-full object-cover" />}

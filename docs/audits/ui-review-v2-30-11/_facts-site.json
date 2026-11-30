@@ -1,0 +1,2717 @@
+[
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 375,
+  "ms": 4148,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — les trois moments qui t’ont coûté la game",
+   "lang": "fr",
+   "desc": 212,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Les trois moments qui t’ont coûté la game.",
+   "H2:Comment ça marche",
+   "H3:Tu joues, Ascend enregistre.",
+   "H3:Ascend trouve les moments.",
+   "H3:Tu travailles un seul objectif.",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 91,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 427,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 3483,
+    "h": 44
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 5344,
+  "hOverflow": false,
+  "todo": [
+   "‹Lien à fournir : la règle de Riot sur les apps tierces.›",
+   "‹Mesure à fournir : FPS avec et sans enregistrement, sur un PC moyen.›"
+  ],
+  "hero": "Les trois moments qui t’ont coûté la game. Ascend enregistre tes parties de LoL, retrouve les moments qui t’ont coûté de l’or et te dit lequel travailler à la prochaine. Pour les joueurs ranked et leurs coachs. Demander l’accès Voir une partie annotée Windows 10 et 11 · bêta fermée, gratuite · Ascen",
+  "cls": 0,
+  "lcp": 360
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 375,
+  "ms": 2189,
+  "msgs": [
+   "404 http://localhost:5202/entrainement-solo.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 15,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 812,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 375,
+  "ms": 2200,
+  "msgs": [
+   "404 http://localhost:5202/environnement-equipe.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 15,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 812,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 56
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 375,
+  "ms": 3980,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 43,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 4387,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 72
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 375,
+  "ms": 2927,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 162,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web"
+  ],
+  "smallN": 11,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 13489,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 92
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 375,
+  "ms": 2196,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 15,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 812,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 60
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 375,
+  "ms": 4034,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — the three moments that cost you the game",
+   "lang": "en",
+   "desc": 192,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:The three moments that cost you the game.",
+   "H2:How it works",
+   "H3:You play, Ascend records.",
+   "H3:Ascend finds the moments.",
+   "H3:You work on one objective.",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 90,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 474,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 3490,
+    "h": 44
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Privacy policy",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us"
+  ],
+  "smallN": 10,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 5144,
+  "hOverflow": false,
+  "todo": [
+   "‹Link to provide: Riot’s rule on third-party apps.›",
+   "‹Measure to provide: FPS with and without recording, on an average PC.›"
+  ],
+  "hero": "The three moments that cost you the game. Ascend records your LoL games, finds the moments that cost you gold and tells you which one to work on next. For ranked players and their coaches. Request access See an annotated game Windows 10 and 11 · closed beta, free · Ascend does not touch the game cli",
+  "cls": 0,
+  "lcp": 100
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 375,
+  "ms": 2182,
+  "msgs": [
+   "404 http://localhost:5202/en/solo-training.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 15,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 812,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 60
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 375,
+  "ms": 2188,
+  "msgs": [
+   "404 http://localhost:5202/en/team-environment.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 15,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 812,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 60
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 375,
+  "ms": 3911,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 42,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 3931,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 375,
+  "ms": 2878,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 161,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 12085,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 80
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1280,
+  "ms": 3972,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — les trois moments qui t’ont coûté la game",
+   "lang": "fr",
+   "desc": 212,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Les trois moments qui t’ont coûté la game.",
+   "H2:Comment ça marche",
+   "H3:Tu joues, Ascend enregistre.",
+   "H3:Ascend trouve les moments.",
+   "H3:Tu travailles un seul objectif.",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 94,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 455,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 2857,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 4114,
+  "hOverflow": false,
+  "todo": [
+   "‹Lien à fournir : la règle de Riot sur les apps tierces.›",
+   "‹Mesure à fournir : FPS avec et sans enregistrement, sur un PC moyen.›"
+  ],
+  "hero": "Les trois moments qui t’ont coûté la game. Ascend enregistre tes parties de LoL, retrouve les moments qui t’ont coûté de l’or et te dit lequel travailler à la prochaine. Pour les joueurs ranked et leurs coachs. Demander l’accès Voir une partie annotée Windows 10 et 11 · bêta fermée, gratuite · Ascen",
+  "cls": 0,
+  "lcp": 128
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 1280,
+  "ms": 2167,
+  "msgs": [
+   "404 http://localhost:5202/entrainement-solo.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 1280,
+  "ms": 2163,
+  "msgs": [
+   "404 http://localhost:5202/environnement-equipe.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1280,
+  "ms": 2305,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 46,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3008,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1280,
+  "ms": 4087,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 165,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7112,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 76
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1280,
+  "ms": 2143,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1280,
+  "ms": 4285,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — the three moments that cost you the game",
+   "lang": "en",
+   "desc": 192,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:The three moments that cost you the game.",
+   "H2:How it works",
+   "H3:You play, Ascend records.",
+   "H3:Ascend finds the moments.",
+   "H3:You work on one objective.",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 93,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 455,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 2857,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 4017,
+  "hOverflow": false,
+  "todo": [
+   "‹Link to provide: Riot’s rule on third-party apps.›",
+   "‹Measure to provide: FPS with and without recording, on an average PC.›"
+  ],
+  "hero": "The three moments that cost you the game. Ascend records your LoL games, finds the moments that cost you gold and tells you which one to work on next. For ranked players and their coaches. Request access See an annotated game Windows 10 and 11 · closed beta, free · Ascend does not touch the game cli",
+  "cls": 0,
+  "lcp": 148
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 1280,
+  "ms": 2144,
+  "msgs": [
+   "404 http://localhost:5202/en/solo-training.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 56
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 1280,
+  "ms": 2152,
+  "msgs": [
+   "404 http://localhost:5202/en/team-environment.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 44
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1280,
+  "ms": 3831,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 45,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 2728,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 60
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1280,
+  "ms": 3994,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 164,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6489,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 88
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1920,
+  "ms": 2222,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — les trois moments qui t’ont coûté la game",
+   "lang": "fr",
+   "desc": 212,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Les trois moments qui t’ont coûté la game.",
+   "H2:Comment ça marche",
+   "H3:Tu joues, Ascend enregistre.",
+   "H3:Ascend trouve les moments.",
+   "H3:Tu travailles un seul objectif.",
+   "H2:Pour les équipes",
+   "H2:Demander l’accès",
+   "H3:Demande envoyée.",
+   "H2:Questions fréquentes"
+  ],
+  "fonts": {
+   "Sofia Sans": 94,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 458,
+    "h": 44
+   },
+   {
+    "t": "Envoyer ma demande",
+    "href": "",
+    "y": 2867,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/en/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/conditions"
+  ],
+  "small": [
+   "Est-ce un cheat ?",
+   "Ouvrir l’app web",
+   "Télécharger pour Win",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 4076,
+  "hOverflow": false,
+  "todo": [
+   "‹Lien à fournir : la règle de Riot sur les apps tierces.›",
+   "‹Mesure à fournir : FPS avec et sans enregistrement, sur un PC moyen.›"
+  ],
+  "hero": "Les trois moments qui t’ont coûté la game. Ascend enregistre tes parties de LoL, retrouve les moments qui t’ont coûté de l’or et te dit lequel travailler à la prochaine. Pour les joueurs ranked et leurs coachs. Demander l’accès Voir une partie annotée Windows 10 et 11 · bêta fermée, gratuite · Ascen",
+  "cls": 0,
+  "lcp": 132
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 1920,
+  "ms": 2099,
+  "msgs": [
+   "404 http://localhost:5202/entrainement-solo.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 48
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 1920,
+  "ms": 2106,
+  "msgs": [
+   "404 http://localhost:5202/environnement-equipe.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1920,
+  "ms": 2153,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 46,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "Conditions d'utilisa",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3014,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Conditions d'utilisation Version 0.3 · mise à jour le 21 novembre 2026 1. Le service Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 60
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1920,
+  "ms": 2127,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games"
+  ],
+  "fonts": {
+   "Sofia Sans": 165,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Conditions d'utilisa",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Notes de version"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7118,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Politique de confidentialité Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. Qui est responsable de vos données Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. Le ",
+  "cls": 0,
+  "lcp": 80
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1920,
+  "ms": 2115,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 56
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1920,
+  "ms": 2175,
+  "msgs": [
+   "403 https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5",
+   "Failed to load resource: the server responded with a status of 403 ()"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — the three moments that cost you the game",
+   "lang": "en",
+   "desc": 192,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:The three moments that cost you the game.",
+   "H2:How it works",
+   "H3:You play, Ascend records.",
+   "H3:Ascend finds the moments.",
+   "H3:You work on one objective.",
+   "H2:For teams",
+   "H2:Request access",
+   "H3:Request sent.",
+   "H2:Questions"
+  ],
+  "fonts": {
+   "Sofia Sans": 93,
+   "Big Shoulders Display": 4,
+   "Sofia Sans Condensed": 4
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 18,
+    "h": 36
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 458,
+    "h": 44
+   },
+   {
+    "t": "Send my request",
+    "href": "",
+    "y": 2845,
+    "h": 44
+   }
+  ],
+  "fold": 2,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/",
+   "https://app.asc3nd.app",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "/en/terms"
+  ],
+  "small": [
+   "Is it a cheat?",
+   "Open the web app",
+   "Download for Windows",
+   "Privacy policy",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us"
+  ],
+  "smallN": 10,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 3984,
+  "hOverflow": false,
+  "todo": [
+   "‹Link to provide: Riot’s rule on third-party apps.›",
+   "‹Measure to provide: FPS with and without recording, on an average PC.›"
+  ],
+  "hero": "The three moments that cost you the game. Ascend records your LoL games, finds the moments that cost you gold and tells you which one to work on next. For ranked players and their coaches. Request access See an annotated game Windows 10 and 11 · closed beta, free · Ascend does not touch the game cli",
+  "cls": 0,
+  "lcp": 100
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 1920,
+  "ms": 2112,
+  "msgs": [
+   "404 http://localhost:5202/en/solo-training.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 1920,
+  "ms": 2111,
+  "msgs": [
+   "404 http://localhost:5202/en/team-environment.html",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas."
+  ],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Big Shoulders Display": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/#comment",
+   "/#equipes",
+   "/#questions",
+   "/en/",
+   "/#acces",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Questions",
+   "Notes de version",
+   "Ouvrir l’app web",
+   "Nous écrire",
+   "Conditions d’utilisa",
+   "Politique de confide"
+  ],
+  "smallN": 8,
+  "nav": [
+   "Ascend",
+   "Comment ça marche",
+   "Pour les équipes",
+   "FAQ",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Cette page n’existe pas. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 44
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1920,
+  "ms": 2151,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 45,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 11,
+   "monospace": 1
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes",
+   "Open the web app",
+   "Write to us",
+   "Terms of use"
+  ],
+  "smallN": 9,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 2735,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Terms of Service Version 0.3 · updated November 21, 2026 1. The service Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 68
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1920,
+  "ms": 2163,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice"
+  ],
+  "fonts": {
+   "Sofia Sans": 164,
+   "Big Shoulders Display": 3,
+   "Sofia Sans Condensed": 14,
+   "monospace": 3
+  },
+  "caps": 0,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 18,
+    "h": 36
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/#how",
+   "/en/#teams",
+   "/en/#questions",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Questions",
+   "Release notes"
+  ],
+  "smallN": 12,
+  "nav": [
+   "Ascend",
+   "How it works",
+   "For teams",
+   "FAQ",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6496,
+  "hOverflow": false,
+  "todo": [],
+  "hero": "Privacy Policy Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website 1. Who is responsible for your data Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. The principle: local first B",
+  "cls": 0,
+  "lcp": 68
+ }
+]

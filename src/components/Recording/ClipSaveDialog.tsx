@@ -142,10 +142,14 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
   })
 
   const choice = (key: string, Icon: typeof Save, label: string, onClick: () => void, disabled = false) => (
-    <Button key={key} variant="outline" className="h-auto flex-1 flex-col gap-1.5 py-3" disabled={!!busy || disabled} onClick={onClick} data-testid={`clip-dialog-${key}`}>
-      {busy === key ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
-      <span className="text-sm">{label}</span>
-    </Button>
+    // Direction A (29/11, record-player-3 « Valider le clip »): a row of plain buttons, « Sauvegarder » in the accent.
+    <button key={key} type="button" disabled={!!busy || disabled} onClick={onClick} data-testid={`clip-dialog-${key}`}
+      className={key === 'save'
+        ? 'flex h-9 items-center gap-1.5 rounded-md bg-brand px-5 text-[13px] font-semibold text-ground hover:bg-ink-hi disabled:opacity-50'
+        : 'flex h-9 items-center gap-1.5 rounded-md border border-rule-strong px-4 text-[13px] font-semibold text-ink-hi hover:border-brand disabled:opacity-50'}>
+      {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
+      {label}
+    </button>
   )
 
   return (
@@ -153,15 +157,16 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
       <DialogContent className="max-w-md" data-testid="clip-save-dialog">
         <DialogHeader>
           <DialogTitle>{t('recording.clip.dialog.title')}</DialogTitle>
-          <DialogDescription className="font-mono text-xs">{formatMs(range.startMs)} → {formatMs(range.endMs)}</DialogDescription>
+          <DialogDescription className="text-xs tabular-nums">{formatMs(range.startMs)} → {formatMs(range.endMs)}</DialogDescription>
         </DialogHeader>
 
-        <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder={t('recording.clip.title')} aria-label={t('recording.clip.title')}
+        <label className="block text-[12px] text-ink-low" htmlFor="clip-title">{t('recording.clip.title')}</label>
+        <input id="clip-title" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder={t('recordPlayer.clipTitleExample')} aria-label={t('recording.clip.title')}
           disabled={!!clipId} autoFocus
-          className="w-full rounded-md border border-hextech-border-dim bg-hextech-black px-2.5 py-1.5 text-sm text-hextech-text focus:border-hextech-gold focus:outline-none disabled:opacity-60" />
+          className="-mt-2 h-9 w-full rounded-md border border-field bg-ground px-3 text-[13px] text-ink-hi focus:border-brand focus:outline-none disabled:opacity-60" />
 
         {step === 'choose' && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {choice('save', Save, t('recording.clip.dialog.save'), () => void save())}
             {choice('share', Share2, t('recording.clip.dialog.share'), () => void share())}
           </div>
@@ -169,8 +174,8 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
 
         {step === 'share' && !result && (
           <div className="space-y-2">
-            <p className="text-xs text-hextech-green">✓ {t('recording.clip.inMyClips')}</p>
-            <div className="flex gap-2">
+            <p className="text-xs text-win">✓ {t('recording.clip.inMyClips')}</p>
+            <div className="flex flex-wrap gap-2">
               {ytAvailable && (ytConnected === false
                 ? choice('youtube', Youtube, t('recording.clip.youtubeConnect'), () => navigate('/settings'))
                 : choice('youtube', Youtube, busy === 'youtube' && ytProgress != null ? t('recording.clip.youtubeProgress', { percent: Math.round(ytProgress) }) : t('recording.clip.youtube'), () => void youtube(), ytConnected === null))}
@@ -180,24 +185,24 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
             {ytAvailable && ytConnected && <YoutubeTermsNote />}
             {/* No length limit since beta.23; YouTube takes more than 15 min only from a phone-verified channel. */}
             {ytAvailable && (ytUnverified || range.endMs - range.startMs > 15 * 60_000) && (
-              <p className="text-[11px] text-hextech-text-dim" data-testid="youtube-15min">
+              <p className="text-[11px] text-ink-low" data-testid="youtube-15min">
                 {t('recording.clip.dialog.youtubeLong')}{' '}
-                <a href={YOUTUBE_VERIFY_URL} target="_blank" rel="noreferrer" className="text-hextech-gold hover:underline">youtube.com/verify</a>
+                <a href={YOUTUBE_VERIFY_URL} target="_blank" rel="noreferrer" className="text-brand hover:underline">youtube.com/verify</a>
               </p>
             )}
           </div>
         )}
 
         {step === 'discord' && (
-          hooks === null ? <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
-          : hooks.length === 0 ? <p className="text-sm text-hextech-text-dim">{t('recording.clip.noWebhook')}</p>
+          hooks === null ? <Loader2 className="h-5 w-5 animate-spin text-brand" />
+          : hooks.length === 0 ? <p className="text-sm text-ink-low">{t('recording.clip.noWebhook')}</p>
           : (
             <div className="space-y-2">
               <select value={hookId} onChange={(e) => setHookId(e.target.value)} aria-label={t('recording.clip.webhook')}
-                className="w-full rounded-md border border-hextech-border-dim bg-hextech-elevated px-2 py-2 text-sm text-hextech-text">
+                className="w-full rounded-md border border-rule bg-raised px-2 py-2 text-sm text-ink">
                 {hooks.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
               </select>
-              {bigFile && <p className="text-[11px] text-hextech-gold" data-testid="temp-link-warning">{t('share.tempLinkWarning')}</p>}
+              {bigFile && <p className="text-[11px] text-brand" data-testid="temp-link-warning">{t('share.tempLinkWarning')}</p>}
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setStep('share')}>{t('recording.clip.dialog.back')}</Button>
                 <Button size="sm" disabled={!hook || !!busy} onClick={() => void discord()}>
@@ -210,7 +215,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
 
         {step === 'link' && !result && (
           <div className="space-y-2" data-testid="temp-link-warning">
-            <p className="text-[11px] text-hextech-gold">{t('share.tempLinkWarning')}</p>
+            <p className="text-[11px] text-brand">{t('share.tempLinkWarning')}</p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setStep('share')}>{t('recording.clip.dialog.back')}</Button>
               <Button size="sm" disabled={!!busy} onClick={() => void tempLink()}>
@@ -222,9 +227,9 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
 
         {result && (
           <div className="space-y-2">
-            <p className="break-all font-mono text-xs text-hextech-text-dim">
+            <p className="break-all tabular-nums text-xs text-ink-low">
               {result.kind === 'youtube' ? t('recording.clip.youtubeLink') : t('recording.clip.dialog.linkLabel')}{' '}
-              <a href={result.url} target="_blank" rel="noreferrer" className="text-hextech-gold hover:underline">{result.url}</a>
+              <a href={result.url} target="_blank" rel="noreferrer" className="text-brand hover:underline">{result.url}</a>
             </p>
             <div className="flex justify-end gap-2">
               {result.kind === 'youtube' && <Button variant="outline" size="sm" onClick={() => setYtDiscord(true)} data-testid="clip-discord">{t('recording.clip.discord')}</Button>}

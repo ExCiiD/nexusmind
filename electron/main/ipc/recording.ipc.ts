@@ -9,6 +9,7 @@ import { queueAutoUpload } from '../youtubeAutoUpload'
 import { assertClipRange, isInsideDirs, CLIP_NOTE_MAX, CLIP_TITLE_MAX } from '../clipCore'
 import { probeDuration } from '../recorder'
 import { getActiveRecorder } from '../recorderBackend'
+import { isRecordingFinalizing } from '../recordingFinalizeState'
 import { enterRecordingBackground, leaveRecordingBackground } from '../windowFocus'
 import {
   recordingManager,
@@ -719,6 +720,10 @@ export function registerRecordingHandlers() {
       })),
     }
   })
+
+  // 29/11/2026: the review page opens while the video that just stopped is still being finalised (remux): the
+  // player asks, so it shows its "Finalizing…" overlay instead of "no recording" until recording:ready.
+  ipcMain.handle('recording:is-finalizing', () => isRecordingFinalizing())
 
   ipcMain.handle('recording:get', async (_event, gameId: string) => {
     const prisma = getPrisma()

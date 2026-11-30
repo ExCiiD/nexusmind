@@ -2,16 +2,19 @@ import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { deriveOffsetSec, gameTimeToVideoTime } from '@/lib/eventSync'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
-import { ChevronDown, ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Sword, Skull, Handshake, Flame, Crown, Eye, Bug, RadioTower, ShieldOff, Shield, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, PanelLeftDashed, PanelRightDashed, Crosshair } from 'lucide-react'
+import { ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Sword, Skull, Handshake, Flame, Crown, Eye, Bug, RadioTower, ShieldOff, Shield, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, Crosshair } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { resolveUnknownDuration } from '@/lib/mediaCore'
 import type { TimelineNote } from '@/components/ReviewForm/TimelineNoteInput'
 import type { GameEvent, GameEventType, Mistake, MistakeTag, Bookmark as BookmarkData } from '@/lib/ipc'
 import { mistakePlayFromSec } from '@/lib/microReview/playbackWindow'
-import { isMicroReviewBookmark, layerOfEvent, layerOfMistake, markerOpacity, readHiddenEvents, saveHiddenEvents, toggleHidden, type PlayerLayers } from '@/lib/playerLayers'
+import { NOTE_BOOKMARK_COLOR, isMicroReviewBookmark, layerOfEvent, layerOfMistake, markerOpacity, readHiddenEvents, saveHiddenEvents, toggleHidden, type PlayerLayers } from '@/lib/playerLayers'
 import { useReviewPlayerStore, type ReviewClip } from '@/store/useReviewPlayerStore'
 import { clipLengthLabel, defaultClipRange, dragClipHandle, loopTarget, setClipIn, setClipOut, type ClipRange } from '@/lib/clipEdit'
-import { IconBtn, PlayerBarV2, type BarMarker } from './PlayerBarV2'
+import { BarTextBtn, IconBtn, PlayerBarV2, type BarMarker } from './PlayerBarV2'
+import { RecordSidePanel, type SideRow, type SideTab } from './RecordSidePanel'
+import { DATA_COLOR, SEVERITY_COLOR, SEVERITY_GLYPH, severityOf } from './annotation'
 import { NotePopover } from './NotePopover'
 import { TagAutocomplete } from '@/components/MicroReview/TagAutocomplete'
 import { PlayerFilterChips, type EventFilterMode, type FilterChip } from './PlayerFilterChips'
@@ -22,16 +25,16 @@ import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 // important events (player K/D/A, objectives), muted for buildings so
 // 50+ markers stay readable.
 const EVENT_COLORS: Record<GameEventType, string> = {
-  kill:      'bg-emerald-500 text-black',
-  death:     'bg-red-500 text-white',
-  assist:    'bg-yellow-400 text-black',
-  dragon:    'bg-orange-500 text-black',
-  baron:     'bg-purple-600 text-white',
-  voidgrub:  'bg-emerald-700 text-white',
-  herald:    'bg-blue-500 text-white',
-  turret:    'bg-zinc-300 text-black',
-  inhibitor: 'bg-pink-500 text-white',
-  plate:     'bg-zinc-500 text-white',
+  kill:      'bg-win text-ground',
+  death:     'bg-fatale text-ground',
+  assist:    'bg-ink-hi text-ground',
+  dragon:    'bg-side text-ground',
+  baron:     'bg-side text-ground',
+  voidgrub:  'bg-side text-ground',
+  herald:    'bg-side text-ground',
+  turret:    'bg-raised text-ink-hi',
+  inhibitor: 'bg-raised text-ink-hi',
+  plate:     'bg-raised text-ink',
 }
 
 const EVENT_ICONS: Record<GameEventType, LucideIcon> = {
@@ -103,6 +106,9 @@ const OBJECTIVE_TYPES = new Set<GameEventType>([
   'dragon', 'baron', 'herald', 'voidgrub', 'turret', 'inhibitor',
 ])
 
+/** « moyenne » → « Moyenne » (V1 words are stored lower-case; a label starts with a capital). */
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 function fmt(seconds: number): string {
   if (!isFinite(seconds)) return '0:00'
   const h = Math.floor(seconds / 3600)
@@ -113,6 +119,21 @@ function fmt(seconds: number): string {
 }
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]
+const PREFS_KEY = 'nm.player.playback'
+function readPlayerPrefs(): { volume: number; muted: boolean; speed: number } {
+  try {
+    const o = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')
+    if (o && typeof o === 'object') return {
+      volume: typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1 ? o.volume : 1,
+      muted: o.muted === true,
+      speed: SPEEDS.includes(o.speed) ? o.speed : 1,
+    }
+  } catch { /* per-device convenience */ }
+  return { volume: 1, muted: false, speed: 1 }
+}
+function savePlayerPrefs(p: { volume: number; muted: boolean; speed: number }) {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)) } catch { /* per-device convenience */ }
+}
 const ZOOM_LEVELS = [1, 2, 5, 10] as const
 type ZoomLevel = (typeof ZOOM_LEVELS)[number]
 type SidebarPosition = 'right' | 'left' | 'hidden'
@@ -169,6 +190,8 @@ interface VideoReviewPlayerProps {
   layers?: PlayerLayers
   /** Current video time and duration (seconds), for the clip mode's bounds (spec § 19). */
   onTimeChange?: (sec: number, durationSec: number) => void
+  /** 29/11/2026: the video's duration as soon as it is known (the review flags a recording much shorter than its game). */
+  onDurationKnown?: (durationSec: number) => void
   /** Clip mode « ↻ Aperçu »: plays this selection (video ms) in a loop. */
   loopRange?: { startMs: number; endMs: number } | null
   /** A seek in video time (clip mode's track); the nonce makes the same time seekable twice. */
@@ -213,32 +236,50 @@ interface VideoReviewPlayerProps {
   /** Triggered by hotkey `b` or the inline bookmark button. */
   onAddBookmark?: (payload: { videoTimeMs: number; label?: string }) => Promise<void> | void
   onDeleteBookmark?: (id: string) => Promise<void> | void
+  /**
+   * The record player (direction A, 29/11): its own side panel (Notes · Erreurs · Repères) next to the video, placed
+   * right / left / hidden with « Panneau » and P. The Review keeps the page's right panel instead.
+   */
+  sidePanel?: boolean
+  /** « Replay instantané » (29/11): what has arrived; drives the status line and the « … » placeholders. */
+  loadState?: PlayerLoadState
+}
+
+/** What the player has received so far, stage by stage (Back's « replay instantané », 29/11). */
+export interface PlayerLoadState {
+  events: 'pending' | 'ready' | 'none'
+  eventsCount: number
+  mistakes: 'pending' | 'ready'
 }
 
 export function VideoReviewPlayer({
   src, notes, onAddNote, onEditNote, onDeleteNote, onFileNotFound, readonly,
   clipping, clipRange, onClipRangeChange,
   videoMaxHeight = 'max-h-[480px]',
-  gameEvents, gameMeta, seekToGameTimeSec, seekNonce, clip, layers, onTimeChange, loopRange, seekVideo, onClip, clipRecordingId, clipOpen, onClipModeChange, onClipSaved,
+  gameEvents, gameMeta, seekToGameTimeSec, seekNonce, clip, layers, onTimeChange, onDurationKnown, loopRange, seekVideo, onClip, clipRecordingId, clipOpen, onClipModeChange, onClipSaved,
   onLayersChange, hideMistakes, onTakeNote, onTogglePanel, panelOpen, panelSide = 'right', onToggleSide, panelTabLabel, barExtra,
   mistakes, mistakeTags, onAddMistake, onDeleteMistake,
-  bookmarks, onAddBookmark, onDeleteBookmark,
+  bookmarks, onAddBookmark, onDeleteBookmark, sidePanel, loadState,
 }: VideoReviewPlayerProps) {
   // Subscribes to language changes; strings below use i18n.t because this
   // component has many local variables named `t` (times, tags).
   useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
+  // 30/11/2026: true while the real length of a raw webm is being read (seek far, then back): no time reported meanwhile.
+  const resolvingDurationRef = useRef(false)
   const progressRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const volumeRef = useRef<HTMLInputElement>(null)
   const markInputRef = useRef<HTMLInputElement>(null)
 
   const [playing, setPlaying] = useState(false)
-  const [muted, setMuted] = useState(false)
-  const [volume, setVolume] = useState(1)
+  // Sound and speed are kept per device (29/11: « speed and volume are kept »), across clips, games and sessions.
+  const [muted, setMuted] = useState(() => readPlayerPrefs().muted)
+  const [volume, setVolume] = useState(() => readPlayerPrefs().volume)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [speed, setSpeed] = useState(1)
+  const [speed, setSpeed] = useState(() => readPlayerPrefs().speed)
+  useEffect(() => { savePlayerPrefs({ volume, muted, speed }) }, [volume, muted, speed])
   const [hoverTime, setHoverTime] = useState<number | null>(null)
   const [hoverX, setHoverX] = useState(0)
   const [marking, setMarking] = useState(false)
@@ -251,7 +292,12 @@ export function VideoReviewPlayer({
   const [awaitingMetadata, setAwaitingMetadata] = useState(false)
   // Track how many auto-retries we've fired so we don't loop infinitely.
   const retryCountRef = useRef(0)
-  const [sidebarPosition, setSidebarPosition] = useState<SidebarPosition>('right')
+  // The record player's panel side (P): right → left → hidden, remembered per device.
+  const [sidebarPosition, setSidebarPosition] = useState<SidebarPosition>(() => {
+    try { const v = localStorage.getItem('nm.player.sidePosition'); if (v === 'left' || v === 'hidden' || v === 'right') return v } catch { /* per-device convenience */ }
+    return 'right'
+  })
+  useEffect(() => { try { localStorage.setItem('nm.player.sidePosition', sidebarPosition) } catch { /* per-device convenience */ } }, [sidebarPosition])
   // Which sidebar sections are visible. The sidebar exists in BOTH windowed
   // and fullscreen modes, and shows several sections AT ONCE (notes +
   // mistakes + bookmarks) — the chips just filter what's listed. Persisted so
@@ -339,7 +385,7 @@ export function VideoReviewPlayer({
   // the user has decided the auto-detector is trustworthy). Persisted to
   // localStorage so the choice sticks across recordings.
   const [showAutoDetected, setShowAutoDetected] = useState<boolean>(() => {
-    try { return localStorage.getItem('nm.player.showAutoDetected') === '1' } catch { return false }
+    try { return localStorage.getItem('nm.player.showAutoDetected') !== '0' } catch { return true }
   })
   useEffect(() => {
     try { localStorage.setItem('nm.player.showAutoDetected', showAutoDetected ? '1' : '0') } catch { /* ignore */ }
@@ -515,6 +561,24 @@ export function VideoReviewPlayer({
     return out
   }, [mistakes, showAutoDetected, gameMeta, duration, layers])
 
+  // The record player's panel (R-1, 29/11): P shows it again on the last side used; Shift+P and « Panneau ▸ » switch.
+  const lastSideRef = useRef<'left' | 'right'>(sidebarPosition === 'left' ? 'left' : 'right')
+  useEffect(() => {
+    if (sidebarPosition === 'hidden') return
+    lastSideRef.current = sidebarPosition
+    try { localStorage.setItem('nm.player.sideLast', sidebarPosition) } catch { /* per-device convenience */ }
+  }, [sidebarPosition])
+  const togglePanel = useCallback(() => {
+    setSidebarPosition((pos) => {
+      if (pos !== 'hidden') return 'hidden'
+      try { const v = localStorage.getItem('nm.player.sideLast'); if (v === 'left' || v === 'right') return v } catch { /* per-device convenience */ }
+      return lastSideRef.current
+    })
+  }, [])
+  const switchPanelSide = useCallback(() => {
+    setSidebarPosition((pos) => (pos === 'hidden' ? lastSideRef.current : pos === 'left' ? 'right' : 'left'))
+  }, [])
+
   const cycleSidebar = useCallback(() => {
     setSidebarPosition((pos) => {
       if (pos === 'right') return 'left'
@@ -679,10 +743,17 @@ export function VideoReviewPlayer({
   }, [loopRange?.startMs, loopRange?.endMs]) // eslint-disable-line react-hooks/exhaustive-deps -- once per selection
   useEffect(() => {
     if (!layers) return
-    const sync = () => setIsFullscreen(!!document.fullscreenElement && document.fullscreenElement === containerRef.current)
+    const sync = () => {
+      const on = !!document.fullscreenElement && document.fullscreenElement === containerRef.current
+      setIsFullscreen((was) => {
+        // R-12 (29/11): a bar hidden in fullscreen comes back in the windowed player.
+        if (was && !on) setBarHidden(false)
+        return on
+      })
+    }
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
-  }, [layers])
+  }, [layers, setBarHidden])
   // Beta.20: the side panel takes the player's height (video + bar).
   useEffect(() => {
     const el = containerRef.current
@@ -938,6 +1009,18 @@ export function VideoReviewPlayer({
     revealSidebar('mistakes')
   }, [gameMeta, revealSidebar]) // eslint-disable-line react-hooks/exhaustive-deps -- currentOffsetSec reads gameMeta and the video
 
+  // Échap closes the Erreur / Repère pop-over wherever the focus is inside it (like the note's).
+  useEffect(() => {
+    if (!mistakeDialogOpen && !bookmarkDialogOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault(); e.stopPropagation()
+      setMistakeDialogOpen(false); setBookmarkDialogOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [mistakeDialogOpen, bookmarkDialogOpen])
+
   const openBookmarkDialog = useCallback(() => {
     const v = videoRef.current
     if (!v) return
@@ -952,8 +1035,13 @@ export function VideoReviewPlayer({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return
-      switch (e.key) {
+      // Never while typing, nor inside a dialog or pop-over (its own keys: Entrée, Échap, Espace on a button).
+      const el = e.target as HTMLElement | null
+      if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || el.closest?.('[role="dialog"]'))) return
+      // Ctrl / Cmd shortcuts belong to the app (AltGr, i.e. Ctrl+Alt, still types [ ] on AZERTY).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) return
+      // Letters are matched whatever the case (Caps Lock, Shift: R-10, 29/11); symbols and named keys as they come.
+      switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
         case ' ': e.preventDefault(); togglePlay(); break
         case 'ArrowLeft': e.preventDefault(); skip(-5); break
         case 'ArrowRight': e.preventDefault(); skip(5); break
@@ -962,6 +1050,8 @@ export function VideoReviewPlayer({
         case 'k': togglePlay(); break
         case 'm': toggleMute(); break
         case 'f': toggleFullscreen(); break
+        // Échap leaves the player's fullscreen (the browser does it too; this also covers a shell that would not).
+        case 'Escape': if (layers && document.fullscreenElement && document.fullscreenElement === containerRef.current) void document.exitFullscreen().catch(() => {}); break
         case 'n':
           // The Review's player (spec § 19): N = « Prise de note ». Elsewhere it still cycles the sidebar.
           if (layers && onTakeNote) { e.preventDefault(); openNoteRef.current?.() }
@@ -969,7 +1059,9 @@ export function VideoReviewPlayer({
           break
         case 'p':
           // The Review's player (spec § 19): P hides / shows the right panel.
-          if (layers && onTogglePanel) { e.preventDefault(); onTogglePanel() }
+          // P hides / shows the panel, Shift+P switches its side (DECISIONS 29/11, review R-1).
+          if (layers && onTogglePanel) { e.preventDefault(); if (e.shiftKey) onToggleSide?.(); else onTogglePanel() }
+          else if (layers && sidePanel) { e.preventDefault(); if (e.shiftKey) switchPanelSide(); else togglePanel() }
           break
         case 'e':
           // The Review's player (spec § 19): E = « Erreur » at the current time (opens the tag picker).
@@ -1015,7 +1107,7 @@ export function VideoReviewPlayer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [togglePlay, skip, seekBy, speed, changeSpeed, isFullscreen, cycleSidebar, onAddMistake, gameMeta, onAddBookmark, toggleMute, openMistakeDialog, openBookmarkDialog, layers, readonly, onTakeNote, onTogglePanel]) // eslint-disable-line react-hooks/exhaustive-deps -- toggleFullscreen only reads layers and the container
+  }, [togglePlay, skip, seekBy, speed, changeSpeed, isFullscreen, cycleSidebar, onAddMistake, gameMeta, onAddBookmark, toggleMute, openMistakeDialog, openBookmarkDialog, layers, readonly, onTakeNote, onTogglePanel, sidePanel, onToggleSide, togglePanel, switchPanelSide]) // eslint-disable-line react-hooks/exhaustive-deps -- toggleFullscreen only reads layers and the container
 
   // ── Mark moment ──────────────────────────────────────────────────────────────
 
@@ -1108,12 +1200,9 @@ export function VideoReviewPlayer({
 
   if (videoError) {
     return (
-      <div className="rounded-xl bg-[#050A10] border border-white/10 flex flex-col items-center justify-center py-10 gap-3 text-center px-4">
-        <div className="rounded-full bg-white/5 p-4">
-          <X className="h-8 w-8 text-white/30" />
-        </div>
-        <p className="text-sm font-medium text-white/60">{i18n.t('record.player.fileNotFound')}</p>
-        <p className="text-xs text-white/30 max-w-xs">
+      <div className="flex aspect-video max-h-[60vh] flex-col items-center justify-center gap-1.5 rounded-md border border-rule bg-surface px-6 text-center" data-testid="video-file-not-found">
+        <p className="text-[15px] font-semibold text-ink-hi">{i18n.t('record.player.fileNotFound')}</p>
+        <p className="max-w-sm text-[13px] text-ink">
           {i18n.t('record.player.fileNotFoundDesc')}
         </p>
       </div>
@@ -1137,7 +1226,7 @@ export function VideoReviewPlayer({
       <div key={originalIndex} className="flex items-start gap-2 group/note">
         <button
           onClick={() => seekTo(note.videoTime!)}
-          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-[#00C8C8] bg-[#00C8C8]/10 hover:bg-[#00C8C8]/20 transition-colors"
+          className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-[10px] text-brand bg-brand/10 hover:bg-brand/20 transition-colors"
         >
           ▶ {fmt(note.videoTime!)}
         </button>
@@ -1152,7 +1241,7 @@ export function VideoReviewPlayer({
               if (e.key === 'Enter') { e.preventDefault(); commitEditNote() }
               if (e.key === 'Escape') { e.preventDefault(); cancelEditNote() }
             }}
-            className="flex-1 min-w-0 bg-transparent border-b border-[#00C8C8]/40 text-xs text-white focus:outline-none focus:border-[#00C8C8] py-0.5"
+            className="flex-1 min-w-0 bg-transparent border-b border-brand/40 text-xs text-ink-hi focus:outline-none focus:border-brand py-0.5"
           />
         ) : (
           <>
@@ -1161,18 +1250,18 @@ export function VideoReviewPlayer({
                 type="button"
                 onClick={() => startEditNote(originalIndex, note.note)}
                 title={i18n.t('record.player.clickToEdit')}
-                className="text-white/70 leading-tight pt-0.5 text-xs flex-1 break-words text-left hover:text-white transition-colors cursor-text"
+                className="text-ink leading-tight pt-0.5 text-xs flex-1 break-words text-left hover:text-ink-hi transition-colors cursor-text"
               >
                 {note.note}
               </button>
             ) : (
-              <span className="text-white/70 leading-tight pt-0.5 text-xs flex-1 break-words">{note.note}</span>
+              <span className="text-ink leading-tight pt-0.5 text-xs flex-1 break-words">{note.note}</span>
             )}
             {canDelete && (
               <button
                 onClick={() => handleDeleteNote(originalIndex)}
                 title={i18n.t('record.player.deleteNote')}
-                className="opacity-0 group-hover/note:opacity-100 transition-opacity shrink-0 text-white/40 hover:text-[#E24C3A] p-0.5"
+                className="opacity-0 group-hover/note:opacity-100 transition-opacity shrink-0 text-ink-low hover:text-fatale p-0.5"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -1186,9 +1275,9 @@ export function VideoReviewPlayer({
   // ── Mark input (used both inline and in sidebar) ─────────────────────────────
 
   const markInputBlock = marking && (
-    <div className="flex items-center gap-2 rounded-lg border border-[#00C8C8]/40 bg-[#00C8C8]/5 p-2.5">
-      <Bookmark className="h-3.5 w-3.5 text-[#00C8C8] shrink-0" />
-      <span className="text-xs font-mono text-[#00C8C8] shrink-0 bg-[#00C8C8]/10 rounded px-1.5 py-0.5">
+    <div className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand/5 p-2.5">
+      <Bookmark className="h-3.5 w-3.5 text-brand shrink-0" />
+      <span className="text-xs tabular-nums text-brand shrink-0 bg-brand/10 rounded px-1.5 py-0.5">
         {fmt(markedAt)}
       </span>
       <input
@@ -1202,18 +1291,19 @@ export function VideoReviewPlayer({
           if (e.key === 'Escape') { setMarking(false); setPendingNote('') }
         }}
         placeholder={i18n.t('record.player.describeMoment')}
-        className="flex-1 bg-transparent text-sm text-white placeholder:text-white/30 focus:outline-none min-w-0"
+        className="flex-1 bg-transparent text-sm text-ink-hi placeholder:text-ink-low focus:outline-none min-w-0"
       />
       <button
+        aria-label={i18n.t('common.confirm')}
         onClick={confirmMark}
         disabled={!pendingNote.trim()}
-        className="text-green-400 hover:opacity-80 disabled:opacity-30 transition-opacity shrink-0"
+        className="text-win hover:opacity-80 disabled:opacity-30 transition-opacity shrink-0"
       >
         <Check className="h-4 w-4" />
       </button>
       <button
         onClick={() => { setMarking(false); setPendingNote('') }}
-        className="text-white/40 hover:text-red-400 transition-colors shrink-0"
+        className="text-ink-low hover:text-fatale transition-colors shrink-0"
       >
         <X className="h-4 w-4" />
       </button>
@@ -1222,88 +1312,94 @@ export function VideoReviewPlayer({
 
   // ── Reusable dialog blocks (rendered inside the sidebar in both modes) ──
 
+  // Direction A pop-overs (record-player-3 « Prise de note et repère », « Taguer une erreur »).
   const bookmarkDialogBlock = bookmarkDialogOpen && (
-    <div className="rounded-lg border border-hextech-cyan/40 bg-hextech-cyan/5 p-2.5 flex items-center gap-2">
-      <Bookmark className="h-3.5 w-3.5 text-hextech-cyan shrink-0" />
-      <span className="text-xs font-mono text-hextech-cyan shrink-0 bg-hextech-cyan/10 rounded px-1.5 py-0.5">
-        {fmt(bookmarkAtMs / 1000)}
-      </span>
-      <input
-        autoFocus
-        type="text"
-        value={bookmarkLabel}
-        onChange={(e) => setBookmarkLabel(e.target.value)}
-        placeholder={i18n.t('record.player.labelOptional')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') saveBookmark()
-          if (e.key === 'Escape') setBookmarkDialogOpen(false)
-        }}
-        className="flex-1 bg-transparent text-sm text-white placeholder:text-white/30 focus:outline-none min-w-0"
-      />
-      <button onClick={saveBookmark} className="text-green-400 hover:opacity-80 shrink-0">
-        <Check className="h-4 w-4" />
-      </button>
-      <button onClick={() => setBookmarkDialogOpen(false)} className="text-white/40 hover:text-white shrink-0">
-        <X className="h-4 w-4" />
-      </button>
+    <div className="space-y-2.5" data-testid="bookmark-popover-body">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-ink-hi">{i18n.t('recordPlayer.bookmarkAt', { time: fmt(bookmarkAtMs / 1000) })}</span>
+        <button type="button" onClick={() => setBookmarkDialogOpen(false)} className="-mr-1.5 flex h-6 w-6 items-center justify-center rounded-md text-ink-low hover:bg-surface hover:text-ink-hi" title={i18n.t('record.player.closeEsc')} aria-label={i18n.t('record.player.closeEsc')}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          autoFocus
+          type="text"
+          value={bookmarkLabel}
+          onChange={(e) => setBookmarkLabel(e.target.value)}
+          placeholder={i18n.t('record.player.labelOptional')}
+          aria-label={i18n.t('record.player.labelOptional')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); void saveBookmark() }
+            if (e.key === 'Escape') { e.preventDefault(); setBookmarkDialogOpen(false) }
+          }}
+          className="h-8 min-w-0 flex-1 rounded-md border border-field bg-ground px-2.5 text-[13px] text-ink-hi placeholder:text-ink-low focus:border-brand focus:outline-none"
+        />
+        <button type="button" onClick={() => void saveBookmark()} data-testid="bookmark-save"
+          className="h-8 shrink-0 rounded-md border border-rule-strong px-3 text-[13px] font-semibold text-ink-hi hover:border-brand">
+          {i18n.t('record.player.save')}
+        </button>
+      </div>
     </div>
   )
 
   const mistakeDialogBlock = mistakeDialogOpen && (
-    <div className="rounded-lg border border-amber-400/40 bg-amber-500/5 p-3 space-y-2.5">
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 text-amber-300" />
-        <span className="text-xs text-amber-200">
-          Tag a mistake at game time{' '}
-          <span className="font-mono bg-amber-500/15 rounded px-1.5">{fmt(mistakeAtSec)}</span>
-        </span>
-        <div className="flex-1" />
-        <button onClick={() => setMistakeDialogOpen(false)} className="text-white/40 hover:text-white" title={i18n.t('record.player.closeEsc')}>
-          <X className="h-3.5 w-3.5" />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-ink-hi">{i18n.t('recordPlayer.mistakeAt', { time: fmt(mistakeAtSec) })}</span>
+        <button type="button" onClick={() => setMistakeDialogOpen(false)} className="-mr-1.5 flex h-6 w-6 items-center justify-center rounded-md text-ink-low hover:bg-surface hover:text-ink-hi" title={i18n.t('record.player.closeEsc')} aria-label={i18n.t('record.player.closeEsc')}>
+          <X className="h-4 w-4" />
         </button>
       </div>
 
       {/* Tag search with auto-completion (beta.20): type, ↑ ↓, Entrée. */}
       {(mistakeTags?.length ?? 0) === 0 ? (
-        <span className="text-[10px] text-white/40">{i18n.t('record.player.noTags')}</span>
+        <span className="text-[12px] text-ink-low">{i18n.t('record.player.noTags')}</span>
       ) : (
-        <TagAutocomplete tags={mistakeTags ?? []} autoFocus placeholder={i18n.t('record.player.filterTags')}
+        <TagAutocomplete tags={mistakeTags ?? []} autoFocus placeholder={i18n.t('recordPlayer.tagSearch')}
           value={(mistakeTags ?? []).find((t) => t.id === mistakeTagId) ?? null} onPick={(t) => setMistakeTagId(t.id)} />
       )}
 
-      <textarea
-        value={mistakeNote}
-        onChange={(e) => setMistakeNote(e.target.value)}
-        placeholder={i18n.t('record.player.noteOptional')}
-        rows={2}
-        className="w-full rounded bg-black/30 border border-white/10 text-xs text-white p-2 resize-none focus:outline-none focus:border-amber-400/40"
-      />
-
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] text-white/40 uppercase tracking-wider">{i18n.t('record.player.severity')}</span>
+      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={i18n.t('recordPlayer.severity')}>
+        <span className="mr-1 text-[12px] text-ink-low">{i18n.t('recordPlayer.severity')}</span>
         {([1, 2, 3] as const).map((s) => (
           <button
             key={s}
+            type="button"
+            role="radio"
+            aria-checked={mistakeSeverity === s}
             onClick={() => setMistakeSeverity(s)}
+            data-testid={`severity-${s}`}
             className={cn(
-              'rounded px-2 py-0.5 text-[10px] font-semibold uppercase transition-colors',
-              mistakeSeverity === s
-                ? s === 1 ? 'bg-emerald-500/30 text-emerald-200'
-                  : s === 2 ? 'bg-amber-500/30 text-amber-200'
-                  : 'bg-[#E24C3A]/30 text-red-200'
-                : 'bg-white/5 text-white/40 hover:bg-white/10',
+              'flex h-7 items-center gap-2 rounded-md border px-2.5 text-[12px] transition-colors',
+              mistakeSeverity === s ? 'text-ink-hi' : 'border-rule text-ink hover:border-rule-strong',
             )}
+            style={mistakeSeverity === s ? { borderColor: SEVERITY_COLOR[s] } : undefined}
           >
-            {s === 1 ? i18n.t('record.player.sevMinor') : s === 2 ? i18n.t('record.player.sevStandard') : i18n.t('record.player.sevCritical')}
+            <span className="font-bold" style={{ color: SEVERITY_COLOR[s] }}>{SEVERITY_GLYPH[s]}</span>
+            {capFirst(i18n.t(`recordPlayer.sev.${s}`))}
           </button>
         ))}
-        <div className="flex-1" />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={mistakeNote}
+          onChange={(e) => setMistakeNote(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && mistakeTagId) { e.preventDefault(); void saveMistake() } }}
+          placeholder={i18n.t('record.player.noteOptional')}
+          aria-label={i18n.t('record.player.noteOptional')}
+          className="h-8 min-w-0 flex-1 rounded-md border border-field bg-ground px-2.5 text-[13px] text-ink-hi placeholder:text-ink-low focus:border-brand focus:outline-none"
+        />
         <button
-          onClick={saveMistake}
+          type="button"
+          onClick={() => void saveMistake()}
           disabled={!mistakeTagId || savingMistake}
-          className="rounded bg-amber-500 text-black px-3 py-1 text-xs font-semibold hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          data-testid="mistake-save"
+          className="flex h-8 shrink-0 items-center rounded-md bg-brand px-4 text-[13px] font-semibold text-ground hover:bg-ink-hi disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {savingMistake ? <Loader2 className="h-3 w-3 animate-spin" /> : i18n.t('record.player.save')}
+          {savingMistake ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : i18n.t('record.player.save')}
         </button>
       </div>
     </div>
@@ -1330,14 +1426,14 @@ export function VideoReviewPlayer({
 
   const notesSection = (
     <section className="space-y-1.5">
-      <p className="text-[9px] text-white/30 uppercase tracking-widest font-semibold flex items-center gap-1.5">
+      <p className="text-[9px] text-ink-low font-semibold flex items-center gap-1.5">
         <MessageSquare className="h-3 w-3" /> Notes
       </p>
       {marking && markInputBlock}
       {videoNotes.length === 0 && !marking ? (
-        <p className="text-[11px] text-white/25">
+        <p className="text-[11px] text-ink-low">
           {i18n.t('record.player.noMoments')}
-          {!readonly && onAddNote && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-white/10 font-mono">{i18n.t('record.player.mark')}</kbd>.</>}
+          {!readonly && onAddNote && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-raised tabular-nums">{i18n.t('record.player.mark')}</kbd>.</>}
         </p>
       ) : (
         videoNotes.map(({ note, originalIndex }) => renderNoteRow(note, originalIndex))
@@ -1348,7 +1444,7 @@ export function VideoReviewPlayer({
   const mistakesSection = (
     <section className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[9px] text-amber-200/60 uppercase tracking-widest font-semibold flex items-center gap-1.5">
+        <p className="text-[9px] text-grave font-semibold flex items-center gap-1.5">
           <AlertTriangle className="h-3 w-3" /> Mistakes
         </p>
         {(mistakes?.some((m) => m.autoDetected) ?? false) && (
@@ -1356,8 +1452,8 @@ export function VideoReviewPlayer({
             onClick={() => setShowAutoDetected((v) => !v)}
             title={showAutoDetected ? i18n.t('record.player.hideAuto') : i18n.t('record.player.showAuto')}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider transition-colors',
-              showAutoDetected ? 'bg-amber-500/30 text-amber-200' : 'bg-white/5 text-white/40 hover:bg-white/10',
+              'rounded px-1.5 py-0.5 text-[9px] font-semibold   transition-colors',
+              showAutoDetected ? 'bg-grave/30 text-grave' : 'bg-raised text-ink-low hover:bg-raised',
             )}
           >
             Auto {showAutoDetected ? 'on' : 'off'}
@@ -1366,31 +1462,31 @@ export function VideoReviewPlayer({
       </div>
       {mistakeDialogBlock}
       {mappedMistakes.length === 0 && !mistakeDialogOpen ? (
-        <p className="text-[11px] text-white/25">
+        <p className="text-[11px] text-ink-low">
           {i18n.t('record.player.noMistakes')}
-          {onAddMistake && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-white/10 font-mono">X</kbd>.</>}
+          {onAddMistake && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-raised tabular-nums">X</kbd>.</>}
         </p>
       ) : (
         mappedMistakes.map((m) => (
           <div key={m.id} className="flex items-start gap-2 group/mistake">
             <button
               onClick={() => seekTo(m.playFrom)}
-              className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+              className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-[10px] text-grave bg-grave/10 hover:bg-grave/20 transition-colors"
             >
               ▶ {fmt(m.videoTime)}
             </button>
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-white/80 leading-tight">
+              <p className="text-xs text-ink-hi leading-tight">
                 {m.tag.label}
-                {m.autoDetected && <span className="ml-1.5 text-[9px] text-white/40 uppercase tracking-wider">{i18n.t('record.player.auto')}</span>}
+                {m.autoDetected && <span className="ml-1.5 text-[9px] text-ink-low">{i18n.t('record.player.auto')}</span>}
               </p>
-              {m.note && <p className="text-[10px] text-white/40 break-words">{localizeDetectedNote(m.note, i18n.t as Translate)}</p>}
+              {m.note && <p className="text-[10px] text-ink-low break-words">{localizeDetectedNote(m.note, i18n.t as Translate)}</p>}
             </div>
             {onDeleteMistake && (
               <button
                 onClick={() => onDeleteMistake(m.id)}
                 title={i18n.t('record.player.deleteMistake')}
-                className="opacity-0 group-hover/mistake:opacity-100 transition-opacity shrink-0 text-white/40 hover:text-[#E24C3A] p-0.5"
+                className="opacity-0 group-hover/mistake:opacity-100 transition-opacity shrink-0 text-ink-low hover:text-fatale p-0.5"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -1403,32 +1499,32 @@ export function VideoReviewPlayer({
 
   const bookmarksSection = (
     <section className="space-y-1.5">
-      <p className="text-[9px] text-hextech-cyan/60 uppercase tracking-widest font-semibold flex items-center gap-1.5">
+      <p className="text-[9px] text-side/60 font-semibold flex items-center gap-1.5">
         <Bookmark className="h-3 w-3" /> Bookmarks
       </p>
       {bookmarkDialogBlock}
       {(bookmarks?.length ?? 0) === 0 && !bookmarkDialogOpen ? (
-        <p className="text-[11px] text-white/25">
+        <p className="text-[11px] text-ink-low">
           {i18n.t('record.player.noBookmarks')}
-          {onAddBookmark && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-white/10 font-mono">B</kbd>.</>}
+          {onAddBookmark && <> {i18n.t('record.player.press')} <kbd className="px-1 rounded bg-raised tabular-nums">B</kbd>.</>}
         </p>
       ) : (
         bookmarks?.map((b) => (
           <div key={b.id} className="flex items-start gap-2 group/bookmark">
             <button
               onClick={() => seekTo(b.videoTimeMs / 1000)}
-              className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-hextech-cyan bg-hextech-cyan/10 hover:bg-hextech-cyan/20 transition-colors"
+              className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-[10px] text-side bg-side/10 hover:bg-side/20 transition-colors"
             >
               ▶ {fmt(b.videoTimeMs / 1000)}
             </button>
-            <span className="text-xs text-white/80 leading-tight flex-1 break-words">
-              {b.label || <span className="text-white/30 italic">{i18n.t('record.player.unlabeled')}</span>}
+            <span className="text-xs text-ink-hi leading-tight flex-1 break-words">
+              {b.label || <span className="text-ink-low italic">{i18n.t('record.player.unlabeled')}</span>}
             </span>
             {onDeleteBookmark && (
               <button
                 onClick={() => onDeleteBookmark(b.id)}
                 title={i18n.t('record.player.deleteBookmark')}
-                className="opacity-0 group-hover/bookmark:opacity-100 transition-opacity shrink-0 text-white/40 hover:text-[#E24C3A] p-0.5"
+                className="opacity-0 group-hover/bookmark:opacity-100 transition-opacity shrink-0 text-ink-low hover:text-fatale p-0.5"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -1442,16 +1538,16 @@ export function VideoReviewPlayer({
   const sidebarPanel = (
     <div
       className={cn(
-        'w-72 max-w-[40vw] flex flex-col bg-[#050A10] shrink-0 self-stretch',
+        'w-72 max-w-[40vw] flex flex-col bg-ground shrink-0 self-stretch',
         sidebarPosition === 'left'
-          ? 'border-r border-white/10 order-first'
-          : 'border-l border-white/10',
+          ? 'border-r border-rule order-first'
+          : 'border-l border-rule',
       )}
     >
       {/* Filter chips (one per available section) + collapse button. Each
           chip independently toggles its section, so notes + mistakes can be
           shown together, or filtered down to just one. */}
-      <div className="flex items-stretch border-b border-white/5">
+      <div className="flex items-stretch border-b border-rule">
         <div className="flex flex-1 min-w-0 items-center gap-1 px-2 py-1.5 flex-wrap">
           {availableSections.map(({ id, label, count, Icon }) => {
             const on = sectionVisible(id)
@@ -1466,14 +1562,14 @@ export function VideoReviewPlayer({
                 })}
                 title={on ? i18n.t('record.player.hideX', { x: label }) : i18n.t('record.player.showX', { x: label })}
                 className={cn(
-                  'flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-colors',
+                  'flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold   transition-colors',
                   on
                     ? id === 'mistakes'
-                      ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
+                      ? 'border-grave/40 bg-grave/15 text-grave'
                       : id === 'bookmarks'
-                        ? 'border-hextech-cyan/40 bg-hextech-cyan/15 text-hextech-cyan'
-                        : 'border-hextech-gold/40 bg-hextech-gold/15 text-hextech-gold'
-                    : 'border-white/10 text-white/35 hover:text-white/70 hover:bg-white/5',
+                        ? 'border-side/40 bg-side/15 text-side'
+                        : 'border-brand/40 bg-brand/15 text-brand'
+                    : 'border-rule text-ink-low hover:text-ink hover:bg-raised',
                 )}
               >
                 <Icon className="h-2.5 w-2.5 shrink-0" />
@@ -1486,7 +1582,7 @@ export function VideoReviewPlayer({
         <button
           onClick={() => setSidebarPosition('hidden')}
           title={i18n.t('record.player.hideSidebar')}
-          className="px-2 text-white/40 hover:text-white border-l border-white/5 shrink-0"
+          className="px-2 text-ink-low hover:text-ink-hi border-l border-rule shrink-0"
         >
           <PanelRightClose className="h-3.5 w-3.5" />
         </button>
@@ -1499,7 +1595,7 @@ export function VideoReviewPlayer({
         {showMistakesSection && sectionVisible('mistakes') && mistakesSection}
         {showBookmarksSection && sectionVisible('bookmarks') && bookmarksSection}
         {availableSections.every((s) => !sectionVisible(s.id)) && (
-          <p className="text-[11px] text-white/25 text-center pt-6">{i18n.t('record.player.allHidden')}</p>
+          <p className="text-[11px] text-ink-low text-center pt-6">{i18n.t('record.player.allHidden')}</p>
         )}
       </div>
     </div>
@@ -1513,7 +1609,7 @@ export function VideoReviewPlayer({
       type="button"
       onClick={() => setSidebarPosition('right')}
       title={i18n.t('record.player.showPanelH')}
-      className="absolute right-0 top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 rounded-l-md bg-hextech-gold/80 hover:bg-hextech-gold text-black px-1.5 py-3 text-[10px] font-semibold uppercase tracking-wider shadow-lg"
+      className="absolute right-0 top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 rounded-l-md bg-brand/80 hover:bg-brand text-black px-1.5 py-3 text-[10px] font-semibold shadow-lg"
       style={{ writingMode: 'vertical-rl' }}
     >
       <PanelRight className="h-3 w-3 rotate-180" />
@@ -1533,179 +1629,218 @@ export function VideoReviewPlayer({
   // Review v2 (DECISIONS 21/11, spec § 19): the v2 bar, its markers by layer (bookmarks: a micro-review moment or a
   // « Prise de note »; mistakes: mine or detected; game events), each layer as the Filtres menu says.
   const v2 = !!layers
+  // Direction A (29/11): a mistake's marker is its severity glyph (`?!` `?` `??`).
   const barMarkers: BarMarker[] = !layers ? [] : [
     ...(bookmarks ?? []).map((b): BarMarker => ({ time: b.videoTimeMs / 1000, layer: isMicroReviewBookmark(b) ? 'microReview' : 'notes', label: b.label ?? i18n.t('record.player.bookmark') })),
-    ...mappedMistakes.map((m): BarMarker => ({ time: m.videoTime, layer: layerOfMistake(m), label: m.tag.label })),
+    ...mappedMistakes.map((m): BarMarker => ({ time: m.videoTime, layer: layerOfMistake(m), label: `${SEVERITY_GLYPH[severityOf(m)]} ${m.tag.label}`, severity: severityOf(m) })),
   ].filter((m) => layers[m.layer]).concat(
     mappedEvents.map((ev): BarMarker => ({ time: ev.videoTime, layer: layerOfEvent(ev), label: ev.label })),
   )
   // The filter chips (beta.20, in place of the « Filtres » menu): the scope, each event type with its count, then
-  // the player's own markers — Notes, Micro-review, AUTO (the detected mistakes, on the bar and in the side panel).
+  // the player's own markers — Notes, Micro-review, Auto (the detected mistakes, on the bar and in the side panel).
+  // The count's colour is the marker's (direction A); « … » while the detected mistakes are on their way.
   const eventCounts = modeEvents.reduce<Partial<Record<GameEventType, number>>>((acc, ev) => { acc[ev.type] = (acc[ev.type] ?? 0) + 1; return acc }, {})
-  const layerChip = (key: 'notes' | 'microReview' | 'mistakes', label: string, count: number, Icon: LucideIcon, colorClass: string): FilterChip[] =>
-    !layers || count === 0 ? [] : [{ key, label, count, on: layers[key], Icon, colorClass, onToggle: () => onLayersChange?.({ ...layers, [key]: !layers[key] }) }]
+  const mistakesPending = loadState?.mistakes === 'pending'
+  const layerChip = (key: 'notes' | 'microReview' | 'mistakes', label: string, count: number | null, tone: string): FilterChip[] =>
+    !layers || count === 0 ? [] : [{ key, label, count, on: layers[key], tone, onToggle: () => onLayersChange?.({ ...layers, [key]: !layers[key] }) }]
+  const EVENT_TONE: Record<GameEventType, string> = {
+    kill: DATA_COLOR.win, death: DATA_COLOR.loss, assist: 'var(--text-hi)', dragon: DATA_COLOR.side, baron: DATA_COLOR.side,
+    herald: DATA_COLOR.side, voidgrub: DATA_COLOR.side, turret: DATA_COLOR.side, inhibitor: DATA_COLOR.side, plate: DATA_COLOR.side,
+  }
   const filterChips: FilterChip[] = [
     ...EVENT_ORDER.filter((t) => (eventCounts[t] ?? 0) > 0).map((t): FilterChip => ({
-      key: t, label: EVENT_LABELS[t], count: eventCounts[t] ?? 0, on: !hiddenTypes.has(t), Icon: EVENT_ICONS[t], colorClass: EVENT_COLORS[t],
+      key: t, label: EVENT_LABELS[t], count: eventCounts[t] ?? 0, on: !hiddenTypes.has(t), Icon: EVENT_ICONS[t], tone: EVENT_TONE[t],
       onToggle: () => setHiddenTypes((h) => toggleHidden(h, t)),
     })),
-    ...layerChip('notes', i18n.t('recording.layers.notes'), (bookmarks ?? []).filter((b) => !isMicroReviewBookmark(b)).length + (mistakes ?? []).filter((m) => !m.autoDetected).length, MessageSquare, 'bg-hextech-gold text-black'),
-    ...layerChip('microReview', i18n.t('recording.layers.microReview'), (bookmarks ?? []).filter(isMicroReviewBookmark).length, Target, 'bg-[#E66556] text-white'),
-    ...(hideMistakes ? [] : layerChip('mistakes', i18n.t('record.player.auto'), (mistakes ?? []).filter((m) => m.autoDetected).length, AlertTriangle, 'bg-amber-500 text-black')),
+    ...layerChip('notes', i18n.t('recording.layers.notes'), (bookmarks ?? []).filter((b) => !isMicroReviewBookmark(b)).length + (mistakes ?? []).filter((m) => !m.autoDetected).length, 'var(--accent)'),
+    ...layerChip('microReview', i18n.t('recording.layers.microReview'), (bookmarks ?? []).filter(isMicroReviewBookmark).length, 'var(--fatale)'),
+    ...(hideMistakes ? [] : mistakesPending && layers
+      ? [{ key: 'mistakes', label: i18n.t('recordPlayer.autoChip'), count: null, on: layers.mistakes, tone: SEVERITY_COLOR[2], onToggle: () => onLayersChange?.({ ...layers, mistakes: !layers.mistakes }) }]
+      : layerChip('mistakes', i18n.t('recordPlayer.autoChip'), (mistakes ?? []).filter((m) => m.autoDetected).length, SEVERITY_COLOR[2])),
   ]
 
-  return (
-    <div
-      ref={containerRef}
-      onMouseMove={layers ? (barHidden ? revealBarArrow : undefined) : isFullscreen ? showControlsTemporarily : undefined}
-      // Section-bounded fullscreen: `fixed` with left:16rem (sidebar
-      // width) and top:36px (the app's drag region). Keeps the nav
-      // visible — replaces the native Fullscreen API which used to cover
-      // the entire window and broke the user's navigation.
-      style={
-        isFullscreen && !v2
-          ? { position: 'fixed', left: '16rem', top: '36px', right: 0, bottom: 0, zIndex: 40 }
-          : undefined
+  // ── The record player's side panel (direction A, 29/11): Notes · Erreurs · Repères ──
+  const isNoteBookmark = (b: BookmarkData) => isMicroReviewBookmark(b) || (b.color ?? '').toLowerCase() === NOTE_BOOKMARK_COLOR.toLowerCase()
+  const noteGlyph = <Bookmark className="mx-auto h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+  const sideRows: Record<SideTab, SideRow[]> = !sidePanel ? { notes: [], mistakes: [], bookmarks: [] } : {
+    notes: [
+      ...videoNotes.map(({ note, originalIndex }): SideRow => ({
+        id: `n${originalIndex}`, time: note.videoTime ?? 0, glyph: noteGlyph, title: note.note, onSeek: () => seekTo(note.videoTime ?? 0),
+        onDelete: !readonly && onDeleteNote ? () => handleDeleteNote(originalIndex) : undefined,
+        onEdit: !readonly && onEditNote ? (text) => onEditNote(originalIndex, text) : undefined,
+      })),
+      ...(bookmarks ?? []).filter(isNoteBookmark).map((b): SideRow => ({
+        id: b.id, time: b.videoTimeMs / 1000,
+        glyph: isMicroReviewBookmark(b) ? <Target className="mx-auto h-3.5 w-3.5 text-fatale" /> : noteGlyph,
+        title: b.label || i18n.t('record.player.unlabeled'), sub: isMicroReviewBookmark(b) ? i18n.t('recording.layers.microReview') : undefined,
+        onSeek: () => seekTo(b.videoTimeMs / 1000), onDelete: onDeleteBookmark ? () => void onDeleteBookmark(b.id) : undefined,
+      })),
+    ].sort((a, b) => a.time - b.time),
+    mistakes: [...mappedMistakes].sort((a, b) => a.videoTime - b.videoTime).map((m): SideRow => {
+      const sev = severityOf(m)
+      return {
+        id: m.id, time: m.videoTime,
+        glyph: <span style={{ color: SEVERITY_COLOR[sev] }} aria-label={i18n.t(`recordPlayer.sev.${sev}`)}>{SEVERITY_GLYPH[sev]}</span>,
+        title: m.tag.label,
+        sub: `${capFirst(i18n.t(`recordPlayer.sev.${sev}`))} · ${i18n.t(m.autoDetected ? 'recordPlayer.origin.auto' : 'recordPlayer.origin.you')}`,
+        tip: m.note ? localizeDetectedNote(m.note, i18n.t as Translate) : undefined,
+        onSeek: () => seekTo(m.playFrom), onDelete: onDeleteMistake ? () => void onDeleteMistake(m.id) : undefined,
       }
+    }),
+    bookmarks: (bookmarks ?? []).filter((b) => !isNoteBookmark(b)).sort((a, b) => a.videoTimeMs - b.videoTimeMs).map((b): SideRow => ({
+      id: b.id, time: b.videoTimeMs / 1000, glyph: <Bookmark className="mx-auto h-3.5 w-3.5 text-ink" />,
+      title: b.label || i18n.t('record.player.unlabeled'), onSeek: () => seekTo(b.videoTimeMs / 1000),
+      onDelete: onDeleteBookmark ? () => void onDeleteBookmark(b.id) : undefined,
+    })),
+  }
+
+  // « Replay instantané » (29/11): the status line, only while a stage is still on its way.
+  const statusLine = loadState && (loadState.events === 'pending' || loadState.mistakes === 'pending' || duration === 0) ? (
+    <span className="flex flex-wrap items-center justify-end gap-x-1.5" aria-label={i18n.t('recordPlayer.status.label')} aria-live="polite">
+      {duration > 0 && <span>{i18n.t('recordPlayer.status.videoReady')}</span>}
+      <span aria-hidden>·</span><span>{i18n.t('recordPlayer.status.local')}</span>
+      <span aria-hidden>·</span>
+      <span>{loadState.events === 'pending' ? i18n.t('recordPlayer.status.eventsPending') : loadState.events === 'ready' ? i18n.t('recordPlayer.status.events', { count: loadState.eventsCount }) : i18n.t('recordPlayer.status.noEvents')}</span>
+      <span aria-hidden>·</span>
+      <span>{loadState.mistakes === 'pending' ? i18n.t('recordPlayer.status.mistakesPending') : i18n.t('recordPlayer.status.mistakesReady')}</span>
+    </span>
+  ) : null
+
+  // The video with its overlays (click-to-play, flash, finalizing state, the Review's reopen tab), shared by both layouts.
+  const videoArea = (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click-to-play mouse shortcut; Space / K and the labelled play button cover the keyboard.
+    <div
       className={cn(
-        'select-none bg-[#050A10]',
-        isFullscreen
-          ? cn(
-              'overflow-hidden',
-              // Sidebar visible → use flex row so sidebar gets its column.
-              // Sidebar hidden → video uses absolute inset-0 to fill the area.
-              !videoCoversScreen && 'flex',
-              // Hide cursor when controls auto-hid, à la YouTube fullscreen.
-              controlsHidden && 'cursor-none',
-            )
-          // Windowed mode is now ALSO a flex row so the notes/mistakes
-          // sidebar sits next to the video (watch + review at once).
-          // `relative` anchors the re-open handle when the sidebar is hidden.
-          : 'relative flex rounded-xl overflow-hidden border border-white/10',
+        'relative bg-black cursor-pointer',
+        isFullscreen ? 'flex-1 min-h-0' : '',
       )}
+      onClick={togglePlay}
     >
-      {/* Video column. In fullscreen WITHOUT sidebar the video fills the
-          entire container (absolute inset-0) and the progress + controls
-          overlay on top with auto-hide. In fullscreen WITH sidebar the
-          column stays in the flex row (flex-1) so the sidebar gets its
-          space. In windowed mode it's a normal stacked column. */}
-      <div
+      {v2 && barHidden && (
+        <button type="button" data-testid="bar-show" aria-label={i18n.t('recording.bar.showBar')} title={i18n.t('recording.bar.showBar')}
+          onClick={(e) => { e.stopPropagation(); setBarHidden(false) }}
+          onFocus={revealBarArrow}
+          className={cn('absolute bottom-3 left-1/2 z-20 flex h-9 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-black/70 text-ink-hi shadow transition-opacity hover:bg-black/85 focus:opacity-100',
+            barArrow ? 'opacity-100 duration-200' : 'pointer-events-none opacity-0 duration-150')}>
+          <ChevronUp className="h-5 w-5" />
+        </button>
+      )}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- game recordings have no caption track; the debrief transcription is shown separately. */}
+      <video
+        ref={videoRef}
+        src={src}
         className={cn(
-          'min-w-0',
-          isFullscreen
-            ? videoCoversScreen
-              ? 'absolute inset-0 flex flex-col'
-              : 'flex-1 flex flex-col relative'
-            : 'flex-1 flex flex-col',
+          'block object-contain',
+          isFullscreen ? 'w-full h-full' : cn('w-full', v2 && 'aspect-video', videoMaxHeight),
         )}
-      >
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click-to-play mouse shortcut; Space / K and the labelled play button cover the keyboard. */}
-        <div
-          className={cn(
-            'relative bg-black cursor-pointer',
-            isFullscreen ? 'flex-1 min-h-0' : '',
-          )}
-          onClick={togglePlay}
-        >
-          {v2 && barHidden && (
-            <button type="button" data-testid="bar-show" aria-label={i18n.t('recording.bar.showBar')} title={i18n.t('recording.bar.showBar')}
-              onClick={(e) => { e.stopPropagation(); setBarHidden(false) }}
-              onFocus={revealBarArrow}
-              className={cn('absolute bottom-3 left-1/2 z-20 flex h-9 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-black/70 text-white shadow transition-opacity duration-300 hover:bg-black/85 focus:opacity-100',
-                barArrow ? 'opacity-100' : 'pointer-events-none opacity-0')}>
-              <ChevronUp className="h-5 w-5" />
+        onTimeUpdate={() => {
+          if (resolvingDurationRef.current) return
+          const now = videoRef.current?.currentTime ?? 0
+          setCurrentTime(now)
+          onTimeChange?.(now, videoRef.current?.duration ?? 0)
+          if (stopAtRef.current != null && now >= stopAtRef.current) { stopAtRef.current = null; videoRef.current?.pause() }
+          const loop = loopRange ?? (clipOn && !clipHold && !clipDragging.current ? clipSel : null)
+          if (loop && videoRef.current) {
+            const back = loopTarget(now * 1000, loop)
+            if (back != null) videoRef.current.currentTime = back / 1000
+          }
+        }}
+        onDurationChange={() => {
+          // An unknown length (Infinity: raw webm) is not a length: the markers wait for the real one.
+          const d = videoRef.current?.duration ?? 0
+          if (!Number.isFinite(d) || d <= 0) return
+          setDuration(d)
+          onDurationKnown?.(d)
+        }}
+        onLoadedMetadata={() => {
+          // The kept sound and speed apply to every file this player opens (a clip remounts it).
+          const v = videoRef.current
+          if (v) { v.volume = volume; v.muted = muted; v.playbackRate = speed }
+          if (v && !Number.isFinite(v.duration)) {
+            resolvingDurationRef.current = true
+            void resolveUnknownDuration(v).finally(() => { resolvingDurationRef.current = false; setCurrentTime(v.currentTime || 0) })
+          }
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onError={() => {
+          setVideoError(true)
+          onFileNotFound?.()
+        }}
+      />
+      {/* The panel hidden: a tab in the video's corner reopens it (its ⇄ / panel / fullscreen icons are in the bar since beta.20). */}
+      {v2 && !panelOpen && onTogglePanel && panelTabLabel && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the click-to-play; the button inside takes the keyboard
+        <div className="absolute right-2 top-2 z-10 flex flex-col items-end gap-1.5" onClick={(e) => e.stopPropagation()} data-testid="video-corner">
+          {!panelOpen && onTogglePanel && panelTabLabel && (
+            <button type="button" onClick={onTogglePanel} data-testid="panel-reopen-tab"
+              className="flex items-center gap-1.5 rounded-md border border-brand bg-black/55 px-2.5 py-1 text-xs text-ink-hi hover:bg-black/70">
+              <Crosshair className="h-3.5 w-3.5" />{panelTabLabel}<span aria-hidden>◂</span>
             </button>
           )}
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- game recordings have no caption track; the debrief transcription is shown separately. */}
-          <video
-            ref={videoRef}
-            src={src}
-            className={cn(
-              'block object-contain',
-              isFullscreen ? 'w-full h-full' : cn('w-full', videoMaxHeight),
-            )}
-            onTimeUpdate={() => {
-              const now = videoRef.current?.currentTime ?? 0
-              setCurrentTime(now)
-              onTimeChange?.(now, videoRef.current?.duration ?? 0)
-              if (stopAtRef.current != null && now >= stopAtRef.current) { stopAtRef.current = null; videoRef.current?.pause() }
-              const loop = loopRange ?? (clipOn && !clipHold && !clipDragging.current ? clipSel : null)
-              if (loop && videoRef.current) {
-                const back = loopTarget(now * 1000, loop)
-                if (back != null) videoRef.current.currentTime = back / 1000
-              }
-            }}
-            onDurationChange={() => setDuration(videoRef.current?.duration ?? 0)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onEnded={() => setPlaying(false)}
-            onError={() => {
-              setVideoError(true)
-              onFileNotFound?.()
-            }}
-          />
-          {/* The panel hidden: a tab in the video's corner reopens it (its ⇄ / panel / fullscreen icons are in the bar since beta.20). */}
-          {v2 && !panelOpen && onTogglePanel && panelTabLabel && (
-            // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the click-to-play; the button inside takes the keyboard
-            <div className="absolute right-2 top-2 z-10 flex flex-col items-end gap-1.5" onClick={(e) => e.stopPropagation()} data-testid="video-corner">
-              {!panelOpen && onTogglePanel && panelTabLabel && (
-                <button type="button" onClick={onTogglePanel} data-testid="panel-reopen-tab"
-                  className="flex items-center gap-1.5 rounded-md border border-hextech-gold bg-black/55 px-2.5 py-1 text-xs text-hextech-gold-bright hover:bg-black/70">
-                  <Crosshair className="h-3.5 w-3.5" />{panelTabLabel}<span aria-hidden>◂</span>
-                </button>
-              )}
-            </div>
-          )}
-          {flashIcon && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="rounded-full bg-black/50 p-4 animate-ping-once">
-                {flashIcon === 'play'
-                  ? <Play className="h-10 w-10 text-white fill-white" />
-                  : <Pause className="h-10 w-10 text-white fill-white" />}
+        </div>
+      )}
+      {flashIcon && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="rounded-full bg-black/50 p-4 animate-ping-once">
+            {flashIcon === 'play'
+              ? <Play className="h-10 w-10 text-ink-hi fill-white" />
+              : <Pause className="h-10 w-10 text-ink-hi fill-white" />}
+          </div>
+        </div>
+      )}
+      {!playing && currentTime === 0 && duration === 0 && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-3">
+          {awaitingMetadata ? (
+            <>
+              <div className="rounded-full bg-black/70 p-4">
+                <Loader2 className="h-10 w-10 text-brand animate-spin" />
               </div>
-            </div>
-          )}
-          {!playing && currentTime === 0 && duration === 0 && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-3">
-              {awaitingMetadata ? (
-                <>
-                  <div className="rounded-full bg-black/70 p-4">
-                    <Loader2 className="h-10 w-10 text-hextech-gold animate-spin" />
-                  </div>
-                  <div className="text-center px-4 max-w-md">
-                    <p className="text-sm font-medium text-white">{i18n.t('record.player.finalizing')}</p>
-                    <p className="text-xs text-white/60 mt-1">
-                      {i18n.t('record.player.finalizingDesc')}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <div className="rounded-full bg-black/60 p-5">
-                  <Play className="h-12 w-12 text-hextech-gold fill-hextech-gold" />
-                </div>
-              )}
+              <div className="text-center px-4 max-w-md">
+                <p className="text-sm font-medium text-ink-hi">{i18n.t('record.player.finalizing')}</p>
+                <p className="text-xs text-ink mt-1">
+                  {i18n.t('record.player.finalizingDesc')}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="rounded-full bg-black/60 p-5">
+              <Play className="h-12 w-12 text-brand fill-brand" />
             </div>
           )}
         </div>
+      )}
+    </div>
+  )
 
-        {/* Progress bar + controls. In fullscreen this whole block becomes
-            a translucent overlay docked to the bottom of the container so
-            the video keeps the entire screen. Auto-hides after 2.5s of
-            mouse idle (see useEffect above). */}
-        <div
-          onMouseEnter={isFullscreen && !v2 ? showControlsTemporarily : undefined}
-          className={cn(
-            v2
-              ? cn('shrink-0', barHidden && 'hidden')
-              : isFullscreen
-              ? cn(
-                  'absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/95 via-black/80 to-transparent pt-6 pointer-events-auto transition-opacity duration-200',
-                  controlsHidden ? 'opacity-0 pointer-events-none' : 'opacity-100',
-                )
-              : '',
+  // Direction A (29/11, record-player-1-lecture.png): the video and, on the record player, its side panel on one row;
+  // the bar under both, full width. In fullscreen (Fullscreen API on this container) the row takes the height.
+  if (v2) {
+    const panelShown = !!sidePanel && sidebarPosition !== 'hidden'
+    return (
+      <div
+        ref={containerRef}
+        onMouseMove={barHidden ? revealBarArrow : undefined}
+        className={cn('select-none flex flex-col', isFullscreen ? 'h-full bg-ground p-3' : 'gap-2')}
+        data-testid="player-v2"
+      >
+        <div className={cn('flex min-h-0 gap-3', isFullscreen && 'flex-1')}>
+          <div className={cn('relative min-w-0 flex-1 overflow-hidden rounded-md bg-black', isFullscreen && 'flex flex-col')}>
+            {videoArea}
+          </div>
+          {/* The panel takes the video's height and scrolls inside: its rows never push the bar (no layout jump). */}
+          {panelShown && (
+            <div className={cn('relative w-[248px] shrink-0 min-[1440px]:w-[280px]', sidebarPosition === 'left' && 'order-first')}>
+            <RecordSidePanel side={sidebarPosition === 'left' ? 'left' : 'right'} rows={sideRows}
+              counts={{ notes: sideRows.notes.length, mistakes: mistakesPending ? null : sideRows.mistakes.length, bookmarks: sideRows.bookmarks.length }}
+              mistakesPending={mistakesPending}
+              dialog={mistakeDialogOpen ? 'mistakes' : bookmarkDialogOpen ? 'bookmarks' : noteAt != null ? 'notes' : null}
+              onHide={() => setSidebarPosition('hidden')} />
+            </div>
           )}
-        >
-        {v2 ? (
+        </div>
+        <div className={cn('shrink-0', barHidden && 'hidden')}>
           <PlayerBarV2
             currentTime={currentTime}
             duration={duration}
@@ -1743,42 +1878,51 @@ export function VideoReviewPlayer({
               onDrop: () => { clipDragging.current = false },
             } : undefined}
             clipBlock={clipMode && clipOn ? (
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-xs" data-testid="clip-block">
-                <span className="flex items-center gap-1 font-mono text-hextech-gold-bright"><Scissors className="h-3.5 w-3.5" />{clipLengthLabel(clipSel)}</span>
-                {clipHold && <span className="text-[11px] text-hextech-text-dim" data-testid="clip-on-hold">{i18n.t('recording.clip.onHold')}</span>}
+              <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap text-[13px]" data-testid="clip-block">
+                <span className="mr-1 font-semibold tabular-nums text-ink-hi">{clipLengthLabel(clipSel)}</span>
+                {clipHold && <span className="min-w-0 truncate text-[12px] text-ink-low" data-testid="clip-on-hold">{i18n.t('recording.clip.onHold')}</span>}
+                <button type="button" data-testid="clip-preview"
+                  onClick={() => { setClipHold(false); if (videoRef.current) { videoRef.current.currentTime = clipSel.startMs / 1000; void videoRef.current.play().catch(() => {}) } }}
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-ink-hi hover:border-brand">
+                  <RotateCw className="h-3.5 w-3.5" />{i18n.t('recordPlayer.preview')}
+                </button>
                 <button type="button" onClick={() => setClipDialog(true)} data-testid="clip-validate"
-                  className="flex h-7 items-center gap-1.5 rounded-md bg-hextech-gold px-2.5 font-semibold text-hextech-black hover:bg-hextech-gold-bright">
-                  <Check className="h-3.5 w-3.5" />{i18n.t('recording.clip.validate')}<kbd className="rounded bg-black/20 px-1 font-mono text-[10px]">⏎</kbd>
+                  className="flex h-8 items-center gap-1.5 rounded-md bg-brand px-4 font-semibold text-ground hover:bg-ink-hi">
+                  {i18n.t('recording.clip.validate')}<kbd className="font-sans text-[11px]">↵</kbd>
                 </button>
                 <button type="button" onClick={closeClip} data-testid="clip-cancel"
-                  className="flex h-7 items-center gap-1.5 rounded-md border border-hextech-border px-2.5 text-hextech-text hover:border-hextech-red/60 hover:text-hextech-red">
-                  {i18n.t('common.cancel')}<kbd className="rounded bg-white/10 px-1 font-mono text-[10px]">{i18n.t('recording.clip.escKey')}</kbd>
+                  className="flex h-8 items-center gap-1.5 px-2 text-ink hover:text-ink-hi">
+                  {i18n.t('common.cancel')}<kbd className="font-sans text-[11px] text-ink-low">{i18n.t('recording.clip.escKey')}</kbd>
                 </button>
-                <span className="font-mono text-[10px] text-hextech-text-dim">I / O</span>
+                <span className="text-[11px] text-ink-low">I / O</span>
               </div>
             ) : undefined}
             onMistake={onAddMistake && gameMeta ? openMistakeDialog : undefined}
             onNote={onTakeNote ? () => openNoteRef.current?.() : undefined}
+            zoom={zoomLevel}
+            onZoom={(dir) => setZoomLevel((z) => ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, ZOOM_LEVELS.indexOf(z) + dir))] ?? z)}
+            status={statusLine}
             trailing={(
               <>
                 {barExtra}
                 {onToggleSide && (
-                  <IconBtn label={i18n.t(panelSide === 'left' ? 'recording.corner.sideLeft' : 'recording.corner.sideRight')} onClick={onToggleSide} disabled={!panelOpen}>
-                    <ArrowLeftRight className="h-4 w-4" />
+                  <IconBtn label={i18n.t(panelSide === 'left' ? 'recording.corner.sideLeft' : 'recording.corner.sideRight')} onClick={onToggleSide} disabled={!panelOpen} boxed>
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
                   </IconBtn>
                 )}
+                <BarTextBtn label={i18n.t('recording.bar.hideBar')} onClick={() => setBarHidden(true)} testid="bar-hide">{i18n.t('recordPlayer.bar.hideBar')}</BarTextBtn>
                 {onTogglePanel && (
-                  <IconBtn label={i18n.t(panelOpen ? 'recording.corner.hidePanel' : 'recording.corner.showPanel')} onClick={onTogglePanel} pressed={panelOpen}>
-                    {panelOpen
-                      ? (panelSide === 'left' ? <PanelLeft className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />)
-                      : (panelSide === 'left' ? <PanelLeftDashed className="h-4 w-4" /> : <PanelRightDashed className="h-4 w-4" />)}
-                  </IconBtn>
+                  <BarTextBtn label={i18n.t(panelOpen ? 'recording.corner.hidePanel' : 'recording.corner.showPanel')} onClick={onTogglePanel} pressed={panelOpen} testid="bar-panel">
+                    {!panelOpen ? i18n.t('recordPlayer.bar.panelHidden') : panelSide === 'left' ? i18n.t('recordPlayer.bar.panelLeft') : i18n.t('recordPlayer.bar.panelRight')}
+                  </BarTextBtn>
                 )}
-                <IconBtn label={i18n.t('recording.bar.fullscreen')} onClick={toggleFullscreen} pressed={isFullscreen}>
-                  {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-                </IconBtn>
-                <IconBtn label={i18n.t('recording.bar.hideBar')} onClick={() => setBarHidden(true)}>
-                  <ChevronDown className="h-4 w-4" />
+                {sidePanel && (
+                  <BarTextBtn label={i18n.t('recordPlayer.bar.panelHint', { pos: i18n.t(`recordPlayer.pos.${sidebarPosition}`) })} onClick={sidebarPosition === 'hidden' ? togglePanel : switchPanelSide} pressed={sidebarPosition !== 'hidden'} testid="bar-panel">
+                    {sidebarPosition === 'hidden' ? i18n.t('recordPlayer.bar.panelHidden') : sidebarPosition === 'left' ? i18n.t('recordPlayer.bar.panelLeft') : i18n.t('recordPlayer.bar.panelRight')}
+                  </BarTextBtn>
+                )}
+                <IconBtn label={i18n.t('recording.bar.fullscreen')} onClick={toggleFullscreen} pressed={isFullscreen} boxed>
+                  {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 </IconBtn>
               </>
             )}
@@ -1794,14 +1938,88 @@ export function VideoReviewPlayer({
                     onSave={async (n) => { await onTakeNote({ videoTimeMs: Math.round(noteAt * 1000), ...n }); setNoteAt(null) }} />
                 )}
                 {mistakeDialogOpen && (
-                  <div className="absolute bottom-full right-3 z-40 mb-2 w-[360px] max-w-[calc(100%-1.5rem)] rounded-lg border border-[#E3A35B] bg-hextech-elevated p-3 shadow-2xl" data-testid="mistake-popover">
+                  <div role="dialog" aria-label={i18n.t('recordPlayer.mistakeAt', { time: fmt(mistakeAtSec) })} className="absolute bottom-full right-0 z-40 mb-2 w-[420px] max-w-full rounded-md border border-rule bg-raised p-4 shadow-[0_8px_24px_rgb(0_0_0/.45)]" data-testid="mistake-popover">
                     {mistakeDialogBlock}
+                  </div>
+                )}
+                {bookmarkDialogOpen && (
+                  <div role="dialog" aria-label={i18n.t('recordPlayer.bookmarkAt', { time: fmt(bookmarkAtMs / 1000) })} className="absolute bottom-full right-0 z-40 mb-2 w-[360px] max-w-full rounded-md border border-rule bg-raised p-4 shadow-[0_8px_24px_rgb(0_0_0/.45)]" data-testid="bookmark-popover">
+                    {bookmarkDialogBlock}
                   </div>
                 )}
               </>
             )}
           />
-        ) : (<>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseMove={layers ? (barHidden ? revealBarArrow : undefined) : isFullscreen ? showControlsTemporarily : undefined}
+      // Section-bounded fullscreen: `fixed` with left:16rem (sidebar
+      // width) and top:36px (the app's drag region). Keeps the nav
+      // visible — replaces the native Fullscreen API which used to cover
+      // the entire window and broke the user's navigation.
+      style={
+        isFullscreen && !v2
+          ? { position: 'fixed', left: '16rem', top: '36px', right: 0, bottom: 0, zIndex: 40 }
+          : undefined
+      }
+      className={cn(
+        'select-none bg-ground',
+        isFullscreen
+          ? cn(
+              'overflow-hidden',
+              // Sidebar visible → use flex row so sidebar gets its column.
+              // Sidebar hidden → video uses absolute inset-0 to fill the area.
+              !videoCoversScreen && 'flex',
+              // Hide cursor when controls auto-hid, à la YouTube fullscreen.
+              controlsHidden && 'cursor-none',
+            )
+          // Windowed mode is now ALSO a flex row so the notes/mistakes
+          // sidebar sits next to the video (watch + review at once).
+          // `relative` anchors the re-open handle when the sidebar is hidden.
+          : 'relative flex rounded-xl overflow-hidden border border-rule',
+      )}
+    >
+      {/* Video column. In fullscreen WITHOUT sidebar the video fills the
+          entire container (absolute inset-0) and the progress + controls
+          overlay on top with auto-hide. In fullscreen WITH sidebar the
+          column stays in the flex row (flex-1) so the sidebar gets its
+          space. In windowed mode it's a normal stacked column. */}
+      <div
+        className={cn(
+          'min-w-0',
+          isFullscreen
+            ? videoCoversScreen
+              ? 'absolute inset-0 flex flex-col'
+              : 'flex-1 flex flex-col relative'
+            : 'flex-1 flex flex-col',
+        )}
+      >
+        {videoArea}
+
+        {/* Progress bar + controls. In fullscreen this whole block becomes
+            a translucent overlay docked to the bottom of the container so
+            the video keeps the entire screen. Auto-hides after 2.5s of
+            mouse idle (see useEffect above). */}
+        <div
+          onMouseEnter={isFullscreen && !v2 ? showControlsTemporarily : undefined}
+          className={cn(
+            v2
+              ? cn('shrink-0', barHidden && 'hidden')
+              : isFullscreen
+              ? cn(
+                  'absolute bottom-0 left-0 right-0 z-20 bg-ground/90 pt-6 pointer-events-auto transition-opacity duration-200',
+                  controlsHidden ? 'opacity-0 pointer-events-none' : 'opacity-100',
+                )
+              : '',
+          )}
+        >
+        {(<>
         {/* Progress bar. The big top padding when events are visible
             reserves room for the up-to-3 marker lanes that float above
             the scrubber (kill/death/assist lane, objectives lane,
@@ -1814,9 +2032,9 @@ export function VideoReviewPlayer({
           )}
         >
           {zoomLevel > 1 && (
-            <div className="flex items-center justify-between mb-1 text-[9px] font-mono text-white/30">
+            <div className="flex items-center justify-between mb-1 text-[9px] tabular-nums text-ink-low">
               <span>{fmt(windowStart)}</span>
-              <span className="text-hextech-gold/60">{zoomLevel}× zoom</span>
+              <span className="text-brand/60">{zoomLevel}× zoom</span>
               <span>{fmt(windowEnd)}</span>
             </div>
           )}
@@ -1828,13 +2046,13 @@ export function VideoReviewPlayer({
             onMouseMove={handleProgressHover}
             onMouseLeave={() => setHoverTime(null)}
           >
-            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 group-hover:h-3 bg-white/10 rounded-full transition-[height] duration-100 pointer-events-none" />
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 group-hover:h-3 bg-raised rounded-full transition-[height] duration-100 pointer-events-none" />
             <div
-              className="absolute top-1/2 -translate-y-1/2 left-0 h-1.5 group-hover:h-3 bg-hextech-gold rounded-full transition-[height] duration-100 pointer-events-none"
+              className="absolute top-1/2 -translate-y-1/2 left-0 h-1.5 group-hover:h-3 bg-brand rounded-full transition-[height] duration-100 pointer-events-none"
               style={{ width: `${progress}%` }}
             />
             <div
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-hextech-gold shadow opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30"
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-brand shadow opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30"
               style={{ left: `${progress}%` }}
             />
 
@@ -1843,7 +2061,7 @@ export function VideoReviewPlayer({
               <>
                 {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- clip range drag; the In / Out time fields edit it from the keyboard. */}
                 <div
-                  className="absolute top-1/2 -translate-y-1/2 h-3 group-hover:h-5 bg-hextech-teal/25 border-y border-hextech-teal/50 cursor-grab active:cursor-grabbing z-10 group/clip transition-[height] duration-100"
+                  className="absolute top-1/2 -translate-y-1/2 h-3 group-hover:h-5 bg-rule-strong/25 border-y border-rule-strong/50 cursor-grab active:cursor-grabbing z-10 group/clip transition-[height] duration-100"
                   style={{
                     left: `${timeToPercent(clipRange.startMs / 1000)}%`,
                     width: `${Math.max(0, timeToPercent(clipRange.endMs / 1000) - timeToPercent(clipRange.startMs / 1000))}%`,
@@ -1862,29 +2080,29 @@ export function VideoReviewPlayer({
                 >
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 group-hover/clip:opacity-100 transition-opacity">
                     <div className="flex gap-0.5">
-                      <div className="w-0.5 h-3 rounded bg-white/40" />
-                      <div className="w-0.5 h-3 rounded bg-white/40" />
-                      <div className="w-0.5 h-3 rounded bg-white/40" />
+                      <div className="w-0.5 h-3 rounded bg-ink-hi/60" />
+                      <div className="w-0.5 h-3 rounded bg-ink-hi/60" />
+                      <div className="w-0.5 h-3 rounded bg-ink-hi/60" />
                     </div>
                   </div>
                 </div>
 
                 {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- clip start handle drag; the In time field edits it from the keyboard. */}
                 <div
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-6 rounded bg-hextech-teal cursor-ew-resize z-20 flex items-center justify-center shadow-md"
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-6 rounded bg-rule-strong cursor-ew-resize z-20 flex items-center justify-center shadow-md"
                   style={{ left: `${timeToPercent(clipRange.startMs / 1000)}%` }}
                   onMouseDown={(e) => { e.stopPropagation(); draggingHandleRef.current = 'start' }}
                 >
-                  <div className="w-0.5 h-3.5 bg-white/70 rounded" />
+                  <div className="w-0.5 h-3.5 bg-ink-hi/60 rounded" />
                 </div>
 
                 {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- clip end handle drag; the Out time field edits it from the keyboard. */}
                 <div
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-6 rounded bg-hextech-teal cursor-ew-resize z-20 flex items-center justify-center shadow-md"
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-6 rounded bg-rule-strong cursor-ew-resize z-20 flex items-center justify-center shadow-md"
                   style={{ left: `${timeToPercent(clipRange.endMs / 1000)}%` }}
                   onMouseDown={(e) => { e.stopPropagation(); draggingHandleRef.current = 'end' }}
                 >
-                  <div className="w-0.5 h-3.5 bg-white/70 rounded" />
+                  <div className="w-0.5 h-3.5 bg-ink-hi/60 rounded" />
                 </div>
               </>
             )}
@@ -1894,7 +2112,7 @@ export function VideoReviewPlayer({
               const from = timeToPercent(clipVideo.start), to = timeToPercent(clipVideo.end)
               if (to < 0 || from > 100) return null
               return (
-                <div aria-hidden data-testid="clip-window" className="pointer-events-none absolute top-1/2 z-[4] h-3 -translate-y-1/2 rounded-sm bg-hextech-gold/25 ring-1 ring-hextech-gold/60"
+                <div aria-hidden data-testid="clip-window" className="pointer-events-none absolute top-1/2 z-[4] h-3 -translate-y-1/2 rounded-sm bg-brand/25 ring-1 ring-brand/60"
                   style={{ left: `${Math.max(0, from)}%`, width: `${Math.min(100, to) - Math.max(0, from)}%` }} />
               )
             })()}
@@ -1909,7 +2127,7 @@ export function VideoReviewPlayer({
                   title={`${fmt(note.videoTime!)} — ${note.note}`}
                   onClick={(e) => { e.stopPropagation(); seekTo(note.videoTime!) }}
                   style={{ left: `${pct}%`, opacity: markerOpacity(note.videoTime ?? 0, clipVideo) }}
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#00C8C8] border-2 border-[#050A10] hover:scale-150 transition-transform z-10"
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-brand border-2 border-ground hover:scale-150 transition-transform z-10"
                 />
               )
             })}
@@ -1960,7 +2178,7 @@ export function VideoReviewPlayer({
             {duration > 0 && bookmarks?.map((b) => {
               const pct = timeToPercent(b.videoTimeMs / 1000)
               if (pct < 0 || pct > 100) return null
-              const bg = b.color ?? '#00C8C8'
+              const bg = b.color ?? 'var(--accent)'
               return (
                 <button
                   key={`bookmark-${b.id}`}
@@ -1986,15 +2204,15 @@ export function VideoReviewPlayer({
               return (
                 <div key={`window-${m.id}`} aria-hidden data-testid="death-window"
                   className="pointer-events-none absolute z-[5] h-0.5 rounded-full opacity-70"
-                  style={{ left: `${from}%`, width: `${to - from}%`, top: 'calc(50% - 72px)', backgroundColor: m.tag.color ?? '#FFB454' }}>
-                  <span className="absolute -left-px -top-1.5 h-3.5 w-0.5 rounded-full" style={{ backgroundColor: m.tag.color ?? '#FFB454' }} />
+                  style={{ left: `${from}%`, width: `${to - from}%`, top: 'calc(50% - 72px)', backgroundColor: m.tag.color ?? 'var(--grave)' }}>
+                  <span className="absolute -left-px -top-1.5 h-3.5 w-0.5 rounded-full" style={{ backgroundColor: m.tag.color ?? 'var(--grave)' }} />
                 </div>
               )
             })}
             {duration > 0 && mappedMistakes.map((m) => {
               const pct = timeToPercent(m.videoTime)
               if (pct < 0 || pct > 100) return null
-              const bg = m.tag.color ?? '#FFB454'
+              const bg = m.tag.color ?? 'var(--grave)'
               const isAuto = m.autoDetected
               return (
                 <button
@@ -2016,14 +2234,14 @@ export function VideoReviewPlayer({
             {/* Hover tooltip */}
             {hoverTime !== null && duration > 0 && (
               <div
-                className="absolute -top-7 -translate-x-1/2 rounded px-1.5 py-0.5 bg-black/90 text-white text-[10px] font-mono pointer-events-none whitespace-nowrap z-20"
+                className="absolute -top-7 -translate-x-1/2 rounded px-1.5 py-0.5 bg-black/90 text-ink-hi text-[10px] tabular-nums pointer-events-none whitespace-nowrap z-20"
                 style={{ left: hoverX }}
               >
                 {fmt(hoverTime)}
               </div>
             )}
           </div>
-          <div className="flex justify-between mt-1 text-[10px] font-mono text-white/40 px-0.5">
+          <div className="flex justify-between mt-1 text-[10px] tabular-nums text-ink-low px-0.5">
             <span>{fmt(currentTime)}</span>
             <span>{fmt(duration)}</span>
           </div>
@@ -2044,9 +2262,9 @@ export function VideoReviewPlayer({
               return gameMeta.gameDurationSec - duration
             })()
             return (
-              <div className="mt-2 mx-0.5 rounded-md border border-[#E24C3A]/40 bg-[#E24C3A]/10 px-2 py-1.5 text-[10px] text-[#E24C3A] leading-tight">
+              <div className="mt-2 mx-0.5 rounded-md border border-fatale/40 bg-fatale/10 px-2 py-1.5 text-[10px] text-fatale leading-tight">
                 <span className="font-semibold">{gameEvents.length} events loaded but none fit the video range</span>
-                <span className="text-[#E24C3A]/70"> · offset {offsetSec.toFixed(1)}s, video {duration.toFixed(0)}s, game {gameMeta.gameDurationSec}s. Click "Refresh" in the header to recompute.</span>
+                <span className="text-fatale/70"> · offset {offsetSec.toFixed(1)}s, video {duration.toFixed(0)}s, game {gameMeta.gameDurationSec}s. Click "Refresh" in the header to recompute.</span>
               </div>
             )
           })()}
@@ -2059,22 +2277,22 @@ export function VideoReviewPlayer({
 
         {/* Controls */}
         <div className="px-3 pb-3 flex items-center gap-1.5 flex-wrap">
-          <button onClick={() => seekBy(-1000)} title={i18n.t('record.player.back1')} className="text-white/50 hover:text-white transition-colors">
+          <button onClick={() => seekBy(-1000)} title={i18n.t('record.player.back1')} className="text-ink hover:text-ink-hi transition-colors">
             <StepBack className="h-3.5 w-3.5" />
           </button>
-          <button onClick={() => skip(-10)} title={i18n.t('record.player.back10')} className="flex items-center gap-0.5 rounded px-2 py-1 text-white/70 hover:text-white hover:bg-white/10 transition-colors text-xs">
+          <button onClick={() => skip(-10)} title={i18n.t('record.player.back10')} className="flex items-center gap-0.5 rounded px-2 py-1 text-ink hover:text-ink-hi hover:bg-raised transition-colors text-xs">
             <RotateCcw className="h-3.5 w-3.5" /><span>10</span>
           </button>
-          <button onClick={togglePlay} title={i18n.t('record.player.playPause')} className="rounded-full w-9 h-9 flex items-center justify-center bg-hextech-gold hover:bg-hextech-gold-bright text-black transition-colors shrink-0">
+          <button onClick={togglePlay} title={i18n.t('record.player.playPause')} className="rounded-full w-9 h-9 flex items-center justify-center bg-brand hover:bg-ink-hi text-black transition-colors shrink-0">
             {playing ? <Pause className="h-4 w-4 fill-black" /> : <Play className="h-4 w-4 fill-black ml-0.5" />}
           </button>
-          <button onClick={() => skip(10)} title={i18n.t('record.player.fwd10')} className="flex items-center gap-0.5 rounded px-2 py-1 text-white/70 hover:text-white hover:bg-white/10 transition-colors text-xs">
+          <button onClick={() => skip(10)} title={i18n.t('record.player.fwd10')} className="flex items-center gap-0.5 rounded px-2 py-1 text-ink hover:text-ink-hi hover:bg-raised transition-colors text-xs">
             <span>10</span><RotateCw className="h-3.5 w-3.5" />
           </button>
-          <button onClick={() => seekBy(1000)} title={i18n.t('record.player.fwd1')} className="text-white/50 hover:text-white transition-colors">
+          <button onClick={() => seekBy(1000)} title={i18n.t('record.player.fwd1')} className="text-ink hover:text-ink-hi transition-colors">
             <StepForward className="h-3.5 w-3.5" />
           </button>
-          <button onClick={toggleMute} title={i18n.t('record.player.mute')} className="text-white/60 hover:text-white transition-colors ml-1">
+          <button onClick={toggleMute} title={i18n.t('record.player.mute')} className="text-ink hover:text-ink-hi transition-colors ml-1">
             {muted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
           <input
@@ -2083,7 +2301,7 @@ export function VideoReviewPlayer({
             min={0} max={1} step={0.05}
             value={muted ? 0 : volume}
             onChange={handleVolumeChange}
-            className="w-16 accent-hextech-gold cursor-pointer"
+            className="w-16 accent-brand cursor-pointer"
           />
 
           <div className="flex-1" />
@@ -2095,10 +2313,10 @@ export function VideoReviewPlayer({
               onClick={() => setShowEvents((v) => !v)}
               title={showEvents ? i18n.t('record.player.hideMarkers') : i18n.t('record.player.showMarkers')}
               className={cn(
-                'flex items-center gap-1 rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors mr-1',
+                'flex items-center gap-1 rounded px-2 py-1 text-[10px] font-semibold   transition-colors mr-1',
                 showEvents
-                  ? 'bg-hextech-gold/20 text-hextech-gold hover:bg-hextech-gold/30'
-                  : 'bg-white/5 text-white/40 hover:bg-white/10 hover:text-white/70',
+                  ? 'bg-brand/20 text-brand hover:bg-brand/30'
+                  : 'bg-raised text-ink-low hover:bg-raised hover:text-ink',
               )}
             >
               {showEvents ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
@@ -2106,36 +2324,36 @@ export function VideoReviewPlayer({
             </button>
           )}
 
-          <div className="flex items-center gap-0.5 rounded-md bg-white/5 border border-white/10 p-0.5 mr-1">
+          <div className="flex items-center gap-0.5 rounded-md bg-raised border border-rule p-0.5 mr-1">
             <button
               onClick={() => setZoomLevel((z) => ZOOM_LEVELS[Math.max(0, ZOOM_LEVELS.indexOf(z) - 1)] ?? z)}
               title={i18n.t('record.player.zoomOut')}
-              className="text-white/40 hover:text-white transition-colors px-1"
+              className="text-ink-low hover:text-ink-hi transition-colors px-1"
               disabled={zoomLevel === 1}
             >
               <ZoomOut className="h-3 w-3" />
             </button>
-            <span className="text-[10px] font-mono text-white/50 px-1">{zoomLevel}×</span>
+            <span className="text-[10px] tabular-nums text-ink px-1">{zoomLevel}×</span>
             <button
               onClick={() => setZoomLevel((z) => ZOOM_LEVELS[Math.min(ZOOM_LEVELS.length - 1, ZOOM_LEVELS.indexOf(z) + 1)] ?? z)}
               title={i18n.t('record.player.zoomIn')}
-              className="text-white/40 hover:text-white transition-colors px-1"
+              className="text-ink-low hover:text-ink-hi transition-colors px-1"
               disabled={zoomLevel === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
             >
               <ZoomIn className="h-3 w-3" />
             </button>
           </div>
 
-          <div className="flex items-center gap-0.5 rounded-md bg-white/5 border border-white/10 p-0.5">
+          <div className="flex items-center gap-0.5 rounded-md bg-raised border border-rule p-0.5">
             {SPEEDS.map((s) => (
               <button
                 key={s}
                 onClick={() => changeSpeed(s)}
                 className={cn(
-                  'rounded px-1.5 py-0.5 text-[10px] font-mono transition-colors',
+                  'rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
                   s === speed
-                    ? 'bg-hextech-gold text-black font-bold'
-                    : 'text-white/50 hover:text-white hover:bg-white/10',
+                    ? 'bg-brand text-black font-bold'
+                    : 'text-ink hover:text-ink-hi hover:bg-raised',
                 )}
               >
                 {s === 1 ? '1×' : `${s}×`}
@@ -2148,7 +2366,7 @@ export function VideoReviewPlayer({
               onClick={onClip}
               title={i18n.t('recording.clip.buttonHint')}
               data-testid="clip-button"
-              className="ml-2 flex items-center gap-1.5 rounded-md border border-hextech-border px-3 py-1.5 text-sm font-medium text-hextech-text transition-colors hover:border-hextech-gold/60 hover:text-hextech-gold-bright"
+              className="ml-2 flex items-center gap-1.5 rounded-md border border-rule-strong px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-brand/60 hover:text-ink-hi"
             >
               <Scissors className="h-4 w-4" />
               {i18n.t('recording.clip.button')}
@@ -2160,7 +2378,7 @@ export function VideoReviewPlayer({
               onClick={handleMarkMoment}
               title={i18n.t('record.player.markHint')}
               data-testid="take-note-button"
-              className="ml-2 flex items-center gap-1.5 rounded-md border border-[#00C8C8]/70 bg-[#00C8C8]/20 px-3 py-1.5 text-sm font-semibold text-[#7FF0F0] shadow-[0_0_12px_rgba(0,200,200,0.25)] transition-colors hover:bg-[#00C8C8]/35 hover:text-white"
+              className="ml-2 flex items-center gap-1.5 rounded-md border border-brand/70 bg-brand/20 px-3 py-1.5 text-sm font-semibold text-ink-hi transition-colors hover:bg-brand/35 hover:text-ink-hi"
             >
               <Bookmark className="h-4 w-4" />
               {i18n.t('record.player.mark')}
@@ -2173,7 +2391,7 @@ export function VideoReviewPlayer({
             <button
               onClick={openBookmarkDialog}
               title={i18n.t('record.player.bookmarkHint')}
-              className="flex items-center gap-1 rounded px-2 py-1 text-hextech-cyan hover:text-white hover:bg-hextech-cyan/20 transition-colors text-xs font-medium"
+              className="flex items-center gap-1 rounded px-2 py-1 text-side hover:text-ink-hi hover:bg-side/20 transition-colors text-xs font-medium"
             >
               <Bookmark className="h-3.5 w-3.5" />
               {(bookmarks?.length ?? 0) > 0 ? i18n.t('record.player.bookmarksCount', { count: bookmarks!.length }) : i18n.t('record.player.bookmark')}
@@ -2191,7 +2409,7 @@ export function VideoReviewPlayer({
               <button
                 onClick={openMistakeDialog}
                 title={i18n.t('record.player.mistakeHint')}
-                className="flex items-center gap-1 rounded px-2 py-1 text-amber-300 hover:text-white hover:bg-amber-500/20 transition-colors text-xs font-medium"
+                className="flex items-center gap-1 rounded px-2 py-1 text-grave hover:text-ink-hi hover:bg-grave/20 transition-colors text-xs font-medium"
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {i18n.t('record.player.mistake')}
@@ -2201,8 +2419,8 @@ export function VideoReviewPlayer({
                   onClick={() => setShowAutoDetected((v) => !v)}
                   title={showAutoDetected ? i18n.t('record.player.hideAuto') : i18n.t('record.player.showAuto')}
                   className={cn(
-                    'rounded px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors',
-                    showAutoDetected ? 'bg-amber-500/30 text-amber-200' : 'bg-white/5 text-white/40 hover:bg-white/10 hover:text-white/70',
+                    'rounded px-1.5 py-1 text-[10px] font-semibold   transition-colors',
+                    showAutoDetected ? 'bg-grave/30 text-grave' : 'bg-raised text-ink-low hover:bg-raised hover:text-ink',
                   )}
                 >
                   {i18n.t('record.player.auto')}
@@ -2217,7 +2435,7 @@ export function VideoReviewPlayer({
             <button
               onClick={cycleSidebar}
               title={i18n.t('record.player.panelPositionHint', { pos: i18n.t(`record.player.pos.${sidebarPosition}`) })}
-              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors"
+              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-raised hover:bg-raised active:bg-raised px-2.5 py-1 text-[11px] font-medium text-ink-hi transition-colors"
             >
               {sidebarPosition === 'right' && <><PanelRight className="h-3.5 w-3.5" /><span>{i18n.t('record.player.panel')} ▸</span></>}
               {sidebarPosition === 'left' && <><PanelLeft className="h-3.5 w-3.5" /><span>◂ {i18n.t('record.player.panel')}</span></>}
@@ -2228,7 +2446,7 @@ export function VideoReviewPlayer({
           <button
             onClick={toggleFullscreen}
             title={i18n.t('record.player.fullscreen')}
-            className="text-white/50 hover:text-white transition-colors ml-1"
+            className="text-ink hover:text-ink-hi transition-colors ml-1"
           >
             {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>

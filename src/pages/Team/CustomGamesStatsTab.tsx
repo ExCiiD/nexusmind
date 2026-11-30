@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { compareByRole } from '@/lib/championRoles'
 import type { Team, TeamSynergyStats, CustomGame } from '@/lib/ipc'
 import { SynergyPlayerCard } from './SynergyPlayerCard'
+import { fmtDate } from '@/lib/format'
 
 interface Props {
   team: Team
@@ -387,7 +388,7 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
                   </span>
                   <span className="text-hextech-text-bright truncate flex-1">{g.sourceFile ?? g.id}</span>
                   <span className="text-hextech-text-dim shrink-0 tabular-nums">{Math.round(g.durationSec / 60)}m</span>
-                  <span className="text-hextech-text-dim shrink-0">{new Date(g.importedAt).toLocaleDateString()}</span>
+                  <span className="text-hextech-text-dim shrink-0">{fmtDate(g.importedAt)}</span>
                   {!readOnly && (
                     <button
                       onClick={() => setPendingDeleteId(g.id)}

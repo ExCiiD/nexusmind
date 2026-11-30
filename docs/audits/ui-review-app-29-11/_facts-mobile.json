@@ -1,0 +1,5149 @@
+[
+ {
+  "name": "dashboard",
+  "hash": "",
+  "lang": "fr",
+  "w": 375,
+  "file": "dashboard-fr-375.png",
+  "ms": 4077,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Bon retour, ExCiiD",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 11,
+  "headCaps": 11,
+  "caps": 19,
+  "capsEx": [
+   "Bon retour, ",
+   "ExCiiD",
+   "Forme",
+   "Calibration flash",
+   " Entraînement délibéré",
+   " Session active"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 12,
+   "Inter": 93,
+   "JetBrains Mono": 54
+  },
+  "mono": 54,
+  "tiny": 38,
+  "btns": 26,
+  "btnStyles": 14,
+  "btnRadii": [
+   "0px",
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   22,
+   28,
+   32,
+   33,
+   36,
+   39,
+   52,
+   56,
+   62,
+   72,
+   82,
+   89
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "BON RETOUR, EXCIID Série active : 4 jours Sur vos 10 dernières parties : 60% de victoires (+5 pts vs global) FORME Rôle principal : JUNGLE CALIBRATION FLASH 16 ",
+  "axe": []
+ },
+ {
+  "name": "plan",
+  "hash": "plan",
+  "lang": "fr",
+  "w": 375,
+  "file": "plan-fr-375.png",
+  "ms": 3890,
+  "msgs": [],
+  "h1": "Mon plan",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 11,
+  "headCaps": 11,
+  "caps": 14,
+  "capsEx": [
+   "Mon plan",
+   "Calibration flash",
+   "Plan de développement",
+   "Split S1 — tempo mid",
+   "Gestion des waves",
+   "Contrôle de la vision"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 11,
+   "Inter": 48
+  },
+  "mono": 0,
+  "tiny": 4,
+  "btns": 15,
+  "btnStyles": 4,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   32,
+   33,
+   62,
+   82
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MON PLAN Ce que l'app propose en ce moment, pourquoi, et ce qui a déjà marché. CALIBRATION FLASH 16 parties depuis ta dernière calibration : 10 secondes pour vé",
+  "axe": []
+ },
+ {
+  "name": "session",
+  "hash": "session",
+  "lang": "fr",
+  "w": 375,
+  "file": "session-fr-375.png",
+  "ms": 3895,
+  "msgs": [],
+  "h1": "Session active",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 6,
+  "capsEx": [
+   "Session active",
+   "Objectif de session",
+   "Parties de cette session",
+   "Bilan en cours",
+   "Assistant — brief de session",
+   "Focus"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 60
+  },
+  "mono": 0,
+  "tiny": 10,
+  "btns": 32,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "8px 0px 0px 8px",
+   "0px 8px 8px 0px",
+   "9999px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   21,
+   22,
+   24,
+   30,
+   36,
+   89
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 4,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "SESSION ACTIVE Lancée automatiquement Votre session est verrouillée. Concentrez-vous sur votre objectif. OBJECTIF DE SESSION Gestion des waves Contrôle de la vi",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-lg.leading-none"
+   }
+  ]
+ },
+ {
+  "name": "record",
+  "hash": "record",
+  "lang": "fr",
+  "w": 375,
+  "file": "record-fr-375.png",
+  "ms": 3914,
+  "msgs": [],
+  "h1": "Record Hub",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 2,
+  "capsEx": [
+   "Record Hub",
+   "Lier"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 17
+  },
+  "mono": 0,
+  "tiny": 7,
+  "btns": 11,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "RECORD HUB 5 enregistrements + 0 clip Filtres Scanner Créer un dossier Samedi 28/11/2026 5 Supprimer Kai’Sa Jhin W 8/3/6 31:12 28 nov. 2026 SoloQ Supprimer YT K",
+  "axe": []
+ },
+ {
+  "name": "player",
+  "hash": "record/rec-kaisa",
+  "lang": "fr",
+  "w": 375,
+  "file": "player-fr-375.png",
+  "ms": 3870,
+  "msgs": [],
+  "h1": "Kai’Sa",
+  "h1Transform": "none",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Inter": 74,
+   "Big Shoulders Display": 1
+  },
+  "mono": 0,
+  "tiny": 5,
+  "btns": 58,
+  "btnStyles": 19,
+  "btnRadii": [
+   "0px",
+   "8px",
+   "4px",
+   "9999px"
+  ],
+  "btnHeights": [
+   14,
+   17,
+   18,
+   21,
+   24,
+   26,
+   28,
+   30,
+   32,
+   36,
+   44,
+   49,
+   59
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Retour au Record Hub Kai’Sa vs Jhin Victoire 8/3/6 · 31:12 · 28 nov., 20:40 · Ranked Solo · enregistré par Ascend Erreurs (7) Review Notes 3 Erreurs 7 Repères 2",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "ex": "div[data-testid=\"bar-row-game\"] > .h-\\[17px\\].min-w-\\[17px\\].px-\\[3px\\]"
+   }
+  ]
+ },
+ {
+  "name": "review",
+  "hash": "review",
+  "lang": "fr",
+  "w": 375,
+  "file": "review-fr-375.png",
+  "ms": 3893,
+  "msgs": [],
+  "h1": "Revue post-partie",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 6,
+  "capsEx": [
+   "Revue post-partie",
+   "Qu'est-ce qui a coûté ce mom",
+   "Exemple pro (LoL Esports)",
+   "Scores KPI",
+   "Bloc-notes",
+   "Vérification automatique"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 66,
+   "JetBrains Mono": 7
+  },
+  "mono": 7,
+  "tiny": 8,
+  "btns": 24,
+  "btnStyles": 21,
+  "btnRadii": [
+   "8px",
+   "8px 0px 0px 8px",
+   "0px 8px 8px 0px",
+   "0px"
+  ],
+  "btnHeights": [
+   30,
+   32,
+   34,
+   36,
+   39,
+   40,
+   47,
+   52,
+   59,
+   62,
+   78,
+   89,
+   105,
+   202,
+   392,
+   422,
+   644
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 1,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "REVUE POST-PARTIE Objectif : Gestion des waves, Contrôle de la vision Erreurs détectées · 0 Partager Défaite vs LeeSin vs Diana ExCiiD 6/5/8 KDA 153 (5.7/m) CS ",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".space-y-4 > div:nth-child(1) > h3"
+   }
+  ]
+ },
+ {
+  "name": "history",
+  "hash": "history",
+  "lang": "fr",
+  "w": 375,
+  "file": "history-fr-375.png",
+  "ms": 3937,
+  "msgs": [],
+  "h1": "Historique",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "Historique"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 211
+  },
+  "mono": 0,
+  "tiny": 60,
+  "btns": 48,
+  "btnStyles": 9,
+  "btnRadii": [
+   "8px",
+   "9999px"
+  ],
+  "btnHeights": [
+   21,
+   26,
+   28,
+   32,
+   42,
+   76
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 41,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "HISTORIQUE Parcourez votre historique de parties et sessions de coaching Historique des parties Sessions JGL only All roles Page 1 / 3 Précédent Suivant D vs Le",
+  "axe": []
+ },
+ {
+  "name": "solo-sheet",
+  "hash": "history/session/__PAST__/stats",
+  "lang": "fr",
+  "w": 375,
+  "file": "solo-sheet-fr-375.png",
+  "ms": 3838,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "Impossible de charger la fic"
+  ],
+  "fonts": {
+   "Inter": 3,
+   "Big Shoulders Display": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "← Historique IMPOSSIBLE DE CHARGER LA FICHE DE MA FICHE Cette session est introuvable dans l’historique local. Réessayer",
+  "axe": []
+ },
+ {
+  "name": "stats",
+  "hash": "stats",
+  "lang": "fr",
+  "w": 375,
+  "file": "stats-fr-375.png",
+  "ms": 4999,
+  "msgs": [],
+  "h1": "Statistiques",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 10,
+  "headCaps": 10,
+  "caps": 24,
+  "capsEx": [
+   "Statistiques",
+   " À retenir",
+   " Pool de champions",
+   "Champion",
+   "Parties",
+   "Victoires"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 10,
+   "Inter": 69,
+   "JetBrains Mono": 66
+  },
+  "mono": 66,
+  "tiny": 25,
+  "btns": 17,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   24,
+   26,
+   28,
+   42,
+   58
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 1,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "STATISTIQUES Suivez votre progression au fil du temps Stats détaillées Progression Historique des parties Succès Stats Ce qui vous fait gagner, vos moyennes et ",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".mb-2"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".overflow-x-auto.mt-3"
+   }
+  ]
+ },
+ {
+  "name": "stats-progress",
+  "hash": "stats?tab=progress",
+  "lang": "fr",
+  "w": 375,
+  "file": "stats-progress-fr-375.png",
+  "ms": 3911,
+  "msgs": [],
+  "h1": "Statistiques",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 4,
+  "capsEx": [
+   "Statistiques",
+   "Où j'en suis",
+   "Progression des compétences",
+   "Comparaison des bilans"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 109
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "9999px"
+  ],
+  "btnHeights": [
+   24,
+   26,
+   28,
+   56
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 2,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "STATISTIQUES Suivez votre progression au fil du temps Stats détaillées Progression Historique des parties Succès Stats OÙ J'EN SUIS D'après votre dernier bilan ",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 2,
+    "ex": ".legend-item-12 > .recharts-legend-item-text"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-base"
+   }
+  ]
+ },
+ {
+  "name": "mistake-lab",
+  "hash": "stats/mistakes",
+  "lang": "fr",
+  "w": 375,
+  "file": "mistake-lab-fr-375.png",
+  "ms": 3920,
+  "msgs": [],
+  "h1": "Labo d’erreurs",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 11,
+  "capsEx": [
+   " Labo d’erreurs",
+   "Verdicts de ton coach",
+   "Classement par fréquence",
+   "Tier",
+   "Trier",
+   "Évolution"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 54,
+   "JetBrains Mono": 34
+  },
+  "mono": 34,
+  "tiny": 19,
+  "btns": 32,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "4px"
+  ],
+  "btnHeights": [
+   22,
+   26,
+   27,
+   28,
+   32,
+   33,
+   43
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "LABO D’ERREURS Tes erreurs taguées : lesquelles coûtent le plus, quand elles arrivent, et où les revoir. 7 j 14 j 30 j 90 j Rôle Tous les rôles Top Jungle Mid A",
+  "axe": []
+ },
+ {
+  "name": "assessment",
+  "hash": "assessment",
+  "lang": "fr",
+  "w": 375,
+  "file": "assessment-fr-375.png",
+  "ms": 3858,
+  "msgs": [],
+  "h1": "Réévaluation",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 5,
+  "capsEx": [
+   "Réévaluation",
+   "Évaluation des compétences",
+   "Maîtrise",
+   "Identité du champion",
+   "Cohérence du pool"
+  ],
+  "fonts": {
+   "Inter": 24,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 10,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   30,
+   32,
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Retour au tableau de bord RÉÉVALUATION Évaluez votre niveau actuel sur tous les fondamentaux. Cela met à jour vos graphiques de progression et vos suggestions d",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".gap-4 > .h-8.inline-flex.focus-visible\\:ring-ring"
+   }
+  ]
+ },
+ {
+  "name": "profile",
+  "hash": "profile",
+  "lang": "fr",
+  "w": 375,
+  "file": "profile-fr-375.png",
+  "ms": 3936,
+  "msgs": [],
+  "h1": "Mon profil",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 25,
+  "capsEx": [
+   "Mon profil",
+   "Stratège",
+   "ExCiiD",
+   " Chemin d’ascension",
+   "Recrue",
+   "Initié"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 40,
+   "JetBrains Mono": 8
+  },
+  "mono": 8,
+  "tiny": 33,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 12,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MON PROFIL Ta carte de joueur, ton palier d’entraînement et tes titres. Personnaliser STRATÈGE 10 EXCIID ExCiiD#AIGRI JUNGLE Stratège Encore 5 niveaux avant Vir",
+  "axe": [
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".max-h-\\[17rem\\]"
+   }
+  ]
+ },
+ {
+  "name": "settings",
+  "hash": "settings",
+  "lang": "fr",
+  "w": 375,
+  "file": "settings-fr-375.png",
+  "ms": 3952,
+  "msgs": [],
+  "h1": "Paramètres",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 14,
+  "headCaps": 14,
+  "caps": 18,
+  "capsEx": [
+   "Paramètres",
+   "Apparence",
+   "Thème de couleurs",
+   "Fond d’écran",
+   " Aperçu",
+   "Démarrage"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 181,
+   "JetBrains Mono": 12
+  },
+  "mono": 12,
+  "tiny": 16,
+  "btns": 101,
+  "btnStyles": 46,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   21,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   36,
+   38,
+   40,
+   46,
+   48,
+   52,
+   54,
+   57,
+   82,
+   103,
+   126,
+   140,
+   160,
+   176
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 14,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "PARAMÈTRES Gérer vos comptes et préférences APPARENCE Thème de couleurs et fond d’écran — tout s’applique en direct, sans redémarrage. THÈME DE COULEURS Or Hext",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".py-3.px-4.bg-hextech-elevated > .shrink-0:nth-child(3) > .hover\\:text-\\[\\#E24C3A\\].hover\\"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.panel-surface.shadow:nth-child(2) > .space-y-1\\.5.flex-col.p-6 > h3"
+   }
+  ]
+ },
+ {
+  "name": "appearance",
+  "hash": "appearance",
+  "lang": "fr",
+  "w": 375,
+  "file": "appearance-fr-375.png",
+  "ms": 5383,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 4,
+  "capsEx": [
+   "Apparence",
+   "Thème de couleurs",
+   "Fond d’écran",
+   " Aperçu"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 41,
+   "JetBrains Mono": 3
+  },
+  "mono": 3,
+  "tiny": 5,
+  "btns": 29,
+  "btnStyles": 20,
+  "btnRadii": [
+   "8px",
+   "9999px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   40,
+   52,
+   57,
+   103,
+   140,
+   160,
+   176
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "APPARENCE Thème de couleurs et fond d’écran — tout s’applique en direct, sans redémarrage. THÈME DE COULEURS Or Hextech Le look par défaut. Bleu Piltover Cyan e",
+  "axe": []
+ },
+ {
+  "name": "help",
+  "hash": "help",
+  "lang": "fr",
+  "w": 375,
+  "file": "help-fr-375.png",
+  "ms": 3888,
+  "msgs": [],
+  "h1": "Aide",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 14,
+  "headCaps": 14,
+  "caps": 14,
+  "capsEx": [
+   "Aide",
+   "Sommaire",
+   "Qu'est-ce que Ascend ?",
+   "Comment ça marche ?",
+   "Fonctionnalités",
+   "Tableau de bord"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   30,
+   46,
+   62,
+   78
+  ],
+  "cards": 8,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "AIDE Découvrez comment tirer le meilleur parti de Ascend. SOMMAIRE Qu'est-ce que Ascend ? Comment ça marche ? Fonctionnalités Astuces & Raccourcis QU'EST-CE QUE",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "lobby",
+  "hash": "team-space",
+  "lang": "fr",
+  "w": 375,
+  "file": "lobby-fr-375.png",
+  "ms": 5058,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Lobby d'équipe",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 9,
+  "headCaps": 9,
+  "caps": 24,
+  "capsEx": [
+   "Lobby d'équipe",
+   "Groupe",
+   "Kaito",
+   "Kaito",
+   "Meilleurs champions",
+   "Jungle"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 26,
+   "Inter": 48,
+   "JetBrains Mono": 72
+  },
+  "mono": 72,
+  "tiny": 92,
+  "btns": 40,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   2,
+   3,
+   16,
+   18,
+   24,
+   27,
+   32,
+   36,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "LOBBY D'ÉQUIPE Le roster du groupe choisi : ses joueurs et leurs cartes. GROUPE AE Ascend EsportPropriétaire Les joueurs viennent du groupe : un joueur qui le r",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Subs · 2\"] > .pb-1"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Voir la fiche de Kaito\"]"
+   }
+  ]
+ },
+ {
+  "name": "team-stats",
+  "hash": "team",
+  "lang": "fr",
+  "w": 375,
+  "file": "team-stats-fr-375.png",
+  "ms": 3918,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 24,
+  "capsEx": [
+   "Stats collectives",
+   "Groupe",
+   "Stats des joueurs",
+   "Bilan",
+   "Combat",
+   "Économie"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 205,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 35,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   74
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "STATS COLLECTIVES Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. GROUPE AE Ascend EsportPropriétaire Dashboard St",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".px-4.border-b.justify-between > h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "team-stats-flex",
+  "hash": "team?tab=stats",
+  "lang": "fr",
+  "w": 375,
+  "file": "team-stats-flex-fr-375.png",
+  "ms": 5494,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 27,
+  "capsEx": [
+   "Stats collectives",
+   "Groupe",
+   "Matches",
+   "Candidats scannés",
+   "Joueurs avec données",
+   "Kaito"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 132,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 116,
+  "btns": 7,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "STATS COLLECTIVES Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. GROUPE AE Ascend EsportPropriétaire Dashboard St",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.space-y-3.panel-surface:nth-child(1) > .gap-2.items-baseline.justify"
+   }
+  ]
+ },
+ {
+  "name": "team-objectives",
+  "hash": "team?tab=objectives",
+  "lang": "fr",
+  "w": 375,
+  "file": "team-objectives-fr-375.png",
+  "ms": 5476,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 15,
+  "capsEx": [
+   "Stats collectives",
+   "Groupe",
+   "Écart d’or moyen (nous − eux",
+   "Frise des games",
+   "Victoire",
+   "Défaite"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 83,
+   "JetBrains Mono": 56
+  },
+  "mono": 56,
+  "tiny": 23,
+  "btns": 27,
+  "btnStyles": 9,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px",
+   "9999px"
+  ],
+  "btnHeights": [
+   22,
+   32,
+   36,
+   38,
+   40,
+   54,
+   58
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 3,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "STATS COLLECTIVES Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. GROUPE AE Ascend EsportPropriétaire Dashboard St",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "#gold-diff-title"
+   }
+  ]
+ },
+ {
+  "name": "team-sessions",
+  "hash": "team-sessions",
+  "lang": "fr",
+  "w": 375,
+  "file": "team-sessions-fr-375.png",
+  "ms": 3902,
+  "msgs": [],
+  "h1": "Sessions d’équipe",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 8,
+  "capsEx": [
+   "Sessions d’équipe",
+   "Groupe",
+   "Cette semaine · 23–29 nov.",
+   "Scrim",
+   "Flex",
+   "Réunion"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 11,
+   "JetBrains Mono": 9
+  },
+  "mono": 9,
+  "tiny": 7,
+  "btns": 14,
+  "btnStyles": 6,
+  "btnRadii": [
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   24,
+   36,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "SESSIONS D’ÉQUIPE Les sessions terminées du groupe : résultats, stats, objectifs, notes et reviews. GROUPE AE Ascend EsportPropriétaire Toutes Flex Scrim Tourno",
+  "axe": []
+ },
+ {
+  "name": "team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "fr",
+  "w": 375,
+  "file": "team-session-fr-375.png",
+  "ms": 5000,
+  "msgs": [],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 9,
+  "headCaps": 9,
+  "caps": 32,
+  "capsEx": [
+   "Scrim",
+   "vs Karmine Academy",
+   "Stats collectives",
+   "Contrôle des objectifs",
+   "Or à 15 min",
+   "Fights → objectif"
+  ],
+  "fonts": {
+   "Inter": 71,
+   "JetBrains Mono": 105,
+   "Big Shoulders Display": 8
+  },
+  "mono": 105,
+  "tiny": 28,
+  "btns": 33,
+  "btnStyles": 12,
+  "btnRadii": [
+   "8px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   54,
+   67,
+   83,
+   99,
+   131,
+   151
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Sessions d’équipe SCRIM VS KARMINE ACADEMY samedi 28 novembre · 20:00 – 22:40 · BO3 Responsables : Coach ExCiiD 2 – 1 Revoir dans le Planning Exporter le résumé",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "player-sheet",
+  "hash": "team-session/ev-hist-kca/player/u-mid",
+  "lang": "fr",
+  "w": 375,
+  "file": "player-sheet-fr-375.png",
+  "ms": 4065,
+  "msgs": [],
+  "h1": "Nyra",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 15,
+  "headCaps": 15,
+  "caps": 58,
+  "capsEx": [
+   "Nyra",
+   "Scrim",
+   "CS/min",
+   "Or/min",
+   "Dégâts/min",
+   "Vision"
+  ],
+  "fonts": {
+   "Inter": 143,
+   "JetBrains Mono": 203,
+   "Big Shoulders Display": 15
+  },
+  "mono": 203,
+  "tiny": 67,
+  "btns": 24,
+  "btnStyles": 8,
+  "btnRadii": [
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   57,
+   72,
+   172
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "← Sessions d’équipe / vs Karmine Academy / Nyra MID NYRA SCRIM Orianna ×2 · 2 games · 2 V – 0 D · 28 nov. Vexa · JUNGLE Rook · ADC Toute la session G1 V G2 V G3",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Points forts et à travailler\"] > .justify-between.flex-wrap.gap-2 > h3"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 2,
+    "ex": "header > .flex-wrap.gap-2.flex > .whitespace-nowrap.focus-visible\\:ring-ring.focus-visible"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 2,
+    "ex": "section[aria-label=\"Écarts contre le vis-à-vis\"] > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-overview",
+  "hash": "management?tab=overview",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-overview-fr-375.png",
+  "ms": 5481,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 14,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "Objectifs de votre coach",
+   "Retours du coach sur tes mic",
+   "Tableau de bord staff",
+   "Joueur"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 72,
+   "JetBrains Mono": 4
+  },
+  "mono": 4,
+  "tiny": 11,
+  "btns": 13,
+  "btnStyles": 5,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   48
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > .tracking-tight.text-base"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-planning-fr-375.png",
+  "ms": 3985,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 38,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "Planning opérationnel",
+   "Planning & créneaux communs",
+   "Épinglée",
+   "Tout voir (3)"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 34,
+   "JetBrains Mono": 63
+  },
+  "mono": 63,
+  "tiny": 51,
+  "btns": 24,
+  "btnStyles": 12,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   32,
+   36,
+   38,
+   59,
+   78,
+   138,
+   168
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · lun : 19:00–23:00\"]"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-wellbeing",
+  "hash": "management?tab=wellbeing",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-wellbeing-fr-375.png",
+  "ms": 3840,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "Bien-être"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 27,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 4,
+  "btns": 11,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": []
+ },
+ {
+  "name": "mgmt-ops",
+  "hash": "management?tab=teamOps",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-ops-fr-375.png",
+  "ms": 3933,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "Tâches"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 25,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 3,
+  "btns": 19,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   80,
+   100,
+   140
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 7,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "h3"
+   },
+   {
+    "id": "label",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".w-40"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-trials",
+  "hash": "management?tab=trials",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-trials-fr-375.png",
+  "ms": 5053,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 1,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "1V 1D"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 61,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 8,
+  "btns": 23,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   26,
+   36,
+   38,
+   40,
+   52
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 5,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": []
+ },
+ {
+  "name": "mgmt-groups",
+  "hash": "management?tab=groups",
+  "lang": "fr",
+  "w": 375,
+  "file": "mgmt-groups-fr-375.png",
+  "ms": 3889,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 8,
+  "capsEx": [
+   "Management",
+   "Groupe",
+   "Vos groupes",
+   "Tes groupes (2)",
+   "Ascend Esport",
+   "Équipe"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 12,
+   "Inter": 94,
+   "JetBrains Mono": 4
+  },
+  "mono": 4,
+  "tiny": 5,
+  "btns": 58,
+  "btnStyles": 14,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   14,
+   28,
+   32,
+   36,
+   38,
+   40,
+   48,
+   56,
+   88
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. GROUPE AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 2,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".space-y-1\\.5.flex-col.p-6 > .text-lg"
+   }
+  ]
+ },
+ {
+  "name": "coach-vod",
+  "hash": "coaching?tab=vod",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-vod-fr-375.png",
+  "ms": 3891,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 8,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Review VOD",
+   "Codex de l'équipe",
+   "Erreur visée",
+   "Fondamental à travailler"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 49,
+   "JetBrains Mono": 10
+  },
+  "mono": 10,
+  "tiny": 10,
+  "btns": 47,
+  "btnStyles": 10,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   28,
+   32,
+   36,
+   38,
+   80,
+   100
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 12,
+    "ex": ".md\\:w-96"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".tracking-tight"
+   }
+  ]
+ },
+ {
+  "name": "coach-players",
+  "hash": "coaching?tab=players",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-players-fr-375.png",
+  "ms": 5057,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 8,
+  "headCaps": 8,
+  "caps": 38,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Dossier joueur · MIDDLE",
+   "Nyra ",
+   "Joueur suivi",
+   "Assiduité review"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 61,
+   "JetBrains Mono": 61
+  },
+  "mono": 61,
+  "tiny": 49,
+  "btns": 41,
+  "btnStyles": 18,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   32,
+   36,
+   38,
+   66,
+   81,
+   111,
+   155,
+   177,
+   182,
+   187,
+   248
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 6,
+    "ex": "button[aria-controls=\"radix-:rn:\"]"
+   }
+  ]
+ },
+ {
+  "name": "coach-pool",
+  "hash": "coaching?tab=pool",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-pool-fr-375.png",
+  "ms": 3903,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 19,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Kaito",
+   "Vexa",
+   "Jungle",
+   "Nyra"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 27,
+   "JetBrains Mono": 26
+  },
+  "mono": 26,
+  "tiny": 21,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   70,
+   75
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": []
+ },
+ {
+  "name": "coach-draft",
+  "hash": "coaching?tab=draft",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-draft-fr-375.png",
+  "ms": 5053,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 28,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Mon côté",
+   "Blue",
+   "Côté bleu",
+   "MON ÉQUIPE"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 122,
+   "JetBrains Mono": 6
+  },
+  "mono": 6,
+  "tiny": 90,
+  "btns": 223,
+  "btnStyles": 15,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   19,
+   23,
+   24,
+   28,
+   32,
+   36,
+   38,
+   44,
+   58
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 1,
+    "ex": "div:nth-child(3) > .space-y-3 > div:nth-child(2)"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-blue-300"
+   },
+   {
+    "id": "label-title-only",
+    "impact": "serious",
+    "n": 1,
+    "ex": "select"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 20,
+    "ex": ".ring-1"
+   }
+  ]
+ },
+ {
+  "name": "coach-scouting",
+  "hash": "coaching?tab=scouting",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-scouting-fr-375.png",
+  "ms": 3963,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 33,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Adversaires :",
+   "Aegis Academy",
+   "Top 3 :",
+   "JUNGLE"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 8,
+   "Inter": 234,
+   "JetBrains Mono": 34
+  },
+  "mono": 34,
+  "tiny": 84,
+  "btns": 25,
+  "btnStyles": 6,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   12,
+   32,
+   36,
+   38,
+   48
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".mb-3.justify-between.items-center > .text-lg"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "coach-reports",
+  "hash": "coaching?tab=reports",
+  "lang": "fr",
+  "w": 375,
+  "file": "coach-reports-fr-375.png",
+  "ms": 3867,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 10,
+  "capsEx": [
+   "Coaching",
+   "Groupe",
+   "Rapport hebdomadaire",
+   "Joueur",
+   "Games",
+   "Winrate"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 49,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 3,
+  "btns": 12,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. GROUPE AE Ascend EsportPropriétaire Champion Poo",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".pt-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "analyst-dossier",
+  "hash": "analyst/dossier",
+  "lang": "fr",
+  "w": 375,
+  "file": "analyst-dossier-fr-375.png",
+  "ms": 3916,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 17,
+  "capsEx": [
+   "Aegis Gaming",
+   "Résumé de l’analyste",
+   "main",
+   "comfort",
+   "flex",
+   "main"
+  ],
+  "fonts": {
+   "Inter": 41,
+   "Big Shoulders Display": 5,
+   "JetBrains Mono": 62
+  },
+  "mono": 62,
+  "tiny": 44,
+  "btns": 5,
+  "btnStyles": 4,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   16,
+   28,
+   32
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Scouting AEG AEGIS GAMING mis à jour il y a 2 h Brouillon Actualiser les données Copier pour Discord Publier au roster Analyse limitée à 20 games par joueur ave",
+  "axe": [
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "external-reviews",
+  "hash": "external-reviews",
+  "lang": "fr",
+  "w": 375,
+  "file": "external-reviews-fr-375.png",
+  "ms": 5832,
+  "msgs": [
+   "warning: Warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent}."
+  ],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "Reviews externes"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 4
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 2,
+  "btnStyles": 2,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   32
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "REVIEWS EXTERNES 0 review enregistrée Nouvelle review Aucune review externe pour l’instant Créer la première",
+  "axe": []
+ },
+ {
+  "name": "login",
+  "hash": "login",
+  "lang": "fr",
+  "w": 375,
+  "file": "login-fr-375.png",
+  "ms": 3904,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 2,
+  "capsEx": [
+   "Ascend",
+   "Connexion à Ascend"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 11
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 2,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   36
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ASCEND CONNEXION À ASCEND Première connexion : entrez votre e-mail, nous vous envoyons un code. Ensuite vous restez connecté, et un mot de passe optionnel évite",
+  "axe": []
+ },
+ {
+  "name": "web-team",
+  "hash": "web-team",
+  "lang": "fr",
+  "w": 375,
+  "file": "web-team-fr-375.png",
+  "ms": 5452,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Équipe",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 20,
+  "capsEx": [
+   "Équipe",
+   "Kaito",
+   "Kaito",
+   "Meilleurs champions",
+   "Jungle",
+   "Vexa"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 22,
+   "Inter": 11,
+   "JetBrains Mono": 70
+  },
+  "mono": 70,
+  "tiny": 86,
+  "btns": 25,
+  "btnStyles": 6,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   2,
+   3,
+   18,
+   27,
+   32,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ÉQUIPE Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Les joueurs viennent du groupe : un joueur qui le rejoint apparaît ici, un joueur qu",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Voir la fiche de Kaito\"]"
+   },
+   {
+    "id": "select-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": "select"
+   }
+  ]
+ },
+ {
+  "name": "notifications",
+  "hash": "bubbles",
+  "lang": "fr",
+  "w": 375,
+  "file": "notifications-fr-375.png",
+  "ms": 5424,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 0,
+  "headCaps": 0,
+  "caps": 5,
+  "capsEx": [
+   "Ascend Esport",
+   "Ascend Esport",
+   "Ascend Esport",
+   "Ascend Academy",
+   "Ascend Academy"
+  ],
+  "fonts": {
+   "Inter": 20
+  },
+  "mono": 0,
+  "tiny": 10,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   16
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ASCEND ESPORT Bootcamp samedi Rendez-vous 14 h au gaming house. On commence par un débrief des scrims de la semaine (30 min), puis scrims à partir de 16 h contr",
+  "axe": []
+ },
+ {
+  "name": "dashboard",
+  "hash": "",
+  "lang": "en",
+  "w": 375,
+  "file": "dashboard-en-375.png",
+  "ms": 4005,
+  "msgs": [],
+  "h1": "Welcome back, ExCiiD",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 11,
+  "headCaps": 11,
+  "caps": 19,
+  "capsEx": [
+   "Welcome back, ",
+   "ExCiiD",
+   "Form",
+   "Calibration flash",
+   " Deliberate practice",
+   " Active Session"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 12,
+   "Inter": 93,
+   "JetBrains Mono": 54
+  },
+  "mono": 54,
+  "tiny": 38,
+  "btns": 26,
+  "btnStyles": 13,
+  "btnRadii": [
+   "0px",
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   17,
+   22,
+   28,
+   32,
+   36,
+   39,
+   56,
+   62,
+   72,
+   82
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "WELCOME BACK, EXCIID Active streak: 4 days Over your last 10 games: 60% win rate (+5 pts vs overall) FORM Main role: JUNGLE CALIBRATION FLASH 16 games since you",
+  "axe": []
+ },
+ {
+  "name": "plan",
+  "hash": "plan",
+  "lang": "en",
+  "w": 375,
+  "file": "plan-en-375.png",
+  "ms": 3877,
+  "msgs": [],
+  "h1": "My plan",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 11,
+  "headCaps": 11,
+  "caps": 14,
+  "capsEx": [
+   "My plan",
+   "Calibration flash",
+   "Development plan",
+   "Split S1 — tempo mid",
+   "Wave Management",
+   "Vision Control"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 11,
+   "Inter": 48
+  },
+  "mono": 0,
+  "tiny": 4,
+  "btns": 15,
+  "btnStyles": 4,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   17,
+   32,
+   62,
+   82
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MY PLAN What the app suggests right now, why, and what has already worked. CALIBRATION FLASH 16 games since your last calibration: 10 seconds to check your read",
+  "axe": []
+ },
+ {
+  "name": "session",
+  "hash": "session",
+  "lang": "en",
+  "w": 375,
+  "file": "session-en-375.png",
+  "ms": 3888,
+  "msgs": [],
+  "h1": "Active Session",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 6,
+  "capsEx": [
+   "Active Session",
+   "Session Objective",
+   "Games in this session",
+   "Session so far",
+   "Assistant — session brief",
+   "Focus"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 60
+  },
+  "mono": 0,
+  "tiny": 10,
+  "btns": 32,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "8px 0px 0px 8px",
+   "0px 8px 8px 0px",
+   "9999px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   21,
+   22,
+   24,
+   30,
+   36,
+   72
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 4,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ACTIVE SESSION Started automatically Your session is locked. Focus on your objective. SESSION OBJECTIVE Wave Management Vision Control \"Gank uniquement sur une ",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-lg.leading-none"
+   }
+  ]
+ },
+ {
+  "name": "record",
+  "hash": "record",
+  "lang": "en",
+  "w": 375,
+  "file": "record-en-375.png",
+  "ms": 3900,
+  "msgs": [],
+  "h1": "Record Hub",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 2,
+  "capsEx": [
+   "Record Hub",
+   "Try link"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 17
+  },
+  "mono": 0,
+  "tiny": 7,
+  "btns": 11,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "RECORD HUB 5 recordings + 0 clips Filters Scan Create a folder Saturday, 11/28/2026 5 Delete Kai’Sa Jhin W 8/3/6 31:12 Nov 28, 2026 SoloQ Delete YT Kai’Sa Jhin ",
+  "axe": []
+ },
+ {
+  "name": "player",
+  "hash": "record/rec-kaisa",
+  "lang": "en",
+  "w": 375,
+  "file": "player-en-375.png",
+  "ms": 3867,
+  "msgs": [],
+  "h1": "Kai’Sa",
+  "h1Transform": "none",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Inter": 74,
+   "Big Shoulders Display": 1
+  },
+  "mono": 0,
+  "tiny": 5,
+  "btns": 60,
+  "btnStyles": 19,
+  "btnRadii": [
+   "0px",
+   "8px",
+   "4px",
+   "9999px"
+  ],
+  "btnHeights": [
+   14,
+   17,
+   18,
+   21,
+   24,
+   26,
+   28,
+   30,
+   32,
+   36,
+   44,
+   49,
+   59
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Back to Record Hub Kai’Sa vs Jhin Victory 8/3/6 · 31:12 · Nov 28, 08:40 PM · Ranked Solo · recorded by Ascend Mistakes (7) Review Notes 3 Mistakes 7 Marks 2 6:1",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "ex": "div[data-testid=\"bar-row-game\"] > .h-\\[17px\\].min-w-\\[17px\\].px-\\[3px\\]"
+   }
+  ]
+ },
+ {
+  "name": "review",
+  "hash": "review",
+  "lang": "en",
+  "w": 375,
+  "file": "review-en-375.png",
+  "ms": 3901,
+  "msgs": [],
+  "h1": "Post-Game Review",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 6,
+  "capsEx": [
+   "Post-Game Review",
+   "What made this moment costly",
+   "Pro example (LoL Esports)",
+   "KPI Scores",
+   "Notepad",
+   "Automatic check"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 66,
+   "JetBrains Mono": 7
+  },
+  "mono": 7,
+  "tiny": 8,
+  "btns": 24,
+  "btnStyles": 20,
+  "btnRadii": [
+   "8px",
+   "8px 0px 0px 8px",
+   "0px 8px 8px 0px",
+   "0px"
+  ],
+  "btnHeights": [
+   30,
+   32,
+   34,
+   36,
+   39,
+   40,
+   47,
+   59,
+   62,
+   73,
+   121,
+   182,
+   376,
+   382,
+   584
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 1,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "POST-GAME REVIEW Objective: Wave Management, Vision Control Detected mistakes · 0 Share Defeat vs LeeSin vs Diana ExCiiD 6/5/8 KDA 153 (5.7/m) CS 29 Vision 26:4",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".space-y-4 > div:nth-child(1) > h3"
+   }
+  ]
+ },
+ {
+  "name": "history",
+  "hash": "history",
+  "lang": "en",
+  "w": 375,
+  "file": "history-en-375.png",
+  "ms": 3946,
+  "msgs": [],
+  "h1": "History",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "History"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 211
+  },
+  "mono": 0,
+  "tiny": 60,
+  "btns": 48,
+  "btnStyles": 9,
+  "btnRadii": [
+   "8px",
+   "9999px"
+  ],
+  "btnHeights": [
+   21,
+   26,
+   28,
+   32,
+   42,
+   56
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 41,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "HISTORY Browse your match history and coaching sessions Game History Sessions JGL only All roles Page 1 / 3 Previous Next L vs LeeSin JUNGLE vs Diana 6/5/8 153 ",
+  "axe": []
+ },
+ {
+  "name": "solo-sheet",
+  "hash": "history/session/__PAST__/stats",
+  "lang": "en",
+  "w": 375,
+  "file": "solo-sheet-en-375.png",
+  "ms": 3841,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "Couldn’t load My sheet’s she"
+  ],
+  "fonts": {
+   "Inter": 3,
+   "Big Shoulders Display": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "← History COULDN’T LOAD MY SHEET’S SHEET This session was not found in the local history. Try again",
+  "axe": []
+ },
+ {
+  "name": "stats",
+  "hash": "stats",
+  "lang": "en",
+  "w": 375,
+  "file": "stats-en-375.png",
+  "ms": 4989,
+  "msgs": [],
+  "h1": "Analytics",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 10,
+  "headCaps": 10,
+  "caps": 24,
+  "capsEx": [
+   "Analytics",
+   " Key takeaways",
+   " Champion pool",
+   "Champion",
+   "Games",
+   "Win rate"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 10,
+   "Inter": 69,
+   "JetBrains Mono": 66
+  },
+  "mono": 66,
+  "tiny": 25,
+  "btns": 17,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   24,
+   26,
+   28,
+   42,
+   78
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 1,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ANALYTICS Track your improvement over time Detailed stats Progress Game History Achievements Stats What makes you win, your averages and your progression over t",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".mb-2"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".overflow-x-auto.mt-3"
+   }
+  ]
+ },
+ {
+  "name": "stats-progress",
+  "hash": "stats?tab=progress",
+  "lang": "en",
+  "w": 375,
+  "file": "stats-progress-en-375.png",
+  "ms": 3965,
+  "msgs": [],
+  "h1": "Analytics",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 4,
+  "capsEx": [
+   "Analytics",
+   "Where I stand",
+   "Skill Progress Over Time",
+   "Assessment Comparison"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 109
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "9999px"
+  ],
+  "btnHeights": [
+   24,
+   26,
+   28,
+   56
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 2,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ANALYTICS Track your improvement over time Detailed stats Progress Game History Achievements Stats WHERE I STAND From your latest assessment (11/16/2026) Averag",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "ex": ".legend-item-5 > .recharts-legend-item-text"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-base"
+   }
+  ]
+ },
+ {
+  "name": "mistake-lab",
+  "hash": "stats/mistakes",
+  "lang": "en",
+  "w": 375,
+  "file": "mistake-lab-en-375.png",
+  "ms": 5504,
+  "msgs": [],
+  "h1": "Mistake Lab",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 11,
+  "capsEx": [
+   " Mistake Lab",
+   "Your coach’s verdicts",
+   "Ranked by frequency",
+   "Tier",
+   "Sort",
+   "Trend"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 54,
+   "JetBrains Mono": 34
+  },
+  "mono": 34,
+  "tiny": 19,
+  "btns": 32,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "4px"
+  ],
+  "btnHeights": [
+   22,
+   26,
+   27,
+   28,
+   32,
+   33,
+   43
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MISTAKE LAB Your tagged mistakes: which cost the most, when they happen, and where to rewatch them. 7d 14d 30d 90d Role All roles Top Jungle Mid ADC Support YOU",
+  "axe": []
+ },
+ {
+  "name": "assessment",
+  "hash": "assessment",
+  "lang": "en",
+  "w": 375,
+  "file": "assessment-en-375.png",
+  "ms": 3966,
+  "msgs": [],
+  "h1": "Reassessment",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 5,
+  "capsEx": [
+   "Reassessment",
+   "Skills Assessment",
+   "Mastery",
+   "Champion Identity",
+   "Pool Coherence"
+  ],
+  "fonts": {
+   "Inter": 24,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 10,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   30,
+   32,
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Back to Dashboard REASSESSMENT Rate your current skill level across all fundamentals. This updates your progress charts and objective suggestions. This does not",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".gap-4 > .h-8.inline-flex.focus-visible\\:ring-ring"
+   }
+  ]
+ },
+ {
+  "name": "profile",
+  "hash": "profile",
+  "lang": "en",
+  "w": 375,
+  "file": "profile-en-375.png",
+  "ms": 6069,
+  "msgs": [],
+  "h1": "My profile",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 25,
+  "capsEx": [
+   "My profile",
+   "Strategist",
+   "ExCiiD",
+   " Ascension path",
+   "Recruit",
+   "Initiate"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 40,
+   "JetBrains Mono": 8
+  },
+  "mono": 8,
+  "tiny": 33,
+  "btns": 1,
+  "btnStyles": 1,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   36
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 12,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MY PROFILE Your player card, your practice tier and your titles. Customize STRATEGIST 10 EXCIID ExCiiD#AIGRI JUNGLE Strategist 5 levels to Virtuoso 184 Games 57",
+  "axe": [
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".max-h-\\[17rem\\]"
+   }
+  ]
+ },
+ {
+  "name": "settings",
+  "hash": "settings",
+  "lang": "en",
+  "w": 375,
+  "file": "settings-en-375.png",
+  "ms": 5554,
+  "msgs": [],
+  "h1": "Settings",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 14,
+  "headCaps": 14,
+  "caps": 18,
+  "capsEx": [
+   "Settings",
+   "Appearance",
+   "Color theme",
+   "Background",
+   " Preview",
+   "Startup"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 181,
+   "JetBrains Mono": 12
+  },
+  "mono": 12,
+  "tiny": 16,
+  "btns": 101,
+  "btnStyles": 45,
+  "btnRadii": [
+   "8px",
+   "9999px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   21,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   36,
+   38,
+   40,
+   46,
+   48,
+   57,
+   82,
+   96,
+   103,
+   123,
+   140
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 15,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "SETTINGS Manage your accounts and preferences APPEARANCE Color theme and background — everything applies live, no restart needed. COLOR THEME Hextech Gold The d",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".py-3.px-4.bg-hextech-elevated > .shrink-0:nth-child(3) > .hover\\:text-\\[\\#E24C3A\\].hover\\"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.panel-surface.shadow:nth-child(2) > .space-y-1\\.5.flex-col.p-6 > h3"
+   }
+  ]
+ },
+ {
+  "name": "appearance",
+  "hash": "appearance",
+  "lang": "en",
+  "w": 375,
+  "file": "appearance-en-375.png",
+  "ms": 3868,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 4,
+  "capsEx": [
+   "Appearance",
+   "Color theme",
+   "Background",
+   " Preview"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 41,
+   "JetBrains Mono": 3
+  },
+  "mono": 3,
+  "tiny": 5,
+  "btns": 29,
+  "btnStyles": 18,
+  "btnRadii": [
+   "8px",
+   "9999px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   40,
+   57,
+   103,
+   123,
+   140
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 5,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "APPEARANCE Color theme and background — everything applies live, no restart needed. COLOR THEME Hextech Gold The default look. Piltover Blue Cool cyan & blue. N",
+  "axe": []
+ },
+ {
+  "name": "help",
+  "hash": "help",
+  "lang": "en",
+  "w": 375,
+  "file": "help-en-375.png",
+  "ms": 3935,
+  "msgs": [],
+  "h1": "Help",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 14,
+  "headCaps": 14,
+  "caps": 14,
+  "capsEx": [
+   "Help",
+   "Table of Contents",
+   "What is Ascend?",
+   "How does it work?",
+   "Features",
+   "Dashboard"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   30,
+   46,
+   62
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "HELP Learn how to get the most out of Ascend. TABLE OF CONTENTS What is Ascend? How does it work? Features Tips & Shortcuts WHAT IS ASCEND? Ascend is a League o",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "lobby",
+  "hash": "team-space",
+  "lang": "en",
+  "w": 375,
+  "file": "lobby-en-375.png",
+  "ms": 5083,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Team Lobby",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 9,
+  "headCaps": 9,
+  "caps": 24,
+  "capsEx": [
+   "Team Lobby",
+   "Group",
+   "Kaito",
+   "Kaito",
+   "Best champions",
+   "Jungle"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 26,
+   "Inter": 48,
+   "JetBrains Mono": 72
+  },
+  "mono": 72,
+  "tiny": 92,
+  "btns": 40,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   1,
+   3,
+   16,
+   18,
+   24,
+   27,
+   32,
+   36,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM LOBBY The roster of the picked group: its players and their cards. GROUP AE Ascend EsportOwner Players come from the group: someone who joins it shows up h",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Subs · 2\"] > .pb-1"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Show Kaito's details\"]"
+   }
+  ]
+ },
+ {
+  "name": "team-stats",
+  "hash": "team",
+  "lang": "en",
+  "w": 375,
+  "file": "team-stats-en-375.png",
+  "ms": 3998,
+  "msgs": [],
+  "h1": "Team stats",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 24,
+  "capsEx": [
+   "Team stats",
+   "Group",
+   "Player stats",
+   "Record",
+   "Combat",
+   "Economy"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 205,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 35,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   74
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM STATS The stats of the picked group’s team: flex, scrim and tournament together, then each source. GROUP AE Ascend EsportOwner Dashboard Stats Flex Stats S",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".px-4.border-b.justify-between > h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "team-stats-flex",
+  "hash": "team?tab=stats",
+  "lang": "en",
+  "w": 375,
+  "file": "team-stats-flex-en-375.png",
+  "ms": 5618,
+  "msgs": [],
+  "h1": "Team stats",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 27,
+  "capsEx": [
+   "Team stats",
+   "Group",
+   "Matches",
+   "Candidates scanned",
+   "Players with data",
+   "Kaito"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 132,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 116,
+  "btns": 7,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM STATS The stats of the picked group’s team: flex, scrim and tournament together, then each source. GROUP AE Ascend EsportOwner Dashboard Stats Flex Stats S",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.space-y-3.panel-surface:nth-child(1) > .gap-2.items-baseline.justify"
+   }
+  ]
+ },
+ {
+  "name": "team-objectives",
+  "hash": "team?tab=objectives",
+  "lang": "en",
+  "w": 375,
+  "file": "team-objectives-en-375.png",
+  "ms": 4053,
+  "msgs": [],
+  "h1": "Team stats",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 15,
+  "capsEx": [
+   "Team stats",
+   "Group",
+   "Mean gold difference (us − t",
+   "Games timeline",
+   "Victory",
+   "Defeat"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 83,
+   "JetBrains Mono": 56
+  },
+  "mono": 56,
+  "tiny": 23,
+  "btns": 27,
+  "btnStyles": 12,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px",
+   "9999px"
+  ],
+  "btnHeights": [
+   22,
+   24,
+   32,
+   36,
+   38,
+   40,
+   54,
+   58
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 3,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM STATS The stats of the picked group’s team: flex, scrim and tournament together, then each source. GROUP AE Ascend EsportOwner Dashboard Stats Flex Stats S",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "#gold-diff-title"
+   }
+  ]
+ },
+ {
+  "name": "team-sessions",
+  "hash": "team-sessions",
+  "lang": "en",
+  "w": 375,
+  "file": "team-sessions-en-375.png",
+  "ms": 3975,
+  "msgs": [],
+  "h1": "Team sessions",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 8,
+  "capsEx": [
+   "Team sessions",
+   "Group",
+   "This week · Nov 23 – 29",
+   "Scrim",
+   "Flex",
+   "Meeting"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 11,
+   "JetBrains Mono": 9
+  },
+  "mono": 9,
+  "tiny": 7,
+  "btns": 14,
+  "btnStyles": 6,
+  "btnRadii": [
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   24,
+   36,
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM SESSIONS Your group’s finished sessions: results, stats, objectives, notes and reviews. GROUP AE Ascend EsportOwner All Flex Scrim Tournament Meeting 30 da",
+  "axe": []
+ },
+ {
+  "name": "team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "en",
+  "w": 375,
+  "file": "team-session-en-375.png",
+  "ms": 5551,
+  "msgs": [],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 9,
+  "headCaps": 9,
+  "caps": 32,
+  "capsEx": [
+   "Scrim",
+   "vs Karmine Academy",
+   "Team stats",
+   "Objective control",
+   "Gold at 15 min",
+   "Fights → objective"
+  ],
+  "fonts": {
+   "Inter": 71,
+   "JetBrains Mono": 105,
+   "Big Shoulders Display": 8
+  },
+  "mono": 105,
+  "tiny": 28,
+  "btns": 33,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   54,
+   67,
+   83,
+   115,
+   151
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Team sessions SCRIM VS KARMINE ACADEMY Saturday, November 28 · 08:00 PM – 10:40 PM · BO3 In charge: Coach ExCiiD 2 – 1 See it in the Planning Export the summary",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   },
+   {
+    "id": "landmark-unique",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".space-y-4[aria-label=\"Team stats\"]"
+   }
+  ]
+ },
+ {
+  "name": "player-sheet",
+  "hash": "team-session/ev-hist-kca/player/u-mid",
+  "lang": "en",
+  "w": 375,
+  "file": "player-sheet-en-375.png",
+  "ms": 3922,
+  "msgs": [],
+  "h1": "Nyra",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 15,
+  "headCaps": 15,
+  "caps": 57,
+  "capsEx": [
+   "Nyra",
+   "Scrim",
+   "CS/min",
+   "Gold/min",
+   "Damage/min",
+   "Vision"
+  ],
+  "fonts": {
+   "Inter": 143,
+   "JetBrains Mono": 203,
+   "Big Shoulders Display": 15
+  },
+  "mono": 203,
+  "tiny": 67,
+  "btns": 24,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "4px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   57,
+   172
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "← Team sessions / vs Karmine Academy / Nyra MID NYRA SCRIM Orianna ×2 · 2 games · 2 W – 0 L · Nov 28 Vexa · JUNGLE Rook · ADC Whole session G1 W G2 W G3 2 games",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Strengths and to work on\"] > .justify-between.flex-wrap.gap-2 > h3"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 2,
+    "ex": "button[aria-label=\"Previous player’s sheet: Vexa\"]"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 2,
+    "ex": "section[aria-label=\"Gaps against the lane opponent\"] > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-overview",
+  "hash": "management?tab=overview",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-overview-en-375.png",
+  "ms": 3881,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 14,
+  "capsEx": [
+   "Management",
+   "Group",
+   "Objectives from your coach",
+   "Coach feedback on your micro",
+   "Staff dashboard",
+   "Player"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 5,
+   "Inter": 72,
+   "JetBrains Mono": 4
+  },
+  "mono": 4,
+  "tiny": 11,
+  "btns": 13,
+  "btnStyles": 4,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > .tracking-tight.text-base"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-planning-en-375.png",
+  "ms": 3935,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 38,
+  "capsEx": [
+   "Management",
+   "Group",
+   "Operational planning",
+   "Planning & common slots",
+   "Pinned",
+   "See all (3)"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 34,
+   "JetBrains Mono": 63
+  },
+  "mono": 63,
+  "tiny": 51,
+  "btns": 24,
+  "btnStyles": 12,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   32,
+   36,
+   38,
+   44,
+   59,
+   78,
+   138,
+   168
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · Mon: 19:00–23:00\"]"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-wellbeing",
+  "hash": "management?tab=wellbeing",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-wellbeing-en-375.png",
+  "ms": 3854,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Group",
+   "Wellbeing"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 27,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 4,
+  "btns": 11,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": []
+ },
+ {
+  "name": "mgmt-ops",
+  "hash": "management?tab=teamOps",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-ops-en-375.png",
+  "ms": 3831,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Group",
+   "Tasks"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 25,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 3,
+  "btns": 19,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   80,
+   100,
+   140
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 7,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "h3"
+   },
+   {
+    "id": "label",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".w-40"
+   }
+  ]
+ },
+ {
+  "name": "mgmt-trials",
+  "hash": "management?tab=trials",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-trials-en-375.png",
+  "ms": 5430,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 1,
+  "caps": 3,
+  "capsEx": [
+   "Management",
+   "Group",
+   "1W 1L"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 7,
+   "Inter": 61,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 8,
+  "btns": 23,
+  "btnStyles": 11,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   26,
+   36,
+   38,
+   40,
+   52
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 5,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": []
+ },
+ {
+  "name": "mgmt-groups",
+  "hash": "management?tab=groups",
+  "lang": "en",
+  "w": 375,
+  "file": "mgmt-groups-en-375.png",
+  "ms": 5861,
+  "msgs": [],
+  "h1": "Management",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 5,
+  "headCaps": 5,
+  "caps": 8,
+  "capsEx": [
+   "Management",
+   "Group",
+   "Your groups",
+   "Your groups (2)",
+   "Ascend Esport",
+   "Team"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 12,
+   "Inter": 95,
+   "JetBrains Mono": 4
+  },
+  "mono": 4,
+  "tiny": 5,
+  "btns": 58,
+  "btnStyles": 15,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   14,
+   28,
+   32,
+   36,
+   38,
+   40,
+   48,
+   56,
+   72,
+   88
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "MANAGEMENT Running the group: overview, planning, wellbeing, tasks, trials and groups. GROUP AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 2,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".space-y-1\\.5.flex-col.p-6 > .text-lg"
+   }
+  ]
+ },
+ {
+  "name": "coach-vod",
+  "hash": "coaching?tab=vod",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-vod-en-375.png",
+  "ms": 3875,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 3,
+  "headCaps": 3,
+  "caps": 8,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "VOD review",
+   "Team Codex",
+   "Target mistake",
+   "Fundamental to work on"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 4,
+   "Inter": 49,
+   "JetBrains Mono": 10
+  },
+  "mono": 10,
+  "tiny": 10,
+  "btns": 47,
+  "btnStyles": 10,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   28,
+   32,
+   36,
+   38,
+   80,
+   100
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 12,
+    "ex": ".md\\:w-96"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".tracking-tight"
+   }
+  ]
+ },
+ {
+  "name": "coach-players",
+  "hash": "coaching?tab=players",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-players-en-375.png",
+  "ms": 3907,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 8,
+  "headCaps": 8,
+  "caps": 37,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "Player file · MIDDLE",
+   "Nyra ",
+   "Player",
+   "Review discipline"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 61,
+   "JetBrains Mono": 61
+  },
+  "mono": 61,
+  "tiny": 49,
+  "btns": 41,
+  "btnStyles": 18,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   32,
+   33,
+   36,
+   38,
+   66,
+   81,
+   111,
+   140,
+   162,
+   170,
+   182,
+   215
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 6,
+    "ex": "button[aria-controls=\"radix-:rn:\"]"
+   }
+  ]
+ },
+ {
+  "name": "coach-pool",
+  "hash": "coaching?tab=pool",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-pool-en-375.png",
+  "ms": 3880,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 19,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "Kaito",
+   "Vexa",
+   "Jungle",
+   "Nyra"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 14,
+   "Inter": 27,
+   "JetBrains Mono": 26
+  },
+  "mono": 26,
+  "tiny": 21,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38,
+   70,
+   75
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": []
+ },
+ {
+  "name": "coach-draft",
+  "hash": "coaching?tab=draft",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-draft-en-375.png",
+  "ms": 3946,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 27,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "My side",
+   "Blue",
+   "Blue side",
+   "MY TEAM"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 122,
+   "JetBrains Mono": 6
+  },
+  "mono": 6,
+  "tiny": 90,
+  "btns": 223,
+  "btnStyles": 15,
+  "btnRadii": [
+   "8px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   19,
+   23,
+   24,
+   28,
+   32,
+   36,
+   38,
+   44,
+   58
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 1,
+    "ex": "div:nth-child(3) > .space-y-3 > div:nth-child(2)"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-blue-300"
+   },
+   {
+    "id": "label-title-only",
+    "impact": "serious",
+    "n": 1,
+    "ex": "select"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 20,
+    "ex": ".ring-1"
+   }
+  ]
+ },
+ {
+  "name": "coach-scouting",
+  "hash": "coaching?tab=scouting",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-scouting-en-375.png",
+  "ms": 3942,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 7,
+  "headCaps": 7,
+  "caps": 33,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "Opponents:",
+   "Aegis Academy",
+   "Top 3:",
+   "JUNGLE"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 8,
+   "Inter": 234,
+   "JetBrains Mono": 34
+  },
+  "mono": 34,
+  "tiny": 84,
+  "btns": 25,
+  "btnStyles": 6,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   12,
+   32,
+   36,
+   38,
+   48
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".mb-3.justify-between.items-center > .text-lg"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "coach-reports",
+  "hash": "coaching?tab=reports",
+  "lang": "en",
+  "w": 375,
+  "file": "coach-reports-en-375.png",
+  "ms": 3850,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 2,
+  "headCaps": 2,
+  "caps": 10,
+  "capsEx": [
+   "Coaching",
+   "Group",
+   "Weekly report",
+   "Player",
+   "Games",
+   "Winrate"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 3,
+   "Inter": 49,
+   "JetBrains Mono": 2
+  },
+  "mono": 2,
+  "tiny": 3,
+  "btns": 12,
+  "btnStyles": 3,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "COACHING Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. GROUP AE Ascend EsportOwner Champion Pool Draf",
+  "axe": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": ".w-44"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".pt-0 > .overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "analyst-dossier",
+  "hash": "analyst/dossier",
+  "lang": "en",
+  "w": 375,
+  "file": "analyst-dossier-en-375.png",
+  "ms": 3859,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 4,
+  "headCaps": 4,
+  "caps": 17,
+  "capsEx": [
+   "Aegis Gaming",
+   "Analyst summary",
+   "main",
+   "comfort",
+   "flex",
+   "main"
+  ],
+  "fonts": {
+   "Inter": 41,
+   "Big Shoulders Display": 5,
+   "JetBrains Mono": 62
+  },
+  "mono": 62,
+  "tiny": 44,
+  "btns": 5,
+  "btnStyles": 4,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   16,
+   28,
+   32
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Scouting AEG AEGIS GAMING updated 2 h ago Draft Refresh data Copy for Discord Publish to roster Analysis limited to 20 games per player with the current Riot ke",
+  "axe": [
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".overflow-x-auto"
+   }
+  ]
+ },
+ {
+  "name": "external-reviews",
+  "hash": "external-reviews",
+  "lang": "en",
+  "w": 375,
+  "file": "external-reviews-en-375.png",
+  "ms": 3785,
+  "msgs": [
+   "warning: Warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent}."
+  ],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 1,
+  "capsEx": [
+   "External Reviews"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Inter": 4
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 2,
+  "btnStyles": 2,
+  "btnRadii": [
+   "8px"
+  ],
+  "btnHeights": [
+   32
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "EXTERNAL REVIEWS 0 reviews saved New review No external reviews yet Create your first one",
+  "axe": []
+ },
+ {
+  "name": "login",
+  "hash": "login",
+  "lang": "en",
+  "w": 375,
+  "file": "login-en-375.png",
+  "ms": 3889,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 1,
+  "headCaps": 1,
+  "caps": 2,
+  "capsEx": [
+   "Ascend",
+   "Sign in to Ascend"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 2,
+   "Inter": 11
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 2,
+  "btnRadii": [
+   "8px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   36
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 1,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ASCEND SIGN IN TO ASCEND First sign-in: enter your e-mail and we send you a code. After that you stay signed in, and an optional password avoids codes on a new ",
+  "axe": []
+ },
+ {
+  "name": "web-team",
+  "hash": "web-team",
+  "lang": "en",
+  "w": 375,
+  "file": "web-team-en-375.png",
+  "ms": 4945,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Team",
+  "h1Transform": "uppercase",
+  "h1Font": "Big Shoulders Display",
+  "h1Size": "30px",
+  "heads": 6,
+  "headCaps": 6,
+  "caps": 20,
+  "capsEx": [
+   "Team",
+   "Kaito",
+   "Kaito",
+   "Best champions",
+   "Jungle",
+   "Vexa"
+  ],
+  "fonts": {
+   "Big Shoulders Display": 22,
+   "Inter": 11,
+   "JetBrains Mono": 70
+  },
+  "mono": 70,
+  "tiny": 86,
+  "btns": 25,
+  "btnStyles": 6,
+  "btnRadii": [
+   "0px",
+   "8px"
+  ],
+  "btnHeights": [
+   1,
+   3,
+   18,
+   27,
+   32,
+   38
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 5,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "TEAM Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Players come from the group: someone who joins it shows up here, someone who leaves di",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Show Kaito's details\"]"
+   },
+   {
+    "id": "select-name",
+    "impact": "critical",
+    "n": 1,
+    "ex": "select"
+   }
+  ]
+ },
+ {
+  "name": "notifications",
+  "hash": "bubbles",
+  "lang": "en",
+  "w": 375,
+  "file": "notifications-en-375.png",
+  "ms": 3862,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 0,
+  "headCaps": 0,
+  "caps": 5,
+  "capsEx": [
+   "Ascend Esport",
+   "Ascend Esport",
+   "Ascend Esport",
+   "Ascend Academy",
+   "Ascend Academy"
+  ],
+  "fonts": {
+   "Inter": 20
+  },
+  "mono": 0,
+  "tiny": 10,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   16
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "ASCEND ESPORT Bootcamp samedi Rendez-vous 14 h au gaming house. On commence par un débrief des scrims de la semaine (30 min), puis scrims à partir de 16 h contr",
+  "axe": []
+ }
+]

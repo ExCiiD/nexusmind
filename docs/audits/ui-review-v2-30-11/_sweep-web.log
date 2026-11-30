@@ -1,0 +1,44 @@
+w-home fr 1440 or Bonsoir, Coach ExCiiD | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":24} | err 6 
+w-reviews fr 1440 or Tes reviews | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":16} | err 4 
+w-mgmt fr 1440 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":81} | err 4 
+w-mgmt-planning fr 1440 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":15,"Sofia Sans":98} | err 4 
+w-coaching fr 1440 or Coaching | ph [] | caps 0 | fonts {"Sofia Sans Condensed":9,"Sofia Sans":59} | err 4 
+w-team-sessions fr 1440 or Sessions d’équipe | ph [] | caps 0 | fonts {"Sofia Sans Condensed":7,"Sofia Sans":58} | err 4 
+w-team-session fr 1440 or vs Karmine Academy | ph [] | caps 0 | fonts {"Sofia Sans":188,"Sofia Sans Condensed":6} | err 4 
+w-team fr 1440 or Ascend Esport | ph [] | caps 0 | fonts {"Sofia Sans Condensed":12,"Sofia Sans":93,"Big Shoulders Display":5} | err 5 
+w-team-stats fr 1440 or Stats collectives | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":225} | err 4 
+w-account fr 1440 or Compte | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":35} | err 10 
+w-login fr 1440 or Connexion | ph [] | caps 0 | fonts {"Sofia Sans":18,"Sofia Sans Condensed":1} | err 0 
+w-home en 1440 or Good evening, Coach ExCiiD | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":24} | err 5 
+w-reviews en 1440 or Your reviews | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":16} | err 4 
+w-mgmt en 1440 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":81} | err 4 
+w-mgmt-planning en 1440 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":15,"Sofia Sans":98} | err 4 
+w-coaching en 1440 or Coaching | ph [] | caps 0 | fonts {"Sofia Sans Condensed":9,"Sofia Sans":59} | err 4 
+w-team-sessions en 1440 or Team sessions | ph [] | caps 0 | fonts {"Sofia Sans Condensed":7,"Sofia Sans":58} | err 4 
+w-team-session en 1440 or vs Karmine Academy | ph [] | caps 0 | fonts {"Sofia Sans":188,"Sofia Sans Condensed":6} | err 4 
+w-team en 1440 or Ascend Esport | ph [] | caps 0 | fonts {"Sofia Sans Condensed":12,"Sofia Sans":93,"Big Shoulders Display":5} | err 5 
+w-team-stats en 1440 or Team stats | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":225} | err 4 
+w-account en 1440 or Account | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":35} | err 10 
+w-login en 1440 or Sign in | ph [] | caps 0 | fonts {"Sofia Sans":17,"Sofia Sans Condensed":1} | err 0 
+w-home fr 375 or Bonsoir, Coach ExCiiD | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":24} | err 5 
+w-reviews fr 375 or Tes reviews | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":16} | err 4 
+w-mgmt fr 375 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":80} | err 4 
+w-mgmt-planning fr 375 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":84} | err 4 
+w-coaching fr 375 or Coaching | ph [] | caps 0 | fonts {"Sofia Sans Condensed":9,"Sofia Sans":58} | err 4 
+w-team-sessions fr 375 or Sessions d’équipe | ph [] | caps 0 | fonts {"Sofia Sans Condensed":7,"Sofia Sans":32} | err 4 
+w-team-session fr 375 or vs Karmine Academy | ph [] | caps 0 | fonts {"Sofia Sans":188,"Sofia Sans Condensed":6} | err 4 
+w-team fr 375 or Ascend Esport | ph [] | caps 0 | fonts {"Sofia Sans Condensed":12,"Sofia Sans":108,"Big Shoulders Display":5} | err 5 
+w-team-stats fr 375 or Stats collectives | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":224} | err 4 
+w-account fr 375 or Compte | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":35} | err 10 
+w-login fr 375 or Connexion | ph [] | caps 0 | fonts {"Big Shoulders Display":1,"Sofia Sans":19,"Sofia Sans Condensed":2} | err 0 
+w-home en 375 or Good evening, Coach ExCiiD | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":24} | err 5 
+w-reviews en 375 or Your reviews | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":16} | err 4 
+w-mgmt en 375 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":80} | err 4 
+w-mgmt-planning en 375 or Management | ph [] | caps 0 | fonts {"Sofia Sans Condensed":5,"Sofia Sans":84} | err 4 
+w-coaching en 375 or Coaching | ph [] | caps 0 | fonts {"Sofia Sans Condensed":9,"Sofia Sans":58} | err 4 
+w-team-sessions en 375 or Team sessions | ph [] | caps 0 | fonts {"Sofia Sans Condensed":7,"Sofia Sans":32} | err 4 
+w-team-session en 375 or vs Karmine Academy | ph [] | caps 0 | fonts {"Sofia Sans":188,"Sofia Sans Condensed":6} | err 4 
+w-team en 375 or Ascend Esport | ph [] | caps 0 | fonts {"Sofia Sans Condensed":12,"Sofia Sans":108,"Big Shoulders Display":5} | err 5 
+w-team-stats en 375 or Team stats | ph [] | caps 0 | fonts {"Sofia Sans Condensed":2,"Sofia Sans":224} | err 4 
+w-account en 375 or Account | ph [] | caps 0 | fonts {"Sofia Sans Condensed":1,"Sofia Sans":35} | err 10 
+w-login en 375 or Sign in | ph [] | caps 0 | fonts {"Big Shoulders Display":1,"Sofia Sans":18,"Sofia Sans Condensed":2} | err 0 

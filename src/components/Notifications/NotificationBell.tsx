@@ -2,9 +2,8 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useCollab } from '@/hooks/useCollab'
-import { Bell, CheckCheck, ExternalLink } from 'lucide-react'
+import { Bell, ExternalLink } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { AppNotification } from '@/lib/notifications'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
@@ -57,6 +56,16 @@ function renderParams(data: Record<string, unknown>, locale: string, roleName: (
   const [open, close] = locale.startsWith('fr') ? ['« ', ' »'] : ['“', '”']
   out.noteSuffix = typeof out.note === 'string' && out.note ? ` — ${open}${out.note}${close}` : ''
   return out
+}
+
+/** Notifications grouped by day: today, yesterday, this week, older (newest first inside each). */
+function dayGroups(items: AppNotification[]): Array<{ key: 'today' | 'yesterday' | 'week' | 'older'; items: AppNotification[] }> {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const today = startOfDay(new Date())
+  const DAY = 86_400_000
+  const keyOf = (n: AppNotification): 'today' | 'yesterday' | 'week' | 'older' => { const d = startOfDay(new Date(n.createdAt)); return d >= today ? 'today' : d >= today - DAY ? 'yesterday' : d >= today - 6 * DAY ? 'week' : 'older' }
+  const order = ['today', 'yesterday', 'week', 'older'] as const
+  return order.map((key) => ({ key, items: items.filter((n) => keyOf(n) === key) })).filter((g) => g.items.length > 0)
 }
 
 function canNavigateHere(link: string): boolean {
@@ -132,65 +141,61 @@ export function NotificationBell() {
         onClick={openPanel}
         title={t('notifications.title')}
         aria-label={unread > 0 ? t('notifications.bellLabel', { count: unread }) : t('notifications.title')}
-        className="app-no-drag relative rounded-md p-1.5 text-hextech-text-dim transition-colors hover:bg-hextech-elevated hover:text-hextech-gold"
+        className="app-no-drag relative rounded-md p-1.5 text-ink-low transition-colors duration-1 hover:bg-raised hover:text-ink-hi"
       >
         <Bell className="h-3.5 w-3.5" aria-hidden />
         {unread > 0 && (
-          <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#E24C3A] px-0.5 text-[9px] font-bold leading-none text-white">
+          <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-fatale px-0.5 text-[10px] font-bold leading-none text-ground">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[70vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-2">
-              <DialogTitle>{t('notifications.title')}</DialogTitle>
+        {/* A panel on the right, over the page dimmed (refonte v2, mock-up 17). */}
+        <DialogContent className="!fixed !left-auto !right-0 !top-0 flex h-screen max-h-screen w-[420px] max-w-full !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-rule bg-surface p-0 sm:rounded-none">
+          <DialogHeader className="shrink-0 px-6 pb-3 pt-5">
+            <div className="flex items-center justify-between gap-2 pr-6">
+              <DialogTitle className="t-section">{t('notifications.title')}</DialogTitle>
               {items && items.some((n) => !n.read) && (
-                <Button variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={markAllRead}>
-                  <CheckCheck className="h-3.5 w-3.5" />{t('notifications.markAllRead')}
-                </Button>
+                <button type="button" disabled={busy} onClick={markAllRead} className="text-sm font-semibold text-brand hover:underline disabled:text-field">{t('notifications.markAllRead')}</button>
               )}
             </div>
           </DialogHeader>
-          {items === null ? (
-            <p className="py-6 text-center text-sm text-hextech-text-dim">{t('common.loading')}</p>
-          ) : items.length === 0 ? (
-            <p className="py-6 text-center text-sm text-hextech-text-dim">{t('notifications.empty')}</p>
-          ) : (
-            <ul className="divide-y divide-hextech-border-dim">
-              {items.map((n) => {
-                const external = n.link ? !canNavigateHere(linkOf(n) ?? n.link) : false
-                const params = renderParams(n.data, i18n.language, (r) => t(`coaching.roles.${r}`, { defaultValue: r }), t('notifications.rolesNone'))
-                return (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() => click(n)}
-                      className={cn(
-                        'flex w-full items-start gap-2 px-1 py-3 text-left text-sm transition-colors hover:bg-hextech-elevated',
-                        !n.read && 'relative',
-                      )}
-                    >
-                      {!n.read && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-hextech-gold" />}
-                      <div className={cn('min-w-0 flex-1', n.read && 'ml-3.5 opacity-70')}>
-                        <div className="text-hextech-text-bright">
-                          {t(`notifications.types.${n.type}.title`, params)}
-                        </div>
-                        <div className="truncate text-xs text-hextech-text-dim">
-                          {t(`notifications.types.${n.type}.body`, params)}
-                        </div>
-                        <div className="mt-0.5 text-[10px] text-hextech-text-dim/70">
-                          {new Date(n.createdAt).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })}
-                        </div>
-                      </div>
-                      {external && <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hextech-text-dim" />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6">
+            {items === null ? (
+              <p className="py-6 text-sm text-ink-low" role="status">{t('common.loading')}</p>
+            ) : items.length === 0 ? (
+              <p className="py-6 text-sm text-ink-low">{t('notifications.empty')}</p>
+            ) : (
+              dayGroups(items).map((g) => (
+                <section key={g.key} aria-label={t(`notifications.day.${g.key}`)} className="mb-5">
+                  <h3 className="mb-1 text-xs font-medium text-ink-low">{t(`notifications.day.${g.key}`)}</h3>
+                  <ul>
+                    {g.items.map((n) => {
+                      const external = n.link ? !canNavigateHere(linkOf(n) ?? n.link) : false
+                      const params = renderParams(n.data, i18n.language, (r) => t(`coaching.roles.${r}`, { defaultValue: r }), t('notifications.rolesNone'))
+                      return (
+                        <li key={n.id} className="border-t border-rule">
+                          <button type="button" onClick={() => click(n)} className="flex w-full items-start gap-3 py-3 text-left transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                            <span aria-hidden className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand')} />
+                            <span className="min-w-0 flex-1">
+                              <span className={cn('block text-sm', n.read ? 'text-ink' : 'font-semibold text-ink-hi')}>{t(`notifications.types.${n.type}.title`, params)}</span>
+                              <span className="block text-sm text-ink">{t(`notifications.types.${n.type}.body`, params)}</span>
+                              <span className="mt-0.5 block text-xs text-ink-low">{new Date(n.createdAt).toLocaleString(i18n.language, g.key === 'today' || g.key === 'yesterday' ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' })}</span>
+                            </span>
+                            {external && <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-low" aria-hidden />}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              ))
+            )}
+          </div>
+          <div className="shrink-0 border-t border-rule px-6 py-3">
+            <button type="button" onClick={() => { setOpen(false); navigate('/coaching?tab=groups') }} className="text-sm text-ink hover:text-ink-hi hover:underline">{t('notifications.settingsLink')}</button>
+          </div>
         </DialogContent>
       </Dialog>
     </>

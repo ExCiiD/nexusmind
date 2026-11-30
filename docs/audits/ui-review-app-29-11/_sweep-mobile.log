@@ -1,0 +1,80 @@
+dashboard fr 375 Bon retour, ExCiiD | caps 19 | fonts {"Big Shoulders Display":12,"Inter":93,"JetBrains Mono":54} | err 1 
+plan fr 375 Mon plan | caps 14 | fonts {"Big Shoulders Display":11,"Inter":48} | err 0 
+session fr 375 Session active | caps 6 | fonts {"Big Shoulders Display":5,"Inter":60} | err 0 
+record fr 375 Record Hub | caps 2 | fonts {"Big Shoulders Display":1,"Inter":17} | err 0 
+player fr 375 Kai’Sa | caps 0 | fonts {"Inter":74,"Big Shoulders Display":1} | err 0 
+review fr 375 Revue post-partie | caps 6 | fonts {"Big Shoulders Display":3,"Inter":66,"JetBrains Mono":7} | err 0 
+history fr 375 Historique | caps 1 | fonts {"Big Shoulders Display":1,"Inter":211} | err 0 
+solo-sheet fr 375 null | caps 1 | fonts {"Inter":3,"Big Shoulders Display":1} | err 0 
+stats fr 375 Statistiques | caps 24 | fonts {"Big Shoulders Display":10,"Inter":69,"JetBrains Mono":66} | err 0 
+stats-progress fr 375 Statistiques | caps 4 | fonts {"Big Shoulders Display":4,"Inter":109} | err 0 
+mistake-lab fr 375 Labo d’erreurs | caps 11 | fonts {"Big Shoulders Display":5,"Inter":54,"JetBrains Mono":34} | err 0 
+assessment fr 375 Réévaluation | caps 5 | fonts {"Inter":24,"Big Shoulders Display":5} | err 0 
+profile fr 375 Mon profil | caps 25 | fonts {"Big Shoulders Display":4,"Inter":40,"JetBrains Mono":8} | err 0 
+settings fr 375 Paramètres | caps 18 | fonts {"Big Shoulders Display":14,"Inter":181,"JetBrains Mono":12} | err 0 
+appearance fr 375 null | caps 4 | fonts {"Big Shoulders Display":1,"Inter":41,"JetBrains Mono":3} | err 0 
+help fr 375 Aide | caps 14 | fonts {"Big Shoulders Display":14,"Inter":35} | err 0 
+lobby fr 375 Lobby d'équipe | caps 24 | fonts {"Big Shoulders Display":26,"Inter":48,"JetBrains Mono":72} | err 1 
+team-stats fr 375 Stats collectives | caps 24 | fonts {"Big Shoulders Display":7,"Inter":205,"JetBrains Mono":2} | err 0 
+team-stats-flex fr 375 Stats collectives | caps 27 | fonts {"Big Shoulders Display":7,"Inter":132,"JetBrains Mono":2} | err 0 
+team-objectives fr 375 Stats collectives | caps 15 | fonts {"Big Shoulders Display":5,"Inter":83,"JetBrains Mono":56} | err 0 
+team-sessions fr 375 Sessions d’équipe | caps 8 | fonts {"Big Shoulders Display":2,"Inter":11,"JetBrains Mono":9} | err 0 
+team-session fr 375 vs Karmine Academy | caps 32 | fonts {"Inter":71,"JetBrains Mono":105,"Big Shoulders Display":8} | err 0 
+player-sheet fr 375 Nyra | caps 58 | fonts {"Inter":143,"JetBrains Mono":203,"Big Shoulders Display":15} | err 0 
+mgmt-overview fr 375 Management | caps 14 | fonts {"Big Shoulders Display":5,"Inter":72,"JetBrains Mono":4} | err 0 
+mgmt-planning fr 375 Management | caps 38 | fonts {"Big Shoulders Display":14,"Inter":34,"JetBrains Mono":63} | err 0 
+mgmt-wellbeing fr 375 Management | caps 3 | fonts {"Big Shoulders Display":3,"Inter":27,"JetBrains Mono":2} | err 0 
+mgmt-ops fr 375 Management | caps 3 | fonts {"Big Shoulders Display":3,"Inter":25,"JetBrains Mono":2} | err 0 
+mgmt-trials fr 375 Management | caps 3 | fonts {"Big Shoulders Display":7,"Inter":61,"JetBrains Mono":2} | err 0 
+mgmt-groups fr 375 Management | caps 8 | fonts {"Big Shoulders Display":12,"Inter":94,"JetBrains Mono":4} | err 0 
+coach-vod fr 375 Coaching | caps 8 | fonts {"Big Shoulders Display":4,"Inter":49,"JetBrains Mono":10} | err 0 
+coach-players fr 375 Coaching | caps 38 | fonts {"Big Shoulders Display":14,"Inter":61,"JetBrains Mono":61} | err 0 
+coach-pool fr 375 Coaching | caps 19 | fonts {"Big Shoulders Display":14,"Inter":27,"JetBrains Mono":26} | err 0 
+coach-draft fr 375 Coaching | caps 28 | fonts {"Big Shoulders Display":2,"Inter":122,"JetBrains Mono":6} | err 0 
+coach-scouting fr 375 Coaching | caps 33 | fonts {"Big Shoulders Display":8,"Inter":234,"JetBrains Mono":34} | err 0 
+coach-reports fr 375 Coaching | caps 10 | fonts {"Big Shoulders Display":3,"Inter":49,"JetBrains Mono":2} | err 0 
+analyst-dossier fr 375 null | caps 17 | fonts {"Inter":41,"Big Shoulders Display":5,"JetBrains Mono":62} | err 0 
+external-reviews fr 375 null | caps 1 | fonts {"Big Shoulders Display":1,"Inter":4} | err 2 
+login fr 375 null | caps 2 | fonts {"Big Shoulders Display":2,"Inter":11} | err 0 
+web-team fr 375 Équipe | caps 20 | fonts {"Big Shoulders Display":22,"Inter":11,"JetBrains Mono":70} | err 1 
+notifications fr 375 null | caps 5 | fonts {"Inter":20} | err 2 
+dashboard en 375 Welcome back, ExCiiD | caps 19 | fonts {"Big Shoulders Display":12,"Inter":93,"JetBrains Mono":54} | err 0 
+plan en 375 My plan | caps 14 | fonts {"Big Shoulders Display":11,"Inter":48} | err 0 
+session en 375 Active Session | caps 6 | fonts {"Big Shoulders Display":5,"Inter":60} | err 0 
+record en 375 Record Hub | caps 2 | fonts {"Big Shoulders Display":1,"Inter":17} | err 0 
+player en 375 Kai’Sa | caps 0 | fonts {"Inter":74,"Big Shoulders Display":1} | err 0 
+review en 375 Post-Game Review | caps 6 | fonts {"Big Shoulders Display":3,"Inter":66,"JetBrains Mono":7} | err 0 
+history en 375 History | caps 1 | fonts {"Big Shoulders Display":1,"Inter":211} | err 0 
+solo-sheet en 375 null | caps 1 | fonts {"Inter":3,"Big Shoulders Display":1} | err 0 
+stats en 375 Analytics | caps 24 | fonts {"Big Shoulders Display":10,"Inter":69,"JetBrains Mono":66} | err 0 
+stats-progress en 375 Analytics | caps 4 | fonts {"Big Shoulders Display":4,"Inter":109} | err 0 
+mistake-lab en 375 Mistake Lab | caps 11 | fonts {"Big Shoulders Display":5,"Inter":54,"JetBrains Mono":34} | err 0 
+assessment en 375 Reassessment | caps 5 | fonts {"Inter":24,"Big Shoulders Display":5} | err 0 
+profile en 375 My profile | caps 25 | fonts {"Big Shoulders Display":4,"Inter":40,"JetBrains Mono":8} | err 0 
+settings en 375 Settings | caps 18 | fonts {"Big Shoulders Display":14,"Inter":181,"JetBrains Mono":12} | err 0 
+appearance en 375 null | caps 4 | fonts {"Big Shoulders Display":1,"Inter":41,"JetBrains Mono":3} | err 0 
+help en 375 Help | caps 14 | fonts {"Big Shoulders Display":14,"Inter":35} | err 0 
+lobby en 375 Team Lobby | caps 24 | fonts {"Big Shoulders Display":26,"Inter":48,"JetBrains Mono":72} | err 1 
+team-stats en 375 Team stats | caps 24 | fonts {"Big Shoulders Display":7,"Inter":205,"JetBrains Mono":2} | err 0 
+team-stats-flex en 375 Team stats | caps 27 | fonts {"Big Shoulders Display":7,"Inter":132,"JetBrains Mono":2} | err 0 
+team-objectives en 375 Team stats | caps 15 | fonts {"Big Shoulders Display":5,"Inter":83,"JetBrains Mono":56} | err 0 
+team-sessions en 375 Team sessions | caps 8 | fonts {"Big Shoulders Display":2,"Inter":11,"JetBrains Mono":9} | err 0 
+team-session en 375 vs Karmine Academy | caps 32 | fonts {"Inter":71,"JetBrains Mono":105,"Big Shoulders Display":8} | err 0 
+player-sheet en 375 Nyra | caps 57 | fonts {"Inter":143,"JetBrains Mono":203,"Big Shoulders Display":15} | err 0 
+mgmt-overview en 375 Management | caps 14 | fonts {"Big Shoulders Display":5,"Inter":72,"JetBrains Mono":4} | err 0 
+mgmt-planning en 375 Management | caps 38 | fonts {"Big Shoulders Display":14,"Inter":34,"JetBrains Mono":63} | err 0 
+mgmt-wellbeing en 375 Management | caps 3 | fonts {"Big Shoulders Display":3,"Inter":27,"JetBrains Mono":2} | err 0 
+mgmt-ops en 375 Management | caps 3 | fonts {"Big Shoulders Display":3,"Inter":25,"JetBrains Mono":2} | err 0 
+mgmt-trials en 375 Management | caps 3 | fonts {"Big Shoulders Display":7,"Inter":61,"JetBrains Mono":2} | err 0 
+mgmt-groups en 375 Management | caps 8 | fonts {"Big Shoulders Display":12,"Inter":95,"JetBrains Mono":4} | err 0 
+coach-vod en 375 Coaching | caps 8 | fonts {"Big Shoulders Display":4,"Inter":49,"JetBrains Mono":10} | err 0 
+coach-players en 375 Coaching | caps 37 | fonts {"Big Shoulders Display":14,"Inter":61,"JetBrains Mono":61} | err 0 
+coach-pool en 375 Coaching | caps 19 | fonts {"Big Shoulders Display":14,"Inter":27,"JetBrains Mono":26} | err 0 
+coach-draft en 375 Coaching | caps 27 | fonts {"Big Shoulders Display":2,"Inter":122,"JetBrains Mono":6} | err 0 
+coach-scouting en 375 Coaching | caps 33 | fonts {"Big Shoulders Display":8,"Inter":234,"JetBrains Mono":34} | err 0 
+coach-reports en 375 Coaching | caps 10 | fonts {"Big Shoulders Display":3,"Inter":49,"JetBrains Mono":2} | err 0 
+analyst-dossier en 375 null | caps 17 | fonts {"Inter":41,"Big Shoulders Display":5,"JetBrains Mono":62} | err 0 
+external-reviews en 375 null | caps 1 | fonts {"Big Shoulders Display":1,"Inter":4} | err 2 
+login en 375 null | caps 2 | fonts {"Big Shoulders Display":2,"Inter":11} | err 0 
+web-team en 375 Team | caps 20 | fonts {"Big Shoulders Display":22,"Inter":11,"JetBrains Mono":70} | err 1 
+notifications en 375 null | caps 5 | fonts {"Inter":20} | err 2 

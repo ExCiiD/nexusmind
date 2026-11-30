@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next'
+import { ChampName } from '@/components/ChampName'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { PlayerStatsSheet } from '@/lib/playerStatsSheetCore'
 import type { PlayerGameStats, PlayerSessionStats } from '@/pages/TeamSessions/historyContract'
 import { PlayerRadar } from './PlayerRadar'
+import { nf } from '@/lib/format'
 
 export const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
-export const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d))
-export const kfmt = (n: number | null | undefined) => (n == null ? '—' : Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)))
+export const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : nf(v, d))
+export const kfmt = (n: number | null | undefined) => (n == null ? '—' : Math.abs(n) >= 1000 ? `${nf((n / 1000), 1)}k` : String(Math.round(n)))
 export const signed = (v: number | null, f: (n: number) => string = kfmt, suffix = '') => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : '±'}${f(Math.abs(v))}${suffix}`)
 export const tone = (v: number | null) => (v == null || v === 0 ? 'text-hextech-text-dim' : v > 0 ? 'text-hextech-green' : 'text-hextech-red')
 
@@ -29,7 +31,7 @@ export function Section({ title, children, right }: { title: string; children: R
 export function Tile({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</p>
       <p className={cn('mt-0.5 font-mono text-lg tabular-nums text-hextech-text-bright', className)}>{value}</p>
     </div>
   )
@@ -128,10 +130,10 @@ export function VsOpponentBlock(ctx: IndivCtx) {
   const at = (w: 'at10' | 'at15' | 'end', f: 'goldDiff' | 'xpDiff') => (single ? opp?.[w][f] ?? null : tot?.[w][f] ?? null)
   // The end-of-game diffs come from the match itself (no timeline needed): shown whenever they exist.
   return (
-    <Section title={t('teamSessions.detail.indiv.vsOpponent')} right={single && opp ? <span className="font-mono text-[11px] text-hextech-text-dim">{opp.opponentName} · {opp.opponentChampion}</span> : undefined}>
+    <Section title={t('teamSessions.detail.indiv.vsOpponent')} right={single && opp ? <span className="font-mono text-[11px] text-hextech-text-dim">{opp.opponentName} · <ChampName id={opp.opponentChampion} /></span> : undefined}>
       <div className="overflow-x-auto">
         <table className="w-full text-xs text-hextech-text">
-          <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+          <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
             <tr>
               <th scope="col" className="px-2 py-1.5 text-left font-semibold"><span className="sr-only">{t('playerSheet.metric')}</span></th>
               {(['at10', 'at15', 'atEnd'] as const).map((k) => <th key={k} scope="col" className="px-2 py-1.5 text-right font-semibold">{t(`teamSessions.detail.indiv.${k}`)}</th>)}
@@ -160,7 +162,7 @@ export function VsTeamBlock(ctx: IndivCtx) {
   const support = ctx.role === 'SUPPORT'
   const gold = single ? g?.goldVsTeamAvgPct ?? null : tot?.goldVsTeamAvgPct ?? null
   const xp = single ? g?.xpVsTeamAvgPct ?? null : tot?.xpVsTeamAvgPct ?? null
-  const show = (v: number | null) => (support || v == null ? '—' : signed(v, (n) => n.toFixed(1), ' %'))
+  const show = (v: number | null) => (support || v == null ? '—' : signed(v, (n) => nf(n, 1), ' %'))
   return (
     <Section title={t('teamSessions.detail.indiv.vsTeam')}>
       <div className="grid grid-cols-2 gap-2">

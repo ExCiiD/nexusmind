@@ -13,6 +13,7 @@
  * explicit "Compute" button so users opt in to the API cost.
  */
 
+import { appLocale } from '@/lib/format'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
@@ -217,7 +218,7 @@ export function StatsTab({ team }: Props) {
               defaultValue: 'Click "Compute synergy stats" to pull and analyze your last flex games together.',
             })}
           </p>
-          <p className="mt-1 text-[10px] text-hextech-text-dim/70">
+          <p className="mt-1 text-xs text-hextech-text-dim/70">
             {t('team.stats.cacheHint', {
               defaultValue: 'Results are cached locally and re-loaded next time you open this tab.',
             })}
@@ -243,7 +244,7 @@ export function StatsTab({ team }: Props) {
             <Badge label={t('team.stats.candidates', { defaultValue: 'Candidates scanned' })} value={String(stats.candidateCount)} />
             <Badge label={t('team.stats.players', { defaultValue: 'Players with data' })} value={`${stats.membersWithGames}/${stats.membersResolved}`} />
             <span className="ml-auto italic">
-              {t('team.stats.lastUpdate', { defaultValue: 'Updated' })}: {new Date(stats.fetchedAt).toLocaleTimeString()}
+              {t('team.stats.lastUpdate', { defaultValue: 'Updated' })}: {new Date(stats.fetchedAt).toLocaleTimeString(appLocale())}
             </span>
           </Card>
 
@@ -270,7 +271,7 @@ export function StatsTab({ team }: Props) {
 function Badge({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="uppercase tracking-wider text-[9px] font-semibold">{label}</span>
+      <span className="uppercase tracking-wider text-xs font-semibold">{label}</span>
       <span className="text-hextech-text-bright font-bold tabular-nums">{value}</span>
     </span>
   )

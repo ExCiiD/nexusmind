@@ -26,11 +26,13 @@ export function TeamSectionHeader({ title, subtitle, section }: {
   section: ReturnType<typeof useTeamSection>
 }) {
   const { available, groups, group } = section
+  // Refonte v2 (lot 4, A-5 / S-4): the title then the group on a phone, side by side from 768 px; the switcher
+  // never leaves the screen (full width on a phone).
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{title}</h1>
-        <p className="mt-1 text-sm text-hextech-text">{subtitle}</p>
+    <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between" data-testid="team-section-header">
+      <div className="min-w-0">
+        <h1 className="t-section md:t-page">{title}</h1>
+        <p className="mt-1 hidden text-sm text-ink md:block">{subtitle}</p>
       </div>
       {available && groups.length > 0 && <GroupSwitcher groups={groups} active={group} />}
     </div>
@@ -67,22 +69,38 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
   active: T
   onChange: (tab: T) => void
 }) {
+  const ids = tabs.map((x) => x.id)
+  // Refonte v2 (V6, lot 4): text tabs with a 2 px accent line; on a phone they scroll sideways (no scrollbar), each a
+  // 40 px target, the active one brought into view; ← → move between them.
+  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const i = ids.indexOf(active)
+    const next = e.key === 'ArrowRight' ? ids[(i + 1) % ids.length] : e.key === 'ArrowLeft' ? ids[(i - 1 + ids.length) % ids.length] : null
+    if (!next) return
+    e.preventDefault()
+    onChange(next)
+    requestAnimationFrame(() => document.getElementById(`section-tab-${next}`)?.focus())
+  }
   return (
-    <div className="flex border-b border-hextech-border-dim overflow-x-auto" role="tablist">
+    <div className="-mx-4 flex overflow-x-auto border-b border-rule px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden" role="tablist" data-testid="section-tabs">
       {tabs.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
+          id={`section-tab-${id}`}
+          type="button"
           role="tab"
           aria-selected={active === id}
+          tabIndex={active === id ? 0 : -1}
           onClick={() => onChange(id)}
+          onKeyDown={onKey}
+          ref={(el) => { if (el && active === id) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }}
           className={cn(
-            'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap',
+            '-mb-px flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors duration-1 md:px-4',
             active === id
-              ? 'border-hextech-gold text-hextech-gold-bright'
-              : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
+              ? 'border-brand font-semibold text-ink-hi'
+              : 'border-transparent font-medium text-ink hover:text-ink-hi',
           )}
         >
-          <Icon className="h-4 w-4" />
+          <Icon className="hidden h-4 w-4 md:block" aria-hidden />
           {label}
         </button>
       ))}
@@ -94,10 +112,10 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
 export function NoGroupNotice({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div className="rounded-lg border border-hextech-border-dim bg-hextech-dark/40 p-6 text-center">
-      <Users className="mx-auto mb-2 h-6 w-6 text-hextech-gold" />
-      <p className="text-sm text-hextech-text">{children ?? t('teamSection.noGroup')}</p>
-      <Link to="/management?tab=groups" className="mt-3 inline-block text-sm font-medium text-hextech-gold hover:text-hextech-gold-bright">
+    <div className="rounded-lg border border-rule bg-surface/40 p-6 text-center">
+      <Users className="mx-auto mb-2 h-6 w-6 text-brand" />
+      <p className="text-sm text-ink">{children ?? t('teamSection.noGroup')}</p>
+      <Link to="/management?tab=groups" className="mt-3 inline-block text-sm font-medium text-brand hover:text-ink-hi">
         {t('teamSection.goToGroups')}
       </Link>
     </div>

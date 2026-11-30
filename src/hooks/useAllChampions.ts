@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DDRAGON_BASE, getDdragonVersion } from '@/lib/ddragon'
+import { setChampionNames } from '@/lib/championDisplay'
 
 export interface ChampionMeta {
   key: string       // Data Dragon key (e.g. "Renekton")
@@ -27,6 +28,7 @@ async function fetchChampions(): Promise<ChampionMeta[]> {
       }))
       champions.sort((a, b) => a.name.localeCompare(b.name))
       cachedChampions = champions
+      setChampionNames(champions)
       return champions
     } catch {
       return []

@@ -1,0 +1,1 @@
+var e=Object.defineProperty;var O=(T,n)=>e(T,"name",{value:n,configurable:!0});const r={TOP:"TOP",JUNGLE:"JUNGLE",MIDDLE:"MID",BOTTOM:"ADC",UTILITY:"SUPPORT"};function o(T){if(!T)return"";const n=T.toUpperCase();return r[n]??n}O(o,"normalizeRole");export{o as n};

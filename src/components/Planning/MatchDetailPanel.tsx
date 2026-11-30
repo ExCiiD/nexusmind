@@ -169,7 +169,7 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
       {/* 6. Linked drafts */}
       <Block title={t('planning.match.drafts')}>
         {missing.length > 0 && (
-          <div role="status" className="rounded-md border border-amber-400/40 bg-amber-400/10 p-2 text-[11px] text-amber-200">
+          <div role="status" className="rounded-md border border-grave/40 bg-grave/10 p-2 text-xs text-grave">
             {t('web.scrims.missingDrafts', { count: missing.length })}
             {canEditPrep && (
               <button type="button" onClick={() => patch({ draftIds: detail.draftIds.filter((id) => !missing.includes(id)) })} className="ml-2 font-semibold hover:underline">

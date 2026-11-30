@@ -26,6 +26,8 @@ import { validatedHandle, id } from './validate'
 import { autoDetectMistakes } from '../mistakeAutoDetect'
 import { ensureGameTiers, ensureTiersForGames, tierFields } from '../mistakeTiers'
 import { nextTuning } from '../mistakeTuning'
+import { loadGameMoments } from '../gameMoments'
+import { engineFiguresGet } from '../engineFigures'
 import { noteReviewAction } from '../reviewProgress'
 import { ensureGameAnalysis } from './microReview.ipc'
 import { isGarbageTime, winProbAt } from '../../../src/lib/microReview/winProbability'
@@ -117,6 +119,14 @@ export function registerMistakeHandlers() {
     const tiers = await ensureGameTiers(gameId)
     return rows.map((m) => ({ id: m.id, tagSlug: m.tag.slug, tagLabel: m.tag.label, gameTimeSec: m.gameTimeSec, severity: m.severity, note: m.note, ...tierFields(tiers.get(m.id)) }))
   })
+  // Refonte v2 (29/11, docs/contracts/refonte-v2-data.md § Or): the game's moments, gold curve and gold lost / won.
+  validatedHandle('mistake:game-moments', z.tuple([id]), async (_e, gameId) => loadGameMoments(gameId))
+  // « Moteur nuit » (30/11, § Moteur nuit): lane @10/@15, recalls, vision before objectives of the last games (local cache).
+  validatedHandle('engine:figures', z.tuple([z.object({
+    queue: z.enum(['soloq', 'flex', 'both']).optional(),
+    role: z.enum(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']).nullable().optional(),
+    window: z.number().int().min(5).max(50).optional(),
+  }).strict().optional()]), async (_e, query) => engineFiguresGet(query ?? {}))
   validatedHandle('mistake:dismiss-detected', z.tuple([id, correctionSchema.optional()]), async (_e, mistakeId, opts) => {
     const m = await getPrisma().mistake.findUnique({ where: { id: mistakeId }, select: { autoDetected: true } })
     if (!m?.autoDetected) throw new Error('NOT_FOUND')

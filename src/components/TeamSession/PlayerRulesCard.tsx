@@ -58,7 +58,7 @@ export function PlayerRulesCard(ctx: IndivCtx) {
     <Section title={t(`${PREFIX}.title`)} right={headerOf(empty ? 'nothing' : without.length > 0 ? 'partial' : null)}>
       {/* Figure put forward */}
       <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2.5">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`${PREFIX}.hero.${hero.id}`)}</p>
+        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`${PREFIX}.hero.${hero.id}`)}</p>
         <p className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-2xl font-bold tabular-nums text-hextech-text-bright">{heroFigure}</span>
           {heroPct != null && <span className="font-mono text-[11px] text-hextech-text-dim">{heroPct} %</span>}
@@ -156,8 +156,8 @@ export function PlayerRulesCard(ctx: IndivCtx) {
 function SectionTitle({ text, right }: { text: string; right?: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-      <h4 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{text}</h4>
-      {right && <span className="font-mono text-[10px] text-hextech-text-dim">{right}</span>}
+      <h4 className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{text}</h4>
+      {right && <span className="font-mono text-xs text-hextech-text-dim">{right}</span>}
     </div>
   )
 }

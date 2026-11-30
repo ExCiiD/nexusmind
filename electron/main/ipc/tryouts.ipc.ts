@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { validatedHandle } from './validate'
 import * as tryouts from '../cloud/tryouts'
-import { TRIAL_STATUSES } from '../../../src/lib/trials'
+import { ROSTER_ROLES, TRIAL_STATUSES, type RosterRole } from '../../../src/lib/trials'
 
 const uuid = z.string().uuid()
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -52,9 +52,15 @@ const statsKeys = z.array(z.string().min(1).max(120)).max(30).nullable()
 
 export function registerTryoutsHandlers() {
   validatedHandle('trials:update', z.tuple([uuid, candidatePatch]), (_e, id, patch) => tryouts.trialsUpdate(id, patch))
+  validatedHandle('trials:soloq-games', z.tuple([uuid, z.object({ offset: z.number().int().min(0).max(1000).optional(), refresh: z.boolean().optional() }).strict().optional()]),
+    (_e, candidateId, opts) => tryouts.trialsSoloqGames(candidateId, opts ?? {}))
+  validatedHandle('trials:team-stats', z.tuple([uuid]), (_e, candidateId) => tryouts.trialsTeamStats(candidateId))
   validatedHandle('trials:invite', z.tuple([uuid, inviteInput]), (_e, groupId, input) => tryouts.trialsInvite(groupId, input))
 
   validatedHandle('roster:list', z.tuple([uuid]), (_e, groupId) => tryouts.rosterList(groupId))
+  validatedHandle('roster:group-list', z.tuple([uuid]), (_e, groupId) => tryouts.groupRosterList(groupId))
+  validatedHandle('roster:set-roles', z.tuple([uuid, lineupTarget, z.array(z.enum(ROSTER_ROLES as [RosterRole, ...RosterRole[]])).max(7)]),
+    (_e, groupId, target, roles) => tryouts.rosterSetRoles(groupId, target, roles))
   validatedHandle('roster:set-lineup', z.tuple([uuid, lineupTarget, lineup]), (_e, groupId, target, value) => tryouts.rosterSetLineup(groupId, target, value))
 
   validatedHandle('guests:list', z.tuple([uuid]), (_e, groupId) => tryouts.guestsList(groupId))

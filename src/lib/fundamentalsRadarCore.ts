@@ -11,6 +11,8 @@
  * shown on hover/in the detail modal are the actual numbers.
  */
 
+import { referenceMedian, referenceScore, type RankReferenceTable, type ReferenceMetric } from './rankReferenceCore'
+
 /** One term of an axis that adds several stats up (see `fightImpactParts`). */
 export interface RadarAxisPart {
   key: string
@@ -141,7 +143,18 @@ export interface RadarAxisPoint {
   /** Only on an axis that adds several stats up: its terms (null when unknown). */
   recentParts?: RadarAxisPart[] | null
   snapshotParts?: RadarAxisPart[] | null
+  /** How the score was set: the percentile against the rank reference, or the fixed min-max scale. Absent = fixed. */
+  scale?: 'percentile' | 'fixed'
+  /** With a percentile scale: the reference median of the role (raw unit of the axis). */
+  referenceMedian?: number | null
 }
+
+/**
+ * Refonte v2 (29/11, docs/contracts/refonte-v2-data.md § Or): with a reference, an axis is the PERCENTILE of the
+ * player's value among the reference games of their role (0-100, deaths reversed); an axis the reference does not cover
+ * (first blood, a rate) keeps its fixed scale. `scale` on each point says which one was used.
+ */
+export interface RadarReference { table: RankReferenceTable | null; role: string | null | undefined }
 
 function normalize(value: number | null, min: number, max: number): number | null {
   if (value == null || Number.isNaN(value)) return null
@@ -149,18 +162,25 @@ function normalize(value: number | null, min: number, max: number): number | nul
   return Math.max(0, Math.min(100, Math.round(pct)))
 }
 
-export function buildFundamentalsRadar(recent: any | null, snapshot: any | null, axes: RadarAxisDef[] = RADAR_AXES): RadarAxisPoint[] {
+export function buildFundamentalsRadar(recent: any | null, snapshot: any | null, axes: RadarAxisDef[] = RADAR_AXES, reference?: RadarReference | null): RadarAxisPoint[] {
   return axes.map((axis) => {
     const recentRaw = recent ? axis.pick(recent) : null
     const snapshotRaw = snapshot ? axis.pick(snapshot) : null
+    const metric = axis.key as ReferenceMetric
+    // Covered = the reference has quantiles for this axis and role (a rate metric has only its mean).
+    const median = reference?.table ? referenceMedian(reference.table, reference.role, metric) : null
+    const covered = median != null && referenceScore(reference!.table, reference!.role, metric, median) != null
+    const score = (raw: number | null) => (covered ? referenceScore(reference!.table, reference!.role, metric, raw) : normalize(raw, axis.min, axis.max))
     return {
       key: axis.key,
       label: axis.label,
       unit: axis.unit,
       recentRaw,
       snapshotRaw,
-      recentScore: normalize(recentRaw, axis.min, axis.max),
-      snapshotScore: normalize(snapshotRaw, axis.min, axis.max),
+      recentScore: score(recentRaw),
+      snapshotScore: score(snapshotRaw),
+      ...(reference ? { scale: covered ? 'percentile' as const : 'fixed' as const } : {}),
+      ...(covered ? { referenceMedian: median } : {}),
       ...(axis.parts ? { recentParts: recent ? axis.parts(recent) : null, snapshotParts: snapshot ? axis.parts(snapshot) : null } : {}),
     }
   })

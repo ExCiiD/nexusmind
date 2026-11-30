@@ -10,6 +10,7 @@ import { isLegacyStaff } from '@/lib/permissions'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import type { Group } from '@/lib/collab'
 import type { SharedRosterMember } from '@/lib/team'
+import { laneLabel } from '@/lib/laneLabel'
 
 const LINK_ERRORS = ['FORBIDDEN', 'NOT_FOUND', 'NOT_A_MEMBER'] as const
 
@@ -100,7 +101,7 @@ function RosterLinkDialog({ group, onClose }: { group: Group; onClose: () => voi
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-hextech-text-bright">
                       {row.displayName}
-                      <span className="ml-2 font-mono text-[10px] uppercase text-hextech-text-dim">{row.role}</span>
+                      <span className="ml-2 font-mono text-[10px] text-hextech-text-dim">{laneLabel(row.role)}</span>
                     </p>
                     {riotId && <p className="truncate text-xs text-hextech-text-dim">{riotId}</p>}
                   </div>

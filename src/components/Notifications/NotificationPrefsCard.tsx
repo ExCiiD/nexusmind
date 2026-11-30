@@ -59,7 +59,7 @@ export function NotificationPrefsCard() {
                   onClick={() => toggleType(type)}
                   className={`rounded px-2 py-1 text-xs font-medium ${muted ? 'bg-hextech-text-dim/10 text-hextech-text-dim line-through' : 'bg-hextech-gold/10 text-hextech-gold'}`}
                 >
-                  {t(`notifications.types.${type}.title`)}
+                  {t(`notifications.types.${type}.prefLabel`, { defaultValue: t(`notifications.types.${type}.title`) })}
                 </button>
               )
             })}

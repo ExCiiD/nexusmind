@@ -202,6 +202,7 @@ export function ClipSharePanel({ filePath, fileSize, title, onShared }: ClipShar
             <Button
               variant="outline"
               size="sm"
+              aria-label={t('common.open')}
               className="h-7 text-xs gap-1"
               onClick={() => window.open(tempUrl, '_blank')}
             >

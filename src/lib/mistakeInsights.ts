@@ -8,7 +8,8 @@
  */
 
 import type { MistakeTier, TierReason } from './microReview/mistakeTiers'
-export type { MistakeTier, TierReason }
+import type { WeightReason } from './microReview/winCondition'
+export type { MistakeTier, TierReason, WeightReason }
 
 export interface MistakeOccurrence {
   id: string
@@ -24,6 +25,11 @@ export interface MistakeOccurrence {
   tier?: MistakeTier | null
   /** Why the tier (null for « medium »). */
   tierReason?: TierReason | null
+  /** ×2 while the player was a win condition (phase 3, docs/contracts/player-session-stats.md addendum 29/11); 1 / absent otherwise. */
+  weight?: 1 | 2
+  weightReason?: WeightReason | null
+  /** Refonte v2 (29/11, docs/contracts/refonte-v2-data.md): what this occurrence cost the team in gold; null / absent = unknown. */
+  gold?: number | null
   game: { id: string; champion: string; opponentChampion: string | null; win: boolean; gameEndAt: string; duration: number }
 }
 
@@ -73,6 +79,9 @@ export interface RankedMistake {
   gamesWithout: number
   /** The occurrences counted in this row, by tier (what the segmented bar draws). */
   tiers: TierCounts
+  /** Refonte v2: mean gold cost of the occurrences whose cost is known (null = none known), and how many are. */
+  avgGold: number | null
+  goldKnown: number
 }
 
 /** Below this many analysed games WITHOUT the mistake, the with/without comparison says nothing: the screen qualifies or hides it. */
@@ -94,10 +103,11 @@ export function rankMistakes(occ: MistakeOccurrence[], tier: TierFilter = 'all')
   for (const o of occ) games.set(o.game.id, o.game.win)
   // What the rows count: every tier but the trivial ones by default (Engine report 28/11 § 4), or the one tier picked.
   const scoped = occ.filter((o) => inTierScope(o, tier))
-  const byTag = new Map<string, { o: MistakeOccurrence; count: number; gameIds: Set<string>; tiers: TierCounts }>()
+  const byTag = new Map<string, { o: MistakeOccurrence; count: number; gameIds: Set<string>; tiers: TierCounts; gold: number[] }>()
   for (const o of scoped) {
-    const e = byTag.get(o.tag.id) ?? { o, count: 0, gameIds: new Set<string>(), tiers: emptyTierCounts() }
+    const e = byTag.get(o.tag.id) ?? { o, count: 0, gameIds: new Set<string>(), tiers: emptyTierCounts(), gold: [] }
     e.count++
+    if (typeof o.gold === 'number') e.gold.push(o.gold)
     e.gameIds.add(o.game.id)
     e.tiers[tierKeyOf(o)]++
     byTag.set(o.tag.id, e)
@@ -112,7 +122,7 @@ export function rankMistakes(occ: MistakeOccurrence[], tier: TierFilter = 'all')
   }
   const total = scoped.length
   return [...byTag.values()]
-    .map(({ o, count, gameIds, tiers }) => {
+    .map(({ o, count, gameIds, tiers, gold }) => {
       const withIds = [...(decisiveOf.get(o.tag.id) ?? [])]
       const everIdsOfTag = everIds.get(o.tag.id) ?? new Set<string>()
       const withoutIds = [...games.keys()].filter((id) => !everIdsOfTag.has(id))
@@ -122,6 +132,7 @@ export function rankMistakes(occ: MistakeOccurrence[], tier: TierFilter = 'all')
         tagId: o.tag.id, slug: o.tag.slug, label: o.tag.label, family, color: FAMILY_COLOR[family],
         count, share: pct(count, total), games: gameIds.size,
         winrateWith: wr(withIds), winrateWithout: wr(withoutIds), gamesWith: withIds.length, gamesWithout: withoutIds.length, tiers,
+        avgGold: gold.length ? Math.round(gold.reduce((a, b) => a + b, 0) / gold.length) : null, goldKnown: gold.length,
       }
     })
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
@@ -157,10 +168,12 @@ export function tierSegments(c: TierCounts): Array<{ tier: TierKey; n: number }>
   return ([...TIERS, 'unknown'] as TierKey[]).map((tier) => ({ tier, n: c[tier] })).filter((x) => x.n > 0)
 }
 
-export type RankSort = 'frequency' | 'severity'
+export type RankSort = 'frequency' | 'severity' | 'cost'
 /** By frequency (default), or by gravity: most fatal first, then critical, then medium, then count. */
 export function sortRanking(rows: RankedMistake[], sort: RankSort): RankedMistake[] {
   if (sort === 'frequency') return rows
+  // Refonte v2: by mean gold cost (what the mistake costs, not how often it happens); unknown costs go last.
+  if (sort === 'cost') return [...rows].sort((a, b) => (b.avgGold ?? -1) - (a.avgGold ?? -1) || b.count - a.count || a.label.localeCompare(b.label))
   return [...rows].sort((a, b) => b.tiers.fatal - a.tiers.fatal || b.tiers.critical - a.tiers.critical || b.tiers.medium - a.tiers.medium || b.count - a.count || a.label.localeCompare(b.label))
 }
 

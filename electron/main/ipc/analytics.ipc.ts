@@ -2,6 +2,8 @@ import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
 import { reviewLevelOfRow } from '../reviewProgress'
 import { OFF_SESSION_OBJECTIVE_ID } from '../offSessionGames'
+import { loadSessionUnits, sessionSummaryOf } from '../sessionUnits'
+import { summarizeSessionUnits } from '../../../src/lib/sessionUnitsCore'
 import { FUNDAMENTALS } from '../../../src/lib/constants/fundamentals'
 
 function includeInAnalytics(game: { reviewStatus?: string | null }) {
@@ -35,15 +37,21 @@ export function registerAnalyticsHandlers() {
     const user = await prisma.user.findFirst({ where: { isActive: true } })
     if (!user) return null
 
-    const sessions = await prisma.session.findMany({
-      where: { userId: user.id, status: 'completed' },
-      include: {
-        games: { include: { review: true } },
-      },
-    })
+    // 30/11 (sessionUnitsCore.ts): the games played outside any session form day sessions that count like the others.
+    const [sessions, units] = await Promise.all([
+      prisma.session.findMany({
+        where: { userId: user.id, OR: [{ status: 'completed' }, { objectiveId: OFF_SESSION_OBJECTIVE_ID }] },
+        include: {
+          games: { include: { review: true } },
+        },
+      }),
+      loadSessionUnits(user.id),
+    ])
 
     const allGames = sessions.flatMap((s) => s.games).filter(includeInAnalytics)
-    const allReviews = allGames.filter((g) => g.review).map((g) => g.review!)
+    // The objective rate reads the real sessions only: a day session has no objective to keep.
+    const allReviews = sessions.filter((s) => s.objectiveId !== OFF_SESSION_OBJECTIVE_ID)
+      .flatMap((s) => s.games).filter(includeInAnalytics).filter((g) => g.review).map((g) => g.review!)
 
     const totalGames = allGames.length
     const wins = allGames.filter((g) => g.win).length
@@ -63,8 +71,14 @@ export function registerAnalyticsHandlers() {
       avgCSPerMin: totalDuration > 0 ? Number((totalCS / (totalDuration / 60)).toFixed(1)) : 0,
       avgVisionScore: totalGames > 0 ? Number((totalVision / totalGames).toFixed(1)) : 0,
       objectiveSuccessRate: allReviews.length > 0 ? Number((objectiveRespected / allReviews.length * 100).toFixed(0)) : 0,
-      sessionsCompleted: sessions.length,
+      sessionsCompleted: summarizeSessionUnits(units).completed,
     }
+  })
+
+  /** 30/11: the sessions as they count everywhere (real ones and day sessions): counts, review rate, weeks in a row. */
+  ipcMain.handle('sessions:summary', async () => {
+    const user = await getPrisma().user.findFirst({ where: { isActive: true }, select: { id: true } })
+    return user ? sessionSummaryOf(user.id) : null
   })
 
   ipcMain.handle('sessions:list', async () => {

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MistakeTrend, PlayerWeeklyReport, RecurringMistake, ReportShare, TeamWeeklyReport } from './report'
 import { generateReportShareToken } from './report'
 import { fail } from './supabaseErrors'
+import { fetchAllPages } from './supabasePages'
 
 /**
  * Weekly (and, since 14/11/2026, tournament-period) team/player report
@@ -74,12 +75,16 @@ async function computeTeamReportForRange(
   const playerIds = players.map((p) => p.user_id)
 
   const [syncRes, objectivesRes] = await Promise.all([
-    sb.from('sync_records').select('user_id, table_name, data')
+    // Every row, by pages of 1 000 (the API's per-request cap; supabasePages.ts). `seq` / `id` are unique: stable pages.
+    fetchAllPages((from, to) => sb.from('sync_records').select('user_id, table_name, data')
       .in('user_id', playerIds).eq('deleted', false)
       .in('table_name', ['Game', 'Review', 'Mistake', 'MistakeTag', 'CoachingExperiment'])
-      .limit(20000),
-    sb.from('assigned_objectives').select('player_id, status, created_at, updated_at')
-      .eq('group_id', groupId).in('player_id', playerIds).limit(2000),
+      .order('seq')
+      .range(from, to), { max: 20000 }),
+    fetchAllPages((from, to) => sb.from('assigned_objectives').select('player_id, status, created_at, updated_at')
+      .eq('group_id', groupId).in('player_id', playerIds)
+      .order('id')
+      .range(from, to), { max: 2000 }),
   ])
   if (syncRes.error) throw new Error(syncRes.error.message)
   if (objectivesRes.error) throw new Error(objectivesRes.error.message)

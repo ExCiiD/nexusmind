@@ -47,13 +47,33 @@ export async function sendDirectMessage(botToken: string, discordUserId: string,
 /** Posts a message to a channel using the bot token — used by the
  *  reminder cron (not a reply to an interaction, so it needs the full
  *  REST API rather than an interaction response). */
-export async function postChannelMessage(botToken: string, channelId: string, content: string, opts: { noMentions?: boolean } = {}): Promise<void> {
+export async function postChannelMessage(botToken: string, channelId: string, content: string, opts: { noMentions?: boolean; suppressEmbeds?: boolean } = {}): Promise<string | null> {
   const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bot ${botToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify(opts.noMentions ? { content, allowed_mentions: { parse: [] } } : { content }),
+    body: JSON.stringify({
+      content,
+      ...(opts.noMentions ? { allowed_mentions: { parse: [] } } : {}),
+      // 4 = SUPPRESS_EMBEDS: no link preview fetched by Discord.
+      ...(opts.suppressEmbeds ? { flags: 4 } : {}),
+    }),
   })
   if (!res.ok) {
     console.error('[discord-bot] postChannelMessage failed', res.status, await res.text().catch(() => ''))
+    return null
   }
+  // The new message's id, or '' when Discord answered without one (posted all the same: test `=== null` for failure).
+  const body = await res.json().catch(() => ({})) as { id?: unknown }
+  return typeof body.id === 'string' ? body.id : ''
+}
+
+/** Deletes one of the bot's messages. True when it is gone, including when it was already deleted (404). */
+export async function deleteChannelMessage(botToken: string, channelId: string, messageId: string): Promise<boolean> {
+  const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bot ${botToken}` },
+  })
+  if (res.ok || res.status === 404) return true
+  console.error('[discord-bot] deleteChannelMessage failed', res.status)
+  return false
 }

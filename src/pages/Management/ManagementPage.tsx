@@ -13,7 +13,8 @@ import { StaffDashboardSection } from '@/pages/Coaching/StaffDashboardSection'
 import { PlanningSection } from '@/pages/Coaching/PlanningSection'
 import { WellbeingSection } from '@/pages/Coaching/WellbeingSection'
 import { TeamOpsSection } from '@/pages/Coaching/TeamOpsSection'
-import { TrialsSection } from '@/pages/Coaching/TrialsSection'
+import { TryoutsView } from '@/components/Trials/TryoutsView'
+import { canReadTryouts } from '@/lib/tryoutsView'
 import { MySpaceTab } from './MySpaceTab'
 import { OrganisationTab } from './OrganisationTab'
 
@@ -51,9 +52,9 @@ export function ManagementPage() {
     { id: 'planning' as const, label: t('coaching.tabs.planning'), icon: CalendarDays, show: hasGroup },
     { id: 'wellbeing' as const, label: t('coaching.tabs.wellbeing'), icon: HeartPulse, show: hasGroup && !managerView },
     { id: 'teamOps' as const, label: t('coaching.tabs.teamOps'), icon: ListTodo, show: hasGroup },
-    { id: 'trials' as const, label: t('coaching.tabs.trials'), icon: UserPlus, show: isStaff },
+    { id: 'trials' as const, label: t('coaching.tabs.trials'), icon: UserPlus, show: !!group && canReadTryouts(group.myRole, group.myStaffRoles) },
     { id: 'groups' as const, label: t('coaching.tabs.groups'), icon: Users, show: true },
-  ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show && (!mySpaceOnly || x.id === 'mySpace' || x.id === 'groups')), [t, hasGroup, isStaff, mySpaceOnly, managerView])
+  ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show && (!mySpaceOnly || x.id === 'mySpace' || x.id === 'groups')), [t, hasGroup, group, mySpaceOnly, managerView])
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), mySpaceOnly ? 'mySpace' : managerView ? 'organisation' : 'overview')
 
   const k = group?.id ?? 'none'
@@ -62,9 +63,9 @@ export function ManagementPage() {
     <div className="space-y-4 animate-fade-in">
       <TeamSectionHeader title={t('management.title')} subtitle={t('management.subtitle')} section={section} />
       {loading ? (
-        <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
       ) : !available || !myUserId ? (
-        <p className="text-sm text-hextech-text-dim">{t('coaching.unavailable')}</p>
+        <p className="text-sm text-ink-low">{t('coaching.unavailable')}</p>
       ) : (
         <>
           {tabs.length > 1 && <SectionTabs tabs={tabs} active={tab} onChange={setTab} />}
@@ -107,7 +108,7 @@ export function ManagementPage() {
             )}
             {tab === 'trials' && (
               <PanelErrorBoundary key={`trials-${k}`} label="Trials">
-                <TrialsSection staffGroups={staffHere} />
+                {group && <TryoutsView group={group} />}
               </PanelErrorBoundary>
             )}
             {tab === 'groups' && (

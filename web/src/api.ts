@@ -11,6 +11,7 @@ import { sessionPrepWebApi } from './sessionPrepWeb'
 import { myTeamWebApi } from './myTeamWeb'
 import { organisationWebApi } from './organisationWeb'
 import { tryoutsWebApi } from './tryoutsWeb'
+import { refonteDataWebApi } from './refonteDataWeb'
 import { realtimeWebApi } from './realtimeWeb'
 import * as matchEvents from '@/lib/matchEventCore'
 import * as dashboardCore from '@/lib/staffDashboardCore'
@@ -467,6 +468,7 @@ export const webApi = {
   trialsSetStatus: (id: string, status: 'invited' | 'trialing' | 'kept' | 'rejected') => trialsCore.setCandidateStatus(sb, id, status),
   // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
   ...tryoutsWebApi,
+  ...refonteDataWebApi,
   trialsDelete: (id: string) => trialsCore.deleteCandidate(sb, id),
   trialsAddEvaluation: (candidateId: string, input: Parameters<typeof trialsCore.addEvaluation>[2]) => trialsCore.addEvaluation(sb, candidateId, input),
   trialsDeleteEvaluation: (id: string) => trialsCore.deleteEvaluation(sb, id),

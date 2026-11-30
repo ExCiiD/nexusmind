@@ -47,7 +47,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   onChange: (v: T) => void
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-hextech-border-dim p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-rule-strong p-0.5">
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -66,8 +66,8 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
             setTimeout(() => (group?.querySelectorAll<HTMLButtonElement>('[role=radio]')[options.indexOf(next)])?.focus(), 0)
           }}
           className={cn(
-            'rounded px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
-            value === o.id ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:text-hextech-text-bright',
+            'rounded-sm px-3 py-1 text-[13px] font-medium transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+            value === o.id ? 'bg-raised font-semibold text-ink-hi' : 'text-ink hover:text-ink-hi',
           )}
         >
           {o.label}
@@ -85,8 +85,8 @@ export function FilterChip({ on, onToggle, children }: { on: boolean; onToggle: 
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        'rounded-full border px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
-        on ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold' : 'border-hextech-border-dim text-hextech-text hover:text-hextech-text-bright',
+        'h-7 rounded-sm border px-2.5 text-[13px] font-medium transition-colors duration-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+        on ? 'border-rule-strong bg-raised text-ink-hi' : 'border-rule text-ink hover:bg-raised',
       )}
     >
       {children}
@@ -99,8 +99,8 @@ export function SidePill({ side }: { side: TeamSide }) {
   const { t } = useTranslation()
   return (
     <span className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold',
-      side === 'blue' ? 'bg-sky-500/15 text-sky-300' : 'bg-rose-500/15 text-rose-300')}>
-      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', side === 'blue' ? 'bg-sky-400' : 'bg-rose-400')} />
+      side === 'blue' ? 'bg-side/15 text-side' : 'bg-fatale/15 text-fatale')}>
+      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', side === 'blue' ? 'bg-side' : 'bg-fatale')} />
       {t(`analyst.common.side.${side}`)}
     </span>
   )

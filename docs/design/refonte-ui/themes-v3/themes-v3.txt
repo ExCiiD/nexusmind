@@ -1,0 +1,658 @@
+# Thèmes Ascend v3 (30/11/2026)
+# Tous dérivés par derive() à partir de (fond, primaire, secondaire). APCA 0.0.98G-4g, |Lc|.
+
+== Or (or) · sombre profond · défaut · sombre
+entrée : fond #110C07 · primaire #F3DE8C · secondaire #CDC3AF
+tokens : ground #110C07 · surface #1B140D · raised #261F16 · sidebar #1A1107 · sidebarHover #251B11 · sidebarActive #372C18 · sidebarActiveText #F3DE8C · rule #4A423A · ruleStrong #5F574E · field #827A71 · textLow #BBB4AD · text #D4CEC8 · textHi #F3EFEB · accent #F3DE8C · onAccent #000000 · secondary #CDC3AF · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DEAA93
+textHi / ground                  Lc  97.5  ok
+textHi / surface                 Lc  96.9  ok
+textHi / sidebar                 Lc  97.1  ok
+textHi / raised                  Lc  95.6  ok
+text / ground                    Lc  77.1  ok
+text / surface                   Lc  76.5  ok
+text / raised                    Lc  75.2  ok
+text / sidebar                   Lc  76.7  ok
+textLow / ground                 Lc  62.1  ok
+textLow / surface                Lc  61.5  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  61.7  ok
+accent / ground                  Lc  86.6  ok
+accent / surface                 Lc  86.0  ok
+accent / raised                  Lc  84.7  ok
+accent / sidebar                 Lc  86.2  ok
+secondary / ground               Lc  70.6  ok
+secondary / surface              Lc  70.0  ok
+secondary / raised               Lc  68.7  ok
+sidebarActiveText / sidebarActive Lc  82.2  ok
+fatale / surface                 Lc  62.4  ok
+fatale / raised                  Lc  61.1  ok
+grave / surface                  Lc  71.7  ok
+grave / raised                   Lc  70.4  ok
+win / surface                    Lc  69.5  ok
+win / raised                     Lc  68.2  ok
+blue / surface                   Lc  62.3  ok
+blue / raised                    Lc  61.0  ok
+field / surface                  Lc  31.6  ok
+ruleStrong / surface             Lc  16.5  ok
+onAccent / accent                Lc  86.8  ok
+accent vs données : fatale ΔE 0.166 · grave ΔE 0.091 · win ΔE 0.154 · blue ΔE 0.231
+aucun échec
+
+== Noir (noir) · sombre profond · neutre · sombre
+entrée : fond #000000 · primaire #F2F2F2 · secondaire #9A9A9A
+tokens : ground #000000 · surface #121212 · raised #1D1D1D · sidebar #060606 · sidebarHover #0F0F0F · sidebarActive #232323 · sidebarActiveText #F2F2F2 · rule #424242 · ruleStrong #575757 · field #7A7A7A · textLow #B4B4B4 · text #CECECE · textHi #EFEFEF · accent #F2F2F2 · onAccent #000000 · secondary #B4B4B4 · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DDA992
+ajusté : secondaire #9A9A9A → #B4B4B4 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  97.4  ok
+textHi / surface                 Lc  96.8  ok
+textHi / sidebar                 Lc  97.4  ok
+textHi / raised                  Lc  95.7  ok
+text / ground                    Lc  76.9  ok
+text / surface                   Lc  76.3  ok
+text / raised                    Lc  75.2  ok
+text / sidebar                   Lc  76.8  ok
+textLow / ground                 Lc  61.8  ok
+textLow / surface                Lc  61.2  ok
+textLow / raised                 Lc  60.1  ok
+textLow / sidebar                Lc  61.7  ok
+accent / ground                  Lc  99.3  ok
+accent / surface                 Lc  98.8  ok
+accent / raised                  Lc  97.6  ok
+accent / sidebar                 Lc  99.3  ok
+secondary / ground               Lc  61.8  ok
+secondary / surface              Lc  61.2  ok
+secondary / raised               Lc  60.1  ok
+sidebarActiveText / sidebarActive Lc  96.8  ok
+fatale / surface                 Lc  62.7  ok
+fatale / raised                  Lc  61.5  ok
+grave / surface                  Lc  72.0  ok
+grave / raised                   Lc  70.8  ok
+win / surface                    Lc  69.8  ok
+win / raised                     Lc  68.6  ok
+blue / surface                   Lc  62.5  ok
+blue / raised                    Lc  61.4  ok
+field / surface                  Lc  31.4  ok
+ruleStrong / surface             Lc  16.3  ok
+onAccent / accent                Lc  98.3  ok
+accent vs données : fatale ΔE 0.209 · grave ΔE 0.170 · win ΔE 0.213 · blue ΔE 0.210
+aucun échec
+
+== Graphite (graphite) · sombre doux · neutre · sombre
+entrée : fond #252628 · primaire #C6B1F0 · secondaire #A7AEBB
+tokens : ground #252628 · surface #322F30 · raised #3E3A3B · sidebar #2D2D2D · sidebarHover #383838 · sidebarActive #45424A · sidebarActiveText #D4C0FE · rule #545454 · ruleStrong #676767 · field #888888 · textLow #C0C0C0 · text #D9D9D9 · textHi #F6F6F6 · accent #D4C0FE · onAccent #000000 · secondary #B9C0CD · fatale #FFA99D · grave #FEB879 · win #75D78D · blue #8AC6F9 · behind #E9B49D
+ajusté : primaire #C6B1F0 → #CBB6F5 (Lc 60 sur les surfaces)
+ajusté : secondaire #A7AEBB → #B9C0CD (Lc 60 sur les surfaces)
+ajusté : primaire #CBB6F5 → #D4C0FE (texte du bouton Lc 75)
+textHi / ground                  Lc  98.9  ok
+textHi / surface                 Lc  96.9  ok
+textHi / sidebar                 Lc  97.5  ok
+textHi / raised                  Lc  93.8  ok
+text / ground                    Lc  80.5  ok
+text / surface                   Lc  78.5  ok
+text / raised                    Lc  75.4  ok
+text / sidebar                   Lc  79.1  ok
+textLow / ground                 Lc  65.5  ok
+textLow / surface                Lc  63.6  ok
+textLow / raised                 Lc  60.4  ok
+textLow / sidebar                Lc  64.2  ok
+accent / ground                  Lc  71.3  ok
+accent / surface                 Lc  69.3  ok
+accent / raised                  Lc  66.1  ok
+accent / sidebar                 Lc  69.9  ok
+secondary / ground               Lc  65.3  ok
+secondary / surface              Lc  63.3  ok
+secondary / raised               Lc  60.2  ok
+sidebarActiveText / sidebarActive Lc  63.5  ok
+fatale / surface                 Lc  63.2  ok
+fatale / raised                  Lc  60.0  ok
+grave / surface                  Lc  67.5  ok
+grave / raised                   Lc  64.3  ok
+win / surface                    Lc  65.3  ok
+win / raised                     Lc  62.2  ok
+blue / surface                   Lc  63.6  ok
+blue / raised                    Lc  60.5  ok
+field / surface                  Lc  33.6  ok
+ruleStrong / surface             Lc  18.4  ok
+onAccent / accent                Lc  75.3  ok
+accent vs données : fatale ΔE 0.138 · grave ΔE 0.178 · win ΔE 0.225 · blue ΔE 0.093
+aucun échec
+
+== Abysse (abysse) · sombre profond · bleu marine · sombre
+entrée : fond #02081B · primaire #85E2ED · secondaire #8CA4D8
+tokens : ground #02081B · surface #051029 · raised #0C1C39 · sidebar #020C2A · sidebarHover #081735 · sidebarActive #0E2946 · sidebarActiveText #85E2ED · rule #394354 · ruleStrong #4E586A · field #717B8D · textLow #ACB5C4 · text #C8CFDC · textHi #EAEFF7 · accent #85E2ED · onAccent #000000 · secondary #9CB5E9 · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DDA992
+ajusté : secondaire #8CA4D8 → #9CB5E9 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  96.9  ok
+textHi / surface                 Lc  96.5  ok
+textHi / sidebar                 Lc  96.6  ok
+textHi / raised                  Lc  95.3  ok
+text / ground                    Lc  77.0  ok
+text / surface                   Lc  76.6  ok
+text / raised                    Lc  75.4  ok
+text / sidebar                   Lc  76.7  ok
+textLow / ground                 Lc  61.8  ok
+textLow / surface                Lc  61.3  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  61.5  ok
+accent / ground                  Lc  80.2  ok
+accent / surface                 Lc  79.7  ok
+accent / raised                  Lc  78.6  ok
+accent / sidebar                 Lc  79.9  ok
+secondary / ground               Lc  62.0  ok
+secondary / surface              Lc  61.6  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  76.7  ok
+fatale / surface                 Lc  62.6  ok
+fatale / raised                  Lc  61.4  ok
+grave / surface                  Lc  71.9  ok
+grave / raised                   Lc  70.7  ok
+win / surface                    Lc  69.7  ok
+win / raised                     Lc  68.6  ok
+blue / surface                   Lc  62.5  ok
+blue / raised                    Lc  61.3  ok
+field / surface                  Lc  31.5  ok
+ruleStrong / surface             Lc  16.5  ok
+onAccent / accent                Lc  80.9  ok
+accent vs données : fatale ΔE 0.220 · grave ΔE 0.195 · win ΔE 0.130 · blue ΔE 0.106
+aucun échec
+
+== Marine (marine) · sombre doux · bleu marine · sombre
+entrée : fond #122239 · primaire #E5D99C · secondaire #84B3CA
+tokens : ground #122239 · surface #172C4A · raised #1F375A · sidebar #10284A · sidebarHover #1B3457 · sidebarActive #2E4359 · sidebarActiveText #E5D99C · rule #465263 · ruleStrong #596577 · field #7A8697 · textLow #B5BFCE · text #CFD8E4 · textHi #F0F5FD · accent #E5D99C · onAccent #000000 · secondary #95C5DC · fatale #FFA79B · grave #FEB879 · win #75D78D · blue #88C4F6 · behind #E7B29A
+ajusté : secondaire #84B3CA → #95C5DC (Lc 60 sur les surfaces)
+ALERTE : couleur primaire proche de « grave » (écart de teinte 36°, ΔE 0.082) : les glyphes restent, la couleur perd son sens
+textHi / ground                  Lc  98.5  ok
+textHi / surface                 Lc  96.7  ok
+textHi / sidebar                 Lc  97.4  ok
+textHi / raised                  Lc  94.0  ok
+text / ground                    Lc  79.9  ok
+text / surface                   Lc  78.1  ok
+text / raised                    Lc  75.3  ok
+text / sidebar                   Lc  78.7  ok
+textLow / ground                 Lc  65.1  ok
+textLow / surface                Lc  63.2  ok
+textLow / raised                 Lc  60.5  ok
+textLow / sidebar                Lc  63.9  ok
+accent / ground                  Lc  80.5  ok
+accent / surface                 Lc  78.7  ok
+accent / raised                  Lc  76.0  ok
+accent / sidebar                 Lc  79.4  ok
+secondary / ground               Lc  65.1  ok
+secondary / surface              Lc  63.2  ok
+secondary / raised               Lc  60.5  ok
+sidebarActiveText / sidebarActive Lc  72.7  ok
+fatale / surface                 Lc  63.2  ok
+fatale / raised                  Lc  60.4  ok
+grave / surface                  Lc  68.3  ok
+grave / raised                   Lc  65.5  ok
+win / surface                    Lc  66.1  ok
+win / raised                     Lc  63.3  ok
+blue / surface                   Lc  63.2  ok
+blue / raised                    Lc  60.4  ok
+field / surface                  Lc  32.8  ok
+ruleStrong / surface             Lc  18.0  ok
+onAccent / accent                Lc  83.3  ok
+accent vs données : fatale ΔE 0.129 · grave ΔE 0.082 · win ΔE 0.137 · blue ΔE 0.186
+aucun échec
+
+== Acier (acier) · sombre doux · bleu acier · sombre
+entrée : fond #243037 · primaire #B6F2F1 · secondaire #9FB5C2
+tokens : ground #243037 · surface #2B3B44 · raised #354751 · sidebar #243844 · sidebarHover #2F4450 · sidebarActive #39525D · sidebarActiveText #B6F2F1 · rule #4F5E66 · ruleStrong #617079 · field #819099 · textLow #BAC7CE · text #D5DFE6 · textHi #F4FBFF · accent #B6F2F1 · onAccent #000000 · secondary #B2C8D5 · fatale #FFB2A7 · grave #FEB879 · win #78D98F · blue #8FCBFE · behind #EFBAA2
+ajusté : secondaire #9FB5C2 → #B2C8D5 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  99.7  ok
+textHi / surface                 Lc  96.9  ok
+textHi / sidebar                 Lc  97.8  ok
+textHi / raised                  Lc  93.2  ok
+text / ground                    Lc  81.5  ok
+text / surface                   Lc  78.7  ok
+text / raised                    Lc  75.0  ok
+text / sidebar                   Lc  79.7  ok
+textLow / ground                 Lc  66.7  ok
+textLow / surface                Lc  63.9  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  64.8  ok
+accent / ground                  Lc  87.5  ok
+accent / surface                 Lc  84.7  ok
+accent / raised                  Lc  81.0  ok
+accent / sidebar                 Lc  85.6  ok
+secondary / ground               Lc  66.6  ok
+secondary / surface              Lc  63.7  ok
+secondary / raised               Lc  60.0  ok
+sidebarActiveText / sidebarActive Lc  77.5  ok
+fatale / surface                 Lc  64.2  ok
+fatale / raised                  Lc  60.5  ok
+grave / surface                  Lc  65.0  ok
+grave / raised                   Lc  61.3  ok
+win / surface                    Lc  64.0  ok
+win / raised                     Lc  60.3  ok
+blue / surface                   Lc  64.0  ok
+blue / raised                    Lc  60.3  ok
+field / surface                  Lc  33.9  ok
+ruleStrong / surface             Lc  18.8  ok
+onAccent / accent                Lc  91.8  ok
+accent vs données : fatale ΔE 0.174 · grave ΔE 0.182 · win ΔE 0.155 · blue ΔE 0.124
+aucun échec
+
+== Givre (givre) · clair · bleu glace · clair
+entrée : fond #ECF5FA · primaire #1E4B8D · secondaire #177F8E
+tokens : ground #ECF5FA · surface #E3EDF3 · raised #D9E5EC · sidebar #F5FBFE · sidebarHover #E3F3FC · sidebarActive #D9E5F1 · sidebarActiveText #1E4B8D · rule #C8D4DA · ruleStrong #BAC6CD · field #A0AAB0 · textLow #656C71 · text #41474B · textHi #1E2123 · accent #1E4B8D · onAccent #FFFFFF · secondary #067483 · fatale #B1473D · grave #9C5906 · win #007A36 · blue #356F9D · behind #8F5F4A
+ajusté : secondaire #177F8E → #067483 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  96.3  ok
+textHi / surface                 Lc  91.5  ok
+textHi / sidebar                 Lc 100.1  ok
+textHi / raised                  Lc  86.7  ok
+text / ground                    Lc  85.0  ok
+text / surface                   Lc  80.2  ok
+text / raised                    Lc  75.3  ok
+text / sidebar                   Lc  88.8  ok
+textLow / ground                 Lc  69.7  ok
+textLow / surface                Lc  64.9  ok
+textLow / raised                 Lc  60.1  ok
+textLow / sidebar                Lc  73.6  ok
+accent / ground                  Lc  82.3  ok
+accent / surface                 Lc  77.5  ok
+accent / raised                  Lc  72.7  ok
+accent / sidebar                 Lc  86.1  ok
+secondary / ground               Lc  70.0  ok
+secondary / surface              Lc  65.2  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  72.9  ok
+fatale / surface                 Lc  65.0  ok
+fatale / raised                  Lc  60.1  ok
+grave / surface                  Lc  65.2  ok
+grave / raised                   Lc  60.4  ok
+win / surface                    Lc  65.0  ok
+win / raised                     Lc  60.2  ok
+blue / surface                   Lc  64.9  ok
+blue / raised                    Lc  60.0  ok
+field / surface                  Lc  35.0  ok
+ruleStrong / surface             Lc  20.1  ok
+onAccent / accent                Lc  93.7  ok
+accent vs données : fatale ΔE 0.264 · grave ΔE 0.262 · win ΔE 0.228 · blue ΔE 0.110
+aucun échec
+
+== Cuir (cuir) · sombre doux · marron · sombre
+entrée : fond #321F14 · primaire #E9DEBD · secondaire #8DB1C6
+tokens : ground #321F14 · surface #402719 · raised #4E3221 · sidebar #3F2311 · sidebarHover #4C2E1D · sidebarActive #583D29 · sidebarActiveText #E9DEBD · rule #624E43 · ruleStrong #756155 · field #968276 · textLow #CDBBB2 · text #E4D5CD · textHi #FCF3EE · accent #E9DEBD · onAccent #000000 · secondary #A0C4D9 · fatale #FFA99D · grave #FEB879 · win #75D78D · blue #89C5F7 · behind #E7B39B
+ajusté : secondaire #8DB1C6 → #A0C4D9 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  98.3  ok
+textHi / surface                 Lc  96.5  ok
+textHi / sidebar                 Lc  97.1  ok
+textHi / raised                  Lc  93.5  ok
+text / ground                    Lc  80.1  ok
+text / surface                   Lc  78.3  ok
+text / raised                    Lc  75.2  ok
+text / sidebar                   Lc  78.8  ok
+textLow / ground                 Lc  65.0  ok
+textLow / surface                Lc  63.2  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  63.8  ok
+accent / ground                  Lc  84.1  ok
+accent / surface                 Lc  82.3  ok
+accent / raised                  Lc  79.3  ok
+accent / sidebar                 Lc  82.9  ok
+secondary / ground               Lc  65.2  ok
+secondary / surface              Lc  63.4  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  76.0  ok
+fatale / surface                 Lc  63.7  ok
+fatale / raised                  Lc  60.7  ok
+grave / surface                  Lc  68.0  ok
+grave / raised                   Lc  65.0  ok
+win / surface                    Lc  65.8  ok
+win / raised                     Lc  62.8  ok
+blue / surface                   Lc  63.5  ok
+blue / raised                    Lc  60.5  ok
+field / surface                  Lc  33.0  ok
+ruleStrong / surface             Lc  18.1  ok
+onAccent / accent                Lc  86.8  ok
+accent vs données : fatale ΔE 0.126 · grave ΔE 0.102 · win ΔE 0.159 · blue ΔE 0.169
+aucun échec
+
+== Café (cafe) · sombre profond · marron · sombre
+entrée : fond #130803 · primaire #F0E7D6 · secondaire #8FB3AE
+tokens : ground #130803 · surface #1E1006 · raised #2B190E · sidebar #1E0C02 · sidebarHover #29160A · sidebarActive #3B291C · sidebarActiveText #F0E7D6 · rule #4E3F35 · ruleStrong #64544A · field #87776E · textLow #BFB2A9 · text #D7CCC5 · textHi #F5EEEA · accent #F0E7D6 · onAccent #000000 · secondary #97BCB7 · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DDA992
+ajusté : secondaire #8FB3AE → #97BCB7 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  97.3  ok
+textHi / surface                 Lc  96.8  ok
+textHi / sidebar                 Lc  97.0  ok
+textHi / raised                  Lc  95.7  ok
+text / ground                    Lc  76.6  ok
+text / surface                   Lc  76.1  ok
+text / raised                    Lc  75.0  ok
+text / sidebar                   Lc  76.2  ok
+textLow / ground                 Lc  61.7  ok
+textLow / surface                Lc  61.2  ok
+textLow / raised                 Lc  60.1  ok
+textLow / sidebar                Lc  61.3  ok
+accent / ground                  Lc  92.6  ok
+accent / surface                 Lc  92.1  ok
+accent / raised                  Lc  91.0  ok
+accent / sidebar                 Lc  92.2  ok
+secondary / ground               Lc  61.9  ok
+secondary / surface              Lc  61.4  ok
+secondary / raised               Lc  60.3  ok
+sidebarActiveText / sidebarActive Lc  88.3  ok
+fatale / surface                 Lc  62.5  ok
+fatale / raised                  Lc  61.4  ok
+grave / surface                  Lc  71.8  ok
+grave / raised                   Lc  70.7  ok
+win / surface                    Lc  69.6  ok
+win / raised                     Lc  68.5  ok
+blue / surface                   Lc  62.4  ok
+blue / raised                    Lc  61.3  ok
+field / surface                  Lc  31.2  ok
+ruleStrong / surface             Lc  16.2  ok
+onAccent / accent                Lc  92.3  ok
+accent vs données : fatale ΔE 0.177 · grave ΔE 0.132 · win ΔE 0.186 · blue ΔE 0.197
+aucun échec
+
+== Bronze (bronze) · sombre doux · marron · sombre
+entrée : fond #281D0F · primaire #E9D6A7 · secondaire #84BEB9
+tokens : ground #281D0F · surface #342613 · raised #41311B · sidebar #33220B · sidebarHover #3F2D16 · sidebarActive #4D3B21 · sidebarActiveText #E9D6A7 · rule #594C3C · ruleStrong #6D6050 · field #8E8171 · textLow #C6BBAE · text #DED4C9 · textHi #F9F3EC · accent #E9D6A7 · onAccent #000000 · secondary #8DC7C2 · fatale #FEA498 · grave #FEB879 · win #75D78D · blue #86C2F5 · behind #E5B099
+ajusté : secondaire #84BEB9 → #8DC7C2 (Lc 60 sur les surfaces)
+ALERTE : couleur primaire proche de « grave » (écart de teinte 26°, ΔE 0.077) : les glyphes restent, la couleur perd son sens
+textHi / ground                  Lc  98.5  ok
+textHi / surface                 Lc  96.9  ok
+textHi / sidebar                 Lc  97.5  ok
+textHi / raised                  Lc  94.4  ok
+text / ground                    Lc  79.4  ok
+text / surface                   Lc  77.8  ok
+text / raised                    Lc  75.2  ok
+text / sidebar                   Lc  78.3  ok
+textLow / ground                 Lc  64.6  ok
+textLow / surface                Lc  63.0  ok
+textLow / raised                 Lc  60.5  ok
+textLow / sidebar                Lc  63.6  ok
+accent / ground                  Lc  80.6  ok
+accent / surface                 Lc  79.0  ok
+accent / raised                  Lc  76.5  ok
+accent / sidebar                 Lc  79.5  ok
+secondary / ground               Lc  64.5  ok
+secondary / surface              Lc  62.9  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  73.4  ok
+fatale / surface                 Lc  62.6  ok
+fatale / raised                  Lc  60.0  ok
+grave / surface                  Lc  68.9  ok
+grave / raised                   Lc  66.4  ok
+win / surface                    Lc  66.8  ok
+win / raised                     Lc  64.2  ok
+blue / surface                   Lc  62.8  ok
+blue / raised                    Lc  60.3  ok
+field / surface                  Lc  32.6  ok
+ruleStrong / surface             Lc  17.8  ok
+onAccent / accent                Lc  82.9  ok
+accent vs données : fatale ΔE 0.122 · grave ΔE 0.077 · win ΔE 0.147 · blue ΔE 0.180
+aucun échec
+
+== Cramoisi (cramoisi) · sombre profond · rouge · sombre
+entrée : fond #210104 · primaire #ECDEAA · secondaire #DBA4C8
+tokens : ground #210104 · surface #300208 · raised #400810 · sidebar #2B0207 · sidebarHover #380B10 · sidebarActive #48211C · sidebarActiveText #ECDEAA · rule #553E3E · ruleStrong #6B5353 · field #8E7675 · textLow #C6B1B0 · text #DDCBCB · textHi #F8EDED · accent #ECDEAA · onAccent #000000 · secondary #DCA5C9 · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DEAA93
+ajusté : secondaire #DBA4C8 → #DCA5C9 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  97.1  ok
+textHi / surface                 Lc  96.4  ok
+textHi / sidebar                 Lc  96.7  ok
+textHi / raised                  Lc  95.2  ok
+text / ground                    Lc  76.9  ok
+text / surface                   Lc  76.2  ok
+text / raised                    Lc  75.0  ok
+text / sidebar                   Lc  76.5  ok
+textLow / ground                 Lc  62.2  ok
+textLow / surface                Lc  61.5  ok
+textLow / raised                 Lc  60.3  ok
+textLow / sidebar                Lc  61.7  ok
+accent / ground                  Lc  86.1  ok
+accent / surface                 Lc  85.4  ok
+accent / raised                  Lc  84.2  ok
+accent / sidebar                 Lc  85.6  ok
+secondary / ground               Lc  62.0  ok
+secondary / surface              Lc  61.3  ok
+secondary / raised               Lc  60.1  ok
+sidebarActiveText / sidebarActive Lc  82.1  ok
+fatale / surface                 Lc  62.0  ok
+fatale / raised                  Lc  60.8  ok
+grave / surface                  Lc  71.3  ok
+grave / raised                   Lc  70.1  ok
+win / surface                    Lc  69.1  ok
+win / raised                     Lc  67.9  ok
+blue / surface                   Lc  61.9  ok
+blue / raised                    Lc  60.7  ok
+field / surface                  Lc  31.4  ok
+ruleStrong / surface             Lc  16.4  ok
+onAccent / accent                Lc  86.6  ok
+accent vs données : fatale ΔE 0.156 · grave ΔE 0.093 · win ΔE 0.152 · blue ΔE 0.203
+aucun échec
+
+== Bordeaux (bordeaux) · sombre doux · rouge vin · sombre
+entrée : fond #37151E · primaire #F2E3C3 · secondaire #C8A4C3
+tokens : ground #37151E · surface #471A27 · raised #572331 · sidebar #441724 · sidebarHover #51232F · sidebarActive #5F353A · sidebarActiveText #F2E3C3 · rule #614A4F · ruleStrong #755D61 · field #967E82 · textLow #CCB8BC · text #E3D2D5 · textHi #FDF2F4 · accent #F2E3C3 · onAccent #000000 · secondary #D7B2D2 · fatale #FEA69B · grave #FEB879 · win #75D78D · blue #87C3F6 · behind #E6B19A
+ajusté : secondaire #C8A4C3 → #D7B2D2 (Lc 60 sur les surfaces)
+textHi / ground                  Lc  98.7  ok
+textHi / surface                 Lc  97.0  ok
+textHi / sidebar                 Lc  97.5  ok
+textHi / raised                  Lc  94.4  ok
+text / ground                    Lc  79.4  ok
+text / surface                   Lc  77.7  ok
+text / raised                    Lc  75.1  ok
+text / sidebar                   Lc  78.2  ok
+textLow / ground                 Lc  64.4  ok
+textLow / surface                Lc  62.8  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  63.3  ok
+accent / ground                  Lc  88.2  ok
+accent / surface                 Lc  86.6  ok
+accent / raised                  Lc  84.0  ok
+accent / sidebar                 Lc  87.1  ok
+secondary / ground               Lc  64.7  ok
+secondary / surface              Lc  63.0  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  80.3  ok
+fatale / surface                 Lc  63.0  ok
+fatale / raised                  Lc  60.4  ok
+grave / surface                  Lc  68.6  ok
+grave / raised                   Lc  66.0  ok
+win / surface                    Lc  66.4  ok
+win / raised                     Lc  63.8  ok
+blue / surface                   Lc  63.0  ok
+blue / raised                    Lc  60.4  ok
+field / surface                  Lc  32.7  ok
+ruleStrong / surface             Lc  17.8  ok
+onAccent / accent                Lc  90.3  ok
+accent vs données : fatale ΔE 0.143 · grave ΔE 0.113 · win ΔE 0.174 · blue ΔE 0.186
+aucun échec
+
+== Forêt (foret) · sombre profond · vert · sombre
+entrée : fond #05100B · primaire #EDD8AE · secondaire #8DB9AC
+tokens : ground #05100B · surface #0A1A13 · raised #12251D · sidebar #031810 · sidebarHover #0D231A · sidebarActive #233225 · sidebarActiveText #EDD8AE · rule #384740 · ruleStrong #4C5C54 · field #707F78 · textLow #ABB9B2 · text #C6D2CC · textHi #EAF1EE · accent #EDD8AE · onAccent #000000 · secondary #92BFB1 · fatale #FE9C8F · grave #FEB879 · win #75D78D · blue #81BCEF · behind #DEAA93
+ajusté : secondaire #8DB9AC → #92BFB1 (Lc 60 sur les surfaces)
+ALERTE : couleur primaire proche de « grave » (écart de teinte 22°, ΔE 0.083) : les glyphes restent, la couleur perd son sens
+textHi / ground                  Lc  97.3  ok
+textHi / surface                 Lc  96.6  ok
+textHi / sidebar                 Lc  96.8  ok
+textHi / raised                  Lc  95.2  ok
+text / ground                    Lc  77.2  ok
+text / surface                   Lc  76.5  ok
+text / raised                    Lc  75.2  ok
+text / sidebar                   Lc  76.7  ok
+textLow / ground                 Lc  62.4  ok
+textLow / surface                Lc  61.7  ok
+textLow / raised                 Lc  60.3  ok
+textLow / sidebar                Lc  61.9  ok
+accent / ground                  Lc  83.9  ok
+accent / surface                 Lc  83.2  ok
+accent / raised                  Lc  81.9  ok
+accent / sidebar                 Lc  83.4  ok
+secondary / ground               Lc  62.4  ok
+secondary / surface              Lc  61.7  ok
+secondary / raised               Lc  60.4  ok
+sidebarActiveText / sidebarActive Lc  79.5  ok
+fatale / surface                 Lc  62.2  ok
+fatale / raised                  Lc  60.9  ok
+grave / surface                  Lc  71.5  ok
+grave / raised                   Lc  70.2  ok
+win / surface                    Lc  69.3  ok
+win / raised                     Lc  68.0  ok
+blue / surface                   Lc  62.1  ok
+blue / raised                    Lc  60.8  ok
+field / surface                  Lc  31.6  ok
+ruleStrong / surface             Lc  16.4  ok
+onAccent / accent                Lc  84.5  ok
+accent vs données : fatale ΔE 0.141 · grave ΔE 0.083 · win ΔE 0.156 · blue ΔE 0.192
+aucun échec
+
+== Craie (craie) · clair · crème · clair
+entrée : fond #F4EFE7 · primaire #2D457D · secondaire #716146
+tokens : ground #F4EFE7 · surface #FEFBF6 · raised #FFFFFF · sidebar #FEF5E7 · sidebarHover #F4EBDD · sidebarActive #E2DFDB · sidebarActiveText #2D457D · rule #F0EADF · ruleStrong #D7D0C6 · field #BBB5AC · textLow #7B766F · text #56534D · textHi #2A2926 · accent #2D457D · onAccent #FFFFFF · secondary #716146 · fatale #C3584D · grave #AE6A23 · win #228B46 · blue #457FAE · behind #A06F5A
+textHi / ground                  Lc  92.2  ok
+textHi / surface                 Lc  99.1  ok
+textHi / sidebar                 Lc  96.0  ok
+textHi / raised                  Lc 101.4  ok
+text / ground                    Lc  77.4  ok
+text / surface                   Lc  84.4  ok
+text / raised                    Lc  86.7  ok
+text / sidebar                   Lc  81.3  ok
+textLow / ground                 Lc  62.1  ok
+textLow / surface                Lc  69.1  ok
+textLow / raised                 Lc  71.3  ok
+textLow / sidebar                Lc  65.9  ok
+accent / ground                  Lc  82.0  ok
+accent / surface                 Lc  89.0  ok
+accent / raised                  Lc  91.3  ok
+accent / sidebar                 Lc  85.9  ok
+secondary / ground               Lc  70.8  ok
+secondary / surface              Lc  77.7  ok
+secondary / raised               Lc  80.0  ok
+sidebarActiveText / sidebarActive Lc  72.7  ok
+fatale / surface                 Lc  67.4  ok
+fatale / raised                  Lc  69.6  ok
+grave / surface                  Lc  67.2  ok
+grave / raised                   Lc  69.4  ok
+win / surface                    Lc  67.3  ok
+win / raised                     Lc  69.6  ok
+blue / surface                   Lc  67.2  ok
+blue / raised                    Lc  69.5  ok
+field / surface                  Lc  37.4  ok
+ruleStrong / surface             Lc  22.3  ok
+onAccent / accent                Lc  95.6  ok
+accent vs données : fatale ΔE 0.284 · grave ΔE 0.284 · win ΔE 0.259 · blue ΔE 0.180
+aucun échec
+
+== Perso · blanc pur (perso-blanc) · personnalisé · clair
+entrée : fond #FFFFFF · primaire #1F6FEB · secondaire #6E40C9
+tokens : ground #FFFFFF · surface #F9F6F7 · raised #F2EDEE · sidebar #FFFFFF · sidebarHover #F5F5F5 · sidebarActive #E5EFFF · sidebarActiveText #1F6FEB · rule #DDDDDD · ruleStrong #D0D0D0 · field #B4B4B4 · textLow #797979 · text #575757 · textHi #353535 · accent #1F6FEB · onAccent #FFFFFF · secondary #6E40C9 · fatale #C2564B · grave #AC6820 · win #208A44 · blue #447DAC · behind #9E6E58
+textHi / ground                  Lc  98.0  ok
+textHi / surface                 Lc  93.1  ok
+textHi / sidebar                 Lc  98.0  ok
+textHi / raised                  Lc  88.0  ok
+text / ground                    Lc  85.1  ok
+text / surface                   Lc  80.2  ok
+text / raised                    Lc  75.1  ok
+text / sidebar                   Lc  85.1  ok
+textLow / ground                 Lc  70.2  ok
+textLow / surface                Lc  65.2  ok
+textLow / raised                 Lc  60.2  ok
+textLow / sidebar                Lc  70.2  ok
+accent / ground                  Lc  71.5  ok
+accent / surface                 Lc  66.5  ok
+accent / raised                  Lc  61.5  ok
+accent / sidebar                 Lc  71.5  ok
+secondary / ground               Lc  81.5  ok
+secondary / surface              Lc  76.6  ok
+secondary / raised               Lc  71.5  ok
+sidebarActiveText / sidebarActive Lc  61.5  ok
+fatale / surface                 Lc  65.3  ok
+fatale / raised                  Lc  60.2  ok
+grave / surface                  Lc  65.4  ok
+grave / raised                   Lc  60.3  ok
+win / surface                    Lc  65.1  ok
+win / raised                     Lc  60.0  ok
+blue / surface                   Lc  65.4  ok
+blue / raised                    Lc  60.3  ok
+field / surface                  Lc  35.6  ok
+ruleStrong / surface             Lc  20.1  ok
+onAccent / accent                Lc  77.0  ok
+accent vs données : fatale ΔE 0.311 · grave ΔE 0.319 · win ΔE 0.283 · blue ΔE 0.113
+aucun échec
+
+== Perso · rouge vif (perso-rouge) · personnalisé · sombre
+entrée : fond #B3122E · primaire #FFE08A · secondaire #FFFFFF
+tokens : ground #81001B · surface #7F2E32 · raised #93363A · sidebar #6B3A3A · sidebarHover #794646 · sidebarActive #825347 · sidebarActiveText #FFE08A · rule #7F6665 · ruleStrong #917776 · field #AE9594 · textLow #E1CCCB · text #F7E5E4 · textHi #FFFFFF · accent #FFE08A · onAccent #000000 · secondary #FFFFFF · fatale #FFC1B8 · grave #FFC492 · win #83E59A · blue #A7D6FF · behind #FBC5AD
+ajusté : fond assombri de #B3122E à #81001B pour garder le texte lisible
+ALERTE : couleur primaire proche de « grave » (écart de teinte 29°, ΔE 0.075) : les glyphes restent, la couleur perd son sens
+ALERTE : fond dans la teinte de « fatale » : la couleur fatale se lit mal, seuls les glyphes la distinguent
+textHi / ground                  Lc  96.8  ok
+textHi / surface                 Lc  94.4  ok
+textHi / sidebar                 Lc  95.3  ok
+textHi / raised                  Lc  89.9  ok
+text / ground                    Lc  82.5  ok
+text / surface                   Lc  80.0  ok
+text / raised                    Lc  75.6  ok
+text / sidebar                   Lc  80.9  ok
+textLow / ground                 Lc  67.4  ok
+textLow / surface                Lc  65.0  ok
+textLow / raised                 Lc  60.5  ok
+textLow / sidebar                Lc  65.8  ok
+accent / ground                  Lc  78.5  ok
+accent / surface                 Lc  76.0  ok
+accent / raised                  Lc  71.6  ok
+accent / sidebar                 Lc  76.9  ok
+secondary / ground               Lc  96.8  ok
+secondary / surface              Lc  94.4  ok
+secondary / raised               Lc  89.9  ok
+sidebarActiveText / sidebarActive Lc  68.4  ok
+fatale / surface                 Lc  64.5  ok
+fatale / raised                  Lc  60.0  ok
+grave / surface                  Lc  64.5  ok
+grave / raised                   Lc  60.0  ok
+win / surface                    Lc  64.9  ok
+win / raised                     Lc  60.5  ok
+blue / surface                   Lc  65.0  ok
+blue / raised                    Lc  60.6  ok
+field / surface                  Lc  34.6  ok
+ruleStrong / surface             Lc  19.9  ok
+onAccent / accent                Lc  89.3  ok
+accent vs données : fatale ΔE 0.112 · grave ΔE 0.075 · win ΔE 0.146 · blue ΔE 0.191
+aucun échec
+
+== Perso · gris moyen (perso-gris) · personnalisé · sombre
+entrée : fond #7F7F7F · primaire #E85D2A · secondaire #3A7BD5
+tokens : ground #444444 · surface #4F4F4F · raised #5B5B5B · sidebar #4B4B4B · sidebarHover #575757 · sidebarActive #655D5B · sidebarActiveText #FFFFFF · rule #6F6F6F · ruleStrong #808080 · field #9E9E9E · textLow #D3D3D3 · text #EBEBEB · textHi #FFFFFF · accent #FFC6B4 · onAccent #000000 · secondary #B8D5FE · fatale #FFC5BC · grave #FFC898 · win #85E79C · blue #ABD8FE · behind #FDC7AF
+ajusté : fond assombri de #7F7F7F à #444444 pour garder le texte lisible
+ajusté : primaire #E85D2A → #FFC6B4 (Lc 60 sur les surfaces)
+ajusté : secondaire #3A7BD5 → #B8D5FE (Lc 60 sur les surfaces)
+ALERTE : couleur primaire proche de « fatale » (écart de teinte 10°, ΔE 0.012) : les glyphes restent, la couleur perd son sens
+ALERTE : couleur primaire proche de « grave » (écart de teinte 24°, ΔE 0.038) : les glyphes restent, la couleur perd son sens
+textHi / ground                  Lc  96.8  ok
+textHi / surface                 Lc  93.0  ok
+textHi / sidebar                 Lc  94.4  ok
+textHi / raised                  Lc  88.5  ok
+text / ground                    Lc  83.8  ok
+text / surface                   Lc  79.9  ok
+text / raised                    Lc  75.4  ok
+text / sidebar                   Lc  81.4  ok
+textLow / ground                 Lc  68.8  ok
+textLow / surface                Lc  65.0  ok
+textLow / raised                 Lc  60.5  ok
+textLow / sidebar                Lc  66.4  ok
+accent / ground                  Lc  68.7  ok
+accent / surface                 Lc  64.9  ok
+accent / raised                  Lc  60.4  ok
+accent / sidebar                 Lc  66.3  ok
+secondary / ground               Lc  68.7  ok
+secondary / surface              Lc  64.8  ok
+secondary / raised               Lc  60.3  ok
+sidebarActiveText / sidebarActive Lc  87.0  ok
+fatale / surface                 Lc  64.8  ok
+fatale / raised                  Lc  60.3  ok
+grave / surface                  Lc  64.8  ok
+grave / raised                   Lc  60.3  ok
+win / surface                    Lc  64.7  ok
+win / raised                     Lc  60.1  ok
+blue / surface                   Lc  64.8  ok
+blue / raised                    Lc  60.3  ok
+field / surface                  Lc  34.9  ok
+ruleStrong / surface             Lc  19.9  ok
+onAccent / accent                Lc  80.3  ok
+accent vs données : fatale ΔE 0.012 · grave ΔE 0.038 · win ΔE 0.180 · blue ΔE 0.138
+aucun échec
+
+Thèmes prédéfinis : aucun échec.

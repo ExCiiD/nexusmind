@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { channelGroup, createRealtimeHub, joinsUnknownGroup, planChannels, publishedTables, REALTIME_TABLES, toRealtimeEvent, FALLBACK_POLL_MS, RETRY_DELAYS_MS, type RealtimeEvent, type RealtimeTimers } from '../../src/lib/realtimeCore'
+import { channelGroup, createRealtimeHub, joinsUnknownGroup, planChannels, publishedTables, REALTIME_TABLES, toRealtimeEvent, FALLBACK_POLL_MS, RETRY_DELAYS_MS, POLL_MIN_INTERVAL_MS, STABLE_RESET_MS, type RealtimeEvent, type RealtimeTimers } from '../../src/lib/realtimeCore'
 
 const UID = '00000000-0000-0000-0000-000000000001'
 const G1 = '10000000-0000-0000-0000-000000000001'
@@ -38,6 +38,7 @@ function fakeTimers() {
   const jobs: Array<{ at: number; fn: () => void; every?: number; id: number }> = []
   let seq = 0
   const timers: RealtimeTimers = {
+    now: () => t,
     setTimeout: (fn, ms) => { const id = ++seq; jobs.push({ at: t + ms, fn, id }); return id },
     clearTimeout: (h) => { const i = jobs.findIndex((j) => j.id === h); if (i >= 0) jobs.splice(i, 1) },
     setInterval: (fn, ms) => { const id = ++seq; jobs.push({ at: t + ms, fn, every: ms, id }); return id },
@@ -58,6 +59,9 @@ function fakeTimers() {
   }
   return { timers, advance, pending: () => jobs.length }
 }
+
+/** The existing tests: channels open at once, no jitter (retryDelay(n, 0.5) = RETRY_DELAYS_MS[n]). */
+const SYNC = { joinSpacingMs: 0, random: () => 0.5 }
 
 /** Confirms every channel of the user and these groups (core and shared sets). */
 const confirmAll = (f: ReturnType<typeof fakeClient>, groups: string[]) => {
@@ -170,7 +174,7 @@ describe('realtime hub', () => {
   it('subscribes INSERT and UPDATE only (DELETE events bypass RLS) and forwards changes', () => {
     const f = fakeClient()
     const events: RealtimeEvent[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     const user = f.byName(`user:${UID}`)
     expect(new Set(user.ons.map((o) => o.filter.event))).toEqual(new Set(['INSERT', 'UPDATE']))
@@ -181,7 +185,7 @@ describe('realtime hub', () => {
   it('is live once every channel is subscribed', () => {
     const f = fakeClient()
     const statuses: string[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: () => {}, onStatus: (s) => statuses.push(s), timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => {}, onStatus: (s) => statuses.push(s), timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     expect(hub.status()).toBe('connecting')
     f.byName(`user:${UID}`).status!('SUBSCRIBED')
@@ -200,7 +204,7 @@ describe('realtime hub', () => {
     const f = fakeClient()
     const t = fakeTimers()
     const events: RealtimeEvent[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers, ...SYNC })
     hub.start(UID, [G1])
     confirmAll(f, [G1])
 
@@ -222,6 +226,9 @@ describe('realtime hub', () => {
     events.length = 0
     f.confirm(`group:${G1}`)
     expect(hub.isLive()).toBe(true)
+    // The fallback poll just ran: the catch-up waits for the end of its minute (incident 30/11), none is lost.
+    expect(events.filter((e) => e.event === 'POLL')).toHaveLength(0)
+    t.advance(POLL_MIN_INTERVAL_MS)
     expect(events.filter((e) => e.event === 'POLL')).toHaveLength(3) // catch-up of the outage
     events.length = 0
     t.advance(FALLBACK_POLL_MS * 3)
@@ -233,7 +240,7 @@ describe('realtime hub', () => {
     const t = fakeTimers()
     const events: RealtimeEvent[] = []
     const statuses: string[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), onStatus: (s) => statuses.push(s), timers: t.timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), onStatus: (s) => statuses.push(s), timers: t.timers, ...SYNC })
     hub.start(UID, [G1])
     f.refuse(`user:${UID}`)
     f.confirm(`group:${G1}`)
@@ -260,7 +267,7 @@ describe('realtime hub', () => {
     const f = fakeClient()
     const t = fakeTimers()
     const events: RealtimeEvent[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: t.timers, ...SYNC })
     hub.start(UID, [G1])
     f.confirm(`user:${UID}`)
     f.confirm(`group:${G1}`)
@@ -277,7 +284,7 @@ describe('realtime hub', () => {
   it('a change on a shared group channel carries that group', () => {
     const f = fakeClient()
     const events: RealtimeEvent[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     f.byName(`group-shared:${G1}`).ons.find((o) => o.filter.table === 'scrims')!.cb({ eventType: 'INSERT', new: { id: 's1', group_id: 'spoofed' } })
     expect(events).toEqual([{ topic: 'calendar', table: 'scrims', event: 'INSERT', groupId: G1, id: 's1' }])
@@ -286,7 +293,7 @@ describe('realtime hub', () => {
   it('Cyber M1: a join or leave reaches the Lobby as the groups row the trigger stamps, on the user channel', () => {
     const f = fakeClient()
     const events: RealtimeEvent[] = []
-    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: (e) => events.push(e), timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     // Nobody subscribes to group_members any more, on any channel.
     expect(f.channels.flatMap((c) => c.ons).some((o) => o.filter.table === 'group_members')).toBe(false)
@@ -304,7 +311,7 @@ describe('realtime hub', () => {
 
   it('joined but never confirmed: stays connecting, so the screens keep their normal polling', () => {
     const f = fakeClient()
-    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [])
     f.byName(`user:${UID}`).status!('SUBSCRIBED')
     expect(hub.status()).toBe('connecting')
@@ -313,7 +320,7 @@ describe('realtime hub', () => {
   it('a replaced channel closing late does not trigger a new retry', () => {
     const f = fakeClient()
     const t = fakeTimers()
-    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: t.timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: t.timers, ...SYNC })
     hub.start(UID, [])
     const first = f.byName(`user:${UID}`)
     f.confirm(`user-shared:${UID}`)
@@ -322,12 +329,13 @@ describe('realtime hub', () => {
     f.confirm(`user:${UID}`)
     first.status!('CLOSED') // removeChannel of the old one answers after the new one is up
     expect(hub.isLive()).toBe(true)
+    t.advance(STABLE_RESET_MS) // only the stability timers of the confirmed channels were left
     expect(t.pending()).toBe(0)
   })
 
   it('joining and leaving groups opens and closes their channels only', () => {
     const f = fakeClient()
-    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     hub.setGroups([G1, G2])
     expect(hub.channels().sort()).toEqual([`group:${G1}`, `group:${G2}`, `user:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`, `user-shared:${UID}`].sort())
@@ -340,7 +348,7 @@ describe('realtime hub', () => {
   it('stop and a new user close everything, timers included', () => {
     const f = fakeClient()
     const t = fakeTimers()
-    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: t.timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: t.timers, ...SYNC })
     hub.start(UID, [G1])
     f.byName(`group:${G1}`).status!('CHANNEL_ERROR')
     hub.start('00000000-0000-0000-0000-000000000009', [])
@@ -353,7 +361,7 @@ describe('realtime hub', () => {
 
   it('a listener that throws does not break the hub', () => {
     const f = fakeClient()
-    const hub = createRealtimeHub(f.client, { onEvent: () => { throw new Error('boom') }, timers: fakeTimers().timers })
+    const hub = createRealtimeHub(f.client, { onEvent: () => { throw new Error('boom') }, timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [])
     expect(() => f.byName(`user:${UID}`).ons[0].cb({ eventType: 'INSERT', new: { id: 'n' } })).not.toThrow()
   })

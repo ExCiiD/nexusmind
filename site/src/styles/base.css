@@ -1,97 +1,115 @@
 /*
  * Ascend showcase site — base layer: fonts, tokens, reset, type.
- * Direction: "scouting report" (site/DESIGN.md). Dark ink, hairline rules,
- * three typefaces with fixed jobs, one signal colour.
+ * Refonte v2, direction A « partie annotée » (docs/design/refonte-ui/DIRECTION.md § V2 to V6, lot 7).
+ * The tokens are the app's Or theme (src/index.css :root); the build checks they have not drifted apart.
+ * Type is mixed (decision 29/11): Big Shoulders for the logo and the h1 only, Sofia Sans for everything else.
  */
 
+/* Sofia Sans and Sofia Sans Condensed (OFL), variable weight, the same files as the app (src/assets/fonts). */
+@font-face { font-family: 'Sofia Sans'; src: url('/assets/fonts/sofia-sans-latin.woff2') format('woff2'); font-weight: 1 1000; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Sofia Sans'; src: url('/assets/fonts/sofia-sans-latin-ext.woff2') format('woff2'); font-weight: 1 1000; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('/assets/fonts/sofia-sans-condensed-latin.woff2') format('woff2'); font-weight: 1 1000; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('/assets/fonts/sofia-sans-condensed-latin-ext.woff2') format('woff2'); font-weight: 1 1000; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Big Shoulders Display'; src: url('/assets/fonts/big-shoulders-display.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/assets/fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'JetBrains Mono'; src: url('/assets/fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
 
 :root {
-  /* Ink and paper */
-  --ink: #0D0A06;
-  --surface: #1C140C;
-  --rule: #3A2C18;
-  --rule-strong: #6B5330;
-  /* Text */
-  --text-hi: #F5E3BE;
-  --text: #B5A68C;
-  --text-low: #978769;
-  /* The one signal */
-  --accent: #D4A24C;
-  --accent-hover: #E4B766;
+  /* Surfaces (app Or theme, V2). */
+  --ground: #110C07;
+  --surface: #1C150C;
+  --raised: #281F14;
+  --rule: #392E21;
+  --rule-strong: #655746;
+  --field: #877969;
+  /* Text. */
+  --text-low: #C0B4A6;
+  --text: #DBD1C5;
+  --text-hi: #F3ECE3;
+  /* The one signal: active state, primary button. */
+  --accent: #F3DE8C;
+  --on-accent: #110C07;
+  /* Data colours (the glyphs), the same as in the app. */
+  --fatale: #FF9587;
+  --grave: #FFB774;
+  --win: #75D78D;
 
-  --display: 'Big Shoulders Display', 'Arial Narrow', 'Helvetica Neue Condensed', Impact, sans-serif;
-  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --sans: 'Sofia Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --condensed: 'Sofia Sans Condensed', 'Sofia Sans', 'Arial Narrow', sans-serif;
 
-  --gutter: clamp(1.25rem, 4vw, 3.5rem);
-  --indent: 3.5rem;
-  --rail: 15rem;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --dur-1: 100ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --gutter: clamp(1.25rem, 4vw, 4rem);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 
 html {
-  background: var(--ink);
+  background: var(--ground);
   color-scheme: dark;
-  scrollbar-color: var(--rule-strong) var(--ink);
-  scroll-padding-top: 1.5rem;
+  scrollbar-color: var(--rule-strong) var(--ground);
+  scroll-padding-top: 5rem;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
 body {
-  background: var(--ink);
+  background: var(--ground);
   color: var(--text);
   font: 400 1rem/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   caret-color: var(--accent);
   accent-color: var(--accent);
 }
 
-::selection { background: var(--accent); color: var(--ink); }
+::selection { background: var(--accent); color: var(--on-accent); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
 
 img, svg { max-width: 100%; }
 ul, ol { padding: 0; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 table { border-collapse: collapse; }
 th { font-weight: inherit; text-align: left; }
-summary { cursor: pointer; }
 
-a { color: var(--text-hi); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
-a:hover { color: var(--accent-hover); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 
-h1, h2 { font-family: var(--display); font-weight: 800; color: var(--text-hi); text-transform: uppercase; letter-spacing: 0.012em; text-wrap: balance; }
-h1 { font-size: clamp(3.4rem, 9.4vw, 6rem); line-height: 0.9; }
-h2 { font-size: clamp(2.2rem, 4.8vw, 3.5rem); line-height: 0.95; }
-h3 { font: 600 1rem/1.4 var(--sans); color: var(--text-hi); }
+/* The h1 is the one place for Big Shoulders besides the logo; normal case (DIRECTION.md lot 7). */
+h1 { font: 800 clamp(3rem, 7.4vw, 5.75rem)/0.98 var(--display); color: var(--text-hi); letter-spacing: 0; text-wrap: balance; }
+/* Section titles: Sofia Sans Condensed 700, normal case (V3). */
+h2 { font: 700 clamp(1.75rem, 3vw, 2.25rem)/1.15 var(--condensed); color: var(--text-hi); text-wrap: balance; }
+h3 { font: 600 1.0625rem/1.4 var(--sans); color: var(--text-hi); }
 p { text-wrap: pretty; }
 
-.ln { display: block; }
-.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .ico { flex: none; }
-
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.skip { position: absolute; left: 1rem; top: -4rem; z-index: 50; padding: 0.625rem 1rem; background: var(--accent); color: var(--ink); font-weight: 600; text-decoration: none; }
-.skip:focus { top: 1rem; color: var(--ink); }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 50; padding: 0.625rem 1rem; background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: var(--radius); }
+.skip:focus { top: 1rem; }
 
-/* Buttons of the site itself: square, flat, one colour. */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; padding: 0.8125rem 1.125rem; font: 600 0.9375rem/1.2 var(--sans); text-decoration: none; border: 1px solid transparent; }
-.btn-primary { background: var(--accent); color: var(--ink); }
-.btn-primary:hover { background: var(--accent-hover); color: var(--ink); }
-.btn-primary:active { background: var(--text-hi); }
-.btn-primary:focus-visible { outline-color: var(--text-hi); }
-.btn-sm { padding: 0.5rem 0.75rem; font-size: 0.8125rem; gap: 0.4375rem; }
+/* Buttons (V6): radius 6, 14/600 text, one primary per zone. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.625rem 1.5rem; font: 600 0.9375rem/1.2 var(--sans); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius); transition: background-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.btn:hover { text-decoration: none; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: #F8E7A6; color: var(--on-accent); }
+.btn-primary:focus-visible { outline-color: var(--accent); }
+.btn-sm { min-height: 2.25rem; padding: 0.4375rem 1rem; font-size: 0.875rem; }
+
+/* A text the publisher still has to provide: shown as such, never as a claim (build.mjs refuses them unless --draft). */
+.todo { background: none; color: var(--grave); border: 1px dashed var(--grave); border-radius: var(--radius-sm); padding: 0 0.25em; font-style: normal; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .btn:active { transform: none; }
 }

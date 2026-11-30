@@ -1,0 +1,41 @@
+[recorder] ffmpeg resolved → bundled (v8.1-essentials_build-www.gyan.dev) @ D:\DEV\NexusMind\NexusMind\resources\ffmpeg-bin\win-x64\ffmpeg.exe
+STDERR Error occurred in handler for 'riot:lookup-account': RiotAuthError: Sign in to your Ascend account to load Riot data.
+STDERR     at prepareRiotRequest (D:\DEV\NexusMind\NexusMind\out\main\index.js:740:23)
+STDERR     at async riotFetch (D:\DEV\NexusMind\NexusMind\out\main\index.js:1415:19)
+STDERR     at async riotFetchWithRoutingFallback (D:\DEV\NexusMind\NexusMind\out\main\index.js:1483:37) {
+STDERR   code: 'LOGIN_REQUIRED'
+STDERR }
+STDERR Error occurred in handler for 'my-team:session-objectives': Error: LOGIN_REQUIRED
+STDERR     at requireSessionUserId (D:\DEV\NexusMind\NexusMind\out\main\index.js:681:20)
+STDERR Error occurred in handler for 'my-team:vod-action-items': Error: LOGIN_REQUIRED
+STDERR     at requireSessionUserId (D:\DEV\NexusMind\NexusMind\out\main\index.js:681:20)
+[scan] Active directories: { nexusmind: 'D:\\Nexusmind\\records' }
+[scan] Found 14 video files in D:\Nexusmind\records (nexusmind)
+[scan] Done: {
+  scanned: 14,
+  matched: 0,
+  orphaned: 0,
+  pruned: 0,
+  duplicatesRemoved: 0,
+  orphanThumbsRemoved: 0,
+  backfillLinked: 0
+}
+[events] 137 event(s) for game cmww3fzxo002dva2s2bvem7eg (matchId=SG2_186207121, resolvedVia=puuid, frames=29)
+[events] 137 event(s) for game cmww3fzxo002dva2s2bvem7eg (matchId=SG2_186207121, resolvedVia=puuid, frames=29)
+[events] 47 event(s) for game cmww4i3lk000gva5gfeo5h2up (matchId=SG2_186212028, resolvedVia=puuid, frames=17)
+STDERR Error occurred in handler for 'microreview-cloud:my-verdicts': Error: CLOUD_NOT_CONFIGURED
+STDERR     at getSupabase (D:\DEV\NexusMind\NexusMind\out\main\index.js:618:35)
+STDERR     at microReviewCloudMyVerdicts (D:\DEV\NexusMind\NexusMind\out\main\index.js:24155:70)
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:29523:75
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:4100:12
+STDERR Error occurred in handler for 'wellbeing:consent-get': Error: CLOUD_NOT_CONFIGURED
+STDERR     at getSupabase (D:\DEV\NexusMind\NexusMind\out\main\index.js:618:35)
+STDERR     at wellbeingConsentGet (D:\DEV\NexusMind\NexusMind\out\main\index.js:24117:52)
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:29557:67
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:4100:12
+STDERR Error occurred in handler for 'access:is-admin': Error: CLOUD_NOT_CONFIGURED
+STDERR     at getSupabase (D:\DEV\NexusMind\NexusMind\out\main\index.js:618:35)
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:26414:78
+STDERR     at D:\DEV\NexusMind\NexusMind\out\main\index.js:4100:12
+STDERR Debugger ending on ws://127.0.0.1:48261/a9ddef52-b425-4bec-b899-7d15edfed824
+STDERR For help, see: https://nodejs.org/learn/getting-started/debugging

@@ -9,6 +9,13 @@ import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useVisiblePolling } from '@/hooks/useVisiblePolling'
 import { REALTIME_BACKUP_POLL_MS } from '@/hooks/useRealtimeRefresh'
 import { fetchStaffDashboard, staffDashboardKey } from '@/lib/staffQueries'
+import { useCachedResource } from '@/hooks/useCachedResource'
+import { groupKey, invalidateGroupTryouts } from '@/lib/groupQueries'
+import { canWriteTryouts } from '@/lib/tryoutsView'
+import { nf } from '@/lib/format'
+import { problemLabel } from '@/lib/problemLabel'
+import { RoleBadges, RolesPicker } from '@/components/team/RolesPicker'
+import type { RosterEntry } from '@/lib/trials'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
 function HelpHeader({ label, help }: { label: string; help: string }) {
@@ -37,6 +44,17 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
   // Cached (useCachedQuery): back on the dashboard, the rows show at once and refresh behind.
   const q = useCachedQuery<PlayerDashboardRow[]>(groupId ? staffDashboardKey(groupId) : null, () => fetchStaffDashboard(groupId!))
   const rows: PlayerDashboardRow[] | null = q.data ?? (q.error ? [] : null)
+  // 30/11 (docs/contracts/roster.md): the same list as the Lobby (everyone officially in the group with a role). Someone without an
+  // account or without data has a line too, saying so.
+  const group = staffGroups[0]
+  const rosterQ = useCachedResource<RosterEntry[]>(groupId ? groupKey(groupId, 'roster-all') : null, () => (window.api.groupRosterList ?? window.api.rosterList)(groupId!))
+  const roster = rosterQ.data ?? []
+  const canEdit = !!group && canWriteTryouts(group.myRole, group.myStaffRoles)
+  const byUser = new Map((rows ?? []).map((r) => [r.playerId, r]))
+  const lines = roster.length > 0
+    ? [...roster.map((e) => ({ entry: e as RosterEntry | null, row: e.userId ? byUser.get(e.userId) ?? null : null, id: e.userId ?? e.guestId ?? e.displayName, name: e.displayName })),
+      ...(rows ?? []).filter((r) => !roster.some((e) => e.userId === r.playerId)).map((r) => ({ entry: null, row: r, id: r.playerId, name: r.displayName }))]
+    : (rows ?? []).map((r) => ({ entry: null, row: r as PlayerDashboardRow | null, id: r.playerId, name: r.displayName }))
   // 29/11: the players' figures come from their own sync (not Realtime): read again when the window comes back
   // (30 s apart at most) and every 15 min while it stays open, never on a timer while hidden.
   const reload = q.reload
@@ -59,7 +77,7 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
       <CardContent>
         {rows === null ? (
           <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
-        ) : rows.length === 0 ? (
+        ) : lines.length === 0 ? (
           <p className="text-sm text-hextech-text-dim">{t('team.dashboard.noPlayers', { defaultValue: 'No players in this group yet.' })}</p>
         ) : (
           <TooltipProvider delayDuration={150}>
@@ -83,9 +101,12 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.playerId} className="border-b border-hextech-border-dim/50">
-                    <td className="py-2 pr-3 font-medium text-hextech-text-bright">{r.displayName}</td>
+                {lines.map(({ entry, row: r, id, name }) => (
+                  <tr key={id} className="border-b border-hextech-border-dim/50">
+                    <td className="py-2 pr-3 font-medium text-hextech-text-bright">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">{name}{entry && <RoleBadges roles={entry.roles} />}{entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}</span>
+                    </td>
+                    {!r ? <td colSpan={8} className="py-2 text-ink-low">{t('rosterRoles.noData')}</td> : <>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.winrateLast10 === null ? '—' : `${r.winrateLast10}%`}
                       {r.winrateVsTeamAvg !== null && r.winrateVsTeamAvg !== 0 && (
@@ -95,12 +116,12 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                       )}
                     </td>
                     <td className="py-2 pr-3 text-hextech-text">
-                      {r.recentMood === null ? '—' : r.recentMood}
+                      {r.recentMood === null ? '—' : nf(r.recentMood, 1)}
                     </td>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.perfIndex === null ? '—' : r.perfIndex}
                     </td>
-                    <td className="py-2 pr-3 text-hextech-text">{t('team.dashboard.games', { count: r.gamesThisWeek, defaultValue: '{{count}} games' })}</td>
+                    <td className="py-2 pr-3 text-hextech-text">{t('team.dashboard.games', { count: r.gamesThisWeek })}</td>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.reviewsDone}/{r.reviewsDone + r.reviewsPending}
                       {r.reviewsPending > 0 && <span className="ml-1 text-hextech-gold">({r.reviewsPending} {t('team.dashboard.pending', { defaultValue: 'pending' })})</span>}
@@ -110,7 +131,7 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                     </td>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.currentObjective
-                        ? `${r.currentObjective.problemId}${r.currentObjective.verdict ? ` · ${t(`team.dashboard.verdict.${r.currentObjective.verdict}`)}` : ` · ${t('team.dashboard.verdict.active')}`}`
+                        ? `${problemLabel(t, r.currentObjective.problemId)}${r.currentObjective.verdict ? ` · ${t(`team.dashboard.verdict.${r.currentObjective.verdict}`)}` : ` · ${t('team.dashboard.verdict.active')}`}`
                         : '—'}
                     </td>
                     <td className="py-2">
@@ -126,6 +147,7 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                         </div>
                       )}
                     </td>
+                    </>}
                   </tr>
                 ))}
               </tbody>

@@ -26,7 +26,9 @@ import { isSessionExpiredMessage, scoutErrorKind, type ScoutLive, type ScoutLive
 import { isWebApp } from '@/lib/isWebApp'
 import type { ScoutPoolEntry } from '@/lib/scoutEngine'
 import { isLegacyStaff } from '@/lib/permissions'
+import { PhoneScoutSummary } from '@/components/team/PhoneScoutSummary'
 import type { PublishedDossier } from '@/lib/organisation'
+import { nf } from '@/lib/format'
 
 
 /** `groupId`: the group picked in the section header — only its opponents
@@ -374,6 +376,8 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
         onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete.id) }}
       />
 
+      {/* Refonte v2 lot 4 (v2/11): on a phone, the summary first; the full scouting stays under it. */}
+      {activeTeam && <PhoneScoutSummary team={activeTeam} className="md:hidden" />}
       {activeTeam ? (
         <OpponentDetail
           team={activeTeam}
@@ -543,7 +547,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <label className="flex items-center gap-1 text-[10px] text-hextech-text-dim cursor-pointer">
+              <label className="flex items-center gap-1 text-xs text-hextech-text-dim cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoScoutAfterImport}
@@ -594,7 +598,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
           {byRole.map(({ role, member }) => (
             <div key={role} className="border border-hextech-border rounded p-2 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-hextech-text-dim">{role}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-hextech-text-dim">{role}</span>
                 {member && (
                   <div className="flex gap-1">
                     <button
@@ -622,14 +626,14 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                 <>
                   <p className="text-xs font-semibold text-hextech-text-bright truncate">{member.displayName}</p>
                   {member.ign && (
-                    <p className="text-[10px] text-hextech-text-dim truncate">
+                    <p className="text-xs text-hextech-text-dim truncate">
                       {member.ign}{member.tagLine ? `#${member.tagLine}` : ''}
                     </p>
                   )}
                   <MemberPoolPreview member={member} live={live?.members[member.id]} version={live?.finishedAt ?? 0} />
                 </>
               ) : (
-                <p className="text-[10px] text-hextech-text-dim italic text-center py-3">{t('team.scouting.emptySlot')}</p>
+                <p className="text-xs text-hextech-text-dim italic text-center py-3">{t('team.scouting.emptySlot')}</p>
               )}
             </div>
           ))}
@@ -701,7 +705,7 @@ function livePoolAsEntries(member: TeamMember, pool: ScoutPoolEntry[]): Champion
 
 /** 142 300 → « 142k » (mastery points shown on a mastery-only champion, which has no game yet). */
 function shortPoints(n: number): string {
-  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
+  return n >= 1_000_000 ? `${nf((n / 1_000_000), 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
 }
 
 function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; live?: ScoutLiveMember; version?: number }) {
@@ -764,11 +768,11 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
     <div className="space-y-0.5 mt-1">
       {shown.length === 0 ? (
         live?.status === 'waiting' || live?.status === 'mastery' || live?.status === 'running'
-          ? <p className="text-[9px] text-hextech-text-dim italic mt-1">{t('team.scouting.live.memberWaiting')}</p>
-          : <p className="text-[9px] text-hextech-text-dim italic mt-1">{t('team.scouting.noPoolData')}</p>
+          ? <p className="text-xs text-hextech-text-dim italic mt-1">{t('team.scouting.live.memberWaiting')}</p>
+          : <p className="text-xs text-hextech-text-dim italic mt-1">{t('team.scouting.noPoolData')}</p>
       ) : (
         <>
-          <p className="text-[9px] uppercase tracking-wider text-hextech-text-dim">
+          <p className="text-xs uppercase tracking-wider text-hextech-text-dim">
             {t('team.scouting.topN', { n: aggregated.length })}
             {provisional && <span className="ml-1 normal-case italic text-hextech-gold/80" title={t('team.scouting.live.provisionalHint')}>· {live?.poolSource === 'mastery' ? t('team.scouting.live.byMastery') : t('team.scouting.live.partial')}</span>}
           </p>
@@ -793,22 +797,22 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
               <div className="h-1 bg-black/40 rounded overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('team.scouting.live.memberBarAria', { name: member.displayName })}>
                 <div className="h-full bg-hextech-gold transition-all duration-300" style={{ width: `${pct}%` }} />
               </div>
-              <p className="text-[9px] text-hextech-text-dim font-mono">{t('team.scouting.live.memberGames', { done: status.processed, total: status.total })}</p>
+              <p className="text-xs text-hextech-text-dim font-mono">{t('team.scouting.live.memberGames', { done: status.processed, total: status.total })}</p>
             </>
           )}
-          {status.status === 'mastery' && <p className="text-[9px] text-hextech-text-dim italic">{t('team.scouting.live.memberListing')}</p>}
+          {status.status === 'mastery' && <p className="text-xs text-hextech-text-dim italic">{t('team.scouting.live.memberListing')}</p>}
           {status.status === 'done' && (status.totalMatches ?? 0) === 0 && (
-            <p className="text-[9px] text-hextech-text-dim italic">{t('team.scouting.live.memberNoGames')}</p>
+            <p className="text-xs text-hextech-text-dim italic">{t('team.scouting.live.memberNoGames')}</p>
           )}
           {status.status === 'done' && (status.totalMatches ?? 0) > 0 && (
-            <p className="text-[9px] text-emerald-400">
+            <p className="text-xs text-emerald-400">
               {t('team.scouting.live.memberDone', { count: status.totalMatches ?? status.total })}
               {status.unreadable > 0 && <span className="text-amber-300"> · {t('team.scouting.live.memberUnreadable', { count: status.unreadable })}</span>}
             </p>
           )}
-          {status.status === 'cancelled' && <p className="text-[9px] text-amber-300">{t('team.scouting.live.memberCancelled')}</p>}
+          {status.status === 'cancelled' && <p className="text-xs text-amber-300">{t('team.scouting.live.memberCancelled')}</p>}
           {status.status === 'error' && (
-            <p className="text-[9px] text-hextech-red">
+            <p className="text-xs text-hextech-red">
               {status.errorCode === 'RIOT_RATE_LIMITED' ? t('team.scouting.live.memberRateLimited') : isSessionExpiredMessage(status.errorMessage) ? t('team.scouting.live.memberSession') : t('team.scouting.live.memberFailed')}
             </p>
           )}
@@ -935,7 +939,7 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
           </label>
 
           {stats && (
-            <span className="text-[10px] text-hextech-text-dim italic">
+            <span className="text-xs text-hextech-text-dim italic">
               {t('team.scouting.synergy.lastUpdate', { defaultValue: 'Updated' })}: {new Date(stats.fetchedAt).toLocaleTimeString(i18n.language)}
             </span>
           )}
@@ -967,7 +971,7 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
               defaultValue: 'Click "Compute synergy" to find flex games where these opponents have queued together.',
             })}
           </p>
-          <p className="mt-1 text-[10px] text-hextech-text-dim/70">
+          <p className="mt-1 text-xs text-hextech-text-dim/70">
             {t('team.scouting.synergy.cacheHint', {
               defaultValue: 'First run can be slow; results are cached locally for next time.',
             })}
@@ -1029,13 +1033,13 @@ function TinyChampIcon({ championKey, count, wins, role, label }: {
       {iconUrl && <img src={iconUrl} alt={championKey} className="h-7 w-7 rounded" />}
       {/* Game count pinned bottom-right, slightly larger so it actually
           reads at scouting distance. */}
-      <span className="absolute -bottom-0.5 -right-0.5 text-[9px] bg-black/85 text-hextech-gold px-0.5 rounded font-mono leading-tight">
+      <span className="absolute -bottom-0.5 -right-0.5 text-xs bg-black/85 text-hextech-gold px-0.5 rounded font-mono leading-tight">
         {label ?? count}
       </span>
       {/* WR pinned top-right, colored by performance. Only shown when we
           have win data — saves visual noise for manually-added entries. */}
       {wr != null && (
-        <span className={cn('absolute -top-0.5 -right-0.5 text-[8px] bg-black/85 px-0.5 rounded font-mono leading-tight font-bold', wrColor)}>
+        <span className={cn('absolute -top-0.5 -right-0.5 text-xs bg-black/85 px-0.5 rounded font-mono leading-tight font-bold', wrColor)}>
           {wr}
         </span>
       )}
@@ -1067,9 +1071,9 @@ function PublishedDossiers({ groupId, onOpen }: { groupId: string; onOpen: (key:
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {list.map((d) => (
         <button key={d.opponentKey} type="button" onClick={() => onOpen(d.opponentKey)}
-          className="space-y-1 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4 text-left transition-colors hover:border-hextech-border hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+          className="space-y-1 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4 text-left transition-colors hover:border-hextech-border hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
           <p className="flex items-center gap-2">
-            {d.tag && <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-hextech-gold">{d.tag}</span>}
+            {d.tag && <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 font-mono text-xs font-bold text-hextech-gold">{d.tag}</span>}
             <span className="truncate text-sm font-semibold text-hextech-text-bright">{d.name}</span>
           </p>
           <p className="text-xs text-hextech-text-dim">

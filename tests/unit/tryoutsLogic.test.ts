@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildRoster, detectionMemberPuuids, filterStatsPlayers, teamSyncMembers, findGuestsInMatch, gamesByGuest, gamesInPeriod, guestSyncInputs, normalizeSelection,
+  buildRoster, detectionMemberPuuids, hasGameDetails, filterStatsPlayers, teamSyncMembers, findGuestsInMatch, gamesByGuest, gamesInPeriod, guestSyncInputs, normalizeSelection,
   parseGuestInput, resolveStatsSelection, statsPlayerKey, winRateOf, type RosterMemberRow,
 } from '../../src/lib/tryoutsLogic'
 import type { GuestGame, GuestPlayer, RosterEntry } from '../../src/lib/trials'
@@ -142,8 +142,40 @@ describe('findGuestsInMatch', () => {
 
   it('finds a guest on the same side as two members in flex', () => {
     expect(findGuestsInMatch(match(), [guest()], members)).toEqual([
-      { guestId: 'g1', matchId: 'EUW1_123', queueId: 440, playedAt: '2026-11-28T20:00:00.000Z', win: true, teammates: 2 },
+      {
+        guestId: 'g1', matchId: 'EUW1_123', queueId: 440, playedAt: '2026-11-28T20:00:00.000Z', win: true, teammates: 2,
+        champion: null, kills: null, deaths: null, assists: null,
+        teammateList: [{ puuid: P('a'), name: '?' }, { puuid: P('b'), name: '?' }],
+      },
     ])
+  })
+
+  it('T-6: reads the guest champion, K/D/A and the group teammates with their name in that match', () => {
+    const m = match({}, [
+      { puuid: P('a'), teamId: 100, win: true, riotIdGameName: 'Alpha', summonerName: 'old' },
+      { puuid: P('b'), teamId: 100, win: true, riotIdGameName: '  ', summonerName: 'Bravo' },
+      { puuid: P('t'), teamId: 100, win: true, championName: 'MonkeyKing', kills: 5, deaths: 2, assists: 7 },
+      { puuid: P('x'), teamId: 100, win: true, riotIdGameName: 'NotInGroup' },
+    ] as never)
+    expect(findGuestsInMatch(m, [guest()], members)[0]).toMatchObject({
+      champion: 'MonkeyKing', kills: 5, deaths: 2, assists: 7, teammates: 2,
+      teammateList: [{ puuid: P('a'), name: 'Alpha' }, { puuid: P('b'), name: 'Bravo' }],
+    })
+  })
+
+  it('T-6: drops a champion or a K/D/A the server would refuse, without dropping the game', () => {
+    const m = match({}, [
+      { puuid: P('a'), teamId: 100, win: true }, { puuid: P('b'), teamId: 100, win: true },
+      { puuid: P('t'), teamId: 100, win: true, championName: "Kai'Sa<script>", kills: 5, deaths: -1, assists: 7 },
+    ] as never)
+    expect(findGuestsInMatch(m, [guest()], members)[0]).toMatchObject({ champion: null, kills: null, deaths: null, assists: null, teammates: 2 })
+  })
+
+  it('T-6: hasGameDetails tells an old row (sent again to be completed) from a complete one', () => {
+    const base: GuestGame = { guestId: 'g1', matchId: 'EUW1_1', queueId: 440, playedAt: null, win: true, teammates: 2 }
+    expect(hasGameDetails(base)).toBe(false)
+    expect(hasGameDetails({ ...base, champion: 'Ahri', kills: 0, deaths: 0, assists: 0, teammateList: [] })).toBe(true)
+    expect(hasGameDetails({ ...base, champion: 'Ahri', kills: 1, teammateList: null })).toBe(false)
   })
 
   it('counts custom games (scrims), not soloQ, remakes or the other side', () => {

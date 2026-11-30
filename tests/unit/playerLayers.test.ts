@@ -15,7 +15,7 @@ describe('review player layers', () => {
   it('shows only my notes and the micro-review by default, and remembers the filters', () => {
     const s = memoryStore()
     expect(readLayers(s)).toEqual(DEFAULT_LAYERS)
-    expect(activeFilterCount(DEFAULT_LAYERS)).toBe(2)
+    expect(activeFilterCount(DEFAULT_LAYERS)).toBe(3)
     saveLayers({ ...DEFAULT_LAYERS, deaths: true }, s)
     expect(readLayers(s).deaths).toBe(true)
     s.setItem(LAYERS_STORAGE_KEY, '{bad')

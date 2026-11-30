@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from './fixtures/objective-rules-real-game.json'
 import {
-  OBJECTIVE_RULES_SPEC, climaxWindow, duoDeaths, objectiveRules, waveSpawns, type ObjectiveRuleEntry, type ObjectiveRulesBlock,
+  LATE_BOTLANE_FLAGS, LATE_TOP_FLAGS, lateTopFlagged, OBJECTIVE_RULES_SPEC, climaxWindow, duoDeaths, objectiveRules, waveSpawns, type ObjectiveRuleEntry, type ObjectiveRulesBlock,
 } from '../../src/lib/microReview/objectiveRules'
 import { ruleCountsOf, sumRuleCounts, emptyRuleCounts } from '../../src/lib/objectiveRuleFigures'
 import { buildLedgerTrack } from '../../src/lib/microReview/ledgerCore'
@@ -147,6 +147,18 @@ describe('figures per player and per team', () => {
     expect(ruleCountsOf(blue, roleOf('BOTTOM'))!.crossmap.after14.judged).toBe(0)
   })
 
+  it('crossmap v4 (30/11): traded only when what was taken across is worth the objective conceded', () => {
+    let n = 0
+    for (const o of blue.objectives) {
+      if (!o.crossmap) continue
+      n++
+      expect(o.crossmap.objectiveValue).toBeGreaterThan(0)
+      const worth = (o.crossmap.value ?? 0) > 0 && (o.crossmap.value ?? 0) >= OBJECTIVE_RULES_SPEC.crossmap.tradeMinShare * o.crossmap.objectiveValue!
+      expect(o.crossmap.verdict === 'traded').toBe(worth)
+    }
+    expect(n).toBeGreaterThan(0)
+  })
+
   it('sums the games, ignores games without a block, null when none has one', () => {
     const a = ruleCountsOf(blue, null)!
     const sum = sumRuleCounts([a, null, a, undefined])!
@@ -252,5 +264,96 @@ describe('soloQ / team split and the pills of the objective list (27/11)', () =>
       if (e.crossmap) expect(e.ours).toBe(false)
       if (e.prio) expect(['ours', 'theirs', 'even', 'unknown']).toContain(e.prio.state)
     }
+  })
+})
+
+// ── Late game (phase 2, docs/moteur/engine-reports/2026-11-29-phase2-late-game.md) ──────────────────────────────
+// A 26-minute game: our team (1-5) takes the Baron at 24:00. Positions are given per participant and held on every frame.
+type P = { x: number; y: number }
+function lateGame(pos: Record<number, P | ((m: number) => P)>, opts: { topChampion?: string; kills?: any[]; plates?: any[] } = {}) {
+  const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+  const participants = Array.from({ length: 10 }, (_, i) => ({
+    participantId: i + 1, teamId: i < 5 ? 100 : 200, teamPosition: roles[i % 5], championName: i === 0 ? (opts.topChampion ?? 'Fiora') : 'Ahri',
+  }))
+  const pit = { x: 5000, y: 10200 }
+  const at = (id: number, m: number): P => { const v = pos[id]; return typeof v === 'function' ? v(m) : v ?? (id <= 5 ? pit : { x: 13500, y: 13500 }) }
+  const frame = (m: number) => ({
+    timestamp: m * 60000,
+    participantFrames: Object.fromEntries(participants.map((p) => [String(p.participantId), {
+      participantId: p.participantId, position: at(p.participantId, m), totalGold: 500 + m * 400, xp: m * 500, level: Math.min(18, 1 + m), minionsKilled: m * 7, jungleMinionsKilled: 0,
+    }])),
+    events: m === 24 ? [
+      ...(opts.kills ?? []), ...(opts.plates ?? []),
+      { type: 'ELITE_MONSTER_KILL', timestamp: 1440000, monsterType: 'BARON_NASHOR', killerId: 2, killerTeamId: 100, assistingParticipantIds: [3], position: { x: 5007, y: 10471 } },
+    ] : [],
+  })
+  return { match: { info: { gameVersion: '16.22.1', participants } }, timeline: { info: { frames: Array.from({ length: 27 }, (_, m) => frame(m)) } } }
+}
+const baronOf = (g: ReturnType<typeof lateGame>) => objectiveRules(g.match, g.timeline, 100)!.objectives.find((o) => o.kind === 'baron')!
+
+describe('late-game organisation (phase 2)', () => {
+  const objSideLane = { x: 1200, y: 9000 }   // top lane, Baron side
+  const oppSideLane = { x: 12000, y: 1200 }  // bot lane, the other side
+  const midLane = { x: 7000, y: 7200 }
+
+  it('after 20:00 the reference is the minute before the take (the fix also applies to phase 1)', () => {
+    const o = baronOf(lateGame({}))
+    expect(o.atSec).toBe(1440)
+    expect(o.refSec).toBe(1380)
+    expect(o.late).not.toBeNull()
+  })
+  it('the ADC alone in a side lane before the Baron is flagged; with the team it is grouped', () => {
+    const alone = baronOf(lateGame({ 4: oppSideLane })).late!
+    expect(alone.botlane.find((b) => b.role === 'BOTTOM')!.read).toBe('alone')
+    const grouped = baronOf(lateGame({})).late!
+    expect(grouped.botlane.find((b) => b.role === 'BOTTOM')!.read).toBe('grouped')
+    expect(LATE_BOTLANE_FLAGS).toContain('alone')
+  })
+  it('a wave picked up on the objective side then the Baron: the benchmark (side-and-back)', () => {
+    const o = baronOf(lateGame({ 4: (m) => (m <= 23 ? objSideLane : { x: 5000, y: 10200 }) }))
+    expect(o.late!.botlane.find((b) => b.role === 'BOTTOM')!.read).toBe('side-and-back')
+  })
+  it('the support follows the same rule', () => {
+    const o = baronOf(lateGame({ 5: oppSideLane }))
+    expect(o.late!.botlane.find((b) => b.role === 'UTILITY')!.read).toBe('alone')
+  })
+  it('the top: at the objective, split holding an enemy, split with no pressure, alone on the objective side, alone in mid', () => {
+    expect(baronOf(lateGame({})).late!.top!.read).toBe('at-objective')
+    expect(baronOf(lateGame({ 1: oppSideLane, 6: { x: 11500, y: 1500 } })).late!.top!.read).toBe('split-holds')
+    expect(baronOf(lateGame({ 1: oppSideLane })).late!.top!.read).toBe('split-no-pressure')
+    expect(baronOf(lateGame({ 1: objSideLane })).late!.top!.read).toBe('alone-objective-side')
+    expect(baronOf(lateGame({ 1: midLane })).late!.top!.read).toBe('alone-mid')
+    for (const r of ['alone-objective-side', 'alone-mid', 'split-no-pressure'] as const) expect(LATE_TOP_FLAGS).toContain(r)
+    expect(LATE_TOP_FLAGS).not.toContain('alone-elsewhere')
+  })
+  it('a plate taken on the opposite side is a split with a resource', () => {
+    const plate = { type: 'TURRET_PLATE_DESTROYED', timestamp: 1420000, teamId: 200, laneType: 'BOT_LANE', killerId: 1, position: { x: 12100, y: 1300 } }
+    expect(baronOf(lateGame({ 1: oppSideLane }, { plates: [plate] })).late!.top!.read).toBe('split-resource')
+  })
+  it('a tank follows the top rule, flagged as a tank', () => {
+    const t = baronOf(lateGame({ 1: objSideLane }, { topChampion: 'Ornn' })).late!.top!
+    expect(t).toMatchObject({ tank: true, read: 'alone-objective-side' })
+    expect(lateTopFlagged(t)).toBe(false)
+    expect(lateTopFlagged(baronOf(lateGame({ 1: objSideLane })).late!.top)).toBe(true)
+  })
+  it('figures: the player counts their own reading, the team sums the ADC and the support', () => {
+    const block = objectiveRules(lateGame({ 4: oppSideLane, 1: midLane }).match, lateGame({ 4: oppSideLane, 1: midLane }).timeline, 100)!
+    const adc = ruleCountsOf(block, 4)!
+    expect(adc.late.objectives).toBe(1)
+    expect(adc.late.botlane.by.alone).toBe(1)
+    expect(adc.late.botlane.judged).toBe(1)
+    expect(adc.late.botlane.taken.alone).toBe(1)
+    expect(adc.late.top.judged).toBe(0)
+    const team = ruleCountsOf(block, null)!
+    expect(team.late.botlane.judged).toBe(2)
+    expect(team.late.top.by['alone-mid']).toBe(1)
+    const sum = sumRuleCounts([team, team])!
+    expect(sum.late.botlane.by.alone).toBe(2)
+    const legacy = { ...team } as any; delete legacy.late
+    expect(sumRuleCounts([legacy, team])!.late.objectives).toBe(1)
+  })
+  it('no late reading before 20:00', () => {
+    const blue = objectiveRules(match, timeline, 100) as ObjectiveRulesBlock
+    for (const o of blue.objectives) if (o.refSec < OBJECTIVE_RULES_SPEC.late.fromSec) expect(o.late).toBeNull()
   })
 })

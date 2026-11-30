@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   Swords,
   TrendingUp,
-  Flame,
   LogOut,
   ClipboardList,
   Settings,
@@ -24,7 +23,8 @@ import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
 import { useSessionStore } from '@/store/useSessionStore'
 import { getLevelFromXp } from '@/lib/utils'
-import { Progress } from '@/components/ui/progress'
+import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { laneLabel } from '@/lib/laneLabel'
 import { useState, useEffect, useCallback } from 'react'
 import { useToast } from '@/hooks/useToast'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +39,8 @@ import { tierForLevel } from '@/lib/profile'
 import { useShareProfileLook } from '@/hooks/useShareProfileLook'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { useCollab } from '@/hooks/useCollab'
+import { useActiveGroupStore, resolveActiveGroup } from '@/store/useActiveGroupStore'
+import { canReadTryouts } from '@/lib/tryoutsView'
 
 export function Sidebar() {
   const { t } = useTranslation()
@@ -67,7 +69,9 @@ export function Sidebar() {
   }, [])
   useVisiblePolling(readCapture, 60_000)
   const levelInfo = user ? getLevelFromXp(user.xp) : { level: 1, currentXp: 0, nextLevelXp: 100 }
-  const xpPercent = (levelInfo.currentXp / levelInfo.nextLevelXp) * 100
+  // The real LoL rank and role (decision 30/11, mock-up 1); level, XP and streak stay in the data, out of the main UI.
+  const ownRank = useCachedQuery<{ rank?: string | null } | null>(user ? `sidebar:rank:${user.id}` : null, () => window.api.lookupRiotAccount?.(user!.summonerName, user!.tagLine, user!.region) ?? Promise.resolve(null)).data
+  const rankText = ownRank?.rank ? ownRank.rank.toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/ (i{1,3}|iv)$/, (m) => m.toUpperCase()) : null
   const [disconnecting, setDisconnecting] = useState(false)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const { toast } = useToast()
@@ -140,10 +144,14 @@ export function Sidebar() {
   })()
 
   const path = location.pathname
+  const onTrials = new URLSearchParams(location.search).get('tab') === 'trials'
   const endedSessionOpen = useSessionNavStore((s) => s.endedSessionOpen)
   // § 18.2: without a group, the team section is one « Équipe » entry (/team: « Rejoins une équipe »).
   const collab = useCollab()
   const noGroup = collab.available && !collab.loading && collab.groups.length === 0
+  const storedGroupId = useActiveGroupStore((s) => s.groupId)
+  const activeGroup = resolveActiveGroup(collab.groups, storedGroupId)
+  const canTryouts = !!activeGroup && canReadTryouts(activeGroup.myRole, activeGroup.myStaffRoles)
   const navGroups: NavGroup[] = [
     {
       id: 'practice',
@@ -152,16 +160,16 @@ export function Sidebar() {
         { to: '/plan', icon: ListTodo, label: t('nav.plan'), badge: planObjectives > 0 ? { text: t('nav.objBadge', { count: planObjectives }), tone: 'dim' } : undefined },
         { to: '/session', icon: Swords, label: t('nav.session'), dot: activeSession ? 'live' : undefined },
         { to: '/record', icon: Film, label: t('nav.record'), status: isRecording ? 'rec' : user?.autoRecord ? 'auto' : undefined },
-        { to: '/review', icon: FileSearch, label: t('nav.review'), active: path.startsWith('/review') || path.startsWith('/external-review'), badge: badges.toReview > 0 ? { text: String(badges.toReview), tone: 'strong' } : undefined },
       ],
     },
     {
       id: 'analysis',
       items: [
+        { to: '/review', icon: FileSearch, label: t('nav.review'), active: path.startsWith('/review') || path.startsWith('/external-review'), badge: badges.toReview > 0 ? { text: t('nav.toReviewBadge', { count: badges.toReview }), tone: 'dim' } : undefined },
         { to: '/history', icon: ClipboardList, label: t('nav.history') },
         // "Statistiques" covers the stats page, per-game stats, lane phase and fundamentals progression.
         { to: '/stats', icon: TrendingUp, label: t('nav.statistics'), active: (path.startsWith('/stats') && !path.startsWith('/stats/mistakes')) || path.startsWith('/analytics') || path.startsWith('/lane-phase') },
-        { to: '/stats/mistakes', icon: AlertTriangle, label: t('nav.mistakeLab'), badge: badges.mistakes30d > 0 ? { text: String(badges.mistakes30d), tone: 'dim' } : undefined },
+        { to: '/stats/mistakes', icon: AlertTriangle, label: t('nav.mistakeLab') },
       ],
     },
     {
@@ -174,11 +182,12 @@ export function Sidebar() {
         // The Team Lobby first (user request, 21/11/2026).
         { to: '/team-space', icon: Shield, label: t('nav.teamSpace') },
         // A finished session's page lights « Sessions d'équipe »; a scheduled or live one, Management.
-        { to: '/management', icon: Briefcase, label: t('nav.management'), active: path.startsWith('/management') || (path.startsWith('/team-session/') && !endedSessionOpen) },
+        { to: '/management', icon: Briefcase, label: t('nav.management'), active: (path.startsWith('/management') && !onTrials) || (path.startsWith('/team-session/') && !endedSessionOpen) },
         { to: '/coaching', icon: GraduationCap, label: t('nav.coaching') },
         { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
+        ...(canTryouts ? [{ to: '/management?tab=trials', icon: Users, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
       ],
     },
     {
@@ -202,34 +211,34 @@ export function Sidebar() {
     }
   }
 
+  const accountItems = navGroups.find((g) => g.id === 'account')!.items
+  const groupsShown = navGroups.filter((g) => g.id !== 'account')
   return (
-    <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-hextech-border-dim bg-hextech-dark">
-      <div className="app-drag-region flex h-14 items-center gap-3 border-b border-hextech-border-dim px-5">
-        <AscendMark size={32} className="shrink-0" />
-        <div className="flex-1 min-w-0">
-          <span className="font-display text-lg font-bold text-hextech-gold-bright block leading-tight">Ascend</span>
-          {appVersion && <span className="text-[10px] text-hextech-text-dim/60 leading-none">v{appVersion}</span>}
+    <aside className="flex h-screen w-[232px] shrink-0 flex-col border-r border-divider bg-sidebar">
+      <div className="app-drag-region flex h-14 items-center gap-2.5 px-5">
+        <AscendMark size={24} className="shrink-0" />
+        <div className="min-w-0 flex-1">
+          <span className="keep-caps block font-logo text-lg font-bold leading-tight text-ink-hi">Ascend</span>
+          {appVersion && <span className="block truncate text-xs leading-tight text-ink-low" title={`v${appVersion}`}>v{appVersion}</span>}
         </div>
         <NotificationBell />
         <button
           onClick={handleCheckUpdates}
           disabled={checkingUpdate}
           title={t('update.checkButton', 'Check for updates')}
-          className="app-no-drag rounded-md p-1.5 text-hextech-text-dim transition-colors hover:bg-hextech-elevated hover:text-hextech-gold disabled:opacity-50"
+          aria-label={t('update.checkButton', 'Check for updates')}
+          className="app-no-drag rounded-md p-1.5 text-ink-low transition-colors duration-1 hover:bg-sidebar-hover hover:text-ink-hi disabled:text-field"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', checkingUpdate && 'animate-spin')} />
         </button>
       </div>
 
-      {/* Scrolls on its own: on a short window the link list used to push the
-          whole layout past 100vh and add a second, page-level scrollbar. */}
-      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label={t('nav.label')}>
-        {navGroups.map((group, gi) => (
+      {/* Scrolls on its own: on a short window the link list used to push the whole layout past 100vh. */}
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2 py-3" aria-label={t('nav.label')}>
+        {groupsShown.map((group) => (
           <div key={group.id}>
-            <p className="mb-1.5 px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-hextech-text-dim">
-              {String(gi + 1).padStart(2, '0')} // {t(`nav.groups.${group.id}`)}
-            </p>
-            <ul className="space-y-0.5">
+            <p className="mb-1 px-3 text-xs font-medium text-ink-low">{t(`nav.groups.${group.id}`)}</p>
+            <ul className="space-y-px">
               {group.items.map((item) => (
                 <li key={item.to}><SidebarLink item={item} /></li>
               ))}
@@ -238,56 +247,44 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {user && (
-        <div className="shrink-0 border-t border-hextech-border-dim p-4 space-y-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-hextech-text">{t('sidebar.level')} {levelInfo.level}</span>
-            <span className="text-hextech-gold">
-              {levelInfo.currentXp}/{levelInfo.nextLevelXp} {t('sidebar.xp')}
-            </span>
-          </div>
-          <Progress value={xpPercent} indicatorClassName="bg-hextech-cyan" />
-
-          {user.streakDays > 0 && (
-            <div className="flex items-center gap-2 text-xs text-hextech-gold">
-              <Flame className="h-3.5 w-3.5" />
-              <span>{user.streakDays} {user.streakDays === 1 ? t('sidebar.dayStreak') : t('sidebar.dayStreaks')}</span>
-            </div>
-          )}
-
-          <SyncIndicator />
-          <FeedbackButton />
-
-          <div className="flex items-center justify-between">
-            <NavLink to="/profile" title={t('nav.profile')} className="group flex min-w-0 items-center gap-2.5 rounded-md p-1 -m-1 hover:bg-hextech-elevated/60">
-              {profilePrefs && <TierAvatar iconId={profilePrefs.iconId} tier={tierForLevel(levelInfo.level)} size={34} />}
-              <div className="truncate min-w-0">
-                <div className="text-xs font-medium text-hextech-text-bright truncate group-hover:text-hextech-gold-bright">{user.displayName || user.summonerName}</div>
-                <div className="text-[10px] text-hextech-text-dim truncate">
-                  {user.summonerName}#{user.tagLine}
+      <div className="shrink-0 space-y-3 border-t border-divider px-2 py-3">
+        <ul className="space-y-px">
+          {accountItems.filter((i) => i.to !== '/profile').map((item) => <li key={item.to}><SidebarLink item={item} /></li>)}
+        </ul>
+        {user && (
+          <div className="space-y-2.5 px-3">
+            <SyncIndicator />
+            <FeedbackButton />
+            <div className="flex items-center justify-between">
+              <NavLink to="/profile" title={t('nav.profile')} className="group -m-1 flex min-w-0 items-center gap-2.5 rounded-md p-1 hover:bg-sidebar-hover">
+                {profilePrefs && <TierAvatar iconId={profilePrefs.iconId} tier={tierForLevel(levelInfo.level)} size={32} />}
+                <div className="min-w-0 truncate">
+                  <div className="truncate text-sm font-semibold text-ink-hi">{user.displayName || user.summonerName}</div>
+                  <div className="truncate text-xs text-ink-low" title={`${user.summonerName}#${user.tagLine}`}>{[rankText, laneLabel(user.mainRole)?.toLowerCase()].filter(Boolean).join(' · ') || `${user.summonerName}#${user.tagLine}`}</div>
                 </div>
+              </NavLink>
+              <div className="ml-2 flex shrink-0 items-center gap-1">
+                <button
+                  onClick={() => i18n.changeLanguage(i18n.language.startsWith('fr') ? 'en' : 'fr')}
+                  className="rounded-sm border border-divider px-1.5 py-0.5 text-xs font-semibold text-ink-low transition-colors duration-1 hover:bg-sidebar-hover hover:text-ink-hi"
+                  title="Switch language / Changer la langue"
+                >
+                  {i18n.language.startsWith('fr') ? 'EN' : 'FR'}
+                </button>
+                <button
+                  onClick={handleDisconnect}
+                  disabled={disconnecting}
+                  title={t('sidebar.disconnectTitle')}
+                  aria-label={t('sidebar.disconnectTitle')}
+                  className="rounded p-1 text-ink-low transition-colors duration-1 hover:bg-sidebar-hover hover:text-fatale disabled:text-field"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
               </div>
-            </NavLink>
-            <div className="flex items-center gap-1 ml-2 shrink-0">
-              <button
-                onClick={() => i18n.changeLanguage(i18n.language.startsWith('fr') ? 'en' : 'fr')}
-                className="rounded px-1.5 py-0.5 text-[10px] font-bold text-hextech-text-dim border border-hextech-border-dim hover:bg-hextech-elevated hover:text-hextech-gold transition-colors"
-                title="Switch language / Changer la langue"
-              >
-                {i18n.language.startsWith('fr') ? 'EN' : 'FR'}
-              </button>
-              <button
-                onClick={handleDisconnect}
-                disabled={disconnecting}
-                title={t('sidebar.disconnectTitle')}
-                className="rounded p-1 text-hextech-text-dim transition-colors hover:bg-hextech-elevated hover:text-[#E24C3A] disabled:opacity-50"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </aside>
   )
 }
@@ -304,9 +301,9 @@ interface NavItem {
 }
 interface NavGroup { id: 'practice' | 'analysis' | 'team' | 'account'; items: NavItem[] }
 
+/** One entry: text only, the active page is the only accent (accent text on `raised`), badges are plain text (V6). */
 function SidebarLink({ item }: { item: NavItem }) {
   const { t } = useTranslation()
-  const Icon = item.icon
   return (
     <NavLink
       to={item.to}
@@ -314,34 +311,16 @@ function SidebarLink({ item }: { item: NavItem }) {
       className={({ isActive }) => {
         const on = item.active ?? isActive
         return cn(
-          'relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-          on ? 'bg-hextech-elevated font-semibold text-hextech-gold-bright' : 'font-medium text-hextech-text hover:bg-hextech-elevated/50 hover:text-hextech-text-bright',
+          'relative flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+          on ? 'bg-sidebar-active font-semibold text-sidebar-active-text before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-brand' : 'font-medium text-ink hover:bg-sidebar-hover hover:text-ink-hi',
         )
       }}
     >
-      {({ isActive }) => {
-        const on = item.active ?? isActive
-        return (
-          <>
-            {on && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-hextech-gold" />}
-            <Icon className={cn('h-4 w-4 shrink-0', on ? 'text-hextech-gold' : '')} />
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            {item.dot === 'live' && <span className="h-2 w-2 rounded-full bg-hextech-green animate-pulse" aria-label={t('nav.sessionLive')} />}
-            {item.status === 'rec' && (
-              <span className="flex items-center gap-1 font-mono text-[10px] font-bold text-hextech-red"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-hextech-red" />REC</span>
-            )}
-            {item.status === 'auto' && (
-              <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-hextech-green" title={t('nav.autoRecordTitle')}><span className="h-1.5 w-1.5 rounded-full bg-hextech-green" />AUTO</span>
-            )}
-            {item.badge && (
-              <span className={cn('rounded border px-1.5 py-px font-mono text-[10px]',
-                item.badge.tone === 'strong' ? 'border-hextech-text-bright font-bold text-hextech-text-bright' : 'border-hextech-border-dim text-hextech-text')}>
-                {item.badge.text}
-              </span>
-            )}
-          </>
-        )
-      }}
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.dot === 'live' && <span className="h-2 w-2 rounded-full bg-win" aria-label={t('nav.sessionLive')} />}
+      {item.status === 'rec' && <span className="rec-pulse text-xs font-semibold text-fatale">REC</span>}
+      {item.status === 'auto' && <span className="text-xs font-medium text-win" title={t('nav.autoRecordTitle')}>{t('nav.auto')}</span>}
+      {item.badge && <span className="text-xs tabular-nums text-link">{item.badge.text}</span>}
     </NavLink>
   )
 }

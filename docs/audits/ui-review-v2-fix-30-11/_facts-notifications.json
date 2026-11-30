@@ -1,0 +1,48 @@
+[
+ {
+  "name": "notifications",
+  "hash": "bubbles",
+  "lang": "fr",
+  "w": 1280,
+  "file": "notifications-fr-1280.png",
+  "ms": 4178,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 0,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 13
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 3,
+  "btnStyles": 1,
+  "btnRadii": [
+   "6px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Ascend Esport Bootcamp samedi Rendez-vous 14 h au gaming house. On commence par un débrief des scrims de la semaine (30 min), puis scrims à pa",
+  "axe": []
+ }
+]

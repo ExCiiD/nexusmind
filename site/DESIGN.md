@@ -1,121 +1,93 @@
 # Ascend showcase site — design and build notes
 
-The site is the **"Vitrine v2"** designed in Penpot by the product owner
-(pages "Vitrine v2 — Accueil", "— Entraînement solo", "— Environnement
-d'équipe", 18 November 2026): a top bar, three pages (home, solo training, team
-environment) in French and English, the app shown through captures and short
-clips of its real screens, and a mini demonstration window at the top of each
-product page. Everything below is what keeps it that way.
+Since 29 November 2026 the site follows the **refonte v2**, direction A « partie annotée »: mockup
+`docs/design/refonte-ui/v2/31-site-vitrine.png` (validated by the user), rules in
+`docs/design/refonte-ui/DIRECTION.md` (§ V1 to V7 and « Lot 7 ») and `docs/design/CONCLUSION_RECHERCHE_UIUX.md`
+(R55 to R59). One home page per language: the promise and the annotated line of a game, how it works in three
+steps, what teams get, the access form, the questions. The product pages of the first site are gone; their
+addresses answer a 301 to the home page (`public/_redirects`).
 
 ## Brief (pinned by the product owner, do not drift)
 
-1. The Penpot "Vitrine v2" pages are the reference: condensed display type, hairline rules, one signal colour. The navigation has four items only: the brand, "Entraînement solo", "Environnement d'équipe", "Demander l'accès".
-2. Nothing that reads as generated: no purple or blue gradient, no glow, no emoji, no vague marketing sentence.
-3. Riot Games compliance: no Riot logo, no official splash art, no official rank name, the legal notice on every page.
-   Champion names in text are allowed (confirmed by the publisher on 18 November 2026). Champion icons and other Riot art stay out, including in the captures (see Media).
-4. The app's real screens, captured with a demonstration account; "Demander l'accès" leads to the invitation at the bottom of every page, with the download for those who already have a code.
+1. The mockup above is the reference. The top bar has: the brand, three anchors (Comment ça marche, Pour les équipes, FAQ), FR | EN, « Demander l'accès ».
+2. Headline « Les trois moments qui t'ont coûté la game. » (the site keeps « game », the app says « partie »); tu everywhere (the legal texts stay as written).
+3. Nothing that reads as generated: no gradient, no glow, no shadow, no emoji, no capitals (logo excepted), no fade-up, no vague marketing sentence, no fake testimonial (R58).
+4. No claim without proof. A fact still to provide (a link, a measure, a confirmation) is written ‹…› in the copy: it prints as a dashed « to provide » mark and the build refuses it unless run with `--draft`.
+5. Riot Games compliance: no Riot logo, no official art, no official rank name, the legal notice on every page. Champion names in text are allowed (publisher, 18 November 2026).
+6. The promise is the whole post-game in one tool (DECISIONS 30/11): record, review and take notes, track progress. The annotated line is one feature, in its own section (« Une partie revue »), not in the hero. Until a real capture of the redesigned app exists, it is drawn in HTML and labelled « Exemple » (V-2).
+7. One version number: the release the download link points at (`src/release.mjs`), printed once (access section) and in the JSON-LD (S-8).
 
 ## Tokens
 
-| Token | Value | Use |
-|---|---|---|
-| `--ink` | `#0D0A06` | page |
-| `--surface` | `#1C140C` | the team section, the invitation, capture frames |
-| `--rule` / `--rule-strong` | `#3A2C18` / `#6B5330` | hairlines, frame borders |
-| `--text-hi` | `#F5E3BE` | headings, lead, values |
-| `--text` | `#B5A68C` | body |
-| `--text-low` | `#978769` | labels, notes (4.5:1 on ink and surface) |
-| `--accent` | `#D4A24C` | the only signal: primary button, section numbers, current page, list markers |
-
-Since 18 November 2026 the app's default theme is this palette too (the
-app's `src/index.css`): its borders are the two rules, its dim text is
-`--text-low`, and gold is its only accent. The build checks that the app's
-default theme and the site palette have not drifted apart.
+The app's Or theme, token for token (`src/index.css` `:root`, DIRECTION.md § V2): `--ground #110C07`,
+`--surface #1C150C`, `--raised #281F14`, `--rule #392E21`, `--rule-strong #655746`, `--field #877969`,
+`--text-low #C0B4A6`, `--text #DBD1C5`, `--text-hi #F3ECE3`, `--accent #F3DE8C` (the active state and the primary
+button only), `--on-accent #110C07`, and the glyph colours `--fatale #FF9587`, `--grave #FFB774`, `--win #75D78D`.
+The build fails if one of them drifts from the app or if a text/background pair is under 4.5:1.
 
 ## Type
 
 | Face | Job |
 |---|---|
-| Big Shoulders Display 800 to 900, uppercase | `h1`, `h2`, the brand, tier and matrix headers |
-| Inter 400 / 500 / 600 | everything that is read |
-| JetBrains Mono 500 / 600 | data: clocks, counts, versions, exhibit references |
+| Big Shoulders Display 800 | the logo and the `h1`, normal case (decision 29/11, « police mixte ») |
+| Sofia Sans Condensed 700 | section titles (`h2`), step numbers |
+| Sofia Sans 400 to 700 | everything else, `tnum` on every figure |
 
-All three are self-hosted in `public/assets/fonts` and released under the SIL
-Open Font License. Inter's licence text sits next to it; the texts for the two
-faces inherited from the app are still to be added. Labels are in sentence
-case; no tracked-out capitals, no label sitting above a heading.
+Self-hosted in `public/assets/fonts` (the same Sofia Sans files as the app's `src/assets/fonts`), SIL Open Font
+License (`SOFIA-SANS-OFL.txt`). No mono, no tracked-out capitals.
 
 ## Logo
 
-The mark is "A d'éclats" (chosen on 18 November 2026): a solid A whose top
-bursts into gold fragments. It sits before "ASCEND" in the top bar, the footer,
-the demonstration window's title bar and the link-preview card (`src/lib/mark.mjs`, the simplified version: the site only
-shows it small). Trunk in `--text-hi`, fragments in `--accent`; never recoloured,
-never moved apart, no glow. The favicon is the app icon (`public/favicon.svg`).
-The masters, the app icon and the logotype are in the app's `src/assets/brand/`;
-the React component is `src/components/Brand/AscendMark.tsx`.
+The mark is "A d'éclats" (chosen on 18 November 2026): a solid A whose top bursts into gold fragments, before
+« Ascend » in Big Shoulders in the top bar and the footer (`src/lib/mark.mjs`, the simplified version). Trunk in
+`--text-hi`, fragments in `--accent`; never recoloured, never moved apart, no glow. The favicon is the app icon
+(`public/favicon.svg`). Masters in the app's `src/assets/brand/`.
 
 ## Structure rules
 
-- Site chrome is square (radius 0) and flat. The captures keep the app's own 8 px boxes, which is how the two are told apart.
-- A section is a hairline, a mono kicker ("01 — …"), a title, a lead at 40em.
-- Features alternate text and capture; the first ones of a product page take the full width, their points beside the text.
-- Facts go in a ledger (`dl.ledger`). Questions are `<details>`.
-- Clips play only while on screen, never with `prefers-reduced-motion`, and each one has a pause control. The demonstration window plays its chapters in turn; a chapter chosen by hand stays.
-- No gradient, shadow or blur anywhere: the build fails if the stylesheet contains one.
+- Radius 6 for surfaces and controls, 4 for small marks; elevation by value (ground → surface → raised); hairlines between sections, no cards.
+- The annotated line (V6): time 13 `tnum` `text-low`, glyph 16/700 in its colour, fact 14 `text`, gold cost at the right in `text-hi`; the curve with a zero line and the three glyphs at their times. At 375 px each moment wraps under its time and glyph, the cost under the fact (R55).
+- Steps are numbered, without cards. Facts go in a ledger (`dl.ledger`). Questions are a `dl.faq`, answers always visible (R57).
+- One primary button per zone. Motion: 100 ms colour and `scale(0.97)` on press, nothing else; reduced motion cuts both.
+- The access form (Cyber-approved, `src/pages/shell.mjs`, `client/main.js`, `accessHandler.ts`, `docs/prod/FORMULAIRE_ACCES.md`) is restyled in `layout.css` only: fields, validation, endpoint and CSP are not touched here.
 
 ## Media
 
-Every capture and clip comes from `site/capture.cjs`, which renders the app's
-UI harness (`.harness/`, the `ui-harness` preview on port 5199, with its mock
-data) off screen in the repo's Electron, plays the steps written in
-`site/shots.cjs`, and writes `public/media/<id>.webp` (stills, and the poster
-of each clip) and `<id>.mp4` (H.264, muted, made to loop). On the way it:
-
-- shows a demonstration player ("Nova") and the released version instead of the harness's own names;
-- swaps every Data Dragon picture (champion icons, spells, items) and every video thumbnail for a neutral tile in the app's colours, a champion keeping its initials;
-- gives the recordings of the Record Hub thumbnails drawn from the app's schematic map;
-- draws its own cursor, and hides scrollbars.
-
-To redo them: start the `ui-harness` preview, then `npx electron site/capture.cjs`
-(all of them) or `npx electron site/capture.cjs home-dashboard solo-lab` (some),
-then `npm run site:build`. A still is twice the size the page shows it at, a
-clip about one and a half times; the build reads the sizes from `shots.cjs`
-and fails when a file is missing. Redo them after any visible change to a
-captured screen.
+The previous captures and clips (`public/media`, made by `capture.cjs` / `capture-app.cjs` from `shots*.cjs`)
+show the app before the redesign and are no longer used by any page. The next series is captured after the
+app's refonte (revue S-1, « À refaire » 1): Or theme, FR for FR pages, cropped on a gesture (the annotated line
+first). It then replaces the drawn example in the hero.
 
 ## Where things live
 
 ```
 site/
-  build.mjs            the whole build (npm run site:build)
-  serve.mjs            local preview with production headers and page addresses (npm run site:preview)
+  build.mjs            the whole build (npm run site:build [-- --draft])
+  serve.mjs            local preview with production headers, page addresses and _redirects (npm run site:preview)
   og.cjs               link-preview images, via the repo's Electron (npm run site:og)
-  capture.cjs          captures and clips of the app, via the repo's Electron (see Media)
-  shots.cjs            what capture.cjs films: route, size, steps, per media file
-  site.config.mjs      SITE_URL (empty means preview, not indexed) and the contact address
+  capture*.cjs         captures and clips of the app (see Media)
+  site.config.mjs      SITE_URL and the contact address
+  worker.ts            host redirects, then the beta access form (accessHandler.ts), then the files
   src/
-    engine.ts          the app modules the site borrows (bundled, never copied)
-    data.mjs           facts read from the app's code, per language (counts quoted in the copy)
-    copy/fr.mjs|en.mjs every sentence of the site; `{{slots}}` are filled with those facts
-    pages/*.mjs        shell (head, top bar, invitation, footer), home, product (solo and team), legal, link-preview card
-    lib/media.mjs      a capture or a clip; lib/tour.mjs the demonstration window
+    copy/fr.mjs|en.mjs every sentence of the site; ‹…› = a fact still to provide
+    pages/*.mjs        shell (head, top bar, access section and form, footer), home (+ questions), legal, og card
     legal/*.html       the four legal texts, published as written
-    styles/*.css       base (tokens, type), layout (the pages), app (the old previews)
-    client/main.js     browser entry: menu, clips, demonstration windows, release lookup
-    release.mjs        the release the download button points at
-  public/              what Cloudflare serves: build output, media, fonts, favicon, icons
+    styles/*.css       base (fonts, tokens, type, buttons), layout (the page)
+    client/main.js     browser entry: menu, release lookup, access form
+    release.mjs        the release the download link points at
+  public/              what Cloudflare serves: build output, fonts, favicon, icons
 ```
 
 ## What the build refuses
 
 Run `npm run site:build`; it stops with a list when any of these is true:
 
-- a sentence exists in one language only, or a `{{slot}}` has no value;
-- a text/background pair of the palette is under 4.5:1, or ink, surface or accent no longer match the brief;
+- a sentence exists in one language only;
+- a ‹…› fact is still to provide (unless `--draft`; never deploy a draft);
+- a site token differs from the app's Or theme, or a text/background pair is under 4.5:1;
 - the stylesheet contains a gradient, a shadow or a blur;
 - a page prints an emoji, an official rank name, a place name from the game's universe, a bracketed placeholder (marketing pages), an unfilled slot, or the French elision glitch `d'trade`;
-- a link or an asset reference (a capture, a clip, its poster) leads nowhere, an id is duplicated, a page has no single `h1`, or the Riot Games notice is missing;
+- a link or an asset reference leads nowhere, an id is duplicated, a page has no single `h1`, or the Riot Games notice is missing;
 - an internal link names a `.html` file (Cloudflare would answer it with a redirect);
 - a preview page is not marked `noindex`, or a public page is;
 - a legal page still prints a bracketed placeholder while the site has a public address;
@@ -127,7 +99,7 @@ Run `npm run site:build`; it stops with a list when any of these is true:
 2. `npm run site:build`, check with `npm run site:preview`, then `cd site && npx wrangler deploy`.
 
 Until then the page still follows the newest release on its own: the browser
-asks GitHub once and repoints the button when a newer installer exists.
+asks GitHub once and repoints the link when a newer installer exists.
 
 ## Online
 

@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import type { RadarAxis, RadarAxisKey } from '@/pages/TeamSessions/historyContract'
+import { nf } from '@/lib/format'
 
 const UNIT: Partial<Record<RadarAxisKey, string>> = { kpPct: ' %' }
 const fmt = (v: number | null | undefined, key: RadarAxisKey) => {
   if (v == null || !Number.isFinite(v)) return '—'
   const d = key === 'survival' ? 2 : Math.abs(v) >= 100 ? 0 : 1
-  return `${v.toFixed(d)}${UNIT[key] ?? ''}`
+  return `${nf(v, d)}${UNIT[key] ?? ''}`
 }
 
 /**
@@ -41,7 +42,7 @@ export function PlayerRadar({ axes, size = 260 }: { axes: RadarAxis[]; size?: nu
           return (
             <g key={a.key}>
               <line x1={c} y1={c} x2={c + r * Math.cos(ang)} y2={c + r * Math.sin(ang)} stroke="rgba(255,255,255,0.1)" />
-              <text x={c + (r + 18) * Math.cos(ang)} y={c + (r + 14) * Math.sin(ang)} textAnchor="middle" dominantBaseline="middle" className="fill-hextech-text-dim text-[9px] font-medium">{label(a.key)}</text>
+              <text x={c + (r + 18) * Math.cos(ang)} y={c + (r + 14) * Math.sin(ang)} textAnchor="middle" dominantBaseline="middle" className="fill-hextech-text-dim text-xs font-medium">{label(a.key)}</text>
             </g>
           )
         })}
@@ -53,9 +54,9 @@ export function PlayerRadar({ axes, size = 260 }: { axes: RadarAxis[]; size?: nu
         })}
       </svg>
       <details className="text-xs">
-        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">{t('teamSessions.detail.indiv.radarTable')}</summary>
+        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('teamSessions.detail.indiv.radarTable')}</summary>
         <table className="mt-2 w-full">
-          <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+          <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
             <tr>
               <th scope="col" className="px-2 py-1 text-left font-semibold">{t('teamSessions.detail.indiv.radarAxis')}</th>
               <th scope="col" className="px-2 py-1 text-right font-semibold text-hextech-gold">{t('teamSessions.detail.indiv.radarPlayer')}</th>

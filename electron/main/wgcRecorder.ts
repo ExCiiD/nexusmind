@@ -1,8 +1,30 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, screen } from 'electron'
 import { spawn } from 'child_process'
-import { createWriteStream, unlinkSync, WriteStream } from 'fs'
+import { appendFile, createWriteStream, mkdirSync, renameSync, statSync, unlinkSync, writeFileSync, WriteStream } from 'fs'
 import { join } from 'path'
 import { ensureRecordingsDir, getFfmpegBinaryPath, getFileSize, QUALITY_HEIGHT, type RecordingSettings } from './recorder'
+import { concatArgs, concatListText, remuxArgs, type RecordingSegment, type RemuxMode } from './remuxCore'
+
+/**
+ * 29/11/2026: the recorder's events also go to `<userData>/logs/recording.log` (the main console is not kept): the 0:08
+ * recordings could only be diagnosed from file timestamps. Small lines, rotated at 1 MB. Never throws.
+ */
+let recLogFile: string | null = null
+export function recLog(message: string): void {
+  try {
+    if (!recLogFile) {
+      const dir = join(app.getPath('userData'), 'logs')
+      mkdirSync(dir, { recursive: true })
+      recLogFile = join(dir, 'recording.log')
+    }
+    try { if (statSync(recLogFile).size > 1_000_000) renameSync(recLogFile, recLogFile + '.1') } catch { /* no file yet */ }
+    appendFile(recLogFile, `${new Date().toISOString()} ${message}\n`, () => { /* best effort */ })
+  } catch { /* logging never breaks a recording */ }
+}
+
+/** How many times a capture that stopped on its own is started again, and the wait between tries. */
+const RESUME_TRIES = 6
+const RESUME_GAP_MS = 2_000
 
 const ENCODER_BITRATE_KBPS: Record<string, number> = {
   source: 12000,
@@ -55,6 +77,15 @@ export class WgcRecorder {
 
   private ipcBound = false
 
+  /** 29/11/2026: the files of this recording, one more each time the capture had to be started again. */
+  private segments: RecordingSegment[] = []
+  /** A capture is running in the renderer for the current segment. */
+  private segmentActive = false
+  /** Settles when the renderer reports the capture started (true) or failed to start (false). */
+  private segmentStartResolver: ((ok: boolean) => void) | null = null
+  private resuming = false
+  private lastSourceName = ''
+
   getRecordingsDir(customPath?: string | null): string {
     return ensureRecordingsDir(customPath)
   }
@@ -94,6 +125,10 @@ export class WgcRecorder {
         if (audioTracks === 0) {
           console.warn('[wgcRecorder] no audio tracks in combined stream — VOD will be silent')
         }
+        recLog(`capture started ${info.width}x${info.height} ${info.mimeType} ${audioInfo}`)
+        this.segmentActive = true
+        this.segmentStartResolver?.(true)
+        this.segmentStartResolver = null
         this.rendererReadyResolver?.()
       },
     )
@@ -103,13 +138,40 @@ export class WgcRecorder {
       this.writeStream.write(Buffer.from(chunk))
     })
 
-    ipcMain.on('wgc:stopped', () => {
-      console.log('[wgcRecorder] capture renderer signalled stopped')
+    ipcMain.on('wgc:stopped', (_event, reason?: string) => {
+      console.log(`[wgcRecorder] capture renderer signalled stopped${reason ? ` (${reason})` : ''}`)
+      this.segmentActive = false
+      // 29/11/2026 (0:08 videos): a stop nobody asked for (the encoder failed, the game window was recreated on an
+      // alt-tab or a fullscreen switch…) used to end the recording for good while the game went on. The capture now
+      // starts again in a new segment; the segments are joined when the game ends.
+      if (this.isRecording && !this.isStopping) {
+        recLog(`capture stopped on its own (${reason ?? 'unknown'}) after ${Math.round((Date.now() - this.startedAt) / 1000)} s — resuming`)
+        void this.resumeCapture()
+        return
+      }
+      recLog('capture stopped (requested)')
       this.finalizeStop()
+    })
+
+    // 29/11/2026: the black-frame relay (src/wgc-capture.ts) asks for the game window again after it was recreated.
+    ipcMain.handle('wgc:pick-source', async () => {
+      if (!this.isRecording) return null
+      const chosen = await this.pickSource().catch(() => null)
+      // Only the game window: never fall back to the whole screen in the middle of a game.
+      return chosen?.kind === 'window' ? chosen.source.id : null
+    })
+
+    ipcMain.on('wgc:log', (_event, message: string) => {
+      recLog(`capture: ${String(message).slice(0, 500)}`)
     })
 
     ipcMain.on('wgc:error', (_event, message: string) => {
       console.error(`[wgcRecorder] capture renderer error: ${message}`)
+      recLog(`capture error: ${message}`)
+      if (/startCapture failed/.test(message)) {
+        this.segmentStartResolver?.(false)
+        this.segmentStartResolver = null
+      }
     })
   }
 
@@ -151,6 +213,12 @@ export class WgcRecorder {
    * file (Phase 1). Returns `null` if the capture renderer fails to start.
    */
   async startRecording(settings: RecordingSettings = {}): Promise<string | null> {
+    // 29/11/2026: a start while the previous recording is still stopping used to get the OLD file back, and the new
+    // game would not be recorded. Wait for that stop (and its remux) first, then record a new file.
+    if (this.isRecording && this.isStopping) {
+      console.warn('[wgcRecorder] start requested while the previous recording is stopping — waiting for it first')
+      await this.waitForDone(15_000)
+    }
     if (this.isRecording) return this.currentFilePath
 
     this.bindIpcOnce()
@@ -167,41 +235,19 @@ export class WgcRecorder {
     const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const filePath = join(this.getRecordingsDir(recordingPath), `lol_${ts}.webm`)
 
-    const primary = screen.getPrimaryDisplay()
     const targetHeight = QUALITY_HEIGHT[recordQuality] ?? 0
     const bitrateKbps = ENCODER_BITRATE_KBPS[recordQuality] ?? 8000
 
-    // Prefer capturing the League of Legends game window (HWND) via WGC rather
-    // than the whole monitor. WGC's frame pool is tied to the target's swap
-    // chain; when the target is a fullscreen-exclusive game, screen-level
-    // capture sees the DWM compositor lose its backbuffer every time LoL flips
-    // presentation mode (loading → in-game → result → client), producing
-    // `ProcessFrame failed 0x80004005 E_FAIL` bursts and frame duplication in
-    // the output. HWND-level capture attaches directly to LoL's swap chain and
-    // survives those transitions (same technique OBS uses for "Window Capture
-    // (WGC)" on FSE games).
-    const [screenSources, windowSources] = await Promise.all([
-      desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }),
-      desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }),
-    ])
-
-    // Window title is "League of Legends (TM) Client" during an active game.
-    // We match on the leading "League of Legends" substring to also tolerate
-    // lobby states and any Riot-side wording tweaks.
-    const lolWindow = windowSources.find((s) => /^league of legends/i.test(s.name))
-
-    const primaryScreen =
-      screenSources.find((s) => String(s.display_id) === String(primary.id)) ?? screenSources[0]
-
-    const chosenSource = lolWindow ?? primaryScreen
-    if (!chosenSource) {
+    const chosen = await this.pickSource()
+    if (!chosen) {
       console.error('[wgcRecorder] no capture source available — aborting recording')
+      recLog('no capture source — recording aborted')
       return null
     }
-
-    const sourceKind: 'window' | 'screen' = lolWindow ? 'window' : 'screen'
+    const { source: chosenSource, kind: sourceKind } = chosen
     console.log(`[wgcRecorder] Using WGC — source: ${chosenSource.name} (${chosenSource.id}) [kind=${sourceKind}]`)
     console.log(`[wgcRecorder] Settings — quality: ${recordQuality}, targetHeight: ${targetHeight || 'native'}, fps: ${recordFps}, bitrate: ${bitrateKbps}kbps`)
+    recLog(`start → ${filePath} source="${chosenSource.name}" kind=${sourceKind} quality=${recordQuality} fps=${recordFps}`)
 
     const win = await this.ensureCaptureWindow()
 
@@ -210,6 +256,9 @@ export class WgcRecorder {
     this.writeStream = createWriteStream(filePath)
     this.isRecording = true
     this.startedAt = Date.now()
+    this.segments = [{ path: filePath, startedAt: this.startedAt }]
+    this.segmentActive = false
+    this.resuming = false
 
     this.donePromise = new Promise<void>((resolve) => { this.doneResolve = resolve })
     this.rendererReadyPromise = new Promise<void>((resolve) => { this.rendererReadyResolver = resolve })
@@ -221,6 +270,7 @@ export class WgcRecorder {
       sourceId: chosenSource.id,
       mainWindowId: win.webContents.id,
     })
+    this.lastSourceName = chosenSource.name
 
     // Bound wait: if the renderer never signals started, we still return the
     // file path so the caller (index.ts) has something to reference in logs.
@@ -231,6 +281,95 @@ export class WgcRecorder {
 
     console.log(`[wgcRecorder] Started → ${filePath}`)
     return filePath
+  }
+
+  /** The game window when there is one, else the primary screen (asked again at each segment: the window may be new). */
+  private async pickSource(): Promise<{ source: Electron.DesktopCapturerSource; kind: 'window' | 'screen' } | null> {
+    // Prefer capturing the League of Legends game window (HWND) via WGC rather
+    // than the whole monitor. WGC's frame pool is tied to the target's swap
+    // chain; when the target is a fullscreen-exclusive game, screen-level
+    // capture sees the DWM compositor lose its backbuffer every time LoL flips
+    // presentation mode (loading → in-game → result → client), producing
+    // `ProcessFrame failed 0x80004005 E_FAIL` bursts and frame duplication in
+    // the output. HWND-level capture attaches directly to LoL's swap chain and
+    // survives those transitions (same technique OBS uses for "Window Capture
+    // (WGC)" on FSE games).
+    const primary = screen.getPrimaryDisplay()
+    const [screenSources, windowSources] = await Promise.all([
+      desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }),
+      desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }),
+    ])
+
+    // Window title is "League of Legends (TM) Client" during an active game.
+    // We match on the leading "League of Legends" substring to also tolerate
+    // lobby states and any Riot-side wording tweaks.
+    // 29/11/2026: the game window first when the client window ("League of Legends") is listed too.
+    const lolWindow = windowSources.find((s) => /^league of legends \(tm\) client/i.test(s.name))
+      ?? windowSources.find((s) => /^league of legends/i.test(s.name))
+
+    const primaryScreen =
+      screenSources.find((s) => String(s.display_id) === String(primary.id)) ?? screenSources[0]
+
+    const chosenSource = lolWindow ?? primaryScreen
+    if (!chosenSource) return null
+    return { source: chosenSource, kind: lolWindow ? 'window' : 'screen' }
+  }
+
+  /**
+   * 29/11/2026: the capture stopped while the game goes on. The current segment file is closed and a new one starts,
+   * with the game window picked again, up to RESUME_TRIES times RESUME_GAP_MS apart. A stop asked meanwhile ends it.
+   */
+  private async resumeCapture(): Promise<void> {
+    if (this.resuming) return
+    this.resuming = true
+    try {
+      const ws = this.writeStream
+      this.writeStream = null
+      if (ws) await new Promise<void>((r) => ws.end(() => r()))
+      for (let attempt = 1; attempt <= RESUME_TRIES; attempt++) {
+        if (!this.isRecording || this.isStopping) break
+        const chosen = await this.pickSource().catch(() => null)
+        const win = await this.ensureCaptureWindow().catch(() => null)
+        if (chosen && win && this.isRecording && !this.isStopping) {
+          const first = this.segments[0]?.path ?? this.currentFilePath ?? ''
+          const path = first.replace(/\.webm$/i, `_part${this.segments.length + 1}.webm`)
+          const startedAt = Date.now()
+          this.writeStream = createWriteStream(path)
+          this.segments.push({ path, startedAt })
+          const started = new Promise<boolean>((r) => {
+            this.segmentStartResolver = r
+            setTimeout(() => r(false), 8_000)
+          })
+          const { recordQuality = 'source', recordFps = 30 } = this.lastSettings
+          win.webContents.send('wgc:start', {
+            recordFps,
+            targetHeight: QUALITY_HEIGHT[recordQuality] ?? 0,
+            bitrateKbps: ENCODER_BITRATE_KBPS[recordQuality] ?? 8000,
+            sourceId: chosen.source.id,
+            mainWindowId: win.webContents.id,
+          })
+          if (await started) {
+            recLog(`capture resumed (try ${attempt}) → ${path} source="${chosen.source.name}"${chosen.source.name !== this.lastSourceName ? ' (new source)' : ''}`)
+            this.lastSourceName = chosen.source.name
+            // A stop asked while this segment was starting: stop it now.
+            if (this.isStopping) this.captureWindow?.webContents.send('wgc:stop')
+            return
+          }
+          // This try wrote nothing: drop its empty segment.
+          const failed = this.writeStream
+          this.writeStream = null
+          this.segments = this.segments.filter((x) => x.path !== path)
+          if (failed) await new Promise<void>((r) => failed.end(() => r()))
+          try { unlinkSync(path) } catch { /* nothing written */ }
+          recLog(`capture resume try ${attempt} failed`)
+        }
+        await new Promise((r) => setTimeout(r, RESUME_GAP_MS))
+      }
+      recLog('capture could not be resumed — the recording ends here')
+      if (this.isRecording && !this.segmentActive) this.finalizeStop()
+    } finally {
+      this.resuming = false
+    }
   }
 
   stopRecording(): string | null {
@@ -244,6 +383,13 @@ export class WgcRecorder {
 
     const path = this.currentFilePath
     this.pendingRecording = path
+    recLog(`stop requested after ${Math.round((Date.now() - this.startedAt) / 1000)} s, ${this.segments.length} segment(s)`)
+
+    // No capture running (it stopped on its own and is being resumed): nothing will confirm a stop, finalize now.
+    if (!this.segmentActive && !this.resuming) {
+      this.finalizeStop()
+      return path
+    }
 
     try {
       this.captureWindow?.webContents.send('wgc:stop')
@@ -253,7 +399,7 @@ export class WgcRecorder {
 
     // Safety timer: if renderer never replies, force-finalize after 8s.
     setTimeout(() => {
-      if (this.writeStream) {
+      if (this.isRecording) {
         console.warn('[wgcRecorder] renderer did not confirm stop in 8s — force finalizing')
         this.finalizeStop()
       }
@@ -269,14 +415,16 @@ export class WgcRecorder {
     }
     this.isRecording = false
 
-    if (this.writeStream) {
-      const ws = this.writeStream
-      this.writeStream = null
-      ws.end(() => {
+    const ws = this.writeStream
+    this.writeStream = null
+    const closed = ws ? new Promise<void>((r) => ws.end(() => r())) : Promise.resolve()
+    if (ws || this.segments.length) {
+      void closed.then(() => {
         const elapsed = Date.now() - this.startedAt
         const webmPath = this.currentFilePath
-        const rawSize = webmPath ? getFileSize(webmPath) : 0
-        console.log(`[wgcRecorder] raw webm written → ${webmPath} (${rawSize} bytes, ${elapsed}ms)`)
+        const rawSize = this.segments.reduce((n, seg) => n + getFileSize(seg.path), 0)
+        console.log(`[wgcRecorder] raw webm written → ${webmPath} (${rawSize} bytes, ${elapsed}ms, ${this.segments.length} segment(s))`)
+        recLog(`finalize: ${this.segments.length} segment(s), ${rawSize} bytes, ${Math.round(elapsed / 1000)} s`)
 
         // MediaRecorder produces a "live" WebM stream without a Duration field,
         // without a SeekHead and without Cues. Players open it but report 0:00
@@ -300,11 +448,9 @@ export class WgcRecorder {
   }
 
   /**
-   * Remux a MediaRecorder-produced `.webm` to `.mp4` with `-c copy` and
-   * `-movflags +faststart`. Preserves codecs (H.264/Opus → AAC transmux only
-   * if needed — here `-c copy` works because we already target h264+opus),
-   * but Opus isn't legal in MP4 for most players, so we do transmux opus→aac.
-   * Video stays as H.264 (copy).
+   * Rewraps a MediaRecorder `.webm` (H.264 + Opus) in an `.mp4` with `-movflags +faststart`, no re-encode: the
+   * video and (since 29/11/2026) the Opus audio are copied, ~3 s for a 30 min game instead of ~37 s when the audio was
+   * re-encoded to AAC (measures in remuxCore.ts). When the copy fails, the AAC re-encode is tried once.
    *
    * On success:
    *   - `this.currentFilePath` and `this.lastOutputPath` are rewritten to the mp4 path
@@ -319,42 +465,44 @@ export class WgcRecorder {
     const mp4Path = webmPath.replace(/\.webm$/i, '.mp4')
     const t0 = Date.now()
 
-    // -c:v copy  → keep H.264 bitstream (no re-encode, near-instant)
-    // -c:a aac   → transmux opus→aac because Opus is not widely seekable in MP4
-    // -movflags +faststart → move moov atom to file start
-    // -fflags +genpts → synthesize pts if MediaRecorder didn't write them cleanly
-    const args = [
-      '-hide_banner',
-      '-loglevel', 'error',
-      '-fflags', '+genpts',
-      '-i', webmPath,
-      '-c:v', 'copy',
-      '-c:a', 'aac',
-      '-b:a', '160k',
-      '-movflags', '+faststart',
-      '-y',
-      mp4Path,
-    ]
-
-    await new Promise<void>((resolve, reject) => {
-      const proc = spawn(bin, args, { windowsHide: true })
+    const run = (mode: RemuxMode) => new Promise<void>((resolve, reject) => {
+      const proc = spawn(bin, argsFor(mode), { windowsHide: true })
       let stderr = ''
       proc.stderr.on('data', (d) => { stderr += d.toString() })
       proc.on('error', (err) => reject(err))
       proc.on('exit', (code) => {
-        if (code === 0) resolve()
-        else reject(new Error(`ffmpeg remux exited with code ${code}: ${stderr.slice(-500)}`))
+        if (code === 0 && getFileSize(mp4Path) > 0) resolve()
+        else reject(new Error(`ffmpeg remux (${mode}) exited with code ${code}: ${stderr.slice(-500)}`))
       })
     })
 
+    // 29/11/2026: several segments (the capture was resumed) are joined, gaps kept (remuxCore.ts concatListText).
+    const parts = this.segments.filter((seg) => getFileSize(seg.path) > 0)
+    const listPath = webmPath.replace(/\.webm$/i, '.segments.txt')
+    if (parts.length > 1) writeFileSync(listPath, concatListText(parts))
+    const argsFor = (mode: RemuxMode) => (parts.length > 1 ? concatArgs(listPath, mp4Path, mode) : remuxArgs(parts[0]?.path ?? webmPath, mp4Path, mode))
+
+    let mode: RemuxMode = 'copy-audio'
+    try {
+      await run(mode)
+    } catch (err) {
+      console.warn(`[wgcRecorder] audio copy remux failed, re-encoding the audio to AAC: ${(err as Error).message}`)
+      recLog(`remux copy-audio failed: ${(err as Error).message.slice(0, 300)}`)
+      mode = 'aac'
+      await run(mode)
+    }
+
     const mp4Size = getFileSize(mp4Path)
+    for (const seg of this.segments) { try { unlinkSync(seg.path) } catch { /* ignore */ } }
     try { unlinkSync(webmPath) } catch { /* ignore */ }
+    if (parts.length > 1) { try { unlinkSync(listPath) } catch { /* ignore */ } }
+    recLog(`remuxed → ${mp4Path} (${mp4Size} bytes, ${mode}, ${parts.length} segment(s))`)
 
     this.currentFilePath = mp4Path
     this.lastOutputPath = mp4Path
     if (this.pendingRecording === webmPath) this.pendingRecording = mp4Path
 
-    console.log(`[wgcRecorder] remuxed → ${mp4Path} (${mp4Size} bytes, remux ${Date.now() - t0}ms, rec ${recElapsedMs}ms, raw ${rawBytes} bytes)`)
+    console.log(`[wgcRecorder] remuxed → ${mp4Path} (${mp4Size} bytes, ${mode}, remux ${Date.now() - t0}ms, rec ${recElapsedMs}ms, raw ${rawBytes} bytes)`)
   }
 
   async waitForDone(timeoutMs = 30_000): Promise<void> {

@@ -30,7 +30,7 @@ export function FundamentalsRadarChart({ points, size = 180 }: Props) {
           cy={center}
           r={radius * scale}
           fill="none"
-          stroke="rgba(255,255,255,0.07)"
+          stroke="var(--rule)"
           strokeDasharray={idx === 2 ? 'none' : '2 2'}
         />
       ))}
@@ -44,8 +44,8 @@ export function FundamentalsRadarChart({ points, size = 180 }: Props) {
         const ly = center + (radius + size * 0.09) * Math.sin(angle)
         return (
           <g key={p.key}>
-            <line x1={center} y1={center} x2={x} y2={y} stroke="rgba(255,255,255,0.08)" />
-            <text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" className="fill-hextech-text-dim text-[8.5px] font-medium">
+            <line x1={center} y1={center} x2={x} y2={y} stroke="var(--rule)" />
+            <text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" className="fill-ink-low text-[9px] font-medium">
               {p.label}
             </text>
           </g>
@@ -53,9 +53,9 @@ export function FundamentalsRadarChart({ points, size = 180 }: Props) {
       })}
 
       {/* Snapshot (longer window) — dashed */}
-      <polygon points={snapshotPoly} fill="rgba(148, 163, 184, 0.10)" stroke="rgba(148, 163, 184, 0.45)" strokeWidth={1} strokeDasharray="3 2" />
+      <polygon points={snapshotPoly} fill="none" stroke="var(--field)" strokeWidth={1} strokeDasharray="3 2" />
       {/* Recent form — solid gold */}
-      <polygon points={recentPoly} fill="rgba(212, 162, 76, 0.22)" stroke="#D4A24C" strokeWidth={2} />
+      <polygon points={recentPoly} fill="none" stroke="var(--text-hi)" strokeWidth={1.5} />
     </svg>
   )
 }

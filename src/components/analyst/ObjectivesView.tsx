@@ -9,6 +9,7 @@ import { wrText } from '@/lib/winrate'
 import type { ObjectiveKind, TeamGameTimeline, TeamObjectivesSummary, TeamTimelineEvent } from '@/lib/analyst'
 import { clock, friezeTicks, pct, signedClockDiff, signedGold, type ObjectivesFilterState } from '@/lib/analystViews'
 import { AnalystTile, FilterChip, NoticeBanner, ProgressBanner, ResultBadge, Segmented, SidePill, analystPanel } from './shared'
+import { nf } from '@/lib/format'
 
 /**
  * #40 · 1/3, Stats collectives → « Objectifs » (docs/DESIGN_STATE.md § 10), on the Back-end contract
@@ -87,7 +88,7 @@ export function ControlTiles({ tiles, lowSample, compact = false }: { tiles: Til
     {
       // « x / 3 » since patch 25.09, « x / 6 » before (grubs.available).
       key: 'grubs', icon: <Bug className="h-4 w-4" />,
-      value: tiles.grubs.avgTaken != null ? `${tiles.grubs.avgTaken.toFixed(1)} / ${tiles.grubs.available}` : '—',
+      value: tiles.grubs.avgTaken != null ? `${nf(tiles.grubs.avgTaken, 1)} / ${tiles.grubs.available}` : '—',
       valueClass: tone(grubShare),
       foot: tiles.grubs.firstCampShare != null ? t('analyst.objectives.tiles.firstCamp', { pct: round(pct(tiles.grubs.firstCampShare)) }) : undefined,
     },
@@ -252,7 +253,7 @@ export function GamesFrieze({ games, onOpenGame, pageSize = 10 }: { games: TeamG
               type="button"
               onClick={() => onOpenGame?.(g.gameId)}
               disabled={!onOpenGame}
-              className="flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold disabled:cursor-default"
+              className="flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default"
             >
               <span className="flex w-[220px] shrink-0 flex-wrap items-center gap-1.5 text-xs">
                 <span className="font-mono text-hextech-text-dim">{new Date(g.playedAt).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' })}</span>

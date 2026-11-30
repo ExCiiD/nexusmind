@@ -21,9 +21,11 @@ import { clipWindow } from '@/lib/microReview/vodTiming'
 import type { CloudMicroAnswer } from '@/lib/microReview/types'
 import { championLabel } from '@/lib/statsInsights'
 import { summaryText, tagLabel } from './text'
+import { fmtDate } from '@/lib/format'
+import { laneLabel } from '@/lib/laneLabel'
 
 const panel = 'panel-surface rounded-xl border border-hextech-border-dim p-5'
-const kicker = 'font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-hextech-gold'
+const kicker = 'font-mono text-xs font-bold uppercase tracking-[0.14em] text-hextech-gold'
 const isUnavailable = (err: unknown) => (err as Error)?.message === UNAVAILABLE
 
 /** Diagnosis label of one answer ("Justifié" / tag). */
@@ -46,7 +48,7 @@ function AnswerLine({ a }: { a: CloudMicroAnswer }) {
     <div className="min-w-0">
       <p className="text-xs text-hextech-text-bright">
         <span className="font-mono font-semibold text-hextech-gold">{fmtClock(clipWindow(a).headerSec)}</span>
-        <span className="ml-1.5 font-mono text-[10px] text-hextech-text-dim">{t('coachMicro.vodAt', { time: fmtClock(vod) })}</span>
+        <span className="ml-1.5 font-mono text-xs text-hextech-text-dim">{t('coachMicro.vodAt', { time: fmtClock(vod) })}</span>
         {s && <span className="text-hextech-text"> — {s.zone ? `${s.zone}, ` : ''}{s.line}</span>}
       </p>
       <p className="mt-0.5 text-xs">
@@ -57,7 +59,8 @@ function AnswerLine({ a }: { a: CloudMicroAnswer }) {
   )
 }
 
-export function PlayerMicroReviewsCard({ playerId, groupId }: { playerId: string; groupId: string }) {
+/** `bare`: Coaching › Joueurs (refonte v2 lot 3), a plain section with its 16/600 heading, no card, no kicker. */
+export function PlayerMicroReviewsCard({ playerId, groupId, bare }: { playerId: string; groupId: string; bare?: boolean }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [rows, setRows] = useState<CloudMicroAnswer[] | null>(null)
@@ -92,10 +95,19 @@ export function PlayerMicroReviewsCard({ playerId, groupId }: { playerId: string
   }, [rows])
 
   return (
-    <section className={panel} data-testid="coach-micro-reviews">
-      <p className={kicker}>{t('coachMicro.kicker')}</p>
-      <h3 className="mt-1 flex items-center gap-2 text-base font-bold text-hextech-text-bright"><Timer className="h-4 w-4 text-hextech-gold" />{t('coachMicro.title')}</h3>
-      <p className="mt-0.5 text-xs text-hextech-text">{t('coachMicro.desc')}</p>
+    <section className={bare ? undefined : panel} data-testid="coach-micro-reviews">
+      {bare ? (
+        <>
+          <h3 className="t-panel">{t('coachMicro.title')}</h3>
+          <p className="mt-1 text-xs font-medium text-ink-low">{t('coachMicro.desc')}</p>
+        </>
+      ) : (
+        <>
+          <p className={kicker}>{t('coachMicro.kicker')}</p>
+          <h3 className="mt-1 flex items-center gap-2 text-base font-bold text-hextech-text-bright"><Timer className="h-4 w-4 text-hextech-gold" />{t('coachMicro.title')}</h3>
+          <p className="mt-0.5 text-xs text-hextech-text">{t('coachMicro.desc')}</p>
+        </>
+      )}
       {rows === null ? (
         <Loader2 className="mt-4 h-4 w-4 animate-spin text-hextech-text-dim" />
       ) : unavailable ? (
@@ -107,7 +119,7 @@ export function PlayerMicroReviewsCard({ playerId, groupId }: { playerId: string
           {games.map((g) => (
             <div key={g.key} className="rounded-lg border border-hextech-border-dim">
               <div className="border-b border-hextech-border-dim/60 px-3 py-1.5 text-[11px] text-hextech-text-dim">
-                {championLabel(g.list[0].champion)} · {g.list[0].role || '—'} · {new Date(g.list[0].createdAt).toLocaleDateString()}
+                {championLabel(g.list[0].champion)} · {laneLabel(g.list[0].role) ?? '—'} · {fmtDate(g.list[0].createdAt)}
               </div>
               <ul className="divide-y divide-hextech-border-dim/50">
                 {g.list.map((a) => {
@@ -118,7 +130,7 @@ export function PlayerMicroReviewsCard({ playerId, groupId }: { playerId: string
                         <AnswerLine a={a} />
                         <div className="ml-auto flex shrink-0 gap-1.5">
                           {v ? (
-                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', v.status === 'validated' ? 'bg-hextech-green/15 text-hextech-green' : 'bg-hextech-gold/15 text-hextech-gold-bright')}>
+                            <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', v.status === 'validated' ? 'bg-hextech-green/15 text-hextech-green' : 'bg-hextech-gold/15 text-hextech-gold-bright')}>
                               {v.status === 'validated' ? t('coachMicro.validated') : t('coachMicro.corrected', { tag: v.correctedOutcome === 'justified' ? t('microReview.justifiedOutcome') : tagLabel(t, v.correctedTag) })}
                             </span>
                           ) : (

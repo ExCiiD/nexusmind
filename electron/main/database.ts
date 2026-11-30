@@ -6,6 +6,7 @@ import { pipeline } from 'stream/promises'
 import { createGzip } from 'zlib'
 import { planBackupRotation } from './backupRotationCore'
 import { ensureLocalSyncTables } from './sync/syncSchema'
+import { ensureTierCacheSchema } from './tierCacheSchema'
 
 let prisma: PrismaClient | null = null
 /** The generated client's `Prisma` namespace (DMMF, error classes…). */
@@ -244,6 +245,8 @@ export async function initDatabase(): Promise<PrismaClient> {
   // Change tracking for multi-device sync (idempotent, after migrations so
   // triggers exist on every synced table).
   await ensureLocalSyncTables(prisma!)
+  // Local derived tables extended in place: once, here, before any reader (final review F-1, 30/11/2026).
+  await ensureTierCacheSchema(prisma!).catch((err) => console.warn('[db] MistakeTierCache schema:', (err as Error)?.message ?? err))
   return prisma!
 }
 

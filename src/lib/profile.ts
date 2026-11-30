@@ -47,14 +47,14 @@ export interface ProfileStats {
  * as one.
  */
 export const TIERS = [
-  { id: 'recrue', minLevel: 1, from: '#4E5359', to: '#9AA0A8', glow: 'rgba(154,160,168,0.35)' },
-  { id: 'initie', minLevel: 3, from: '#3E5468', to: '#8FB0C9', glow: 'rgba(143,176,201,0.4)' },
-  { id: 'adepte', minLevel: 6, from: '#1F6F6A', to: '#6FD3C3', glow: 'rgba(111,211,195,0.4)' },
-  { id: 'stratege', minLevel: 10, from: '#2E7A3C', to: '#8BE08F', glow: 'rgba(139,224,143,0.42)' },
-  { id: 'virtuose', minLevel: 15, from: '#A8701F', to: '#F5C46A', glow: 'rgba(245,196,106,0.45)' },
-  { id: 'sage', minLevel: 20, from: '#B2471E', to: '#FF9A5C', glow: 'rgba(255,154,92,0.45)' },
-  { id: 'oracle', minLevel: 27, from: '#8E1F3A', to: '#FF6F91', glow: 'rgba(255,111,145,0.5)' },
-  { id: 'legende', minLevel: 35, from: '#C9A227', to: '#FFF2B8', glow: 'rgba(255,242,184,0.55)' },
+  { id: 'recrue', minLevel: 1, from: 'color-mix(in oklab, var(--tier-1) 55%, var(--ground))', to: 'var(--tier-1)', glow: 'color-mix(in oklab, var(--tier-1) 40%, transparent)' },
+  { id: 'initie', minLevel: 3, from: 'color-mix(in oklab, var(--tier-2) 55%, var(--ground))', to: 'var(--tier-2)', glow: 'color-mix(in oklab, var(--tier-2) 40%, transparent)' },
+  { id: 'adepte', minLevel: 6, from: 'color-mix(in oklab, var(--tier-3) 55%, var(--ground))', to: 'var(--tier-3)', glow: 'color-mix(in oklab, var(--tier-3) 40%, transparent)' },
+  { id: 'stratege', minLevel: 10, from: 'color-mix(in oklab, var(--tier-4) 55%, var(--ground))', to: 'var(--tier-4)', glow: 'color-mix(in oklab, var(--tier-4) 40%, transparent)' },
+  { id: 'virtuose', minLevel: 15, from: 'color-mix(in oklab, var(--tier-5) 55%, var(--ground))', to: 'var(--tier-5)', glow: 'color-mix(in oklab, var(--tier-5) 40%, transparent)' },
+  { id: 'sage', minLevel: 20, from: 'color-mix(in oklab, var(--tier-6) 55%, var(--ground))', to: 'var(--tier-6)', glow: 'color-mix(in oklab, var(--tier-6) 40%, transparent)' },
+  { id: 'oracle', minLevel: 27, from: 'color-mix(in oklab, var(--tier-7) 55%, var(--ground))', to: 'var(--tier-7)', glow: 'color-mix(in oklab, var(--tier-7) 40%, transparent)' },
+  { id: 'legende', minLevel: 35, from: 'color-mix(in oklab, var(--tier-8) 55%, var(--ground))', to: 'var(--tier-8)', glow: 'color-mix(in oklab, var(--tier-8) 40%, transparent)' },
 ] as const
 export type TierId = (typeof TIERS)[number]['id']
 export type Tier = (typeof TIERS)[number]
@@ -149,11 +149,12 @@ export const TITLES: TitleDef[] = [
   { id: 'transcended', metric: 'level', threshold: 35, rarity: 'legendary' },
 ]
 
+/** Rarity colours are the theme's own (data colours and text), so they read on a light background too. */
 export const RARITY_STYLE: Record<Rarity, { text: string; border: string; bg: string }> = {
-  common: { text: '#C9CED6', border: 'rgba(201,206,214,0.35)', bg: 'rgba(201,206,214,0.08)' },
-  rare: { text: '#6FB7FF', border: 'rgba(111,183,255,0.45)', bg: 'rgba(111,183,255,0.10)' },
-  epic: { text: '#C58BFF', border: 'rgba(197,139,255,0.5)', bg: 'rgba(197,139,255,0.12)' },
-  legendary: { text: '#FFC857', border: 'rgba(255,200,87,0.6)', bg: 'rgba(255,200,87,0.12)' },
+  common: { text: 'var(--text-low)', border: 'color-mix(in oklab, var(--text-low) 45%, transparent)', bg: 'color-mix(in oklab, var(--text-low) 12%, transparent)' },
+  rare: { text: 'var(--blue)', border: 'color-mix(in oklab, var(--blue) 45%, transparent)', bg: 'color-mix(in oklab, var(--blue) 12%, transparent)' },
+  epic: { text: 'color-mix(in oklab, var(--blue) 55%, var(--fatale))', border: 'color-mix(in oklab, color-mix(in oklab, var(--blue) 55%, var(--fatale)) 45%, transparent)', bg: 'color-mix(in oklab, color-mix(in oklab, var(--blue) 55%, var(--fatale)) 12%, transparent)' },
+  legendary: { text: 'var(--behind)', border: 'color-mix(in oklab, var(--behind) 45%, transparent)', bg: 'color-mix(in oklab, var(--behind) 12%, transparent)' },
 }
 
 export function metricValue(stats: ProfileStats, metric: Metric, now = Date.now()): number {

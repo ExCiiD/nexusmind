@@ -49,6 +49,12 @@ vi.mock('../../electron/main/riotClient', () => ({
       .filter((m) => m.info.queueId === queue && m.info.gameStartTimestamp >= startSec * 1000)
       .filter((m) => m.info.participants.some((p: any) => p.puuid === puuid))
       .map((m) => m.metadata.matchId)),
+  // 30/11, Addicted: every queue.
+  getAllQueueIdsSince: vi.fn(async (puuid: string, _region: string, startSec: number) =>
+    [...h.matches.values()]
+      .filter((m) => m.info.gameStartTimestamp >= startSec * 1000)
+      .filter((m) => m.info.participants.some((p: any) => p.puuid === puuid))
+      .map((m) => m.metadata.matchId)),
 }))
 
 import { initDatabase, closeDatabase, getPrisma } from '../../electron/main/database'
@@ -106,7 +112,7 @@ beforeAll(async () => {
   }
   for (const [i, d] of [16, 17, 18].entries()) addMatch(`EUW1_20${i}`, day(d), 420, [{ puuid: 'pb', role: 'ADC', boost: 1 }])
   addMatch('EUW1_300', day(18), 420, [{ puuid: 'pa', role: 'MID', boost: 1.5 }])
-  addMatch('EUW1_400', day(17), 450, [{ puuid: 'pa', role: 'MID', boost: 3 }]) // ARAM: never listed
+  addMatch('EUW1_400', day(17), 450, [{ puuid: 'pa', role: 'MID', boost: 3 }]) // ARAM: listed for the Addicted only (no MVP score)
 
   // Rank readings of last week: Bee climbs from Gold I 60 to Platinum IV 20
   // (+60 LP) in 8 games, Ana drops 20 LP.
@@ -135,7 +141,11 @@ describe('team:weekly-awards', () => {
     expect(awards.holders[0].value).toBeGreaterThan(90)
     // Gold I 60 → Platinum IV 20: 40 LP to promote, then 20.
     expect(awards.holders[1]).toEqual({ kind: 'grinder', memberId: ids.b, weekStart: lastMonday, live: false, value: 60, games: 8, streak: 1 })
-    expect(awards.totals).toEqual({ [ids.a]: { mvp: 1, grinder: 0 }, [ids.b]: { mvp: 0, grinder: 1 }, [ids.c]: { mvp: 0, grinder: 0 } })
+    expect(awards.totals).toEqual({ [ids.a]: { mvp: 1, grinder: 0, addicted: 0 }, [ids.b]: { mvp: 0, grinder: 1, addicted: 0 }, [ids.c]: { mvp: 0, grinder: 0, addicted: 0 } })
+    // Nobody played ADDICTED_MIN_GAMES games in a week: no Addicted. Award sets and streaks follow the holders.
+    expect(awards.sets[ids.a]).toEqual({ kinds: ['mvp'], combo: null })
+    expect(awards.streaks[ids.b]).toEqual({ byKind: { mvp: 0, grinder: 1, addicted: 0 }, longest: { kind: 'grinder', weeks: 1 } })
+    expect(awards.streaks[ids.c].longest).toBeNull()
 
     // This week: only Solo/Duo games, none played together: no MVP race (#46,
     // before it Bee led it with three solo games). Ana is +20 LP since
@@ -145,28 +155,37 @@ describe('team:weekly-awards', () => {
       { memberId: ids.a, value: 20, games: 3 },
       { memberId: ids.b, value: 0, games: 4 },
     ])
+    // Addicted race this week, every queue: Bee 3 Solo/Duo, Ana 1 Solo/Duo + 1 ARAM.
+    expect(awards.race.addicted).toEqual([
+      { memberId: ids.b, value: 3, games: 3 },
+      { memberId: ids.a, value: 2, games: 1 },
+    ])
     expect(awards.computedAt).toBe(NOW.toISOString())
   })
 
   it('kept the PUUID it looked up, the match bodies and the scores', async () => {
     const prisma = getPrisma()
     expect((await prisma.teamMember.findUnique({ where: { id: ids.b } }))?.puuid).toBe('pb')
-    expect(await prisma.matchCache.count()).toBe(7)
-    expect(await prisma.playerGameScore.count({ where: { puuid: 'pa' } })).toBe(4)
+    // The ARAM game too (Addicted), stored with a null score.
+    expect(await prisma.matchCache.count()).toBe(8)
+    expect(await prisma.playerGameScore.count({ where: { puuid: 'pa' } })).toBe(5)
+    expect(await prisma.playerGameScore.findFirst({ where: { matchId: 'EUW1_400' }, select: { score: true } })).toEqual({ score: null })
     expect(await prisma.playerGameScore.count({ where: { puuid: 'pb' } })).toBe(6)
     expect(await prisma.playerGameScore.count({ where: { puuid: 'pc' } })).toBe(3)
-    expect(riot.getMatch).toHaveBeenCalledTimes(7)
+    expect(riot.getMatch).toHaveBeenCalledTimes(8)
   })
 
   it('stored the last four weeks, with no winner where nobody played', async () => {
     const rows = await getPrisma().teamWeeklyAward.findMany({ where: { teamId }, orderBy: [{ weekKey: 'asc' }, { kind: 'asc' }] })
     expect(rows.map((r) => `${r.weekKey} ${r.kind} ${r.memberId ?? '-'}`)).toEqual([
-      '2026-10-19 grinder -', '2026-10-19 mvp -',
-      '2026-10-26 grinder -', '2026-10-26 mvp -',
-      '2026-11-02 grinder -', '2026-11-02 mvp -',
-      `2026-11-09 grinder ${ids.b}`, `2026-11-09 mvp ${ids.a}`,
+      '2026-10-19 addicted -', '2026-10-19 grinder -', '2026-10-19 mvp -',
+      '2026-10-26 addicted -', '2026-10-26 grinder -', '2026-10-26 mvp -',
+      '2026-11-02 addicted -', '2026-11-02 grinder -', '2026-11-02 mvp -',
+      `2026-11-09 addicted -`, `2026-11-09 grinder ${ids.b}`, `2026-11-09 mvp ${ids.a}`,
     ])
-    expect(JSON.parse(rows[7].raceJson!)[0]).toMatchObject({ memberId: ids.a, games: 3 })
+    expect(JSON.parse(rows[11].raceJson!)[0]).toMatchObject({ memberId: ids.a, games: 3 })
+    // Last week's Addicted race: Ana, Bee and Cid played their 3 Flex games together (under the 5 games needed).
+    expect(JSON.parse(rows[9].raceJson!)).toHaveLength(3)
   })
 
   it('#46: records that the stored MVP weeks follow the team-games rule (purged once, not at every start)', () => {
@@ -189,7 +208,7 @@ describe('team:weekly-awards', () => {
     const calls = vi.mocked(riot.getMatchIdsInRange).mock.calls.length
     const awards = await getWeeklyAwards(rival.id)
     expect(awards.holders).toEqual([])
-    expect(awards.race).toEqual({ mvp: [], grinder: [] })
+    expect(awards.race).toEqual({ mvp: [], grinder: [], addicted: [] })
     expect(vi.mocked(riot.getMatchIdsInRange).mock.calls.length).toBe(calls)
   })
 

@@ -37,6 +37,7 @@ export function setCustomImageUrl(url: string | null): void { customImageUrl = u
 export function getCustomImageUrl(): string | null { return customImageUrl }
 
 export type BackgroundMode = 'image' | 'color'
+export type Density = 'comfortable' | 'compact'
 
 export interface AppearancePrefs {
   mode: BackgroundMode
@@ -53,6 +54,14 @@ export interface AppearancePrefs {
   solidColor: string
   /** Panel/card fill over the background, 40 (see-through) – 100 (solid). */
   panelOpacity: number
+  /** Refonte v2: the background image is OFF by default (legibility); the settings below only apply when it is on. */
+  imageOn: boolean
+  /** Table rows: 36 px, or 32 px in compact. */
+  density: Density
+  /** Cuts every animation but short fades (also follows the OS setting). */
+  reducedMotion: boolean
+  /** Severity glyphs on the gold curve. */
+  curveGlyphs: boolean
 }
 
 export const DEFAULT_APPEARANCE: AppearancePrefs = {
@@ -64,6 +73,10 @@ export const DEFAULT_APPEARANCE: AppearancePrefs = {
   blur: 0,
   solidColor: '#0D0A06',
   panelOpacity: 90,
+  imageOn: false,
+  density: 'comfortable',
+  reducedMotion: false,
+  curveGlyphs: true,
 }
 
 const STORAGE_KEY = 'ascend_appearance'
@@ -85,6 +98,11 @@ export function sanitizeAppearance(raw: unknown): AppearancePrefs {
     blur: clamp(r.blur, 0, 16, d.blur),
     solidColor: typeof r.solidColor === 'string' && HEX.test(r.solidColor) ? r.solidColor : d.solidColor,
     panelOpacity: clamp(r.panelOpacity, 40, 100, d.panelOpacity),
+    // Someone who saved preferences before v2 keeps the image they chose; a new install starts without.
+    imageOn: typeof r.imageOn === 'boolean' ? r.imageOn : Object.keys(r).length > 0,
+    density: r.density === 'compact' ? 'compact' : 'comfortable',
+    reducedMotion: r.reducedMotion === true,
+    curveGlyphs: r.curveGlyphs !== false,
   }
 }
 
@@ -102,14 +120,14 @@ export function getStoredAppearance(): AppearancePrefs {
 export function appearanceVars(p: AppearancePrefs): Record<string, string> {
   const src = p.imageId === CUSTOM_IMAGE_ID ? customImageUrl : BACKGROUND_IMAGES[p.imageId].full
   // Custom image not loaded (yet / deleted elsewhere): fall back to the default.
-  const image = p.mode !== 'image' ? 'none' : `url("${src ?? BACKGROUND_IMAGES.swirl.full}")`
+  const image = p.mode !== 'image' || !p.imageOn ? 'none' : `url("${src ?? BACKGROUND_IMAGES.swirl.full}")`
   return {
-    '--app-bg-color': p.mode === 'color' ? p.solidColor : 'var(--hextech-black)',
+    '--app-bg-color': p.mode === 'color' && p.imageOn ? p.solidColor : 'var(--ground)',
     '--app-bg-image': image,
     '--app-bg-brightness': String(Number((1 - p.dim / 100).toFixed(2))),
     '--app-bg-blur': `${p.blur}px`,
     '--app-bg-tint': p.tintColor,
-    '--app-bg-tint-opacity': p.mode === 'image' ? String(p.tintStrength / 100) : '0',
+    '--app-bg-tint-opacity': p.mode === 'image' && p.imageOn ? String(p.tintStrength / 100) : '0',
     '--app-panel-opacity': `${p.panelOpacity}%`,
   }
 }
@@ -117,6 +135,11 @@ export function appearanceVars(p: AppearancePrefs): Record<string, string> {
 export function applyAppearance(p: AppearancePrefs, persist = true): void {
   const style = document.documentElement.style
   for (const [k, v] of Object.entries(appearanceVars(p))) style.setProperty(k, v)
+  const root = document.documentElement
+  root.setAttribute('data-density', p.density)
+  if (p.reducedMotion) root.setAttribute('data-motion', 'reduced'); else root.removeAttribute('data-motion')
+  root.setAttribute('data-curve-glyphs', p.curveGlyphs ? 'on' : 'off')
+  style.setProperty('--row-h', p.density === 'compact' ? '32px' : '36px')
   if (persist) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)) } catch { /* per-viewer convenience only */ }
   }

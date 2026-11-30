@@ -3,6 +3,7 @@ import { availabilityExceptionInput, availabilityRuleInput } from '../availabili
 import { z } from 'zod'
 import { validatedHandle } from './validate'
 import * as collab from '../cloud/collab'
+import { quietWhenSignedOut } from './quietSignedOut'
 import { GROUP_LOGO_MAX_BYTES, LOOK_ID } from '../../../src/lib/collabCore'
 import { CARD_CHAMPION_ID, CARD_SKIN_LOCALES } from '../../../src/lib/cardSkinsCore'
 import { checkRiotAccount } from '../../../src/lib/riotAccountCheck'
@@ -212,7 +213,8 @@ export function registerCollabHandlers() {
   // Micro-review, coach side (docs/PLAN_MICRO_REVIEW.md)
   const slug = z.string().min(1).max(64).regex(/^[a-z0-9-]+$/)
   validatedHandle('microreview-cloud:player-answers', z.tuple([uuid]), (_e, playerId) => collab.microReviewCloudPlayerAnswers(playerId))
-  validatedHandle('microreview-cloud:my-verdicts', z.tuple([]), () => collab.microReviewCloudMyVerdicts())
+  // 30/11/2026: signed out = no coach verdicts (quietSignedOut.ts).
+  validatedHandle('microreview-cloud:my-verdicts', z.tuple([]), quietWhenSignedOut(() => collab.microReviewCloudMyVerdicts(), () => []))
   validatedHandle('microreview-cloud:set-verdict', z.tuple([z.object({
     answerId: uuid,
     groupId: uuid,
@@ -246,7 +248,8 @@ export function registerCollabHandlers() {
   validatedHandle('wellbeing:get-load-threshold', z.tuple([uuid]), (_e, groupId) => collab.wellbeingGetLoadThreshold(groupId))
   validatedHandle('wellbeing:set-load-threshold', z.tuple([uuid, z.number().int().min(1).max(100)]), (_e, groupId, hours) => collab.wellbeingSetLoadThreshold(groupId, hours))
   // Consent to wellbeing check-ins (legal texts v0.3): withdrawing deletes them server side.
-  validatedHandle('wellbeing:consent-get', z.tuple([]), () => collab.wellbeingConsentGet())
+  // 30/11/2026: signed out = no consent given (the check-in is not offered).
+  validatedHandle('wellbeing:consent-get', z.tuple([]), quietWhenSignedOut(() => collab.wellbeingConsentGet(), () => ({ status: 'none' as const, version: null, grantedAt: null, withdrawnAt: null })))
   validatedHandle('wellbeing:consent-set', z.tuple([z.boolean(), z.literal('v0.3')]), (_e, granted, version) => collab.wellbeingConsentSet(granted, version))
 
   const announcementInput = z.object({ title: z.string().trim().min(1).max(120), body: z.string().trim().min(1).max(4000), pinned: z.boolean().optional() })

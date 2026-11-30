@@ -14,6 +14,7 @@ import type { OrganisationApi } from './organisation'
 import type { ReportApi } from './report'
 import type { AnalystApi } from './analyst'
 import type { TrialsApi } from './trials'
+import type { RefonteDataApi } from './refonteData'
 import type { ScrimsReadApi } from './scrims'
 import type { FeedbackApi } from './feedback'
 import type { NotificationsApi } from './notifications'
@@ -182,6 +183,10 @@ export interface DetectedMistake {
   gameTimeSec: number
   severity: number
   note: string | null
+  /** Refonte v2 (29/11): severity id (fatal = fatale, critical = grave, medium = moyenne, trivial = anodine), null = unknown. */
+  tier?: 'fatal' | 'critical' | 'medium' | 'trivial' | null
+  /** Refonte v2 (29/11): what it cost the team in gold; null = unknown. */
+  gold?: number | null
 }
 
 /**
@@ -195,6 +200,15 @@ export interface MicroReviewAnswerExtras {
   errorAtSec?: number | null
   consequenceAtSec?: number | null
 }
+
+/** electron/main/roflImport.ts */
+export type RoflImportResult =
+  | { ok: true; gameId: string; matchId: string; source: 'rofl' | 'riot'; champion: string; win: boolean }
+  | { ok: false; reason: string; otherGameId?: string; matchId?: string }
+
+/** What the onboarding shows of a Riot ID before connecting it (see lookupRiotAccount), built in riotAccountPreviewCore.ts. */
+export type { RiotAccountPreview } from './riotAccountPreviewCore'
+import type { RiotAccountPreview } from './riotAccountPreviewCore'
 
 export interface Mistake {
   id: string
@@ -351,8 +365,13 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
+  /**
+   * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through
+   * the Riot proxy, cached 10 min (docs/contracts/refonte-v2-data.md). Desktop and web. null = no such account.
+   */
+  lookupRiotAccount?: (gameName: string, tagLine: string, region: string) => Promise<RiotAccountPreview | null>
   disconnectRiot: () => Promise<void>
   reactivateAccount: (userId: string) => Promise<any>
   listSavedAccounts: () => Promise<SavedAccount[]>
@@ -488,6 +507,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
 
   onGameEnd: (callback: (data: any) => void) => () => void
   onGameUpdated: (callback: (info: { gameId: string; matchId: string; win: boolean; queueType: string }) => void) => () => void
+  /** 29/11/2026: a stage of the post-game analysis is ready (desktop only). */
+  onGameAnalysisReady?: (callback: (info: { gameId: string; stage: 'mistakes' | 'micro-review' }) => void) => () => void
 
 
   getAppVersion: () => Promise<string>
@@ -566,6 +587,12 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
 
   // Recording — library
   scanRecordings: () => Promise<{ scanned: number; matched: number; orphaned: number; dismissed: number; backfillLinked?: number; backfillNotFound?: number; paths: Array<{ source: string; dir: string; exists: boolean }> }>
+  /** 29/11/2026: the video that just stopped is still being finalised (desktop only). */
+  isRecordingFinalizing?: () => Promise<boolean>
+  /** 30/11/2026: imports the game from its .rofl replay (file picked in the main process). Desktop only. */
+  importRofl?: (gameId: string, queueType: 'soloq' | 'flex' | 'normal' | 'aram' | 'custom') => Promise<RoflImportResult>
+  /** 30/11/2026: the same import from a ReplayBook CSV export (file picked in the main process). Desktop only. */
+  importReplaybookCsv?: (gameId: string, queueType: 'soloq' | 'flex' | 'normal' | 'aram' | 'custom') => Promise<RoflImportResult>
   getRecording: (gameId: string) => Promise<{ id: string; gameId: string; filePath: string | null; youtubeUrl: string | null; source: string; createdAt?: string; startOffsetSec?: number | null } | null>
   /** The ids, among `gameIds`, of the games that have a recording (one query). Desktop only: absent on the web. */
   recordingGameIdsWithRecording?: (gameIds: string[]) => Promise<string[]>
@@ -603,6 +630,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   deleteMistake: (id: string, opts?: MistakeCorrection) => Promise<{ success: boolean }>
   /** 21/11: the review's « Erreurs détectées »: the game's auto-detected mistakes. Desktop only. */
   listDetectedMistakes?: (gameId: string) => Promise<DetectedMistake[]>
+  /** 29/11, refonte v2 (docs/contracts/refonte-v2-data.md § Or): moments, gold curve, gold lost / won; null = no timeline. Desktop only. */
+  getGameMoments?: (gameId: string) => Promise<import('./microReview/gameMoments').GameMomentsBlock | null>
+  /** 30/11, « Moteur nuit » (refonte-v2-data.md § Moteur nuit): timeline figures of the last games, local cache only. Desktop only. */
+  engineFiguresGet?: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | null; window?: number }) => Promise<import('./engineFiguresCore').EngineFigures>
   /** 21/11: a wrong detection, deleted and never detected again for this game. Desktop only. */
   dismissDetectedMistake?: (mistakeId: string, opts?: MistakeCorrection) => Promise<{ success: boolean }>
   /** 21/11: « Annuler » a removal or a retag: the mistake comes back as it was (same id). NOT_UNDOABLE: hide the button. Desktop only. */
@@ -909,6 +940,8 @@ export interface DetailedGameStats {
     takedownsInEnemyJungle: number | null
   }
   meta: {
+    /** Imported from a .rofl replay: scoreboard only, no timeline (the back end sets it). */
+    partialReplay?: boolean
     champion: string
     role: string
     win: boolean

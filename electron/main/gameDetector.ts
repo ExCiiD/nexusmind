@@ -5,6 +5,10 @@ import type { GameLogRef } from './gameLogCore'
 import { isOffSessionSession, sessionForNewGame } from './offSessionGames'
 import { getPrisma } from './database'
 import { saveMatch } from './matchStore'
+import { prefetchTimeline } from './timelinePrefetch'
+import { ENRICH_DELAYS_MS } from './postGameTimingCore'
+import { currentRecordingFinalize } from './recordingFinalizeState'
+import { confirmGameEnded, failureOfError, type LiveClientFailure } from './gameEndConfirmCore'
 import { withRiotPriority } from './riotPriority'
 
 const LIVE_CLIENT_HOST = '127.0.0.1'
@@ -26,6 +30,8 @@ const STALE_MATCH_WINDOW_MS = 30 * 60 * 1000
 interface LiveClientResponse<T = unknown> {
   ok: boolean
   data?: T
+  /** Why the request failed (gameEndConfirmCore.ts): a refused connection means the game process is gone. */
+  reason?: LiveClientFailure
 }
 
 function liveClientGet<T = unknown>(path: string): Promise<LiveClientResponse<T>> {
@@ -41,7 +47,7 @@ function liveClientGet<T = unknown>(path: string): Promise<LiveClientResponse<T>
       (res) => {
         if (res.statusCode !== 200) {
           res.resume()
-          resolve({ ok: false })
+          resolve({ ok: false, reason: 'status' })
           return
         }
         let raw = ''
@@ -55,8 +61,9 @@ function liveClientGet<T = unknown>(path: string): Promise<LiveClientResponse<T>
         })
       },
     )
-    req.on('error', () => resolve({ ok: false }))
-    req.on('timeout', () => { req.destroy(); resolve({ ok: false }) })
+    let timedOut = false
+    req.on('error', (err: NodeJS.ErrnoException) => resolve({ ok: false, reason: timedOut ? 'timeout' : failureOfError(err) }))
+    req.on('timeout', () => { timedOut = true; req.destroy(); resolve({ ok: false, reason: 'timeout' }) })
   })
 }
 
@@ -188,12 +195,37 @@ export class GameDetector {
 
         this.collectLiveSnapshot().catch(() => {})
       } else {
-        void this.handleGameNotActive()
+        void this.onLiveClientDown(res.reason ?? 'error')
       }
     } catch (err: unknown) {
       console.error('[detector] Unexpected poll error:', (err as Error)?.message ?? err)
-      void this.handleGameNotActive()
+      void this.onLiveClientDown('error')
     }
+  }
+
+  /** The end check running, if any: one at a time, the polls carry on meanwhile. */
+  private endCheck: Promise<void> | null = null
+
+  /**
+   * 29/11/2026: a failed poll no longer ends the game by itself; the end is confirmed first (gameEndConfirmCore.ts).
+   * A blip at the loading → in-game transition used to stop the recording ~10 s into the game (0:08 videos).
+   */
+  private onLiveClientDown(first: LiveClientFailure): Promise<void> {
+    if (!this.wasInGame || this.endCheck) return this.endCheck ?? Promise.resolve()
+    const check = (async () => {
+      const ended = await confirmGameEnded(
+        first,
+        async () => {
+          const r = await liveClientGet('/liveclientdata/gamestats')
+          return r.ok ? { ok: true as const } : { ok: false as const, reason: r.reason ?? 'error' }
+        },
+        (ms) => new Promise((r) => setTimeout(r, ms)),
+      )
+      if (ended) await this.handleGameNotActive()
+      else console.log(`[detector] Live client blip (${first}) — the game goes on`)
+    })()
+    this.endCheck = check.finally(() => { this.endCheck = null })
+    return this.endCheck
   }
 
   /**
@@ -249,8 +281,11 @@ export class GameDetector {
     this.liveSnapshot = null
     this.gameRef = null
 
+    // 29/11/2026, "replay playable instantly": the recording is stopped here (synchronously, inside onGameRawEnd) but
+    // its finalisation (remux) runs ALONGSIDE the two phases below. They used to wait for it: the review page and the
+    // Riot lookup both started ~40 s after the game. onGameEnd links the video once it is final (index.ts).
     try {
-      await Promise.resolve(this.onGameRawEnd?.())
+      void Promise.resolve(this.onGameRawEnd?.()).catch((err) => console.error('[detector] onGameRawEnd error:', err))
     } catch (err) {
       console.error('[detector] onGameRawEnd error:', err)
     }
@@ -374,14 +409,14 @@ export class GameDetector {
       ...linkedAccounts.map((a) => ({ puuid: a.puuid, region: a.region })),
     ]
 
-    // Match-V5 publishing is sometimes slow (especially after a quick
-    // FF) — extended the budget from 120s to 270s to give Riot enough
-    // time to publish the post-game data before we give up and leave the
-    // provisional row stuck at the placeholder `win: false`.
-    const DELAYS_MS = [10_000, 15_000, 20_000, 30_000, 45_000, 60_000, 90_000]
+    // Match-V5 publishing is sometimes slow (especially after a quick FF): ~270 s budget before we give up and leave
+    // the provisional row at the placeholder `win: false`. 29/11/2026: the first tries come sooner (the match is
+    // usually out ~10-15 s after the nexus falls); a try before that is one 404, no data is fetched twice.
+    const DELAYS_MS = ENRICH_DELAYS_MS
     let latestMatchId: string | null = null
     let stats: ReturnType<typeof extractPlayerStats> = null
     let winningMatchData: unknown = null
+    let winningPlatform: string | null = null
 
     for (let attempt = 0; attempt < DELAYS_MS.length; attempt++) {
       await new Promise((r) => setTimeout(r, DELAYS_MS[attempt]))
@@ -395,6 +430,7 @@ export class GameDetector {
           latestMatchId = gameRef.matchId
           stats = extractPlayerStats(matchData, acc.puuid)
           winningMatchData = matchData
+          winningPlatform = gameRef.platform
           // A stored server that differs: the account moved (transfer), detect it again.
           if (acc.region !== gameRef.platform) regionResolver.invalidate(acc.puuid)
           console.log(`[detector] Enrich: match from the game log found on attempt ${attempt + 1}: ${latestMatchId}`)
@@ -450,6 +486,7 @@ export class GameDetector {
       latestMatchId = best.matchId
       stats = best.stats
       winningMatchData = best.matchData
+      winningPlatform = best.region
       console.log(`[detector] Enrich: match found on attempt ${attempt + 1}: ${latestMatchId}`)
       break
     }
@@ -458,6 +495,9 @@ export class GameDetector {
       console.log('[detector] Enrich: no match found after all retries')
       return
     }
+
+    // The timeline goes out now, alongside the writes below; the post-game analysis picks it up (timelinePrefetch.ts).
+    void prefetchTimeline(latestMatchId, winningPlatform ?? user.region)
 
     const queueType = stats.queueType ?? 'unknown'
     const sessionEligible = isQueueSessionEligible(queueType)
@@ -563,6 +603,9 @@ export class GameDetector {
                 `(${latestMatchId}, ${stats.win ? 'WIN' : 'LOSS'}, queue=${queueType})`,
             )
 
+            // The recording of this game is pre-persisted at the end of its finalisation, which now runs alongside.
+            const finalizing = currentRecordingFinalize()
+            if (finalizing) await finalizing
             const pendingRec = await prisma.recording.findFirst({
               where: { gameId: null, source: 'capture' },
               orderBy: { createdAt: 'desc' },

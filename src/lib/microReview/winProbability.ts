@@ -27,6 +27,9 @@ export const OBJECTIVE_WEIGHT = {
 } as const
 export type ObjectiveKind = keyof typeof OBJECTIVE_WEIGHT
 
+/** Gold equivalent of an objective on the winZ scale (≈ 37 × weight × minutes: Dragon at 10:00 ≈ 370, Baron at 25:00 ≈ 1 870). */
+export const objectiveGoldEq = (weight: number, minutes: number): number => Math.round((0.28 * weight) / (0.0075 / Math.max(minutes, 5)))
+
 const W_GOLD = 0.0075
 const W_XP = 0.004
 const W_OBJ = 0.28

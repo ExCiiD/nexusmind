@@ -1,198 +1,119 @@
+/* Sofia Sans (OFL), variable weight: the interface face. Condensed for titles and scores (refonte v2, DIRECTION.md § V3). */
+@font-face { font-family: 'Sofia Sans'; src: url('./assets/fonts/sofia-sans-latin-ext.woff2') format('woff2-variations'); font-weight: 1 1000; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Sofia Sans'; src: url('./assets/fonts/sofia-sans-latin.woff2') format('woff2-variations'); font-weight: 1 1000; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('./assets/fonts/sofia-sans-condensed-latin-ext.woff2') format('woff2-variations'); font-weight: 1 1000; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('./assets/fonts/sofia-sans-condensed-latin.woff2') format('woff2-variations'); font-weight: 1 1000; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* Big Shoulders stays for the logo only (DECISIONS 29/11). */
 @font-face { font-family: 'Big Shoulders Display'; src: url('./assets/fonts/big-shoulders-display.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'JetBrains Mono'; src: url('./assets/fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /*
- * Color themes (Settings → Appearance, src/lib/theme.ts). `:root` is the
- * default "Hextech Gold" theme — every other theme only overrides the
- * tokens it needs to change. `--hextech-red`/`--hextech-green` are never
- * redefined per theme: they carry a fixed semantic meaning (loss/danger,
- * win/success) across the whole app, independent of the cosmetic theme.
+ * Design system v2 (docs/design/refonte-ui/DIRECTION.md § V2, docs/design/refonte-ui/TOKENS.md).
  *
- * The default theme is the showcase site's palette (site/DESIGN.md): ink and
- * surface, its two rules for borders, its three text levels (the low one
- * keeps 4.5:1 on every surface) and gold as the one signal. The site has no
- * second accent, so the app's secondary slots stay in the same family: a pale
- * gold (`cyan`) and the site's strong rule (`teal`) instead of teal greens.
+ * Four themes built on one OKLCH lightness scale: Or (default, `:root`), Noir, Marine, Forêt. Only the tints of the
+ * grounds and the accent change; the data colours (fatale, grave, win, blue, behind) are the same in all four.
+ * Selection by `data-theme` on <html> (src/lib/theme.ts). The seven « region » themes are gone: a stored choice
+ * that is not one of the four falls back to Or.
  *
- * Contrast (WCAG 2.2, checked on `dark`, `elevated` and `panel` of every
- * theme, docs/DESIGN_STATE.md): every text token, `gold` and `red` keep
- * 4.5:1, black on `gold` (primary buttons) too. `border-field` is the outline
- * of form controls (inputs, selects, textareas, unchecked switches) and keeps
- * 3:1 against the field and the surface around it; `border` and `border-dim`
- * stay soft dividers for boxes, not control outlines.
+ * The old `--hextech-*` slots are kept as ALIASES of these tokens, so every screen not yet redone renders on the
+ * new palette without a change (tailwind `hextech-*` classes read them). New code uses the v2 names.
  */
 :root {
-  --hextech-black: #0D0A06;
-  --hextech-dark: #1C140C;
-  --hextech-elevated: #2A1D11;
-  --hextech-panel: #2A1D11;
-  --hextech-border: #6B5330;
-  --hextech-border-dim: #3A2C18;
-  --hextech-border-field: #7E6847;
-  --hextech-cyan: #E4C285;
-  --hextech-teal: #6B5330;
-  --hextech-gold: #D4A24C;
-  --hextech-gold-bright: #F5E3BE;
-  --hextech-red: #E66556;
-  --hextech-green: #6FA84A;
-  --hextech-text: #B5A68C;
-  --hextech-text-bright: #F5E3BE;
-  --hextech-text-dim: #978769;
-  --hextech-blue: #241A10;
-  --hextech-blue-bright: #E8B86B;
-  /* Win-rate scale (docs/DESIGN_STATE.md § 9): never redefined per theme,
-     like red/green. ≥ 60 high · 50-59 mid · 40-49 low · < 40 bad. Each keeps
-     4.5:1 on dark/elevated of all 8 themes and on the player cards' halo. */
-  --wr-high: #7CC47F;
-  --wr-mid: #E8D27A;
-  --wr-low: #E3A35B;
-  --wr-bad: #F08273;
-  /* Blue side in the collective stats (never redefined per theme; the theme's `blue` is a brown). Red side = --hextech-red. */
-  --side-blue: #6C9BD2;
-}
+  color-scheme: dark;
 
-/* Piltover Blue — cool cyan/blue accent. */
-:root[data-theme="piltover"] {
-  --hextech-black: #060B10;
-  --hextech-dark: #0C1620;
-  --hextech-elevated: #132233;
-  --hextech-panel: #132233;
-  --hextech-border: #3E6E8A;
-  --hextech-border-dim: #223C4A;
-  --hextech-border-field: #43718D;
-  --hextech-cyan: #3EC2D4;
-  --hextech-teal: #2B7E8E;
-  --hextech-gold: #4C9ED4;
-  --hextech-gold-bright: #BEE3F5;
-  --hextech-text: #8CA8B5;
-  --hextech-text-bright: #BEE3F5;
-  --hextech-text-dim: #728E9A;
-  --hextech-blue: #10202E;
-  --hextech-blue-bright: #6BC2E8;
-}
+  /* Or, the default theme (themes-v3.json). The 13 others and the custom one are derived at runtime (src/lib/themeV3.ts). */
+  --ground: #110C07;
+  --surface: #1B140D;
+  --raised: #261F16;
+  --rule: #4A423A;
+  --rule-strong: #5F574E;
+  --field: #827A71;
+  /* Text (APCA Lc 60 / 77 / 93+ on ground). */
+  --text-low: #BBB4AD;
+  --text: #D4CEC8;
+  --text-hi: #F3EFEB;
+  /* Accent: the active state only. */
+  --accent: #F3DE8C;
+  --on-accent: #000000;
 
-/* Noxus Crimson — warm red/iron accent. */
-:root[data-theme="noxus"] {
-  --hextech-black: #100607;
-  --hextech-dark: #200C0D;
-  --hextech-elevated: #331316;
-  --hextech-panel: #331316;
-  --hextech-border: #8A3E3E;
-  --hextech-border-dim: #4A2224;
-  --hextech-border-field: #985757;
-  --hextech-cyan: #D4753E;
-  --hextech-teal: #8E4A2B;
-  --hextech-gold: #C96496;
-  --hextech-gold-bright: #F5C4BE;
-  --hextech-text: #B58C8C;
-  --hextech-text-bright: #F5C4BE;
-  --hextech-text-dim: #A57C7C;
-  --hextech-blue: #241010;
-  --hextech-blue-bright: #E88A6B;
-}
+  /* Data colours, the same in the four themes. */
+  --fatale: #FE9C8F;
+  --grave: #FEB879;
+  --win: #75D78D;
+  --blue: #81BCEF;
+  --behind: #DEAA93;
+  /* Categorical series (chart series, calendar kinds), Or values; derived per theme like the data colours
+     (themeV3.seriesColors: APCA Lc 60 on ground, surface, raised). */
+  --series-gold: #D7B355;
+  --series-teal: #6FCABF;
+  --series-violet: #C3A8F4;
+  --series-rose: #F699BE;
+  --series-cyan: #71C5DF;
+  --series-orange: #F7A062;
 
-/* Ionia Blossom — soft pink & jade. */
-:root[data-theme="ionia"] {
-  --hextech-black: #0F080B;
-  --hextech-dark: #1C0F15;
-  --hextech-elevated: #2B1620;
-  --hextech-panel: #2B1620;
-  --hextech-border: #8A4A66;
-  --hextech-border-dim: #4A2836;
-  --hextech-border-field: #915770;
-  --hextech-cyan: #5FB89A;
-  --hextech-teal: #3B7E68;
-  --hextech-gold: #E07AA0;
-  --hextech-gold-bright: #F8D2E1;
-  --hextech-text: #B596A3;
-  --hextech-text-bright: #F8D2E1;
-  --hextech-text-dim: #9D7D8A;
-  --hextech-blue: #22111A;
-  --hextech-blue-bright: #F0A0C0;
-}
+  /* Spacing (4 px grid), radii, elevation. */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.45);
+  --row-h: 36px;
 
-/* Shurima Sun — sand gold & turquoise. */
-:root[data-theme="shurima"] {
-  --hextech-black: #0E0B05;
-  --hextech-dark: #1D170A;
-  --hextech-elevated: #2D2410;
-  --hextech-panel: #2D2410;
-  --hextech-border: #9A7A2E;
-  --hextech-border-dim: #4F4019;
-  --hextech-border-field: #9A7A2E;
-  --hextech-cyan: #2FC1B8;
-  --hextech-teal: #1F8580;
-  --hextech-gold: #F0C24A;
-  --hextech-gold-bright: #FFF0C2;
-  --hextech-text: #BFAE84;
-  --hextech-text-bright: #FFF0C2;
-  --hextech-text-dim: #9B8C66;
-  --hextech-blue: #241C0B;
-  --hextech-blue-bright: #FFD66B;
-}
+  /* Motion (V5). Sound: none. */
+  --dur-0: 0ms; --dur-1: 100ms; --dur-2: 180ms; --dur-3: 240ms; --dur-4: 400ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-/* Freljord Frost — ice blue & silver. */
-:root[data-theme="freljord"] {
-  --hextech-black: #070B0F;
-  --hextech-dark: #0F161D;
-  --hextech-elevated: #18222D;
-  --hextech-panel: #18222D;
-  --hextech-border: #5E7C94;
-  --hextech-border-dim: #2C3B48;
-  --hextech-border-field: #5E7C94;
-  --hextech-cyan: #9AD8F0;
-  --hextech-teal: #5A97AE;
-  --hextech-gold: #B8DDF5;
-  --hextech-gold-bright: #EEF7FD;
-  --hextech-text: #9DAEBB;
-  --hextech-text-bright: #EEF7FD;
-  --hextech-text-dim: #7B8C99;
-  --hextech-blue: #111A22;
-  --hextech-blue-bright: #CDEBFA;
-}
+  /* Type families. */
+  --font-sans: 'Sofia Sans', system-ui, sans-serif;
+  --font-condensed: 'Sofia Sans Condensed', 'Sofia Sans', 'Arial Narrow', sans-serif;
 
-/* Zaun Chemtech — toxic green & rust. */
-:root[data-theme="zaun"] {
-  --hextech-black: #070A05;
-  --hextech-dark: #0F150B;
-  --hextech-elevated: #182212;
-  --hextech-panel: #182212;
-  --hextech-border: #5A8A34;
-  --hextech-border-dim: #2E4620;
-  --hextech-border-field: #5A8A34;
-  --hextech-cyan: #C9772F;
-  --hextech-teal: #8A5224;
-  --hextech-gold: #8EE04A;
-  --hextech-gold-bright: #DDF8C4;
-  --hextech-text: #9FB58C;
-  --hextech-text-bright: #DDF8C4;
-  --hextech-text-dim: #798E68;
-  --hextech-blue: #10180B;
-  --hextech-blue-bright: #B4F07A;
-}
+  /* ── Aliases of the old slots (do not use in new code) ── */
+  --hextech-black: var(--ground);
+  --hextech-dark: var(--surface);
+  --hextech-elevated: var(--raised);
+  --hextech-panel: var(--raised);
+  --hextech-border: var(--rule-strong);
+  --hextech-border-dim: var(--rule);
+  --hextech-border-field: var(--field);
+  --hextech-cyan: var(--blue);
+  --hextech-teal: var(--rule-strong);
+  --hextech-gold: var(--accent);
+  --hextech-gold-bright: var(--text-hi);
+  --hextech-red: var(--fatale);
+  --hextech-green: var(--win);
+  --hextech-text: var(--text);
+  --hextech-text-bright: var(--text-hi);
+  --hextech-text-dim: var(--text-low);
+  --hextech-blue: var(--raised);
+  --hextech-blue-bright: var(--accent);
+  /* Win-rate scale (docs/DESIGN_STATE.md § 9): never redefined per theme. */
+  --wr-high: #75D78D;
+  --wr-mid: #F3DE8C;
+  --wr-low: #FFB774;
+  --wr-bad: #FF9587;
+  /* Blue side in the collective stats. Red side = --fatale. */
+  --side-blue: var(--blue);
 
-/* Void Purple — violet/arcane accent. */
-:root[data-theme="void"] {
-  --hextech-black: #0A0610;
-  --hextech-dark: #160C20;
-  --hextech-elevated: #221333;
-  --hextech-panel: #221333;
-  --hextech-border: #6A3E8A;
-  --hextech-border-dim: #3A224A;
-  --hextech-border-field: #7D5798;
-  --hextech-cyan: #9471D6;
-  --hextech-teal: #58428E;
-  --hextech-gold: #AF63DB;
-  --hextech-gold-bright: #E3BEF5;
-  --hextech-text: #A68CB5;
-  --hextech-text-bright: #E3BEF5;
-  --hextech-text-dim: #947AA3;
-  --hextech-blue: #1A1024;
-  --hextech-blue-bright: #B86BE8;
+  /* Shell and secondary: the sidebar, its active item, and the secondary colour (badges, links, focus). */
+  --sidebar-bg: #1A1107;
+  --sidebar-hover: #251B11;
+  --sidebar-active: #372C18;
+  --sidebar-active-text: #F3DE8C;
+  --link: #CDC3AF;
+  --divider: var(--rule);
+
+  /* Ascend tiers (work done in the app, never skill): a ladder over the theme's own colours, so it reads on any background. */
+  --tier-1: var(--field);
+  --tier-2: var(--blue);
+  --tier-3: color-mix(in oklab, var(--blue) 50%, var(--win));
+  --tier-4: var(--win);
+  --tier-5: var(--behind);
+  --tier-6: var(--grave);
+  --tier-7: var(--fatale);
+  --tier-8: var(--accent);
 }
 
 /*
@@ -204,7 +125,7 @@
  * variables so a change in Settings repaints live.
  */
 :root {
-  --app-bg-color: var(--hextech-black);
+  --app-bg-color: var(--ground);
   --app-bg-image: none;
   --app-bg-brightness: 0.1;
   --app-bg-blur: 0px;
@@ -263,7 +184,7 @@
  */
 @layer components {
   .panel-surface {
-    background-color: color-mix(in srgb, var(--hextech-dark) var(--app-panel-opacity), transparent);
+    background-color: color-mix(in srgb, var(--surface) var(--app-panel-opacity), transparent);
   }
 }
 
@@ -273,10 +194,13 @@
   }
 
   body {
-    font-feature-settings: 'rlig' 1, 'calt' 1;
+    /* tnum on every figure, Sofia Sans stylistic defaults (V3). */
+    font-feature-settings: 'rlig' 1, 'calt' 1, 'tnum' 1;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: var(--hextech-black);
+    background-color: var(--ground);
+    color: var(--text);
   }
 
   ::-webkit-scrollbar {
@@ -309,69 +233,67 @@
     animation: ping-once 0.5s ease-out forwards;
   }
 
-  .hextech-border {
-    border: 1px solid theme('colors.hextech.border');
-    box-shadow: 0 0 6px rgba(138, 106, 52, 0.15);
-  }
+  /* v2: no glow, no gradient text, no decorative frame (R25, R30, R33). The old names stay so nothing breaks. */
+  .hextech-border { border: 1px solid theme('colors.hextech.border-dim'); }
+  .hextech-glow, .gold-glow { box-shadow: none; }
+  .text-gradient-gold { color: var(--text-hi); background: none; -webkit-text-fill-color: currentColor; }
 
-  .hextech-glow {
-    box-shadow:
-      0 0 8px rgba(62, 142, 126, 0.2),
-      0 0 20px rgba(62, 142, 126, 0.1);
-  }
-
-  .gold-glow {
-    box-shadow:
-      0 0 8px rgba(212, 162, 76, 0.3),
-      0 0 20px rgba(212, 162, 76, 0.15);
-  }
-
-  .text-gradient-gold {
-    background: linear-gradient(135deg, #d4a24c 0%, #f5e3be 50%, #d4a24c 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
+  /* v2: no capitals (the logo excepted: add .keep-caps) and no wide tracking; mono becomes tabular Sofia Sans. */
+  .uppercase:not(.keep-caps) { text-transform: none; }
+  .tracking-wide, .tracking-wider, .tracking-widest { letter-spacing: 0; }
+  .font-mono { font-variant-numeric: tabular-nums; }
 }
 
 /*
- * Titles, app-wide: the condensed display face of the planning screens
- * (Big Shoulders Display, heavy, capitals). Written outside the Tailwind
- * layers and more specific than a utility class on purpose: a title cannot
- * drift back to the body face because it also carries `font-bold` or
- * `tracking-tight`. To opt a heading out, give it `font-sans` or `font-mono`
- * (small uppercase kickers are mono, as on the planning screens);
- * `normal-case` keeps the face but leaves the casing alone.
+ * Titles (V3): Sofia Sans Condensed bold, normal case. Page title 32/36, section title 20/26; panel and group titles
+ * (h3) are Sofia Sans 600. Written outside the Tailwind layers so a title cannot drift back to the body face.
  */
-:is(h1, h2, h3):not(.font-sans):not(.font-mono),
-.font-display:not(.font-sans):not(.font-mono) {
-  font-family: theme('fontFamily.condensed');
-  font-weight: 800;
-  letter-spacing: 0.012em;
+:is(h1, h2):not(.font-sans),
+.font-display:not(.font-sans) {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+h3:not(.font-display):not(.font-condensed) {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+h1:not(.font-sans) { font-size: 2rem; line-height: 2.25rem; }
+h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.625rem; }
+
+/* Type scale (V3) as utilities for the redone screens. */
+@layer components {
+  .t-score { font-family: var(--font-condensed); font-size: 44px; line-height: 44px; font-weight: 800; color: var(--text-hi); }
+  .t-page { font-family: var(--font-condensed); font-size: 32px; line-height: 36px; font-weight: 700; color: var(--text-hi); }
+  .t-key { font-family: var(--font-condensed); font-size: 24px; line-height: 28px; font-weight: 700; color: var(--text-hi); }
+  .t-section { font-family: var(--font-condensed); font-size: 20px; line-height: 26px; font-weight: 700; color: var(--text-hi); }
+  .t-panel { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--text-hi); }
+  .t-body { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--text); }
+  .t-dense { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text); }
+  .t-colhead { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-low); font-feature-settings: 'smcp' 1, 'c2sc' 1, 'tnum' 1; }
+  .t-meta { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-low); }
 }
 
-:is(h1, h2, h3):not(.font-sans):not(.font-mono):not(.normal-case),
-.font-display:not(.font-sans):not(.font-mono):not(.normal-case) {
-  text-transform: uppercase;
+/*
+ * Motion (V5): the durations are tokens; keyboard-driven changes use --dur-0. « Reduced motion » (the OS setting or
+ * Settings › Apparence, data-motion="reduced") cuts everything but 100 ms opacity changes. Sound: none.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-property: opacity !important; transition-duration: var(--dur-1) !important; scroll-behavior: auto !important; }
+}
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-property: opacity !important; transition-duration: var(--dur-1) !important; scroll-behavior: auto !important;
 }
 
-/* Page titles: condensed capitals read one step smaller than the body face. */
-h1:not(.font-sans):not(.font-mono) {
-  font-size: 1.875rem;
-  line-height: 1;
-}
+/* The one permanent movement: the recording indicator (an opacity pulse every 2 s). */
+@keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.rec-pulse { animation: rec-pulse 2s ease-in-out infinite; }
 
-/* Same for the small section titles: at 14 and 16 px they were lighter than
-   the body copy sitting right under them. */
-:is(h2, h3).text-sm:not(.font-sans):not(.font-mono) {
-  font-size: 1.0625rem;
-  line-height: 1.375rem;
-}
-
-:is(h2, h3).text-base:not(.font-sans):not(.font-mono) {
-  font-size: 1.1875rem;
-  line-height: 1.5rem;
-}
+/* Focus: a 2 px accent ring, offset 2 px (V6). */
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
 /* Player cards (src/components/team/AwardFrame.tsx). */
 
@@ -379,37 +301,6 @@ h1:not(.font-sans):not(.font-mono) {
 @keyframes card-sheen {
   0% { background-position: 160% 0; }
   45%, 100% { background-position: -60% 0; }
-}
-
-/* The MVP streak flame: the body flickers from its base, a copy licks
-   upward, the core pulses, the halo breathes, sparks rise. */
-@keyframes flame-flicker {
-  0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  25% { transform: scale(1.015, 1.05) skewX(-1.2deg); }
-  50% { transform: scale(0.99, 0.97) skewX(0.8deg); }
-  75% { transform: scale(1.01, 1.04) skewX(-0.6deg); }
-}
-
-@keyframes flame-lick {
-  0% { transform: translateY(0) scale(1); opacity: 0.55; }
-  100% { transform: translateY(-9%) scale(0.92, 1.08); opacity: 0; }
-}
-
-@keyframes flame-core {
-  0%, 100% { opacity: 0.85; }
-  40% { opacity: 1; }
-  70% { opacity: 0.7; }
-}
-
-@keyframes flame-breathe {
-  0%, 100% { opacity: 0.55; transform: scale(0.97); }
-  50% { opacity: 0.95; transform: scale(1.04); }
-}
-
-@keyframes flame-spark {
-  0% { transform: translate(0, 0) scale(1); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translate(var(--spark-x), -16cqw) scale(0.3); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

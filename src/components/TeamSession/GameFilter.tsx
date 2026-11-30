@@ -22,7 +22,7 @@ export function GameFilter({ games, value, onPick, right }: {
           const active = value === idx
           return (
             <button key={idx ?? 'all'} type="button" role="radio" aria-checked={active} onClick={() => onPick(idx)}
-              className={cn('flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
+              className={cn('flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
                 active ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>
               {g ? `G${g.index}` : t('teamSessions.detail.whole')}
               {g && g.win != null && (

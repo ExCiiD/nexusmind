@@ -1,7 +1,7 @@
 /**
- * The flame on top of the MVP frame of a player card (src/components/team/
- * AwardFrame.tsx): its colour climbs with the player's MVP streak, in weeks
- * won in a row. Pure, so the thresholds are tested.
+ * The colour of the streak flame of a Lobby player card (src/components/team/CardFlame.tsx): it climbs with the
+ * player's award streak, in weeks won in a row. Its size and spread are the flame stages of cardAwardCore.ts.
+ * Pure, so the thresholds are tested.
  */
 
 export type FlameTier = 'grey' | 'white' | 'blue' | 'red' | 'purple'
@@ -40,17 +40,30 @@ export const FLAME_PALETTES: Record<FlameTier, FlamePalette> = {
   purple: { deep: '#581c87', mid: '#a855f7', light: '#f0abfc', glow: 'rgba(192,38,211,0.8)', core: '#fdf4ff' },
 }
 
-/** Higher tiers burn bigger (+11 % a tier: 0.78 grey → 1.22 purple, scaled
- *  around the wings' line) and faster. */
-export function flameIntensity(tier: FlameTier): { scale: number; speed: number } {
-  const i = ['grey', 'white', 'blue', 'red', 'purple'].indexOf(tier)
-  return { scale: Math.round((0.78 + i * 0.11) * 100) / 100, speed: 1 - i * 0.07 }
+// ── The « Mix » streak fire (DECISIONS 30/11, DIRECTION « Lot 9 ter, révision 4 »; LobbyFlames.tsx draws it) ──────
+
+/** Per tier, 5 colour stops from the tier's deep tone to a white-hot core, never leaving the tier's hue (RAMP_MIX). */
+export const FLAME_RAMPS: Record<FlameTier, readonly [string, string, string, string, string]> = {
+  grey: ['#0e0f10', '#3d4148', '#80868f', '#c7ccd3', '#f6f7f9'],
+  white: ['#16181e', '#5f687a', '#b9c3d6', '#e9eef8', '#ffffff'],
+  blue: ['#020a2a', '#1238b4', '#3d86ff', '#a9d6ff', '#f4fbff'],
+  red: ['#240300', '#9a1500', '#f2401a', '#ffae8a', '#fff5ef'],
+  purple: ['#16042b', '#5a17a6', '#a74cff', '#e6b6ff', '#fff7ff'],
 }
 
-/** '#rrggbb' → [r, g, b] in 0–1, as the flame shader's uniforms want. */
-export function hexToRgb01(hex: string): [number, number, number] {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
-  if (!m) return [1, 1, 1]
-  const v = parseInt(m[1], 16)
-  return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]
+/** Share of the frame's outline the fire covers, from the top middle down both sides: 5 % at 1 week, the whole loop
+ *  (> 1) from 12 weeks. 0 without a streak. */
+export function flameCoverage(streak: number): number {
+  if (!Number.isFinite(streak) || streak < 1) return 0
+  return 0.05 + Math.pow(Math.min(streak - 1, 11) / 11, 0.9) * 1.1
 }
+
+/** 0 at 1 week → 1 from 12 weeks: the tongues' height and the glow. */
+export function flameHeat(streak: number): number {
+  if (!Number.isFinite(streak) || streak < 1) return 0
+  return Math.min(1, (streak - 1) / 11)
+}
+
+/** How far the fire reaches past the frame's outline at the longest streak, in widths of the card it burns around
+ *  (the shader works for a 240 px card: 35 px on the sides, 72 px on top, 22 px below, tongues, sway and glow). */
+export const FLAME_REACH = { x: 35 / 240, top: 72 / 240, bottom: 22 / 240 } as const

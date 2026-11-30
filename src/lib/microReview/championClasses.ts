@@ -49,3 +49,27 @@ export function attackTypeOf(championName: string | null | undefined): 'melee' |
   const c = String(championName ?? '').toLowerCase()
   return MELEE_CHAMPIONS.has(c) ? 'melee' : RANGED_CHAMPIONS.has(c) ? 'ranged' : null
 }
+
+/**
+ * Tanks: in late game they pick up a wave and come back for the objective instead of split-pushing
+ * (docs/moteur/engine-reports/2026-11-29-phase2-late-game.md § 4). They follow the top rule; the list only changes the
+ * wording. Riot `championName` keys, lower-cased; kept by hand like the lists above.
+ */
+export const TANKS: ReadonlySet<string> = new Set([
+  'alistar', 'amumu', 'braum', 'chogath', 'drmundo', 'galio', 'gragas', 'ksante', 'leona', 'malphite', 'maokai', 'nautilus',
+  'nunu', 'ornn', 'poppy', 'rammus', 'rell', 'sejuani', 'shen', 'sion', 'skarner', 'tahmkench', 'taric', 'zac',
+])
+
+export const isTank = (championName: string | null | undefined): boolean => TANKS.has(String(championName ?? '').toLowerCase())
+
+/**
+ * Supports that deal damage (mages and carries played support): the only supports that can be a win condition, with enough
+ * of the team's damage (decision W1, 27/11; docs/moteur/engine-reports/2026-11-29-phase3-win-conditions.md § 1). Riot
+ * `championName` keys, lower-cased; kept by hand like the lists above.
+ */
+export const DAMAGE_SUPPORTS: ReadonlySet<string> = new Set([
+  'annie', 'brand', 'elise', 'heimerdinger', 'hwei', 'karma', 'lillia', 'lux', 'malzahar', 'maokai', 'mel', 'morgana', 'neeko',
+  'pyke', 'senna', 'seraphine', 'shaco', 'sona', 'swain', 'teemo', 'velkoz', 'xerath', 'ziggs', 'zoe', 'zyra',
+])
+
+export const isDamageSupport = (championName: string | null | undefined): boolean => DAMAGE_SUPPORTS.has(String(championName ?? '').toLowerCase())

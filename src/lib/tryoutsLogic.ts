@@ -6,7 +6,7 @@
 import { riotIdKey } from './rosterLinkCore'
 import { normalizePlatform, type Platform } from './riotRegionCore'
 import { playsInGroup } from './permissions'
-import type { GuestGame, GuestPlayer, Lineup, RosterEntry, StatsSelection, TrialRole } from './trials'
+import { PLAYER_ROLES, ROSTER_ROLES, STAFF_ROLES, type GuestGame, type GuestPlayer, type Lineup, type RosterEntry, type RosterRole, type StatsSelection, type TrialRole } from './trials'
 
 // ── Riot ID or op.gg link ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -168,6 +168,9 @@ export interface RosterMemberRow {
   puuid: string | null
   puuidStatus?: string | null
   lineup: Lineup | null
+  /** 30/11, read when present (before the migration it is derived from the columns above). */
+  staffRoles?: string[] | null
+  isCaptain?: boolean
 }
 
 const LINEUP_ORDER: Record<string, number> = { starter: 0, sub: 1 }
@@ -193,6 +196,7 @@ export function buildRoster(members: readonly RosterMemberRow[], guests: readonl
       kind: 'member', userId: m.userId, guestId: null,
       displayName: m.displayName || m.riotId || '—', riotId: m.riotId, puuid,
       lineup: m.lineup ?? null, lane: null, puuidStatus: null, mergeCandidateUserId: null,
+      roles: rolesFromLegacy(m), plays: true, isCaptain: !!m.isCaptain, trialId: null,
     })
   }
   for (const g of guests) {
@@ -205,12 +209,87 @@ export function buildRoster(members: readonly RosterMemberRow[], guests: readonl
       displayName: g.displayName || riotId, riotId, puuid: g.puuid,
       lineup: g.lineup, lane: g.lane, puuidStatus: g.puuidStatus,
       mergeCandidateUserId: candidate,
+      roles: (g.roles && g.roles.length ? g.roles : g.lineup ? [g.lineup] : []) as RosterRole[], plays: true, isCaptain: false, trialId: null,
     })
   }
-  return out.sort((a, b) =>
-    (LINEUP_ORDER[a.lineup ?? ''] ?? 2) - (LINEUP_ORDER[b.lineup ?? ''] ?? 2)
+  return sortRoster(out)
+}
+
+/** Starters, then subs, then tryouts, then the staff who do not play. By lane, then name. */
+export function sortRoster(list: RosterEntry[]): RosterEntry[] {
+  const rank = (e: RosterEntry) => (e.roles.includes('starter') ? 0 : e.roles.includes('sub') ? 1 : e.roles.includes('tryout') ? 2 : e.lineup ? LINEUP_ORDER[e.lineup] : 3)
+  return list.sort((a, b) => rank(a) - rank(b)
     || (LANE_ORDER[a.lane ?? ''] ?? 5) - (LANE_ORDER[b.lane ?? ''] ?? 5)
     || a.displayName.localeCompare(b.displayName))
+}
+
+// ── 30/11: cumulative roles (docs/contracts/roster.md) ──────────────────────────────────────────────────────────
+
+const canonical = (roles: readonly string[]): RosterRole[] =>
+  ROSTER_ROLES.filter((r) => roles.includes(r))
+
+/**
+ * A member's roles from the older columns, the same rule as the migration 20261130120000 (used before it is applied):
+ * the seat (if not player), the extra staff roles (not for the owner), the lineup, and sub for one who plays with none.
+ */
+export function rolesFromLegacy(m: { role: string; staffRoles?: readonly string[] | null; lineup?: Lineup | null; alsoPlays?: boolean }): RosterRole[] {
+  const out: string[] = []
+  if (m.role !== 'player') out.push(m.role)
+  if (m.role !== 'owner') out.push(...(m.staffRoles ?? []))
+  if (m.lineup) out.push(m.lineup)
+  else if (m.role === 'player' || (m.role === 'owner' && m.alsoPlays)) out.push('sub')
+  return canonical(out)
+}
+
+export const playsFromRoles = (roles: readonly string[]): boolean => roles.some((r) => (PLAYER_ROLES as readonly string[]).includes(r))
+
+/**
+ * What set_roster_roles accepts (the server checks it again): known roles, not starter and sub together, no owner
+ * given or taken, the owner without staff roles, a member with one role at least, a guest with roster roles only.
+ * Returns the canonical list, or the error code the server would answer.
+ */
+export function checkRosterRoles(
+  roles: readonly string[],
+  target: { kind: 'member' | 'guest'; currentRoles: readonly string[] },
+  callerIsOwner: boolean,
+): { ok: true; roles: RosterRole[] } | { ok: false; code: 'INVALID' | 'OWNER_FIXED' | 'NO_ROLE' | 'FORBIDDEN' } {
+  if (roles.some((r) => !(ROSTER_ROLES as readonly string[]).includes(r))) return { ok: false, code: 'INVALID' }
+  const next = canonical(roles)
+  if (next.includes('starter') && next.includes('sub')) return { ok: false, code: 'INVALID' }
+  if (target.kind === 'guest') {
+    return next.every((r) => (PLAYER_ROLES as readonly string[]).includes(r)) ? { ok: true, roles: next } : { ok: false, code: 'INVALID' }
+  }
+  if (next.includes('owner') !== target.currentRoles.includes('owner')) return { ok: false, code: 'OWNER_FIXED' }
+  if (next.includes('owner') && next.some((r) => (STAFF_ROLES as readonly string[]).includes(r))) return { ok: false, code: 'INVALID' }
+  if (next.length === 0) return { ok: false, code: 'NO_ROLE' }
+  const staff = (l: readonly string[]) => l.filter((r) => (STAFF_ROLES as readonly string[]).includes(r)).sort().join(',')
+  if (staff(next) !== staff(target.currentRoles) && !callerIsOwner) return { ok: false, code: 'FORBIDDEN' }
+  return { ok: true, roles: next }
+}
+
+/** One row of list_group_roster (migration 20261130120000). */
+export interface GroupRosterRow {
+  kind: 'member' | 'guest'; user_id: string | null; guest_id: string | null; display_name: string | null; riot_id: string | null
+  puuid: string | null; puuid_status: string | null; roles: string[] | null; is_captain: boolean | null
+  lane: string | null; platform: string | null; merge_candidate_user_id: string | null; trial_id: string | null
+}
+
+export function fromGroupRosterRows(rows: readonly GroupRosterRow[]): RosterEntry[] {
+  return sortRoster(rows.map((r): RosterEntry => {
+    const roles = canonical(r.roles ?? [])
+    // A member's stats key comes from a server-verified puuid only (#38). A guest's puuid is the server's.
+    const puuid = r.kind === 'member' ? (r.puuid && r.puuid_status === 'verified' ? r.puuid : null) : r.puuid
+    return {
+      key: statsPlayerKey({ puuid, riotId: r.riot_id }),
+      kind: r.kind, userId: r.user_id, guestId: r.guest_id,
+      displayName: r.display_name || r.riot_id || '—', riotId: r.riot_id, puuid,
+      lineup: roles.includes('starter') ? 'starter' : roles.includes('sub') ? 'sub' : null,
+      lane: (r.lane as TrialRole | null) ?? null,
+      puuidStatus: r.kind === 'guest' ? (r.puuid_status as RosterEntry['puuidStatus']) ?? null : null,
+      mergeCandidateUserId: r.merge_candidate_user_id ?? null,
+      roles, plays: playsFromRoles(roles), isCaptain: !!r.is_captain, trialId: r.trial_id ?? null,
+    }
+  }))
 }
 
 /**
@@ -275,8 +354,39 @@ export interface MatchForDetection {
     gameStartTimestamp?: number
     gameCreation?: number
     gameDuration?: number
-    participants?: Array<{ puuid?: string; teamId?: number; win?: boolean }>
+    participants?: Array<{
+      puuid?: string; teamId?: number; win?: boolean
+      championName?: string; kills?: number; deaths?: number; assists?: number
+      riotIdGameName?: string; summonerName?: string
+    }>
   }
+}
+
+/** Data Dragon id as the server accepts it (group_guest_games_champion_check), else null. */
+function championOf(name: unknown): string | null {
+  return typeof name === 'string' && /^[A-Za-z0-9_]{1,30}$/.test(name) ? name : null
+}
+
+/** K/D/A as the server accepts it (all three, 0 to 200), else all null. */
+function kdaOf(p: { kills?: unknown; deaths?: unknown; assists?: unknown }): { kills: number | null; deaths: number | null; assists: number | null } {
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 200
+  return ok(p.kills) && ok(p.deaths) && ok(p.assists)
+    ? { kills: p.kills, deaths: p.deaths, assists: p.assists }
+    : { kills: null, deaths: null, assists: null }
+}
+
+/** The Riot game name seen in the match, 1 to 32 printable characters ('?' when the match has none). */
+function teammateName(p: { riotIdGameName?: unknown; summonerName?: unknown }): string {
+  const raw = typeof p.riotIdGameName === 'string' && p.riotIdGameName.trim() ? p.riotIdGameName
+    : typeof p.summonerName === 'string' ? p.summonerName : ''
+  // eslint-disable-next-line no-control-regex
+  const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 32)
+  return clean || '?'
+}
+
+/** The game has every detail the screen shows (otherwise the detection sends it again to complete it). */
+export function hasGameDetails(g: GuestGame): boolean {
+  return !!g.champion && g.kills != null && Array.isArray(g.teammateList)
 }
 
 /**
@@ -308,11 +418,17 @@ export function findGuestsInMatch(
     if (!g.puuid || groupPuuids.has(g.puuid)) continue
     const me = info.participants.find((p) => p.puuid === g.puuid)
     if (!me || (me.teamId !== 100 && me.teamId !== 200)) continue
-    const teammates = info.participants.filter((p) => p.teamId === me.teamId && p.puuid && p.puuid !== g.puuid && everyone.has(p.puuid)).length
+    const side = info.participants.filter((p) => p.teamId === me.teamId && p.puuid && p.puuid !== g.puuid && everyone.has(p.puuid))
+    const teammates = side.length
     // At least one real member on that side: a game of guests only is not a game of the team.
     const members = info.participants.filter((p) => p.teamId === me.teamId && p.puuid && groupPuuids.has(p.puuid)).length
     if (teammates < minTeammates || members < 1) continue
-    out.push({ guestId: g.id, matchId, queueId: info.queueId, playedAt, win: typeof me.win === 'boolean' ? me.win : null, teammates: Math.min(teammates, 4) })
+    const list = side.slice(0, 4).map((p) => ({ puuid: p.puuid as string, name: teammateName(p) }))
+    out.push({
+      guestId: g.id, matchId, queueId: info.queueId, playedAt, win: typeof me.win === 'boolean' ? me.win : null,
+      teammates: list.length, champion: championOf(me.championName), ...kdaOf(me),
+      teammateList: list.every((t) => /^[A-Za-z0-9_-]{30,100}$/.test(t.puuid)) ? list : null,
+    })
   }
   return out
 }

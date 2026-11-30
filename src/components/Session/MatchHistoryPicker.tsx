@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, History, Download, Swords, Check, AlertTriangle, Filter, ChevronsDown } from 'lucide-react'
@@ -10,6 +11,8 @@ import { riotErrorText, riotRateLimitSeconds } from '@/lib/riotErrors'
 import { useUserStore } from '@/store/useUserStore'
 import { AccountBadge } from '@/components/ui/AccountBadge'
 import { invalidateCached } from '@/lib/queryCache'
+import { fmtDate } from '@/lib/format'
+import { laneLabel } from '@/lib/laneLabel'
 
 const ROLE_LABELS: Record<string, string> = {
   TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support',
@@ -125,7 +128,7 @@ export function MatchHistoryPicker({ onImported }: MatchHistoryPickerProps) {
 
   const formatDate = (iso: string) => {
     const d = new Date(iso)
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    return fmtDate(d, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
   if (!open) {
@@ -208,8 +211,8 @@ export function MatchHistoryPicker({ onImported }: MatchHistoryPickerProps) {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-hextech-text-bright">{m.champion}</span>
-                      <span className="text-xs text-hextech-text-dim">{m.role}</span>
+                      <span className="font-semibold text-sm text-hextech-text-bright"><ChampName id={m.champion} /></span>
+                      <span className="text-xs text-hextech-text-dim">{laneLabel(m.role)}</span>
                     </div>
                     <div className="text-xs text-hextech-text flex items-center gap-3 mt-0.5">
                       <span className="flex items-center gap-1">

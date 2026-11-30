@@ -365,7 +365,7 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
                           title={takenBy ? t('team.lft.seatOf', { name: memberById.get(takenBy)?.displayName ?? '' }) : label}
                           onClick={() => set({ unwanted: on ? [...draft.unwanted, r] : draft.unwanted.filter((x) => x !== r) })}
                           className={cn(
-                            'relative flex flex-col items-center gap-1 rounded-md border px-1 py-2 text-[10px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+                            'relative flex flex-col items-center gap-1 rounded-md border px-1 py-2 text-[10px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
                             takenBy
                               ? 'cursor-default border-hextech-border-dim bg-hextech-black/30 text-hextech-text-dim'
                               : on
@@ -414,7 +414,7 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
                       aria-pressed={draft.format === f}
                       onClick={() => set({ format: f })}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+                        'flex items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
                         draft.format === f ? 'border-hextech-gold/80 bg-hextech-gold/10' : 'border-hextech-border-dim hover:border-hextech-border',
                       )}
                     >
@@ -439,7 +439,7 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
                         aria-label={t(`team.lft.accents.${a.id}`)}
                         title={t(`team.lft.accents.${a.id}`)}
                         onClick={() => set({ accent: a.id })}
-                        className={cn('h-7 w-7 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold', draft.accent === a.id ? 'scale-110 border-white' : 'border-transparent hover:scale-105')}
+                        className={cn('h-7 w-7 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', draft.accent === a.id ? 'scale-110 border-white' : 'border-transparent hover:scale-105')}
                         style={{ background: `linear-gradient(135deg, ${a.soft}, ${a.main} 55%, ${a.deep})` }}
                       />
                     ))}
@@ -591,7 +591,7 @@ function Segmented<V extends string>({ label, value, onChange, options }: {
             aria-checked={value === o.value}
             onClick={() => onChange(o.value)}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+              'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
               value === o.value ? 'bg-hextech-gold/15 text-hextech-gold-bright' : 'text-hextech-text-dim hover:text-hextech-text-bright',
             )}
           >
@@ -647,7 +647,7 @@ function MemberRow({ member, mode, selected, full, seat, rank, ranksLoading, onP
         disabled={disabled}
         aria-pressed={selected}
         className={cn(
-          'flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold disabled:cursor-not-allowed disabled:opacity-40',
+          'flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link disabled:cursor-not-allowed disabled:opacity-40',
           selected ? 'border-hextech-gold/70 bg-hextech-gold/10' : 'border-hextech-border-dim bg-hextech-black/30 hover:border-hextech-border',
         )}
       >
@@ -680,7 +680,7 @@ function MemberRow({ member, mode, selected, full, seat, rank, ranksLoading, onP
               title={t(`team.roster.roles.${r}`)}
               onClick={() => onSeat(r)}
               className={cn(
-                'flex h-6 w-6 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold',
+                'flex h-6 w-6 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link',
                 seat === r ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text-dim hover:text-hextech-text-bright',
               )}
             >
@@ -715,7 +715,7 @@ function TagsField({ tags, onChange, presets }: { tags: string[]; onChange: (tag
                 type="button"
                 aria-label={t('team.lft.removeTag', { tag })}
                 onClick={() => onChange(tags.filter((x) => x !== tag))}
-                className="rounded-full p-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold"
+                className="rounded-full p-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -748,7 +748,7 @@ function TagsField({ tags, onChange, presets }: { tags: string[]; onChange: (tag
               disabled={!on && full}
               onClick={() => onChange(toggleTag(tags, p))}
               className={cn(
-                'rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold disabled:opacity-40',
+                'rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link disabled:opacity-40',
                 on ? 'border-hextech-gold/60 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text-dim hover:text-hextech-text-bright',
               )}
             >
@@ -858,7 +858,7 @@ function TraitPicker({ label, value, max, lang, onToggle, weak }: {
               type="button"
               aria-label={t('team.lft.removeTag', { tag: fundamentalLabel(id, lang) })}
               onClick={() => onToggle(id)}
-              className="rounded-full p-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold"
+              className="rounded-full p-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link"
             >
               <X className="h-3 w-3" />
             </button>
@@ -869,7 +869,7 @@ function TraitPicker({ label, value, max, lang, onToggle, weak }: {
             value=""
             aria-label={label}
             onChange={(e) => { if (e.target.value) onToggle(e.target.value) }}
-            className="h-6 max-w-[11rem] rounded-full border border-dashed border-hextech-border-dim bg-hextech-black/40 px-2 text-[11px] text-hextech-text-dim hover:border-hextech-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold"
+            className="h-6 max-w-[11rem] rounded-full border border-dashed border-hextech-border-dim bg-hextech-black/40 px-2 text-[11px] text-hextech-text-dim hover:border-hextech-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link"
           >
             <option value="">{t('team.lft.traits.add')}</option>
             {fundamentalCatalog(lang).map((c) => (
@@ -918,7 +918,7 @@ function DesignSection({ design, multi, onChange }: { design: LftDesign; multi: 
                 aria-checked={design.look.background === id}
                 title={t(`team.cardLook.patterns.${id}`)}
                 onClick={() => setLook({ background: id })}
-                className={cn('rounded-md border-2 p-px focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hextech-gold', design.look.background === id ? 'border-hextech-gold' : 'border-transparent hover:border-hextech-border')}
+                className={cn('rounded-md border-2 p-px focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link', design.look.background === id ? 'border-hextech-gold' : 'border-transparent hover:border-hextech-border')}
               >
                 <CardPatternThumb id={id} look={{ ...design.look, blur: 0 }} className="aspect-[4/7] w-full" />
               </button>

@@ -22,8 +22,8 @@ import { userUpdateSchema } from '../../electron/main/ipc/validate'
 beforeEach(() => h.rows.clear())
 
 describe('player filters', () => {
-  it('first launch: my notes and the micro-review only', async () => {
-    expect(DEFAULT_PLAYER_FILTERS).toMatchObject({ notes: true, microReview: true, mistakes: false, deaths: false, dragon: false, turrets: false, fights: false, zoom: 1 })
+  it('first launch: my notes, the micro-review and the detected mistakes (R-3)', async () => {
+    expect(DEFAULT_PLAYER_FILTERS).toMatchObject({ notes: true, microReview: true, mistakes: true, deaths: false, dragon: false, turrets: false, fights: false, zoom: 1 })
     expect(await getPlayerFilters()).toEqual(DEFAULT_PLAYER_FILTERS)
   })
   it('each change is saved and kept: never reset by a later read', async () => {

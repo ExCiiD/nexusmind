@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLAME_PALETTES, flameIntensity, flameTier, hexToRgb01 } from '../../src/lib/awardFlame'
+import { FLAME_PALETTES, FLAME_RAMPS, flameCoverage, flameHeat, flameTier } from '../../src/lib/awardFlame'
 
 describe('flameTier', () => {
   it('follows the MVP streak thresholds', () => {
@@ -22,27 +22,23 @@ describe('flameTier', () => {
   it('has a palette for every tier', () => {
     for (const s of [1, 2, 3, 5, 8]) expect(FLAME_PALETTES[flameTier(s)!]).toBeDefined()
   })
-
-  it('burns bigger and faster as the tier climbs', () => {
-    const scales = (['grey', 'white', 'blue', 'red', 'purple'] as const).map((t) => flameIntensity(t).scale)
-    expect(scales).toEqual([0.78, 0.89, 1, 1.11, 1.22])
-    expect(flameIntensity('purple').speed).toBeLessThan(flameIntensity('grey').speed)
-  })
 })
 
-describe('hexToRgb01', () => {
-  it('turns a hex colour into shader floats', () => {
-    expect(hexToRgb01('#ff0000')).toEqual([1, 0, 0])
-    expect(hexToRgb01('336699')).toEqual([0.2, 0.4, 0.6])
+describe('the Mix fire', () => {
+  it('covers more of the outline as the streak grows, the whole loop from 12 weeks', () => {
+    expect(flameCoverage(0)).toBe(0)
+    expect(flameCoverage(1)).toBeCloseTo(0.05)
+    expect(flameCoverage(3)).toBeGreaterThan(flameCoverage(2))
+    expect(flameCoverage(12)).toBeGreaterThan(1)
+    expect(flameCoverage(40)).toBe(flameCoverage(12))
   })
-
-  it('falls back to white on anything else', () => {
-    expect(hexToRgb01('rgba(1,2,3,1)')).toEqual([1, 1, 1])
+  it('heats from 0 to 1 over 12 weeks', () => {
+    expect([0, 1, 6.5, 12, 30].map(flameHeat)).toEqual([0, 0, 0.5, 1, 1])
   })
-
-  it('parses every palette colour the shader reads', () => {
-    for (const p of Object.values(FLAME_PALETTES)) {
-      for (const c of [p.deep, p.mid, p.light, p.core]) expect(/^#[0-9a-f]{6}$/i.test(c)).toBe(true)
+  it('has a 5-stop ramp of hex colours per tier', () => {
+    for (const t of Object.keys(FLAME_PALETTES) as Array<keyof typeof FLAME_RAMPS>) {
+      expect(FLAME_RAMPS[t]).toHaveLength(5)
+      for (const c of FLAME_RAMPS[t]) expect(c).toMatch(/^#[0-9a-f]{6}$/i)
     }
   })
 })

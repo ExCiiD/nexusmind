@@ -12,7 +12,10 @@
  *   open (someone added me) reads my groups again, so its channels open.
  */
 import { BrowserWindow, ipcMain } from 'electron'
-import { createRealtimeHub, joinsUnknownGroup, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus } from '../../../src/lib/realtimeCore'
+import {
+  createRealtimeHub, joinsUnknownGroup, readRealtimeSwitch, SWITCH_REFRESH_MS,
+  type FlagsClientLike, type RealtimeClientLike, type RealtimeEvent, type RealtimeHub, type RealtimeStatus,
+} from '../../../src/lib/realtimeCore'
 import { getSupabase, getSessionUserId, isCloudConfigured } from './supabase'
 
 const GROUPS_REFRESH_MS = 15 * 60_000
@@ -22,6 +25,7 @@ const GROUPS_FOLLOW_MS = 2_000
 let hub: RealtimeHub | null = null
 let currentUid: string | null = null
 let groupsTimer: ReturnType<typeof setInterval> | null = null
+let switchTimer: ReturnType<typeof setInterval> | null = null
 let groupsFollow: ReturnType<typeof setTimeout> | null = null
 /** The groups the hub has channels for. */
 let currentGroups = new Set<string>()
@@ -64,6 +68,15 @@ export async function refreshRealtimeGroups(): Promise<void> {
   } catch { /* next refresh */ }
 }
 
+/**
+ * The remote kill switch (incident 30/11): public.app_flags `realtime`. Off closes every channel, the screens poll as
+ * without Realtime. Unreadable (database down): the hub keeps its current state.
+ */
+async function applySwitch(): Promise<void> {
+  const on = await readRealtimeSwitch(getSupabase() as unknown as FlagsClientLike)
+  if (on !== null) hub?.setEnabled(on)
+}
+
 function followGroups(e: RealtimeEvent): void {
   if (joinsUnknownGroup(e, currentGroups) && !groupsFollow) {
     groupsFollow = setTimeout(() => { groupsFollow = null; void refreshRealtimeGroups() }, GROUPS_FOLLOW_MS)
@@ -84,10 +97,13 @@ async function startFor(uid: string): Promise<void> {
     })
   }
   currentUid = uid
+  // The switch first: an app started during an incident never joins at all.
+  await applySwitch()
   const ids = await myGroupIds(uid).catch(() => [])
   currentGroups = new Set(ids)
   hub.start(uid, ids)
   if (!groupsTimer) groupsTimer = setInterval(() => { void refreshRealtimeGroups() }, GROUPS_REFRESH_MS)
+  if (!switchTimer) switchTimer = setInterval(() => { void applySwitch() }, SWITCH_REFRESH_MS)
 }
 
 function stopAll(): void {
@@ -95,6 +111,7 @@ function stopAll(): void {
   currentUid = null
   currentGroups = new Set()
   if (groupsTimer) { clearInterval(groupsTimer); groupsTimer = null }
+  if (switchTimer) { clearInterval(switchTimer); switchTimer = null }
   if (groupsFollow) { clearTimeout(groupsFollow); groupsFollow = null }
 }
 

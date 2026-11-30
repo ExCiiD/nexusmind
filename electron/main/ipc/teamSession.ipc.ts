@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { validatedHandle } from './validate'
 import * as teamSessions from '../cloud/teamSessions'
+import { quietWhenSignedOut } from './quietSignedOut'
 import { getLiveSessionsCached, refreshLiveSessions } from '../sync/syncService'
 
 const uuid = z.string().uuid()
@@ -88,8 +89,9 @@ export function registerTeamSessionHandlers() {
   // What my groups give me (docs/AUDIT_LIAISONS.md L2-L6).
   validatedHandle('my-team:next-event', z.tuple([]), () => teamSessions.myNextEvent())
   validatedHandle('my-team:open-tasks', z.tuple([]), () => teamSessions.myOpenTasks())
-  validatedHandle('my-team:session-objectives', z.tuple([]), () => teamSessions.mySessionObjectives())
-  validatedHandle('my-team:vod-action-items', z.tuple([z.boolean().optional()]), (_e, all) => teamSessions.myVodActionItems(all))
+  // 30/11/2026: read by « Mon plan » and the team card at start-up; signed out = nothing to show (quietSignedOut.ts).
+  validatedHandle('my-team:session-objectives', z.tuple([]), quietWhenSignedOut(() => teamSessions.mySessionObjectives(), () => []))
+  validatedHandle('my-team:vod-action-items', z.tuple([z.boolean().optional()]), quietWhenSignedOut((_e: unknown, all?: boolean) => teamSessions.myVodActionItems(all), () => []))
   validatedHandle('session-prep:get', z.tuple([uuid]), (_e, sessionId) => teamSessions.sessionPrepGet(sessionId))
   validatedHandle('session-prep:ready-for-events', z.tuple([z.array(uuid).max(200)]), (_e, ids) => teamSessions.sessionPrepReadyForEvents(ids))
   validatedHandle('session-prep:set-message', z.tuple([uuid, z.string().max(280).nullable()]), (_e, sessionId, text) => teamSessions.sessionPrepSetMessage(sessionId, text))

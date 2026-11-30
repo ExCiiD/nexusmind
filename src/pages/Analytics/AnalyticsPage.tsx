@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { StatsLandingPage } from '@/pages/DetailedStats/StatsLandingPage'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,13 +17,15 @@ import { Badge } from '@/components/ui/badge'
 import { useLocalizedFundamental, useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { formatKDA, formatGameTime } from '@/lib/utils'
 import { cn } from '@/lib/utils'
-import { TrendingUp, History, Award, BarChart3, Calendar, ClipboardList, Info, Table2, Swords, Plus } from 'lucide-react'
+import { Calendar, ClipboardList, Info, Swords, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FundamentalFilter } from './FundamentalFilter'
 import { ProgressSummary } from './ProgressSummary'
 import { EmptyState, Skeleton, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { ANALYTICS_KEY, BADGES_KEY } from '@/lib/pageQueries'
+import { nf, fmtDate } from '@/lib/format'
+import { laneLabel } from '@/lib/laneLabel'
 
 const LS_TAB_KEY = 'analytics_tab'
 const LS_FILTER_KEY = 'analytics_filter_fundamentals'
@@ -109,8 +112,10 @@ export function AnalyticsPage() {
   const [selectedFundamentalIds, setSelectedFundamentalIdsRaw] = useState<string[] | null>(() => readIds(LS_FILTER_KEY))
   const [trendSelectedIds, setTrendSelectedIdsRaw] = useState<string[] | null>(() => readIds(LS_TREND_FILTER_KEY))
   const [params, setParams] = useSearchParams()
-  const [activeTab, setActiveTabRaw] = useState<string>(() => params.get('tab') ?? localStorage.getItem(LS_TAB_KEY) ?? 'detailed')
-  useEffect(() => { const tab = params.get('tab'); if (tab) setActiveTabRaw(tab) }, [params])
+  // F-2: three tabs (Analyse, Progression, Succès). The former « detailed », « history » and « stats » land on them.
+  const TAB_ALIAS: Record<string, string> = { detailed: 'analysis', stats: 'analysis', history: 'progress' }
+  const [activeTab, setActiveTabRaw] = useState<string>(() => { const raw = params.get('tab') ?? localStorage.getItem(LS_TAB_KEY) ?? 'analysis'; return TAB_ALIAS[raw] ?? raw })
+  useEffect(() => { const tab = params.get('tab'); if (tab) setActiveTabRaw(TAB_ALIAS[tab] ?? tab) }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
   // Period filter (applies to chart 1)
   const [timePeriod, setTimePeriodRaw] = useState<TimePeriod>(() => (localStorage.getItem(LS_PERIOD_KEY) as TimePeriod) ?? 'all')
 
@@ -257,6 +262,31 @@ export function AnalyticsPage() {
     .filter((d) => Math.abs(d.delta) >= 0.05)
     .sort((a, b) => b.delta - a.delta)
 
+  const STATS_BLOCK = (
+    <div className="space-y-4">
+          {stats && stats.totalGames > 0 ? (
+            <>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                <StatCard label={t('analytics.statsLabels.totalGames')} value={stats.totalGames.toString()} />
+                <StatCard label={t('analytics.statsLabels.avgKda')} value={nf(stats.avgKDA, 2)} />
+                <StatCard label={t('analytics.statsLabels.avgCsMin')} value={nf(stats.avgCSPerMin, 1)} />
+                <StatCard label={t('analytics.statsLabels.avgVision')} value={nf(stats.avgVisionScore, 1)} />
+                <StatCard label={t('analytics.statsLabels.objSuccess')} value={`${stats.objectiveSuccessRate}%`} />
+                <StatCard label={t('analytics.statsLabels.sessions')} value={(stats as any).sessionsCompleted?.toString() ?? '0'} />
+              </div>
+              <Card>
+                <CardHeader><CardTitle>{t('analytics.statsLabels.winRate')}</CardTitle></CardHeader>
+                <CardContent><WinrateChart wins={stats.wins} losses={stats.losses} /></CardContent>
+              </Card>
+            </>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center text-hextech-text-dim">{t('analytics.charts.noStats')}</CardContent>
+            </Card>
+          )}
+    </div>
+  )
+
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
@@ -266,18 +296,18 @@ export function AnalyticsPage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="detailed"><Table2 className="mr-1 h-4 w-4" /> {t('analytics.tabs.detailed')}</TabsTrigger>
-          <TabsTrigger value="progress"><TrendingUp className="mr-1 h-4 w-4" /> {t('analytics.tabs.progress')}</TabsTrigger>
-          <TabsTrigger value="history"><History className="mr-1 h-4 w-4" /> {t('analytics.tabs.gameHistory')}</TabsTrigger>
-          <TabsTrigger value="badges"><Award className="mr-1 h-4 w-4" /> {t('analytics.tabs.achievements')}</TabsTrigger>
-          <TabsTrigger value="stats"><BarChart3 className="mr-1 h-4 w-4" /> {t('analytics.tabs.stats')}</TabsTrigger>
+          <TabsTrigger value="analysis">{t('analytics.tabs.analysis')}</TabsTrigger>
+          <TabsTrigger value="progress">{t('analytics.tabs.progress')}</TabsTrigger>
+          <TabsTrigger value="badges">{t('analytics.tabs.achievements')}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="detailed">
-          {activeTab === 'detailed' && <StatsLandingPage />}
+        <TabsContent value="analysis" className="space-y-6">
+          {activeTab === 'analysis' && <StatsLandingPage view="analysis" />}
+          {activeTab === 'analysis' && STATS_BLOCK}
         </TabsContent>
 
         <TabsContent value="progress" className="space-y-4">
+          {activeTab === 'progress' && <StatsLandingPage view="progression" />}
           {/* 1. Where I stand — the essentials before any chart */}
           <ProgressSummary latest={bilanLatest} previous={bilanPrevious} labelOf={labelOf} latestDate={latestBilanDate} />
 
@@ -366,7 +396,7 @@ export function AnalyticsPage() {
                       <li key={c.id} className="flex justify-between gap-2">
                         <span className="truncate">{labelOf(c.id)}</span>
                         <span className={c.delta > 0 ? 'text-hextech-green' : 'text-[#E24C3A]'}>
-                          {c.delta > 0 ? '+' : ''}{c.delta.toFixed(1)}
+                          {c.delta > 0 ? '+' : ''}{nf(c.delta, 1)}
                         </span>
                       </li>
                     ))}
@@ -375,9 +405,7 @@ export function AnalyticsPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="history" className="space-y-4">
+          <h2 className="t-section pt-4">{t('analytics.tabs.gameHistory')}</h2>
           {gameHistory.length === 0 ? (
             <EmptyState
               icon={Swords}
@@ -391,9 +419,9 @@ export function AnalyticsPage() {
                 <CardContent className="flex items-center gap-4 p-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-hextech-text-bright">{game.champion}</span>
+                      <span className="font-semibold text-hextech-text-bright"><ChampName id={game.champion} /></span>
                       <Badge variant={game.win ? 'success' : 'destructive'}>{game.win ? t('history.win') : t('history.loss')}</Badge>
-                      <span className="text-xs text-hextech-text-dim">{game.role}</span>
+                      <span className="text-xs text-hextech-text-dim">{laneLabel(game.role)}</span>
                     </div>
                     <div className="mt-1 text-sm text-hextech-text">
                       {formatKDA(game.kills, game.deaths, game.assists)} | {t('analytics.game.cs')} {game.cs} | {t('analytics.game.vision')} {game.visionScore} | {formatGameTime(game.duration)}
@@ -405,7 +433,7 @@ export function AnalyticsPage() {
                     )}
                   </div>
                   <div className="text-right">
-                    <div className="text-xs text-hextech-text-dim">{new Date(game.gameEndAt).toLocaleDateString()}</div>
+                    <div className="text-xs text-hextech-text-dim">{fmtDate(game.gameEndAt)}</div>
                     {game.review && (
                       <Badge variant="outline" className="mt-1">
                         {game.review.objectiveRespected ? t('analytics.game.objSuccess') : t('analytics.game.objFail')}
@@ -435,28 +463,6 @@ export function AnalyticsPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="stats" className="space-y-4">
-          {stats && stats.totalGames > 0 ? (
-            <>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                <StatCard label={t('analytics.statsLabels.totalGames')} value={stats.totalGames.toString()} />
-                <StatCard label={t('analytics.statsLabels.avgKda')} value={stats.avgKDA.toFixed(2)} />
-                <StatCard label={t('analytics.statsLabels.avgCsMin')} value={stats.avgCSPerMin.toFixed(1)} />
-                <StatCard label={t('analytics.statsLabels.avgVision')} value={stats.avgVisionScore.toFixed(1)} />
-                <StatCard label={t('analytics.statsLabels.objSuccess')} value={`${stats.objectiveSuccessRate}%`} />
-                <StatCard label={t('analytics.statsLabels.sessions')} value={(stats as any).sessionsCompleted?.toString() ?? '0'} />
-              </div>
-              <Card>
-                <CardHeader><CardTitle>{t('analytics.statsLabels.winRate')}</CardTitle></CardHeader>
-                <CardContent><WinrateChart wins={stats.wins} losses={stats.losses} /></CardContent>
-              </Card>
-            </>
-          ) : (
-            <Card>
-              <CardContent className="py-12 text-center text-hextech-text-dim">{t('analytics.charts.noStats')}</CardContent>
-            </Card>
-          )}
-        </TabsContent>
       </Tabs>
     </div>
   )

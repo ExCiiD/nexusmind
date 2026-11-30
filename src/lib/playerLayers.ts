@@ -2,7 +2,7 @@
  * The Review's single video player (DECISIONS 21/11 « Un seul lecteur vidéo », « la barre actuelle, améliorée » and
  * « il y a besoin de filtres »; spec DESIGN_STATE § 19): what its timeline shows, chosen in the « Filtres » menu.
  * - TOI: my notes, micro-review, detected mistakes, deaths. PARTIE: each objective type (with an « all » tri-state),
- *   fights. Default: my notes + micro-review only. Remembered (local setting).
+ *   fights. Default: my notes, micro-review and the detected mistakes (R-3, 29/11). Remembered (local setting).
  * - Markers closer than 26 px merge into one pill: up to 2 glyphs by priority, and a counter.
  * - In micro-review mode, the markers outside the moment's window drop to 32 %.
  * Pure, tested.
@@ -19,7 +19,7 @@ export const PLAYER_LAYERS: PlayerLayer[] = [...SELF_LAYERS, ...GAME_LAYERS]
 export type PlayerLayers = Record<PlayerLayer, boolean>
 
 export const DEFAULT_LAYERS: PlayerLayers = {
-  notes: true, microReview: true, mistakes: false, deaths: false,
+  notes: true, microReview: true, mistakes: true, deaths: false,
   dragon: false, baron: false, herald: false, grubs: false, turrets: false, inhibs: false, fights: false,
 }
 export const LAYERS_STORAGE_KEY = 'nm.reviewPlayer.layers'

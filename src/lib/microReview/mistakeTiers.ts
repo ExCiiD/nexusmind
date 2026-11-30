@@ -1,25 +1,40 @@
 /**
- * Tiers of the Mistake Lab: fatal, critical, medium, trivial (docs/moteur/engine-reports/2026-11-28-tiers-erreurs.md).
+ * Severity of the Mistake Lab, refonte v2 (docs/moteur/engine-reports/2026-11-29-refonte-v2-gold.md, decisions 29/11):
+ * fatale / grave / moyenne / anodine, from the GOLD the mistake cost the team, against thresholds that follow the clock.
+ * It replaces the 28/11 tiers (docs/moteur/engine-reports/2026-11-28-tiers-erreurs.md) and keeps their ids: `fatal` =
+ * fatale, `critical` = grave, `medium` = moyenne, `trivial` = anodine (SEVERITY_OF_TIER gives the v2 words). The pending
+ * « critique » rule (V1-V4, lane gap) is dropped: grave = team cost ≥ 0.45 F(t).
  *
- * The tier of an occurrence is MEASURED (what the mistake cost in gold to the team and to the lane), not fixed by the rule
- * that detects it like the 1-3 severity. The cost is counted event by event in the "wake" of the mistake (the bounty of a
- * death, the farm lost while dead, what the enemy takes meanwhile minus what we take back), and the minute curves are
- * read only for the snowball. Pure: a Match-V5 + Timeline-V5 pair and the player's mistakes in, a tier and its reason out.
- * No Riot request. Every threshold lives in TIER_SPEC (calibrated by scripts/calibrate-tiers.ts).
+ * The cost is counted event by event in the "wake" of the mistake (the bounty of a death, the farm lost while dead, what
+ * the enemy takes meanwhile minus what we take back), and the minute curve is read only for the team snowball. Pure: a
+ * Match-V5 + Timeline-V5 pair and the player's mistakes in, a tier, its gold and its reason out. No Riot request. Every
+ * threshold lives in TIER_SPEC (calibrated by scripts/calibrate-tiers.ts and the 29/11 gold calibration).
  */
 import { dist, inBaseBox, type Point, type TeamId } from './geometry'
+import { leaderWeight, winconStints, type WeightReason } from './winCondition'
 import { buildLedgerTrack, killChains, killGold, plateGold, type LedgerTrack } from './ledgerCore'
-import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveKindOf, winProbAt, winProbabilityCurve } from './winProbability'
+import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveGoldEq, objectiveKindOf, winProbAt, winProbabilityCurve } from './winProbability'
 import { objectiveRules, type ObjectiveRulesBlock } from './objectiveRules'
 
-export const TIER_VERSION = 1
+/** 3 = refonte v2 gold severity (29/11): every stored tier is recomputed. */
+export const TIER_VERSION = 3
 
 export type MistakeTier = 'fatal' | 'critical' | 'medium' | 'trivial'
+/** The v2 words of a tier (DIRECTION.md « Système de design v2 » § V1). */
+export type MistakeSeverity = 'fatale' | 'grave' | 'moyenne' | 'anodine'
+export const SEVERITY_OF_TIER: Record<MistakeTier, MistakeSeverity> = { fatal: 'fatale', critical: 'grave', medium: 'moyenne', trivial: 'anodine' }
+export const TIER_OF_SEVERITY: Record<MistakeSeverity, MistakeTier> = { fatale: 'fatal', grave: 'critical', moyenne: 'medium', anodine: 'trivial' }
+
+/**
+ * `team-gap`: the wake cost (every severity). `team-snowball`: three falling minutes of the team curve. `after-fatal`,
+ * `precedes`, `garbage`: the rules kept from the 28/11 tiers. `lane-gap`, `lane-snowball`, `deficit`: 28/11 only, no
+ * longer produced (kept so older payloads still type-check).
+ */
 export type TierReasonKind =
   | 'team-gap' | 'team-snowball' | 'lane-gap' | 'lane-snowball' | 'deficit' | 'after-fatal' | 'precedes' | 'garbage'
 export interface TierReason {
   kind: TierReasonKind
-  /** The amount in gold (team or lane), or the gap lost over the snowball. */
+  /** The amount in gold (team), or the gap lost over the snowball. */
   gold: number
   /** Length of the window the amount was counted over, in minutes (wake or snowball). */
   minutes?: number
@@ -38,21 +53,32 @@ export interface TierReason {
 export interface TierResult {
   tier: MistakeTier
   reason: TierReason | null
+  /**
+   * What the mistake cost the team, in gold (the wake cost, ≥ 0, rounded), whatever its severity: garbage time and
+   * « after a fatal » change the severity, never the gold. Absent for a manual mistake with no date.
+   */
+  gold?: number
   /** late back / unused gold and the mistake they caused share a chain: counted once in the "fatales de la partie". */
   chainId?: string
   chainRole?: 'cause' | 'effect'
+  /**
+   * ×2 when the player was a win condition of their team at that moment (decision W2, 27/11; phase 3): detected mistakes
+   * only, never a trivial one. Independent of the tier (the tier says what the mistake cost, the weight who made it).
+   */
+  weight?: 1 | 2
+  weightReason?: WeightReason | null
 }
 export interface TierMistake { key: string; tagSlug: string; tSec: number; autoDetected: boolean }
 
 // ── Spec ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const TIER_SPEC = {
-  /** T_fatal(t) in gold, piecewise linear: 700 until 5:00, 1 600 at 25:00 (+45 g/min), 3 000 at 35:00 (+140 g/min), flat after. */
+  /** F(t) in gold, piecewise linear: 700 until 5:00, 1 600 at 25:00 (+45 g/min), 3 000 at 35:00 (+140 g/min), flat after. */
   fatal: { early: 700, earlyUntilSec: 300, mid: 1600, midAtSec: 1500, late: 3000, lateAtSec: 2100 },
-  /** Critical threshold = this share of the fatal one. */
-  criticalShare: 0.71,
-  /** XP counts less than gold, and not before 5:00. */
-  xpWeight: 0.4, xpFromSec: 300, xpDeficitWeight: 0.53,
+  /** grave ≥ this share of F(t), moyenne ≥ that one; below = anodine (decision 29/11, report § 1.3). */
+  graveShare: 0.45, mediumShare: 0.2,
+  /** XP counts less than gold, and not before 5:00 (team curve of the snowball). */
+  xpWeight: 0.4, xpFromSec: 300,
   minionGold: 21,
   /** Window of the farm rate that a death costs. */
   farmLookbackSec: 180,
@@ -63,8 +89,6 @@ export const TIER_SPEC = {
   /** An objective taken after two allies were already dead is not imputed. */
   alreadyDeadAllies: 2,
   snowball: { steps: 3, preSlopePerMin: -50, shareOfFatal: 0.5, eligibleBeforeSec: 60, eligibleAfterSec: 60 },
-  /** cs-deficit / xp-deficit: critical from this lane gap in gold, never fatal. */
-  deficitCritical: 500,
   /** late back → mistake that follows, within this window and with no trip to base in between. */
   chainWindowSec: 90,
   /** Garbage time is judged from `fromSec` only: early on the P(win) estimate swings with a single kill. */
@@ -73,7 +97,7 @@ export const TIER_SPEC = {
 type Widen<T> = T extends number ? number : T extends object ? { [K in keyof T]: Widen<T[K]> } : T
 export type TierSpec = Widen<typeof TIER_SPEC>
 
-/** T_fatal at `sec`. */
+/** F(t), the fatale threshold at `sec`. */
 export function fatalThreshold(sec: number, spec: TierSpec = TIER_SPEC): number {
   const F = spec.fatal
   if (sec <= F.earlyUntilSec) return F.early
@@ -81,10 +105,26 @@ export function fatalThreshold(sec: number, spec: TierSpec = TIER_SPEC): number 
   if (sec <= F.lateAtSec) return F.mid + ((F.late - F.mid) * (sec - F.midAtSec)) / (F.lateAtSec - F.midAtSec)
   return F.late
 }
-export const criticalThreshold = (sec: number, spec: TierSpec = TIER_SPEC): number => spec.criticalShare * fatalThreshold(sec, spec)
+/** The grave threshold (0.45 F). The name stays from the 28/11 tiers (`critical` = grave). */
+export const criticalThreshold = (sec: number, spec: TierSpec = TIER_SPEC): number => spec.graveShare * fatalThreshold(sec, spec)
+export const mediumThreshold = (sec: number, spec: TierSpec = TIER_SPEC): number => spec.mediumShare * fatalThreshold(sec, spec)
 
-/** Gold equivalent of an objective on the winZ scale (≈ 37 × weight × minutes: Dragon at 10:00 ≈ 370, Baron at 25:00 ≈ 1 870). */
-export const objectiveGoldEq = (weight: number, minutes: number): number => Math.round((0.28 * weight) / (0.0075 / Math.max(minutes, 5)))
+/** The thresholds the help shows (« Seuils des glyphes »), rounded to 5 g. */
+export function severityThresholds(sec: number, spec: TierSpec = TIER_SPEC): { fatale: number; grave: number; moyenne: number } {
+  const r5 = (x: number) => Math.round(x / 5) * 5
+  return { fatale: r5(fatalThreshold(sec, spec)), grave: r5(criticalThreshold(sec, spec)), moyenne: r5(mediumThreshold(sec, spec)) }
+}
+
+/** The severity of a gold cost at `sec`, before the game rules (garbage, after a fatal, chains, snowball). */
+export function tierOfGold(gold: number, sec: number, spec: TierSpec = TIER_SPEC): MistakeTier {
+  if (gold >= fatalThreshold(sec, spec)) return 'fatal'
+  if (gold >= criticalThreshold(sec, spec)) return 'critical'
+  if (gold >= mediumThreshold(sec, spec)) return 'medium'
+  return 'trivial'
+}
+
+/** Gold equivalent of an objective (winProbability.ts), re-exported for the tiers' callers. */
+export { objectiveGoldEq }
 
 // ── Context ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -94,10 +134,7 @@ interface Ctx {
   pid: number
   us: TeamId
   them: TeamId
-  mine: number[]
-  theirs: number[]
   teamGap: number[]
-  laneGap: number[]
   curve: number[]
   rules: ObjectiveRulesBlock | null
   ourIds: number[]
@@ -106,29 +143,32 @@ interface Ctx {
 
 const minutesOf = (sec: number) => sec / 60
 
-function buildCtx(match: any, timeline: any, pid: number, spec: TierSpec, trIn?: LedgerTrack | null): Ctx | null {
+/** Per-team pieces of a context, shared by the players of a team (the objective rules are the costly part). */
+interface TeamPieces { teamGap: number[]; curve: number[]; rules: ObjectiveRulesBlock | null; ourIds: number[]; enemyIds: number[] }
+
+function teamPieces(match: any, timeline: any, tr: LedgerTrack, us: TeamId, spec: TierSpec): TeamPieces {
+  const them: TeamId = us === 100 ? 200 : 100
+  const ourIds = tr.parts.filter((p) => p.teamId === us).map((p) => p.participantId as number)
+  const enemyIds = tr.parts.filter((p) => p.teamId === them).map((p) => p.participantId as number)
+  // Value of a frame for a player: gold, plus XP at a lower weight from 5:00 (decision 1, 28/11).
+  const value = (i: number, id: number) => tr.goldOf(i, id) + (i * 60 >= spec.xpFromSec ? spec.xpWeight * tr.xpOf(i, id) : 0)
+  const sum = (i: number, list: number[]) => list.reduce((s, id) => s + value(i, id), 0)
+  const teamGap = Array.from({ length: tr.frames.length }, (_, i) => sum(i, ourIds) - sum(i, enemyIds))
+  let rules: ObjectiveRulesBlock | null = null
+  try { rules = objectiveRules(match, timeline, us, tr) } catch { rules = null }
+  return { teamGap, curve: winProbabilityCurve(tr.frames, (id) => tr.teamOf(id), us), rules, ourIds, enemyIds }
+}
+
+function buildCtx(match: any, timeline: any, pid: number, spec: TierSpec, trIn?: LedgerTrack | null, pieces?: Map<number, TeamPieces>): Ctx | null {
   const tr = trIn ?? buildLedgerTrack(match, timeline)
   if (!tr) return null
   const me = tr.parts.find((p) => p.participantId === pid)
   if (!me || (me.teamId !== 100 && me.teamId !== 200)) return null
   const us = me.teamId as TeamId
   const them: TeamId = us === 100 ? 200 : 100
-  const role = tr.positionOf(me)
-  const ids = (team: number, roles: string[]) => tr.parts.filter((p) => p.teamId === team && roles.includes(tr.positionOf(p))).map((p) => p.participantId as number)
-  const group = role === 'BOTTOM' || role === 'UTILITY' ? ['BOTTOM', 'UTILITY'] : [role]
-  const mine = ids(us, group)
-  const theirs = ids(them, group)
-  const ourIds = tr.parts.filter((p) => p.teamId === us).map((p) => p.participantId as number)
-  const enemyIds = tr.parts.filter((p) => p.teamId === them).map((p) => p.participantId as number)
-  // Value of a frame for a player: gold, plus XP at a lower weight from 5:00 (decision 1).
-  const value = (i: number, id: number) => tr.goldOf(i, id) + (i * 60 >= spec.xpFromSec ? spec.xpWeight * tr.xpOf(i, id) : 0)
-  const sum = (i: number, list: number[]) => list.reduce((s, id) => s + value(i, id), 0)
-  const n = tr.frames.length
-  const teamGap = Array.from({ length: n }, (_, i) => sum(i, ourIds) - sum(i, enemyIds))
-  const laneGap = Array.from({ length: n }, (_, i) => sum(i, mine) - sum(i, theirs))
-  let rules: ObjectiveRulesBlock | null = null
-  try { rules = objectiveRules(match, timeline, us, tr) } catch { rules = null }
-  return { spec, tr, pid, us, them, mine, theirs, teamGap, laneGap, curve: winProbabilityCurve(tr.frames, (id) => tr.teamOf(id), us), rules, ourIds, enemyIds }
+  let tp = pieces?.get(us)
+  if (!tp) { tp = teamPieces(match, timeline, tr, us, spec); pieces?.set(us, tp) }
+  return { spec, tr, pid, us, them, ...tp }
 }
 
 /** Per-minute CS (lane + jungle) of a group over the lookback before `ms`. */
@@ -137,12 +177,6 @@ function csRate(c: Ctx, ids: number[], ms: number): number {
   const i0 = Math.max(0, i1 - Math.round(c.spec.farmLookbackSec / 60))
   if (i1 <= i0) return 0
   return ids.reduce((s, id) => s + (c.tr.csOf(i1, id) - c.tr.csOf(i0, id)), 0) / (i1 - i0)
-}
-function xpRate(c: Ctx, ids: number[], ms: number): number {
-  const i1 = Math.max(0, Math.min(c.tr.frames.length - 1, Math.floor(ms / 60000)))
-  const i0 = Math.max(0, i1 - Math.round(c.spec.farmLookbackSec / 60))
-  if (i1 <= i0) return 0
-  return ids.reduce((s, id) => s + (c.tr.xpOf(i1, id) - c.tr.xpOf(i0, id)), 0) / (i1 - i0)
 }
 
 const teamOfEv = (c: Ctx, e: any): number | undefined => (typeof e.killerId === 'number' && e.killerId > 0 ? c.tr.teamOf(e.killerId) : undefined)
@@ -165,7 +199,7 @@ function objectiveCost(c: Ctx, e: any): number {
   return Math.max(0, Math.min(eq - offset, drop))
 }
 
-interface Cost { team: number; lane: number; parts: NonNullable<TierReason['parts']>; minutes: number }
+interface Cost { team: number; parts: NonNullable<TierReason['parts']>; minutes: number }
 
 /**
  * Immediate cost in the wake of a mistake at `tMs`. A death (`ev`) is counted from the kill to the respawn + 30 s, a
@@ -233,19 +267,23 @@ function wakeCost(c: Ctx, tMs: number, death: any | null): Cost {
   }
   parts.retaliation = Math.min(ourBack, parts.plates + parts.towers + parts.objectives + parts.kills)
   const team = Math.max(0, parts.bounty + parts.farm + parts.plates + parts.towers + parts.objectives + parts.kills - parts.retaliation)
+  return { team, parts, minutes: (endMs - tMs) / 60000 }
+}
 
-  // Lane: the gap the lane opponent gains meanwhile (bounty, farm and XP of the dead, plates of the lane).
-  let lane = 0
-  if (death) {
-    lane = parts.bounty + parts.farm
-    lane += csRate(c, c.theirs, tMs) * durMin * S.minionGold
-    if (tMs >= S.xpFromSec * 1000) lane += S.xpWeight * xpRate(c, c.theirs, tMs) * durMin
+/**
+ * The team cost of every death of a game, from the victim's side (kill event → gold): what a fight cost one team is what
+ * it brought the other, which gives the good moments (gameMoments.ts). One objective-rules read per team.
+ */
+export function deathCosts(match: any, timeline: any, tr: LedgerTrack, spec: TierSpec = TIER_SPEC): Map<any, number> {
+  const pieces = new Map<number, TeamPieces>()
+  const ctxOf = new Map<number, Ctx | null>()
+  const out = new Map<any, number>()
+  for (const k of tr.kills) {
+    if (!ctxOf.has(k.victimId)) ctxOf.set(k.victimId, buildCtx(match, timeline, k.victimId, spec, tr, pieces))
+    const c = ctxOf.get(k.victimId)
+    if (c) out.set(k, wakeCost(c, k.timestamp, k).team)
   }
-  for (const e of c.tr.events) {
-    if (e.type !== 'TURRET_PLATE_DESTROYED' || e.timestamp <= tMs || e.timestamp > endMs) continue
-    if (c.theirs.includes(e.killerId)) lane += plateGold(minutesOf(e.timestamp / 1000))
-  }
-  return { team, lane, parts, minutes: (endMs - tMs) / 60000 }
+  return out
 }
 
 // ── Falls of the curves (snowball) ──────────────────────────────────────────────────────────────────────────────
@@ -270,25 +308,22 @@ function falls(curve: number[], threshold: (sec: number) => number, spec: TierSp
   return out
 }
 
-// ── Tiers ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Severity ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Checkpoint mistakes (a lane gap at a minute, no moment of their own): never the start of a snowball. */
 const DEFICIT = new Set(['cs-deficit', 'xp-deficit'])
 const rounded = (n: number) => Math.round(n)
 
-interface Raw { m: TierMistake; death: any | null; team: number; lane: number; parts: Cost['parts']; minutes: number; tier: MistakeTier; reason: TierReason | null }
+interface Raw { m: TierMistake; death: any | null; gold: number | undefined; tier: MistakeTier; reason: TierReason | null }
 
-function tierFromCost(c: Ctx, sec: number, team: number, lane: number, minutes: number, parts: Cost['parts']): { tier: MistakeTier; reason: TierReason | null } {
-  const tf = fatalThreshold(sec, c.spec), tc = criticalThreshold(sec, c.spec)
-  const mins = Math.max(1, Math.round(minutes))
-  if (team >= tf) return { tier: 'fatal', reason: { kind: 'team-gap', gold: rounded(team), minutes: mins, parts } }
-  if (lane >= tc) return { tier: 'critical', reason: { kind: 'lane-gap', gold: rounded(lane), minutes: mins, parts } }
-  return { tier: 'medium', reason: null }
+function tierFromCost(c: Ctx, sec: number, w: Cost): { tier: MistakeTier; reason: TierReason } {
+  return { tier: tierOfGold(w.team, sec, c.spec), reason: { kind: 'team-gap', gold: rounded(w.team), minutes: Math.max(1, Math.round(w.minutes)), parts: w.parts } }
 }
 
 /**
- * Tiers of one player's mistakes in one game. `pid` = the player's participant id. Null when the pair cannot be read
- * (the caller shows "unknown tier"). Garbage time makes an error trivial; a medium error after the player's OWN fatal
- * one is trivial until the end of the game.
+ * Severity of one player's mistakes in one game. `pid` = the player's participant id. Null when the pair cannot be read
+ * (the caller shows "unknown severity"). Garbage time makes a mistake anodine; a moyenne after the player's OWN fatale is
+ * anodine until the end of the game; late back / unused gold take the severity of what they caused.
  */
 export function computeTiers(match: any, timeline: any, pid: number, mistakes: TierMistake[], spec: TierSpec = TIER_SPEC, track?: LedgerTrack | null): Map<string, TierResult> | null {
   const c = buildCtx(match, timeline, pid, spec, track)
@@ -297,126 +332,117 @@ export function computeTiers(match: any, timeline: any, pid: number, mistakes: T
   const dated = [...mistakes].sort((a, b) => a.tSec - b.tSec)
   const deaths = c.tr.kills.filter((k) => k.victimId === pid)
   const deathNear = (sec: number) => deaths.find((k) => Math.abs(k.timestamp / 1000 - sec) <= 3) ?? null
+  const undated = (m: TierMistake) => !m.autoDetected && m.tSec <= 0
 
   const rawOf = new Map<string, Raw>()
   const evaluate = (m: TierMistake): Raw => {
     const cached = rawOf.get(m.key)
     if (cached) return cached
-    const death = deathNear(m.tSec)
-    const tMs = death ? death.timestamp : m.tSec * 1000
     let r: Raw
-    if (!m.autoDetected && m.tSec <= 0) {
-      r = { m, death: null, team: 0, lane: 0, parts: { bounty: 0, farm: 0, plates: 0, towers: 0, objectives: 0, kills: 0, retaliation: 0 }, minutes: 0, tier: 'medium', reason: null }
-    } else if (DEFICIT.has(m.tagSlug)) {
-      const i = Math.max(0, Math.min(c.laneGap.length - 1, Math.floor(m.tSec / 60)))
-      const csDiff = c.mine.reduce((s, id) => s + c.tr.csOf(i, id), 0) - c.theirs.reduce((s, id) => s + c.tr.csOf(i, id), 0)
-      const xpDiff = c.mine.reduce((s, id) => s + c.tr.xpOf(i, id), 0) - c.theirs.reduce((s, id) => s + c.tr.xpOf(i, id), 0)
-      const behind = -(csDiff * c.spec.minionGold + (i * 60 >= c.spec.xpFromSec ? xpDiff * c.spec.xpDeficitWeight : 0))
-      r = { m, death: null, team: 0, lane: behind, parts: { bounty: 0, farm: 0, plates: 0, towers: 0, objectives: 0, kills: 0, retaliation: 0 }, minutes: 0,
-        tier: behind >= c.spec.deficitCritical ? 'critical' : 'medium',
-        reason: behind >= c.spec.deficitCritical ? { kind: 'deficit', gold: rounded(behind), minutes: Math.max(1, Math.round(m.tSec / 60)) } : null }
+    if (undated(m)) {
+      r = { m, death: null, gold: undefined, tier: 'medium', reason: null }
     } else {
-      const w = wakeCost(c, tMs, death)
-      const t = tierFromCost(c, m.tSec, w.team, w.lane, w.minutes, w.parts)
-      r = { m, death, team: w.team, lane: w.lane, parts: w.parts, minutes: w.minutes, tier: t.tier, reason: t.reason }
+      const death = deathNear(m.tSec)
+      const w = wakeCost(c, death ? death.timestamp : m.tSec * 1000, death)
+      const t = tierFromCost(c, m.tSec, w)
+      r = { m, death, gold: rounded(w.team), tier: t.tier, reason: t.reason }
     }
     rawOf.set(m.key, r)
     return r
   }
 
-  // 1. Immediate cost of every mistake.
+  // 1. Immediate cost of every mistake (late back / unused gold too: their own gold, before the chain).
+  for (const m of dated) evaluate(m)
   const economy = (m: TierMistake) => m.tagSlug === 'late-back' || m.tagSlug === 'unused-gold'
-  for (const m of dated) if (!economy(m)) evaluate(m)
 
-  // 2. Snowball: to the FIRST mistake of the player around the start of each fall of the curve.
+  // 2. Team snowball: the FIRST mistake of the player around the start of each fall of the team curve becomes fatale.
   const teamFalls = falls(c.teamGap, (s) => fatalThreshold(s, c.spec), c.spec)
-  const laneFalls = falls(c.laneGap, (s) => criticalThreshold(s, c.spec), c.spec)
   const E = c.spec.snowball
-  const eligible = (f: Fall) => dated.filter((m) => !economy(m) && !DEFICIT.has(m.tagSlug) && (m.autoDetected || m.tSec > 0) && m.tSec >= f.startSec - E.eligibleBeforeSec && m.tSec < f.startSec + E.eligibleAfterSec)[0]
+  const eligible = (f: Fall) => dated.filter((m) => !economy(m) && !DEFICIT.has(m.tagSlug) && !undated(m) && m.tSec >= f.startSec - E.eligibleBeforeSec && m.tSec < f.startSec + E.eligibleAfterSec)[0]
   for (const f of teamFalls) {
     const m = eligible(f)
     if (!m) continue
     const r = rawOf.get(m.key)!
     if (r.tier !== 'fatal') { r.tier = 'fatal'; r.reason = { kind: 'team-snowball', gold: rounded(f.loss), minutes: E.steps, fromGold: rounded(f.from), toGold: rounded(f.to) } }
   }
-  for (const f of laneFalls) {
-    const m = eligible(f)
-    if (!m) continue
-    const r = rawOf.get(m.key)!
-    if (r.tier === 'medium') { r.tier = 'critical'; r.reason = { kind: 'lane-snowball', gold: rounded(f.loss), minutes: E.steps, fromGold: rounded(f.from), toGold: rounded(f.to) } }
-  }
 
-  // 3. Late back / unused gold take the tier of what they caused.
+  // 3. Late back / unused gold take the severity of what they caused (fatale or grave), sharing its chain.
   const baseVisit = (fromMs: number, toMs: number): boolean => {
     if (c.tr.shopsOf(pid).some((s) => s > fromMs && s < toMs)) return true
-    for (let t = fromMs; t < toMs; t += 5000) { const p = c.tr.posAt(pid, t); const team = c.us; if (p && inBaseBox(p, team)) return true }
+    for (let t = fromMs; t < toMs; t += 5000) { const p = c.tr.posAt(pid, t); if (p && inBaseBox(p, c.us)) return true }
     return false
   }
-  const timeline_ = dated.filter((m) => !economy(m))
+  const severe = (t: MistakeTier): t is 'fatal' | 'critical' => t === 'fatal' || t === 'critical'
+  const others = dated.filter((m) => !economy(m))
   for (const m of dated) {
-    if (!economy(m)) continue
+    if (!economy(m) || undated(m)) continue
+    const own = rawOf.get(m.key)!
+    let res: TierResult = { tier: own.tier, reason: own.reason, gold: own.gold }
     if (m.tagSlug === 'unused-gold') {
       const death = deathNear(m.tSec)
-      const effect = death ? timeline_.find((x) => Math.abs(x.tSec - m.tSec) <= 3) : null
-      let tier: MistakeTier = 'medium', reason: TierReason | null = null, chain: string | undefined
+      const effect = death ? others.find((x) => Math.abs(x.tSec - m.tSec) <= 3) : null
       if (effect) {
         const r = rawOf.get(effect.key)!
-        if (r.tier === 'fatal' || r.tier === 'critical') { tier = r.tier; reason = { kind: 'precedes', gold: r.reason?.gold ?? 0, atSec: effect.tSec, chainTier: r.tier }; chain = `chain:${effect.key}` }
-      } else if (death) {
-        const w = wakeCost(c, death.timestamp, death)
-        const t = tierFromCost(c, m.tSec, w.team, w.lane, w.minutes, w.parts)
-        if (t.tier === 'fatal' || t.tier === 'critical') { tier = t.tier; reason = t.reason; chain = `chain:death:${rounded(death.timestamp / 1000)}` }
+        if (severe(r.tier)) res = { tier: r.tier, reason: { kind: 'precedes', gold: r.reason?.gold ?? 0, atSec: effect.tSec, chainTier: r.tier }, gold: own.gold, chainId: `chain:${effect.key}`, chainRole: 'cause' }
+      } else if (death && severe(own.tier)) {
+        res = { ...res, chainId: `chain:death:${rounded(death.timestamp / 1000)}`, chainRole: 'cause' }
       }
-      out.set(m.key, { tier, reason, ...(chain ? { chainId: chain, chainRole: 'cause' as const } : {}) })
     } else {
       // late-back: the first death or dated mistake in the next 90 s with no trip to base in between.
       const tMs = m.tSec * 1000
       const linkedDeath = deaths.find((k) => k.timestamp > tMs && k.timestamp <= tMs + c.spec.chainWindowSec * 1000)
-      const linkedMistake = timeline_.find((x) => x.tSec > m.tSec && x.tSec <= m.tSec + c.spec.chainWindowSec)
+      const linkedMistake = others.find((x) => x.tSec > m.tSec && x.tSec <= m.tSec + c.spec.chainWindowSec && !undated(x))
       const cand = [linkedDeath ? { ms: linkedDeath.timestamp, death: linkedDeath, mk: null as TierMistake | null } : null, linkedMistake ? { ms: linkedMistake.tSec * 1000, death: null, mk: linkedMistake } : null]
         .filter((x): x is { ms: number; death: any; mk: TierMistake | null } => !!x).sort((a, b) => a.ms - b.ms)[0]
-      let res: TierResult = { tier: 'medium', reason: null }
       if (cand && !baseVisit(tMs + 1000, cand.ms)) {
-        const r = cand.mk ? rawOf.get(cand.mk.key)! : (() => { const w = wakeCost(c, cand.ms, cand.death); const t = tierFromCost(c, cand.ms / 1000, w.team, w.lane, w.minutes, w.parts); return { tier: t.tier, reason: t.reason } as { tier: MistakeTier; reason: TierReason | null } })()
-        if (r.tier === 'fatal' || r.tier === 'critical') {
+        const r = cand.mk ? rawOf.get(cand.mk.key)! : tierFromCost(c, cand.ms / 1000, wakeCost(c, cand.ms, cand.death))
+        if (severe(r.tier)) {
           const at = Math.round(cand.ms / 1000)
-          res = { tier: r.tier, reason: { kind: 'precedes', gold: r.reason?.gold ?? 0, atSec: at, chainTier: r.tier }, chainId: cand.mk ? `chain:${cand.mk.key}` : `chain:death:${at}`, chainRole: 'cause' }
+          res = { tier: r.tier, reason: { kind: 'precedes', gold: r.reason?.gold ?? 0, atSec: at, chainTier: r.tier }, gold: own.gold, chainId: cand.mk ? `chain:${cand.mk.key}` : `chain:death:${at}`, chainRole: 'cause' }
         }
       }
-      out.set(m.key, res)
     }
+    out.set(m.key, res)
   }
   // The effect shares the chain of its cause.
-  for (const [key, r] of out) {
-    if (r.chainRole !== 'cause' || !r.chainId) continue
-    const effectKey = r.chainId.startsWith('chain:death:') ? null : r.chainId.slice('chain:'.length)
-    const eff = effectKey ? rawOf.get(effectKey) : null
-    if (eff && !out.has(effectKey!)) out.set(effectKey!, { tier: eff.tier, reason: eff.reason, chainId: r.chainId, chainRole: 'effect' })
-    void key
+  for (const r of [...out.values()]) {
+    if (r.chainRole !== 'cause' || !r.chainId || r.chainId.startsWith('chain:death:')) continue
+    const effectKey = r.chainId.slice('chain:'.length)
+    const eff = rawOf.get(effectKey)
+    if (eff && !out.has(effectKey)) out.set(effectKey, { tier: eff.tier, reason: eff.reason, gold: eff.gold, chainId: r.chainId, chainRole: 'effect' })
   }
-  for (const [k, r] of rawOf) if (!out.has(k)) out.set(k, { tier: r.tier, reason: r.reason })
+  for (const [k, r] of rawOf) if (!out.has(k)) out.set(k, { tier: r.tier, reason: r.reason, ...(r.gold != null ? { gold: r.gold } : {}) })
 
-  // 4. Garbage time: trivial, never fatal or critical.
+  // 4. Garbage time: anodine (the gold stays).
   for (const m of dated) {
     const p = winProbAt(c.curve, m.tSec * 1000)
     const r = out.get(m.key)
-    if (r && p != null && m.tSec >= c.spec.garbage.fromSec && (p < c.spec.garbage.low || p > c.spec.garbage.high) && (m.autoDetected || m.tSec > 0)) {
-      out.set(m.key, { tier: 'trivial', reason: { kind: 'garbage', gold: 0 } })
+    if (r && p != null && m.tSec >= c.spec.garbage.fromSec && (p < c.spec.garbage.low || p > c.spec.garbage.high) && !undated(m)) {
+      out.set(m.key, { tier: 'trivial', reason: { kind: 'garbage', gold: 0 }, ...(r.gold != null ? { gold: r.gold } : {}) })
     }
   }
 
-  // 5. After the player's OWN fatal mistake, the medium ones are trivial until the end of the game.
+  // 5. After the player's OWN fatale, the moyennes are anodine until the end of the game.
   const firstFatal = dated.map((m) => ({ m, r: out.get(m.key)! })).filter((x) => x.r && x.r.tier === 'fatal').sort((a, b) => a.m.tSec - b.m.tSec)[0]
   if (firstFatal) {
     for (const m of dated) {
       const r = out.get(m.key)
-      if (r && r.tier === 'medium' && m.tSec > firstFatal.m.tSec) out.set(m.key, { tier: 'trivial', reason: { kind: 'after-fatal', gold: 0, afterSec: firstFatal.m.tSec } })
+      if (r && r.tier === 'medium' && m.tSec > firstFatal.m.tSec) out.set(m.key, { tier: 'trivial', reason: { kind: 'after-fatal', gold: 0, afterSec: firstFatal.m.tSec }, ...(r.gold != null ? { gold: r.gold } : {}) })
     }
+  }
+
+  // 6. The leader weight: a detected mistake made while the player was a win condition counts double (never an anodine one).
+  const stints = winconStints(c.tr, c.us)
+  for (const m of dated) {
+    const r = out.get(m.key)
+    if (!r || !m.autoDetected || r.tier === 'trivial') continue
+    const w = leaderWeight(c.tr, stints, pid, m.tSec)
+    if (w.weight === 2) out.set(m.key, { ...r, weight: 2, weightReason: w.reason })
   }
   return out
 }
 
-/** Counts per tier; a chain counts once. `unknown` = the tier could not be computed (no timeline). */
+/** Counts per severity; a chain counts once. `unknown` = the severity could not be computed (no timeline). */
 export function countTiers(results: Array<TierResult | null | undefined>): Record<MistakeTier | 'unknown', number> {
   const n = { fatal: 0, critical: 0, medium: 0, trivial: 0, unknown: 0 }
   const seen = new Set<string>()
@@ -429,4 +455,20 @@ export function countTiers(results: Array<TierResult | null | undefined>): Recor
     n[r.tier]++
   }
   return n
+}
+
+/**
+ * Gold the player lost to their own mistakes in a game: the sum of the occurrences' gold, a chain counted once (its
+ * effect, the mistake that cost the gold). Anodines count (0 g most of the time); missed opportunities never do.
+ */
+export function goldLost(results: Array<TierResult | null | undefined>): number {
+  let total = 0
+  const chains = new Map<string, number>()
+  for (const r of results) {
+    if (!r || r.gold == null) continue
+    if (r.chainId) chains.set(r.chainId, Math.max(chains.get(r.chainId) ?? 0, r.gold))
+    else total += r.gold
+  }
+  for (const g of chains.values()) total += g
+  return total
 }

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDownRight, ArrowUpRight, Minus, Target, Trophy } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { nf } from '@/lib/format'
 
 interface Props {
   latest: Record<string, number>
@@ -39,7 +40,7 @@ export function ProgressSummary({ latest, previous, labelOf, latestDate }: Props
   const up = moves.filter((m) => m.d > 0).slice(0, 2)
   const down = moves.filter((m) => m.d < 0).slice(-2).reverse()
 
-  const fmt = (n: number) => n.toFixed(1)
+  const fmt = (n: number) => nf(n, 1)
 
   return (
     <Card>

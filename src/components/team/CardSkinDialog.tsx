@@ -112,7 +112,7 @@ export function CardSkinDialog({ championId, championName, current, preview, onS
         onFocus={() => setHovered(null)}
         className={cn(
           'group relative h-[150px] w-[112px] overflow-hidden rounded-lg bg-[radial-gradient(120%_90%_at_50%_10%,#3A2552,#140D1E)] text-left transition-shadow',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold focus-visible:ring-offset-2 focus-visible:ring-offset-hextech-dark',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 focus-visible:ring-offset-hextech-dark',
           s.selectable
             ? cn('border hover:shadow-lg', isSel ? 'border-2 border-hextech-gold' : 'border-hextech-border-dim hover:border-hextech-border')
             : 'cursor-not-allowed border border-dashed border-hextech-border',

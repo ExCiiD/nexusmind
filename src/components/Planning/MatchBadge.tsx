@@ -16,7 +16,7 @@ export function MatchBadge({ match, className }: { match: MatchSummary; classNam
     : text
   return (
     <span title={full} aria-label={full}
-      className={cn('inline-block max-w-full truncate rounded bg-hextech-black/60 px-1 py-px font-mono text-[9px] font-semibold uppercase leading-tight text-hextech-gold',
+      className={cn('inline-block max-w-full truncate rounded bg-hextech-black/60 px-1 py-px font-mono text-xs font-semibold uppercase leading-tight text-hextech-gold',
         match.status === 'cancelled' && 'line-through opacity-70', className)}>
       {text}
     </span>

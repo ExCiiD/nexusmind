@@ -1,127 +1,91 @@
 /**
- * The weekly award frames of the player cards: the gold MVP frame (best
- * team stats of the week) with a light band sweeping it, and the blue
- * Grinder frame (most LP gained). The frame images have the card's 1:1.75
- * shape and sit 6 % outside it on every side.
+ * The award frame of a Lobby player card (DECISIONS 30/11 « Cadres et flamme »): the v1 art is back, gold MVP frame
+ * with a light band sweeping it, sapphire Grinder frame, plus the Addicted frame and one special frame per combination
+ * (cardAwardCore.awardFrameOf: never two frames stacked). The frame box is the card + 6 % on every side; MVP and
+ * Grinder fill it, the user's Addicted and combo art (30/11) sits in it by its body, its crown or wings overflowing
+ * (awardFrameGeometry.ts).
  *
- * `AwardFlame` is the animated flame on top of the MVP frame, coloured by
- * the player's MVP streak.
+ * New art: the PNG on black goes to docs/design/refonte-ui/frames-src/<name>.png, then
+ * `node scripts/dev/process-award-frames.mjs <name>` writes the transparent WebP and its geometry.
  */
-import { useState, type CSSProperties } from 'react'
 import mvpFrame from '@/assets/frames/mvp.webp'
 import grinderFrame from '@/assets/frames/grinder.webp'
-import flameGlow from '@/assets/frames/flame-glow.webp'
-import flameCore from '@/assets/frames/flame-core.webp'
-import { FLAME_PALETTES, flameIntensity, flameTier, type FlamePalette } from '@/lib/awardFlame'
-import { FlameShader } from './FlameShader'
-import type { AwardKind } from '@/lib/ipc'
+import addictedFrame from '@/assets/frames/addicted.webp'
+import mvpGrinderFrame from '@/assets/frames/mvp-grinder.webp'
+import mvpAddictedFrame from '@/assets/frames/mvp-addicted.webp'
+import grinderAddictedFrame from '@/assets/frames/grinder-addicted.webp'
+import tripleFrame from '@/assets/frames/triple.webp'
+import type { AwardFrameId } from '@/lib/cardAwardCore'
+import { AWARD_FRAME_GEOMETRY } from './awardFrameGeometry'
+import { FLAME_REACH } from '@/lib/awardFlame'
 
-const FRAME_URL: Record<AwardKind, string> = { mvp: mvpFrame, grinder: grinderFrame }
+export const AWARD_FRAME_URLS: Record<AwardFrameId, string> = {
+  mvp: mvpFrame,
+  grinder: grinderFrame,
+  addicted: addictedFrame,
+  'mvp-grinder': mvpGrinderFrame,
+  'mvp-addicted': mvpAddictedFrame,
+  'grinder-addicted': grinderAddictedFrame,
+  triple: tripleFrame,
+}
 
-/** `mvpStreak`: weeks in a row the player has been MVP; lights the flame on the MVP frame. */
-export function AwardFrame({ kind, mvpStreak = 0 }: { kind: AwardKind; mvpStreak?: number }) {
-  const url = FRAME_URL[kind]
+/** `streak`: the longest active award streak; marks the frame for the Lobby's shared fire (LobbyFlames). */
+export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?: number }) {
+  const url = AWARD_FRAME_URLS[frame]
+  const g = AWARD_FRAME_GEOMETRY[frame] ?? { left: 0, top: 0, width: 100, height: 100 }
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-[-6%]">
-      <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]" />
-      {kind === 'mvp' && (
-        <div
-          className="card-motion absolute inset-0 animate-[card-sheen_4.8s_ease-in-out_infinite] mix-blend-plus-lighter"
-          style={{
-            WebkitMaskImage: `url(${url})`,
-            maskImage: `url(${url})`,
-            WebkitMaskSize: '100% 100%',
-            maskSize: '100% 100%',
-            backgroundImage: 'linear-gradient(105deg, transparent 38%, rgba(255,246,214,0) 43%, rgba(255,246,214,0.95) 50%, rgba(255,246,214,0) 57%, transparent 62%)',
-            backgroundSize: '320% 100%',
-            backgroundRepeat: 'no-repeat',
-          }}
-        />
-      )}
-      {kind === 'mvp' && <AwardFlame streak={mvpStreak} />}
+    <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} className="pointer-events-none absolute inset-[-6%]">
+      <div className="absolute" style={{ left: `${g.left}%`, top: `${g.top}%`, width: `${g.width}%`, height: `${g.height}%` }}>
+        <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]" />
+        {/* The MVP's sweeping light, on every frame that includes the MVP. */}
+        {frame.startsWith('mvp') || frame === 'triple' ? (
+          <div
+            className="card-motion absolute inset-0 animate-[card-sheen_4.8s_ease-in-out_infinite] mix-blend-plus-lighter"
+            style={{
+              WebkitMaskImage: `url("${url}")`,
+              maskImage: `url("${url}")`,
+              WebkitMaskSize: '100% 100%',
+              maskSize: '100% 100%',
+              backgroundImage: 'linear-gradient(105deg, transparent 38%, rgba(255,246,214,0) 43%, rgba(255,246,214,0.95) 50%, rgba(255,246,214,0) 57%, transparent 62%)',
+              backgroundSize: '320% 100%',
+              backgroundRepeat: 'no-repeat',
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }
 
-/** A layer filled with `background` and cut to the flame's shape. */
-function masked(url: string, background: string): CSSProperties {
-  return {
-    background,
-    WebkitMaskImage: `url(${url})`,
-    maskImage: `url(${url})`,
-    WebkitMaskSize: '100% 100%',
-    maskSize: '100% 100%',
-  }
+export interface FrameReach {
+  /** Past each side, in card widths. */
+  x: number
+  /** Above the top / below the bottom, in card heights. */
+  top: number
+  bottom: number
 }
 
 /**
- * The flame sitting on the gem at the top middle of the MVP frame, wings
- * along the top border. Its colour follows the MVP streak (1 week grey,
- * 2 white, 3 blue, 5 red, 8 purple: src/lib/awardFlame.ts). The art is a
- * WebGL shader (FlameShader: real fire motion on the flame's silhouette),
- * with the CSS-masked flame as the fallback without WebGL.
- * Drawn inside the frame layer, so it tilts with the card.
+ * How far a card's award frame reaches past the card: the frame box is 6 % outside it, and the frame overflows that box
+ * by its geometry (awardFrameGeometry.ts); with a streak, the fire past the frame's outline too (FLAME_REACH). No award frame: 0 (the status frames are drawn inside the card). The Lobby
+ * gives each card this much room, so two frames never touch (RosterTab).
  */
-export function AwardFlame({ streak }: { streak: number }) {
-  const [shaderFailed, setShaderFailed] = useState(false)
-  const tier = flameTier(streak)
-  if (!tier) return null
-  const p = FLAME_PALETTES[tier]
-  const { scale, speed } = flameIntensity(tier)
-  return (
-    <div
-      aria-hidden
-      data-flame={tier}
-      // Wings reach the frame corners (110 % of the card); their line, 60 % down the art, rides the frame top just above the gem (the body would hide the crest lower).
-      className="pointer-events-none absolute left-1/2 top-[-40cqw] h-[71cqw] w-[110cqw]"
-      style={{ transform: `translateX(-50%) scale(${scale})`, transformOrigin: '50% 60%' }}
-    >
-      {/* Soft halo. */}
-      <div
-        className="card-motion absolute inset-[-8%] animate-[flame-breathe_2.4s_ease-in-out_infinite] blur-[6px]"
-        style={{ ...masked(flameGlow, p.glow), animationDuration: `${2.4 * speed}s` }}
-      />
-      {shaderFailed ? (
-        <CssFlame palette={p} speed={speed} />
-      ) : (
-        <FlameShader palette={p} speed={speed} onFail={() => setShaderFailed(true)} />
-      )}
-    </div>
-  )
-}
-
-/** The flame without WebGL: the masks filled with the tier colours, flickering, with sparks. */
-function CssFlame({ palette: p, speed }: { palette: FlamePalette; speed: number }) {
-  const body = `linear-gradient(to top, ${p.deep} 8%, ${p.mid} 45%, ${p.light} 85%)`
-  return (
-    <>
-      <div className="card-motion absolute inset-0 origin-[50%_80%] animate-[flame-flicker_1.6s_ease-in-out_infinite]" style={{ animationDuration: `${1.6 * speed}s`, filter: `drop-shadow(0 0 4px ${p.glow})` }}>
-        {/* Body, then a copy licking upward, then the hot core. */}
-        <div className="absolute inset-0" style={masked(flameGlow, body)} />
-        <div
-          className="card-motion absolute inset-0 animate-[flame-lick_1.8s_ease-out_infinite] mix-blend-plus-lighter [clip-path:polygon(36%_0,64%_0,62%_70%,38%_70%)]"
-          style={{ ...masked(flameGlow, body), animationDuration: `${1.8 * speed}s` }}
-        />
-        <div
-          className="card-motion absolute inset-0 animate-[flame-core_0.9s_ease-in-out_infinite] mix-blend-plus-lighter"
-          style={{ ...masked(flameCore, p.core), animationDuration: `${0.9 * speed}s` }}
-        />
-      </div>
-      {/* Sparks rising from the flame. */}
-      {[0, 1, 2, 3].map((i) => (
-        <span
-          key={i}
-          className="card-motion absolute bottom-[45%] h-[1.4cqw] w-[1.4cqw] animate-[flame-spark_2.2s_ease-out_infinite] rounded-full opacity-0"
-          style={{
-            left: `${44 + i * 4}%`,
-            background: p.light,
-            boxShadow: `0 0 4px 1px ${p.glow}`,
-            animationDelay: `${i * 0.55}s`,
-            animationDuration: `${2.2 * speed}s`,
-            ['--spark-x' as string]: `${(i % 2 ? 1 : -1) * (3 + i * 2)}cqw`,
-          }}
-        />
-      ))}
-    </>
-  )
+export function frameReach(frame: AwardFrameId | null, streak = 0): FrameReach {
+  if (!frame) return { x: 0, top: 0, bottom: 0 }
+  const g = AWARD_FRAME_GEOMETRY[frame] ?? { left: 0, top: 0, width: 100, height: 100 }
+  const o = g.outline ?? { x0: 1, y0: 1, x1: 99, y1: 99 }
+  const out = (pct: number) => (Math.max(0, pct) / 100) * 1.12
+  const art = {
+    x: 0.06 + out(Math.max(-g.left, g.left + g.width - 100)),
+    top: 0.06 + out(-g.top),
+    bottom: 0.06 + out(g.top + g.height - 100),
+  }
+  if (streak < 1) return art
+  // The streak fire licks the frame's outline (LobbyFlames): its reach past it, at the longest streak.
+  const fire = {
+    x: 0.06 + out(Math.max(-o.x0, o.x1 - 100)) + FLAME_REACH.x,
+    top: 0.06 + out(-o.y0) + FLAME_REACH.top / 1.75,
+    bottom: 0.06 + out(o.y1 - 100) + FLAME_REACH.bottom / 1.75,
+  }
+  return { x: Math.max(art.x, fire.x), top: Math.max(art.top, fire.top), bottom: Math.max(art.bottom, fire.bottom) }
 }

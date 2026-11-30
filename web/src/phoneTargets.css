@@ -1,0 +1,25 @@
+/*
+ * Refonte v2 lot 4 (review findings A-5 / S-4): on a phone every target of the web app's pages is at least 40 px, so the
+ * team pages built for the desktop (small toolbar buttons, icon buttons of the scouting, chips) stay tappable.
+ * Scoped to the web shell's <main> (.phone-targets) and to phones only; a component can opt out with .no-min-target.
+ */
+@media (max-width: 767px) {
+  .phone-targets :is(button, a[role='button'], [role='tab'], select, summary):not(.no-min-target) {
+    min-height: 40px;
+  }
+  /* Links styled as controls (inline-flex / flex), not the links inside a sentence. */
+  .phone-targets a:is(.inline-flex, .flex):not(.no-min-target) {
+    min-height: 40px;
+    align-items: center;
+  }
+  .phone-targets :is(button, a[role='button']):not(.no-min-target):has(> svg:only-child) {
+    min-width: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .phone-targets input[type='checkbox']:not(.no-min-target) {
+    width: 20px;
+    height: 20px;
+  }
+}

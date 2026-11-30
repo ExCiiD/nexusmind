@@ -1,0 +1,96 @@
+STARTUP: window 594 ms, DOM 595 ms, dashboard settled 1119 ms
+
+[01-dashboard] / -> #/ (1516 ms)
+  text: Enregistreur prêt Tableau de bord Bon retour, ExCiiD · Série active : 2 jours · Sur tes 10 dernières parties : 50% de victoires (+8 pts vs global) Forme V V D V D V D V D D Rôle principal : JUNGLE Démarrer une session Ch
+  probe: "50%"
+
+[02-profile] /profile -> #/profile (1523 ms)
+  text: Enregistreur prêt Mon profil Ta carte de joueur, ton palier d’entraînement et tes titres. Personnaliser Légende 35 ExCiiD 3XC#AIGRI JUNGLE Légende Palier maximal atteint 36 Parties 3 Reviews 0 Clips 165 Jours Chemin d’as
+
+[03-plan] /plan -> #/plan (1514 ms)
+  text: Enregistreur prêt Mon plan Ce que l'app propose en ce moment, pourquoi, et ce qui a déjà marché. Cette semaine : 2 jours actifs Calibration flash 18 parties depuis ta dernière calibration : 10 secondes pour vérifier ton 
+
+[04-session] /session -> #/session (1514 ms)
+  text: Enregistreur prêt Nouvelle session Choisis de 1 à 3 objectifs. Le formulaire de revue affichera les KPI de tous les objectifs sélectionnés. Filtre de file Solo/Duo (Classé) Flex (Classé) Les deux files N'importer et affi
+
+[05-record] /record -> #/record (1508 ms)
+  text: Enregistreur prêt Record Hub 14 enregistrements + 0 clip Filtres Scanner Créer un dossier Mercredi 25/11/2026 4 Supprimer Wukong Cho'Gath L 1/1/0 15:34 Kayakoo 25 nov. 2026 SoloQ Supprimer Jayce Locke W 6/7/3 27:37 Kayak
+
+[06-record-player] /record/cmww3fzxh002bva2sj6u6gn2e -> #/record/cmww3fzxh002bva2sj6u6gn2e (2321 ms)
+  text: Enregistreur prêt Retour aux enregistrements Jayce vs Locke Victoire 6/7/3 · 27:37 · 25 nov., 16:21 · Ranked solo · enregistré par Ascend Erreurs (7) Review Notes 0 Erreurs 7 Repères 0 3:12 ? Bad trade Grave · auto 6:04 
+  probe: {"duration":1721.957,"readyState":4,"error":null}
+  REQUEST FAILED: nxm:///D:/Nexusmind/records/lol_2026-11-25T11-53-07.mp4 net::ERR_ABORTED
+
+[07-review-full-game] /review?gameId=cmww3fzxo002dva2s2bvem7eg -> #/review?gameId=cmww3fzxo002dva2s2bvem7eg (2327 ms)
+  text: Enregistreur prêt Revue post-partie Objectif : Erreurs détectées · 7 Copier Victoire vs Jayce vs Locke 6/7/3 214 CS (7.7/min) Vision 19 27:37 Moments à qualifier Touches 1 à 4 pour qualifier, flèches pour changer de mome
+  probe: {"src":"nxm:///D:/Nexusmind/records/lol_2026-11-25T11-53-07.mp4","duration":1721.957,"readyState":4,"error":null,"markers":0}
+
+[08-review-webm-25-11] /review?gameId=cmww4i3lk000gva5gfeo5h2up -> #/review?gameId=cmww4i3lk000gva5gfeo5h2up (2318 ms)
+  text: Enregistreur prêt Revue post-partie Objectif : Erreurs détectées · 0 Copier Défaite vs Wukong vs Cho'Gath 1/1/0 61 CS (3.9/min) Vision 6 15:34 Enregistrement Nexusmind Notes marquées 0 ◂ × −10 +10 0:00 / 10:35 Son 1× Cli
+  probe: {"notice":null,"duration":635.26,"time":"0:00 / 10:35"}
+  REQUEST FAILED: nxm:///D:/Nexusmind/records/lol_2026-11-25T12-26-35.webm net::ERR_ABORTED
+
+[09-history] /history -> #/history (1511 ms)
+  text: Enregistreur prêt Historique Parcours ton historique de parties et de sessions de coaching Historique des parties Sessions JGL seulement Tous les rôles Compte : Tous Kayakoo ExCiiD 11 parties · 5 V, 6 D Historique des pa
+  probe: 13
+
+[10-history-session-stats] /history/session/cmx1v9qle000jvahcp0egxnnt/stats -> #/history/session/cmx1v9qle000jvahcp0egxnnt/stats (1520 ms)
+  text: Enregistreur prêt ← Historique / Ma fiche TOP 3XC#AIGRI SOLO · TERMINÉE Kalista ×1 · Sion ×1 · Gwen ×1 · Gragas ×1 · 4 parties · 2 V – 2 D Toute la session G1 V G2 D G3 V G4 D 107:00 KDA 1,63 −1,66 vs moy. 30 j CS/min 5,
+
+[11-stats] /stats -> #/stats (1518 ms)
+  text: Enregistreur prêt Statistiques Suis ta progression au fil du temps Stats détaillées Progression Historique des parties Succès Stats Ce qui te fait gagner, tes moyennes et ta progression dans le temps Jungle uniquement Co
+
+[12-stats-progress] /stats?tab=progress -> #/stats?tab=progress (1527 ms)
+  text: Enregistreur prêt Statistiques Suis ta progression au fil du temps Stats détaillées Progression Historique des parties Succès Stats Où j'en suis D'après ton dernier bilan (20/11/2026) Niveau moyen 8,4 / 10 Points forts I
+
+[13-stats-match] /stats/SG2_186207121 -> #/stats/SG2_186207121 (1514 ms)
+  text: Enregistreur prêt Retour Compare to opponent Victoire Jayce vs Locke TOP Kayakoo 6/7/3 214 CS 27:37 25 nov. 2026 + / − Légende des couleurs Laning phase (@15 min) Or @ 15 5 344 XP @ 15 7 250 CS @ 15 93 Dégâts @ 15 9 236 
+
+[14-lane-phase] /lane-phase/cmww3fzxo002dva2s2bvem7eg -> #/lane-phase/cmww3fzxo002dva2s2bvem7eg (1507 ms)
+  text: Enregistreur prêt Retour Comparateur de laning phase Actualiser Jayce Top vs Locke adversaire Note de lane C score 24/100 CS @14 -37 Gold @14 -962 XP @14 -1614 DMG @14 +263 Solo K/D 1 / 2 Plates 4 / 3 KP @14 17% / 64% Dé
+
+[15-labo-mistakes] /stats/mistakes -> #/stats/mistakes (1518 ms)
+  text: Enregistreur prêt Labo d’erreurs Tes erreurs taguées : lesquelles coûtent le plus, quand elles arrivent, et où les revoir. 7 j 14 j 30 j 90 j Rôle Tous les rôles Top Jungle Mid ADC Support Familles d’erreurs Toutes Posit
+  probe: "Fatales (20)"
+
+[16-assessment] /assessment -> #/assessment (1519 ms)
+  text: Enregistreur prêt Retour au tableau de bord Réévaluation Évalue ton niveau actuel sur tous les fondamentaux. Cela met à jour tes graphiques de progression et tes suggestions d'objectifs. Cela ne reflète pas ton niveau co
+
+[17-team] /team -> #/team (1510 ms)
+  text: Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Dashboard Stats Flex Stats Scrim Stats Tournoi Objectifs Connecte-toi pour voir les stats 
+
+[18-team-space-lobby] /team-space -> #/team-space (1512 ms)
+  text: Enregistreur prêt Lobby d'équipe Le roster du groupe choisi : ses joueurs et leurs cartes. Connecte-toi à ton compte Ascend pour utiliser les équipes et le coaching.
+
+[19-management-tryouts] /management -> #/management (1510 ms)
+  text: Enregistreur prêt Management Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. Connecte-toi à ton compte Ascend pour utiliser les équipes et le coaching.
+
+[20-coaching] /coaching -> #/coaching (1506 ms)
+  text: Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Connecte-toi à ton compte Ascend pour utiliser les équipes et le coaching.
+
+[21-team-sessions] /team-sessions -> #/team-sessions (1513 ms)
+  text: Enregistreur prêt Sessions d’équipe Les sessions terminées du groupe : résultats, stats, objectifs, notes et reviews. Pas encore de groupe : crée-en un ou rejoins-en un pour utiliser cette page. Aller à Management → Grou
+
+[22-settings] /settings -> #/settings (1522 ms)
+  text: Enregistreur prêt Paramètres Gère tes comptes et tes préférences Comptes Enregistrement Vidéos et YouTube Confidentialité et données Apparence Comptes liés Ajoute plusieurs comptes League of Legends pour suivre tes parti
+
+[23-help] /help -> #/help (1520 ms)
+  text: Enregistreur prêt Aide Découvre comment tirer le meilleur parti de Ascend. Sommaire Qu'est-ce que Ascend ? Comment ça marche ? Fonctionnalités Astuces & Raccourcis Qu'est-ce que Ascend ? Ascend est une application deskto
+
+[startup] console: 0, page errors: 0
+
+MAIN PROCESS: 29 lines, 14 error-like
+  STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+  STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+  STDERR Debugger ending on ws://127.0.0.1:1275/fb14525c-7556-43bb-956d-645318fa05cf
+  STDERR For help, see: https://nodejs.org/learn/getting-started/debugging

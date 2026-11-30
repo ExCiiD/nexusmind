@@ -12,6 +12,7 @@ import type { TeamSessionGame } from '@/lib/teamSessions'
 import type { ReviewStatus, TeamSessionFeedback, TeamSessionReview, TeamSessionReviewPatch } from '@/lib/teamSessionReviews'
 import type { NameOf } from '@/hooks/useCollab'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { nf } from '@/lib/format'
 
 interface Props {
   sessionId: string
@@ -105,7 +106,7 @@ export function SessionReviewPanel({ sessionId, games, canManage, myUserId, name
           <CardContent className="grid grid-cols-2 gap-3 text-center text-sm sm:grid-cols-4">
             <PerfStat label={t('teamSession.review.record', { defaultValue: 'Record' })} value={`${performance.wins}W – ${performance.losses}L`} />
             <PerfStat label={t('teamSession.statKda', { defaultValue: 'KDA' })} value={`${performance.our.kills}/${performance.our.deaths}/${performance.our.assists}`} />
-            <PerfStat label={t('teamSession.statGold', { defaultValue: 'Gold' })} value={Math.round(performance.our.gold).toLocaleString()} />
+            <PerfStat label={t('teamSession.statGold', { defaultValue: 'Gold' })} value={nf(Math.round(performance.our.gold))} />
             <PerfStat label={t('teamSession.statVision', { defaultValue: 'Vision' })} value={Math.round(performance.our.vision).toString()} />
           </CardContent>
         </Card>

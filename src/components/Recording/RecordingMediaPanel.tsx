@@ -243,7 +243,7 @@ function ClipRow({ clip, onDelete }: { clip: ClipEntry; onDelete: () => void }) 
             <button onClick={() => setConfirmDelete(false)} className="text-[10px] text-hextech-text-dim">✕</button>
           </>
         ) : (
-          <button onClick={() => setConfirmDelete(true)} className="text-hextech-text-dim/40 hover:text-[#E24C3A] transition-colors">
+          <button aria-label={t('common.delete')} onClick={() => setConfirmDelete(true)} className="text-hextech-text-dim/40 hover:text-[#E24C3A] transition-colors">
             <Trash2 className="h-3 w-3" />
           </button>
         )}

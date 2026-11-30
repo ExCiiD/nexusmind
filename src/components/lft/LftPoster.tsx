@@ -52,7 +52,7 @@ function ArtLayer({ design, accent, src, position, coverStyle, width, cutout }: 
         {cutout ? (
           <>
             <Shade style={{ background: `radial-gradient(130% 85% at 50% 0%, ${alpha(accent.main, 0.32)} 0%, ${accent.deep} 48%, ${INK} 100%)` }} />
-            <Shade style={{ opacity: Math.min(0.5, CARD_PATTERN_OPACITY[id] * 1.7), backgroundImage: `url(${CARD_PATTERN_URLS[id]})`, backgroundSize: `${Math.max(400, Math.round(width * 0.42))}px auto`, backgroundRepeat: 'repeat' }} />
+            <Shade style={{ opacity: Math.min(0.5, CARD_PATTERN_OPACITY[id] * 1.7), backgroundImage: `url("${CARD_PATTERN_URLS[id]}")`, backgroundSize: `${Math.max(400, Math.round(width * 0.42))}px auto`, backgroundRepeat: 'repeat' }} />
             <img src={cutout} alt="" style={abs({ left: 0, right: 0, bottom: 0, margin: '0 auto', height: '92%', width: '100%', objectFit: 'contain', objectPosition: 'center bottom' })} />
           </>
         ) : design.art === 'splash' && src ? (
@@ -60,8 +60,8 @@ function ArtLayer({ design, accent, src, position, coverStyle, width, cutout }: 
         ) : design.art === 'pattern' ? (
           <>
             <Shade style={{ background: `radial-gradient(130% 85% at 50% 0%, ${alpha(accent.main, 0.32)} 0%, ${accent.deep} 48%, ${INK} 100%)` }} />
-            <Shade style={{ opacity: Math.min(0.5, CARD_PATTERN_OPACITY[id] * 1.7), backgroundImage: `url(${CARD_PATTERN_URLS[id]})`, backgroundSize: `${Math.max(400, Math.round(width * 0.42))}px auto`, backgroundRepeat: 'repeat' }} />
-            <Shade style={{ opacity: 0.4, backgroundImage: `url(${scratchesUrl})`, backgroundSize: `${Math.max(400, Math.round(width * 0.36))}px auto`, backgroundRepeat: 'repeat' }} />
+            <Shade style={{ opacity: Math.min(0.5, CARD_PATTERN_OPACITY[id] * 1.7), backgroundImage: `url("${CARD_PATTERN_URLS[id]}")`, backgroundSize: `${Math.max(400, Math.round(width * 0.42))}px auto`, backgroundRepeat: 'repeat' }} />
+            <Shade style={{ opacity: 0.4, backgroundImage: `url("${scratchesUrl}")`, backgroundSize: `${Math.max(400, Math.round(width * 0.36))}px auto`, backgroundRepeat: 'repeat' }} />
           </>
         ) : (
           <Backdrop accent={accent} />

@@ -1,11 +1,23 @@
 import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { Segmented } from '@/components/analyst/shared'
+import { Sparkline } from '@/components/ui/sparkline'
+import { RangeBar } from '@/components/ui/range-bar'
+import { useProgress } from '@/hooks/useProgress'
+import { formatIndicator, trendWord } from '@/lib/progressView'
+import { currentReference, referenceMedian, type ReferenceMetric } from '@/lib/rankReference'
+import { useUserStore } from '@/store/useUserStore'
+import type { ProgressQueue, ProgressData } from '@/lib/playerProgressCore'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Swords, Scale, Timer, Sun, Brain, Lightbulb, Shield } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useChampionIconUrl } from '@/hooks/useChampionIconUrl'
-import { wrBar, wrText } from '@/lib/winrate'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { ChampName } from '@/components/ChampName'
+import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
+import { EmptyState } from '@/components/ui/data-state'
+import { wrText } from '@/lib/winrate'
 import { StatsTimelineFigures } from './StatsTimelineFigures'
+import { StatsSeason } from './StatsSeason'
+import { PartialBadge } from '@/components/ui/partial-badge'
 import { HISTORY_KEY, fetchHistory } from '@/lib/pageQueries'
 import {
   championPool,
@@ -14,223 +26,249 @@ import {
   winrateByDuration,
   winrateByDaypart,
   tiltReport,
-  championLabel,
   MIN_SAMPLE,
   type InsightGame,
   type Bucket,
   type SplitMetric,
 } from '@/lib/statsInsights'
+import { nf, appLocale } from '@/lib/format'
 
-const panel = 'rounded-2xl border border-hextech-border-dim/70 panel-surface p-5 shadow-lg backdrop-blur-sm'
+const dec = (v: number, d = 1) => v.toLocaleString(appLocale(), { minimumFractionDigits: d, maximumFractionDigits: d })
+const kdaOf = (k: number, d: number, a: number) => (d > 0 ? (k + a) / d : k + a)
 
 /**
- * Stats → "Analyse" tab: turns the last 50 games into answers instead of
- * averages — which champions actually win, what changes in a loss, when
- * the user plays best, and whether they tilt. All client-side (see
- * src/lib/statsInsights.ts).
+ * Stats › Analyse (refonte v2, mock-up 3): what makes the player win, in one sentence, then an indicator table, the
+ * champion pool, and on the right the win rate by length, the tilt and the time of day. Everything is derived from
+ * the 50 latest games (src/lib/statsInsights.ts). What the mock-up also shows but the app cannot yet compute (the
+ * usual range, the Emerald mid reference, the trend, the lead at 15:00 against the result) is said to be missing,
+ * never invented.
  */
 export function StatsInsightsTab() {
   const { t } = useTranslation()
-  // Perf gain 3: the History's cached list (its 50 latest games), shared with the History page and the warm-up.
+  const [queue, setQueue] = useState<ProgressQueue>('both')
+  const [patch, setPatch] = useState<string | null>(null)
+  const progressQ = useProgress({ queue, patch })
+  const progress = progressQ.data ?? null
+  const mainRole = useUserStore((st) => st.user?.mainRole)
+  const reference = currentReference()
+  const METRIC: Record<string, ReferenceMetric> = { csPerMin: 'csm', kda: 'kda', goldDiff15: 'goldDiff15', visionPerMin: 'vspm', deathsBefore15: 'deathsBefore15' }
+  const refOf = (key: string): number | null => (reference && METRIC[key] ? referenceMedian(reference, mainRole, METRIC[key]) : null)
   const history = useCachedQuery(HISTORY_KEY, fetchHistory)
   const games: InsightGame[] | null = history.data ? (history.data as InsightGame[]).slice(0, 50) : history.error ? [] : null
 
   if (games === null) {
-    return (
-      <div className="flex items-center justify-center gap-3 py-16 text-hextech-text-dim">
-        <Loader2 className="h-5 w-5 animate-spin" /> {t('statsInsights.loading')}
-      </div>
-    )
+    return <div className="flex items-center gap-3 py-16 text-ink-low" role="status"><Loader2 className="h-5 w-5 animate-spin" /> {t('statsInsights.loading')}</div>
   }
-  if (games.length < MIN_SAMPLE * 2) {
-    return <div className={cn(panel, 'py-16 text-center text-hextech-text-dim')}>{t('statsInsights.notEnough')}</div>
-  }
+  if (games.length < MIN_SAMPLE * 2) return <EmptyState title={t('statsInsights.notEnough')} />
 
   const pool = championPool(games)
   const split = winLossSplit(games)
   const lever = biggestLever(split)
   const tilt = tiltReport(games)
+  const wins = games.filter((g) => g.win).length
+  const winrate = Math.round((wins / games.length) * 100)
+  const k = games.reduce((s, g) => s + g.kills, 0), d = games.reduce((s, g) => s + g.deaths, 0), a = games.reduce((s, g) => s + g.assists, 0)
+  const per = (f: (g: InsightGame) => number) => games.reduce((s, g) => s + f(g), 0) / games.length
+  const mins = (g: InsightGame) => Math.max(g.duration / 60, 1)
+  const splitOf = (key: SplitMetric['key']) => split?.find((m) => m.key === key)
+
+  const rows: Array<{ id: string; label: string; me: string; win?: string; loss?: string; worseInLoss?: boolean }> = [
+    { id: 'winrate', label: t('statsInsights.v2.winrate'), me: `${winrate} %` },
+    { id: 'kda', label: 'KDA', me: dec(kdaOf(k, d, a), 2), win: splitOf('kda') && dec(splitOf('kda')!.wins, 2), loss: splitOf('kda') && dec(splitOf('kda')!.losses, 2), worseInLoss: true },
+    { id: 'cs', label: 'CS/min', me: dec(per((g) => g.cs / mins(g))), win: splitOf('csPerMin') && dec(splitOf('csPerMin')!.wins), loss: splitOf('csPerMin') && dec(splitOf('csPerMin')!.losses), worseInLoss: true },
+    { id: 'deaths', label: t('statsInsights.split.metric.deaths'), me: dec(per((g) => g.deaths)), win: splitOf('deaths') && dec(splitOf('deaths')!.wins), loss: splitOf('deaths') && dec(splitOf('deaths')!.losses), worseInLoss: true },
+    { id: 'vision', label: t('statsInsights.split.metric.visionPerMin'), me: dec(per((g) => g.visionScore / mins(g))), win: splitOf('visionPerMin') && dec(splitOf('visionPerMin')!.wins), loss: splitOf('visionPerMin') && dec(splitOf('visionPerMin')!.losses), worseInLoss: true },
+  ]
+  const missing = <span className="text-ink-low" title={t('statsInsights.v2.missingTip')}>—</span>
+  const verdict = lever ? t(`statsInsights.takeaway.lever.${lever.key}`, { wins: dec(lever.wins), losses: dec(lever.losses) }) : t('statsInsights.v2.noLever', { winrate })
+  const small = pool.filter((r) => r.games < MIN_SAMPLE).map((r) => <ChampName key={r.champion} id={r.champion} />)
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-hextech-text-dim">{t('statsInsights.basis', { count: games.length })}</p>
-
-      <KeyTakeaways lever={lever} tilt={tilt} pool={pool} />
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <section className={cn(panel, 'xl:col-span-3')}>
-          <Header icon={Swords} title={t('statsInsights.pool.title')} desc={t('statsInsights.pool.desc')} />
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-[10px] uppercase tracking-wider text-hextech-text-dim">
-                  <th className="pb-2 font-semibold">{t('statsInsights.pool.champion')}</th>
-                  <th className="pb-2 text-right font-semibold">{t('statsInsights.pool.games')}</th>
-                  <th className="pb-2 pl-4 font-semibold">{t('statsInsights.pool.winrate')}</th>
-                  <th className="pb-2 text-right font-semibold">KDA</th>
-                  <th className="pb-2 text-right font-semibold">CS/min</th>
-                  <th className="pb-2 text-right font-semibold">{t('statsInsights.pool.deaths')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hextech-border-dim/40">
-                {pool.slice(0, 8).map((row) => (
-                  <tr key={row.champion} className="hover:bg-hextech-elevated/40">
-                    <td className="py-2">
-                      <span className="flex items-center gap-2">
-                        <ChampIcon name={row.champion} />
-                        <span className="font-medium text-hextech-text-bright">{championLabel(row.champion)}</span>
-                      </span>
-                    </td>
-                    <td className="py-2 text-right font-mono text-hextech-text">{row.games}</td>
-                    <td className="py-2 pl-4">
-                      <WinrateBar winrate={row.winrate} games={row.games} dim={row.games < MIN_SAMPLE} />
-                    </td>
-                    <td className="py-2 text-right font-mono text-hextech-text-bright">{row.kda.toFixed(2)}</td>
-                    <td className="py-2 text-right font-mono text-hextech-text">{row.csPerMin.toFixed(1)}</td>
-                    <td className="py-2 text-right font-mono text-hextech-text">{row.avgDeaths.toFixed(1)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-8">
+        {(progress || progressQ.data === null) && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('statsInsights.v2.filters')}>
+            <Segmented label={t('statsInsights.v2.queue')} value={queue} onChange={setQueue}
+              options={[{ id: 'both', label: t('statsInsights.v2.queueBoth') }, { id: 'soloq', label: 'Solo/Duo' }, { id: 'flex', label: 'Flex' }]} />
+            <label className="sr-only" htmlFor="st-patch">{t('statsInsights.v2.patch')}</label>
+            <select id="st-patch" value={patch ?? ''} onChange={(e) => setPatch(e.target.value || null)} className="h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi">
+              <option value="">{t('statsInsights.v2.patchAll')}</option>
+              {(progress?.patches ?? []).map((p) => <option key={p.patch} value={p.patch}>{p.patch} ({p.games})</option>)}
+            </select>
           </div>
+        )}
+
+        <section aria-label={t('statsInsights.v2.kicker')}>
+          <p className="t-meta">{t('statsInsights.v2.kicker')}</p>
+          <p className="t-section mt-0.5" style={{ fontSize: 24, lineHeight: '30px' }}>{progress ? leadVerdict(progress, t) ?? verdict : verdict}</p>
+          <p className="mt-1 text-sm text-ink-low">{progress ? t('statsInsights.v2.nBasis', { n: progress.stats.n }) : t('statsInsights.basis', { count: games.length })}</p>
+          {progress?.lastGame?.partialReplay && <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-low"><PartialBadge />{t('partialReplay.lastGame')}</p>}
         </section>
 
-        <section className={cn(panel, 'xl:col-span-2')}>
-          <Header icon={Scale} title={t('statsInsights.split.title')} desc={t('statsInsights.split.desc')} />
-          {split ? (
-            <div className="mt-3 space-y-2.5">
-              <div className="grid grid-cols-[1fr_4.5rem_4.5rem] text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">
-                <span />
-                <span className="text-right text-hextech-green">{t('statsInsights.split.wins')}</span>
-                <span className="text-right text-hextech-red">{t('statsInsights.split.losses')}</span>
-              </div>
-              {split.map((m) => <SplitRow key={m.key} m={m} highlight={lever?.key === m.key} />)}
-            </div>
-          ) : (
-            <p className="mt-6 text-center text-xs text-hextech-text-dim">{t('statsInsights.notEnoughSide')}</p>
+        <section aria-label={t('statsInsights.v2.indicators')}>
+          <DataTable>
+            <caption className="sr-only">{t('statsInsights.v2.indicators')}</caption>
+            {progress ? (
+              <>
+                <thead><tr>
+                  <Th>{t('statsInsights.v2.indicator')}</Th>
+                  <Th align="right">{t('statsInsights.v2.you')}</Th>
+                  <Th>{t('statsInsights.v2.usualRange')}</Th>
+                  <Th align="right">{reference ? t(`refonte.reference.${reference.source}`) : t('statsInsights.v2.reference')}</Th>
+                  <Th>{t('statsInsights.v2.trend')}</Th>
+                </tr></thead>
+                <tbody>
+                  {progress.indicators.map((i) => {
+                    const w = trendWord(i.trend)
+                    return (
+                      <Tr key={i.key}>
+                        <Td strong>{t(`statsInsights.v2.ind.${i.key}`)}{i.n < 20 && <span className="ml-1.5 text-xs font-normal text-ink-low">n = {i.n}</span>}</Td>
+                        <Td numeric strong>{formatIndicator(i.key, i.value)}</Td>
+                        <Td>{i.key === 'winrate' ? <span className="text-ink-low">—</span> : <RangeBar stat={i} width={180} />}</Td>
+                        <Td numeric>{refOf(i.key) != null ? formatIndicator(i.key, refOf(i.key)) : missing}</Td>
+                        <Td>
+                          <span className="flex items-center gap-3">
+                            <Sparkline series={i.series} />
+                            {w ? <span className={cn('text-[13px] font-medium', w.tone === 'win' ? 'text-win' : w.tone === 'grave' ? 'text-grave' : 'text-ink')}>{t(`statsInsights.v2.trendWord.${w.key}`)}</span> : <span className="text-xs text-ink-low" title={t('statsInsights.v2.trendUnknownTip')}>—</span>}
+                          </span>
+                        </Td>
+                      </Tr>
+                    )
+                  })}
+                </tbody>
+              </>
+            ) : (
+              <>
+                <thead><tr>
+                  <Th>{t('statsInsights.v2.indicator')}</Th>
+                  <Th align="right">{t('statsInsights.v2.you')}</Th>
+                  <Th align="right">{t('statsInsights.split.wins')}</Th>
+                  <Th align="right">{t('statsInsights.split.losses')}</Th>
+                </tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <Tr key={r.id}>
+                      <Td strong>{r.label}</Td>
+                      <Td numeric strong>{r.me}</Td>
+                      <Td numeric>{r.win ?? '—'}</Td>
+                      <Td numeric>{r.loss ?? '—'}</Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </>
+            )}
+          </DataTable>
+          <p className="mt-2 text-xs text-ink-low">{progress ? (reference ? t('statsInsights.v2.referenceNote', { label: t(`refonte.reference.${reference.source}`) }) : t('statsInsights.v2.waitingReference')) : t('statsInsights.v2.missingNote')}</p>
+        </section>
+
+        <section aria-label={t('statsInsights.pool.title')}>
+          <h2 className="t-section mb-2">{t('statsInsights.pool.title')}</h2>
+          <DataTable className="max-w-3xl">
+            <thead><tr>
+              <Th>{t('statsInsights.pool.champion')}</Th>
+              <Th align="right">{t('statsInsights.pool.games')}</Th>
+              <Th align="right">{t('statsInsights.pool.winrate')}</Th>
+              <Th align="right">KDA</Th>
+              <Th align="right">CS/min</Th>
+              <Th align="right">{t('statsInsights.pool.deaths')}</Th>
+            </tr></thead>
+            <tbody>
+              {pool.slice(0, 8).map((r) => (
+                <Tr key={r.champion} className={cn(r.games < MIN_SAMPLE && 'opacity-60')}>
+                  <Td strong><ChampName id={r.champion} /></Td>
+                  <Td numeric>{r.games}</Td>
+                  <Td numeric className={wrText(r.winrate, r.games, r.games < MIN_SAMPLE)}>{r.winrate}&nbsp;%</Td>
+                  <Td numeric strong>{dec(r.kda, 2)}</Td>
+                  <Td numeric>{dec(r.csPerMin)}</Td>
+                  <Td numeric>{dec(r.avgDeaths)}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </DataTable>
+          {small.length > 0 && <p className="mt-2 text-xs text-ink-low">{t('statsInsights.v2.smallSample', { min: MIN_SAMPLE })} ({small.reduce<React.ReactNode[]>((acc, n, i) => (i ? [...acc, ', ', n] : [n]), [])})</p>}
+        </section>
+
+        <StatsTimelineFigures />
+        <StatsSeason queue={queue} patch={patch} />
+      </div>
+
+      <aside className="min-w-0 space-y-8 border-ink-low/0 xl:border-l xl:border-rule xl:pl-6">
+        <section aria-label={t('statsInsights.v2.leadTitle')}>
+          <h2 className="t-section">{t('statsInsights.v2.leadTitle')}</h2>
+          {progress && progress.stats.points.length > 0 ? <LeadScatter points={progress.stats.points} /> : <p className="mt-1 text-sm text-ink-low">{t('statsInsights.v2.leadMissing')}</p>}
+        </section>
+
+        <section aria-label={t('statsInsights.duration.title')}>
+          <h2 className="t-section mb-2">{t('statsInsights.duration.title')}</h2>
+          <BucketRows buckets={progress ? progress.stats.byDuration.map((b) => ({ key: b.key === 'under25' ? 'short' : b.key === '25to32' ? 'mid' : 'long', games: b.n, wins: b.wins, winrate: Math.round((b.winRate ?? 0) * 100), enough: b.n >= MIN_SAMPLE })) : winrateByDuration(games)} labelKey="statsInsights.duration" />
+        </section>
+
+        <section aria-label={t('statsInsights.tilt.title')}>
+          <h2 className="t-section mb-2">{t('statsInsights.tilt.title')}</h2>
+          {progress && progress.stats.afterTwoLosses.n > 0 ? (
+            <p className="mb-2 text-sm text-ink">{t('statsInsights.v2.afterTwo', { winrate: Math.round((progress.stats.afterTwoLosses.winRate ?? 0) * 100), n: progress.stats.afterTwoLosses.n })}</p>
+          ) : tilt.afterLoss.enough && (
+            <p className="mb-2 text-sm text-ink">{t('statsInsights.v2.tiltLine', { winrate: tilt.afterLoss.winrate, n: tilt.afterLoss.games })}</p>
           )}
+          <BucketRows buckets={[tilt.afterWin, tilt.afterLoss]} labelKey="statsInsights.tilt" />
+          <p className="mt-2 text-xs text-ink-low">{t('statsInsights.tilt.streak', { count: tilt.longestLossStreak })} {t('statsInsights.v2.noBlock')}</p>
         </section>
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <section className={panel}>
-          <Header icon={Timer} title={t('statsInsights.duration.title')} desc={t('statsInsights.duration.desc')} />
-          <BucketList buckets={winrateByDuration(games)} labelKey="statsInsights.duration" />
+        <section aria-label={t('statsInsights.daypart.title')}>
+          <h2 className="t-section mb-2">{t('statsInsights.daypart.title')}</h2>
+          <BucketRows buckets={winrateByDaypart(games)} labelKey="statsInsights.daypart" />
         </section>
-        <section className={panel}>
-          <Header icon={Sun} title={t('statsInsights.daypart.title')} desc={t('statsInsights.daypart.desc')} />
-          <BucketList buckets={winrateByDaypart(games)} labelKey="statsInsights.daypart" />
-        </section>
-        <section className={panel}>
-          <Header icon={Brain} title={t('statsInsights.tilt.title')} desc={t('statsInsights.tilt.desc')} />
-          <BucketList buckets={[tilt.afterWin, tilt.afterLoss]} labelKey="statsInsights.tilt" />
-          <p className="mt-3 text-[11px] text-hextech-text-dim">
-            {t('statsInsights.tilt.streak', { count: tilt.longestLossStreak })}
-          </p>
-        </section>
-      </div>
-
-      <StatsTimelineFigures />
+      </aside>
     </div>
   )
 }
 
-/** The 1–3 sentences worth reading even if the user skips the rest. */
-function KeyTakeaways({ lever, tilt, pool }: { lever: SplitMetric | null; tilt: ReturnType<typeof tiltReport>; pool: ReturnType<typeof championPool> }) {
-  const { t } = useTranslation()
-  const lines: string[] = []
-  if (lever) {
-    lines.push(t(`statsInsights.takeaway.lever.${lever.key}`, { wins: fmt(lever.wins), losses: fmt(lever.losses) }))
-  }
-  if (tilt.afterLoss.enough && tilt.afterWin.enough && tilt.afterWin.winrate - tilt.afterLoss.winrate >= 15) {
-    lines.push(t('statsInsights.takeaway.tilt', { afterLoss: tilt.afterLoss.winrate, afterWin: tilt.afterWin.winrate }))
-  }
-  // A "best pick" claim needs more than the generic minimum sample.
-  const best = pool.filter((r) => r.games >= 5).sort((a, b) => b.winrate - a.winrate)[0]
-  if (best && best.winrate >= 55) lines.push(t('statsInsights.takeaway.best', { champion: championLabel(best.champion), wr: best.winrate, count: best.games }))
-  if (lines.length === 0) return null
-
-  return (
-    <section className="rounded-2xl border border-hextech-gold/30 bg-gradient-to-r from-hextech-gold/10 via-hextech-dark/85 to-hextech-dark/85 p-4 backdrop-blur-sm">
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-hextech-gold-bright">
-        <Lightbulb className="h-4 w-4" /> {t('statsInsights.takeaway.title')}
-      </h3>
-      <ul className="space-y-1.5">
-        {lines.map((l) => (
-          <li key={l} className="flex gap-2 text-sm text-hextech-text-bright">
-            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-hextech-gold" />
-            {l}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function fmt(v: number) {
-  return v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-}
-
-function Header({ icon: Icon, title, desc }: { icon: any; title: string; desc: string }) {
-  return (
-    <div>
-      <h3 className="flex items-center gap-2 text-sm font-bold text-hextech-text-bright">
-        <Icon className="h-4 w-4 text-hextech-gold" /> {title}
-      </h3>
-      <p className="mt-0.5 text-[11px] text-hextech-text-dim">{desc}</p>
-    </div>
-  )
-}
-
-/** K: the shared win-rate scale (bar + text); a small sample reads dim. */
-function WinrateBar({ winrate, games, dim }: { winrate: number; games: number; dim?: boolean }) {
-  return (
-    <div className={cn('flex items-center gap-2', dim && 'opacity-50')}>
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-hextech-border-dim">
-        <div className={cn('h-full rounded-full', wrBar(winrate, games, dim))} style={{ width: `${winrate}%` }} />
-      </div>
-      <span className={cn('w-9 font-mono font-semibold', wrText(winrate, games, dim))}>{winrate}%</span>
-    </div>
-  )
-}
-
-function SplitRow({ m, highlight }: { m: SplitMetric; highlight: boolean }) {
-  const { t } = useTranslation()
-  // Compare what is displayed (1 decimal) so an on-screen tie is never red.
-  const w = Number(m.wins.toFixed(1))
-  const l = Number(m.losses.toFixed(1))
-  const lossWorse = m.higherIsBetter ? l < w : l > w
-  return (
-    <div className={cn('grid grid-cols-[1fr_4.5rem_4.5rem] items-center rounded-lg px-2 py-1.5 text-xs', highlight && 'border border-hextech-gold/40 bg-hextech-gold/10')}>
-      <span className="text-hextech-text">{t(`statsInsights.split.metric.${m.key}`)}</span>
-      <span className="text-right font-mono text-hextech-text-bright">{fmt(m.wins)}</span>
-      <span className={cn('text-right font-mono', lossWorse && m.key !== 'duration' ? 'text-hextech-red' : 'text-hextech-text-bright')}>{fmt(m.losses)}</span>
-    </div>
-  )
-}
-
-function BucketList({ buckets, labelKey }: { buckets: Bucket[]; labelKey: string }) {
+/** Win rate buckets: label, bar, % and n (a small sample reads dim). */
+function BucketRows({ buckets, labelKey }: { buckets: Bucket[]; labelKey: string }) {
   const { t } = useTranslation()
   return (
-    <div className="mt-3 space-y-2">
+    <ul className="space-y-2.5">
       {buckets.map((b) => (
-        <div key={b.key} className={cn('flex items-center justify-between gap-2 text-xs', !b.enough && 'opacity-45')}>
-          <span className="min-w-0 truncate text-hextech-text">
-            {t(`${labelKey}.${b.key}`)}
-            <span className="ml-1.5 text-[10px] text-hextech-text-dim">({t('statsInsights.gamesShort', { count: b.games })})</span>
-          </span>
-          {b.games > 0 ? <WinrateBar winrate={b.winrate} games={b.games} /> : <span className="text-hextech-text-dim">—</span>}
-        </div>
+        <li key={b.key} className={cn('text-[13px] font-medium', !b.enough && 'opacity-55')}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-ink">{t(`${labelKey}.${b.key}`)}</span>
+            <span className="flex items-center gap-3">
+              <span className="h-1.5 w-28 overflow-hidden rounded-sm bg-raised">{b.games > 0 && <span className="block h-full bg-ink-hi" style={{ width: `${b.winrate}%` }} />}</span>
+              <span className={cn('w-10 text-right tabular-nums', b.games > 0 ? wrText(b.winrate, b.games, !b.enough) : 'text-ink-low')}>{b.games > 0 ? `${b.winrate} %` : '—'}</span>
+            </span>
+          </div>
+          <p className="text-xs text-ink-low">{t('statsInsights.v2.n', { count: b.games })}</p>
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }
 
-function ChampIcon({ name }: { name: string }) {
-  const url = useChampionIconUrl(name)
-  const [err, setErr] = useState(false)
-  if (!url || err) {
-    return <span className="flex h-6 w-6 items-center justify-center rounded-full bg-hextech-elevated"><Shield className="h-3 w-3 text-hextech-text-dim" /></span>
-  }
-  return <img src={url} alt="" onError={() => setErr(true)} className="h-6 w-6 rounded-full border border-hextech-border-dim object-cover" />
+/** « Quand tu es devant à 15:00, tu gagnes 78 % du temps ; derrière, 31 % », null without both sides. */
+function leadVerdict(p: ProgressData, t: (k: string, o?: Record<string, unknown>) => string): string | null {
+  const { ahead, behind } = p.stats.leadAt15
+  if (ahead.winRate == null || behind.winRate == null || ahead.n < 3 || behind.n < 3) return null
+  return t('statsInsights.v2.leadVerdict', { ahead: Math.round(ahead.winRate * 100), behind: Math.round(behind.winRate * 100) })
+}
+
+/** One point per game: gold lead at 15:00 (x) against the result (win row above, loss row below). */
+function LeadScatter({ points }: { points: ProgressData['stats']['points'] }) {
+  const { t } = useTranslation()
+  const max = Math.max(3000, ...points.map((p) => Math.abs(p.goldDiff15)))
+  const W = 300
+  const x = (g: number) => W / 2 + (g / max) * (W / 2 - 8)
+  return (
+    <div className="mt-1">
+      <p className="text-sm text-ink-low">{t('statsInsights.v2.leadHint', { n: points.length })}</p>
+      <svg viewBox={`0 0 ${W} 80`} className="mt-2 w-full" role="img" aria-label={t('statsInsights.v2.leadTitle')}>
+        <line x1={W / 2} y1="6" x2={W / 2} y2="62" stroke="var(--rule-strong)" />
+        <text x="0" y="22" fontSize="11" fontWeight="600" fill="var(--win)">{t('teamSessions.winShort')}</text>
+        <text x="0" y="52" fontSize="11" fontWeight="600" fill="var(--fatale)">{t('teamSessions.lossShort')}</text>
+        {points.map((p) => <circle key={p.matchId} cx={x(p.goldDiff15)} cy={p.win ? 18 : 48} r="3.2" fill={p.win ? 'var(--win)' : 'var(--fatale)'} />)}
+        <text x={x(-max) + 2} y="76" fontSize="10" fill="var(--text-low)">{'\u2212'}{nf(max)} g</text>
+        <text x={W / 2} y="76" fontSize="10" textAnchor="middle" fill="var(--text-low)">0</text>
+        <text x={W} y="76" fontSize="10" textAnchor="end" fill="var(--text-low)">+{nf(max)} g</text>
+      </svg>
+    </div>
+  )
 }

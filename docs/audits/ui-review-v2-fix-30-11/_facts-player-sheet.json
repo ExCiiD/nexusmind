@@ -1,0 +1,67 @@
+[
+ {
+  "name": "player-sheet",
+  "hash": "team-session/ev-hist-kca/player/u-mid",
+  "lang": "fr",
+  "w": 1280,
+  "file": "player-sheet-fr-1280.png",
+  "ms": 4427,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Nyra",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 15,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 422,
+   "Sofia Sans Condensed": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 24,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   21,
+   24,
+   32,
+   58,
+   172
+  ],
+  "cards": 16,
+  "nested": 1,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt ← Sessions d’équipe / vs Karmine Academy / Nyra MID Nyra Scrim Orianna ×2 · 2 parties · 2 V – 0 D · 29 nov. Vexa · JUNGLE Rook · ADC Toute la ",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Points forts et à travailler\"] > .justify-between.flex-wrap.gap-2 > h3"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 2,
+    "ex": "header > .flex-wrap.gap-2.flex > .whitespace-nowrap.transition-\\[transform\\,background-col"
+   }
+  ]
+ }
+]

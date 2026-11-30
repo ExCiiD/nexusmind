@@ -286,6 +286,32 @@ export async function getLeagueEntriesByPuuid(puuid: string, region: string, opt
   return Array.isArray(data) ? (data as LeagueEntry[]) : []
 }
 
+/**
+ * Tryouts SoloQ tab (29/11): the latest ranked solo/duo ids since `sinceSec` (season start), most recent first. One
+ * request per platform (up to 100 ids), the old server's too after a transfer.
+ */
+export function getRankedSoloIdsSince(puuid: string, region: string, start: number, count: number, sinceSec: number, opts: RiotCallOptions = {}): Promise<string[]> {
+  return getQueueIdsSince(puuid, region, 420, start, count, sinceSec, opts)
+}
+
+/** v2 redesign (30/11): the same for any queue (420 solo, 440 flex), up to 100 ids, most recent first. */
+export async function getQueueIdsSince(puuid: string, region: string, queueId: 420 | 440 | 700, start: number, count: number, sinceSec: number, opts: RiotCallOptions = {}): Promise<string[]> {
+  const n = Math.max(1, Math.min(count, RIOT_LIMITS.MAX_IDS_PER_REQUEST))
+  const ids = await regionResolver.list(puuid, region, async (platform) => {
+    const page = await regionalFetch(REGION_TO_ROUTING[platform] || 'europe', `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${queueId}&startTime=${Math.floor(sinceSec)}&start=${Math.max(0, Math.floor(start))}&count=${n}`, opts)
+    return Array.isArray(page) ? page.filter((x): x is string => typeof x === 'string') : []
+  }, { mergePrevious: start === 0, ctx: { background: !!opts.background } })
+  return ids.slice(0, n)
+}
+
+/** v2 onboarding (« Compte trouvé »): the profile icon of a puuid, from its platform. */
+export async function getSummonerByPuuid(puuid: string, region: string, opts: RiotCallOptions = {}): Promise<{ profileIconId: number; summonerLevel: number }> {
+  const host = PLATFORM_HOSTS[await platformFor(puuid, region, opts)]
+  if (!host) throw new RiotWebError(`Unknown region: ${region}`)
+  const { data } = await proxyFetch(host, `/lol/summoner/v4/summoners/by-puuid/${puuid}`, undefined, opts)
+  return data as { profileIconId: number; summonerLevel: number }
+}
+
 /** #40 (Dossier): the latest ranked solo/duo match ids (queue 420), most recent first. One request. */
 export function getRankedSoloMatchIds(puuid: string, region: string, count: number, opts: RiotCallOptions = {}): Promise<string[]> {
   return getRecentMatchIds(puuid, region, count, 420, opts)

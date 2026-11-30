@@ -93,6 +93,8 @@ export interface GuestPlayer {
   source: 'riot_id' | 'opgg'
   lane: TrialRole | null
   lineup: Lineup | null
+  /** 30/11: the guest's roster roles when read from the group roster (groupRosterList), absent from guestsList. */
+  roles?: RosterRole[]
   /**
    * Cyber B1: a member of the group who DECLARES this guest's Riot account (their verified puuid equals the guest's).
    * Only a proposal for the staff: a declared Riot ID is no proof of ownership. Confirm with guestConfirmMerge.
@@ -147,6 +149,24 @@ export interface GuestGame {
   win: boolean | null
   /** Players of the group on the guest's side (the guest not counted). */
   teammates: number
+  /**
+   * 29/11 (T-6): details read from the match by the staff's desktop. Null on a game recorded before (shown "—"
+   * until the next detection run completes it from the cache).
+   */
+  champion?: string | null
+  kills?: number | null
+  deaths?: number | null
+  assists?: number | null
+  /**
+   * The group's players on the guest's side, as many as `teammates` (null when not known). Show the roster's current
+   * name for the puuid (RosterEntry.puuid), else `name`, the Riot game name seen in that match.
+   */
+  teammateList?: GuestGameTeammate[] | null
+}
+
+export interface GuestGameTeammate {
+  puuid: string
+  name: string
 }
 
 // ── 29/11: roster with starters / subs ───────────────────────────────────────────────────────────────────────────
@@ -170,13 +190,70 @@ export interface RosterEntry {
   puuidStatus: GuestPuuidStatus
   /** A guest only: a member who declares the same Riot account (merge proposal for the staff, never automatic). */
   mergeCandidateUserId: string | null
+  /**
+   * 30/11 (docs/contracts/roster.md): the person's roles, cumulative, in this order: owner, coach, manager, analyst,
+   * starter, sub, tryout. A member always has one at least, a guest only roster roles (starter, sub, tryout).
+   */
+  roles: RosterRole[]
+  /** Holds starter, sub or tryout: counted as a player (team sync, stats, Lobby cards). */
+  plays: boolean
+  /** A member only. */
+  isCaptain: boolean
+  /** The latest trial file, for those who read the trials (owner, coach, manager, analyst), else null. */
+  trialId: string | null
 }
+
+/** 30/11: cumulative roles of a person in the group (docs/contracts/roster.md). */
+export type RosterRole = 'owner' | 'coach' | 'manager' | 'analyst' | 'starter' | 'sub' | 'tryout'
+export const ROSTER_ROLES: readonly RosterRole[] = ['owner', 'coach', 'manager', 'analyst', 'starter', 'sub', 'tryout']
+export const STAFF_ROLES: readonly RosterRole[] = ['coach', 'manager', 'analyst']
+export const PLAYER_ROLES: readonly RosterRole[] = ['starter', 'sub', 'tryout']
 
 /** Which players the team stats show for me (stats keys), and whether it is my saved choice or the default. */
 export interface StatsSelection {
   keys: string[]
   /** 'saved': my choice. 'starters': default (the starters). 'all': 5 players or fewer, or no starter set. */
   source: 'saved' | 'starters' | 'all'
+}
+
+// ── 29/11: SoloQ tab of a trial file ─────────────────────────────────────────────────────────────────────────────
+
+/** One ranked solo/duo game (queue 420) of a candidate, current season only. */
+export interface SoloqGameRow {
+  matchId: string
+  /** Data Dragon champion id ("MonkeyKing" for Wukong). */
+  champion: string
+  /** TOP | JUNGLE | MID | ADC | SUPPORT, null when Riot gives none. */
+  role: TrialRole | null
+  kills: number
+  deaths: number
+  assists: number
+  /** (kills + assists) / max(1, deaths), 2 decimals. */
+  kda: number
+  /** Minions + neutral monsters per minute, 1 decimal. */
+  csPerMin: number
+  win: boolean
+  /** Under 5 minutes: a remake (no result, left out of the summary). */
+  remake: boolean
+  durationSec: number
+  /** ISO date of the game start. */
+  playedAt: string
+}
+
+export interface SoloqGamesResult {
+  /** 'guest': the guest's server-resolved puuid. 'member': the linked member's verified puuid (a declared Riot ID). */
+  source: 'guest' | 'member'
+  riotId: string | null
+  games: SoloqGameRow[]
+  summary: { games: number; wins: number; winRate: number | null; kda: number | null; csPerMin: number | null }
+  /** This page's start (0, 12, 24…), the next one for « Chercher plus de parties » (null when there is none). */
+  offset: number
+  nextOffset: number | null
+  hasMore: boolean
+  /** How many games Riot listed, how many bodies were missing (Riot error): the screen can say "N games could not be read". */
+  listed: number
+  unreadable: number
+  fetchedAt: string
 }
 
 /** Desktop only: the result of looking for guests in the matches this PC already has. */
@@ -204,6 +281,13 @@ export interface TrialsApi {
 
   /** 29/11: the players of the group (members who play + guests), starters first. Every member can read it. */
   rosterList: (groupId: string) => Promise<RosterEntry[]>
+  /**
+   * 30/11: the group roster, the one list the Lobby and Management read: every member (each has a role) and the
+   * guests holding starter, sub or tryout. rosterList is its players (plays === true).
+   */
+  groupRosterList: (groupId: string) => Promise<RosterEntry[]>
+  /** 30/11: sets a person's whole role list (set_roster_roles). Returns the list stored. */
+  rosterSetRoles: (groupId: string, target: { userId: string } | { guestId: string }, roles: RosterRole[]) => Promise<RosterRole[]>
   /** 29/11: starter, sub or null, for a member (userId) or a guest (guestId). Owner, coach, manager. */
   rosterSetLineup: (groupId: string, target: { userId: string } | { guestId: string }, lineup: Lineup | null) => Promise<void>
 
@@ -223,6 +307,17 @@ export interface TrialsApi {
   guestGamesList: (groupId: string) => Promise<GuestGame[]>
   /** Desktop: looks for the group's guests in the cached flex / custom matches and records them (staff). Web: no-op. */
   guestDetectGames: (groupId: string) => Promise<GuestDetectResult>
+  /**
+   * 29/11: one page of 12 of the candidate's ranked solo games (`offset` 0, 12, 24…, most recent first), current season only. Same rights as
+   * reading the trials (owner, coach, manager, analyst). Errors: NOT_FOUND (no such file for me), NO_RIOT_ACCOUNT
+   * (no verified puuid: guest not resolved yet, name-only candidate, member without a verified Riot ID).
+   */
+  trialsSoloqGames: (candidateId: string, opts?: { offset?: number; refresh?: boolean }) => Promise<SoloqGamesResult>
+  /**
+   * 30/11: the « Stats des joueurs » row of the team stats page for this player over their games with the team (flex,
+   * scrim, tournament), current season, and its « Moyenne de N parties » sources (docs/contracts/tryouts.md).
+   */
+  trialsTeamStats: (candidateId: string) => Promise<import('./trialTeamStatsCore').TrialTeamStats>
 
   /** 29/11: the players the team stats show for me. `roster` is rosterList's answer. */
   statsSelectionGet: (groupId: string) => Promise<string[] | null>

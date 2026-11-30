@@ -1,0 +1,78 @@
+[
+ {
+  "name": "lobby",
+  "hash": "team-space",
+  "lang": "fr",
+  "w": 1280,
+  "file": "lobby-fr-1280.png",
+  "ms": 4503,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()",
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 152,
+   "Sofia Sans Condensed": 13,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 42,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   11,
+   16,
+   18,
+   28,
+   32,
+   36,
+   311
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Ascend Esport Lobby d'équipe · Le roster du groupe choisi : ses joueurs et leurs cartes. Groupe AE Ascend Esport · Propriétaire Forme d’équipe",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 5,
+    "ex": ".gap-2.flex-col.flex:nth-child(1) > .space-y-1\\.5.px-0\\.5[data-testid=\"lobby-card-footer\"]"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "section[aria-label=\"Subs · 2\"] > .pb-1"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Voir la fiche de Kaito\"]"
+   }
+  ]
+ }
+]

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
-import { KIND_STYLE } from '@/lib/planningView'
+import { KIND_STYLE, kindTint } from '@/lib/planningView'
 import { toNxmUrl } from '@/lib/mediaCore'
 import { youtubeVideoId } from '@/lib/microReview/codex'
 import { formatPlayed, parseTranscript, searchTranscript, stampOf } from '@/lib/teamSessionHistoryView'
@@ -64,7 +64,7 @@ export function MeetingHistoryView({ detail, calendarEventId, canManage, nameOf 
 
       <header className={cn(panel, 'flex flex-wrap items-start justify-between gap-4')} style={{ borderLeft: `3px solid ${accent}` }}>
         <div className="min-w-0 space-y-1">
-          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: `${accent}22` }}>{t('teamSessions.type.meeting')}</span>
+          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: kindTint(accent, 13) }}>{t('teamSessions.type.meeting')}</span>
           <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{m.reason}</h1>
           <p className="font-mono text-xs text-hextech-text-dim">{dateLine}</p>
           {m.organizerId && <p className="text-xs text-hextech-text-dim">{t('teamSessions.meeting.organizer', { name: nameOf(m.organizerId) })}</p>}
@@ -320,7 +320,7 @@ function Transcript({ text, canSeek, onSeek }: { text: string; canSeek: boolean;
               {b.atSec != null && (
                 canSeek
                   ? <button type="button" onClick={() => onSeek(b.atSec!)} aria-label={t('teamSessions.meeting.seek', { time: stampOf(b.atSec) })}
-                      className="shrink-0 font-mono text-xs text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">{stampOf(b.atSec)}</button>
+                      className="shrink-0 font-mono text-xs text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{stampOf(b.atSec)}</button>
                   : <span className="shrink-0 font-mono text-xs text-hextech-text-dim">{stampOf(b.atSec)}</span>
               )}
               <span>{parts}</span>

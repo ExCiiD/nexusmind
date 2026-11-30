@@ -17,6 +17,7 @@ Pour Graphic Design (maquette) et Front (écrans). Aucune interface n'est livré
 | Desktop | `electron/main/cloud/tryouts.ts`, `electron/main/ipc/tryouts.ipc.ts`, preload (`electron/preload/index.ts`) |
 | Web | `web/src/tryoutsWeb.ts`, déjà branché dans `web/src/api.ts` |
 | Migration | `supabase/migrations/20261129200000_tryouts_guests_lineup.sql`, rollback `supabase/rollback/20261129200000_rollback.sql`, test PGlite `node scripts/test-tryouts-guests.mjs <dossier pglite>` (90 vérifications, dont l'attaque B1 de Cyber) |
+| Migration des détails (T-6) | `supabase/migrations/20261129235000_guest_games_details.sql`, rollback `supabase/rollback/20261129235000_rollback.sql`, test PGlite `node scripts/test-guest-games-details.mjs <dossier pglite>` (47 vérifications) |
 | Edge Function | `supabase/functions/resolve-guest-puuid/index.ts` |
 
 **Rien n'est appliqué en production.** Avant la migration : les lectures renvoient des listes vides (`guestsList`,
@@ -105,6 +106,11 @@ déclarer le Riot ID d'un invité pour prendre sa place, son historique et sa fi
   déjà jouées. Le Front peut aussi la lancer à l'ouverture de la page Tryouts. Elle enregistre les parties seulement si
   l'utilisateur est propriétaire, coach ou manager (`recorded`) ; sinon, elle les compte (`found`). Sur le web, elle ne
   trouve rien : le web lit les parties enregistrées par le desktop du staff.
+- **Détails de chaque partie (T-6, maquette tryouts-1)** : la détection lit aussi, dans le même corps de partie déjà
+  en cache, le **champion** de l'invité, son **K/D/A** et les **joueurs du groupe à ses côtés**. Aucune requête Riot
+  de plus. Ils sont envoyés avec la partie à `record_guest_games`, toujours réservée au staff (propriétaire, coach,
+  manager) et validée par le serveur (voir « Parties en équipe » plus bas). Une partie enregistrée avant ces détails est
+  renvoyée au passage suivant de la détection, qui la complète ; des détails déjà là ne sont jamais écrasés.
 - Les stats d'équipe (`team:compute-*-stats`) n'ont rien à apprendre : un invité ajouté à l'équipe locale (voir
   « Intégration Front ») est un membre comme les autres, avec son puuid et sa région. Sa liste flex est lue une fois
   (en cache), et ses parties avec le groupe entrent dans les stats.
@@ -125,7 +131,156 @@ Pour les chiffres d'une période : `gamesInPeriod(games, periodStart, periodEnd)
 invité au plus (`DUPLICATE`). Retenir un candidat ne l'ajoute pas tout seul au roster : le Front propose de le passer
 titulaire ou sub (`rosterSetLineup({ guestId }, …)`). Retirer l'invité garde sa fiche, qui perd juste son lien.
 
+### Parties en équipe d'une fiche (revue UI/UX T-6, 29/11)
+
+Chaque ligne de l'onglet **Équipe** (`candidate.games`, ou `guestGamesList`) est un `GuestGame` (`src/lib/trials.ts`) :
+- `playedAt`, `queueId` (440 flex, 0 scrim), `win`, `teammates` (nombre de joueurs du groupe à ses côtés) ;
+- `champion` : id Data Dragon du champion de l'invité (`MonkeyKing` pour Wukong), ou `null` ;
+- `kills`, `deaths`, `assists` : les trois, ou les trois à `null` ;
+- `teammateList` : `[{ puuid, name }]`, autant que `teammates`, ou `null`. Pour le nom affiché, prendre **le nom
+  actuel du roster** pour ce puuid (`RosterEntry.puuid` → `displayName`) ; à défaut (joueur parti du groupe), `name`,
+  le pseudo Riot vu dans cette partie (`?` si la partie n'en a pas).
+
+Les parties enregistrées avant la migration `20261129235000` ont ces champs à `null` jusqu'au prochain passage de la
+détection sur un desktop du staff : afficher « — ». Avant la migration, `guestGamesList` lit les anciennes colonnes et
+renvoie les mêmes parties, détails à `null`.
+
+Côté serveur (`group_guest_games`) : colonnes `champion`, `kills`, `deaths`, `assists`, `teammate_puuids` et
+`teammate_names` (même ordre). Contraintes : champion `^[A-Za-z0-9_]{1,30}$`, K/D/A entre 0 et 200 (les trois ou
+aucun), puuids `^[A-Za-z0-9_-]{30,100}$`, noms de 1 à 32 caractères sans caractère de contrôle, deux tableaux de
+`teammates` éléments ou tous deux nuls. Tout écart répond `INVALID` et rien n'est écrit. Lecture : les membres du
+groupe, comme avant. Écriture : `record_guest_games` seulement, pas de droit insert ou update direct.
+
+### Stats d'équipe d'une fiche (30/11, maquette v2/35, DIRECTION « Lot 10 »)
+
+L'onglet **Équipe** d'une fiche montre les stats du joueur avec l'équipe : la même table que « Stats des joueurs » de
+la page Stats d'équipe, comparée au titulaire du même rôle.
+
+`trialsTeamStats(candidateId)` (desktop et web) renvoie un `TrialTeamStats` (`src/lib/trialTeamStatsCore.ts`) :
+- `stats` : un `SynergyPlayerStats`, la même forme et **le même calcul** (`aggregateMatchLike`) que les lignes de la
+  page d'équipe. On y trouve WR, K/D/A, KDA, CS, CS/M, Gold, G/M, Dmg, Dmg/M, Tank (`damageTaken`), %Tank, KP, %Gold,
+  %Dmg, Eff. (`damagePerGold`), XP/M, VS, WP, WK et Pink (`controlWards`). Il vaut `null` sans partie en équipe ;
+- `games` (N), `sources` `{ flex, scrim, tournament }` et `sourceWins` : le nombre de victoires par source
+  (« 4 flex · 75 % ») ;
+- `avgDurationSec` : la durée moyenne des parties en secondes (`null` sans partie). Une valeur par minute de la table
+  se tire de sa moyenne : VS/min = `stats.averages.visionScore / (avgDurationSec / 60)` ;
+- `window` `{ from, to }` (ms) : la période d'essai, du jour de début au jour de fin inclus (ou jusqu'à maintenant),
+  sinon la saison en cours. Toutes les valeurs sont calculées sur cette fenêtre ;
+- `perGame[]` : une ligne par partie, **dans l'ordre des dates**, pour la courbe. Chaque ligne a la forme
+  `{ matchId, playedAt, source, win, durationSec, values }`, où `durationSec` est la durée de la partie en secondes et
+  `values` la ligne de la table calculée sur cette partie seule (`gamesPlayed` 1). Exemples :
+  `values.averages.damagePerMin`, `values.averages.kda`, `values.averages.csPerMin`, et pour VS/min ou Tank/min,
+  `values.averages.visionScore` ou `damageTaken` divisé par `durationSec / 60` ;
+- `reference` : la base de comparaison, à mentionner dans l'en-tête (« réf. : l'ADC titulaire, 18 parties ») :
+  - `kind: 'starter'` : le titulaire de ce rôle (roster publié de l'équipe), sur la **même fenêtre**, s'il y a au moins
+    5 parties. `displayName` et `games` sont donnés ;
+  - `kind: 'roleRoster'` : sinon, les joueurs de ce rôle dans le roster (titulaires et subs) mis en commun, sur les
+    **30 derniers jours** (`window` le dit). `players` et `games` sont donnés ;
+  - `kind: 'none'` : sinon, ou sans rôle visé. Pas de comparaison : afficher les valeurs seules.
+
+  Ce n'est **jamais** la moyenne de toute l'équipe tous rôles confondus. `reference.stats` a les mêmes champs que
+  `stats`, en moyennes par partie, et `reference.avgDurationSec` la durée moyenne de ses parties ;
+- `starters[]` : chaque titulaire avec `{ id, displayName, role, games, goldPct, damagePct }` sur la fenêtre, pour le
+  nuage « Gold rendu en dégâts ». Le joueur à l'essai est `stats.shares.goldPct` / `damagePct`.
+
+Les parties du joueur à l'essai :
+- un invité : les parties trouvées avec l'équipe (`group_guest_games` : flex, et parties personnalisées de l'API
+  comptées en scrim) ;
+- un membre : ses parties flex en équipe (3 joueurs du groupe ou plus du même côté, la règle du Lobby) ;
+- un invité fusionné : l'union des deux ;
+- dans tous les cas, les scrims et tournois du groupe (`team_custom_games`) où il apparaît, reconnu par son pseudo. Un
+  scrim trouvé à la fois sur Riot et dans les imports (même durée, même champion) ne compte qu'une fois.
+
+Les titulaires sont pris de la même façon : leurs parties flex en équipe et les scrims et tournois où ils apparaissent.
+
+Une différence avec la page d'équipe : pas de filtre sur le rôle attribué, puisqu'un joueur en essai est testé à
+plusieurs rôles.
+
+**Moins de 5 parties** (maquette) : le Front masque les écarts et la courbe. Les données arrivent quand même.
+
+Coût : **cache seulement**. Le desktop lit `MatchCache` et n'appelle jamais Riot ici : le Lobby et les stats d'équipe
+ont déjà mis en cache les parties de l'équipe. Le web lit le LRU de l'onglet, puis le magasin R2 du proxy. Droits :
+ceux de la lecture des essais (`NOT_FOUND` pour un joueur).
+
+### Grille d'évaluation par lane (décision du 29/11)
+
+Trois familles fixes, **Technical / Tactical / Mental**, et des critères adaptés au rôle visé de la fiche. Chaque
+critère est noté de 1 à 5, avec une note facultative. Le stockage ne change pas : `criterion` reçoit la clé stable
+(`technical.mechanics`, …), traduite à l'affichage ; un critère libre reste possible (texte saisi, hors grille). Le
+jargon reste en anglais dans l'interface FR. Grille de départ du top fournie par l'utilisateur, adaptée aux autres lanes.
+
+| Famille | TOP | JUNGLE | MID | ADC | SUPPORT |
+|---|---|---|---|---|---|
+| Technical | Mechanics (spacing, reaction time) | Mechanics (clear speed, kiting camps) | Mechanics (spacing, trades) | Mechanics (kiting, spacing, last hit) | Mechanics (spacing, reaction time, peel) |
+| Technical | Ability usage & skillshot accuracy | Smite & objective control | Ability usage & skillshot accuracy | Ability usage & positioning in fights | Ability usage & engage/skillshot accuracy |
+| Technical | Teamfight phases | Teamfight phases | Teamfight phases | Teamfight phases | Teamfight phases |
+| Tactical | Engage angles / threat analysis | Gank angles / lane priority read | Lane matchups / prio | Lane matchups / 2v2 with support | Engage angles / threat analysis |
+| Tactical | Lane matchups / jungle pathing | Jungle pathing / jungle tracking | Roams / side-lane timing | Wave management / side-lane farming | 2v2 lane / roam timing |
+| Tactical | Map position / lane assignments / tempo | Objective setup / tempo | Map position / tempo | Map position / tempo | Map position / tempo |
+| Tactical | Fog usage + vision | Fog usage + vision / counter-jungle | Fog usage + vision | Fog usage + vision (safe farming) | Vision control (wards, sweep, denial) |
+| Mental | Concentration | Concentration / shotcalling | Concentration | Concentration | Concentration / communication |
+| Mental | Low resource gameplay | Low resource gameplay | Low resource gameplay | Low resource gameplay | Low resource gameplay |
+| Mental | High resource gameplay | High resource gameplay | High resource gameplay | High resource gameplay | High resource gameplay |
+
+Sans rôle visé, la fiche propose la grille du top. Le résumé de la fiche montre la moyenne par famille (Technical,
+Tactical, Mental) et la moyenne générale.
+
+### Onglet SoloQ d'une fiche (décisions du 29/11)
+
+La section « Parties » d'une fiche a deux onglets :
+- **Équipe** : `candidate.games`, les parties flex et scrim jouées avec le groupe. On garde celles de la période avec
+  `gamesInPeriod`.
+- **SoloQ** : `trialsSoloqGames(candidateId, { offset?, refresh? })`, les parties classées solo/duo (queue 420) du
+  candidat, **saison en cours seulement** (depuis le 1er janvier UTC), les plus récentes d'abord, **par pages de 12** :
+  - à l'ouverture de l'onglet, `offset: 0` charge les 12 dernières ;
+  - le bouton « Chercher plus de parties » s'affiche tant que `hasMore` est vrai, et appelle `{ offset: nextOffset }`
+    (12, 24, 36…) ;
+  - le Front ajoute les lignes de la nouvelle page sous les précédentes. Le résumé du haut se calcule sur toutes les
+    lignes affichées avec `soloqSummary(lignes)` (`src/lib/trialSoloqCore.ts`). `summary` ne couvre que la page reçue ;
+  - limite : `offset` 1 000 au plus, soit les 1 012 premières parties de la saison.
+
+Le compte lu est :
+- le puuid de l'invité, trouvé par le serveur ;
+- sinon le puuid vérifié du membre lié à la fiche. C'est un Riot ID déclaré (voir B1) : l'écran peut l'indiquer
+  avec `source: 'member'`.
+
+Droits : les mêmes que pour lire les tryouts (propriétaire, coach, manager, analyste). La fiche est lue sous RLS
+avant tout appel Riot.
+
+Le retour (`SoloqGamesResult`, `src/lib/trials.ts`) :
+- `games[]` : les parties de la page (12 au plus). Chaque ligne contient `champion` (id Data Dragon, `MonkeyKing`
+  pour Wukong), `role` (lane ou `null`), `kills`, `deaths`, `assists`, `kda`, `csPerMin`, `win`, `remake` (moins de
+  5 min), `durationSec`, `playedAt` (ISO) et `matchId`.
+- `offset`, `nextOffset` (`null` s'il n'y a plus rien), `hasMore`.
+- `summary` : `games`, `wins`, `winRate`, `kda` et `csPerMin` de la page, sans les remakes.
+- `listed` et `unreadable` : si `unreadable` > 0, afficher « N parties n'ont pas pu être lues ».
+- `source`, `riotId` et `fetchedAt`.
+
+Erreurs :
+- `NOT_FOUND` : la fiche n'existe pas, ou l'utilisateur n'a pas les droits ;
+- `NO_RIOT_ACCOUNT` : pas de compte Riot vérifié. L'invité n'est pas encore résolu, la fiche n'a qu'un nom, ou le
+  membre n'a pas de Riot ID vérifié. L'écran propose alors `guestResolve` ;
+- les erreurs Riot habituelles, comme `rate-limited`. Une page en erreur n'est pas gardée : un nouveau clic la relance.
+
+**Vitesse, sans réduire les données** :
+- une requête d'ids en couvre 100, soit 8 pages : « Chercher plus » ne redemande la liste qu'au-delà de 96 parties ;
+- seuls les corps de parties de la page demandée sont lus. Ils viennent d'abord du cache : `MatchCache` sur le
+  desktop, le LRU de l'onglet sur le web (partagé avec les stats d'équipe), puis le magasin R2 du proxy. Les parties
+  manquantes sont lues en parallèle, dans le budget du proxy. Une partie déjà en cours de téléchargement, ou une page
+  demandée deux fois en même temps, est attendue au lieu d'être redemandée ;
+- **réouverture de la fiche sans requête Riot** : les listes d'ids et les pages déjà chargées sont gardées 30 min, par
+  compte. Les pages dont une partie n'a pas pu être lue font exception, pour être retentées. Après 30 min, ou après un
+  redémarrage de l'app desktop, seule la liste d'ids est redemandée (1 requête) : les corps restent dans `MatchCache`
+  (desktop) ou dans R2 (web) ;
+- `refresh: true` (bouton « Actualiser ») oublie les pages et la liste du compte, pour afficher une partie jouée
+  entre-temps.
+
+Le Front affiche un squelette pendant le chargement d'une page, puis ses lignes.
+
 ## Titulaires et subs
+
+> 30/11 : remplacé par les rôles cumulables, voir `docs/contracts/roster.md` (`groupRosterList`, `rosterSetRoles`).
+> `rosterSetLineup` marche encore : il règle `starter` ou `sub` dans la liste de rôles.
 
 `lineup` : `'starter'` (titulaire), `'sub'` ou `null` (non défini), pour un membre comme pour un invité. Le roster
 (`rosterList`) les trie : titulaires, puis subs, puis le reste, par lane puis par nom.
@@ -158,6 +313,7 @@ affichées.
 | `trialsList(groupId)` | `TrialCandidate[]` (avec `guest`, `games`, `decidedAt`) | `FORBIDDEN` |
 | `trialsCreate(groupId, { displayName, role, status?, guestId?, notes?, periodStart?, periodEnd? })` | id | `FORBIDDEN`, `DUPLICATE` |
 | `trialsInvite(groupId, { input, platform?, role, displayName?, status?, notes?, periodStart?, periodEnd? })` | `{ candidateId, guest, resolve, gamesFound }` | voir `guestAdd` |
+| `trialsSoloqGames(candidateId, { offset?, refresh? })` | `SoloqGamesResult` (une page de 12, saison en cours, `hasMore`, `nextOffset`) | `NOT_FOUND`, `NO_RIOT_ACCOUNT`, erreurs Riot |
 | `trialsUpdate(id, patch)` | — | `FORBIDDEN`, `DUPLICATE` |
 | `trialsSetStatus` / `trialsDelete` / `trialsAddEvaluation` / `trialsDeleteEvaluation` | inchangés (`'invited'` accepté) | `FORBIDDEN` |
 | `rosterList(groupId)` | `RosterEntry[]` | — |
@@ -169,8 +325,8 @@ affichées.
 | `guestConfirmMerge(guestId, userId)` | — | `FORBIDDEN`, `NOT_FOUND`, `NOT_MATCHING`, `ALREADY_MERGED`, `NOT_AVAILABLE` |
 | `guestUndoMerge(guestId)` | — | `FORBIDDEN`, `NOT_FOUND`, `NOT_MERGED`, `NOT_AVAILABLE` |
 | `guestResolve(guestId)` | `GuestResolveStatus` | `FORBIDDEN`, `NOT_FOUND` |
-| `guestGamesList(groupId)` | `GuestGame[]` | — |
-| `guestDetectGames(groupId)` | `{ scanned, found, recorded }` (web : zéros) | — |
+| `guestGamesList(groupId)` | `GuestGame[]`, avec `champion`, `kills`, `deaths`, `assists`, `teammateList` (T-6) | — |
+| `guestDetectGames(groupId)` | `{ scanned, found, recorded }` : `found` = parties nouvelles, `recorded` = ajoutées ou complétées (web : zéros) | — |
 | `statsSelectionGet(groupId)` / `statsSelectionSet(groupId, keys \| null)` | `string[] \| null` / — | — |
 
 Les erreurs arrivent en `Error.message`. Le Front les traduit avec des clés i18n à créer, par exemple
@@ -191,7 +347,11 @@ Les erreurs arrivent en `Error.message`. Le Front les traduit avec des clés i18
 2. **Page Essais devient Tryouts** (`src/pages/Coaching/TrialsSection.tsx`) :
    - ajout par Riot ID ou lien op.gg (`trialsInvite`) ;
    - les quatre statuts ;
-   - les parties jouées avec l'équipe et leur winrate, sur la période ;
+   - les parties jouées avec l'équipe et leur winrate, sur la période. Chaque partie montre le champion de l'invité,
+     son K/D/A et les noms des coéquipiers du groupe (voir « Parties en équipe d'une fiche ») ;
+   - deux onglets dans « Parties » : **Équipe** (`candidate.games`) et **SoloQ** (`trialsSoloqGames`). L'onglet SoloQ
+     charge 12 parties à son ouverture, puis 12 de plus à chaque clic sur « Chercher plus de parties » (affiché tant
+     que `hasMore` est vrai). Le bouton « Actualiser » passe `refresh: true` et repart de `offset: 0` ;
    - après « Retenu », le choix titulaire ou sub ;
    - lecture seule pour l'analyste.
 3. **Roster** (Lobby, Groupes) : badge Titulaire / Sub, badge « Invité » avec l'état de la recherche (`puuidStatus`), et
@@ -210,7 +370,22 @@ réel. Les clés de cache Front suggérées sont `groupKey(gid, 'roster')`, `gro
 ## Quotas Riot et coût
 
 - **Ajout d'un invité** : 1 requête account-v1, passée par le proxy, au moment de l'ajout.
-- **Détection** : 0 requête, elle lit le cache local.
+- **Détection** : 0 requête, elle lit le cache local, détails des parties compris (T-6).
+- **Onglet SoloQ**, par pages de 12 :
+  - première page à froid : 1 requête de liste d'ids (100 ids, + 1 détection de région si elle n'est pas en cache,
+    gardée 10 min), puis 12 corps de parties au plus. Ceux qui sont déjà dans le magasin R2 du proxy ne touchent pas
+    la clé Riot ;
+  - chaque clic sur « Chercher plus de parties » : 12 corps au plus, et 1 requête d'ids de plus seulement toutes les
+    8 pages ;
+  - réouverture de la fiche dans les 30 min : 0 requête. Plus tard, ou après un redémarrage du desktop : 1 requête
+    d'ids, les corps étant déjà en cache ;
+  - tout est déclenché par une action de l'utilisateur, jamais en tâche de fond, et lissé par le limiteur du proxy
+    (300 requêtes par minute et par utilisateur).
+- **Coût de l'onglet SoloQ** : 0 €.
+  - Les requêtes Workers restent dans l'offre gratuite. Au-delà, elles sont refusées, pas facturées.
+  - Les lectures et écritures R2 passent par le garde de coût du proxy (`r2Guard.ts`), plafonné à 2 € par mois
+    au-delà de l'offre gratuite. Au plafond, le proxy repasse directement par Riot.
+  - Ni migration ni edge function, donc rien de nouveau pour Cyber sur la base.
 - **Stats d'équipe** : 1 liste flex par invité, mise en cache comme pour les membres.
 - **Coût** : aucune nouvelle ressource payante. Les invocations d'Edge Function restent dans l'offre gratuite.
 
@@ -221,3 +396,5 @@ réel. Les clés de cache Front suggérées sont `groupKey(gid, 'roster')`, `gro
 2. Déployer `resolve-guest-puuid` avec `verify_jwt = false`. Elle utilise les mêmes secrets que `verify-member-puuid`
    (`RIOT_PROXY_URL`, `WEB_APP_ORIGINS`).
 3. Ajouter les deux tables à la publication Realtime.
+4. Après la revue Cyber, appliquer `20261129235000_guest_games_details` (détails des parties en équipe, T-6). Sans
+   ordre imposé avec le desktop : un desktop plus ancien n'envoie pas les détails, un serveur plus ancien les ignore.

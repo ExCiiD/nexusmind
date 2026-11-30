@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { KeyRound, Loader2, Lock, Mail, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { PASSWORD_MAX, PASSWORD_MIN, isAcceptablePassword } from '@/lib/accessCore'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { CloudStatus } from '@/lib/ipc'
 import { LegalDialog } from './LegalDialog'
-import heroArt from '@/assets/ascend-hero.jpg'
-import { RiotLegalNotice } from '@/components/legal/RiotLegalNotice'
+import { AuthLogo, LangSwitch, RiotNoticeLine } from './AuthChrome'
 
 /**
  * An Ascend account is required: it authenticates Riot calls (the Riot API
  * key lives in our proxy, not in the app) and owns the cloud backups.
  * Builds without cloud configuration (CI, tests) skip the gate.
  */
-/** `loginFooter`: extra content under the sign-in card (the web app shows the download link there). */
+/** `loginFooter`: extra content under the sign-in form (the web app shows the download link there). */
 export function CloudGate({ children, loginFooter }: { children: ReactNode; loginFooter?: ReactNode }) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<CloudStatus | null>(null)
@@ -47,26 +46,23 @@ export function CloudGate({ children, loginFooter }: { children: ReactNode; logi
   }, [])
 
   if (status === null && failed) {
+    // Error state (V6): what happened, what is kept, one action.
     return (
-      <div className="flex h-screen items-center justify-center bg-hextech-black p-4">
-        <div role="alert" className="w-full max-w-sm space-y-4 rounded-lg border border-hextech-border-dim bg-hextech-dark p-6 text-center">
-          <WifiOff className="mx-auto h-8 w-8 text-hextech-gold" aria-hidden />
-          <h1 className="text-lg text-hextech-text-bright">{t('cloud.gate.unreachableTitle')}</h1>
-          <p className="text-sm text-hextech-text">{t('cloud.gate.unreachableDesc')}</p>
-          <Button onClick={retry} autoFocus>
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
-            {t('cloud.gate.retry')}
-          </Button>
+      <main className="flex h-screen items-center justify-center bg-ground p-4">
+        <div role="alert" className="w-full max-w-sm space-y-3">
+          <h1 className="t-panel">{t('cloud.gate.unreachableTitle')}</h1>
+          <p className="text-sm text-ink">{t('cloud.gate.unreachableDesc')}</p>
+          <Button onClick={retry} autoFocus>{t('cloud.gate.retry')}</Button>
         </div>
-      </div>
+      </main>
     )
   }
   if (status === null) {
     return (
-      <div className="flex h-screen items-center justify-center bg-hextech-black">
-        <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" aria-hidden />
+      <main className="flex h-screen items-center justify-center bg-ground">
+        <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
         <span className="sr-only">{t('common.loading')}</span>
-      </div>
+      </main>
     )
   }
   if (!status.configured || status.user) return <>{children}</>
@@ -95,6 +91,13 @@ function errorKey(err: unknown): string {
   return 'cloud.login.errors.generic'
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Sign-in, refonte v2 lot 3 (docs/design/refonte-ui/v2/5-connexion.png, web review S-3): the promise and an annotated
+ * game on the left, the form on the right (e-mail → 6-digit code, or password), FR / EN, Riot's notice. Every path of
+ * the previous screen stays: code, password, invite code, setting a password after the first code, legal documents.
+ */
 export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudStatus['user']) => void; footer?: ReactNode }) {
   const { t } = useTranslation()
   const [email, setEmail] = useState(() => readPref(LAST_EMAIL_KEY) ?? '')
@@ -103,21 +106,31 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   // A user who set a password signs in with it: no e-mail needed.
   const [mode, setMode] = useState<'code' | 'password'>(() => (readPref(LOGIN_MODE_KEY) === 'password' ? 'password' : 'code'))
   // Invite-only access: the first sign-in of an e-mail needs an invite code.
-  const [invite, setInvite] = useState(() => window.api.pendingInviteCode?.() ?? '')
+  const [invite, setInvite] = useState(() => { const v: unknown = window.api.pendingInviteCode?.(); return typeof v === 'string' ? v : '' })
   const [showInvite, setShowInvite] = useState(invite !== '')
   const [step, setStep] = useState<'email' | 'code' | 'set-password'>('email')
   const [pendingUser, setPendingUser] = useState<CloudStatus['user']>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [legal, setLegal] = useState<'privacy' | 'terms' | null>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
 
   const finish = (user: CloudStatus['user'], usedMode: 'code' | 'password') => {
     writePref(LAST_EMAIL_KEY, email.trim().toLowerCase())
     writePref(LOGIN_MODE_KEY, usedMode === 'password' || user?.hasPassword ? 'password' : 'code')
     onSignedIn(user)
   }
+  // The principal button is always active (S-3): an empty or wrong e-mail is said, not greyed out.
+  const emailOk = () => {
+    if (EMAIL_RE.test(email.trim())) return true
+    setError(t('cloud.login.errors.invalidEmail'))
+    emailRef.current?.focus()
+    return false
+  }
 
   const signInPassword = async () => {
+    if (!emailOk()) return
+    if (!password) { setError(t('authV2.passwordMissing')); return }
     setBusy(true)
     setError(null)
     try {
@@ -144,10 +157,12 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   }
 
   const sendCode = async () => {
+    if (!emailOk()) return
     setBusy(true)
     setError(null)
     try {
       await window.api.cloudSendCode(email, showInvite && invite.trim() ? invite : undefined)
+      setCode('')
       setStep('code')
     } catch (err) {
       if ((err as Error)?.message?.includes('AUTH_NEEDS_INVITE')) setShowInvite(true)
@@ -157,11 +172,12 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
     }
   }
 
-  const verify = async () => {
+  const verify = async (value = code) => {
+    if (value.length < 6 || busy) return
     setBusy(true)
     setError(null)
     try {
-      const user = await window.api.cloudVerifyCode(email, code)
+      const user = await window.api.cloudVerifyCode(email, value)
       if (!user) return
       // First code sign-in: offer a password so the next sign-in needs no e-mail.
       if (user.hasPassword) finish(user, 'code')
@@ -173,198 +189,194 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
     }
   }
 
+  const textBtn = 'text-[13px] font-medium text-ink underline-offset-4 hover:text-ink-hi hover:underline'
+  const spinner = busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null
+
   return (
-    <div
-      className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-hextech-black bg-cover bg-center p-4"
-      style={{ backgroundImage: `linear-gradient(rgba(13,10,6,0.82), rgba(13,10,6,0.92)), url(${heroArt})` }}
-    >
-      <Card className="w-full max-w-md border-hextech-border bg-hextech-dark">
-        <CardHeader>
-          <div className="mb-2 flex items-center gap-2 text-hextech-gold">
-            <ShieldCheck className="h-5 w-5" />
-            <span className="font-display text-sm tracking-wider">Ascend</span>
-          </div>
-          <CardTitle>{t('cloud.login.title')}</CardTitle>
-          <CardDescription>{t('cloud.login.subtitle')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {step === 'set-password' ? (
-            <form
-              className="space-y-4"
-              data-testid="set-password-step"
-              onSubmit={(e) => { e.preventDefault(); if (!busy) savePassword() }}
-            >
-              <p className="text-sm text-hextech-text">{t('cloud.login.setPasswordIntro')}</p>
-              <div className="space-y-2">
-                <Label htmlFor="cloud-new-password">{t('cloud.login.newPasswordLabel')}</Label>
-                <Input
-                  id="cloud-new-password"
-                  type="password"
-                  autoFocus
-                  autoComplete="new-password"
-                  maxLength={PASSWORD_MAX}
-                  value={password}
-                  onChange={(e) => setPasswordValue(e.target.value)}
-                />
-                <p className="text-xs text-hextech-text-dim">{t('cloud.login.passwordRules', { min: PASSWORD_MIN })}</p>
-              </div>
-              <Button type="submit" className="w-full" disabled={!isAcceptablePassword(password) || busy}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-                {t('cloud.login.savePassword')}
-              </Button>
-              <button
-                type="button"
-                className="w-full text-xs text-hextech-text-dim underline-offset-2 hover:underline"
-                onClick={() => finish(pendingUser, 'code')}
-              >
-                {t('cloud.login.skipPassword')}
-              </button>
-            </form>
-          ) : step === 'email' && mode === 'password' ? (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => { e.preventDefault(); if (email && password && !busy) signInPassword() }}
-            >
-              <div className="space-y-2">
-                <Label htmlFor="cloud-email">{t('cloud.login.emailLabel')}</Label>
-                <Input
-                  id="cloud-email"
-                  type="email"
-                  autoFocus={!email}
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="cloud-password">{t('cloud.login.passwordLabel')}</Label>
-                <Input
-                  id="cloud-password"
-                  type="password"
-                  autoFocus={!!email}
-                  autoComplete="current-password"
-                  maxLength={PASSWORD_MAX}
-                  value={password}
-                  onChange={(e) => setPasswordValue(e.target.value)}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={!email || !password || busy}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-                {t('cloud.login.signInPassword')}
-              </Button>
-              <button
-                type="button"
-                className="w-full text-xs text-hextech-text-dim underline-offset-2 hover:underline"
-                onClick={() => { setMode('code'); setPasswordValue(''); setError(null) }}
-              >
-                {t('cloud.login.useCodeInstead')}
-              </button>
-            </form>
-          ) : step === 'email' ? (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => { e.preventDefault(); if (email && !busy) sendCode() }}
-            >
-              <div className="space-y-2">
-                <Label htmlFor="cloud-email">{t('cloud.login.emailLabel')}</Label>
-                <Input
-                  id="cloud-email"
-                  type="email"
-                  autoFocus
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-              </div>
-              {showInvite ? (
+    <div className="flex min-h-screen bg-ground" data-testid="login-screen">
+      {/* Left: the promise (large screens). */}
+      <section className="hidden flex-1 flex-col bg-surface px-16 py-12 lg:flex" aria-hidden={false}>
+        <AuthLogo />
+        <div className="flex flex-1 items-center py-10"><LoginPromise /></div>
+      </section>
+
+      {/* Right: the form. */}
+      <main className="flex w-full flex-col px-6 py-8 sm:px-12 lg:w-[560px] lg:shrink-0 xl:w-[680px] xl:px-[120px]">
+        <div className="flex items-center justify-between">
+          <AuthLogo className="lg:invisible" />
+          <LangSwitch />
+        </div>
+
+        <div className="flex flex-1 flex-col justify-center py-10">
+          <div className="w-full max-w-[440px]">
+            {/* A phone (lot 6, v2/30): the promise in two lines above the form. */}
+            <p className="mb-8 font-condensed text-[34px] font-extrabold leading-[1.1] text-ink-hi [text-wrap:balance] lg:hidden" data-testid="login-promise-phone">{t('authV2.promise')}</p>
+            <h1 className="t-page">{t('authV2.title')}</h1>
+            <p className="mt-2 text-sm text-ink">
+              {step === 'set-password' ? t('cloud.login.setPasswordIntro') : mode === 'password' && step === 'email' ? t('authV2.subtitlePassword') : t('authV2.subtitleCode')}
+            </p>
+
+            {step === 'set-password' ? (
+              <form className="mt-8 space-y-4" data-testid="set-password-step" onSubmit={(e) => { e.preventDefault(); if (!busy) savePassword() }}>
                 <div className="space-y-2">
-                  <Label htmlFor="cloud-invite">{t('cloud.login.inviteLabel')}</Label>
-                  <Input
-                    id="cloud-invite"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={20}
-                    value={invite}
-                    onChange={(e) => setInvite(e.target.value.toUpperCase())}
-                    placeholder="ABCD-EFGH-JKMN"
-                    className="font-mono tracking-wider"
-                  />
-                  <p className="text-xs text-hextech-text-dim">{t('cloud.login.inviteHint')}</p>
+                  <Label htmlFor="cloud-new-password">{t('cloud.login.newPasswordLabel')}</Label>
+                  <Input id="cloud-new-password" type="password" autoFocus autoComplete="new-password" maxLength={PASSWORD_MAX}
+                    value={password} onChange={(e) => setPasswordValue(e.target.value)} className="h-11" />
+                  <p className="text-xs font-medium text-ink-low">{t('cloud.login.passwordRules', { min: PASSWORD_MIN })}</p>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="flex items-center gap-1 text-xs text-hextech-text-dim underline-offset-2 hover:underline"
-                  onClick={() => setShowInvite(true)}
-                >
-                  <KeyRound className="h-3 w-3" />
-                  {t('cloud.login.haveInvite')}
-                </button>
-              )}
-              <Button type="submit" className="w-full" disabled={!email || busy}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
-                {t('cloud.login.sendCode')}
-              </Button>
-              <button
-                type="button"
-                className="w-full text-xs text-hextech-text-dim underline-offset-2 hover:underline"
-                onClick={() => { setMode('password'); setError(null) }}
-              >
-                {t('cloud.login.usePasswordInstead')}
-              </button>
-            </form>
-          ) : (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => { e.preventDefault(); if (code && !busy) verify() }}
-            >
-              <p className="text-sm text-hextech-text-dim">{t('cloud.login.codeSent', { email })}</p>
-              <div className="space-y-2">
-                <Label htmlFor="cloud-code">{t('cloud.login.codeLabel')}</Label>
-                <Input
-                  id="cloud-code"
-                  inputMode="numeric"
-                  autoFocus
-                  autoComplete="one-time-code"
-                  maxLength={10}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={code.length < 6 || busy}>
-                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t('cloud.login.verify')}
-              </Button>
-              <button
-                type="button"
-                className="w-full text-xs text-hextech-text-dim underline-offset-2 hover:underline"
-                onClick={() => { setStep('email'); setCode(''); setError(null) }}
-              >
-                {t('cloud.login.changeEmail')}
-              </button>
-            </form>
-          )}
-          {error && <p role="alert" className="mt-4 text-sm text-hextech-red">{error}</p>}
-          <p className="mt-6 text-xs leading-relaxed text-hextech-text-dim">{t('cloud.login.why')}</p>
-          <p className="mt-2 text-xs text-hextech-text-dim">
-            {t('cloud.login.consent')}{' '}
-            <button type="button" className="underline underline-offset-2 hover:text-hextech-text" onClick={() => setLegal('terms')}>
-              {t('cloud.legal.terms')}
-            </button>
-            {' · '}
-            <button type="button" className="underline underline-offset-2 hover:text-hextech-text" onClick={() => setLegal('privacy')}>
-              {t('cloud.legal.privacy')}
-            </button>
-          </p>
-          {footer && <div className="mt-4 border-t border-hextech-border-dim pt-4">{footer}</div>}
-        </CardContent>
-      </Card>
-      {/* R7: Riot's legal notice, readily visible on the sign-in screen. */}
-      <RiotLegalNotice className="max-w-2xl text-center" />
+                <Button type="submit" className="h-12 w-full lg:h-11" disabled={!isAcceptablePassword(password) || busy}>
+                  {spinner}{t('cloud.login.savePassword')}
+                </Button>
+                <button type="button" className={textBtn} onClick={() => finish(pendingUser, 'code')}>{t('cloud.login.skipPassword')}</button>
+              </form>
+            ) : (
+              <form className="mt-8 space-y-5" noValidate
+                onSubmit={(e) => { e.preventDefault(); if (busy) return; if (mode === 'password' && step === 'email') void signInPassword(); else if (step === 'email') void sendCode(); else void verify() }}>
+                <div className="space-y-2">
+                  <Label htmlFor="cloud-email">{t('authV2.emailLabel')}</Label>
+                  <Input ref={emailRef} id="cloud-email" type="email" autoFocus={step === 'email' && !(mode === 'password' && email)}
+                    autoComplete={mode === 'password' ? 'username' : 'email'} readOnly={step === 'code'}
+                    value={email} onChange={(e) => { setEmail(e.target.value); setError(null) }} placeholder={t('authV2.emailPlaceholder')}
+                    className="h-12 read-only:text-ink lg:h-11" aria-invalid={error === t('cloud.login.errors.invalidEmail') || undefined} />
+                </div>
+
+                {mode === 'password' && step === 'email' ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="cloud-password">{t('cloud.login.passwordLabel')}</Label>
+                    <Input id="cloud-password" type="password" autoFocus={!!email} autoComplete="current-password" maxLength={PASSWORD_MAX}
+                      value={password} onChange={(e) => { setPasswordValue(e.target.value); setError(null) }} className="h-11" />
+                  </div>
+                ) : step === 'email' && showInvite ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="cloud-invite">{t('cloud.login.inviteLabel')}</Label>
+                    <Input id="cloud-invite" autoComplete="off" spellCheck={false} maxLength={20} value={invite}
+                      onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="ABCD-EFGH-JKMN" className="h-11 tabular-nums" />
+                    <p className="text-xs font-medium text-ink-low">{t('cloud.login.inviteHint')}</p>
+                  </div>
+                ) : null}
+
+                {mode === 'password' && step === 'email' ? (
+                  <Button type="submit" className="h-12 w-full lg:h-11" disabled={busy}>{spinner}{t('cloud.login.signInPassword')}</Button>
+                ) : step === 'email' ? (
+                  <Button type="submit" className="h-12 w-full lg:h-11" disabled={busy} data-testid="send-code">{spinner}{t('authV2.sendCode')}</Button>
+                ) : null}
+
+                {mode === 'code' && (
+                  <div className="space-y-2">
+                    <span id="code-label" className="block text-sm font-medium text-ink">{t('authV2.codeLabel')}</span>
+                    <CodeBoxes value={code} onChange={(v) => { setCode(v); setError(null) }} disabled={step !== 'code' || busy}
+                      onComplete={(v) => void verify(v)} label={t('authV2.codeLabel')} />
+                    <p className="text-xs font-medium text-ink-low" aria-live="polite">
+                      {step === 'code' ? t('authV2.codeSent', { email }) : t('authV2.codeInactive')}
+                    </p>
+                  </div>
+                )}
+
+                {step === 'code' && (
+                  <Button type="submit" className="h-12 w-full lg:h-11" disabled={busy} data-testid="verify-code">{spinner}{t('cloud.login.verify')}</Button>
+                )}
+
+                {error && <p role="alert" className="text-sm font-medium text-fatale">{error}</p>}
+
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {step === 'code' && (
+                    <>
+                      <button type="button" className={textBtn} onClick={() => { setStep('email'); setCode(''); setError(null) }}>{t('authV2.changeEmail')}</button>
+                      <button type="button" className={textBtn} disabled={busy} onClick={() => void sendCode()}>{t('authV2.resend')}</button>
+                    </>
+                  )}
+                  {step === 'email' && mode === 'code' && !showInvite && (
+                    <button type="button" className={textBtn} onClick={() => setShowInvite(true)}>{t('cloud.login.haveInvite')}</button>
+                  )}
+                  {step === 'email' && mode === 'code' && (
+                    <button type="button" className={textBtn} onClick={() => { setMode('password'); setError(null) }}>{t('authV2.usePassword')}</button>
+                  )}
+                  {step === 'email' && mode === 'password' && (
+                    <button type="button" className={textBtn} onClick={() => { setMode('code'); setPasswordValue(''); setError(null) }}>{t('authV2.useCode')}</button>
+                  )}
+                </div>
+              </form>
+            )}
+
+            {footer && <div className="mt-8 border-t border-rule pt-6">{footer}</div>}
+
+            <details className="mt-8 text-xs text-ink-low">
+              <summary className="cursor-pointer font-medium text-ink hover:text-ink-hi">{t('authV2.whyTitle')}</summary>
+              <p className="mt-2 leading-relaxed">{t('cloud.login.why')}</p>
+            </details>
+            <p className="mt-3 text-xs font-medium text-ink-low">
+              {t('cloud.login.consent')}{' '}
+              <button type="button" className="underline underline-offset-2 hover:text-ink-hi" onClick={() => setLegal('terms')}>{t('cloud.legal.terms')}</button>
+              {' · '}
+              <button type="button" className="underline underline-offset-2 hover:text-ink-hi" onClick={() => setLegal('privacy')}>{t('cloud.legal.privacy')}</button>
+            </p>
+          </div>
+        </div>
+
+        <RiotNoticeLine className="max-w-[440px]" />
+      </main>
       <LegalDialog doc={legal} onClose={() => setLegal(null)} />
+    </div>
+  )
+}
+
+/** Six boxes for the e-mail code: inactive until the code is sent; typing moves on, a paste fills them all. */
+function CodeBoxes({ value, onChange, disabled, onComplete, label }: { value: string; onChange: (v: string) => void; disabled: boolean; onComplete: (v: string) => void; label: string }) {
+  const refs = useRef<Array<HTMLInputElement | null>>([])
+  useEffect(() => { if (!disabled) refs.current[Math.min(value.length, 5)]?.focus() }, [disabled]) // eslint-disable-line react-hooks/exhaustive-deps -- focus once the boxes turn on
+  const set = (next: string) => {
+    const v = next.replace(/\D/g, '').slice(0, 6)
+    onChange(v)
+    refs.current[Math.min(v.length, 5)]?.focus()
+    if (v.length === 6) onComplete(v)
+  }
+  return (
+    <div className="flex gap-2" role="group" aria-label={label} data-testid="code-boxes">
+      {Array.from({ length: 6 }, (_, i) => (
+        <input key={i} ref={(el) => { refs.current[i] = el }} disabled={disabled}
+          inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={1}
+          aria-label={`${label} ${i + 1}/6`} value={value[i] ?? ''}
+          onChange={(e) => {
+            const d = e.target.value.replace(/\D/g, '')
+            if (d.length > 1) { set(value.slice(0, i) + d); return }
+            set((value.slice(0, i) + d + value.slice(i + 1)).slice(0, 6))
+          }}
+          onPaste={(e) => { e.preventDefault(); set(e.clipboardData.getData('text')) }}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && !value[i] && i > 0) { e.preventDefault(); onChange(value.slice(0, i - 1)); refs.current[i - 1]?.focus() }
+            if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus()
+            if (e.key === 'ArrowRight' && i < 5) refs.current[i + 1]?.focus()
+          }}
+          className="h-12 w-full min-w-0 rounded-md border border-field bg-ground text-center text-lg font-semibold tabular-nums text-ink-hi transition-colors duration-1 focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:border-rule disabled:bg-transparent" />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The promise (left half), v2/5 redone on the 30/11 positioning (DECISIONS 30/11): the whole post-game in one place, its
+ * three steps (record, review and take notes, track progress) and one line for beginners. « The moments » is a feature
+ * shown elsewhere, no longer the promise.
+ */
+function LoginPromise() {
+  const { t } = useTranslation()
+  const steps = ['record', 'review', 'progress'] as const
+  return (
+    <div className="flex max-w-[640px] flex-col">
+      <p className="font-condensed text-[56px] font-extrabold leading-[1.05] text-ink-hi [text-wrap:balance] xl:text-[64px]">{t('authV2.promise')}</p>
+      <p className="mt-5 max-w-[520px] text-base leading-relaxed text-ink">{t('authV2.lead')}</p>
+      <ol className="mt-10 max-w-[632px]" aria-label={t('authV2.stepsLabel')}>
+        {steps.map((k, i) => (
+          <li key={k} className="flex gap-5">
+            <span aria-hidden className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rule-strong text-[13px] font-semibold tabular-nums text-brand">{i + 1}</span>
+            <div className={cn('min-w-0 flex-1 pb-6', i < steps.length - 1 && 'mb-6 border-b border-rule')}>
+              <p className="text-base font-semibold text-ink-hi">{t(`authV2.steps.${k}.title`)}</p>
+              <p className="mt-1 text-sm text-ink">{t(`authV2.steps.${k}.body`)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 text-[13px] text-ink-low">{t('authV2.novice')}</p>
     </div>
   )
 }

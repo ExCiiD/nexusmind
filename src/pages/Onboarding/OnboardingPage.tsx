@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Check, Loader2 } from 'lucide-react'
 import { ProfileStep } from './ProfileStep'
 import { RiotConnectStep } from './RiotConnectStep'
 import { AssessmentStep } from './AssessmentStep'
@@ -6,11 +7,15 @@ import { AccountPickerStep } from './AccountPickerStep'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { SavedAccount } from '@/lib/ipc'
-import { AscendMark } from '@/components/Brand/AscendMark'
-import { RiotLegalNotice } from '@/components/legal/RiotLegalNotice'
+import { AuthLogo, LangSwitch, RiotNoticeLine } from '@/components/Cloud/AuthChrome'
 
 type Flow = 'loading' | 'picker' | 'new-account'
 
+/**
+ * Onboarding, refonte v2 lot 3 (docs/design/refonte-ui/v2/6-onboarding-compte.png): the logo and FR / EN on top, the 3
+ * steps in plain text (a check for a step done), one column of 560 px, Riot's notice at the bottom. No gradient, no
+ * capitals (A-20). The flows stay: a saved account to reconnect, or profile → Riot account → initial assessment.
+ */
 export function OnboardingPage() {
   const { t } = useTranslation()
   const [flow, setFlow] = useState<Flow>('loading')
@@ -36,94 +41,78 @@ export function OnboardingPage() {
     t('onboarding.steps.assessment'),
   ]
 
-  if (flow === 'loading') {
-    return (
-      <div className="ascend-texture-bg flex min-h-screen items-center justify-center">
-        <AscendMark size={40} className="animate-pulse" />
-      </div>
-    )
-  }
-
   return (
-    <div className="ascend-texture-bg flex min-h-screen">
-      <div className="flex flex-1 flex-col items-center justify-center px-[4vw] py-12">
-        <div className="w-full space-y-8">
-          <div className="text-center space-y-3">
-            <div className="flex items-center justify-center gap-3 mb-6">
-              <AscendMark size={48} className="shrink-0" />
-              <h1 className="font-display text-3xl font-bold text-gradient-gold">Ascend</h1>
-            </div>
-            <p className="text-hextech-text">{t('onboarding.tagline')}</p>
+    <div className="flex min-h-screen flex-col bg-ground px-6 py-8 sm:px-16" data-testid="onboarding">
+      <header className="flex items-center justify-between">
+        <AuthLogo />
+        <LangSwitch />
+      </header>
+
+      <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col py-12">
+        {flow === 'loading' ? (
+          <div className="flex flex-1 items-center justify-center">
+            <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
+            <span className="sr-only">{t('common.loading')}</span>
           </div>
-
-          {flow === 'picker' ? (
-            <div className="animate-fade-in">
-              <AccountPickerStep
-                accounts={savedAccounts}
-                onNewAccount={() => { setFlow('new-account'); setCurrentStep(0) }}
-              />
-            </div>
-          ) : (
-            <>
-              {/* Step indicator — only show for the 3-step new-account flow */}
-              {!skipAssessment && (
-                <div className="flex items-center justify-center gap-4">
-                  {steps.map((step, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <div
-                        className={cn(
-                          'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors',
-                          idx < currentStep
-                            ? 'bg-hextech-green text-hextech-black'
-                            : idx === currentStep
-                              ? 'bg-hextech-gold text-hextech-black'
-                              : 'bg-hextech-elevated text-hextech-text-dim',
-                        )}
-                      >
-                        {idx < currentStep ? '✓' : idx + 1}
-                      </div>
-                      <span
-                        className={cn(
-                          'text-sm hidden sm:inline',
-                          idx === currentStep ? 'text-hextech-gold-bright font-medium' : 'text-hextech-text-dim',
-                        )}
-                      >
-                        {step}
+        ) : flow === 'picker' ? (
+          <AccountPickerStep
+            accounts={savedAccounts}
+            onNewAccount={() => { setFlow('new-account'); setCurrentStep(0) }}
+          />
+        ) : (
+          <>
+            {/* The 3 steps, in text: a check for a step done, the current one in the accent (only for the new-account flow). */}
+            {!skipAssessment && (
+              <ol className="mb-12 flex flex-wrap items-center gap-x-4 gap-y-2" aria-label={t('authV2.stepsLabel')} data-testid="onboarding-steps">
+                {steps.map((step, idx) => {
+                  const done = idx < currentStep
+                  const active = idx === currentStep
+                  return (
+                    <li key={idx} className="flex items-center gap-4" aria-current={active ? 'step' : undefined}>
+                      <span className="flex items-center gap-2">
+                        <span className={cn('flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold tabular-nums',
+                          done ? 'border-win text-win' : active ? 'border-brand bg-brand text-brand-on' : 'border-rule-strong text-ink-low')}>
+                          {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : idx + 1}
+                        </span>
+                        <span className={cn('text-sm', active ? 'font-semibold text-ink-hi' : 'text-ink')}>
+                          {step}{done && <span className="sr-only"> · {t('authV2.stepDone')}</span>}
+                        </span>
                       </span>
-                      {idx < steps.length - 1 && <div className="h-px w-8 bg-hextech-border-dim" />}
-                    </div>
-                  ))}
-                </div>
-              )}
+                      {idx < steps.length - 1 && <span aria-hidden className="h-px w-6 bg-rule-strong" />}
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
 
-              <div className="animate-fade-in">
-                {currentStep === 0 && (
-                  <ProfileStep
-                    onNext={(name) => { setDisplayName(name); setCurrentStep(1) }}
-                  />
-                )}
-                {currentStep === 1 && (
-                  <RiotConnectStep
-                    displayName={displayName}
-                    onNext={(isReturning) => {
-                      if (isReturning) {
-                        // Returning user — data is already loaded, go straight to app
-                        setSkipAssessment(true)
-                        // setUser was called inside RiotConnectStep, App.tsx will redirect
-                      } else {
-                        setCurrentStep(2)
-                      }
-                    }}
-                  />
-                )}
-                {currentStep === 2 && <AssessmentStep />}
-              </div>
-            </>
-          )}
-          {/* R7: Riot's legal notice on the Riot account connection screen. */}
-          <RiotLegalNotice className="mx-auto max-w-2xl text-center" />
-        </div>
-      </div>
+            {currentStep === 0 && (
+              <ProfileStep
+                initialName={displayName}
+                onNext={(name) => { setDisplayName(name); setCurrentStep(1) }}
+              />
+            )}
+            {currentStep === 1 && (
+              <RiotConnectStep
+                displayName={displayName}
+                onBack={() => setCurrentStep(0)}
+                onNext={(isReturning) => {
+                  if (isReturning) {
+                    // Returning user — data is already loaded, go straight to app
+                    setSkipAssessment(true)
+                    // setUser was called inside RiotConnectStep, App.tsx will redirect
+                  } else {
+                    setCurrentStep(2)
+                  }
+                }}
+              />
+            )}
+            {currentStep === 2 && <AssessmentStep />}
+          </>
+        )}
+      </main>
+
+      {/* R7: Riot's legal notice on the Riot account connection screen. */}
+      <footer className="max-w-2xl"><RiotNoticeLine /></footer>
     </div>
   )
 }

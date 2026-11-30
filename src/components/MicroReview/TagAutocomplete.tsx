@@ -65,6 +65,12 @@ export function TagAutocomplete({ tags, onPick, placeholder, exclude, autoFocus,
         className={cn('w-full rounded-md border bg-hextech-black px-2.5 py-1.5 text-sm text-hextech-text focus:border-hextech-gold focus:outline-none',
           value ? 'border-hextech-gold/60 placeholder:text-hextech-text-bright' : 'border-hextech-border-dim placeholder:text-hextech-text-dim')}
         data-testid="tag-autocomplete" />
+      {/* A search with no match says so (UI/UX review R-11, 29/11) instead of showing nothing. */}
+      {open && query.trim() && matches.length === 0 && (
+        <p role="status" className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-hextech-border-dim bg-hextech-elevated px-2.5 py-1.5 text-[12px] text-hextech-text-dim shadow-[0_8px_24px_rgb(0_0_0/.45)]" data-testid="tag-no-match">
+          {t('recordPlayer.noTagFound', { query: query.trim() })}
+        </p>
+      )}
       {open && matches.length > 0 && (
         <ul id={`${id}-list`} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-md border border-hextech-border bg-hextech-elevated py-1 shadow-xl">
           {matches.map((x, i) => (

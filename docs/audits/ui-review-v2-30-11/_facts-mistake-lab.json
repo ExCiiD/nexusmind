@@ -1,0 +1,55 @@
+[
+ {
+  "name": "mistake-lab",
+  "hash": "stats/mistakes",
+  "lang": "fr",
+  "w": 1280,
+  "file": "mistake-lab-fr-1280.png",
+  "ms": 4467,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Labo d’erreurs",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 113,
+   "Sofia Sans Condensed": 9
+  },
+  "mono": 0,
+  "tiny": 6,
+  "btns": 16,
+  "btnStyles": 7,
+  "btnRadii": [
+   "4px",
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   20,
+   22,
+   26,
+   28,
+   32
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 2,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Labo d’erreurs Tes erreurs taguées : lesquelles coûtent le plus, quand elles arrivent, et où les revoir. 7 j 14 j 30 j 90 j Rôle Tous les rôle",
+  "axe": []
+ }
+]

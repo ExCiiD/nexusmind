@@ -18,11 +18,12 @@ export function TeamSpacePage() {
   return (
     // The page fills the visible height, so the card row can sit centred in it (RosterTab `fill`).
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col gap-4 animate-fade-in">
-      <TeamSectionHeader title={t('teamSpace.title')} subtitle={t('teamSpace.subtitle')} section={section} />
+      {/* Refonte v2 (v2/27): the team's name as the title, « Lobby d'équipe » under it; the group picker stays apart. */}
+      <TeamSectionHeader title={group?.name ?? t('teamSpace.title')} subtitle={group ? `${t('teamSpace.title')} · ${t('teamSpace.subtitle')}` : t('teamSpace.subtitle')} section={section} />
       {loading ? (
-        <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" />
+        <Loader2 className="h-6 w-6 animate-spin text-ink-low" />
       ) : !available || !myUserId ? (
-        <p className="text-sm text-hextech-text-dim">{t('coaching.unavailable')}</p>
+        <p className="text-sm text-ink">{t('coaching.unavailable')}</p>
       ) : !group ? (
         <NoGroupNotice />
       ) : (

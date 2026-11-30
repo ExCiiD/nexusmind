@@ -11,12 +11,9 @@ import { LegalDialog } from './LegalDialog'
 import { PasswordSettings } from './PasswordSettings'
 import { SignOutEverywhereButton } from './SignOutEverywhereButton'
 import { OwnerHandoverNotice } from './OwnerHandoverNotice'
+import { fmtBytes } from '@/lib/format'
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1048576).toFixed(1)} MB`
-}
+const formatSize = fmtBytes
 
 /** Settings → Ascend account: cloud backups, sign-out, GDPR erasure. */
 export function CloudAccountCard() {

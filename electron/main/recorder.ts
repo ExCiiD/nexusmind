@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync, unlinkSync, renameSync 
 import os from 'os'
 import { getPrisma } from './database'
 import { clipFfmpegTimeoutMs } from './clipCore'
+import { clipAudioArgs, parseAudioCodec } from './remuxCore'
 
 /**
  * Resolves which ffmpeg binary to use, in priority order:
@@ -613,6 +614,21 @@ export interface ClipOptions {
   outputDir: string
 }
 
+/** The audio codec of a video file (`opus`, `aac`…), null when unknown or no audio. Never throws. */
+export function probeAudioCodec(filePath: string): Promise<string | null> {
+  if (!ffmpegBinPath() || !existsSync(filePath)) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    let resolved = false
+    const done = (val: string | null) => { if (!resolved) { resolved = true; clearTimeout(timer); resolve(val) } }
+    const proc = spawn(ffmpegBinPath()!, ['-hide_banner', '-i', filePath], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    let output = ''
+    proc.stderr?.on('data', (d: Buffer) => { output += d.toString() })
+    proc.on('exit', () => done(parseAudioCodec(output)))
+    proc.on('error', () => done(null))
+    const timer = setTimeout(() => { try { proc.kill() } catch { /* ok */ } done(null) }, 10_000)
+  })
+}
+
 /**
  * Run ffmpeg with the given args and resolve with the exit code (or
  * `null` on spawn failure). Captures stderr into a circular buffer so
@@ -655,11 +671,14 @@ export async function createClip(options: ClipOptions): Promise<string | null> {
   // hundred ms even for long clips) but the cut snaps to the nearest
   // keyframe, which can produce a slightly different start time or, in
   // pathological cases (e.g. open-GOP captures), fail outright.
+  // Recordings finalised since 29/11/2026 keep their Opus audio (remuxCore.ts): a clip, which leaves Ascend, gets AAC.
+  const audioArgs = clipAudioArgs(await probeAudioCodec(options.filePath))
   const copyAttempt = await runFfmpeg([
     '-ss', String(startSecs),
     '-to', String(endSecs),
     '-i', options.filePath,
-    '-c', 'copy',
+    '-c:v', 'copy',
+    ...audioArgs,
     '-movflags', '+faststart',
     '-avoid_negative_ts', 'make_zero',
     '-y',

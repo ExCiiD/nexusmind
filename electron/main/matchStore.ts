@@ -79,6 +79,20 @@ export async function ownPuuids(prisma: Prisma): Promise<string[]> {
  * Stores a match body, and the summary of each of the player's accounts in it. `overwrite: false` keeps an
  * existing body (the usual "cache if absent").
  */
+/**
+ * 30/11/2026: the matches whose cached body was built from a .rofl replay or a ReplayBook CSV (roflCore.buildMatchFromRofl:
+ * metadata.dataVersion = 'rofl'): scoreboard only, no timeline. The UI shows them « partiel (replay) ». One query.
+ */
+export async function roflMatchIdsIn(prisma: Prisma, matchIds: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(matchIds.filter((id) => typeof id === 'string' && id && !id.startsWith('live_')))].slice(0, 500)
+  if (ids.length === 0) return new Set()
+  const rows = await prisma.$queryRawUnsafe<Array<{ matchId: string }>>(
+    `SELECT "matchId" FROM "MatchCache" WHERE "matchId" IN (${ids.map(() => '?').join(',')}) AND instr("matchJson", '"dataVersion":"rofl"') > 0`,
+    ...ids,
+  ).catch(() => [] as Array<{ matchId: string }>)
+  return new Set(rows.map((r) => r.matchId))
+}
+
 export async function saveMatch(prisma: Prisma, matchId: string, matchData: unknown, opts: { overwrite?: boolean } = {}): Promise<void> {
   const matchJson = JSON.stringify(matchData)
   await prisma.matchCache.upsert({

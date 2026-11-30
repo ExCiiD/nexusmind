@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DraftLogInput, DraftLogPatch, OpponentDossierInput, TeamObjectivesFilters } from '../../src/lib/analyst'
+import type { ProgressQuery } from '../../src/lib/playerProgressCore'
+import type { StatsNightQuery } from '../../src/lib/statsNightCore'
+import type { RosterRole } from '../../src/lib/trials'
 
 const api = {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) =>
@@ -72,6 +75,16 @@ const api = {
   // provisional Game row (real win/loss, matchId, queueType…). The
   // renderer uses this to invalidate cached session/dashboard views so
   // the placeholder `win: false` doesn't linger on a victory.
+  // 29/11/2026: the post-game analysis reached a stage (markers and mistakes, then the micro-review cards): the open
+  // review page reloads what it shows, instead of waiting for the data before the video.
+  onGameAnalysisReady: (callback: (info: { gameId: string; stage: 'mistakes' | 'micro-review' }) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, info: any) => callback(info)
+    ipcRenderer.on('game:analysis-ready', handler)
+    return () => {
+      ipcRenderer.removeListener('game:analysis-ready', handler)
+    }
+  },
+
   onGameUpdated: (callback: (info: { gameId: string; matchId: string; win: boolean; queueType: string }) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, info: any) => callback(info)
     ipcRenderer.on('game:updated', handler)
@@ -324,7 +337,20 @@ const api = {
   // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
   trialsUpdate: (id: string, patch: unknown) => ipcRenderer.invoke('trials:update', id, patch),
   trialsInvite: (groupId: string, input: unknown) => ipcRenderer.invoke('trials:invite', groupId, input),
+  trialsSoloqGames: (candidateId: string, opts?: { offset?: number; refresh?: boolean }) => ipcRenderer.invoke('trials:soloq-games', candidateId, opts),
+  trialsTeamStats: (candidateId: string) => ipcRenderer.invoke('trials:team-stats', candidateId),
+  // v2 redesign data (30/11, docs/contracts/refonte-v2-data.md)
+  progressGet: (query?: ProgressQuery) => ipcRenderer.invoke('progress:get', query),
+  dashboardNextScrim: (groupId: string) => ipcRenderer.invoke('dashboard:next-scrim', groupId),
+  reviewStreakGet: () => ipcRenderer.invoke('dashboard:review-streak'),
+  lobbyFormGet: (groupId: string, opts?: { refresh?: boolean }) => ipcRenderer.invoke('lobby:form', groupId, opts),
+  teamHomeGet: (groupId: string, opts?: { refresh?: boolean }) => ipcRenderer.invoke('team-home:get', groupId, opts),
+  statsNightGet: (query?: StatsNightQuery) => ipcRenderer.invoke('stats:night', query),
+  sessionsSummary: () => ipcRenderer.invoke('sessions:summary'),
+  lookupRiotAccount: (gameName: string, tagLine: string, region: string) => ipcRenderer.invoke('riot:lookup-account', gameName, tagLine, region),
   rosterList: (groupId: string) => ipcRenderer.invoke('roster:list', groupId),
+  groupRosterList: (groupId: string) => ipcRenderer.invoke('roster:group-list', groupId),
+  rosterSetRoles: (groupId: string, target: { userId: string } | { guestId: string }, roles: RosterRole[]) => ipcRenderer.invoke('roster:set-roles', groupId, target, roles),
   rosterSetLineup: (groupId: string, target: unknown, lineup: 'starter' | 'sub' | null) => ipcRenderer.invoke('roster:set-lineup', groupId, target, lineup),
   guestsList: (groupId: string) => ipcRenderer.invoke('guests:list', groupId),
   guestAdd: (groupId: string, input: unknown) => ipcRenderer.invoke('guests:add', groupId, input),
@@ -432,6 +458,9 @@ const api = {
   // Recording — library (scan external folders)
   scanRecordings: () => ipcRenderer.invoke('recording:scan'),
   getRecording: (gameId: string) => ipcRenderer.invoke('recording:get', gameId),
+  importRofl: (gameId: string, queueType: string) => ipcRenderer.invoke('replay:import-rofl', gameId, queueType),
+  importReplaybookCsv: (gameId: string, queueType: string) => ipcRenderer.invoke('replay:import-replaybook-csv', gameId, queueType),
+  isRecordingFinalizing: () => ipcRenderer.invoke('recording:is-finalizing'),
   recordingGameIdsWithRecording: (gameIds: string[]): Promise<string[]> => ipcRenderer.invoke('recording:game-ids-with-recording', gameIds),
   linkRecordingFile: (gameId: string) => ipcRenderer.invoke('recording:link-file', gameId),
   setYoutubeUrl: (gameId: string, youtubeUrl: string | null) => ipcRenderer.invoke('recording:set-youtube', gameId, youtubeUrl),
@@ -509,6 +538,10 @@ const api = {
   deleteMistake: (id: string, opts?: { reason?: string | null; note?: string | null }) => ipcRenderer.invoke('mistake:delete', id, opts),
   // 21/11/2026: the review's « Erreurs détectées » (one at a time; a removed detection is never recreated).
   listDetectedMistakes: (gameId: string) => ipcRenderer.invoke('mistake:list-detected', gameId),
+  // 29/11/2026, refonte v2: the game's moments (mistakes with gold, good moments, missed objectives) and gold curve.
+  getGameMoments: (gameId: string) => ipcRenderer.invoke('mistake:game-moments', gameId),
+  // 30/11, « Moteur nuit »: timeline figures of the last games (lane @10/@15, recalls, vision before objectives).
+  engineFiguresGet: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: string | null; window?: number }) => ipcRenderer.invoke('engine:figures', query),
   dismissDetectedMistake: (mistakeId: string, opts?: { reason?: string | null; note?: string | null }) => ipcRenderer.invoke('mistake:dismiss-detected', mistakeId, opts),
   // 21/11/2026: « Annuler » a removal or a retag (while the app runs, 6 h at most; NOT_UNDOABLE otherwise).
   undoMistakeCorrection: (mistakeId: string) => ipcRenderer.invoke('mistake:undo-correction', mistakeId),
@@ -752,8 +785,12 @@ const wgcAPI = {
   }) => {
     ipcRenderer.send('wgc:started', info)
   },
-  sendStopped: () => {
-    ipcRenderer.send('wgc:stopped')
+  pickSource: () => ipcRenderer.invoke('wgc:pick-source') as Promise<string | null>,
+  sendLog: (message: string) => {
+    ipcRenderer.send('wgc:log', String(message).slice(0, 500))
+  },
+  sendStopped: (reason?: string) => {
+    ipcRenderer.send('wgc:stopped', reason)
   },
   sendError: (message: string) => {
     ipcRenderer.send('wgc:error', message)

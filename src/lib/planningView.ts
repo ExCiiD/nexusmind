@@ -109,18 +109,27 @@ export function canRespond(event: CalendarEvent, userId: string, now = Date.now(
 
 /* ─── Kinds ─── */
 
-/** Visual identity per event kind: short mono tag + accent colour. */
+/**
+ * Visual identity per event kind: short mono tag + accent colour. The accents are theme tokens (B-2, final review
+ * 30/11): derived per theme to read at APCA Lc 60, so a tag stays legible on Craie, Givre or a white custom theme.
+ * A CSS value (`var(--…)`), not a hex: tint it with `kindTint`, never by appending an alpha to it.
+ */
 export const KIND_STYLE: Record<CalendarEventKind, { accent: string; tagKey: string }> = {
-  scrim: { accent: '#E0A43C', tagKey: 'scrim' },
-  flex: { accent: '#E0A43C', tagKey: 'flex' },
-  tournament: { accent: '#E5483A', tagKey: 'tournament' },
-  team_review: { accent: '#3FA894', tagKey: 'team_review' },
-  warmup_draft: { accent: '#7BBF5A', tagKey: 'warmup_draft' },
-  one_on_one: { accent: '#5B9BD5', tagKey: 'one_on_one' },
-  meeting: { accent: '#D9823B', tagKey: 'meeting' },
-  soloq_block: { accent: '#9AA0A8', tagKey: 'soloq_block' },
-  rest: { accent: '#6B6F76', tagKey: 'rest' },
-  other: { accent: '#8A6A34', tagKey: 'other' },
+  scrim: { accent: 'var(--series-gold)', tagKey: 'scrim' },
+  flex: { accent: 'var(--series-gold)', tagKey: 'flex' },
+  tournament: { accent: 'var(--fatale)', tagKey: 'tournament' },
+  team_review: { accent: 'var(--series-teal)', tagKey: 'team_review' },
+  warmup_draft: { accent: 'var(--win)', tagKey: 'warmup_draft' },
+  one_on_one: { accent: 'var(--blue)', tagKey: 'one_on_one' },
+  meeting: { accent: 'var(--series-orange)', tagKey: 'meeting' },
+  soloq_block: { accent: 'var(--text-low)', tagKey: 'soloq_block' },
+  rest: { accent: 'var(--behind)', tagKey: 'rest' },
+  other: { accent: 'var(--series-violet)', tagKey: 'other' },
+}
+
+/** An accent (a CSS colour or `var(--…)`) at `pct` % over `over` (transparent by default). */
+export function kindTint(accent: string, pct: number, over = 'transparent'): string {
+  return `color-mix(in srgb, ${accent} ${pct}%, ${over})`
 }
 
 /* ─── Smart title from the people concerned ─── */

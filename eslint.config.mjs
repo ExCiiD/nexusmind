@@ -13,7 +13,7 @@ import globals from 'globals'
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'release/**', 'dist/**', 'web/dist/**', 'prisma-client/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**', 'resources/**', '**/.wrangler/**', '.claude/**', '.harness/**', 'site/.cache/**', 'site/public/assets/site.js'],
+    ignores: ['out/**', 'release/**', 'dist/**', 'web/dist/**', 'prisma-client/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**', 'resources/**', '**/.wrangler/**', '.claude/**', '.harness/**', 'docs/**/_scripts/**', 'docs/design/**', 'site/.cache/**', 'site/public/assets/site.js', 'site/public/demo/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -62,6 +62,11 @@ export default tseslint.config(
   {
     files: ['**/scripts/**/*.mjs', '*.config.{js,ts,mjs}'],
     languageOptions: { globals: globals.node },
+  },
+  // Site demo (demo/, docs/contracts/site-demo.md): Node scripts that also drive a browser (Playwright evaluate).
+  {
+    files: ['demo/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // Showcase site (site/): a Node build script, modules shared by the build and the browser, one browser entry.
   {

@@ -6,9 +6,10 @@ import type { Group } from '@/lib/collab'
 import type { Team } from '@/lib/ipc'
 import { isLegacyStaff } from '@/lib/permissions'
 import { riotIdKey } from '@/lib/playerCard'
+import { guestSyncInputs, teamSyncMembers } from '@/lib/tryoutsLogic'
 import { planGroupTeamSync } from '@/lib/groupTeamSyncCore'
 import { useCachedResource } from '@/hooks/useCachedResource'
-import { OWN_TEAMS_KEY } from '@/lib/groupQueries'
+import { OWN_TEAMS_KEY, groupKey } from '@/lib/groupQueries'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 const NO_TEAMS: Team[] = []
 
@@ -58,9 +59,13 @@ async function doSync(group: Group): Promise<Team> {
   const current = team.members ?? []
   const region = current.find((m) => m.region)?.region ?? 'EUW1'
   // 29/11: the lanes the staff published win over this device's (a lane changed on another device shows here).
-  const plan = planGroupTeamSync(group.members, current, (k) => lanes.get(k), { adoptPublishedLanes: true })
+  // 29/11 tryouts: the group's guests (no Ascend account) are team members too, listed FIRST so that a member who
+  // declares a guest's Riot account cannot take the guest's place before the staff confirms the merge (Cyber B1).
+  const guests = await window.api.guestsList?.(group.id).catch(() => []) ?? []
+  const g = guestSyncInputs(guests)
+  const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => lanes.get(k) ?? g.lanes.get(k), { adoptPublishedLanes: true })
   for (const id of plan.remove) await window.api.removeTeamMember(id)
-  for (const m of plan.add) await window.api.addTeamMember(team.id, { ...m, region })
+  for (const m of plan.add) await window.api.addTeamMember(team.id, { ...m, region: g.platforms.get(riotIdKey(m.ign, m.tagLine) ?? '') ?? region })
   // #38: a player who renamed their Riot account (same puuid) keeps their team
   // member (history, pool, stats) — updated in place, not removed and re-added.
   for (const { id, ...change } of plan.update) await window.api.updateTeamMember(id, change)
@@ -90,7 +95,8 @@ export function GroupTeamGate({ group, children }: {
   const { team, reload } = useGroupTeam(group.id)
   const [state, setState] = useState<'syncing' | 'ready' | 'failed'>('syncing')
   const [error, setError] = useState<string | null>(null)
-  const membersKey = group.members.map((m) => `${m.userId}:${m.role}:${m.riotId ?? ''}:${m.puuid ?? ''}:${m.alsoPlays ? 1 : 0}`).join('|')
+  const guestsQ = useCachedResource<string>(groupKey(group.id, 'guestsKey'), async () => (await window.api.guestsList?.(group.id).catch(() => []) ?? []).map((x) => `${x.id}:${x.puuid ?? ''}:${x.lane ?? ''}:${x.mergedUserId ?? ''}`).join('|'))
+  const membersKey = (guestsQ.data ?? '') + '#' + group.members.map((m) => `${m.userId}:${m.role}:${m.riotId ?? ''}:${m.puuid ?? ''}:${m.alsoPlays ? 1 : 0}`).join('|')
   const run = useRef(0)
   const groupRef = useRef(group)
   groupRef.current = group

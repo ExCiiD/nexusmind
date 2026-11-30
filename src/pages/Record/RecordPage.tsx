@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
@@ -15,6 +16,7 @@ import {
 import { AccountBadge } from '@/components/ui/AccountBadge'
 import { toNxmUrl } from '@/lib/mediaCore'
 import { buildPageNumbers, getDateKey, matchesRecordFilters, parseStoredFolders } from '@/lib/recordPageCore'
+import { fmtBytes } from '@/lib/format'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -520,17 +522,17 @@ export function RecordPage() {
                   onClick={e => e.stopPropagation()}
                   className="rounded border border-hextech-gold/40 bg-hextech-elevated px-2 py-0.5 text-sm text-hextech-text focus:outline-none"
                 />
-                <button onClick={e => { e.stopPropagation(); handleSaveRename(folder.id) }} className="text-hextech-gold hover:opacity-80"><Check className="h-3.5 w-3.5" /></button>
-                <button onClick={e => { e.stopPropagation(); setEditingFolderId(null) }} className="text-hextech-text-dim hover:text-hextech-text"><X className="h-3.5 w-3.5" /></button>
+                <button aria-label={t('common.confirm')} onClick={e => { e.stopPropagation(); handleSaveRename(folder.id) }} className="text-hextech-gold hover:opacity-80"><Check className="h-3.5 w-3.5" /></button>
+                <button aria-label={t('common.cancel')} onClick={e => { e.stopPropagation(); setEditingFolderId(null) }} className="text-hextech-text-dim hover:text-hextech-text"><X className="h-3.5 w-3.5" /></button>
               </div>
             ) : (
               <span className="flex items-center gap-2">
                 <FolderOpen className="h-4 w-4 text-hextech-gold" />
                 {folder.name}
-                <button onClick={e => { e.stopPropagation(); setEditingFolderId(folder.id); setEditFolderName(folder.name) }} className="text-hextech-text-dim/40 hover:text-hextech-text-dim ml-1">
+                <button aria-label={t('common.edit')} onClick={e => { e.stopPropagation(); setEditingFolderId(folder.id); setEditFolderName(folder.name) }} className="text-hextech-text-dim/40 hover:text-hextech-text-dim ml-1">
                   <Pencil className="h-3 w-3" />
                 </button>
-                <button onClick={e => { e.stopPropagation(); handleDeleteFolder(folder.id) }} className="text-hextech-text-dim/40 hover:text-[#E24C3A]">
+                <button aria-label={t('common.delete')} onClick={e => { e.stopPropagation(); handleDeleteFolder(folder.id) }} className="text-hextech-text-dim/40 hover:text-[#E24C3A]">
                   <Trash2 className="h-3 w-3" />
                 </button>
               </span>
@@ -829,10 +831,10 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
         <div className="absolute bottom-0 left-0 right-0 px-2 pb-1.5">
           <div className="flex items-end justify-between gap-1">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white leading-tight truncate">{r.champion}</p>
+              <p className="text-xs font-bold text-white leading-tight truncate"><ChampName id={r.champion} /></p>
               {!r.isOrphaned && r.opponentChampion && (
                 <p className="text-[10px] text-white/60 leading-tight truncate flex items-center gap-0.5">
-                  <Swords className="h-2 w-2 shrink-0" />{r.opponentChampion}
+                  <Swords className="h-2 w-2 shrink-0" /><ChampName id={r.opponentChampion} />
                 </p>
               )}
             </div>
@@ -961,7 +963,7 @@ function ClipCard({ clip, onOpen, onDelete }: { clip: ClipEntry; onOpen: () => v
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { t, i18n: i18next } = useTranslation()
   const durationSecs = (clip.endMs - clip.startMs) / 1000
-  const fileSizeMB = clip.fileSize > 0 ? `${(clip.fileSize / (1024 * 1024)).toFixed(1)} MB` : ''
+  const fileSizeMB = clip.fileSize > 0 ? fmtBytes(clip.fileSize) : ''
 
   return (
     <div className="group relative rounded-lg border border-hextech-border-dim bg-hextech-dark overflow-hidden transition-all hover:border-hextech-gold/40 hover:shadow-lg hover:shadow-hextech-gold/5">
@@ -1004,7 +1006,7 @@ function ClipCard({ clip, onOpen, onDelete }: { clip: ClipEntry; onOpen: () => v
           </span>
         </div>
         <div className="flex items-center gap-2 text-[10px] text-hextech-text-dim">
-          {clip.champion && <span>{clip.champion}</span>}
+          {clip.champion && <span><ChampName id={clip.champion} /></span>}
           {fileSizeMB && <span>{fileSizeMB}</span>}
           <span>{new Date(clip.createdAt).toLocaleDateString(i18next.language)}</span>
         </div>
@@ -1018,7 +1020,7 @@ function ClipCard({ clip, onOpen, onDelete }: { clip: ClipEntry; onOpen: () => v
             <button onClick={() => setConfirmDelete(false)} className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white hover:bg-black/80">{t('common.cancel')}</button>
           </div>
         ) : (
-          <button onClick={() => setConfirmDelete(true)} className="rounded bg-black/50 p-1 text-hextech-text-dim hover:text-[#E24C3A] hover:bg-black/70 transition-colors">
+          <button aria-label={t('common.delete')} onClick={() => setConfirmDelete(true)} className="rounded bg-black/50 p-1 text-hextech-text-dim hover:text-[#E24C3A] hover:bg-black/70 transition-colors">
             <Trash2 className="h-3 w-3" />
           </button>
         )}

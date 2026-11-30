@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -66,20 +67,20 @@ export function PickOrderEditor({ entry, onSave }: {
             ref={(el) => { handles.current.set(`${side}-${champion}`, el) }}
             onKeyDown={onKey(side, i)}
             aria-label={t('analyst.draftLog.pickOrder.handle', { champion, slot: slotOf(side, i) })}
-            className="cursor-grab rounded text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold"
+            className="cursor-grab rounded text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
           >
             <GripVertical className="h-3.5 w-3.5" aria-hidden />
           </button>
           <ChampIcon championKey={champion} size={20} />
-          <span className="min-w-0 flex-1 truncate text-hextech-text-bright">{champion}</span>
+          <span className="min-w-0 flex-1 truncate text-hextech-text-bright"><ChampName id={champion} /></span>
           <button type="button" onClick={() => move(side, i, i - 1)} disabled={i === 0}
             aria-label={t('analyst.draftLog.pickOrder.up', { champion })}
-            className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-text-bright disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+            className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-text-bright disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
             <ChevronUp className="h-3.5 w-3.5" aria-hidden />
           </button>
           <button type="button" onClick={() => move(side, i, i + 1)} disabled={i === order[side].length - 1}
             aria-label={t('analyst.draftLog.pickOrder.down', { champion })}
-            className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-text-bright disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+            className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-text-bright disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
             <ChevronDown className="h-3.5 w-3.5" aria-hidden />
           </button>
         </li>

@@ -1,0 +1,420 @@
+[
+ {
+  "name": "coach-vod",
+  "hash": "coaching?tab=vod",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-vod-fr-1280.png",
+  "ms": 4358,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 67,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 8,
+  "btns": 47,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   32,
+   36,
+   40
+  ],
+  "cards": 3,
+  "nested": 1,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".flex-wrap.justify-between.gap-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "coach-players",
+  "hash": "coaching?tab=players",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-players-fr-1280.png",
+  "ms": 4257,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 134,
+   "Sofia Sans Condensed": 4
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 42,
+  "btnStyles": 12,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   26,
+   28,
+   32,
+   36,
+   40,
+   48
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": []
+ },
+ {
+  "name": "coach-pool",
+  "hash": "coaching?tab=pool",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-pool-fr-1280.png",
+  "ms": 4235,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 60,
+   "Sofia Sans Condensed": 9
+  },
+  "mono": 0,
+  "tiny": 18,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40,
+   70,
+   75
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": []
+ },
+ {
+  "name": "coach-draft",
+  "hash": "coaching?tab=draft",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-draft-fr-1280.png",
+  "ms": 4355,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 138,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 223,
+  "btnStyles": 13,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   24,
+   28,
+   32,
+   36,
+   40,
+   44,
+   69
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-side"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 20,
+    "ex": ".border-hextech-gold"
+   },
+   {
+    "id": "label-title-only",
+    "impact": "serious",
+    "n": 1,
+    "ex": "select"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 20,
+    "ex": ".border-hextech-gold"
+   }
+  ]
+ },
+ {
+  "name": "coach-scouting",
+  "hash": "coaching?tab=scouting",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-scouting-fr-1280.png",
+  "ms": 4427,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 288,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 25,
+  "btnStyles": 6,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   12,
+   28,
+   32,
+   36,
+   40
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".mb-3.justify-between.items-center > .text-lg"
+   },
+   {
+    "id": "svg-img-alt",
+    "impact": "serious",
+    "n": 15,
+    "ex": ".p-4.panel-surface.text-card-foreground:nth-child(1) > .gap-4.items-center.flex > .h-56.mi"
+   }
+  ]
+ },
+ {
+  "name": "coach-reports",
+  "hash": "coaching?tab=reports",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coach-reports-fr-1280.png",
+  "ms": 4206,
+  "msgs": [],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 2,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 53,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "h3"
+   }
+  ]
+ },
+ {
+  "name": "coaching-players-v2",
+  "hash": "coaching-players",
+  "lang": "fr",
+  "w": 1280,
+  "file": "coaching-players-v2-fr-1280.png",
+  "ms": 4223,
+  "msgs": [],
+  "h1": null,
+  "h1Transform": null,
+  "h1Font": null,
+  "h1Size": null,
+  "heads": 8,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 124,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 35,
+  "btnStyles": 12,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   26,
+   28,
+   32,
+   36,
+   40,
+   48
+  ],
+  "cards": 2,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Roster · 6 Kaelis Mid Alerte Brann ADC Vey Top Oskr Jungle Mila Jungle Tonn Jungle Kaelis Mid · review 50 % (9/18 parties) · Orianna, Syndra, ",
+  "axe": []
+ }
+]

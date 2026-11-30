@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useTranslation } from 'react-i18next'
 import { Gavel } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -77,7 +78,7 @@ export function CoachVerdictsLab({ tags, days, className }: {
         {rows.map(({ a, v }) => (
           <li key={v.id} className="text-xs">
             <span className="font-semibold text-hextech-text-bright">{tags.get(a.tagSlug!)}</span>
-            <span className="text-hextech-text-dim"> · {a.champion} · {clock(a.gameTimeSec)} · </span>
+            <span className="text-hextech-text-dim"> · <ChampName id={a.champion} /> · {clock(a.gameTimeSec)} · </span>
             <span className={v.status === 'validated' ? 'text-hextech-green' : 'text-hextech-gold'}>
               {t('coachVerdicts.line', { name: v.coachId ? nameOf(v.coachId) : t('myTeam.yourCoach'), verdict: t(v.status === 'validated' ? 'coachVerdicts.confirmed' : 'coachVerdicts.toFix') })}
             </span>

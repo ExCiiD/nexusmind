@@ -1,0 +1,29 @@
+[recorder] ffmpeg resolved → bundled (v8.1-essentials_build-www.gyan.dev) @ D:\DEV\NexusMind\NexusMind\resources\ffmpeg-bin\win-x64\ffmpeg.exe
+[scan] Active directories: { nexusmind: 'D:\\Nexusmind\\records' }
+[scan] Found 14 video files in D:\Nexusmind\records (nexusmind)
+[scan] Done: {
+  scanned: 14,
+  matched: 0,
+  orphaned: 0,
+  pruned: 0,
+  duplicatesRemoved: 0,
+  orphanThumbsRemoved: 0,
+  backfillLinked: 0
+}
+[events] 137 event(s) for game cmww3fzxo002dva2s2bvem7eg (matchId=SG2_186207121, resolvedVia=puuid, frames=29)
+[events] 137 event(s) for game cmww3fzxo002dva2s2bvem7eg (matchId=SG2_186207121, resolvedVia=puuid, frames=29)
+[events] 47 event(s) for game cmww4i3lk000gva5gfeo5h2up (matchId=SG2_186212028, resolvedVia=puuid, frames=17)
+STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] soloq failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] flex failed: Sign in to your Ascend account to load Riot data.
+STDERR [getSeasonMatchIds] clash failed: Sign in to your Ascend account to load Riot data.
+STDERR Debugger ending on ws://127.0.0.1:1275/fb14525c-7556-43bb-956d-645318fa05cf
+STDERR For help, see: https://nodejs.org/learn/getting-started/debugging

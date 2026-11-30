@@ -12,6 +12,10 @@ import {
   SCORE_ROLES,
   awardTotals,
   buildWeeklyAwards,
+  addictedRace,
+  awardSetsAndStreaks,
+  comboOf,
+  ADDICTED_MIN_GAMES,
   grinderRace,
   grinderWeek,
   lobbyPercentile,
@@ -454,11 +458,11 @@ describe('history', () => {
       { ...result('mvp', '2026-11-09', 'gone'), puuid: 'p-gone' },
     ], ROSTER)
     expect(totals).toEqual({
-      'm-top': { mvp: 0, grinder: 1 },
-      'm-jg': { mvp: 0, grinder: 0 },
-      'm-mid': { mvp: 2, grinder: 0 },
-      'm-adc': { mvp: 0, grinder: 0 },
-      'm-sup': { mvp: 0, grinder: 0 },
+      'm-top': { mvp: 0, grinder: 1, addicted: 0 },
+      'm-jg': { mvp: 0, grinder: 0, addicted: 0 },
+      'm-mid': { mvp: 2, grinder: 0, addicted: 0 },
+      'm-adc': { mvp: 0, grinder: 0, addicted: 0 },
+      'm-sup': { mvp: 0, grinder: 0, addicted: 0 },
     })
   })
 
@@ -491,8 +495,8 @@ describe('buildWeeklyAwards', () => {
       { kind: 'mvp', memberId: 'm-mid', weekStart: new Date(2026, 10, 9).toISOString(), live: false, value: 66.2, games: 7, streak: 3 },
       { kind: 'grinder', memberId: 'm-adc', weekStart: new Date(2026, 10, 9).toISOString(), live: false, value: 85, games: 11, streak: 1 },
     ])
-    expect(awards.totals['m-mid']).toEqual({ mvp: 3, grinder: 0 })
-    expect(awards.totals['m-top']).toEqual({ mvp: 0, grinder: 1 })
+    expect(awards.totals['m-mid']).toEqual({ mvp: 3, grinder: 0, addicted: 0 })
+    expect(awards.totals['m-top']).toEqual({ mvp: 0, grinder: 1, addicted: 0 })
     expect(awards.race.mvp).toEqual([{ memberId: 'm-jg', value: 70, games: 4 }])
     expect(awards.computedAt).toBe(new Date(NOW).toISOString())
   })
@@ -560,5 +564,67 @@ describe('buildWeeklyAwards', () => {
     })
     expect(awards.holders).toEqual([])
     expect(awards.totals['m-top'].mvp).toBe(0)
+  })
+})
+
+describe('Addicted, award sets and streaks per award (30/11)', () => {
+  it('addictedRace: most games played, then more ranked games, then member id; nobody without a game', () => {
+    expect(addictedRace([
+      { memberId: 'm-b', played: 9, ranked: 2 }, { memberId: 'm-a', played: 9, ranked: 5 },
+      { memberId: 'm-c', played: 9, ranked: 5 }, { memberId: 'm-d', played: 0, ranked: 0 },
+    ])).toEqual([
+      { memberId: 'm-a', value: 9, games: 5 }, { memberId: 'm-c', value: 9, games: 5 }, { memberId: 'm-b', value: 9, games: 2 },
+    ])
+  })
+
+  it('needs ADDICTED_MIN_GAMES games to win', () => {
+    expect(raceLeader('addicted', [{ memberId: 'm-a', value: ADDICTED_MIN_GAMES - 1, games: 0 }])).toBeNull()
+    expect(raceLeader('addicted', [{ memberId: 'm-a', value: ADDICTED_MIN_GAMES, games: 0 }])?.memberId).toBe('m-a')
+  })
+
+  it('comboOf: the combo frame of two or three awards', () => {
+    expect(comboOf(['mvp'])).toBeNull()
+    expect(comboOf(['mvp', 'grinder'])).toBe('mvp+grinder')
+    expect(comboOf(['addicted', 'mvp'])).toBe('mvp+addicted')
+    expect(comboOf(['grinder', 'addicted'])).toBe('grinder+addicted')
+    expect(comboOf(['mvp', 'grinder', 'addicted'])).toBe('all')
+  })
+
+  it('one player can hold the three awards: set, combo, streaks per award and the longest (the flame)', () => {
+    const awards = buildWeeklyAwards({
+      now: NOW,
+      roster: ROSTER,
+      history: [
+        result('mvp', '2026-11-02', 'm-mid'), result('mvp', '2026-11-09', 'm-mid'),
+        result('grinder', '2026-11-09', 'm-mid', 40, 10),
+        result('addicted', '2026-10-26', 'm-mid', 20, 8), result('addicted', '2026-11-02', 'm-mid', 18, 6), result('addicted', '2026-11-09', 'm-mid', 25, 9),
+      ],
+      race: { mvp: [], grinder: [], addicted: [] },
+    })
+    expect(awards.holders.map((h) => [h.kind, h.memberId, h.streak])).toEqual([['mvp', 'm-mid', 2], ['grinder', 'm-mid', 1], ['addicted', 'm-mid', 3]])
+    expect(awards.sets['m-mid']).toEqual({ kinds: ['mvp', 'grinder', 'addicted'], combo: 'all' })
+    expect(awards.sets['m-top']).toEqual({ kinds: [], combo: null })
+    expect(awards.streaks['m-mid']).toEqual({ byKind: { mvp: 2, grinder: 1, addicted: 3 }, longest: { kind: 'addicted', weeks: 3 } })
+    expect(awards.streaks['m-top']).toEqual({ byKind: { mvp: 0, grinder: 0, addicted: 0 }, longest: null })
+    expect(awards.totals['m-mid']).toEqual({ mvp: 2, grinder: 1, addicted: 3 })
+  })
+
+  it('a live Addicted leader of the current week; an older caller without the Addicted race still works', () => {
+    const live = buildWeeklyAwards({
+      now: NOW, roster: ROSTER, history: [],
+      race: { mvp: [], grinder: [], addicted: [{ memberId: 'm-jg', value: 6, games: 2 }] },
+    })
+    expect(live.holders).toEqual([{ kind: 'addicted', memberId: 'm-jg', weekStart: new Date(2026, 10, 16).toISOString(), live: true, value: 6, games: 2, streak: 1 }])
+    expect(live.sets['m-jg']).toEqual({ kinds: ['addicted'], combo: null })
+    const older = buildWeeklyAwards({ now: NOW, roster: ROSTER, history: [], race: { mvp: [], grinder: [] } })
+    expect(older.race.addicted).toEqual([])
+  })
+
+  it('equal streaks: the longest goes by MVP, Grinder, Addicted order', () => {
+    const { streaks } = awardSetsAndStreaks([
+      { kind: 'addicted', memberId: 'm-a', weekStart: '', live: false, value: 6, games: 1, streak: 2 },
+      { kind: 'grinder', memberId: 'm-a', weekStart: '', live: false, value: 30, games: 9, streak: 2 },
+    ], [{ id: 'm-a', puuid: null }])
+    expect(streaks['m-a'].longest).toEqual({ kind: 'grinder', weeks: 2 })
   })
 })

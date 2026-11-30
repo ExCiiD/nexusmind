@@ -4,7 +4,7 @@ import { X, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent, CommonFreeWindow } from '@/lib/calendar'
 import type { ScrimSummary } from '@/lib/scrims'
-import { KIND_STYLE, attendanceOf, availableAnyTime, localDateKey } from '@/lib/planningView'
+import { KIND_STYLE, attendanceOf, availableAnyTime, kindTint, localDateKey } from '@/lib/planningView'
 import { MatchBadge } from './MatchBadge'
 
 export interface HourRange { day: Date; startHour: number; endHour: number }
@@ -106,7 +106,7 @@ export function WeekGrid({
       <div className="flex min-w-[860px]">
         {/* Time column */}
         <div className="relative shrink-0 border-r border-hextech-border-dim" style={{ width: 64 }}>
-          <div className="flex h-14 items-end justify-center border-b border-hextech-border-dim pb-2 font-mono text-[10px] text-hextech-text-dim">{tzLabel}</div>
+          <div className="flex h-14 items-end justify-center border-b border-hextech-border-dim pb-2 font-mono text-xs text-hextech-text-dim">{tzLabel}</div>
           <div className="relative" style={{ height: gridHeight }}>
             {hours.map((h) => (
               <div key={h} className="flex justify-center border-b border-hextech-border-dim/40 pt-1 font-mono text-[11px] text-hextech-text" style={{ height: ROW }}>
@@ -114,7 +114,7 @@ export function WeekGrid({
               </div>
             ))}
             {showNow && (
-              <span className="absolute left-1 z-20 -translate-y-1/2 rounded bg-hextech-red px-1 font-mono text-[10px] font-bold text-hextech-black" style={{ top: top(nowMin) }}>
+              <span className="absolute left-1 z-20 -translate-y-1/2 rounded bg-hextech-red px-1 font-mono text-xs font-bold text-hextech-black" style={{ top: top(nowMin) }}>
                 {hhmm(nowMin)}
               </span>
             )}
@@ -139,10 +139,10 @@ export function WeekGrid({
               <div className="flex h-14 flex-col items-center justify-center gap-1 border-b border-hextech-border-dim">
                 <div className={cn('flex items-center gap-1.5 font-condensed text-base font-extrabold uppercase tracking-wide', isToday ? 'text-hextech-gold' : 'text-hextech-text-bright')}>
                   {day.toLocaleDateString(i18n.language, { weekday: 'short' }).replace('.', '')} {day.getDate()}
-                  {isToday && <span className="rounded bg-hextech-gold px-1 font-mono text-[9px] font-bold text-hextech-black">{t('planning.grid.today')}</span>}
+                  {isToday && <span className="rounded bg-hextech-gold px-1 font-mono text-xs font-bold text-hextech-black">{t('planning.grid.today')}</span>}
                 </div>
                 {total > 0 && (
-                  <span className={cn('rounded px-1.5 font-mono text-[10px]', free === total ? 'bg-hextech-green/20 text-hextech-green' : 'text-hextech-text-dim')}>
+                  <span className={cn('rounded px-1.5 font-mono text-xs', free === total ? 'bg-hextech-green/20 text-hextech-green' : 'text-hextech-text-dim')}>
                     {t('planning.grid.dayAvail', { free, total })}
                   </span>
                 )}
@@ -160,7 +160,7 @@ export function WeekGrid({
                     return (
                       <div key={h} className="group/cell relative border-b border-hextech-border-dim/30" style={{ height: ROW }}>
                         {canEditCalendar && !drag && (
-                          <span className={cn('pointer-events-none absolute right-1 top-1 z-[1] rounded px-1 font-mono text-[9px] font-bold uppercase opacity-0 transition-opacity group-hover/cell:opacity-100',
+                          <span className={cn('pointer-events-none absolute right-1 top-1 z-[1] rounded px-1 font-mono text-xs font-bold uppercase opacity-0 transition-opacity group-hover/cell:opacity-100',
                             inFree ? 'bg-hextech-green/25 text-hextech-green' : 'bg-hextech-gold/20 text-hextech-gold')}>
                             {inFree ? t('planning.grid.hoverFree') : t('planning.grid.hoverAdd', { h })}
                           </span>
@@ -175,7 +175,7 @@ export function WeekGrid({
                     const e = Math.min(Number(w.endTime.slice(0, 2)) * 60 + Number(w.endTime.slice(3, 5)), HOUR_END * 60)
                     if (e <= s) return null
                     return (
-                      <div key={i} className="pointer-events-none absolute inset-x-0 border-y border-hextech-green/30 bg-hextech-green/[0.16] px-1.5 pt-1 font-mono text-[10px] leading-tight text-hextech-green/80" style={{ top: top(s), height: ((e - s) / 60) * ROW }}>
+                      <div key={i} className="pointer-events-none absolute inset-x-0 border-y border-hextech-green/30 bg-hextech-green/[0.16] px-1.5 pt-1 font-mono text-xs leading-tight text-hextech-green/80" style={{ top: top(s), height: ((e - s) / 60) * ROW }}>
                         {total}/{total}<br />{t('planning.grid.free')}
                       </div>
                     )
@@ -202,7 +202,7 @@ export function WeekGrid({
                         badge={(e.match || prepReady?.has(e.id)) ? (
                           <>
                             {e.match && <MatchBadge match={e.match} className="mt-0.5" />}
-                            {prepReady?.has(e.id) && <span className="mt-0.5 block font-mono text-[8px] font-bold uppercase text-hextech-green">{t('sessionPrep.ready')}</span>}
+                            {prepReady?.has(e.id) && <span className="mt-0.5 block font-mono text-xs font-bold uppercase text-hextech-green">{t('sessionPrep.ready')}</span>}
                           </>
                         ) : undefined}
                         attendance={count.total ? { free: count.present, total: count.total, declined: count.declined } : undefined}
@@ -281,24 +281,24 @@ function EventCard({ accent, tag, time, title, notes, badge, attendance, decline
       onClick={onClick ? (ev: React.MouseEvent) => { ev.stopPropagation(); onClick() } : undefined}
       aria-pressed={onClick ? !!selected : undefined}
       className={cn('absolute inset-x-1 z-[5] flex flex-col overflow-hidden rounded-md border border-l-[3px] px-2 py-1.5 text-left shadow-md transition-[filter] hover:brightness-125', selected && 'z-[6] ring-2 ring-hextech-gold ring-offset-1 ring-offset-hextech-black')}
-      style={{ top: top + 1, height: h - 2, borderColor: `${accent}55`, borderLeftColor: accent, backgroundColor: `color-mix(in srgb, ${accent} 16%, var(--hextech-dark))` }}
+      style={{ top: top + 1, height: h - 2, borderColor: kindTint(accent, 33), borderLeftColor: accent, backgroundColor: kindTint(accent, 16, 'var(--surface)') }}
     >
       <div className="flex items-start justify-between gap-1">
-        <span className={cn('max-w-[64%] rounded border px-1 font-mono text-[9px] font-semibold uppercase leading-[1.25] tracking-wide', !roomy && 'truncate')} style={{ borderColor: `${accent}66`, color: accent }}>{tag}</span>
-        <span className="shrink-0 font-mono text-[10px] font-bold text-hextech-text-bright">{time}</span>
+        <span className={cn('max-w-[64%] rounded border px-1 font-mono text-xs font-semibold uppercase leading-[1.25] tracking-wide', !roomy && 'truncate')} style={{ borderColor: kindTint(accent, 40), color: accent }}>{tag}</span>
+        <span className="shrink-0 font-mono text-xs font-bold text-hextech-text-bright">{time}</span>
       </div>
       {badge}
       {declinedLabel && (
-        <span className="mt-0.5 flex w-fit items-center gap-0.5 rounded bg-hextech-red/20 px-1 font-mono text-[9px] font-bold uppercase text-hextech-red">
+        <span className="mt-0.5 flex w-fit items-center gap-0.5 rounded bg-fatale/20 px-1 text-xs font-bold text-ink-hi">
           <X className="h-2.5 w-2.5" />{declinedLabel}
         </span>
       )}
       <p className={cn('mt-1 font-condensed font-extrabold uppercase leading-[1.05] text-hextech-text-bright', roomy ? 'line-clamp-2 text-[15px]' : 'line-clamp-1 text-[13px]')}>{title}</p>
       {roomy && (notes || attendance) && (
-        <div className="mt-auto flex items-center justify-between gap-1 border-t border-white/10 pt-1 text-[10px]">
+        <div className="mt-auto flex items-center justify-between gap-1 border-t border-white/10 pt-1 text-xs">
           <span className="min-w-0 truncate text-hextech-text">{notes}</span>
           {attendance && (
-            <span className={cn('flex shrink-0 items-center gap-0.5 font-mono font-semibold', attendance.free === attendance.total ? 'text-hextech-green' : 'text-amber-300')}>
+            <span className={cn('flex shrink-0 items-center gap-0.5 font-mono font-semibold', attendance.free === attendance.total ? 'text-win' : 'text-grave')}>
               {attendance.free}/{attendance.total}{attendance.free === attendance.total && <Check className="h-3 w-3" />}
             </span>
           )}

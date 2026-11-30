@@ -50,7 +50,7 @@ const isFile = async (file) => (await stat(file).catch(() => null))?.isFile() ??
 async function route(urlPath) {
   const clean = path.normalize(decodeURIComponent(urlPath)).replace(/^([/\\])+/, '')
   const file = path.join(root, clean)
-  if (!file.startsWith(root) || clean === '_headers') return {}
+  if (!file.startsWith(root) || clean === '_headers' || clean === '_redirects') return {}
   if (urlPath.endsWith('/')) return (await isFile(path.join(file, 'index.html'))) ? { file: path.join(file, 'index.html') } : {}
   if (await isFile(file)) {
     if (urlPath.endsWith('/index.html')) return { redirect: urlPath.slice(0, -'index.html'.length) }
@@ -62,10 +62,22 @@ async function route(urlPath) {
   return {}
 }
 
+/** The permanent redirects of _redirects ("/from /to 301" per line), as Cloudflare's static assets apply them. */
+async function siteRedirects() {
+  const text = await readFile(path.join(root, '_redirects'), 'utf8').catch(() => '')
+  return new Map(text.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).filter((p) => p.length >= 2 && p[0].startsWith('/')).map(([from, to, code]) => [from, { to, code: Number(code) || 302 }]))
+}
+
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost')
     const headers = await siteHeaders()
+    const moved = (await siteRedirects()).get(url.pathname)
+    if (moved) {
+      res.writeHead(moved.code, { ...headers, Location: moved.to + url.search })
+      res.end()
+      return
+    }
     const { file, redirect } = await route(url.pathname).catch(() => ({}))
     if (redirect) {
       res.writeHead(307, { ...headers, Location: redirect + url.search })

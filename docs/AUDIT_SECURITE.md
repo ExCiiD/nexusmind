@@ -1037,3 +1037,439 @@ Non vérifié : l'edge function n'a pas été exécutée (elle n'est pas déploy
 **Faibles :**
 - Après une annulation, la proposition n'est pas recréée tant que le puuid du membre ne change pas. Ce n'est pas gênant : la confirmation ne dépend pas de la proposition.
 - Le rollback ne contient toujours pas `begin; … commit;` (T1).
+
+## 29/11/2026 — Lot Supabase Pro (sauvegardes de 200 Mo, lecture par pages ; migration 20261129230000, non appliquée)
+
+**Verdict : OK avec un correctif à faire en même temps (P1).** Fichiers revus :
+- `supabase/migrations/20261129230000_backups_bucket_pro_limit.sql` et son rollback ;
+- `electron/main/cloud/cloudBackup.ts`, lignes 17-24 et 57-90 ;
+- `src/lib/supabasePages.ts` ;
+- `docs/audits/AUDIT_SUPABASE_PRO.md`.
+
+**État de la production (lecture) :**
+- Le bucket `backups` est privé, limité à 50 Mo et à `application/gzip`.
+- Trois politiques le protègent : lecture, envoi et suppression limités au dossier `<uid>/` de l'utilisateur, pour `authenticated` seulement. Aucune politique UPDATE.
+- 8 fichiers pour 0,2 Mo au total, 3 fichiers au plus par compte, aucun fichier orphelin, 6 comptes, aucun compte anonyme.
+
+**P1 (moyen, préexistant, aggravé par ×4) : le serveur n'impose aucun quota.**
+- La limite de 10 copies n'existe que dans l'app : `pruneOldBackups` supprime les plus anciennes après l'envoi.
+- Avec son propre jeton, n'importe quel compte peut envoyer directement à l'API Storage un nombre illimité de fichiers dans son dossier, sans ligne dans `cloud_backups`. Le type gzip n'est que l'en-tête déclaré, il n'est pas contrôlé.
+- À 200 Mo par fichier, environ 500 envois suffisent à remplir les 100 Go inclus dans Pro. Avec le spend cap, cela ne coûte rien, mais le Storage serait bloqué pour tout le monde. Sans le spend cap, ce serait facturé. Le pire cas n'est donc pas « 2 Go par compte » : il n'a aucune limite.
+- Même chose pour la sortie de données (egress) : un compte peut retélécharger ses propres fichiers en boucle.
+- Correctif proposé, dans la même migration : une politique INSERT qui exige aussi `private.backup_object_count((select auth.uid())) < 12`. La fonction est `security definer` avec `search_path=''` et compte `storage.objects` pour `bucket_id='backups'` et `(storage.foldername(name))[1] = uid`. On garde 2 places de marge pour l'envoi qui précède la suppression des anciennes. Cela borne un compte à environ 2,4 Go.
+- Option plus simple : rester à 50 Mo tant qu'aucune sauvegarde n'en approche. Elles pèsent environ 20 Ko aujourd'hui.
+
+**Limite globale de taille de fichier (tableau de bord) :** la passer à 200 Mo ne pose pas de problème de sécurité, puisque chaque bucket garde sa propre limite. `group-logos` a sa propre limite de 512 Ko (vérifié en production), donc rien ne change pour lui.
+
+**Lecture par pages (`supabasePages.ts`) : OK.** Les requêtes sont les mêmes et restent filtrées par la RLS. Le plafond de garde (20 000 et 2 000 lignes) est conservé, avec au plus 20 pages par appel et 4 lectures en parallèle. Rien ne change pour la sécurité.
+
+**Rollback : correct.** Les fichiers déjà envoyés restent lisibles, et l'app doit revenir à 50 Mo dans la même release.
+
+**Addendum du 29/11 : plafond de 250 Mo par compte (`cloudBackupPrune.ts`), réponse à Back.** Ce plafond est imposé par le client seulement, donc il ne règle pas P1 : une personne qui appelle l'API Storage directement n'y est pas soumise. Il faut un plafond côté serveur.
+
+Je recommande de le mettre dans la politique INSERT plutôt que dans un déclencheur sur `storage.objects`. Le schéma `storage` appartient à `supabase_storage_admin`, Supabase déconseille d'y ajouter des déclencheurs, et ils pourraient être perdus lors d'une mise à jour de Storage. La condition à ajouter :
+
+`with check (bucket_id = 'backups' and (storage.foldername(name))[1] = (select auth.uid())::text and private.backup_quota_ok((select auth.uid())))`
+
+La fonction `private.backup_quota_ok(uid)` :
+- est `security definer`, `stable`, avec `search_path=''` ;
+- renvoie vrai si le dossier de l'utilisateur contient moins de 12 objets et si la somme de `metadata->>'size'` de ses objets existants est inférieure à 250 Mo.
+
+La taille du fichier en cours d'envoi n'est pas connue au moment de la politique. Le pire cas est donc 250 Mo plus un fichier de 200 Mo, soit environ 450 Mo par compte.
+
+À tester dans un bloc annulé avant d'appliquer, avec un INSERT simulé dans `storage.objects` exécuté en tant qu'`authenticated`.
+
+**Contre-revue du correctif P1 (29/11) : OK, P1 est levé.** Migration `20261129230000` relue avec son rollback, puis exécutée dans un bloc annulé sur la production. Une lecture faite ensuite confirme que la production est intacte : limite à 50 Mo, pas de fonction ajoutée, politique d'origine, 8 fichiers. Résultats :
+- **Fonction :** `private.backup_quota_ok()` appartient à `postgres`, qui a `BYPASSRLS` (vérifié), donc le comptage n'est pas filtré par la RLS. Elle ne prend aucun argument et ne compte que le dossier de l'appelant. `anon` ne peut pas l'exécuter (42501).
+- **Nombre de fichiers :** un compte qui en avait déjà 3 a pu en ajouter 9, et le 13e envoi a été refusé (42501).
+- **Taille :** deux fichiers de 130 Mo ont été acceptés, puis un envoi suivant, même de 1 octet, a été refusé, puisque 260 Mo dépassent les 250 Mo.
+- **Isolement des comptes :** les fichiers d'un compte n'entament pas le quota d'un autre, et l'envoi dans le dossier d'un autre compte reste refusé.
+- **Rollback :** il remet la politique exacte de la production (texte comparé à `pg_policies`), repasse la limite à 50 Mo et supprime la fonction. Il ne contient toujours pas `begin; … commit;` (T1).
+
+**Pas encore vérifié :** le chemin réel de l'API Storage (le contrôle de la politique pendant un vrai envoi). Le test a été fait par des INSERT en tant qu'`authenticated`, ce qui reproduit le contrôle de la politique. Deux envois simultanés peuvent dépasser le plafond d'un fichier, ce qui est négligeable.
+- **Dernière version, relue :** la seule différence avec la version testée est le passage de `<=` à `<` sur le plafond de 250 Mo, plus strict et sans effet sur les résultats ci-dessus. L'absence d'argument (`uid`) est validée : c'est plus sûr, puisque la fonction ne peut renseigner que sur l'appelant. Le schéma `private` n'est de toute façon pas exposé par l'API REST.
+
+## 29/11/2026 — Détails des parties d'équipe des invités (T-6, migration 20261129235000)
+
+Fichiers : `supabase/migrations/20261129235000_guest_games_details.sql`, `supabase/rollback/20261129235000_rollback.sql`. Revue demandée par Back. Rien n'est appliqué ni commité.
+
+**Verdict : OK, aucun défaut bloquant.**
+
+Test sur la production, dans un bloc annulé (migration, scénarios, rollback, ancienne fonction rejouée, puis `raise exception`). Une lecture seule faite ensuite confirme que la production n'a pas changé : 9 colonnes, pas de fonction privée, 0 invité, 0 partie, rôles intacts.
+- **Staff (owner) :**
+  - une partie complète est ajoutée (1).
+  - Un renvoi avec d'autres détails et un autre résultat donne 0 : rien n'est écrasé.
+  - Une ancienne ligne sans détails est complétée.
+  - Une ancienne ligne avec un nombre de coéquipiers différent ne reçoit que le champion et le K/D/A, pas les tableaux.
+  - Un doublon dans un même lot passe sans erreur, et une partie sans détails est acceptée.
+- **Accès refusés :**
+  - Un UPDATE direct par authenticated est refusé (42501).
+  - `private.guest_game_teammates_ok` n'est pas exécutable par authenticated (42501).
+  - La contrainte de vérification fonctionne quand même, car l'écriture passe par la fonction `security definer`.
+- **17 entrées invalides, toutes en `INVALID` :**
+  - champion en HTML ;
+  - kills à 300, à -1, à 99999, à 1.5 ;
+  - K seul ;
+  - puuids en chaîne, en nombres, en tableau imbriqué, trop courts, ou contenant une apostrophe ;
+  - noms seuls, noms avec un caractère de contrôle, noms de 33 caractères, noms vides, noms en objet ;
+  - nombre de coéquipiers incohérent.
+- **Autres rôles :**
+  - Un joueur (manager rétrogradé) reçoit FORBIDDEN et lit les 5 lignes du groupe.
+  - Un authentifié hors groupe reçoit FORBIDDEN et lit 0 ligne.
+  - anon est refusé à l'exécution (42501) et à la lecture (42501).
+- **ACL :** `record_guest_games` est exécutable par authenticated et service_role seulement, en `security definer`.
+- **Rollback :**
+  - Il retire les 6 colonnes et la fonction privée, et garde les 5 parties.
+  - L'ancienne fonction accepte ensuite un envoi qui contient encore les détails : un client récent reste compatible.
+  - Le fichier de rollback est bien encadré par `begin`/`commit` (point F3 corrigé ici).
+- La table n'est dans aucune publication temps réel.
+
+Constats de faible gravité, non bloquants :
+- **G1.** `teammate_puuids` et `teammate_names` ne sont pas comparés au roster du groupe. Un membre du staff peut enregistrer n'importe quel puuid de format valide et n'importe quel nom de 1 à 32 caractères. Ces données ne sont visibles que par les membres du groupe, et le format est borné.
+  - Risque : de faux coéquipiers dans une fiche d'essai, posés par un staff qui est déjà de confiance.
+  - Le front doit afficher les noms en texte, jamais en HTML (React échappe déjà).
+- **G2 (RGPD, suite de F2).** `teammate_names` garde le nom de jeu d'un joueur qui a quitté le groupe, tant que la fiche de l'invité existe. Supprimer l'invité supprime ses parties (`on delete cascade`, vérifié dans 20261129200000).
+  - C'est un nom de jeu Riot public, et seulement en repli.
+  - À citer dans la politique de confidentialité avec la durée de conservation des fiches d'essai, ou à purger quand un membre part.
+- **G3 (fonctionnel).** Un détail déjà enregistré ne peut plus être corrigé, puisque la fonction ne fait que compléter.
+  - Dans un lot qui contient des doublons, la ligne retenue est arbitraire (`distinct on` sans `order by`).
+
+Non vérifié : le test pglite de Back (`scripts/test-guest-games-details.mjs`), que je n'ai pas relancé, et l'affichage côté front.
+
+## 29/11/2026 — Formulaire « Demander l'accès » du site (S-2, migration 20261130090000)
+
+Fichiers : `supabase/migrations/20261130090000_access_requests.sql`, `supabase/rollback/20261130090000_rollback.sql`, `site/accessHandler.ts`, `site/worker.ts`, `cloudflare/shared/accessRequest.ts`, `cloudflare/discord-bot/src/index.ts` et `site/wrangler.toml`. Revue demandée par Back. Rien n'est appliqué ni déployé.
+
+**Verdict : OK sur le schéma, sous réserve de M1, M2 et M3 (à trancher avant le déploiement).**
+
+Test sur la production dans un bloc annulé (migration, scénarios, rollback, `raise exception`). Une lecture seule faite ensuite confirme : pas de table, pas de fonction, toujours 9 tâches cron.
+- **service_role :**
+  - Le trigger force `status`, `notified_at` et `created_at`, même quand l'appelant envoie `invited` ou une date d'il y a 300 jours.
+  - Le même Riot ID en casse différente donne `access_duplicate`. Une 4e demande de la même IP dans l'heure donne `access_rate_limit`.
+  - Une IP en clair et un contact Discord `<@123>` sont refusés (23514).
+  - L'UPDATE de `notified_at` est permis.
+- **Plafond global :** après 300 demandes en 24 h, la 301e, légitime, est refusée.
+- **Purge :**
+  - Elle met `ip_hash` à null au-delà de 2 jours et supprime les demandes au-delà de 180 jours. Vérifié dans un second bloc annulé, la 179e journée est gardée.
+  - La tâche cron est `40 3 * * *`.
+- **anon et authenticated :** SELECT, INSERT et la purge sont refusés (42501). Aucune politique, la table n'est dans aucune publication, et l'ACL ne compte que postgres et service_role.
+- **Rollback :** il retire la table, les deux fonctions et la tâche cron, sans toucher aux 9 autres tâches.
+
+Constats moyens :
+- **M1 (moindre privilège).** Le Worker du site garde une clé `sb_secret` qui donne le rôle service_role sur toute la base : contournement de la RLS partout et administration d'auth.
+  - Le commentaire dit qu'elle « ne sert qu'à insérer », mais c'est un usage, pas une limite. Le Worker du site traite tout le trafic public (`run_worker_first = true`), et une fuite de sa clé exposerait toute la base.
+  - Proposition : une RPC `public.submit_access_request(p_token text, …)` en `security definer`, accordée à anon, qui compare le sha256 de `p_token` à une valeur de `private`. Le Worker ne garde alors que la clé publishable et ce jeton.
+  - Une fuite du jeton ne permettrait plus que des insertions, dans les plafonds du trigger.
+- **M2 (RGPD, contact dans Discord).** L'e-mail ou le pseudo Discord et le message sont copiés dans un salon Discord. Supabase purge à 180 jours, mais la copie Discord n'est jamais supprimée, chez un sous-traitant hors UE.
+  - Acceptable seulement si la politique de confidentialité le dit, avec la durée de conservation dans Discord.
+  - Plus simple : ne poster que le Riot ID, la région, le rôle et la langue, avec la mention « contact dans le tableau de bord ».
+- **M3 (disponibilité).** La limite par IP utilise l'adresse complète. En IPv6, un attaquant qui change d'adresse dans son /64 la contourne.
+  - Il peut alors remplir le plafond global de 300 en 24 h : les vraies demandes sont refusées pendant 24 h et 300 messages arrivent dans le salon du staff.
+  - Correctif : hacher le préfixe /64 pour l'IPv6, et ajouter une règle WAF de limitation de débit Cloudflare sur `/api/access`. Le plan gratuit en inclut une, et elle bloque avant le Worker.
+  - Coût : aucun euro. Le plan Workers gratuit s'arrête net à 100 000 requêtes par jour, pour tout le compte : proxy Riot, application web, bot et site.
+  - Une boucle peut donc couper ces services jusqu'à minuit UTC. C'est déjà vrai pour n'importe quelle page du site (`run_worker_first`), et la même règle WAF étendue au site couvre les deux cas.
+
+Constats faibles :
+- **L1.** En cas d'échec de l'insertion, le Worker journalise 300 caractères de la réponse PostgREST. Pour une violation de contrainte, ce texte contient « Failing row contains (…) », donc le contact, qui se retrouve dans les journaux Cloudflare. Ne journaliser que le code.
+- **L2.** `grant execute … purge_access_requests() to service_role` ne sert à rien : service_role n'a pas USAGE sur `private` (vérifié : 42501). La tâche cron tourne en postgres et fonctionne.
+- **L3.** Les compteurs du trigger ne sont pas verrouillés : une rafale parallèle peut dépasser 3 demandes par heure, toujours dans le plafond global. Correctif possible : `pg_advisory_xact_lock(hashtext(new.ip_hash))`.
+- **L4.** Le bot pose `notified_at` avant de poster. Si Discord échoue, la demande n'est jamais annoncée, mais elle reste dans Supabase. Ajouter `flags: 4` (SUPPRESS_EMBEDS) évite que Discord aille chercher les URL contenues dans les messages.
+- **L5.** `sameOrigin` accepte une requête sans Origin ni Sec-Fetch-Site, venant d'un client qui n'est pas un navigateur. Ce n'est pas du CSRF, et les plafonds s'appliquent.
+
+Bons points :
+- Le honeypot et le faux 200 sur un doublon.
+- Le corps limité à 8 Ko, le refus des caractères de contrôle et bidi, l'échappement Markdown et des @ avec `allowed_mentions` vide.
+- Une CSP stricte sur la page sans JS. `form-action 'self'` est le seul changement de la CSP du site.
+
+Non vérifié : les tests de Back (pglite 27/27, unitaires 15/15), le Worker en conditions réelles, et le contenu des § 3, 6 et 7 de la politique de confidentialité.
+
+### Contre-revue des correctifs S-2 (M1 à M3, L1 à L4)
+
+**Verdict : OK.** M1 à M3 et L1 à L4 sont corrigés. Il reste deux points mineurs, non bloquants, et une étape à faire par l'utilisateur.
+
+Test sur la production dans un bloc annulé (nouvelle migration, scénarios, rollback, `raise exception`). Une lecture seule faite ensuite confirme : pas de table, pas de RPC, toujours 9 tâches cron.
+- **Le jeton (M1) :**
+  - Tant que le hachage n'est pas enregistré, la bonne requête est refusée (`access_forbidden`).
+  - Ensuite, le bon jeton passe. Un mauvais jeton, un jeton null, et le hachage lui-même utilisé comme jeton sont refusés (`access_forbidden`).
+- **Les protections passent par la RPC en anon :** un champ invalide donne 23514, un doublon de casse différente `access_duplicate`, la 4e demande de la même IP `access_rate_limit`. Un message vide est stocké null.
+- **Les refus :**
+  - anon ne lit ni la table ni `private.access_form_secret` (42501).
+  - service_role ne lit pas non plus le secret (42501).
+  - authenticated ne peut pas exécuter la RPC (42501).
+- **ACL :**
+  - La RPC est exécutable par postgres, anon et service_role. service_role la garde par les privilèges par défaut, sans effet : il a déjà tout.
+  - La purge n'est exécutable que par postgres (L2), et le secret n'est accessible qu'à postgres.
+- **Rollback :** il est propre et laisse les 9 tâches cron.
+
+Code relu :
+- **M1 :** le Worker n'a plus que la clé publishable et le jeton `ACCESS_FORM_TOKEN`.
+- **M2 :** le bot ne lit et ne poste que le Riot ID, la région, le rôle, la langue et le type de contact.
+- **M3 :** l'IPv6 est réduite à son /64 avant le HMAC.
+- **L1 :** le Worker ne journalise que le statut, le code SQL et le mot `access_forbidden`.
+- **L3 :** le verrou consultatif est global.
+- **L4 :** `flags: 4` est envoyé. Si Discord refuse le message, `notified_at` est remis à null tant que c'est encore notre horodatage, puis la boucle s'arrête.
+
+Restes, non bloquants :
+- **N1.** `rateLimitKey` réduit une adresse IPv4 mappée (`::ffff:1.2.3.4`) à `0:0:0:0::/64` : tous ces clients partagent alors un même compteur. Cloudflare donne d'habitude l'IPv4 en clair dans `cf-connecting-ip`, donc c'est théorique. Correctif : rendre l'adresse telle quelle si elle contient un point.
+- **N2.** Si `postChannelMessage` lève une exception (erreur réseau, pas un statut HTTP), la remise à null est sautée. La demande n'est alors jamais annoncée, mais elle reste dans Supabase. Correctif : un try autour de l'envoi.
+- **Étape utilisateur :** la règle WAF de limitation de débit sur `/api/access` se fait dans le tableau de bord Cloudflare. Elle est notée dans `site/wrangler.toml` et transmise au Chief.
+
+Non vérifié : les tests de Back (pglite 35/35, unitaires 19/19), le texte de la politique de confidentialité, et le Worker en conditions réelles.
+
+### Contre-revue du delta S-2 (suppression des messages Discord, purge à 180 et 200 jours)
+
+**Verdict : OK.** M2 est désormais couvert jusqu'au bout : le bot supprime son propre message à partir du 175e jour, et le message ne contient plus que le Riot ID, la région, le rôle et l'identifiant de la demande.
+
+Test de la purge sur la production, dans un bloc annulé. Une lecture seule faite ensuite confirme : pas de table, pas de fonction.
+- À 181 jours, une demande dont le message Discord est déjà supprimé est effacée.
+- À 181 et 199 jours, une demande dont le message est encore en ligne est gardée.
+- À 201 jours, la demande est effacée même si le message est encore en ligne (arrêt ferme).
+- À 179 jours, la demande est gardée.
+- Un identifiant de message non numérique (`12/../../x`) est refusé (23514). Il ne peut donc pas être injecté dans le chemin de l'URL Discord.
+
+Code relu :
+- Le trigger force `discord_message_id` à null à l'insertion.
+- Le bot ne lit que l'id, le Riot ID, la région et le rôle. Il s'arrête au premier échec de suppression et garde l'identifiant, donc la purge attend.
+- Un 404 de Discord compte comme « déjà supprimé ».
+- Le jeton et le sel sont débarrassés des espaces et retours à la ligne.
+- Laisser L5 de côté est accepté (raison donnée dans `docs/prod/FORMULAIRE_ACCES.md`).
+
+Restes, faibles et non bloquants :
+- **D1.** L'enregistrement de l'identifiant du message n'est pas vérifié. Si cet UPDATE échoue, ou si Discord répond sans identifiant, le message n'est jamais supprimé et survit à la demande. Correctif : vérifier l'erreur, et sinon journaliser l'id du message pour une suppression à la main.
+- **D2.** Si `ACCESS_REQUESTS_CHANNEL_ID` change, la suppression vise le nouveau salon. Elle reçoit alors un 404, compté comme « supprimé », et les messages restent dans l'ancien salon. Correctif : vider ou supprimer à la main l'ancien salon lors d'un changement, et le noter dans `FORMULAIRE_ACCES.md`.
+- **N1 et N2** sont toujours ouverts : l'IPv4 au format IPv6 tombe dans un compteur commun, et une exception réseau à l'envoi laisse la demande non annoncée.
+
+Non vérifié : les tests de Back (pglite 38/38, unitaires 23/23).
+
+Relu le 29/11 :
+- **N1 et N2 corrigés.** `rateLimitKey` rend l'IPv4 contenue dans `::ffff:a.b.c.d`. Les `.catch` autour de l'envoi et de la suppression rendent la réservation de la demande ou gardent l'identifiant du message.
+- **Suppression automatique :** sa revue est déjà faite dans la section ci-dessus. Elle reste OK.
+- **D1 toujours ouvert** (`accessRequests.ts:41` : l'UPDATE de `discord_message_id` n'est pas vérifié). D2 relève de la documentation.
+- **D1 corrigé** (relu le 29/11). Si l'UPDATE de l'identifiant échoue, le bot supprime son message, rend la réservation et s'arrête. Si cette suppression échoue aussi, l'identifiant du message est journalisé pour une suppression à la main, et un id vide est journalisé avec l'id de la demande. Seul effet possible dans ce dernier cas : un doublon à la tentative suivante, et l'orphelin reste nommé dans les journaux. **S-2 est entièrement validé.**
+
+## 30/11/2026 — Démo interactive sur asc3nd.app/demo/ (CSP et isolation)
+
+Revue de `docs/contracts/site-demo.md` (§ 4 à 6), demandée par la session Démo. C'est une revue de conception : la démo n'est pas encore buildée (`site/public/demo/` est absent).
+
+**Verdict : OK sur la même origine, sous les conditions C1 à C5 ci-dessous.**
+
+Vérifié :
+- En production (`curl -I https://asc3nd.app/`), les en-têtes de `_headers` s'appliquent bien aux réponses servies par `env.ASSETS.fetch` (CSP, XFO DENY, HSTS).
+- La doc Cloudflare des static assets confirme le `! En-tête` : « Detach a header ».
+- `index.html` du renderer ne contient aucun script inline. `script-src 'self'` suffit donc.
+
+1. **Le bloc d'en-têtes est OK**, avec ces conditions :
+   - **C1. L'ordre compte.** Le bloc `/demo/*` doit venir *après* `/*` dans `_headers`. Cloudflare applique les règles dans l'ordre du fichier : un `!` placé avant la règle qu'il vise est sans effet, et les deux CSP seraient alors jointes. Le bloc `/demo/assets/*` (cache immutable) n'est pas touché par `/assets/*`, qui est ancré à la racine.
+   - HSTS, nosniff, Referrer-Policy et Permissions-Policy restent hérités de `/*`, et c'est voulu.
+   - **C2. Preuve après le déploiement :**
+     - `curl -I https://asc3nd.app/demo/` montre *une seule* CSP, avec `frame-ancestors 'self'` et `X-Frame-Options: SAMEORIGIN`.
+     - `curl -I https://asc3nd.app/` garde `frame-ancestors 'none'` et `DENY`.
+   - **Suggestion :** `connect-src https://asc3nd.app/demo/` plutôt que `'self'`. Les chemins comptent dans `connect-src`, et cette valeur interdit à la démo d'appeler `/api/access`. Le verrou JS fait de même : n'autoriser que `/demo/`.
+2. **Même origine ou sous-domaine : même origine acceptée.** Aujourd'hui, asc3nd.app ne porte ni cookie, ni session, ni donnée utilisateur, et la démo ne contient que notre propre code et des données fictives.
+   - Le sandbox `allow-scripts allow-same-origin` ne protège rien sur la même origine, mais il n'y a rien à protéger. `allow-popups-to-escape-sandbox` est à retirer s'il n'est pas nécessaire.
+   - **C3.** Passer à `demo.asc3nd.app` le jour où le site gagne un cookie, une session, Turnstile ou toute donnée utilisateur. Ce jour-là, le sous-domaine ne doit servir que `/demo/*` (404 ailleurs, en particulier sur `/api/access`), avec `frame-ancestors https://asc3nd.app` et sans XFO.
+3. **Risques manqués :**
+   - **C4 (le plus important). Secrets dans le bundle.** Le `.env` contient `MAIN_VITE_OPENAI_API_KEY`, `MAIN_VITE_GOOGLE_CLIENT_SECRET`, `GH_TOKEN` et `RIOT_DEV_API_KEY`. Un build du renderer avec un `envPrefix` trop large, ou un `import.meta.env` lu comme objet, les publierait sur le site.
+     - La config de la démo doit fixer un `envPrefix` sans aucun secret, sur le modèle de `web/vite.config.ts` : `['WEB_', 'MAIN_VITE_SUPABASE_']`, voire aucun.
+     - Ajouter un contrôle après le build : un grep de `site/public/demo/` sur les valeurs des clés du `.env` et sur `sk-` et `GOCSPX`, qui échoue en cas de trouvaille.
+   - **C5. `serve.mjs` ne lit que le bloc `/*`.** En local, `/demo/` reçoit donc `frame-ancestors 'none'` et `DENY` : l'iframe est bloquée, et l'aperçu local ne prouve rien sur la CSP de la démo.
+     - Soit `serve.mjs` applique les blocs dans l'ordre, `!` compris.
+     - Soit les vérifications passent par l'aperçu `site-cloudflare` (l'émulateur de wrangler), puis par C2 en production.
+   - **Fonctionnel :**
+     - Si une meta CSP est copiée du build Electron, elle s'ajoute à celle de l'en-tête et la plus stricte gagne.
+     - Un Worker en `blob:` serait bloqué par `default-src 'self'` (aucun trouvé dans `src`).
+
+Non vérifié : le build de la démo, qui n'existe pas encore, le relevé réseau d'un parcours (§ 7), et les en-têtes réels de `/demo/` (à faire après le déploiement, C2).
+
+### Contre-revue : C1 à C5 et l'exception Data Dragon (30/11)
+
+**Verdict : OK.**
+- **C1 :** vérifié dans `site/public/_headers`, `/demo/*` (ligne 12) vient bien après `/*`.
+- **C2 à C5 :** déclarés appliqués par la session Démo. C5 a été vérifié sur l'émulateur Cloudflare, et C2 reste à faire en production après le déploiement.
+- **Deux durcissements en plus des conditions :** `connect-src 'none'` et le retrait de `allow-popups-to-escape-sandbox`.
+
+**Exception Data Dragon** (`img-src … https://ddragon.leagueoflegends.com/cdn/`) :
+- **Sécurité : sans risque.**
+  - C'est une source d'images seulement : une image ne peut pas exécuter de script, et un SVG chargé par `<img>` est inerte.
+  - Le chemin est limité à `/cdn/` et la version est figée.
+  - `connect-src 'none'` empêche toute requête de données vers ce domaine.
+  - `<meta name="referrer" content="no-referrer">` est dans `site/public/demo/index.html` : Riot ne reçoit pas l'adresse de la page.
+- **RGPD (condition, non bloquante pour la sécurité) :** à l'ouverture de la démo, le navigateur du visiteur envoie son IP à Riot, un tiers hors UE. Rien n'est chargé avant le clic, mais `/demo/` ouvert directement charge les images tout de suite.
+  - Aujourd'hui, aucune mention dans `site/src/legal/confidentialite.html` ni `privacy.html`.
+  - À ajouter : « la démo charge des icônes de champions depuis le CDN de Riot Games (Data Dragon), qui reçoit l'adresse IP du visiteur ».
+  - Ou bien héberger ces 29 images sur `/demo/`, si la licence de Riot le permet, ce qui supprime la requête vers un tiers.
+- **Condition RGPD levée** (30/11, choix de l'utilisateur : héberger les images). Les 29 icônes sont servies depuis `/demo/ddragon/16.23.1/`, et aucun fichier n'y est autre chose qu'une image PNG, JPEG ou WebP (vérifié). La CSP de `/demo/*` est revenue à `img-src 'self' data: blob:`, sans Riot (vérifié dans `_headers` et `build.mjs`). Plus aucune requête vers un tiers : la politique de confidentialité n'a pas à changer. Reste C2 en production après le déploiement.
+
+## 30/11/2026 — Rôles cumulables du roster (migration 20261130120000)
+
+Fichiers : `supabase/migrations/20261130120000_group_roster_roles.sql` et `supabase/rollback/20261130120000_rollback.sql`. Revue demandée par Back. Rien n'est appliqué ni commité.
+
+**Verdict : NON en l'état, à cause de B1.** Le reste est OK à la lecture.
+
+**Test sur la production non fait.** La base n'a répondu à aucune requête (« Connection terminated due to connection timeout », même pour `select now()`), alors que le projet est `ACTIVE_HEALTHY`. Cette revue repose donc sur la lecture du code et des migrations précédentes. Le bloc annulé sera à passer avec le correctif de B1.
+
+**B1 (bloquant) : un coach ou un manager change lui-même le droit de lire le bien-être (données sensibles).**
+- `private.can_read_wellbeing` exige `viewer.role <> 'player'` et `not viewer.also_plays` (règle des joueurs-staff, #39). Avec cette migration, le siège est déduit de `roles` : retirer `sub` ou `starter` fait passer un joueur-coach (`coach` + `sub`) au siège `coach`, et il lit alors le bien-être de toute l'équipe.
+- Or ce retrait est ouvert à `can_manage_roster` (owner, coach, manager) par deux chemins :
+  - `set_roster_roles` : un coach se retire `sub` à lui-même, ou à un autre coach. Le contrôle « staff modifié » ne voit rien, car la liste des rôles staff n'a pas changé.
+  - `set_member_lineup(null)`, l'ancienne RPC : le trigger de synchronisation transforme « place vidée » en « ne joue plus », et le siège passe à `coach`. Avant cette migration, vider le lineup laissait le siège `player`.
+- À l'inverse, un coach peut ajouter `sub` à un autre coach, qui perd alors son accès. Il en va de même pour le propriétaire (`also_plays`).
+- Les deux cas sont contraires à #39 : les droits du staff ne doivent dépendre que du propriétaire.
+- **Correctif demandé :** tout changement de siège (`roster_seat`) ou d'`also_plays` pour une personne qui a un rôle staff, ou qui est propriétaire, doit être réservé au propriétaire du groupe, quel que soit le chemin.
+  - L'endroit sûr est le trigger `group_members_sync_roles` : si `auth.uid()` n'est pas null, que la personne n'est pas le propriétaire et que le siège ou `also_plays` change pour une ligne qui a un rôle staff, lever `FORBIDDEN`.
+  - Les chemins internes, sans `auth.uid()`, restent libres : remise du groupe à la suppression du compte, cron.
+  - Ajouter le test « joueur-coach qui se retire sub, par les deux RPC ».
+
+Revu et OK à la lecture :
+- **Écriture directe de `roles` impossible.** Depuis 20261118202150, authenticated n'a plus d'UPDATE au niveau de la table : seules les colonnes de profil lui sont accordées. La nouvelle colonne n'a donc aucun droit, et aucune politique INSERT n'existe sur `group_members`.
+  - Il n'y a aucun trigger de garde sur `role` qu'un ordre alphabétique de déclenchement pourrait contourner.
+  - Sur `group_guest_players`, INSERT, UPDATE et DELETE restent révoqués.
+- **`set_roster_roles` :**
+  - `security definer` avec `search_path` vide, et `can_manage_roster` vérifié d'abord.
+  - Les rôles staff ne changent que si l'appelant est propriétaire, et `owner` est figé (`OWNER_FIXED`).
+  - starter et sub sont exclusifs, et un membre garde toujours au moins un rôle.
+  - Un invité fusionné est exclu, et les notifications #39 sont conservées.
+- **`list_group_roster` :**
+  - Elle a la même portée que la RLS actuelle : membres via `members_read_same_group`, invités via `group_guest_players_read`, déjà visibles par tout le groupe, `merge_candidate_user_id` compris.
+  - `trial_id` n'est renvoyé que si `can_read_trials`, et un non-membre n'obtient aucune ligne.
+- **Un seul propriétaire par groupe :** la contrainte différée est justifiée par la remise du groupe à la suppression du compte, et le contrôle préalable `MULTIPLE_OWNERS` n'abaisse personne en silence.
+- **Rollback :** il est encadré par `begin`/`commit`, et les anciennes colonnes gardent leurs valeurs, donc les droits ne changent pas.
+
+Constats faibles :
+- **L1.** Le trigger différé n'est pas verrouillé : deux transactions concurrentes qui promeuvent chacune un propriétaire voient chacune 1 et valident toutes les deux. Risque faible, puisque les changements de propriétaire sont rares et réservés au propriétaire. Correctif : `pg_advisory_xact_lock(hashtext(new.group_id::text))` en tête du trigger.
+- **L2.** Le commentaire de la ligne 22 parle encore d'un « unique index ».
+- **L3.** Les trois `grant execute … to authenticated` sur des fonctions de `private` sont sans effet, car authenticated n'a pas USAGE sur `private`.
+- **L4 (fonctionnel).** Un coach ou un manager peut retirer le propriétaire du lineup, puisque son `also_plays` dépend des rôles de roster. B1 le couvre si le correctif s'applique aussi au propriétaire.
+
+### Contre-revue du correctif B1 (rôles du roster) : correcte à la lecture, test en attente
+
+- **B1.** La garde est placée à la fin de `private.group_members_sync_roles`. À chaque UPDATE, si `(role, also_plays)` change pour une ligne dont les anciens ou les nouveaux rôles comptent owner, coach, manager ou analyst, avec `auth.uid()` présent et un appelant qui n'est pas le propriétaire du groupe, elle lève `FORBIDDEN`. Elle couvre donc `set_roster_roles`, `set_member_lineup`, la fusion et les essais.
+  - Les chemins sans `auth.uid()` restent libres : la remise du groupe à la suppression d'un compte, la migration de données, les tâches cron.
+  - Si un propriétaire supprime son compte par une RPC, `group_role` vaut encore `owner` au moment de la remise : c'est autorisé.
+- Le trigger des essais n'ajoute plus `tryout` à un membre du staff.
+- **L1.** Le verrou consultatif par groupe est pris avant le comptage. En READ COMMITTED, ce comptage prend un nouveau snapshot après l'attente du verrou, et voit donc le propriétaire validé par l'autre transaction.
+- **L2 et L3** sont corrigés : le commentaire est à jour et les grants inutiles sont retirés.
+- **Test en bloc annulé sur la production : pas fait.** La base est injoignable depuis le 30/11 vers 00:24 UTC. Les journaux edge montrent des 504, 524 puis 522 sur toutes les routes, auth comprise, et les journaux temps réel « Database pool connection lost » à 01:10. Panne remontée au Chief. Verdict final après le test.
+
+## 30/11/2026 — Import d'un replay .rofl (processus main d'Electron)
+
+Fichiers : `electron/main/roflCore.ts`, `electron/main/roflImport.ts`, `electron/main/ipc/rofl.ipc.ts`, le diff de `electron/main/ipc/stats.ipc.ts` et `tests/unit/roflImport.test.ts`. Revue demandée par Back, à la demande du Chief. Rien n'est commité.
+
+**Verdict : OK, aucun défaut bloquant.** C'est une revue de code : je n'ai pas relancé les tests.
+
+Ce qui va bien :
+- **Pas de chemin fourni par le renderer.** Le fichier est choisi dans la boîte de dialogue du processus main, et l'IPC ne reçoit que `gameId` (validé par `id`) et une file d'attente prise dans une énumération zod.
+- **Lectures bornées :**
+  - L'extension `.rofl` est exigée, et `lstat` doit renvoyer un fichier ordinaire.
+  - La taille doit être comprise entre 70 octets et 300 Mo, et `fstat` doit donner la même taille que `lstat`.
+  - Il n'y a que trois lectures, et le bloc de métadonnées est borné à 4 Mo et doit se situer dans le fichier.
+  - Les blocs zstd ne sont jamais lus. Le TOCTOU entre `lstat` et `open` ne franchit aucune frontière de privilège, puisque c'est l'utilisateur qui choisit son propre fichier.
+- **Analyse :**
+  - Il n'y a que `JSON.parse`, sous `try`. Une erreur d'imbrication est attrapée et donne `bad-metadata`.
+  - 16 joueurs au plus, et seuls les champs de la liste blanche sont copiés : les clés viennent de la liste et non du fichier, donc aucune pollution de prototype.
+  - L'équipe vaut 100 ou 200, la version et le PUUID sont vérifiés par regex, et les noms sont courts, sans `<` ni `>` ni caractère de contrôle.
+- **Identifiant de match :** il vient uniquement du nom du fichier, avec une liste blanche des plateformes. Une partie qui a déjà son vrai id n'accepte que son propre replay, et un id déjà utilisé est refusé.
+- **Cache :**
+  - Le corps construit depuis le replay est marqué `source: 'rofl'` et enregistré avec `overwrite: false`, donc il ne remplace jamais un corps Riot.
+  - Dans `ensureMatchCache`, le corps Riot remplace ce corps dès que Riot répond, et aucune timeline n'est lue sur un corps tiré d'un replay.
+- **`defaultReplayDir` :** le fichier de préférences n'est lu que comme texte, jusqu'à 2 Mo. La regex exige une lettre de lecteur, ce qui exclut un chemin UNC, et le résultat ne sert qu'à pré-remplir la boîte de dialogue.
+
+Constats faibles, à corriger de préférence :
+- **R1 (`roflCore.ts:121-123`).** `num` accepte des valeurs négatives et jusqu'à 10¹² : un replay modifié peut contenir kills = -5 ou 999999999999.
+  - Les colonnes `Int` de Prisma sont sur 32 bits : au-delà, l'écriture échoue et l'import tombe en erreur non typée. En dessous, des statistiques absurdes peuvent partir vers les vues d'équipe.
+  - Correctif : borner chaque compteur, par exemple entre 0 et 10 000 000, et ignorer les valeurs hors bornes.
+- **R2 (`roflCore.ts:145`).** La regex du champion accepte les espaces, `'`, `&` et `..`. Or ce nom est inséré dans l'URL Data Dragon (`useChampionIconUrl.ts:29`). Les identifiants Data Dragon étant alphanumériques (`MonkeyKing`), `^[A-Za-z0-9]{1,30}$` suffit.
+- **R3 (`roflCore.ts:118`).** `str` laisse passer les caractères bidi et de largeur nulle (U+200B à U+200F, U+202A à U+202E, U+2066 à U+2069), qui permettent d'usurper un nom à l'affichage. Les filtrer comme dans `cloudflare/shared/accessRequest.ts`.
+- **R4 (intégrité, à noter).** Tant que Riot ne renvoie pas le match, les chiffres de la partie sont ceux du replay, donc déclarés par l'utilisateur. Une partie importée devrait être resynchronisée depuis le corps Riot quand il arrive (`ensureMatchCache` remplace le cache, pas la ligne `Game`). Le risque reste celui d'une base locale modifiable, à garder en tête si ces chiffres alimentent un jour une vue d'équipe ou un classement.
+
+### Ajout : import d'un CSV ReplayBook (même chaîne que le .rofl)
+
+Fichiers : `electron/main/replaybookCsvCore.ts`, `readCsvFile` et `importParsed` dans `electron/main/roflImport.ts`, et `replay:import-replaybook-csv` dans `electron/main/ipc/rofl.ipc.ts`.
+
+**Verdict : OK, aucun défaut bloquant.**
+- Le fichier est choisi dans le processus main, donc le renderer n'envoie aucun chemin. L'IPC prend `gameId` validé et une file d'attente prise dans une énumération.
+- La lecture du CSV est maison : aucune cellule n'est évaluée. Le texte est limité à 2 Mo et les lignes à 600 colonnes.
+- Les clés sont filtrées par `^[A-Za-z0-9_]{1,80}$`, et `Object.fromEntries` crée des propriétés propres : même `__proto__` ne touche pas au prototype. Seuls les champs de la liste blanche passent ensuite par `playerFromStatsRow`, 16 joueurs au plus.
+- L'id du match vient du nom du fichier, avec la liste blanche des plateformes, et les mêmes protections que pour le .rofl s'appliquent : id réel, déjà importé, `overwrite: false`.
+
+Constats faibles :
+- R1 à R3 (bornes des compteurs, regex du champion, caractères bidi) s'appliquent aussi ici, puisque la fonction `playerFromStatsRow` est commune : un seul correctif couvre les deux imports.
+- **CSV1 (`roflImport.ts:94-97`).** `lstat` puis `readFileSync` sans contrôle de la taille par `fstat` sur le descripteur ouvert. Le parseur rebornera ensuite à 2 Mo, mais le fichier aura été lu en entier. Pour être cohérent avec le .rofl : `openSync`, `fstatSync`, comparer à `lstat`, puis une lecture bornée.
+- **CSV2 (`replaybookCsvCore.ts:65`).** `Math.max(...valeurs)` sur un CSV transposé de plusieurs centaines de milliers de lignes peut lever une RangeError. Elle est attrapée et renvoie `not-a-file` au lieu d'une erreur d'analyse : sans danger, mais le message est trompeur. Utiliser `reduce`, ou plafonner le nombre de lignes.
+- **CSV3 (à noter).** Les noms gardent un `=`, `+`, `-` ou `@` en tête. C'est inerte aujourd'hui, l'app n'exportant aucun CSV. Si un export CSV arrive un jour, préfixer ces cellules d'une apostrophe pour éviter l'injection de formules.
+- **R1 à R4 corrigés** (relu le 30/11).
+  - **R1 :** les compteurs sont bornés entre 0 et 10 000 000, valeurs négatives rejetées.
+  - **R2 :** le champion doit correspondre à `^[A-Za-z0-9]{1,30}$`, sinon le fichier est refusé.
+  - **R3 :** `isUnsafeChar` filtre C0, DEL, U+200B à U+200F, U+2028 à U+202E et U+2066 à U+2069.
+  - **R4 :** `resyncGameFromMatch` est appelé dans `ensureMatchCache` dès que le corps Riot remplace celui du replay.
+  - **Reste mineur (`roflCore.ts:130-131`).** `num` accepte encore les décimales, par la regex `\.\d{1,6}` comme par un `number` non entier. Un `kills: 2.5` forgé ferait échouer l'écriture `Int` de Prisma, donc une erreur d'import sans gravité. Ajouter `Number.isInteger(n)` pour les compteurs.
+- **CSV1 à CSV3 corrigés** (relu le 30/11).
+  - **CSV1 :** `readCsvFile` ouvre le fichier, vérifie `fstat == lstat` et la limite de 2 Mo, puis fait une seule lecture bornée.
+  - **CSV2 :** `reduce` remplace l'étalement, avec 2 000 lignes au plus et 16 colonnes de joueurs au plus dans la forme transposée.
+  - **CSV3 :** la règle est notée dans `docs/contracts/rofl-import.md`.
+  - Les imports .rofl et CSV sont validés. Il ne reste que la décimale des compteurs, sans gravité.
+- **Décimales corrigées** (relu le 30/11) : `num` n'accepte plus que des entiers (`^\d{1,12}$` et `Number.isInteger`), entre 0 et `ROFL_MAX_COUNTER`. Plus rien d'ouvert sur les imports .rofl et CSV.
+
+### Test sur la production des rôles du roster (30/11, après le retour de la base) : OK
+
+**Verdict final : OK.** Test fait dans un bloc annulé, contenant la migration complète, les scénarios et le rollback. Une lecture seule faite ensuite confirme que la production est inchangée : 0 colonne `roles`, pas de RPC, les 4 triggers d'origine, les 4 membres identiques.
+- **Migration des données (4 membres) :**
+  - Le siège, `staff_roles` et `also_plays` sont inchangés.
+  - Les trois joueurs-managers sans lineup reçoivent `sub`, comme annoncé, et le propriétaire reçoit `['owner']`.
+- **B1, avec A = coach + sub, B = coach et C = manager + sub :**
+  - A qui se retire `sub` est refusé (`FORBIDDEN`), par `set_roster_roles` comme par `set_member_lineup(null)`.
+  - C qui retire le `sub` de A est refusé (`FORBIDDEN`).
+  - B (coach) qui s'ajoute `sub` est refusé (`FORBIDDEN`), comme B qui fait jouer le propriétaire.
+  - Le propriétaire, lui, retire le `sub` de A : A passe au siège `coach`.
+  - Passer de sub à starter sans changer de siège reste permis.
+- **Autres règles :**
+  - Un non-propriétaire qui change un rôle staff est refusé (`FORBIDDEN`), donner `owner` donne `OWNER_FIXED`, une liste vide `NO_ROLE`, et starter avec sub `INVALID`.
+  - Un utilisateur hors groupe est refusé (`FORBIDDEN`) et reçoit 0 ligne de `list_group_roster` ; un membre en reçoit 4.
+  - Un UPDATE direct de `roles` et un INSERT direct sont refusés (42501).
+- **Un seul propriétaire** (testé à part, sans utilisateur connecté et en forçant la contrainte avec `set constraints all immediate`) : un second propriétaire donne `ONE_OWNER`, et une remise du groupe dans la même transaction passe.
+- **Rollback :** il retire les colonnes `roles` et les 4 triggers.
+
+## 30/11/2026 — Durcissement après l'incident (migration 20261130130000)
+
+Fichiers : `supabase/migrations/20261130130000_incident_hardening.sql` et `supabase/rollback/20261130130000_rollback.sql`. Revue demandée par Back. Rien n'est appliqué.
+
+**Verdict : OK, aucun défaut.**
+
+Test sur la production dans un bloc annulé (migration, scénarios, rollback, `raise exception`). Une lecture seule faite ensuite confirme : pas de table, pas de fonction, réglage de base d'origine, 9 tâches cron, historique cron intact (16 440 lignes).
+
+**`ALTER DATABASE … SET`.** Il fonctionne sur la production : la base `postgres` appartient au rôle `postgres`. Le réglage devient `{app.settings.jwt_exp=3600,idle_in_transaction_session_timeout=60s}`, et le rollback restaure exactement `{app.settings.jwt_exp=3600}`.
+- Supabase applique déjà 60 s à `supabase_auth_admin`.
+- Le réglage ne vaut que pour les nouvelles sessions : les connexions déjà ouvertes dans les pools le gardent à 0 jusqu'à leur renouvellement.
+
+**`app_flags` :**
+- anon lit `[realtime, true]`.
+- UPDATE et INSERT sont refusés pour anon (42501), UPDATE et DELETE pour authenticated (42501). service_role peut écrire.
+- Relancer la migration garde un interrupteur coupé (`on conflict do nothing`).
+- **Lecture par anon acceptable**, tant que `note` ne contient jamais rien de sensible : la colonne est publique.
+
+**`health()` :**
+- C'est un `select true` en `security invoker`, qui ne lit rien et ne peut rien divulguer.
+- Il est exécutable par anon, authenticated et service_role.
+- Comme toute RPC publique, chaque appel coûte une requête à la base.
+
+**`purge_cron_history()` :**
+- Elle supprime 5 551 lignes de plus de 7 jours sur 16 439. Elle n'est exécutable ni par anon ni par service_role (42501), et la tâche cron tourne en `postgres` à `10 4 * * *`.
+
+**Rollback :** il est propre et laisse les 9 tâches cron d'origine.
+
+Non revu : le code de l'app (`src/lib/realtimeCore.ts`, `tests/unit/realtimeStorm.test.ts`), qui ne bloque pas la migration.
+
+## 30/11/2026 — Plan IO d'urgence #1 : retirer 39 tables de la publication Realtime
+
+Revue demandée par Back (`docs/audits/INCIDENT_2026-11-30_SUPABASE.md`, « Complément du 30/11 »). Rien n'est appliqué.
+
+**Verdict : OK, aucune dépendance de sécurité.**
+- **Rien ne dépend de la publication.** Aucune politique, aucun trigger ni aucune fonction ne lit `pg_publication` ou `supabase_realtime`, en dehors des deux migrations qui ajoutent les tables (20261120130207 et 20261129120000).
+  - Les politiques RLS et les droits, dont les retraits anon du 29/11, sont indépendants de la publication.
+  - Retirer des tables ne fait que réduire l'exposition, puisque les événements DELETE ne sont pas filtrés par la RLS (constat M1 du 29/11).
+- **Testé sur la production dans un bloc annulé.**
+  - Les 39 tables de la liste sont toutes publiées aujourd'hui : 45 en tout. Après le retrait il en reste 6 : `announcements`, `calendar_event_responses`, `calendar_events`, `notifications`, `team_session_reviews` et `team_sessions`.
+  - Le `add table` de retour redonne exactement les 45 tables d'origine, et `group_members` reste hors de la publication (correctif M1).
+  - Aucune liste de colonnes ni aucun filtre de lignes n'existe sur la publication, qui publie INSERT, UPDATE, DELETE et TRUNCATE : le retour arrière par `add table` est donc fidèle.
+- **Effet fonctionnel, pas de sécurité :** avec `groups` hors de la publication, le signal `members_changed_at` (correctif M1) n'arrive plus en direct. La Lobby se recharge alors par interrogation périodique, comme annoncé.
+- **Précaution :** si le retour arrière est relancé alors qu'une table est déjà republiée, `add table` échoue sur toute la liste. Vérifier d'abord le compte (6 avant, 45 après).

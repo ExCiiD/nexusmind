@@ -79,7 +79,7 @@ export function DiscussionThread({ groupId, subjectType, subjectId, myUserId, na
                 <p className="mt-0.5 whitespace-pre-wrap text-hextech-text">{c.body}</p>
               </div>
               {(c.authorId === myUserId || isStaff) && (
-                <button onClick={() => remove(c.id)} className="shrink-0 text-hextech-text-dim opacity-0 transition-opacity hover:text-[#E24C3A] group-hover/comment:opacity-100">
+                <button aria-label={t('common.delete')} onClick={() => remove(c.id)} className="shrink-0 text-hextech-text-dim opacity-0 transition-opacity hover:text-[#E24C3A] group-hover/comment:opacity-100">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -93,7 +93,7 @@ export function DiscussionThread({ groupId, subjectType, subjectId, myUserId, na
           placeholder={t('discussion.placeholder', { defaultValue: 'Write a comment…' })}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); post() } }}
         />
-        <Button size="sm" onClick={post} disabled={posting || !body.trim()}>
+        <Button size="sm" aria-label={t('common.send')} onClick={post} disabled={posting || !body.trim()}>
           <Send className="h-3.5 w-3.5" />
         </Button>
       </div>

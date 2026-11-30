@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +26,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { matchDetailKey } from '@/lib/pageQueries'
+import { nf, fmtDate, appLocale } from '@/lib/format'
+import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
 
 export function DetailedStatsPage() {
   const { t } = useTranslation()
@@ -87,11 +90,13 @@ export function DetailedStatsPage() {
             <GitCompare className="h-4 w-4" />
             Compare to opponent
             {compareOpponent && m.opponentChampion && (
-              <span className="font-normal opacity-80">({m.opponentChampion})</span>
+              <span className="font-normal opacity-80">(<ChampName id={m.opponentChampion} />)</span>
             )}
           </Button>
         )}
       </div>
+
+      {m.partialReplay && <PartialNote />}
 
       {/* Game header */}
       <div className={cn(
@@ -102,11 +107,12 @@ export function DetailedStatsPage() {
           <Badge variant={m.win ? 'success' : 'destructive'} className="text-sm px-3 py-1">
             {m.win ? t('detailedStats.victory') : t('detailedStats.defeat')}
           </Badge>
-          <span className="text-lg font-bold text-hextech-text-bright">{m.champion}</span>
+          <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} /></span>
           {m.opponentChampion && (
             <span className="text-sm text-hextech-text-dim">{t('history.matchup', { champion: m.opponentChampion })}</span>
           )}
           <span className="text-sm text-hextech-text-dim">{m.role}</span>
+          {m.partialReplay && <PartialBadge />}
           {m.accountName && (
             <Badge variant="outline" className="border-hextech-border-dim text-hextech-text-dim text-[10px] gap-1">
               <User className="h-2.5 w-2.5" />
@@ -121,7 +127,7 @@ export function DetailedStatsPage() {
             <span>{m.cs} CS</span>
             <span>{formatGameTime(m.duration)}</span>
             <span className="text-hextech-text-dim">
-              {new Date(m.gameEndAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+              {fmtDate(m.gameEndAt, { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
           </div>
         </div>
@@ -172,7 +178,7 @@ function DiffLegendBanner({ compareActive, opponentChampion }: { compareActive: 
             <GitCompare className="h-3.5 w-3.5" />
             <span>You</span>
             <span className="text-hextech-text-dim">vs</span>
-            <span>{opponentChampion}</span>
+            <span><ChampName id={opponentChampion} /></span>
           </div>
         )}
       </div>
@@ -238,8 +244,8 @@ function CompareRow({
     v === null || v === undefined
       ? '—'
       : digits > 0
-        ? `${v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${suffix}`
-        : `${Math.round(v).toLocaleString()}${suffix}`
+        ? `${v.toLocaleString(appLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })}${suffix}`
+        : `${nf(Math.round(v))}${suffix}`
 
   if (!showCompare || opponentValue === null || opponentValue === undefined) {
     return (
@@ -263,7 +269,7 @@ function CompareRow({
         <span className="text-hextech-text-dim">{fmt(opponentValue)}</span>
         {diff !== null && diff !== 0 && (
           <span className={cn('text-xs font-medium', diffColor)}>
-            ({diff > 0 ? '+' : ''}{digits > 0 ? diff.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : Math.round(diff).toLocaleString()}{suffix})
+            ({diff > 0 ? '+' : ''}{digits > 0 ? diff.toLocaleString(appLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }) : nf(Math.round(diff))}{suffix})
           </span>
         )}
       </div>

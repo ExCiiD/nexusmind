@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChampName } from '@/components/ChampName'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ClipboardCopy, EyeOff, RefreshCw, Send, UserPlus, Users, Wrench } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,7 @@ export function DossierHeader({ data, canEdit, onBack, onRefresh, onCopy, onPubl
   const published = d?.status === 'published'
   return (
     <header className="space-y-3">
-      <button type="button" onClick={onBack} className="flex items-center gap-1 text-xs text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+      <button type="button" onClick={onBack} className="flex items-center gap-1 text-xs text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
         <ArrowLeft className="h-3.5 w-3.5" />{t('analyst.dossier.back')}
       </button>
       <div className="flex flex-wrap items-center gap-3">
@@ -163,7 +164,7 @@ export function PlayerDossierCard({ player, onFix }: { player: DossierPlayerCard
               return (
                 <li key={c.champion} className="flex items-center gap-2 text-xs">
                   <ChampIcon championKey={c.champion} size={24} />
-                  <span className="min-w-0 flex-1 truncate text-hextech-text-bright">{c.champion}</span>
+                  <span className="min-w-0 flex-1 truncate text-hextech-text-bright"><ChampName id={c.champion} /></span>
                   {c.threat && <span className={cn('rounded border px-1 text-[9px] font-semibold', THREAT_CLASS[c.threat])}>{t(`analyst.dossier.threat.${c.threat}`)}</span>}
                   {c.tier && <span className="rounded bg-hextech-elevated px-1 font-mono text-[10px] uppercase text-hextech-text">{c.tier}</span>}
                   <span className="font-mono text-hextech-text-dim">{c.games}</span>

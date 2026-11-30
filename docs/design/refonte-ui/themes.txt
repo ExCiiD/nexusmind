@@ -1,0 +1,232 @@
+# Thèmes Ascend, refonte v2 (29/11/2026)
+# APCA 0.0.98G-4g : |Lc|, texte sur fond. WCAG 2.2 : ratio. Seuils R34 : texte-hi 90 visé (80 min sur raised), texte 75, texte-low 60, données et accent 60, contour de champ 30, filet fort 15.
+
+== Or
+tokens: ground #110C07 (oklch 0.159 0.014 68)
+        surface #1C150C (oklch 0.202 0.020 73)
+        raised #281F14 (oklch 0.247 0.024 72)
+        rule #392E21 (oklch 0.309 0.027 71)
+        ruleStrong #655746 (oklch 0.466 0.032 72)
+        field #877969 (oklch 0.584 0.029 71)
+        textLow #C0B4A6 (oklch 0.776 0.024 72)
+        text #DBD1C5 (oklch 0.865 0.020 73)
+        textHi #F3ECE3 (oklch 0.946 0.014 74)
+        accent #F3DE8C (oklch 0.900 0.105 95)
+        onAccent #110C07 (oklch 0.159 0.014 68)
+        fatale #FF9587 (oklch 0.778 0.130 28)
+        grave #FFB774 (oklch 0.833 0.118 63)
+        win #75D78D (oklch 0.800 0.140 150)
+        blue #81BCEF (oklch 0.774 0.096 246)
+        behind #D19D86 (oklch 0.739 0.070 45)
+textHi / ground        Lc  95.8  WCAG 16.60  ok
+text / ground          Lc  79.2  WCAG 12.91  ok
+textLow / ground       Lc  62.5  WCAG  9.56  ok
+accent / ground        Lc  86.6  WCAG 14.49  ok
+fatale / ground        Lc  60.7  WCAG  9.17  ok
+grave / ground         Lc  72.0  WCAG 11.37  ok
+win / ground           Lc  70.1  WCAG 10.99  ok
+blue / ground          Lc  62.8  WCAG  9.61  ok
+field / ground         Lc  32.2  WCAG  4.60  ok
+ruleStrong / ground    Lc  17.5  WCAG  2.78  ok
+rule / ground          Lc   0.0  (filet de tableau, info)
+textHi / surface       Lc  95.1  WCAG 15.42  ok
+text / surface         Lc  78.6  WCAG 12.00  ok
+textLow / surface      Lc  61.8  WCAG  8.88  ok
+accent / surface       Lc  85.9  WCAG 13.46  ok
+fatale / surface       Lc  60.0  WCAG  8.52  ok
+grave / surface        Lc  71.3  WCAG 10.57  ok
+win / surface          Lc  69.4  WCAG 10.21  ok
+blue / surface         Lc  62.2  WCAG  8.93  ok
+field / surface        Lc  31.5  WCAG  4.28  ok
+ruleStrong / surface   Lc  16.8  WCAG  2.59  ok
+rule / surface         Lc   0.0  (filet de tableau, info)
+textHi / raised        Lc  93.8  WCAG 13.82  ok
+text / raised          Lc  77.3  WCAG 10.75  ok
+textLow / raised       Lc  60.5  WCAG  7.96  ok
+accent / raised        Lc  84.6  WCAG 12.06  ok
+fatale / raised        Lc  58.8  WCAG  7.64  SOUS 60
+grave / raised         Lc  70.0  WCAG  9.47  ok
+win / raised           Lc  68.1  WCAG  9.15  ok
+blue / raised          Lc  60.9  WCAG  8.00  ok
+field / raised         Lc  30.3  WCAG  3.83  ok
+ruleStrong / raised    Lc  15.6  WCAG  2.32  ok
+rule / raised          Lc   0.0  (filet de tableau, info)
+onAccent / accent      Lc  86.5  WCAG 14.49  ok
+accent vs fatale ΔE 0.179 ΔL 0.122 · grave ΔE 0.092 ΔL 0.067 · win ΔE 0.154 ΔL 0.100 · blue ΔE 0.231 ΔL 0.126
+
+== Noir
+tokens: ground #000000 (oklch 0.000 0.000 0)
+        surface #121212 (oklch 0.182 0.000 90)
+        raised #1D1D1D (oklch 0.231 0.000 90)
+        rule #2E2E2E (oklch 0.301 0.000 90)
+        ruleStrong #585858 (oklch 0.460 0.000 90)
+        field #7A7A7A (oklch 0.580 0.000 90)
+        textLow #B4B4B4 (oklch 0.770 0.000 90)
+        text #D1D1D1 (oklch 0.861 0.000 90)
+        textHi #E4E4E4 (oklch 0.919 0.000 90)
+        accent #E8E8E8 (oklch 0.931 0.000 90)
+        onAccent #000000 (oklch 0.000 0.000 0)
+        fatale #FF9587 (oklch 0.778 0.130 28)
+        grave #FFB774 (oklch 0.833 0.118 63)
+        win #75D78D (oklch 0.800 0.140 150)
+        blue #81BCEF (oklch 0.774 0.096 246)
+        behind #D19D86 (oklch 0.739 0.070 45)
+textHi / ground        Lc  90.4  WCAG 16.52  ok
+text / ground          Lc  78.7  WCAG 13.75  ok
+textLow / ground       Lc  61.8  WCAG 10.13  ok
+accent / ground        Lc  92.9  WCAG 17.14  ok
+fatale / ground        Lc  61.0  WCAG  9.90  ok
+grave / ground         Lc  72.2  WCAG 12.28  ok
+win / ground           Lc  70.3  WCAG 11.86  ok
+blue / ground          Lc  63.1  WCAG 10.37  ok
+field / ground         Lc  31.9  WCAG  4.89  ok
+ruleStrong / ground    Lc  17.3  WCAG  2.95  ok
+rule / ground          Lc   0.0  (filet de tableau, info)
+textHi / surface       Lc  89.8  WCAG 14.73  ok
+text / surface         Lc  78.1  WCAG 12.27  ok
+textLow / surface      Lc  61.2  WCAG  9.04  ok
+accent / surface       Lc  92.3  WCAG 15.29  ok
+fatale / surface       Lc  60.4  WCAG  8.83  ok
+grave / surface        Lc  71.7  WCAG 10.95  ok
+win / surface          Lc  69.8  WCAG 10.58  ok
+blue / surface         Lc  62.5  WCAG  9.25  ok
+field / surface        Lc  31.4  WCAG  4.36  ok
+ruleStrong / surface   Lc  16.7  WCAG  2.63  ok
+rule / surface         Lc   0.0  (filet de tableau, info)
+textHi / raised        Lc  88.7  WCAG 13.26  ok
+text / raised          Lc  77.0  WCAG 11.04  ok
+textLow / raised       Lc  60.1  WCAG  8.13  ok
+accent / raised        Lc  91.2  WCAG 13.76  ok
+fatale / raised        Lc  59.3  WCAG  7.95  SOUS 60
+grave / raised         Lc  70.5  WCAG  9.86  ok
+win / raised           Lc  68.6  WCAG  9.52  ok
+blue / raised          Lc  61.4  WCAG  8.33  ok
+field / raised         Lc  30.2  WCAG  3.93  ok
+ruleStrong / raised    Lc  15.6  WCAG  2.37  ok
+rule / raised          Lc   0.0  (filet de tableau, info)
+onAccent / accent      Lc  92.4  WCAG 17.14  ok
+accent vs fatale ΔE 0.201 ΔL 0.153 · grave ΔE 0.154 ΔL 0.098 · win ΔE 0.192 ΔL 0.131 · blue ΔE 0.184 ΔL 0.157
+
+== Marine
+tokens: ground #070E15 (oklch 0.160 0.019 248)
+        surface #0E1721 (oklch 0.201 0.024 252)
+        raised #15222E (oklch 0.246 0.029 247)
+        rule #233241 (oklch 0.311 0.034 249)
+        ruleStrong #495B6F (oklch 0.464 0.040 251)
+        field #6C7E91 (oklch 0.585 0.036 250)
+        textLow #A8B8C9 (oklch 0.776 0.030 250)
+        text #C7D4E2 (oklch 0.864 0.024 250)
+        textHi #E5EEF8 (oklch 0.945 0.017 251)
+        accent #A9E4E7 (oklch 0.880 0.060 200)
+        onAccent #070E15 (oklch 0.160 0.019 248)
+        fatale #FF9587 (oklch 0.778 0.130 28)
+        grave #FFB774 (oklch 0.833 0.118 63)
+        win #75D78D (oklch 0.800 0.140 150)
+        blue #81BCEF (oklch 0.774 0.096 246)
+        behind #D19D86 (oklch 0.739 0.070 45)
+textHi / ground        Lc  95.7  WCAG 16.55  ok
+text / ground          Lc  79.2  WCAG 12.88  ok
+textLow / ground       Lc  62.7  WCAG  9.57  ok
+accent / ground        Lc  83.6  WCAG 13.80  ok
+fatale / ground        Lc  60.7  WCAG  9.14  ok
+grave / ground         Lc  71.9  WCAG 11.34  ok
+win / ground           Lc  70.0  WCAG 10.96  ok
+blue / ground          Lc  62.8  WCAG  9.58  ok
+field / ground         Lc  32.6  WCAG  4.65  ok
+ruleStrong / ground    Lc  17.5  WCAG  2.78  ok
+rule / ground          Lc   0.0  (filet de tableau, info)
+textHi / surface       Lc  95.1  WCAG 15.40  ok
+text / surface         Lc  78.6  WCAG 11.99  ok
+textLow / surface      Lc  62.0  WCAG  8.91  ok
+accent / surface       Lc  82.9  WCAG 12.84  ok
+fatale / surface       Lc  60.0  WCAG  8.51  ok
+grave / surface        Lc  71.3  WCAG 10.56  ok
+win / surface          Lc  69.4  WCAG 10.20  ok
+blue / surface         Lc  62.1  WCAG  8.92  ok
+field / surface        Lc  31.9  WCAG  4.33  ok
+ruleStrong / surface   Lc  16.9  WCAG  2.59  ok
+rule / surface         Lc   0.0  (filet de tableau, info)
+textHi / raised        Lc  93.8  WCAG 13.78  ok
+text / raised          Lc  77.3  WCAG 10.72  ok
+textLow / raised       Lc  60.7  WCAG  7.97  ok
+accent / raised        Lc  81.6  WCAG 11.49  ok
+fatale / raised        Lc  58.7  WCAG  7.62  SOUS 60
+grave / raised         Lc  70.0  WCAG  9.44  ok
+win / raised           Lc  68.1  WCAG  9.12  ok
+blue / raised          Lc  60.8  WCAG  7.98  ok
+field / raised         Lc  30.6  WCAG  3.87  ok
+ruleStrong / raised    Lc  15.6  WCAG  2.31  ok
+rule / raised          Lc   0.0  (filet de tableau, info)
+onAccent / accent      Lc  83.7  WCAG 13.80  ok
+accent vs fatale ΔE 0.215 ΔL 0.102 · grave ΔE 0.174 ΔL 0.047 · win ΔE 0.137 ΔL 0.079 · blue ΔE 0.126 ΔL 0.106
+
+== Foret
+tokens: ground #090F0C (oklch 0.161 0.011 163)
+        surface #0F1814 (oklch 0.198 0.016 166)
+        raised #17241E (oklch 0.246 0.021 165)
+        rule #25342D (oklch 0.309 0.024 165)
+        ruleStrong #4C5E56 (oklch 0.464 0.026 166)
+        field #6F8178 (oklch 0.586 0.025 164)
+        textLow #ABBAB3 (oklch 0.775 0.019 166)
+        text #CAD6D0 (oklch 0.865 0.015 165)
+        textHi #E6EFEB (oklch 0.944 0.011 168)
+        accent #EDD8AE (oklch 0.889 0.060 84)
+        onAccent #090F0C (oklch 0.161 0.011 163)
+        fatale #FF9587 (oklch 0.778 0.130 28)
+        grave #FFB774 (oklch 0.833 0.118 63)
+        win #75D78D (oklch 0.800 0.140 150)
+        blue #81BCEF (oklch 0.774 0.096 246)
+        behind #D19D86 (oklch 0.739 0.070 45)
+textHi / ground        Lc  95.7  WCAG 16.50  ok
+text / ground          Lc  79.6  WCAG 12.94  ok
+textLow / ground       Lc  62.8  WCAG  9.59  ok
+accent / ground        Lc  83.9  WCAG 13.85  ok
+fatale / ground        Lc  60.7  WCAG  9.12  ok
+grave / ground         Lc  71.9  WCAG 11.31  ok
+win / ground           Lc  70.0  WCAG 10.93  ok
+blue / ground          Lc  62.8  WCAG  9.56  ok
+field / ground         Lc  33.0  WCAG  4.69  ok
+ruleStrong / ground    Lc  17.8  WCAG  2.80  ok
+rule / ground          Lc   0.0  (filet de tableau, info)
+textHi / surface       Lc  95.1  WCAG 15.43  ok
+text / surface         Lc  79.0  WCAG 12.09  ok
+textLow / surface      Lc  62.2  WCAG  8.96  ok
+accent / surface       Lc  83.3  WCAG 12.95  ok
+fatale / surface       Lc  60.0  WCAG  8.53  ok
+grave / surface        Lc  71.3  WCAG 10.57  ok
+win / surface          Lc  69.4  WCAG 10.22  ok
+blue / surface         Lc  62.2  WCAG  8.93  ok
+field / surface        Lc  32.3  WCAG  4.38  ok
+ruleStrong / surface   Lc  17.2  WCAG  2.62  ok
+rule / surface         Lc   0.0  (filet de tableau, info)
+textHi / raised        Lc  93.7  WCAG 13.70  ok
+text / raised          Lc  77.6  WCAG 10.74  ok
+textLow / raised       Lc  60.8  WCAG  7.96  ok
+accent / raised        Lc  81.9  WCAG 11.50  ok
+fatale / raised        Lc  58.7  WCAG  7.57  SOUS 60
+grave / raised         Lc  69.9  WCAG  9.39  ok
+win / raised           Lc  68.0  WCAG  9.07  ok
+blue / raised          Lc  60.8  WCAG  7.93  ok
+field / raised         Lc  30.9  WCAG  3.89  ok
+ruleStrong / raised    Lc  15.8  WCAG  2.33  ok
+rule / raised          Lc   0.0  (filet de tableau, info)
+onAccent / accent      Lc  84.0  WCAG 13.85  ok
+accent vs fatale ΔE 0.155 ΔL 0.111 · grave ΔE 0.087 ΔL 0.056 · win ΔE 0.156 ΔL 0.089 · blue ΔE 0.192 ΔL 0.115
+
+== Séparations des couleurs de données (ΔE OK, ΔL en niveaux de gris)
+fatale / grave: ΔE 0.093 ΔL -0.055
+fatale / win: ΔE 0.237 ΔL -0.022
+fatale / blue: ΔE 0.214 ΔL 0.004
+fatale / behind: ΔE 0.076 ΔL 0.039
+grave / win: ΔE 0.182 ΔL 0.033
+grave / blue: ΔE 0.222 ΔL 0.059
+grave / behind: ΔE 0.109 ΔL 0.094
+win / blue: ΔE 0.179 ΔL 0.026
+win / behind: ΔE 0.183 ΔL 0.061
+blue / behind: ΔE 0.167 ΔL 0.035
+
+ÉCHECS:
+Or fatale/raised Lc 58.8 < 60
+Noir fatale/raised Lc 59.3 < 60
+Marine fatale/raised Lc 58.7 < 60
+Foret fatale/raised Lc 58.7 < 60

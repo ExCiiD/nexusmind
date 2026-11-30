@@ -25,9 +25,9 @@ export interface PlayerFilters {
   zoom: number
 }
 
-/** The first launch only: my notes and the micro-review. */
+/** The first launch only: my notes, the micro-review and the detected mistakes (UI/UX review R-3, 29/11). */
 export const DEFAULT_PLAYER_FILTERS: PlayerFilters = {
-  notes: true, microReview: true, mistakes: false, deaths: false,
+  notes: true, microReview: true, mistakes: true, deaths: false,
   dragon: false, baron: false, herald: false, grubs: false, turrets: false, inhibs: false, fights: false,
   zoom: 1,
 }

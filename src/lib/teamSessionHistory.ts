@@ -18,8 +18,9 @@ export type {
   ObjectiveKind, ObjectiveLine, InvolvementReason, PrioPill, ObjectiveParticipation, PlayerEvent, PlayerExtras, SessionExtras, TimelineStatus, UnavailableGame,
 } from './playerSessionStatsCore'
 // Prio before objectives, crossmap on objectives given up, duo botlane (27/11/2026): figures of a player / of the team (additive).
-export type { RuleCounts, PrioTally, DuoSplit, CrossmapSplit, ContextFigures, GameContext } from './objectiveRuleFigures'
-export type { LaneRead, PrioState, PrioProof, PrioSignal, CrossVerdict, DuoFault, DuoReason, RuleKind } from './microReview/objectiveRules'
+export type { RuleCounts, PrioTally, DuoSplit, CrossmapSplit, ContextFigures, GameContext, LateFigures, LateSplit, WinconFigures } from './objectiveRuleFigures'
+export type { LaneRead, PrioState, PrioProof, PrioSignal, CrossVerdict, DuoFault, DuoReason, RuleKind, LateRead, BotlaneLate, TopLate } from './microReview/objectiveRules'
+export type { WinconBlock, WinconStint, WinconDeath, WinconDeathKind, WinconTag, WinconFight, EnemyWinconFigures, WeightReason } from './microReview/winCondition'
 
 export type SessionKind = 'flex' | 'scrim' | 'tournament' | 'meeting' | 'other'
 /** Who a meeting concerns (the slot's attendee scope). */

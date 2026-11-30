@@ -18,7 +18,7 @@ import { ScrimsRedirect } from './pages/ScrimsRedirect'
 import { TeamPage } from './pages/TeamPage'
 import { TeamStatsPage } from './pages/TeamStatsPage'
 import { AccountPage } from './pages/AccountPage'
-import { DownloadButton } from './DownloadButton'
+import { DownloadLink } from './DownloadButton'
 import { installDiagnostics } from '@/lib/diagnostics'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 import { applyAppearance, getStoredAppearance, loadCustomBackground } from '@/lib/appearance'
@@ -42,7 +42,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <CloudGate loginFooter={<DownloadButton className="w-full" />}>
+      <CloudGate loginFooter={<DownloadLink />}>
         <Routes>
           <Route element={<WebLayout />}>
             <Route path="/" element={<HomePage />} />

@@ -1,0 +1,4586 @@
+[
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 375,
+  "ms": 2730,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — l’outil de progression pour League of Legends : joueur, coach, équipe",
+   "lang": "fr",
+   "desc": 259,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Ton assistant personnel de progression.",
+   "H2:Tout ce qui se passe entre deux games.",
+   "H3:Tes parties s’enregistrent toutes seules.",
+   "H3:Trois moments, quarante-cinq secondes.",
+   "H3:Ta VOD, annotée.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées.",
+   "H2:Le staff et les joueurs sur le même outil.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Toute l’équipe sur une page.",
+   "H3:Scrims et tournois, en chiffres.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H2:Questions fréquentes",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 69,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 596,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 8165,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "Le Record Hub d’Ascend : les parties enregistrées, avec champion, KDA, durée et review, et les clips.",
+    "w": 1440,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : les erreurs classées par fréquence, avec ce qu’elles coûtent et la règle de l’équipe qui s’y applique.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff : forme, humeur, indice de performance, reviews et erreur dominante de chaque joueur.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La fiche de statistiques d’un joueur : moyennes, part dans l’équipe et champions.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Tout le détail dans ",
+   "exciid501@gmail.com",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire"
+  ],
+  "smallN": 12,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 9258,
+  "hOverflow": false,
+  "hero": "Pour League of Legends · Windows 10 et 11 · bêta sur invitation TON ASSISTANT PERSONNEL DE PROGRESSION. Arrête de jouer en autopilot. Avant chaque partie, Ascend te donne un objectif ; après, il te montre les moments qui t’ont coûté la game et en fait ton prochain point de travail. Tu joues de maniè",
+  "cls": 0,
+  "lcp": 428
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 375,
+  "ms": 4283,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Entraînement solo — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 220,
+   "og": true,
+   "canonical": "https://asc3nd.app/entrainement-solo"
+  },
+  "h": [
+   "H1:Chaque game devient une séance d’entraînement.",
+   "H2:Une partie, quatre gestes.",
+   "H3:Choisir un objectif",
+   "H3:Jouer",
+   "H3:Se revoir",
+   "H3:Mesurer",
+   "H2:Ce que tu fais entre deux games.",
+   "H3:Joue avec un objectif, pas en autopilot.",
+   "H3:Chaque partie filmée, sans rien toucher.",
+   "H3:Trois moments. Quarante-cinq secondes.",
+   "H3:Ta VOD, annotée à la seconde.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées par ce qu’elles coûtent.",
+   "H3:Ta forme du moment, sur un radar.",
+   "H2:Le reste de la boîte à outils.",
+   "H2:Tes données restent chez toi.",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 127,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 36
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 585,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 10850,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "Le Record Hub : les parties enregistrées et les clips.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "Le Labo d’erreurs.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Record Hub : les parties du jour et de la veille, puis les clips.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La revue post-partie : objectif de la session, statistiques de la partie et micro-revue.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : classement par fréquence, détail d’une erreur et règle de l’équipe.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le détail de l’empreinte : chaque axe, sa valeur récente et l’écart avec la référence.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/solo-training",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "Lire la politique de",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 11943,
+  "hOverflow": false,
+  "hero": "Entraînement solo CHAQUE GAME DEVIENT UNE SÉANCE D’ENTRAÎNEMENT. Les joueurs qui progressent jouent avec un objectif, se revoient et mesurent. Ascend prend en charge tout ce qui se passe entre deux parties : l’objectif avant, l’enregistrement pendant, la revue juste après, et les chiffres qui disent",
+  "cls": 0,
+  "lcp": 100
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 375,
+  "ms": 2800,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Environnement d’équipe — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 182,
+   "og": true,
+   "canonical": "https://asc3nd.app/environnement-equipe"
+  },
+  "h": [
+   "H1:Le coaching et le management de ton équipe, au même endroit.",
+   "H2:Chacun a son écran.",
+   "H3:Joueurs",
+   "H3:Coachs et analystes",
+   "H3:Managers et capitaines",
+   "H2:Une saison d’équipe, organisée.",
+   "H3:Toute l’équipe sur un écran.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H3:Scrims, flex et tournois, en chiffres.",
+   "H3:Suivre chaque joueur, pas seulement les résultats.",
+   "H3:Préparer le prochain adversaire.",
+   "H2:Le reste de l’environnement.",
+   "H2:Chacun garde la main sur ses données.",
+   "H2:Trois étapes pour réunir l’équipe.",
+   "H3:Crée le groupe",
+   "H3:Partage le code",
+   "H3:Chacun règle son partage",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 99,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 25
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 558,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9869,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de l’équipe.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "Le tableau de bord du staff.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff, sous les retours du coach : une ligne par joueur, avec ses alertes.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Une review VOD : commentaires horodatés, tags et actions à retenir.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de dégâts, d’or et de KP.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/team-environment",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version",
+   "Ouvrir l’app web"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 10962,
+  "hOverflow": false,
+  "hero": "Environnement d’équipe LE COACHING ET LE MANAGEMENT DE TON ÉQUIPE, AU MÊME ENDROIT. Planning, reviews, statistiques et suivi des joueurs : le staff organise, les joueurs s’entraînent, et chacun ne voit que ce que l’autre a choisi de partager. Pour une équipe amateur, une académie ou un groupe de coa",
+  "cls": 0,
+  "lcp": 136
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 375,
+  "ms": 2378,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 48,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 5130,
+  "hOverflow": false,
+  "hero": "CONDITIONS D'UTILISATION Version 0.3 · mise à jour le 21 novembre 2026 1. LE SERVICE Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 56
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 375,
+  "ms": 4344,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 163,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès"
+  ],
+  "smallN": 14,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 13733,
+  "hOverflow": false,
+  "hero": "POLITIQUE DE CONFIDENTIALITÉ Version 0.3 · mise à jour le 21 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. QUI EST RESPONSABLE DE VOS DONNÉES Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. LE ",
+  "cls": 0,
+  "lcp": 72
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 375,
+  "ms": 2189,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 20,
+   "Big Shoulders Display": 3,
+   "JetBrains Mono": 1
+  },
+  "caps": 1,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "/#acces",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "EN",
+   "Menu"
+  ],
+  "scrollH": 1204,
+  "hOverflow": false,
+  "hero": "CETTE PAGE N’EXISTE PAS. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 44
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 375,
+  "ms": 2567,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — the improvement tool for League of Legends: player, coach, team",
+   "lang": "en",
+   "desc": 226,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your personal improvement assistant.",
+   "H2:Everything that happens between two games.",
+   "H3:Your games record themselves.",
+   "H3:Three moments, forty-five seconds.",
+   "H3:Your VOD, annotated.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted.",
+   "H2:Staff and players on the same tool.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:The whole team on one page.",
+   "H3:Scrims and tournaments, in numbers.",
+   "H3:VOD reviews that leave a trace.",
+   "H2:Frequently asked questions",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 68,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 569,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 7879,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "The Ascend Record Hub: recorded games with champion, KDA, duration and review, and the clips.",
+    "w": 1440,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: mistakes ranked by frequency, with what they cost and the team rule that applies.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard: each player’s form, mood, performance index, reviews and main mistake.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A player’s statistics card: averages, share of the team and champions.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "All the details in S",
+   "All the details in T",
+   "exciid501@gmail.com",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions"
+  ],
+  "smallN": 13,
+  "nav": [
+   "ASCEND",
+   "FR",
+   "Menu",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 8848,
+  "hOverflow": false,
+  "hero": "For League of Legends · Windows 10 and 11 · invite-only beta YOUR PERSONAL IMPROVEMENT ASSISTANT. Stop playing on autopilot. Before each game, Ascend gives you an objective; after it, it shows you the moments that cost you the game and turns them into your next point of work. You play in an organise",
+  "cls": 0,
+  "lcp": 100
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 375,
+  "ms": 4040,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Solo training — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 214,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/solo-training"
+  },
+  "h": [
+   "H1:Every game becomes a training session.",
+   "H2:One game, four moves.",
+   "H3:Choose an objective",
+   "H3:Play",
+   "H3:Review",
+   "H3:Measure",
+   "H2:What you do between two games.",
+   "H3:Play with an objective, not on autopilot.",
+   "H3:Every game filmed, hands off.",
+   "H3:Three moments. Forty-five seconds.",
+   "H3:Your VOD, annotated to the second.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted by what they cost.",
+   "H3:Your current form, on a radar.",
+   "H2:The rest of the toolbox.",
+   "H2:Your data stays with you.",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 126,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 36
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 611,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 10541,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "The Record Hub: recorded games and clips.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "The Mistake Lab.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Record Hub: today’s and yesterday’s games, then the clips.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The post-game review: the session objective, the game’s statistics and the micro-review.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: ranking by frequency, a mistake in detail and the team rule.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The fingerprint in detail: each axis, its recent value and the gap with the reference.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/entrainement-solo",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "Read the privacy pol",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 11511,
+  "hOverflow": false,
+  "hero": "Solo training EVERY GAME BECOMES A TRAINING SESSION. Players who improve play with an objective, review themselves and measure. Ascend takes care of everything that happens between two games: the objective before, the recording during, the review right after, and the numbers that tell you whether it",
+  "cls": 0,
+  "lcp": 104
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 375,
+  "ms": 2766,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Team environment — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 169,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/team-environment"
+  },
+  "h": [
+   "H1:Your team’s coaching and management, in one place.",
+   "H2:Everyone has their own screen.",
+   "H3:Players",
+   "H3:Coaches and analysts",
+   "H3:Managers and captains",
+   "H2:A team season, organised.",
+   "H3:The whole team on one screen.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:VOD reviews that leave a trace.",
+   "H3:Scrims, flex and tournaments, in numbers.",
+   "H3:Follow each player, not just the results.",
+   "H3:Prepare for the next opponent.",
+   "H2:The rest of the environment.",
+   "H2:Everyone stays in control of their data.",
+   "H2:Three steps to bring the team together.",
+   "H3:Create the group",
+   "H3:Share the code",
+   "H3:Everyone sets their sharing",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 98,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 25
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 532,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9467,
+    "h": 46
+   }
+  ],
+  "fold": 1,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Team statistics: the players’ table and the team shares.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "The staff dashboard.",
+    "w": 1600,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard, under the coach’s feedback: one row per player, with their alerts.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A VOD review: timestamped comments, tags and actions to keep.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Team statistics: the players’ table and the shares of damage, gold and KP.",
+    "w": 0,
+    "dw": 333,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/environnement-equipe",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes",
+   "Open the web app"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 10436,
+  "hOverflow": false,
+  "hero": "Team environment YOUR TEAM’S COACHING AND MANAGEMENT, IN ONE PLACE. Schedule, reviews, statistics and player follow-up: the staff organises, the players train, and everyone only sees what the other chose to share. For an amateur team, an academy or a coaching group. Request access See the demo → ASC",
+  "cls": 0,
+  "lcp": 212
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 375,
+  "ms": 2320,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 47,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us"
+  ],
+  "smallN": 12,
+  "nav": [
+   "ASCEND",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 4534,
+  "hOverflow": false,
+  "hero": "TERMS OF SERVICE Version 0.3 · updated November 21, 2026 1. THE SERVICE Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 48
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 375,
+  "ms": 4178,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 162,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [],
+  "fold": 0,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment",
+   "Request access"
+  ],
+  "smallN": 14,
+  "nav": [
+   "ASCEND",
+   "FR",
+   "Menu"
+  ],
+  "scrollH": 12847,
+  "hOverflow": false,
+  "hero": "PRIVACY POLICY Version 0.3 · updated November 21, 2026 · applies to the desktop application, the web app and this website 1. WHO IS RESPONSIBLE FOR YOUR DATA Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. THE PRINCIPLE: LOCAL FIRST B",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1280,
+  "ms": 2653,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — l’outil de progression pour League of Legends : joueur, coach, équipe",
+   "lang": "fr",
+   "desc": 259,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Ton assistant personnel de progression.",
+   "H2:Tout ce qui se passe entre deux games.",
+   "H3:Tes parties s’enregistrent toutes seules.",
+   "H3:Trois moments, quarante-cinq secondes.",
+   "H3:Ta VOD, annotée.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées.",
+   "H2:Le staff et les joueurs sur le même outil.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Toute l’équipe sur une page.",
+   "H3:Scrims et tournois, en chiffres.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H2:Questions fréquentes",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 71,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 493,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 7738,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "Le Record Hub d’Ascend : les parties enregistrées, avec champion, KDA, durée et review, et les clips.",
+    "w": 1440,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : les erreurs classées par fréquence, avec ce qu’elles coûtent et la règle de l’équipe qui s’y applique.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff : forme, humeur, indice de performance, reviews et erreur dominante de chaque joueur.",
+    "w": 0,
+    "dw": 435,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La fiche de statistiques d’un joueur : moyennes, part dans l’équipe et champions.",
+    "w": 0,
+    "dw": 435,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Tout le détail dans ",
+   "Tout le détail dans ",
+   "exciid501@gmail.com",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions"
+  ],
+  "smallN": 13,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 8316,
+  "hOverflow": false,
+  "hero": "Pour League of Legends · Windows 10 et 11 · bêta sur invitation TON ASSISTANT PERSONNEL DE PROGRESSION. Arrête de jouer en autopilot. Avant chaque partie, Ascend te donne un objectif ; après, il te montre les moments qui t’ont coûté la game et en fait ton prochain point de travail. Tu joues de maniè",
+  "cls": 0,
+  "lcp": 76
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 1280,
+  "ms": 4236,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Entraînement solo — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 220,
+   "og": true,
+   "canonical": "https://asc3nd.app/entrainement-solo"
+  },
+  "h": [
+   "H1:Chaque game devient une séance d’entraînement.",
+   "H2:Une partie, quatre gestes.",
+   "H3:Choisir un objectif",
+   "H3:Jouer",
+   "H3:Se revoir",
+   "H3:Mesurer",
+   "H2:Ce que tu fais entre deux games.",
+   "H3:Joue avec un objectif, pas en autopilot.",
+   "H3:Chaque partie filmée, sans rien toucher.",
+   "H3:Trois moments. Quarante-cinq secondes.",
+   "H3:Ta VOD, annotée à la seconde.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées par ce qu’elles coûtent.",
+   "H3:Ta forme du moment, sur un radar.",
+   "H2:Le reste de la boîte à outils.",
+   "H2:Tes données restent chez toi.",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 129,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 37
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9596,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "Le Record Hub : les parties enregistrées et les clips.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "Le Labo d’erreurs.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Record Hub : les parties du jour et de la veille, puis les clips.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La revue post-partie : objectif de la session, statistiques de la partie et micro-revue.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : classement par fréquence, détail d’une erreur et règle de l’équipe.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le détail de l’empreinte : chaque axe, sa valeur récente et l’écart avec la référence.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/solo-training",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "Lire la politique de",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 10175,
+  "hOverflow": false,
+  "hero": "Entraînement solo CHAQUE GAME DEVIENT UNE SÉANCE D’ENTRAÎNEMENT. Les joueurs qui progressent jouent avec un objectif, se revoient et mesurent. Ascend prend en charge tout ce qui se passe entre deux parties : l’objectif avant, l’enregistrement pendant, la revue juste après, et les chiffres qui disent",
+  "cls": 0,
+  "lcp": 140
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 1280,
+  "ms": 4217,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Environnement d’équipe — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 182,
+   "og": true,
+   "canonical": "https://asc3nd.app/environnement-equipe"
+  },
+  "h": [
+   "H1:Le coaching et le management de ton équipe, au même endroit.",
+   "H2:Chacun a son écran.",
+   "H3:Joueurs",
+   "H3:Coachs et analystes",
+   "H3:Managers et capitaines",
+   "H2:Une saison d’équipe, organisée.",
+   "H3:Toute l’équipe sur un écran.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H3:Scrims, flex et tournois, en chiffres.",
+   "H3:Suivre chaque joueur, pas seulement les résultats.",
+   "H3:Préparer le prochain adversaire.",
+   "H2:Le reste de l’environnement.",
+   "H2:Chacun garde la main sur ses données.",
+   "H2:Trois étapes pour réunir l’équipe.",
+   "H3:Crée le groupe",
+   "H3:Partage le code",
+   "H3:Chacun règle son partage",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 101,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 26
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9067,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de l’équipe.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "Le tableau de bord du staff.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff, sous les retours du coach : une ligne par joueur, avec ses alertes.",
+    "w": 0,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Une review VOD : commentaires horodatés, tags et actions à retenir.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de dégâts, d’or et de KP.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/team-environment",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version",
+   "Ouvrir l’app web"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 9646,
+  "hOverflow": false,
+  "hero": "Environnement d’équipe LE COACHING ET LE MANAGEMENT DE TON ÉQUIPE, AU MÊME ENDROIT. Planning, reviews, statistiques et suivi des joueurs : le staff organise, les joueurs s’entraînent, et chacun ne voit que ce que l’autre a choisi de partager. Pour une équipe amateur, une académie ou un groupe de coa",
+  "cls": 0,
+  "lcp": 112
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1280,
+  "ms": 2246,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 50,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3306,
+  "hOverflow": false,
+  "hero": "CONDITIONS D'UTILISATION Version 0.3 · mise à jour le 21 novembre 2026 1. LE SERVICE Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1280,
+  "ms": 3909,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 165,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès"
+  ],
+  "smallN": 14,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7463,
+  "hOverflow": false,
+  "hero": "POLITIQUE DE CONFIDENTIALITÉ Version 0.3 · mise à jour le 21 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. QUI EST RESPONSABLE DE VOS DONNÉES Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. LE ",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1280,
+  "ms": 2121,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 22,
+   "Big Shoulders Display": 3,
+   "JetBrains Mono": 1
+  },
+  "caps": 1,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "/#acces",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 800,
+  "hOverflow": false,
+  "hero": "CETTE PAGE N’EXISTE PAS. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 40
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1280,
+  "ms": 2524,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Ascend — the improvement tool for League of Legends: player, coach, team",
+   "lang": "en",
+   "desc": 226,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your personal improvement assistant.",
+   "H2:Everything that happens between two games.",
+   "H3:Your games record themselves.",
+   "H3:Three moments, forty-five seconds.",
+   "H3:Your VOD, annotated.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted.",
+   "H2:Staff and players on the same tool.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:The whole team on one page.",
+   "H3:Scrims and tournaments, in numbers.",
+   "H3:VOD reviews that leave a trace.",
+   "H2:Frequently asked questions",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 70,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 493,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 7674,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "The Ascend Record Hub: recorded games with champion, KDA, duration and review, and the clips.",
+    "w": 1440,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: mistakes ranked by frequency, with what they cost and the team rule that applies.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard: each player’s form, mood, performance index, reviews and main mistake.",
+    "w": 0,
+    "dw": 435,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A player’s statistics card: averages, share of the team and champions.",
+    "w": 0,
+    "dw": 435,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "All the details in S",
+   "All the details in T",
+   "exciid501@gmail.com",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions"
+  ],
+  "smallN": 13,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 8204,
+  "hOverflow": false,
+  "hero": "For League of Legends · Windows 10 and 11 · invite-only beta YOUR PERSONAL IMPROVEMENT ASSISTANT. Stop playing on autopilot. Before each game, Ascend gives you an objective; after it, it shows you the moments that cost you the game and turns them into your next point of work. You play in an organise",
+  "cls": 0,
+  "lcp": 72
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 1280,
+  "ms": 4209,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Solo training — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 214,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/solo-training"
+  },
+  "h": [
+   "H1:Every game becomes a training session.",
+   "H2:One game, four moves.",
+   "H3:Choose an objective",
+   "H3:Play",
+   "H3:Review",
+   "H3:Measure",
+   "H2:What you do between two games.",
+   "H3:Play with an objective, not on autopilot.",
+   "H3:Every game filmed, hands off.",
+   "H3:Three moments. Forty-five seconds.",
+   "H3:Your VOD, annotated to the second.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted by what they cost.",
+   "H3:Your current form, on a radar.",
+   "H2:The rest of the toolbox.",
+   "H2:Your data stays with you.",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 128,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 37
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9438,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "The Record Hub: recorded games and clips.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "The Mistake Lab.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Record Hub: today’s and yesterday’s games, then the clips.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The post-game review: the session objective, the game’s statistics and the micro-review.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: ranking by frequency, a mistake in detail and the team rule.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The fingerprint in detail: each axis, its recent value and the gap with the reference.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/entrainement-solo",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "Read the privacy pol",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 9968,
+  "hOverflow": false,
+  "hero": "Solo training EVERY GAME BECOMES A TRAINING SESSION. Players who improve play with an objective, review themselves and measure. Ascend takes care of everything that happens between two games: the objective before, the recording during, the review right after, and the numbers that tell you whether it",
+  "cls": 0,
+  "lcp": 140
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 1280,
+  "ms": 4199,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Team environment — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 169,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/team-environment"
+  },
+  "h": [
+   "H1:Your team’s coaching and management, in one place.",
+   "H2:Everyone has their own screen.",
+   "H3:Players",
+   "H3:Coaches and analysts",
+   "H3:Managers and captains",
+   "H2:A team season, organised.",
+   "H3:The whole team on one screen.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:VOD reviews that leave a trace.",
+   "H3:Scrims, flex and tournaments, in numbers.",
+   "H3:Follow each player, not just the results.",
+   "H3:Prepare for the next opponent.",
+   "H2:The rest of the environment.",
+   "H2:Everyone stays in control of their data.",
+   "H2:Three steps to bring the team together.",
+   "H3:Create the group",
+   "H3:Share the code",
+   "H3:Everyone sets their sharing",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 100,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 26
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 537,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9002,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Team statistics: the players’ table and the team shares.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "The staff dashboard.",
+    "w": 1600,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard, under the coach’s feedback: one row per player, with their alerts.",
+    "w": 0,
+    "dw": 1176,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A VOD review: timestamped comments, tags and actions to keep.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Team statistics: the players’ table and the shares of damage, gold and KP.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/environnement-equipe",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes",
+   "Open the web app"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 9532,
+  "hOverflow": false,
+  "hero": "Team environment YOUR TEAM’S COACHING AND MANAGEMENT, IN ONE PLACE. Schedule, reviews, statistics and player follow-up: the staff organises, the players train, and everyone only sees what the other chose to share. For an amateur team, an academy or a coaching group. Request access See the demo → ASC",
+  "cls": 0,
+  "lcp": 88
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1280,
+  "ms": 2240,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 49,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us"
+  ],
+  "smallN": 12,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 3052,
+  "hOverflow": false,
+  "hero": "TERMS OF SERVICE Version 0.3 · updated November 21, 2026 1. THE SERVICE Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 52
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1280,
+  "ms": 3959,
+  "msgs": [
+   "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmU",
+   "axe inject: page.addScriptTag: Executing inline script violates the following Content Securi"
+  ],
+  "axe": [
+   "axe blocked by CSP"
+  ],
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 164,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment"
+  ],
+  "smallN": 15,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6560,
+  "hOverflow": false,
+  "hero": "PRIVACY POLICY Version 0.3 · updated November 21, 2026 · applies to the desktop application, the web app and this website 1. WHO IS RESPONSIBLE FOR YOUR DATA Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. THE PRINCIPLE: LOCAL FIRST B",
+  "cls": 0,
+  "lcp": 68
+ },
+ {
+  "name": "fr-accueil",
+  "path": "/",
+  "w": 1920,
+  "ms": 2199,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — l’outil de progression pour League of Legends : joueur, coach, équipe",
+   "lang": "fr",
+   "desc": 259,
+   "og": true,
+   "canonical": "https://asc3nd.app/"
+  },
+  "h": [
+   "H1:Ton assistant personnel de progression.",
+   "H2:Tout ce qui se passe entre deux games.",
+   "H3:Tes parties s’enregistrent toutes seules.",
+   "H3:Trois moments, quarante-cinq secondes.",
+   "H3:Ta VOD, annotée.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées.",
+   "H2:Le staff et les joueurs sur le même outil.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Toute l’équipe sur une page.",
+   "H3:Scrims et tournois, en chiffres.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H2:Questions fréquentes",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 71,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 493,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 7862,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "Le Record Hub d’Ascend : les parties enregistrées, avec champion, KDA, durée et review, et les clips.",
+    "w": 1440,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : les erreurs classées par fréquence, avec ce qu’elles coûtent et la règle de l’équipe qui s’y applique.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff : forme, humeur, indice de performance, reviews et erreur dominante de chaque joueur.",
+    "w": 0,
+    "dw": 443,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La fiche de statistiques d’un joueur : moyennes, part dans l’équipe et champions.",
+    "w": 0,
+    "dw": 443,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Tout le détail dans ",
+   "Tout le détail dans ",
+   "exciid501@gmail.com",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions"
+  ],
+  "smallN": 13,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 8454,
+  "hOverflow": false,
+  "hero": "Pour League of Legends · Windows 10 et 11 · bêta sur invitation TON ASSISTANT PERSONNEL DE PROGRESSION. Arrête de jouer en autopilot. Avant chaque partie, Ascend te donne un objectif ; après, il te montre les moments qui t’ont coûté la game et en fait ton prochain point de travail. Tu joues de maniè",
+  "cls": 0,
+  "lcp": 88
+ },
+ {
+  "name": "fr-solo",
+  "path": "/entrainement-solo.html",
+  "w": 1920,
+  "ms": 2221,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Entraînement solo — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 220,
+   "og": true,
+   "canonical": "https://asc3nd.app/entrainement-solo"
+  },
+  "h": [
+   "H1:Chaque game devient une séance d’entraînement.",
+   "H2:Une partie, quatre gestes.",
+   "H3:Choisir un objectif",
+   "H3:Jouer",
+   "H3:Se revoir",
+   "H3:Mesurer",
+   "H2:Ce que tu fais entre deux games.",
+   "H3:Joue avec un objectif, pas en autopilot.",
+   "H3:Chaque partie filmée, sans rien toucher.",
+   "H3:Trois moments. Quarante-cinq secondes.",
+   "H3:Ta VOD, annotée à la seconde.",
+   "H3:Ce qui te fait gagner, en chiffres.",
+   "H3:Tes erreurs récurrentes, triées par ce qu’elles coûtent.",
+   "H3:Ta forme du moment, sur un radar.",
+   "H2:Le reste de la boîte à outils.",
+   "H2:Tes données restent chez toi.",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 129,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 37
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9723,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "Le Record Hub : les parties enregistrées et les clips.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "Le Labo d’erreurs.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Record Hub : les parties du jour et de la veille, puis les clips.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "La revue post-partie : objectif de la session, statistiques de la partie et micro-revue.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques détaillées : à retenir, pool de champions, victoires et défaites comparées.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le Labo d’erreurs : classement par fréquence, détail d’une erreur et règle de l’équipe.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le détail de l’empreinte : chaque axe, sa valeur récente et l’écart avec la référence.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/solo-training",
+   "/confidentialite",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "Lire la politique de",
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 10314,
+  "hOverflow": false,
+  "hero": "Entraînement solo CHAQUE GAME DEVIENT UNE SÉANCE D’ENTRAÎNEMENT. Les joueurs qui progressent jouent avec un objectif, se revoient et mesurent. Ascend prend en charge tout ce qui se passe entre deux parties : l’objectif avant, l’enregistrement pendant, la revue juste après, et les chiffres qui disent",
+  "cls": 0,
+  "lcp": 140
+ },
+ {
+  "name": "fr-equipe",
+  "path": "/environnement-equipe.html",
+  "w": 1920,
+  "ms": 2240,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Environnement d’équipe — Ascend, pour League of Legends",
+   "lang": "fr",
+   "desc": 182,
+   "og": true,
+   "canonical": "https://asc3nd.app/environnement-equipe"
+  },
+  "h": [
+   "H1:Le coaching et le management de ton équipe, au même endroit.",
+   "H2:Chacun a son écran.",
+   "H3:Joueurs",
+   "H3:Coachs et analystes",
+   "H3:Managers et capitaines",
+   "H2:Une saison d’équipe, organisée.",
+   "H3:Toute l’équipe sur un écran.",
+   "H3:La semaine de l’équipe, sans tableur.",
+   "H3:Des VOD reviews qui laissent une trace.",
+   "H3:Scrims, flex et tournois, en chiffres.",
+   "H3:Suivre chaque joueur, pas seulement les résultats.",
+   "H3:Préparer le prochain adversaire.",
+   "H2:Le reste de l’environnement.",
+   "H2:Chacun garde la main sur ses données.",
+   "H2:Trois étapes pour réunir l’équipe.",
+   "H3:Crée le groupe",
+   "H3:Partage le code",
+   "H3:Chacun règle son partage",
+   "H2:Ta prochaine game peut déjà compter.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 101,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 26
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "#acces",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Demander l’accès",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9242,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de l’équipe.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "Le tableau de bord du staff.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Le tableau de bord du staff, sous les retours du coach : une ligne par joueur, avec ses alertes.",
+    "w": 0,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Une review VOD : commentaires horodatés, tags et actions à retenir.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Les statistiques d’équipe : le tableau des joueurs et les parts de dégâts, d’or et de KP.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/team-environment",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Télécharger pour Win",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version",
+   "Ouvrir l’app web"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 9833,
+  "hOverflow": false,
+  "hero": "Environnement d’équipe LE COACHING ET LE MANAGEMENT DE TON ÉQUIPE, AU MÊME ENDROIT. Planning, reviews, statistiques et suivi des joueurs : le staff organise, les joueurs s’entraînent, et chacun ne voit que ce que l’autre a choisi de partager. Pour une équipe amateur, une académie ou un groupe de coa",
+  "cls": 0,
+  "lcp": 176
+ },
+ {
+  "name": "fr-conditions",
+  "path": "/conditions.html",
+  "w": 1920,
+  "ms": 2122,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Conditions d’utilisation — Ascend",
+   "lang": "fr",
+   "desc": 93,
+   "og": false,
+   "canonical": "https://asc3nd.app/conditions"
+  },
+  "h": [
+   "H1:Conditions d'utilisation",
+   "H2:1. Le service",
+   "H2:2. Prix",
+   "H2:3. Votre compte",
+   "H2:4. Usage acceptable",
+   "H2:5. Groupes, coachs et équipes",
+   "H2:6. Vos données et vos contenus",
+   "H2:7. Données de Riot Games",
+   "H2:8. Responsabilité",
+   "H2:9. Modifications et fin du service",
+   "H2:10. Droit applicable et contact",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 50,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/terms",
+   "/#acces",
+   "/confidentialite",
+   "https://www.youtube.com/t/terms",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions"
+  ],
+  "small": [
+   "politique de confide",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 3313,
+  "hOverflow": false,
+  "hero": "CONDITIONS D'UTILISATION Version 0.3 · mise à jour le 21 novembre 2026 1. LE SERVICE Ascend est un outil de progression pour League of Legends édité par ExCiiD. Il comprend une application de bureau pour Windows, une application web et des services en ligne : compte, sauvegarde et synchronisation, a",
+  "cls": 0,
+  "lcp": 48
+ },
+ {
+  "name": "fr-confidentialite",
+  "path": "/confidentialite.html",
+  "w": 1920,
+  "ms": 2135,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Politique de confidentialité — Ascend",
+   "lang": "fr",
+   "desc": 103,
+   "og": false,
+   "canonical": "https://asc3nd.app/confidentialite"
+  },
+  "h": [
+   "H1:Politique de confidentialité",
+   "H2:1. Qui est responsable de vos données",
+   "H2:2. Le principe : local d'abord",
+   "H2:3. Ce que nous traitons, et pourquoi",
+   "H2:3 bis. Check-ins de bien-être : votre consentement",
+   "H2:4. Ce qui ne quitte jamais votre ordinateur",
+   "H2:4 bis. YouTube (si vous le connectez)",
+   "H2:5. Qui voit quoi",
+   "H2:6. Hébergeurs et destinataires",
+   "H2:7. Durées de conservation",
+   "H2:8. Vos droits",
+   "H2:9. Mineurs",
+   "H2:10. Sécurité",
+   "H2:11. Modifications",
+   "H2:Mentions Riot Games",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 165,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/privacy",
+   "/#acces",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "Règles de confidenti",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès"
+  ],
+  "smallN": 14,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 7470,
+  "hOverflow": false,
+  "hero": "POLITIQUE DE CONFIDENTIALITÉ Version 0.3 · mise à jour le 21 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site 1. QUI EST RESPONSABLE DE VOS DONNÉES Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : exciid501@gmail.com. 2. LE ",
+  "cls": 0,
+  "lcp": 64
+ },
+ {
+  "name": "fr-404",
+  "path": "/nope",
+  "w": 1920,
+  "ms": 2093,
+  "msgs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "axe": null,
+  "meta": {
+   "title": "Page introuvable — Ascend",
+   "lang": "fr",
+   "desc": 24,
+   "og": false,
+   "canonical": null
+  },
+  "h": [
+   "H1:Cette page n’existe pas.",
+   "H2:Produit",
+   "H2:Ressources",
+   "H2:Légal"
+  ],
+  "fonts": {
+   "Inter": 22,
+   "Big Shoulders Display": 3,
+   "JetBrains Mono": 1
+  },
+  "caps": 1,
+  "ctas": [
+   {
+    "t": "Demander l’accès",
+    "href": "/#acces",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/",
+   "/entrainement-solo",
+   "/environnement-equipe",
+   "/en/",
+   "/#acces",
+   "/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/conditions",
+   "/confidentialite"
+  ],
+  "small": [
+   "Retour à l’accueil",
+   "Back to home",
+   "Entraînement solo",
+   "Environnement d’équi",
+   "Demander l’accès",
+   "Questions",
+   "Nous écrire",
+   "Notes de version"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Entraînement solo",
+   "Environnement d’équipe",
+   "EN",
+   "Demander l’accès"
+  ],
+  "scrollH": 1080,
+  "hOverflow": false,
+  "hero": "CETTE PAGE N’EXISTE PAS. Retour à l’accueil This page does not exist. Back to home",
+  "cls": 0,
+  "lcp": 48
+ },
+ {
+  "name": "en-home",
+  "path": "/en/",
+  "w": 1920,
+  "ms": 2175,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Ascend — the improvement tool for League of Legends: player, coach, team",
+   "lang": "en",
+   "desc": 226,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/"
+  },
+  "h": [
+   "H1:Your personal improvement assistant.",
+   "H2:Everything that happens between two games.",
+   "H3:Your games record themselves.",
+   "H3:Three moments, forty-five seconds.",
+   "H3:Your VOD, annotated.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted.",
+   "H2:Staff and players on the same tool.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:The whole team on one page.",
+   "H3:Scrims and tournaments, in numbers.",
+   "H3:VOD reviews that leave a trace.",
+   "H2:Frequently asked questions",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 70,
+   "Big Shoulders Display": 18,
+   "JetBrains Mono": 18
+  },
+  "caps": 16,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 493,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 7796,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "home-record.webp",
+    "alt": "The Ascend Record Hub: recorded games with champion, KDA, duration and review, and the clips.",
+    "w": 1440,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: mistakes ranked by frequency, with what they cost and the team rule that applies.",
+    "w": 0,
+    "dw": 718,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard: each player’s form, mood, performance index, reviews and main mistake.",
+    "w": 0,
+    "dw": 443,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A player’s statistics card: averages, share of the team and champions.",
+    "w": 0,
+    "dw": 443,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "home-dashboard.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-review.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "home-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "All the details in S",
+   "All the details in T",
+   "exciid501@gmail.com",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions"
+  ],
+  "smallN": 13,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access",
+   "exciid501@gmail.com"
+  ],
+  "scrollH": 8339,
+  "hOverflow": false,
+  "hero": "For League of Legends · Windows 10 and 11 · invite-only beta YOUR PERSONAL IMPROVEMENT ASSISTANT. Stop playing on autopilot. Before each game, Ascend gives you an objective; after it, it shows you the moments that cost you the game and turns them into your next point of work. You play in an organise",
+  "cls": 0,
+  "lcp": 88
+ },
+ {
+  "name": "en-solo",
+  "path": "/en/solo-training.html",
+  "w": 1920,
+  "ms": 2238,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Solo training — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 214,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/solo-training"
+  },
+  "h": [
+   "H1:Every game becomes a training session.",
+   "H2:One game, four moves.",
+   "H3:Choose an objective",
+   "H3:Play",
+   "H3:Review",
+   "H3:Measure",
+   "H2:What you do between two games.",
+   "H3:Play with an objective, not on autopilot.",
+   "H3:Every game filmed, hands off.",
+   "H3:Three moments. Forty-five seconds.",
+   "H3:Your VOD, annotated to the second.",
+   "H3:What makes you win, in numbers.",
+   "H3:Your recurring mistakes, sorted by what they cost.",
+   "H3:Your current form, on a radar.",
+   "H2:The rest of the toolbox.",
+   "H2:Your data stays with you.",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 128,
+   "Big Shoulders Display": 22,
+   "JetBrains Mono": 37
+  },
+  "caps": 20,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 480,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9596,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-solo-partie.webp",
+    "alt": "The Record Hub: recorded games and clips.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-solo-mesure.webp",
+    "alt": "The Mistake Lab.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Record Hub: today’s and yesterday’s games, then the clips.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The post-game review: the session objective, the game’s statistics and the micro-review.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Detailed statistics: key takeaways, champion pool, wins and losses compared.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The Mistake Lab: ranking by frequency, a mistake in detail and the team rule.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The fingerprint in detail: each axis, its recent value and the gap with the reference.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-solo-objectif.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-micro.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-solo-revue.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-session.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "solo-microreview.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/entrainement-solo",
+   "/en/privacy",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "Read the privacy pol",
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes"
+  ],
+  "smallN": 11,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 10138,
+  "hOverflow": false,
+  "hero": "Solo training EVERY GAME BECOMES A TRAINING SESSION. Players who improve play with an objective, review themselves and measure. Ascend takes care of everything that happens between two games: the objective before, the recording during, the review right after, and the numbers that tell you whether it",
+  "cls": 0,
+  "lcp": 148
+ },
+ {
+  "name": "en-team",
+  "path": "/en/team-environment.html",
+  "w": 1920,
+  "ms": 2288,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Team environment — Ascend, for League of Legends",
+   "lang": "en",
+   "desc": 169,
+   "og": true,
+   "canonical": "https://asc3nd.app/en/team-environment"
+  },
+  "h": [
+   "H1:Your team’s coaching and management, in one place.",
+   "H2:Everyone has their own screen.",
+   "H3:Players",
+   "H3:Coaches and analysts",
+   "H3:Managers and captains",
+   "H2:A team season, organised.",
+   "H3:The whole team on one screen.",
+   "H3:The team’s week, without a spreadsheet.",
+   "H3:VOD reviews that leave a trace.",
+   "H3:Scrims, flex and tournaments, in numbers.",
+   "H3:Follow each player, not just the results.",
+   "H3:Prepare for the next opponent.",
+   "H2:The rest of the environment.",
+   "H2:Everyone stays in control of their data.",
+   "H2:Three steps to bring the team together.",
+   "H3:Create the group",
+   "H3:Share the code",
+   "H3:Everyone sets their sharing",
+   "H2:Your next game can already count.",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 100,
+   "Big Shoulders Display": 24,
+   "JetBrains Mono": 26
+  },
+  "caps": 22,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 19,
+    "h": 34
+   },
+   {
+    "t": "Request access",
+    "href": "#access",
+    "y": 537,
+    "h": 46
+   },
+   {
+    "t": "Request access",
+    "href": "mailto:exciid501@gmail.com?sub",
+    "y": 9177,
+    "h": 46
+   }
+  ],
+  "fold": 2,
+  "imgs": [
+   {
+    "src": "demo-team-stats.webp",
+    "alt": "Team statistics: the players’ table and the team shares.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "demo-team-staff.webp",
+    "alt": "The staff dashboard.",
+    "w": 1600,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "The staff dashboard, under the coach’s feedback: one row per player, with their alerts.",
+    "w": 0,
+    "dw": 1198,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "A VOD review: timestamped comments, tags and actions to keep.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   },
+   {
+    "src": "",
+    "alt": "Team statistics: the players’ table and the shares of damage, gold and KP.",
+    "w": 0,
+    "dw": 706,
+    "lazy": "lazy"
+   }
+  ],
+  "videos": [
+   {
+    "src": "demo-team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-vod.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "demo-team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-planning.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-player.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   },
+   {
+    "src": "team-draft.mp4",
+    "autoplay": false,
+    "muted": true,
+    "controls": false,
+    "poster": true
+   }
+  ],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/environnement-equipe",
+   "https://github.com/ExCiiD/nexusmind/releases/download/v1.0.0-beta.29/Ascend-Setup-1.0.0-beta.29.exe",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "Download for Windows",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us",
+   "Release notes",
+   "Open the web app"
+  ],
+  "smallN": 10,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 9719,
+  "hOverflow": false,
+  "hero": "Team environment YOUR TEAM’S COACHING AND MANAGEMENT, IN ONE PLACE. Schedule, reviews, statistics and player follow-up: the staff organises, the players train, and everyone only sees what the other chose to share. For an amateur team, an academy or a coaching group. Request access See the demo → ASC",
+  "cls": 0,
+  "lcp": 220
+ },
+ {
+  "name": "en-terms",
+  "path": "/en/terms.html",
+  "w": 1920,
+  "ms": 2125,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Terms of Service — Ascend",
+   "lang": "en",
+   "desc": 72,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/terms"
+  },
+  "h": [
+   "H1:Terms of Service",
+   "H2:1. The service",
+   "H2:2. Price",
+   "H2:3. Your account",
+   "H2:4. Acceptable use",
+   "H2:5. Groups, coaches and teams",
+   "H2:6. Your data and content",
+   "H2:7. Riot Games data",
+   "H2:8. Liability",
+   "H2:9. Changes and end of service",
+   "H2:10. Governing law and contact",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 49,
+   "Big Shoulders Display": 14,
+   "JetBrains Mono": 1,
+   "monospace": 1
+  },
+  "caps": 12,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/conditions",
+   "/en/#access",
+   "/en/privacy",
+   "https://www.youtube.com/t/terms",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms"
+  ],
+  "small": [
+   "privacy policy",
+   "YouTube Terms of Ser",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment",
+   "Request access",
+   "Questions",
+   "Write to us"
+  ],
+  "smallN": 12,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 3059,
+  "hOverflow": false,
+  "hero": "TERMS OF SERVICE Version 0.3 · updated November 21, 2026 1. THE SERVICE Ascend is an improvement tool for League of Legends published by ExCiiD. It includes a Windows desktop application, a web application and online services: account, backup and sync, access to game data through the Riot Games API,",
+  "cls": 0,
+  "lcp": 48
+ },
+ {
+  "name": "en-privacy",
+  "path": "/en/privacy.html",
+  "w": 1920,
+  "ms": 2111,
+  "msgs": [],
+  "axe": null,
+  "meta": {
+   "title": "Privacy Policy — Ascend",
+   "lang": "en",
+   "desc": 94,
+   "og": false,
+   "canonical": "https://asc3nd.app/en/privacy"
+  },
+  "h": [
+   "H1:Privacy Policy",
+   "H2:1. Who is responsible for your data",
+   "H2:2. The principle: local first",
+   "H2:3. What we process, and why",
+   "H2:3a. Wellbeing check-ins: your consent",
+   "H2:4. What never leaves your computer",
+   "H2:4a. YouTube (if you connect it)",
+   "H2:5. Who sees what",
+   "H2:6. Hosting providers and recipients",
+   "H2:7. Retention",
+   "H2:8. Your rights",
+   "H2:9. Minors",
+   "H2:10. Security",
+   "H2:11. Changes",
+   "H2:Riot Games notice",
+   "H2:Product",
+   "H2:Resources",
+   "H2:Legal"
+  ],
+  "fonts": {
+   "Inter": 164,
+   "Big Shoulders Display": 17,
+   "JetBrains Mono": 1,
+   "monospace": 3
+  },
+  "caps": 15,
+  "ctas": [
+   {
+    "t": "Request access",
+    "href": "/en/#access",
+    "y": 19,
+    "h": 34
+   }
+  ],
+  "fold": 1,
+  "imgs": [],
+  "videos": [],
+  "links": [
+   "/en/",
+   "/en/solo-training",
+   "/en/team-environment",
+   "/confidentialite",
+   "/en/#access",
+   "https://www.youtube.com/t/terms",
+   "https://policies.google.com/privacy",
+   "https://myaccount.google.com/permissions",
+   "/en/#questions",
+   "https://github.com/ExCiiD/nexusmind/releases",
+   "https://app.asc3nd.app",
+   "/en/terms",
+   "/en/privacy"
+  ],
+  "small": [
+   "exciid501@gmail.com",
+   "YouTube Terms of Ser",
+   "Google Privacy Polic",
+   "exciid501@gmail.com",
+   "https://myaccount.go",
+   "exciid501@gmail.com",
+   "Solo training",
+   "Team environment"
+  ],
+  "smallN": 15,
+  "nav": [
+   "ASCEND",
+   "Solo training",
+   "Team environment",
+   "FR",
+   "Request access"
+  ],
+  "scrollH": 6566,
+  "hOverflow": false,
+  "hero": "PRIVACY POLICY Version 0.3 · updated November 21, 2026 · applies to the desktop application, the web app and this website 1. WHO IS RESPONSIBLE FOR YOUR DATA Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: exciid501@gmail.com. 2. THE PRINCIPLE: LOCAL FIRST B",
+  "cls": 0,
+  "lcp": 56
+ }
+]

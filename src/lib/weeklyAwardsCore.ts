@@ -2,7 +2,10 @@
  * Weekly awards of a team roster (Coaching & Management → Espace d'équipe):
  *  - MVP: the best stats of the team over the week,
  *  - Grinder: the most Solo/Duo LP won over the week,
- * with their streaks and totals. The player cards draw them as frames, and an
+ *  - Addicted (30/11): the most games played over the week, every queue,
+ * with their streaks and totals. A player can hold several at once: their award
+ * set picks a combo frame (MVP + Grinder, MVP + Addicted, Grinder + Addicted, all
+ * three). The flame grows with the player's longest active streak, any award. The player cards draw them as frames, and an
  * aura when a player keeps winning.
  *
  * Pure: week boundaries, the score of one game, the weekly rankings, the LP
@@ -65,6 +68,13 @@
  * the baseline moves to it. +GRINDER_MIN_LP (1) minimum to win, equal LP goes
  * to the player with more games.
  *
+ * ## Addicted of the week, `addictedRace` (30/11)
+ * Games played that week, every queue (Solo/Duo, Flex, normals, ARAM, Arena…),
+ * remakes (under 5 minutes) left out. ADDICTED_MIN_GAMES (5) minimum to win.
+ * Equal counts go to the player with more Solo/Duo and Flex games, then by
+ * member id, like the other two. Read from the same stored games as the MVP
+ * (PlayerGameScore, the other queues with a null score).
+ *
  * ## Holders, `buildWeeklyAwards`
  * Each award goes to the winner of the last completed week. While that week
  * has none (the first days of use), the current week's leader holds it,
@@ -78,8 +88,24 @@ import { ROLES, type Role } from './championRoles'
 
 // ── Contract (re-exported by src/lib/ipc.ts) ───────────────────────────────
 
-export type AwardKind = 'mvp' | 'grinder'
-export const AWARD_KINDS: readonly AwardKind[] = ['mvp', 'grinder']
+export type AwardKind = 'mvp' | 'grinder' | 'addicted'
+export const AWARD_KINDS: readonly AwardKind[] = ['mvp', 'grinder', 'addicted']
+
+/** The combo frame of a player holding two or three awards this week (null: one or none). */
+export type AwardCombo = 'mvp+grinder' | 'mvp+addicted' | 'grinder+addicted' | 'all'
+
+export interface AwardSet {
+  /** The awards the player holds now, in AWARD_KINDS order. */
+  kinds: AwardKind[]
+  combo: AwardCombo | null
+}
+
+export interface AwardStreaks {
+  /** Weeks in a row holding each award, up to the shown week (0: not held now). */
+  byKind: Record<AwardKind, number>
+  /** The longest of them, which drives the flame (awardFlame.flameTier). Null when no award is held. */
+  longest: { kind: AwardKind; weeks: number } | null
+}
 
 export interface AwardHolder {
   kind: AwardKind
@@ -89,9 +115,9 @@ export interface AwardHolder {
   weekStart: string
   /** true: leader of the current, unfinished week. */
   live: boolean
-  /** mvp: score 0–100 · grinder: LP gained */
+  /** mvp: score 0–100 · grinder: LP gained · addicted: games played, every queue */
   value: number
-  /** Games counted that week (grinder: Solo/Duo games between the two readings). */
+  /** Games counted that week (grinder: Solo/Duo games between the two readings · addicted: its Solo/Duo and Flex games). */
   games: number
   /** Consecutive weeks won, ending with this one (≥ 1). */
   streak: number
@@ -107,7 +133,11 @@ export interface WeeklyAwards {
   /** At most one per kind. */
   holders: AwardHolder[]
   /** Completed weeks won, by memberId (every roster member, zeros included). */
-  totals: Record<string, { mvp: number; grinder: number }>
+  totals: Record<string, AwardTotals>
+  /** 30/11: what each roster member holds now and their combo frame (every member, empty sets included). */
+  sets: Record<string, AwardSet>
+  /** 30/11: each roster member's active streaks per award and the longest (the flame). */
+  streaks: Record<string, AwardStreaks>
   /** Current week, best first. mvp: players with a counted game (qualified
    *  ones first, MVP_MIN_GAMES) · grinder: players with a Solo/Duo reading
    *  this week who played or moved. */
@@ -130,6 +160,8 @@ export const MVP_MIN_TOGETHER = 3
  */
 export const MVP_RULE_VERSION = 2
 export const GRINDER_MIN_LP = 1
+/** Addicted: games of the week, every queue, needed to win. */
+export const ADDICTED_MIN_GAMES = 5
 /** Points of 100 that a win adds to a game's score. */
 export const WIN_BONUS = 10
 /** Bump when the per-game score changes: stored scores are computed again. */
@@ -475,11 +507,24 @@ export function grinderRace(entries: ReadonlyArray<{ memberId: string; lp: numbe
     .sort((a, b) => b.value - a.value || b.games - a.games || byMemberId(a, b))
 }
 
+/**
+ * Addicted ranking (30/11): most games played (every queue, remakes left out) first, then more Solo/Duo and Flex
+ * games, then member id. `value` = games played, `games` = the ranked ones among them. Players with none are left out.
+ */
+export function addictedRace(entries: ReadonlyArray<{ memberId: string; played: number; ranked: number }>): AwardRaceEntry[] {
+  return entries
+    .filter((e) => e.played > 0)
+    .map((e) => ({ memberId: e.memberId, value: e.played, games: e.ranked }))
+    .sort((a, b) => b.value - a.value || b.games - a.games || byMemberId(a, b))
+}
+
 /** The winner of a ranking, if they qualify. */
 export function raceLeader(kind: AwardKind, race: readonly AwardRaceEntry[]): AwardRaceEntry | null {
   const top = race[0]
   if (!top) return null
-  const qualifies = kind === 'mvp' ? top.games >= MVP_MIN_GAMES : top.value >= GRINDER_MIN_LP
+  const qualifies = kind === 'mvp' ? top.games >= MVP_MIN_GAMES
+    : kind === 'grinder' ? top.value >= GRINDER_MIN_LP
+      : top.value >= ADDICTED_MIN_GAMES
   return qualifies ? top : null
 }
 
@@ -534,10 +579,12 @@ export function streakEnding(results: readonly WeekResult[], kind: AwardKind, me
   }
 }
 
+export type AwardTotals = Record<AwardKind, number>
+
 /** Completed weeks won per roster member (zeros included). */
-export function awardTotals(results: readonly WeekResult[], roster: readonly RosterRef[]): Record<string, { mvp: number; grinder: number }> {
-  const totals: Record<string, { mvp: number; grinder: number }> = {}
-  for (const m of roster) totals[m.id] = { mvp: 0, grinder: 0 }
+export function awardTotals(results: readonly WeekResult[], roster: readonly RosterRef[]): Record<string, AwardTotals> {
+  const totals: Record<string, AwardTotals> = {}
+  for (const m of roster) totals[m.id] = { mvp: 0, grinder: 0, addicted: 0 }
   const seen = new Set<string>()
   for (const r of results) {
     const key = `${r.kind}|${r.weekKey}`
@@ -549,6 +596,32 @@ export function awardTotals(results: readonly WeekResult[], roster: readonly Ros
   return totals
 }
 
+/** The combo of a set of awards held at once. */
+export function comboOf(kinds: readonly AwardKind[]): AwardCombo | null {
+  const has = (k: AwardKind) => kinds.includes(k)
+  if (has('mvp') && has('grinder') && has('addicted')) return 'all'
+  if (has('mvp') && has('grinder')) return 'mvp+grinder'
+  if (has('mvp') && has('addicted')) return 'mvp+addicted'
+  if (has('grinder') && has('addicted')) return 'grinder+addicted'
+  return null
+}
+
+/** Each roster member's awards held now, their combo, and their active streaks per award (from the holders). */
+export function awardSetsAndStreaks(holders: readonly AwardHolder[], roster: readonly RosterRef[]): { sets: Record<string, AwardSet>; streaks: Record<string, AwardStreaks> } {
+  const sets: Record<string, AwardSet> = {}
+  const streaks: Record<string, AwardStreaks> = {}
+  for (const m of roster) {
+    const held = AWARD_KINDS.filter((k) => holders.some((h) => h.kind === k && h.memberId === m.id))
+    sets[m.id] = { kinds: held, combo: comboOf(held) }
+    const byKind = { mvp: 0, grinder: 0, addicted: 0 } as Record<AwardKind, number>
+    for (const h of holders) if (h.memberId === m.id) byKind[h.kind] = h.streak
+    // Longest first; equal streaks: the AWARD_KINDS order (MVP, Grinder, Addicted).
+    const best = AWARD_KINDS.reduce<{ kind: AwardKind; weeks: number } | null>((acc, k) => (byKind[k] > (acc?.weeks ?? 0) ? { kind: k, weeks: byKind[k] } : acc), null)
+    streaks[m.id] = { byKind, longest: best }
+  }
+  return { sets, streaks }
+}
+
 /**
  * What the roster cards show (see the module doc). `history`: results of
  * completed weeks (later weeks are ignored); `race`: the current week's
@@ -558,7 +631,8 @@ export function buildWeeklyAwards(input: {
   now: number
   roster: readonly RosterRef[]
   history: readonly WeekResult[]
-  race: Record<AwardKind, readonly AwardRaceEntry[]>
+  /** `addicted` may be absent (older callers): no Addicted race this week. */
+  race: Omit<Record<AwardKind, readonly AwardRaceEntry[]>, 'addicted'> & { addicted?: readonly AwardRaceEntry[] }
 }): WeeklyAwards {
   const { now, roster } = input
   const currentKey = weekKeyOf(now)
@@ -568,6 +642,7 @@ export function buildWeeklyAwards(input: {
   const race: Record<AwardKind, AwardRaceEntry[]> = {
     mvp: input.race.mvp.filter((e) => onRoster.has(e.memberId)),
     grinder: input.race.grinder.filter((e) => onRoster.has(e.memberId)),
+    addicted: (input.race.addicted ?? []).filter((e) => onRoster.has(e.memberId)),
   }
   const holders: AwardHolder[] = []
   for (const kind of AWARD_KINDS) {
@@ -598,5 +673,5 @@ export function buildWeeklyAwards(input: {
       })
     }
   }
-  return { holders, totals: awardTotals(history, roster), race, computedAt: new Date(now).toISOString() }
+  return { holders, totals: awardTotals(history, roster), ...awardSetsAndStreaks(holders, roster), race, computedAt: new Date(now).toISOString() }
 }

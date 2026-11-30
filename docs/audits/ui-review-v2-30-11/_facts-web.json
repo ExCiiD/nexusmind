@@ -1,0 +1,2431 @@
+[
+ {
+  "name": "w-home",
+  "hash": "",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-home-fr-1440.png",
+  "ms": 4018,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Bonsoir, Coach ExCiiD",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 24
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 1,
+  "btnRadii": [
+   "6px"
+  ],
+  "btnHeights": [
+   32
+  ],
+  "cards": 3,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Bonsoir, Coach ExCiiD Ascend Esport · prochain match jeu. 00:35 contre Kryptos À faire Nyx n’a pas répondu pour jeudi Voir les dispos Préparer la draft contre K",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".inline-flex.mt-3.gap-1"
+   }
+  ]
+ },
+ {
+  "name": "w-reviews",
+  "hash": "reviews",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-reviews-fr-1440.png",
+  "ms": 3826,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Tes reviews",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 16
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Tes reviews Synchronisées depuis ton PC. Modifie-les dans l'app desktop ; réponds à ton coach ici. 30/11/2026 Gestion des waves 3 partie(s) 29/11/2026 Contrôle ",
+  "axe": []
+ },
+ {
+  "name": "w-mgmt",
+  "hash": "management",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-mgmt-fr-1440.png",
+  "ms": 5504,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 81
+  },
+  "mono": 0,
+  "tiny": 9,
+  "btns": 13,
+  "btnStyles": 5,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   32,
+   36,
+   40
+  ],
+  "cards": 5,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1127,
+  "text": "Management Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. Groupe AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "ex": ".border-hextech-border-dim\\/50:nth-child(4) > td:nth-child(9) > .flex-wrap.gap-1 > .px-1\\."
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "w-mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-mgmt-planning-fr-1440.png",
+  "ms": 5584,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 5,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 15,
+   "Sofia Sans": 98
+  },
+  "mono": 0,
+  "tiny": 49,
+  "btns": 24,
+  "btnStyles": 12,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   29,
+   32,
+   36,
+   40,
+   110,
+   138,
+   168
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1326,
+  "text": "Management Faire tourner le groupe : vue d'ensemble, planning, bien-être, tâches, essais et groupes. Groupe AE Ascend EsportPropriétaire Vue d'ensemble Planning",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · lun : 19:00–23:00\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 2,
+    "ex": "button[title=\"Flex à 5\"] > .w-fit.bg-hextech-red\\/20.text-hextech-red"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ },
+ {
+  "name": "w-coaching",
+  "hash": "coaching",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-coaching-fr-1440.png",
+  "ms": 5280,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 9,
+   "Sofia Sans": 59
+  },
+  "mono": 0,
+  "tiny": 19,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40,
+   70,
+   75
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1205,
+  "text": "Coaching Préparer et revoir le jeu : Champion Pool, Draft Sim, Scouting, joueurs, reviews VOD et rapport hebdo. Groupe AE Ascend EsportPropriétaire Champion Poo",
+  "axe": []
+ },
+ {
+  "name": "w-team-sessions",
+  "hash": "team-sessions",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-team-sessions-fr-1440.png",
+  "ms": 3975,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Sessions d’équipe",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 7,
+   "Sofia Sans": 58
+  },
+  "mono": 0,
+  "tiny": 15,
+  "btns": 14,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   36
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Sessions d’équipe Les sessions terminées du groupe : résultats, stats, objectifs, notes et reviews. Groupe AE Ascend EsportPropriétaire Toutes Flex Scrim Tourno",
+  "axe": []
+ },
+ {
+  "name": "w-team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-team-session-fr-1440.png",
+  "ms": 5633,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 188,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   34,
+   44
+  ],
+  "cards": 11,
+  "nested": 5,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2323,
+  "text": "Sessions d’équipe Scrim vs Karmine Academy dimanche 29 novembre · 20:00 – 22:40 · Bo3 Responsables : Coach ExCiiD 2 – 1 Revoir dans le Planning Exporter le résu",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "w-team",
+  "hash": "team",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-team-fr-1440.png",
+  "ms": 4110,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 12,
+   "Sofia Sans": 93,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 27,
+  "btnStyles": 5,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   13,
+   21,
+   32,
+   40,
+   361
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Ascend Esport Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Prochain Scrim contre Kryptos · Bo3 · jeudi 3 déc. · 00:36 Présents : 4 sur 5",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Voir la fiche de Kaito\"]"
+   }
+  ]
+ },
+ {
+  "name": "w-team-stats",
+  "hash": "team-stats",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-team-stats-fr-1440.png",
+  "ms": 5744,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 225
+  },
+  "mono": 0,
+  "tiny": 33,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   34,
+   36,
+   40
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1156,
+  "text": "Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend EsportPropriétaire Dashboard St",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".py-2.border-hextech-border-dim.px-4 > h3"
+   },
+   {
+    "id": "svg-img-alt",
+    "impact": "serious",
+    "n": 15,
+    "ex": ".panel-surface.text-card-foreground.p-4:nth-child(1) > .gap-4.items-center.flex > .h-56.mi"
+   }
+  ]
+ },
+ {
+  "name": "w-account",
+  "hash": "account",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-account-fr-1440.png",
+  "ms": 5625,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Compte",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   32,
+   36
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1375,
+  "text": "Compte Compte Ascend Connecté en tant que coach@ascend-esport.example Se déconnecter Se déconnecter de tous les appareils English Mot de passe défini : connexio",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".panel-surface.text-card-foreground.border-rule:nth-child(2) > .space-y-1\\.5.p-6.flex-col "
+   }
+  ]
+ },
+ {
+  "name": "w-login",
+  "hash": "login",
+  "lang": "fr",
+  "w": 1440,
+  "file": "w-login-fr-1440.png",
+  "ms": 3989,
+  "msgs": [],
+  "h1": "Connexion",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 18,
+   "Sofia Sans Condensed": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 5,
+  "btnRadii": [
+   "4px",
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "FR EN Connexion On t’envoie un code à 6 chiffres par e-mail. Adresse e-mail Recevoir le code Code à 6 chiffres S’active une fois le code envoyé. J'ai un code d'",
+  "axe": []
+ },
+ {
+  "name": "w-home",
+  "hash": "",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-home-en-1440.png",
+  "ms": 3774,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Good evening, Coach ExCiiD",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 24
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 1,
+  "btnRadii": [
+   "6px"
+  ],
+  "btnHeights": [
+   32
+  ],
+  "cards": 3,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Good evening, Coach ExCiiD Ascend Esport · next match Thu 12:36 AM vs Kryptos To do Nyx hasn’t answered for Thursday See availability Prepare the draft vs Krypt",
+  "axe": null
+ },
+ {
+  "name": "w-reviews",
+  "hash": "reviews",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-reviews-en-1440.png",
+  "ms": 3738,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Your reviews",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 16
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Your reviews Synced from your PC. Edit them in the desktop app; reply to your coach here. 11/30/2026 Wave Management 3 game(s) 11/29/2026 Vision Control 3 game(",
+  "axe": null
+ },
+ {
+  "name": "w-mgmt",
+  "hash": "management",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-mgmt-en-1440.png",
+  "ms": 5311,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 81
+  },
+  "mono": 0,
+  "tiny": 9,
+  "btns": 13,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   32,
+   36,
+   40
+  ],
+  "cards": 5,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1024,
+  "text": "Management Running the group: overview, planning, wellbeing, tasks, trials and groups. Group AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": null
+ },
+ {
+  "name": "w-mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-mgmt-planning-en-1440.png",
+  "ms": 5338,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 5,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 15,
+   "Sofia Sans": 98
+  },
+  "mono": 0,
+  "tiny": 49,
+  "btns": 24,
+  "btnStyles": 12,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   29,
+   32,
+   36,
+   40,
+   110,
+   138,
+   168
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1326,
+  "text": "Management Running the group: overview, planning, wellbeing, tasks, trials and groups. Group AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Grou",
+  "axe": null
+ },
+ {
+  "name": "w-coaching",
+  "hash": "coaching",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-coaching-en-1440.png",
+  "ms": 5298,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 9,
+   "Sofia Sans": 59
+  },
+  "mono": 0,
+  "tiny": 19,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40,
+   70,
+   75
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1205,
+  "text": "Coaching Prepare and review play: Champion Pool, Draft Sim, Scouting, players, VOD reviews and the weekly report. Group AE Ascend EsportOwner Champion Pool Draf",
+  "axe": null
+ },
+ {
+  "name": "w-team-sessions",
+  "hash": "team-sessions",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-team-sessions-en-1440.png",
+  "ms": 3797,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Team sessions",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 7,
+   "Sofia Sans": 58
+  },
+  "mono": 0,
+  "tiny": 15,
+  "btns": 14,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   36
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Team sessions Your group’s finished sessions: results, stats, objectives, notes and reviews. Group AE Ascend EsportOwner All Flex Scrim Tournament Meeting 30 da",
+  "axe": null
+ },
+ {
+  "name": "w-team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-team-session-en-1440.png",
+  "ms": 5120,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 188,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   34,
+   44
+  ],
+  "cards": 11,
+  "nested": 5,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2323,
+  "text": "Team sessions Scrim vs Karmine Academy Sunday, November 29 · 08:00 PM – 10:40 PM · Bo3 In charge: Coach ExCiiD 2 – 1 See it in the Planning Export the summary T",
+  "axe": null
+ },
+ {
+  "name": "w-team",
+  "hash": "team",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-team-en-1440.png",
+  "ms": 3825,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 12,
+   "Sofia Sans": 93,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 27,
+  "btnStyles": 5,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   13,
+   21,
+   32,
+   40,
+   361
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "Ascend Esport Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Next Scrim vs Kryptos · Bo3 · Thursday, Dec 3 · 12:37 AM Present: 4 of 5 · Ny",
+  "axe": null
+ },
+ {
+  "name": "w-team-stats",
+  "hash": "team-stats",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-team-stats-en-1440.png",
+  "ms": 5369,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Team stats",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 225
+  },
+  "mono": 0,
+  "tiny": 33,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   34,
+   36,
+   40
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1124,
+  "text": "Team stats The stats of the picked group’s team: flex, scrim and tournament together, then each source. Group AE Ascend EsportOwner Dashboard Stats Flex Stats S",
+  "axe": null
+ },
+ {
+  "name": "w-account",
+  "hash": "account",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-account-en-1440.png",
+  "ms": 5361,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Account",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   32,
+   36
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1375,
+  "text": "Account Ascend account Signed in as coach@ascend-esport.example Sign out Sign out of all devices Français Password set: sign in on any new device without e-mail",
+  "axe": null
+ },
+ {
+  "name": "w-login",
+  "hash": "login",
+  "lang": "en",
+  "w": 1440,
+  "file": "w-login-en-1440.png",
+  "ms": 3767,
+  "msgs": [],
+  "h1": "Sign in",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 17,
+   "Sofia Sans Condensed": 1
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 5,
+  "btnRadii": [
+   "4px",
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 900,
+  "text": "FR EN Sign in We email you a 6-digit code. Email address Get the code 6-digit code Turns on once the code is sent. I have an invite code I have a password Don’t",
+  "axe": null
+ },
+ {
+  "name": "w-home",
+  "hash": "",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-home-fr-375.png",
+  "ms": 4206,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Bonsoir, Coach ExCiiD",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 24
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 1,
+  "btnRadii": [
+   "6px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 3,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1348,
+  "text": "Bonsoir, Coach ExCiiD Ascend Esport · prochain match jeu. 00:37 contre Kryptos À faire Nyx n’a pas répondu pour jeudi Voir les dispos Préparer la draft contre K",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".inline-flex.mt-3.gap-1"
+   }
+  ]
+ },
+ {
+  "name": "w-reviews",
+  "hash": "reviews",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-reviews-fr-375.png",
+  "ms": 3984,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Tes reviews",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 16
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Tes reviews Synchronisées depuis ton PC. Modifie-les dans l'app desktop ; réponds à ton coach ici. 30/11/2026 Gestion des waves 3 partie(s) 29/11/2026 Contrôle ",
+  "axe": []
+ },
+ {
+  "name": "w-mgmt",
+  "hash": "management",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-mgmt-fr-375.png",
+  "ms": 5685,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 80
+  },
+  "mono": 0,
+  "tiny": 9,
+  "btns": 13,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   48
+  ],
+  "cards": 5,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1433,
+  "text": "Management Groupe AE Ascend EsportPropriétaire Vue d'ensemble Planning Bien-être Tâches Essais Groupes Objectifs de ton coach Contrôle de la vision par Ancien m",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "w-mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-mgmt-planning-fr-375.png",
+  "ms": 5823,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 12,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 84
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 22,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   40,
+   44
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 2,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2331,
+  "text": "Management Groupe AE Ascend EsportPropriétaire Vue d'ensemble Planning Bien-être Tâches Essais Groupes Planning & créneaux communs 5 fenêtres optimales cette se",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · lun : 19:00–23:00\"]"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ },
+ {
+  "name": "w-coaching",
+  "hash": "coaching",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-coaching-fr-375.png",
+  "ms": 5284,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 9,
+   "Sofia Sans": 58
+  },
+  "mono": 0,
+  "tiny": 19,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   70,
+   75
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2384,
+  "text": "Coaching Groupe AE Ascend EsportPropriétaire Champion Pool Draft Sim Scouting Joueurs Review VOD Rapport hebdo Kaito Top 2 main · 2 comfort Vexa Jungle 3 main ·",
+  "axe": []
+ },
+ {
+  "name": "w-team-sessions",
+  "hash": "team-sessions",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-team-sessions-fr-375.png",
+  "ms": 6011,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Sessions d’équipe",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 7,
+   "Sofia Sans": 32
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 14,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1003,
+  "text": "Sessions d’équipe Groupe AE Ascend EsportPropriétaire Toutes Flex Scrim Tournoi Réunion 30 jours Saison Tout Tout sélectionner 4 sessions · 6 parties · 3 V – 3 ",
+  "axe": []
+ },
+ {
+  "name": "w-team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-team-session-fr-375.png",
+  "ms": 4394,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 188,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   51,
+   70
+  ],
+  "cards": 13,
+  "nested": 7,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 3534,
+  "text": "Sessions d’équipe Scrim vs Karmine Academy dimanche 29 novembre · 20:00 – 22:40 · Bo3 Responsables : Coach ExCiiD 2 – 1 Revoir dans le Planning Exporter le résu",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "w-team",
+  "hash": "team",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-team-fr-375.png",
+  "ms": 5283,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 12,
+   "Sofia Sans": 108,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 27,
+  "btnStyles": 5,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   40,
+   44,
+   265
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 927,
+  "text": "Ascend Esport Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Prochain Scrim contre Kryptos · Bo3 · jeu. 3 déc. · 00:38 Présents : 4 sur 5 ",
+  "axe": []
+ },
+ {
+  "name": "w-team-stats",
+  "hash": "team-stats",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-team-stats-fr-375.png",
+  "ms": 5805,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 224
+  },
+  "mono": 0,
+  "tiny": 33,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   74
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1961,
+  "text": "Stats collectives Groupe AE Ascend EsportPropriétaire Dashboard Stats Flex Stats Scrim Stats Tournoi Objectifs Stats combinées : flex (≥3 joueurs ensemble) + to",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".py-2.border-hextech-border-dim.px-4 > h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   },
+   {
+    "id": "svg-img-alt",
+    "impact": "serious",
+    "n": 15,
+    "ex": ".panel-surface.text-card-foreground.p-4:nth-child(1) > .gap-4.items-center.flex > .h-56.mi"
+   }
+  ]
+ },
+ {
+  "name": "w-account",
+  "hash": "account",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-account-fr-375.png",
+  "ms": 5155,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Compte",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 7,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2054,
+  "text": "Compte Compte Ascend Connecté en tant que coach@ascend-esport.example Se déconnecter Se déconnecter de tous les appareils English Mot de passe défini : connexio",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".panel-surface.text-card-foreground.border-rule:nth-child(2) > .space-y-1\\.5.p-6.flex-col "
+   }
+  ]
+ },
+ {
+  "name": "w-login",
+  "hash": "login",
+  "lang": "fr",
+  "w": 375,
+  "file": "w-login-fr-375.png",
+  "ms": 4556,
+  "msgs": [],
+  "h1": "Connexion",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Sofia Sans": 19,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 5,
+  "btnRadii": [
+   "4px",
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   48
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1077,
+  "text": "Ascend FR EN Ce qui t’a coûté la partie, coup par coup. Connexion On t’envoie un code à 6 chiffres par e-mail. Adresse e-mail Recevoir le code Code à 6 chiffres",
+  "axe": []
+ },
+ {
+  "name": "w-home",
+  "hash": "",
+  "lang": "en",
+  "w": 375,
+  "file": "w-home-en-375.png",
+  "ms": 5584,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Good evening, Coach ExCiiD",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 24
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 4,
+  "btnStyles": 1,
+  "btnRadii": [
+   "6px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 3,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1328,
+  "text": "Good evening, Coach ExCiiD Ascend Esport · next match Thu 12:38 AM vs Kryptos To do Nyx hasn’t answered for Thursday See availability Prepare the draft vs Krypt",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".inline-flex.mt-3.gap-1"
+   }
+  ]
+ },
+ {
+  "name": "w-reviews",
+  "hash": "reviews",
+  "lang": "en",
+  "w": 375,
+  "file": "w-reviews-en-375.png",
+  "ms": 3834,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Your reviews",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 16
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 5,
+  "btnStyles": 1,
+  "btnRadii": [
+   "0px"
+  ],
+  "btnHeights": [
+   44
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 812,
+  "text": "Your reviews Synced from your PC. Edit them in the desktop app; reply to your coach here. 11/30/2026 Wave Management 3 game(s) 11/29/2026 Vision Control 3 game(",
+  "axe": []
+ },
+ {
+  "name": "w-mgmt",
+  "hash": "management",
+  "lang": "en",
+  "w": 375,
+  "file": "w-mgmt-en-375.png",
+  "ms": 5919,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 80
+  },
+  "mono": 0,
+  "tiny": 9,
+  "btns": 13,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 5,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1427,
+  "text": "Management Group AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Groups Objectives from your coach Vision Control by Former member · due 12/5/202",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".pb-2 > h3"
+   }
+  ]
+ },
+ {
+  "name": "w-mgmt-planning",
+  "hash": "management?tab=planning",
+  "lang": "en",
+  "w": 375,
+  "file": "w-mgmt-planning-en-375.png",
+  "ms": 5681,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Management",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 12,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 5,
+   "Sofia Sans": 84
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 22,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   40,
+   44
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 2,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2315,
+  "text": "Management Group AE Ascend EsportOwner Overview Planning Wellbeing Tasks Trials Groups Planning & common slots 5 optimal windows this week My availability Expor",
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 35,
+    "ex": "div[aria-label=\"Kaito · Mon: 19:00–23:00\"]"
+   },
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".w-\\[38\\%\\]"
+   }
+  ]
+ },
+ {
+  "name": "w-coaching",
+  "hash": "coaching",
+  "lang": "en",
+  "w": 375,
+  "file": "w-coaching-en-375.png",
+  "ms": 5574,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Coaching",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 9,
+   "Sofia Sans": 58
+  },
+  "mono": 0,
+  "tiny": 19,
+  "btns": 21,
+  "btnStyles": 7,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   70,
+   75
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 2367,
+  "text": "Coaching Group AE Ascend EsportOwner Champion Pool Draft Sim Scouting Players VOD review Weekly report Kaito Top 2 main · 2 comfort Vexa Jungle 3 main · 1 comfo",
+  "axe": []
+ },
+ {
+  "name": "w-team-sessions",
+  "hash": "team-sessions",
+  "lang": "en",
+  "w": 375,
+  "file": "w-team-sessions-en-375.png",
+  "ms": 3911,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Team sessions",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 7,
+   "Sofia Sans": 32
+  },
+  "mono": 0,
+  "tiny": 1,
+  "btns": 14,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1035,
+  "text": "Team sessions Group AE Ascend EsportOwner All Flex Scrim Tournament Meeting 30 days Season All Select all 4 sessions · 6 games · 3 W – 3 L Sessions 4 including ",
+  "axe": []
+ },
+ {
+  "name": "w-team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "en",
+  "w": 375,
+  "file": "w-team-session-en-375.png",
+  "ms": 4218,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 188,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 27,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   51,
+   70
+  ],
+  "cards": 13,
+  "nested": 7,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 3534,
+  "text": "Team sessions Scrim vs Karmine Academy Sunday, November 29 · 08:00 PM – 10:40 PM · Bo3 In charge: Coach ExCiiD 2 – 1 See it in the Planning Export the summary T",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "w-team",
+  "hash": "team",
+  "lang": "en",
+  "w": 375,
+  "file": "w-team-en-375.png",
+  "ms": 4110,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 12,
+   "Sofia Sans": 108,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 27,
+  "btnStyles": 5,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   40,
+   44,
+   265
+  ],
+  "cards": 1,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 927,
+  "text": "Ascend Esport Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Next Scrim vs Kryptos · Bo3 · Thu, Dec 3 · 12:39 AM Present: 4 of 5 · Nyx has",
+  "axe": []
+ },
+ {
+  "name": "w-team-stats",
+  "hash": "team-stats",
+  "lang": "en",
+  "w": 375,
+  "file": "w-team-stats-en-375.png",
+  "ms": 6020,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may "
+  ],
+  "h1": "Team stats",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 2,
+   "Sofia Sans": 224
+  },
+  "mono": 0,
+  "tiny": 33,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40,
+   74
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1944,
+  "text": "Team stats Group AE Ascend EsportOwner Dashboard Stats Flex Stats Scrim Stats Tournament Objectives Combined stats: flex (≥3 together) + all imported scrim & to",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".py-2.border-hextech-border-dim.px-4 > h3"
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "ex": ".p-0 > .overflow-x-auto"
+   },
+   {
+    "id": "svg-img-alt",
+    "impact": "serious",
+    "n": 15,
+    "ex": ".panel-surface.text-card-foreground.p-4:nth-child(1) > .gap-4.items-center.flex > .h-56.mi"
+   }
+  ]
+ },
+ {
+  "name": "w-account",
+  "hash": "account",
+  "lang": "en",
+  "w": 375,
+  "file": "w-account-en-375.png",
+  "ms": 5484,
+  "msgs": [
+   "error: Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may ",
+   "error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "h1": "Account",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 7,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans Condensed": 1,
+   "Sofia Sans": 35
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 12,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   40
+  ],
+  "cards": 7,
+  "nested": 2,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1966,
+  "text": "Account Ascend account Signed in as coach@ascend-esport.example Sign out Sign out of all devices Français Password set: sign in on any new device without e-mail",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".panel-surface.text-card-foreground.border-rule:nth-child(2) > .space-y-1\\.5.p-6.flex-col "
+   }
+  ]
+ },
+ {
+  "name": "w-login",
+  "hash": "login",
+  "lang": "en",
+  "w": 375,
+  "file": "w-login-en-375.png",
+  "ms": 3888,
+  "msgs": [],
+  "h1": "Sign in",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 1,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Big Shoulders Display": 1,
+   "Sofia Sans": 18,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 5,
+  "btnRadii": [
+   "4px",
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   16,
+   20,
+   28,
+   48
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 1005,
+  "text": "Ascend FR EN What cost you the game, move by move. Sign in We email you a 6-digit code. Email address Get the code 6-digit code Turns on once the code is sent. ",
+  "axe": []
+ }
+]

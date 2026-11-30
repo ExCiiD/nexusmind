@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { validatedHandle } from './validate'
+import { quietWhenSignedOut } from './quietSignedOut'
 import { getSupabase, isCloudConfigured, toCloudUser, getAccessToken, requireSessionUserId, signOutThisDevice, signOutEverywhere } from '../cloud/supabase'
 import { riotTransportMode } from '../riotTransport'
 import {
@@ -75,7 +76,8 @@ export function registerCloudHandlers() {
   })
 
   // ── invite-only access (admins) ──
-  validatedHandle('access:is-admin', z.tuple([]), async () => access.isAppAdmin(getSupabase(), await me()))
+  // 30/11/2026: signed out = not an admin (quietSignedOut.ts).
+  validatedHandle('access:is-admin', z.tuple([]), quietWhenSignedOut(async () => access.isAppAdmin(getSupabase(), await me()), false))
   validatedHandle('access:list-invites', z.tuple([]), async () => { await me(); return access.listAccessInvites(getSupabase()) })
   validatedHandle(
     'access:create-invite',

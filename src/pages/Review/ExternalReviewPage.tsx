@@ -201,7 +201,7 @@ export function ExternalReviewPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-8 w-8 animate-spin text-hextech-gold" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
       </div>
     )
   }
@@ -260,9 +260,9 @@ export function ExternalReviewPage() {
 
           {/* Inline clip controls bar */}
           {creatingClip && (
-            <div className="flex items-center gap-2 rounded-lg bg-[#090e17] border border-hextech-gold/30 px-3 py-1.5">
-              <div className="flex items-center gap-1 rounded bg-white/5 border border-white/10 px-1.5 py-1">
-                <span className="text-[9px] text-hextech-text-dim/60 uppercase" aria-hidden>{t('recording.panel.clipIn')}</span>
+            <div className="flex items-center gap-2 rounded-lg bg-ground border border-brand/30 px-3 py-1.5">
+              <div className="flex items-center gap-1 rounded bg-raised border border-rule px-1.5 py-1">
+                <span className="text-[9px] text-ink-low/60" aria-hidden>{t('recording.panel.clipIn')}</span>
                 <input
                   type="text"
                   aria-label={t('recording.panel.clipStart')}
@@ -270,14 +270,14 @@ export function ExternalReviewPage() {
                   onChange={(e) => setStartInput(e.target.value)}
                   onBlur={applyStart}
                   onKeyDown={(e) => e.key === 'Enter' && applyStart()}
-                  className="w-11 bg-transparent text-[11px] font-mono text-hextech-text text-center focus:outline-none"
+                  className="w-11 bg-transparent text-[11px] tabular-nums text-ink text-center focus:outline-none"
                 />
               </div>
-              <span className="text-[10px] font-mono text-hextech-text-dim/50">
+              <span className="text-[10px] tabular-nums text-ink-low/50">
                 {formatMs(Math.max(0, clipRange.endMs - clipRange.startMs))}
               </span>
-              <div className="flex items-center gap-1 rounded bg-white/5 border border-white/10 px-1.5 py-1">
-                <span className="text-[9px] text-hextech-text-dim/60 uppercase" aria-hidden>{t('recording.panel.clipOut')}</span>
+              <div className="flex items-center gap-1 rounded bg-raised border border-rule px-1.5 py-1">
+                <span className="text-[9px] text-ink-low/60" aria-hidden>{t('recording.panel.clipOut')}</span>
                 <input
                   type="text"
                   aria-label={t('recording.panel.clipEnd')}
@@ -285,7 +285,7 @@ export function ExternalReviewPage() {
                   onChange={(e) => setEndInput(e.target.value)}
                   onBlur={applyEnd}
                   onKeyDown={(e) => e.key === 'Enter' && applyEnd()}
-                  className="w-11 bg-transparent text-[11px] font-mono text-hextech-text text-center focus:outline-none"
+                  className="w-11 bg-transparent text-[11px] tabular-nums text-ink text-center focus:outline-none"
                 />
               </div>
               <input
@@ -294,14 +294,14 @@ export function ExternalReviewPage() {
                 aria-label={t('recording.panel.clipTitle')}
                 value={clipTitle}
                 onChange={(e) => setClipTitle(e.target.value)}
-                className="flex-1 min-w-0 rounded bg-white/5 border border-white/10 px-2 py-1 text-[11px] text-hextech-text placeholder:text-hextech-text-dim/40 focus:outline-none"
+                className="flex-1 min-w-0 rounded bg-raised border border-rule px-2 py-1 text-[11px] text-ink placeholder:text-ink-low/40 focus:outline-none"
               />
               <div className="flex items-center gap-1.5 shrink-0">
                 <Button
                   size="sm"
                   disabled={savingClip || !matchingRecordingId}
                   onClick={handleSaveClip}
-                  className="h-6 px-2.5 text-[11px] gap-1 bg-hextech-gold text-hextech-dark hover:bg-hextech-gold/90"
+                  className="h-6 px-2.5 text-[11px] gap-1 bg-brand text-surface hover:bg-brand/90"
                 >
                   {savingClip ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Save className="h-3 w-3" aria-hidden />}
                   {t('externalReview.page.saveClip')}
@@ -310,7 +310,7 @@ export function ExternalReviewPage() {
                   type="button"
                   onClick={() => setCreatingClip(false)}
                   aria-label={t('externalReview.page.cancelClip')}
-                  className="h-6 px-2 rounded text-[11px] text-hextech-text-dim hover:text-hextech-text border border-transparent hover:border-hextech-border-dim transition-colors"
+                  className="h-6 px-2 rounded text-[11px] text-ink-low hover:text-ink border border-transparent hover:border-rule transition-colors"
                 >
                   <Square className="h-3 w-3" aria-hidden />
                 </button>
@@ -320,8 +320,8 @@ export function ExternalReviewPage() {
 
           {/* File path + unlink */}
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs text-hextech-text-dim truncate max-w-[70%]">{review.filePath}</span>
-            <Button variant="ghost" size="sm" onClick={handleUnlinkFile} className="text-hextech-text-dim hover:text-[#E24C3A] shrink-0" aria-label={t('externalReview.page.unlinkFile')}>
+            <span className="text-xs text-ink-low truncate max-w-[70%]">{review.filePath}</span>
+            <Button variant="ghost" size="sm" onClick={handleUnlinkFile} className="text-ink-low hover:text-fatale shrink-0" aria-label={t('externalReview.page.unlinkFile')}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </Button>
           </div>

@@ -7,14 +7,24 @@ const Select = SelectPrimitive.Root
 const SelectGroup = SelectPrimitive.Group
 const SelectValue = SelectPrimitive.Value
 
+/** A trigger with nothing selected has no name for a screen reader: borrow its placeholder (an explicit aria-label or aria-labelledby wins). */
+function placeholderOf(children: React.ReactNode): string | undefined {
+  let found: string | undefined
+  React.Children.forEach(children, (c) => {
+    if (React.isValidElement<{ placeholder?: unknown }>(c) && typeof c.props.placeholder === 'string') found = c.props.placeholder
+  })
+  return found
+}
+
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
+    aria-label={placeholderOf(children)}
     className={cn(
-      'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-hextech-border-field bg-hextech-elevated px-3 py-2 text-sm text-hextech-text-bright shadow-sm ring-offset-background placeholder:text-hextech-text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+      'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-hextech-border-field bg-hextech-elevated px-3 py-2 text-sm text-hextech-text-bright shadow-sm ring-offset-background placeholder:text-hextech-text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
       className,
     )}
     {...props}

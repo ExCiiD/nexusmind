@@ -335,3 +335,18 @@ chez B. On y ajoute 1 s de debounce et un aller-retour.
    - Puis `node scripts/measure-realtime-latency.mjs read` doit afficher « published ».
 3. **Mesure de bout en bout** (`e2e`, ci-dessus), avec deux comptes de test.
 4. **Retour arrière** : `supabase/rollback/20261129120000_rollback.sql`. Les 6 tables du lot 1 restent publiées.
+
+## Garde-fous après l'incident du 30/11/2026
+
+Voir `docs/audits/INCIDENT_2026-11-30_SUPABASE.md`. Une boucle de reconnexion de deux apps de bureau a figé la base pendant
+11 h. Depuis, dans `src/lib/realtimeCore.ts` :
+
+- reprise après 5, 10, 20, 40 puis 60 s, avec ±30 % d'aléa. Retour à 5 s seulement après 2 min de canal stable. 60 s
+  d'emblée sur « Too many joins » ;
+- un canal en échec est retiré tout de suite : le hub est le seul à le rouvrir, pas supabase-js ;
+- un `POLL` de rattrapage par sujet et par groupe et par minute au plus : les suivants sont reportés, pas perdus ;
+- les canaux s'ouvrent un par un, à 250 ms d'écart ;
+- interrupteur à distance : `public.app_flags`, ligne `realtime`, lue au démarrage puis toutes les 5 min. À `false`, tous
+  les canaux se ferment et l'état passe à `stopped` : les écrans sondent comme sans Realtime.
+
+Test de non-régression : `tests/unit/realtimeStorm.test.ts`.

@@ -23,14 +23,14 @@ describe('clip handles', () => {
     const start = tagOf(html, 'clip-handle-start'), end = tagOf(html, 'clip-handle-end')
     expect(end).toMatch(/top-0/)
     expect(end).toMatch(/left-0/)
-    expect(start).toMatch(/top-\[26px\]/)
+    expect(start).toMatch(/top-\[22px\]/)
     expect(start).toMatch(/right-0/)
     expect(start).not.toMatch(/ top-0 /)
   })
 
   it('shows the duration in the bracket, under both flags', () => {
     const html = bar(600, 630)
-    expect(tagOf(html, 'clip-bracket')).toMatch(/top-\[58px\]/)
+    expect(tagOf(html, 'clip-bracket')).toMatch(/top-\[50px\]/)
     expect(html).toContain('data-testid="clip-duration"')
   })
 })

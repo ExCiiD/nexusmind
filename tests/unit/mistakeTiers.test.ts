@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import fixture from './fixtures/objective-rules-real-game.json'
 import {
-  TIER_SPEC, computeTiers, countTiers, criticalThreshold, fatalThreshold, objectiveGoldEq, type TierMistake,
+  TIER_SPEC, TIER_VERSION, SEVERITY_OF_TIER, computeTiers, countTiers, criticalThreshold, fatalThreshold, goldLost, mediumThreshold, objectiveGoldEq,
+  severityThresholds, tierOfGold, type TierMistake,
 } from '../../src/lib/microReview/mistakeTiers'
 
 describe('thresholds (report § 2, decision 2)', () => {
@@ -9,9 +10,16 @@ describe('thresholds (report § 2, decision 2)', () => {
     const at = (min: number) => Math.round(fatalThreshold(min * 60))
     expect([at(3), at(5), at(10), at(15), at(20), at(25), at(30), at(35), at(50)]).toEqual([700, 700, 925, 1150, 1375, 1600, 2300, 3000, 3000])
   })
-  it('critical is 0.71 of the fatal one', () => {
-    expect(Math.round(criticalThreshold(600))).toBe(657)
-    expect(Math.round(criticalThreshold(2100))).toBe(2130)
+  it('refonte v2: grave is 0.45 F(t), moyenne 0.2 F(t); the help table of the report', () => {
+    expect(Math.round(criticalThreshold(600))).toBe(416)
+    expect(Math.round(criticalThreshold(2100))).toBe(1350)
+    expect(Math.round(mediumThreshold(600))).toBe(185)
+    expect(severityThresholds(600)).toEqual({ fatale: 925, grave: 415, moyenne: 185 })
+    expect(severityThresholds(1500)).toEqual({ fatale: 1600, grave: 720, moyenne: 320 })
+    expect(severityThresholds(2100)).toEqual({ fatale: 3000, grave: 1350, moyenne: 600 })
+    expect([2000, 900, 400, 100].map((g) => tierOfGold(g, 1500))).toEqual(['fatal', 'critical', 'medium', 'trivial'])
+    expect(SEVERITY_OF_TIER).toEqual({ fatal: 'fatale', critical: 'grave', medium: 'moyenne', trivial: 'anodine' })
+    expect(TIER_VERSION).toBe(3)
   })
   it('objectives are valued on the winZ scale (Dragon 10:00 ≈ 370, Baron 25:00 ≈ 1 870)', () => {
     expect(objectiveGoldEq(1, 10)).toBeGreaterThan(360); expect(objectiveGoldEq(1, 10)).toBeLessThan(385)
@@ -46,10 +54,15 @@ describe('tier of a death from what it cost (report § 1-2)', () => {
     expect(r.get('a')!.reason).toMatchObject({ kind: 'team-gap' })
     expect(r.get('a')!.reason!.gold).toBeGreaterThanOrEqual(1000)
   })
-  it('a cheap death is medium, without a reason', () => {
-    const g = synth([{ at: 360, bounty: 300 }])
-    const r = computeTiers(g.match, g.timeline, 3, [mk('a', 'bad-positioning', 360)])!
-    expect(r.get('a')).toMatchObject({ tier: 'medium', reason: null })
+  it('the severity follows the gold: grave, moyenne, anodine, each with its gold and reason', () => {
+    const at = (bounty: number) => computeTiers(synth([{ at: 360, bounty }]).match, synth([{ at: 360, bounty }]).timeline, 3, [mk('a', 'bad-positioning', 360)])!.get('a')!
+    for (const [bounty, tier] of [[400, 'critical'], [200, 'medium'], [50, 'trivial']] as const) {
+      const r = at(bounty)
+      expect(r.tier).toBe(tier)
+      expect(r.reason).toMatchObject({ kind: 'team-gap' })
+      expect(r.gold).toBe(r.reason!.gold)
+      expect(r.gold).toBeGreaterThanOrEqual(bounty)
+    }
   })
   it('what the enemy takes meanwhile counts, what we take back is subtracted', () => {
     const plates = [1, 2, 3, 4, 5].map((i) => ({ type: 'TURRET_PLATE_DESTROYED', timestamp: 365000 + i * 1000, killerId: 8, teamId: 100, laneType: 'MID_LANE', position: { x: 5800, y: 6400 } }))
@@ -63,7 +76,7 @@ describe('tier of a death from what it cost (report § 1-2)', () => {
 
 describe('after a fatal, garbage time, chains, unknown', () => {
   it('a medium mistake after the player\'s own fatal is trivial until the end; a medium one before is not', () => {
-    const g = synth([{ at: 300, bounty: 300 }, { at: 420, bounty: 1200 }, { at: 560, bounty: 300 }])
+    const g = synth([{ at: 300, bounty: 200 }, { at: 420, bounty: 1200 }, { at: 560, bounty: 200 }])
     const r = computeTiers(g.match, g.timeline, 3, [mk('early', 'bad-trade', 300), mk('fatal', 'caught-out', 420), mk('later', 'bad-positioning', 560)])!
     expect(r.get('fatal')!.tier).toBe('fatal')
     expect(r.get('early')!.tier).toBe('medium')
@@ -88,22 +101,34 @@ describe('after a fatal, garbage time, chains, unknown', () => {
     expect(r.get('gold')!.chainId).toBe(r.get('death')!.chainId)
     expect(countTiers([...r.values()]).fatal).toBe(1)
   })
-  it('unused gold on a cheap death stays medium', () => {
-    const g = synth([{ at: 360, bounty: 300 }])
-    expect(computeTiers(g.match, g.timeline, 3, [mk('gold', 'unused-gold', 360)])!.get('gold')).toMatchObject({ tier: 'medium', reason: null })
+  it('unused gold on a cheap death keeps its own severity, outside any chain', () => {
+    const g = synth([{ at: 360, bounty: 200 }])
+    const r = computeTiers(g.match, g.timeline, 3, [mk('gold', 'unused-gold', 360)])!.get('gold')!
+    expect(r).toMatchObject({ tier: 'medium', reason: { kind: 'team-gap' } })
+    expect(r.chainId).toBeUndefined()
+  })
+  it('gold lost in a game: a chain once, the gold kept whatever the severity', () => {
+    const g = synth([{ at: 360, bounty: 1200 }, { at: 600, bounty: 200 }])
+    const r = computeTiers(g.match, g.timeline, 3, [mk('death', 'caught-out', 360), mk('gold', 'unused-gold', 360), mk('later', 'bad-trade', 600)])!
+    expect(r.get('later')!.tier).toBe('trivial') // a moyenne after the fatale
+    expect(r.get('later')!.gold).toBeGreaterThan(0)
+    expect(goldLost([...r.values()])).toBe(r.get('death')!.gold! + r.get('later')!.gold!)
+    expect(goldLost([null, { tier: 'medium', reason: null }])).toBe(0)
   })
   it('a manual mistake with no date is medium; an unreadable game is null (unknown tier)', () => {
     const g = synth([])
-    expect(computeTiers(g.match, g.timeline, 3, [{ key: 'm', tagSlug: 'bad-trade', tSec: 0, autoDetected: false }])!.get('m')!.tier).toBe('medium')
+    const manual = computeTiers(g.match, g.timeline, 3, [{ key: 'm', tagSlug: 'bad-trade', tSec: 0, autoDetected: false }])!.get('m')!
+    expect(manual.tier).toBe('medium')
+    expect(manual.gold).toBeUndefined()
     expect(computeTiers({ info: { participants: [] } }, { info: { frames: [] } }, 3, [mk('a', 'x', 10)])).toBeNull()
     expect(countTiers([null, undefined]).unknown).toBe(2)
   })
-  it('cs-deficit is critical from 500 g of lane gap, never fatal', () => {
+  it('a lane deficit costs what its minute cost the team (the « critique » lane rule is dropped, 29/11)', () => {
     const g = synth([])
     const behind = JSON.parse(JSON.stringify(g.timeline))
     for (const f of behind.info.frames) f.participantFrames['3'].minionsKilled = Math.round(f.participantFrames['3'].minionsKilled / 3)
     const r = computeTiers(g.match, behind, 3, [mk('d', 'cs-deficit', 600)])!
-    expect(r.get('d')).toMatchObject({ tier: 'critical', reason: { kind: 'deficit' } })
+    expect(r.get('d')).toMatchObject({ tier: 'trivial', reason: { kind: 'team-gap' }, gold: 0 })
   })
 })
 
@@ -117,7 +142,8 @@ describe('a real game (anonymised)', () => {
       for (const t of r.values()) {
         expect(['fatal', 'critical', 'medium', 'trivial']).toContain(t.tier)
         if (t.tier === 'fatal' || t.tier === 'critical') expect(t.reason).not.toBeNull()
-        if (t.tier === 'trivial') expect(['garbage', 'after-fatal']).toContain(t.reason!.kind)
+        if (t.tier === 'trivial') expect(['garbage', 'after-fatal', 'team-gap']).toContain(t.reason!.kind)
+        expect(t.gold).toBeGreaterThanOrEqual(0)
       }
     }
     void TIER_SPEC

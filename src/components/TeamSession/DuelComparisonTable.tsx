@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import type { DuelRow } from '@/lib/teamSessionStatsCore'
+import { nf } from '@/lib/format'
 
 interface Props {
   rows: DuelRow[]
@@ -48,11 +49,11 @@ export function DuelComparisonTable({ rows }: Props) {
                 <tr key={row.role} className="hover:bg-hextech-dark/30 transition-colors">
                   <td className="px-2 py-1.5 font-semibold text-hextech-text-bright whitespace-nowrap">{roleLabel}</td>
                   <td className="px-2 py-1.5 whitespace-nowrap">{row.our?.displayName ?? '—'}</td>
-                  <DuelCell our={row.our?.averages.kda} enemy={row.enemy?.averages.kda} format={(v) => v.toFixed(2)} />
+                  <DuelCell our={row.our?.averages.kda} enemy={row.enemy?.averages.kda} format={(v) => nf(v, 2)} />
                   <DuelCell our={row.our?.averages.cs} enemy={row.enemy?.averages.cs} format={(v) => Math.round(v).toString()} />
-                  <DuelCell our={row.our?.averages.damage} enemy={row.enemy?.averages.damage} format={(v) => Math.round(v).toLocaleString()} />
-                  <DuelCell our={row.our?.averages.gold} enemy={row.enemy?.averages.gold} format={(v) => Math.round(v).toLocaleString()} />
-                  <DuelCell our={row.our?.averages.visionScore} enemy={row.enemy?.averages.visionScore} format={(v) => v.toFixed(1)} />
+                  <DuelCell our={row.our?.averages.damage} enemy={row.enemy?.averages.damage} format={(v) => nf(Math.round(v))} />
+                  <DuelCell our={row.our?.averages.gold} enemy={row.enemy?.averages.gold} format={(v) => nf(Math.round(v))} />
+                  <DuelCell our={row.our?.averages.visionScore} enemy={row.enemy?.averages.visionScore} format={(v) => nf(v, 1)} />
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.enemy?.displayName ?? '—'}</td>
                 </tr>
               )

@@ -1,4 +1,5 @@
 import { useUrlParam } from '@/hooks/useUrlParam'
+import { championDisplayName } from '@/lib/championDisplay'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,14 +12,15 @@ import { PlayerRulesCard } from './PlayerRulesCard'
 import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlock } from './PlayerTimelineBlocks'
 import type { Baseline30d, LaneSummary } from '@/lib/playerSessionStatsCore'
 import type { PlayerSessionStats } from '@/pages/TeamSessions/historyContract'
+import { nf } from '@/lib/format'
 
 type Averages = SynergyPlayerStats['averages']
 type Missing = PlayerStatsSheet['missing'][number]
 
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
-const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d))
+const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : nf(v, d))
 const gname = (p: SheetGamePoint) => `G${p.index}`
-const signedNum = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(d)}`
+const signedNum = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), d)}`
 const tone = (good: boolean | null) => (good == null ? 'text-hextech-text-dim' : good ? 'text-hextech-green' : 'text-hextech-red')
 /** Better = higher, except for deaths. `null` when equal or unknown. */
 const better = (diff: number | null, lowerIsBetter = false): boolean | null => (diff == null || diff === 0 ? null : lowerIsBetter ? diff < 0 : diff > 0)
@@ -153,7 +155,7 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
           const f30 = footer30(d)
           return (
             <div key={d.key} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{d.label}</p>
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{d.label}</p>
               <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-hextech-text-bright">{line ? `${num(d.value(line.averages, line), d.digits)}${d.suffix ?? ''}` : '—'}</p>
               <p className={cn('min-h-[1rem] font-mono text-[11px] tabular-nums', tone(f?.good ?? null))}>{f?.text ?? ''}</p>
               {f30 && <p className={cn('font-mono text-[11px] tabular-nums', tone(f30.good))}>{f30.text}</p>}
@@ -229,7 +231,7 @@ function DuelPanel({ sheet, name, lane }: { sheet: PlayerStatsSheet; name: strin
           ? <p className="text-xs text-hextech-text-dim">{t('playerSheet.duelNone')}</p>
           : (
             <table className="w-full text-xs text-hextech-text">
-              <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+              <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
                 <tr>
                   <th scope="col" className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
                   <th scope="col" className="px-2 py-1.5 text-right font-semibold text-hextech-gold">{name}</th>
@@ -316,7 +318,7 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
         <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1 rounded-md border border-hextech-border-dim bg-hextech-dark p-0.5">
           {metrics.map((x) => (
             <button key={x.key} type="button" role="radio" aria-checked={x.key === m.key} onClick={() => setMetric(x.key)}
-              className={cn('rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold', x.key === m.key ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>{x.label}</button>
+              className={cn('rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', x.key === m.key ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>{x.label}</button>
           ))}
         </div>
       </div>
@@ -327,14 +329,14 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
         )}
         {sheet.series.map((p, i) => {
           const v = values[i]
-          const label = `${gname(p)}${p.championKey ? ` · ${p.championKey}` : ''}${p.win == null ? '' : ` · ${t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')}`}`
+          const label = `${gname(p)}${p.championKey ? ` · ${championDisplayName(p.championKey)}` : ''}${p.win == null ? '' : ` · ${t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')}`}`
           return (
             <button key={p.gameId} type="button" onClick={() => onPickGame(p.index)} aria-label={t('playerSheet.pickGame', { n: p.index })}
-              className="flex h-full min-w-[56px] flex-1 flex-col items-center justify-end gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+              className="flex h-full min-w-[56px] flex-1 flex-col items-center justify-end gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
               <span className="font-mono text-[11px] tabular-nums text-hextech-text-bright">{num(v, m.d)}</span>
               <span className={cn('w-full max-w-[44px] rounded-t border', v == null ? 'border-dashed border-hextech-border-dim' : p.win === false ? 'border-hextech-red bg-hextech-red/55' : p.win ? 'border-hextech-green bg-hextech-green/55' : 'border-hextech-text-dim bg-hextech-text-dim/40')}
                 style={{ height: v == null ? 4 : Math.max(4, (v / max) * H) }} />
-              <span className="h-7 text-center font-mono text-[10px] leading-tight text-hextech-text-dim">{label}</span>
+              <span className="h-7 text-center font-mono text-xs leading-tight text-hextech-text-dim">{label}</span>
             </button>
           )
         })}
@@ -352,7 +354,7 @@ function UsualStats({ sheet }: { sheet: PlayerStatsSheet }) {
   const hidden = (k: Missing) => sheet.missing.includes(k)
   if (!line) return null
   const a = line.averages
-  const kfmt = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)))
+  const kfmt = (n: number) => (Math.abs(n) >= 1000 ? `${nf((n / 1000), 1)}k` : String(Math.round(n)))
   const items: Array<[string, string, Missing?]> = [
     [t('teamSessions.detail.indiv.kda'), num(a.kda, 2)], ['K / D / A', `${num(a.kills, 1)} / ${num(a.deaths, 1)} / ${num(a.assists, 1)}`],
     [t('teamSessions.detail.indiv.csMin'), num(a.csPerMin, 1)], ['CS', num(a.cs)],
@@ -369,7 +371,7 @@ function UsualStats({ sheet }: { sheet: PlayerStatsSheet }) {
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
         {items.filter(([, , need]) => !need || !hidden(need)).map(([k, v]) => (
           <div key={k} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-            <dt className="text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{k}</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{k}</dt>
             <dd className="mt-0.5 font-mono text-base tabular-nums text-hextech-text-bright">{v}</dd>
           </div>
         ))}
@@ -396,12 +398,12 @@ function BestWorst({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPickGame:
   const first = played[0], last = played[played.length - 1]
   const trend = last.kda! - first.kda!
   const row = (label: string, p: SheetGamePoint, good: boolean) => (
-    <button type="button" onClick={() => onPickGame(p.index)} className="flex w-full items-center justify-between gap-3 rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2 text-left hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+    <button type="button" onClick={() => onPickGame(p.index)} className="flex w-full items-center justify-between gap-3 rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2 text-left hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
       <span>
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</span>
-        <span className="text-xs text-hextech-text">{`G${p.index}${p.championKey ? ` · ${p.championKey}` : ''}`}</span>
+        <span className="block text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</span>
+        <span className="text-xs text-hextech-text">{`G${p.index}${p.championKey ? ` · ${championDisplayName(p.championKey)}` : ''}`}</span>
       </span>
-      <span className={cn('font-mono text-lg tabular-nums', good ? 'text-hextech-green' : 'text-hextech-red')}>{p.kda!.toFixed(2)}</span>
+      <span className={cn('font-mono text-lg tabular-nums', good ? 'text-hextech-green' : 'text-hextech-red')}>{nf(p.kda!, 2)}</span>
     </button>
   )
   return (
@@ -410,7 +412,7 @@ function BestWorst({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPickGame:
       {row(t('playerSheet.bestGame'), best, true)}
       {row(t('playerSheet.worstGame'), worst, false)}
       <p className={cn('font-mono text-xs', trend > 0 ? 'text-hextech-green' : trend < 0 ? 'text-hextech-red' : 'text-hextech-text-dim')}>
-        {t('playerSheet.trend', { from: `G${first.index}`, to: `G${last.index}`, v: `${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${Math.abs(trend).toFixed(2)}` })}
+        {t('playerSheet.trend', { from: `G${first.index}`, to: `G${last.index}`, v: `${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${nf(Math.abs(trend), 2)}` })}
       </p>
     </section>
   )

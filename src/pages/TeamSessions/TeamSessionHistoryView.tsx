@@ -20,19 +20,27 @@ import { MeetingHistoryView } from './MeetingHistoryView'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { historyApi, type HistoryGame, type HistoryObjective, type SideTotals, type TeamSessionHistoryDetail, type TeamTotals } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { nf } from '@/lib/format'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
-const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
+const panel = 'rounded-md border border-rule bg-surface p-4'
 
+/**
+ * A section of the page (refonte v2 lot 4, v2/10-tel-session-equipe.png): a collapsible block, open at first, its 16/600
+ * title in a 40 px row with what it holds on the right; on a phone the long page folds section by section.
+ */
 function Block({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className={cn(panel, 'space-y-3')} aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-hextech-gold">{title}</h2>
-        {right}
-      </div>
-      {children}
-    </section>
+    <details open className={cn(panel, 'group')} aria-label={title}>
+      <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <h2 className="t-panel">{title}</h2>
+        <span className="flex items-center gap-2">
+          {right}
+          <ChevronDown className="h-4 w-4 text-ink-low transition-transform group-open:rotate-180" aria-hidden />
+        </span>
+      </summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
   )
 }
 
@@ -112,7 +120,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const meetingWithoutData = !!detail && detail.header.kind === 'meeting' && !detail.meeting
   useEffect(() => { if (meetingWithoutData) onNotHistory?.() }, [meetingWithoutData, onNotHistory])
 
-  if (detail === undefined) return <div className="space-y-3" aria-busy>{[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-hextech-elevated/60" />)}</div>
+  if (detail === undefined) return <div className="space-y-3" aria-busy>{[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-raised/60" />)}</div>
   if (!detail || !sel) {
     return (
       <div className="space-y-3">
@@ -137,7 +145,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const accent = KIND_STYLE[h.kind]?.accent ?? KIND_STYLE.other.accent
   const start = new Date(h.startsAt)
   const time = (d: Date) => d.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
-  const dateLine = `${start.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })} · ${time(start)} – ${time(new Date(h.endsAt))}${h.format ? ` · ${h.format.toUpperCase()}` : ''}`
+  const dateLine = `${start.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })} · ${time(start)} – ${time(new Date(h.endsAt))}${h.format ? ` · ${h.format.replace(/^bo/i, 'Bo')}` : ''}`
   const gameLabel = (g: HistoryGame) => `G${g.index} ${g.win === true ? t('teamSessions.winShort') : g.win === false ? t('teamSessions.lossShort') : ''}`.trim()
 
   const exportSummary = async () => {
@@ -162,19 +170,20 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
       <BackLink />
 
       {/* Header */}
-      <header className={cn(panel, 'flex flex-wrap items-start justify-between gap-4')} style={{ borderLeft: `3px solid ${accent}` }}>
+      {/* Refonte v2 (V6): no coloured side border; the kind is a coloured word. */}
+      <header className={cn(panel, 'flex flex-wrap items-start justify-between gap-4')}>
         <div className="min-w-0 space-y-1">
-          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: `${accent}22` }}>
+          <span className="text-xs font-semibold" style={{ color: accent }}>
             {t(`teamSessions.type.${h.kind}`)}
           </span>
-          <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{h.title}</h1>
-          <p className="font-mono text-xs text-hextech-text-dim">{dateLine}</p>
+          <h1 className="font-display text-2xl font-bold text-ink-hi">{h.title}</h1>
+          <p className="tabular-nums text-xs text-ink-low">{dateLine}</p>
           {h.responsibleUserIds.length > 0 && (
-            <p className="text-xs text-hextech-text-dim">{t('teamSessions.detail.responsible', { names: h.responsibleUserIds.map((id) => nameOf(id)).join(', ') })}</p>
+            <p className="text-xs text-ink-low">{t('teamSessions.detail.responsible', { names: h.responsibleUserIds.map((id) => nameOf(id)).join(', ') })}</p>
           )}
         </div>
         <div className="flex flex-col items-end gap-2">
-          <p className="font-display text-4xl tabular-nums text-hextech-text-bright" aria-label={t('teamSessions.detail.score', { wins: h.wins, losses: h.losses })}>
+          <p className="font-display text-4xl tabular-nums text-ink-hi" aria-label={t('teamSessions.detail.score', { wins: h.wins, losses: h.losses })}>
             {h.wins} – {h.losses}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -191,16 +200,16 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
       </header>
 
       {detail.games.length === 0 ? (
-        <p className={cn(panel, 'text-sm text-hextech-text-dim')}>{t('teamSessions.detail.noGames')}</p>
+        <p className={cn(panel, 'text-sm text-ink-low')}>{t('teamSessions.detail.noGames')}</p>
       ) : (
         <>
           {/* Tabs: team view (this page) / individual stats (the player sheet) */}
-          <div role="tablist" aria-label={t('teamSessions.detail.indiv.tabsLabel')} className="flex gap-1 border-b border-hextech-border-dim">
+          <div role="tablist" aria-label={t('teamSessions.detail.indiv.tabsLabel')} className="flex gap-1 border-b border-rule">
             {([['team', 'tabTeam'], ['indiv', 'tabIndiv']] as const).map(([id, key]) => (
               <button key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={id === 'team'} aria-controls="team-panel" disabled={id === 'indiv' && sel.players.length === 0}
                 onClick={() => { if (id === 'indiv') navigate(sheetPath([...sel.players].sort((x, y) => ROLE_ORDER.indexOf(x.role) - ROLE_ORDER.indexOf(y.role))[0].memberId)) }}
-                className={cn('-mb-px rounded-t px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
-                  id === 'team' ? 'border-b-2 border-hextech-gold text-hextech-gold-bright' : 'text-hextech-text-dim hover:text-hextech-text')}>
+                className={cn('-mb-px rounded-t px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                  id === 'team' ? 'border-b-2 border-brand text-ink-hi' : 'text-ink-low hover:text-ink')}>
                 {t(`teamSessions.detail.indiv.${key}`)}
               </button>
             ))}
@@ -210,7 +219,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
           <GameFilter games={detail.games} value={gameIndex} onPick={pickGame} />
 
           {sel.game && sel.game.stats !== 'ready' ? (
-            <p className={cn(panel, 'text-sm text-hextech-text-dim')}>
+            <p className={cn(panel, 'text-sm text-ink-low')}>
               {t(sel.game.stats === 'not-fetched' ? 'teamSessions.detail.statsLoading' : sel.game.stats === 'no-side' ? 'teamSessions.detail.statsNoSide' : 'teamSessions.detail.statsError', { n: sel.game.index })}
             </p>
           ) : (
@@ -225,7 +234,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
             </>
           )}
           {!sel.game && detail.games.some((g) => g.stats === 'error' || g.stats === 'no-side') && (
-            <p className="text-xs text-hextech-text-dim">
+            <p className="text-xs text-ink-low">
               {detail.games.filter((g) => g.stats === 'error' || g.stats === 'no-side').map((g) => t('teamSessions.detail.statsError', { n: g.index })).join(' · ')}
             </p>
           )}
@@ -244,7 +253,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
 function BackLink() {
   const { t } = useTranslation()
   return (
-    <Link to="/team-sessions" className="inline-flex items-center gap-1 text-sm text-hextech-text-dim hover:text-hextech-gold">
+    <Link to="/team-sessions" className="inline-flex items-center gap-1 text-sm text-ink-low hover:text-brand">
       <ArrowLeft className="h-3.5 w-3.5" />{t('teamSessions.title')}
     </Link>
   )
@@ -254,19 +263,19 @@ function BackLink() {
 
 function StatTile({ label, our, enemy, delta, deltaGood }: { label: string; our: string; enemy?: string; delta?: string; deltaGood?: boolean | null }) {
   return (
-    <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</p>
-      <p className="mt-0.5 font-mono text-lg text-hextech-text-bright tabular-nums">{our}</p>
-      <p className="font-mono text-[11px] tabular-nums">
-        {enemy && <span className="text-hextech-text-dim">{enemy}</span>}
-        {delta && <span className={cn('ml-1.5', deltaGood == null ? 'text-hextech-text-dim' : deltaGood ? 'text-hextech-green' : 'text-hextech-red')}>{delta}</span>}
+    <div className="rounded-md border border-rule bg-ground/40 px-3 py-2">
+      <p className="text-[10px] font-semibold text-ink-low">{label}</p>
+      <p className="mt-0.5 tabular-nums text-lg text-ink-hi tabular-nums">{our}</p>
+      <p className="tabular-nums text-[11px] tabular-nums">
+        {enemy && <span className="text-ink-low">{enemy}</span>}
+        {delta && <span className={cn('ml-1.5', deltaGood == null ? 'text-ink-low' : deltaGood ? 'text-win' : 'text-fatale')}>{delta}</span>}
       </p>
     </div>
   )
 }
 
 const kda = (s: SideTotals) => `${s.kills} / ${s.deaths} / ${s.assists}`
-const k = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)))
+const k = (n: number) => (Math.abs(n) >= 1000 ? `${nf((n / 1000), 1)}k` : String(Math.round(n)))
 const signed = (n: number, fmt = k) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.abs(n))}`
 
 function TeamStatsBlock({ team, single, counted }: { team: TeamTotals; single: boolean; counted: number }) {
@@ -274,7 +283,7 @@ function TeamStatsBlock({ team, single, counted }: { team: TeamTotals; single: b
   const o = team.our, e = team.enemy
   const them = (v: string) => t('teamSessions.detail.them', { value: v })
   return (
-    <Block title={t('teamSessions.detail.teamStats')} right={!single ? <span className="font-mono text-xs text-hextech-text-dim">{t('teamSessions.detail.gamesCounted', { count: counted })}</span> : undefined}>
+    <Block title={t('teamSessions.detail.teamStats')} right={!single ? <span className="tabular-nums text-xs text-ink-low">{t('teamSessions.detail.gamesCounted', { count: counted })}</span> : undefined}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         <StatTile label="K / D / A" our={kda(o)} enemy={them(kda(e))} delta={signed(o.kills - e.kills, String)} deltaGood={o.kills === e.kills ? null : o.kills > e.kills} />
         <StatTile label={t('teamSessions.detail.gold')} our={k(o.gold)} enemy={them(k(e.gold))} delta={signed(o.gold - e.gold)} deltaGood={o.gold === e.gold ? null : o.gold > e.gold} />
@@ -296,18 +305,19 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
   const cols = ['KDA', 'CS/min', 'Gold/min', 'DMG/min', 'Vision', t('teamSessions.detail.dmgShare'), 'KP']
   return (
     <Block title={t('teamSessions.detail.playerStats')}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+      {/* On a phone the table scrolls sideways, the player column stays (lot 4). */}
+      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <table className="w-full min-w-[640px] text-xs">
+          <thead className="text-[10px] text-ink-low">
             <tr>
+              <th className="sticky left-0 z-10 bg-surface px-2 py-1.5 text-left font-semibold">{t('teamSessions.detail.player')}</th>
               <th className="px-2 py-1.5 text-left font-semibold">{t('teamSessions.detail.role')}</th>
-              <th className="px-2 py-1.5 text-left font-semibold">{t('teamSessions.detail.player')}</th>
               <th className="px-2 py-1.5 text-left font-semibold">{t('teamSessions.detail.champion')}</th>
               {cols.map((c) => <th key={c} className="px-2 py-1.5 text-right font-semibold">{c}</th>)}
               <th className="w-6" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-hextech-border-dim/40">
+          <tbody className="divide-y divide-rule/40">
             {rows.map((p) => {
               const duel = duels.find((d) => d.role === p.role)
               const isOpen = open === p.memberId
@@ -315,35 +325,35 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
               const a = p.averages
               return (
                 <Fragment key={p.memberId}>
-                  <tr className="cursor-pointer hover:bg-hextech-elevated/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hextech-gold"
+                  <tr className="cursor-pointer hover:bg-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link"
                     tabIndex={0}
                     onClick={() => navigate(sheetPath(p.memberId))}
                     onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate(sheetPath(p.memberId)) }}>
-                    <td className="px-2 py-1.5 font-mono text-[10px] text-hextech-text-dim">{p.role}</td>
-                    <td className="px-2 py-1.5 font-semibold text-hextech-text-bright">
+                    <td className="sticky left-0 z-10 bg-surface px-2 py-2 font-semibold text-ink-hi">
                       {p.displayName}
-                      {whole && <span className="ml-1 font-normal text-hextech-text-dim">({t('teamSessions.detail.gamesCount', { count: p.gamesPlayed })})</span>}
+                      {whole && <span className="ml-1 font-normal text-ink-low">({t('teamSessions.detail.gamesCount', { count: p.gamesPlayed })})</span>}
                     </td>
-                    <td className="max-w-[140px] truncate px-2 py-1.5 text-hextech-text" title={champ}>{champ || '—'}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{a.kda.toFixed(2)}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{a.csPerMin.toFixed(1)}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Math.round(a.goldPerMin)}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Math.round(a.damagePerMin)}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{a.visionScore.toFixed(1)}</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Math.round(p.shares.damagePct)} %</td>
-                    <td className="px-2 py-1.5 text-right font-mono tabular-nums">{Math.round(p.shares.kpPct)} %</td>
+                    <td className="px-2 py-2 text-[11px] font-medium text-ink-low">{p.role === 'MID' ? 'Mid' : p.role === 'JUNGLE' ? 'Jungle' : p.role === 'TOP' ? 'Top' : p.role === 'SUPPORT' ? 'Support' : p.role}</td>
+                    <td className="max-w-[140px] truncate px-2 py-1.5 text-ink" title={champ}>{champ || '—'}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{nf(a.kda, 2)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{nf(a.csPerMin, 1)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{Math.round(a.goldPerMin)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{Math.round(a.damagePerMin)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{nf(a.visionScore, 1)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{Math.round(p.shares.damagePct)} %</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{Math.round(p.shares.kpPct)} %</td>
                     <td className="px-1">
                       {duel && (
                         <button type="button" aria-expanded={isOpen} aria-label={t('teamSessions.detail.showDuel', { name: p.displayName })}
                           onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : p.memberId) }}
-                          className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+                          className="rounded p-0.5 text-ink-low hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
                           <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', isOpen && 'rotate-180')} />
                         </button>
                       )}
                     </td>
                   </tr>
                   {isOpen && duel && (
-                    <tr><td colSpan={cols.length + 4} className="bg-hextech-black/30 p-2"><DuelComparisonTable rows={[duel]} /></td></tr>
+                    <tr><td colSpan={cols.length + 4} className="bg-ground/30 p-2"><DuelComparisonTable rows={[duel]} /></td></tr>
                   )}
                 </Fragment>
               )
@@ -359,9 +369,9 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
 
 function Verdict({ value }: { value: boolean | null | undefined }) {
   const { t } = useTranslation()
-  if (value === true) return <span className="inline-flex items-center gap-1 text-hextech-green"><Check className="h-3 w-3" />{t('teamSessions.detail.held')}</span>
-  if (value === false) return <span className="inline-flex items-center gap-1 text-hextech-red"><X className="h-3 w-3" />{t('teamSessions.detail.notHeld')}</span>
-  return <span className="text-hextech-text-dim">{t('teamSessions.detail.notJudged')}</span>
+  if (value === true) return <span className="inline-flex items-center gap-1 text-win"><Check className="h-3 w-3" />{t('teamSessions.detail.held')}</span>
+  if (value === false) return <span className="inline-flex items-center gap-1 text-fatale"><X className="h-3 w-3" />{t('teamSessions.detail.notHeld')}</span>
+  return <span className="text-ink-low">{t('teamSessions.detail.notJudged')}</span>
 }
 
 /** Staff toggle: held → not held → no verdict → held. */
@@ -369,8 +379,8 @@ function VerdictToggle({ value, label, onSet }: { value: boolean | null | undefi
   const next = value === true ? false : value === false ? null : true
   return (
     <button type="button" onClick={() => onSet(next)} aria-label={label}
-      className={cn('flex h-6 w-6 items-center justify-center rounded border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold',
-        value === true ? 'border-hextech-green/60 bg-hextech-green/15 text-hextech-green' : value === false ? 'border-hextech-red/60 bg-hextech-red/15 text-hextech-red' : 'border-hextech-border-dim text-hextech-text-dim')}>
+      className={cn('flex h-6 w-6 items-center justify-center rounded border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+        value === true ? 'border-win/60 bg-win/15 text-win' : value === false ? 'border-fatale/60 bg-fatale/15 text-fatale' : 'border-rule text-ink-low')}>
       {value === true ? <Check className="h-3 w-3" /> : value === false ? <X className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
     </button>
   )
@@ -408,26 +418,26 @@ function ObjectivesBlock({ detail, canManage, objectiveLabel, onChanged }: {
 
   return (
     <Block title={t('teamSessions.detail.objectives')}>
-      {noVerdictYet && <p className="text-xs text-hextech-text-dim">{t(editable ? 'teamSessions.detail.noVerdictStaff' : 'teamSessions.detail.noVerdict')}</p>}
+      {noVerdictYet && <p className="text-xs text-ink-low">{t(editable ? 'teamSessions.detail.noVerdictStaff' : 'teamSessions.detail.noVerdict')}</p>}
       <ul className="space-y-2">
         {detail.objectives.map((o) => (
           <li key={o.objectiveId} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-            <span className="min-w-[180px] flex-1 font-medium text-hextech-text-bright">{objectiveLabel(o.objectiveId)}</span>
+            <span className="min-w-[180px] flex-1 font-medium text-ink-hi">{objectiveLabel(o.objectiveId)}</span>
             <span className="w-24"><Verdict value={o.held} /></span>
             <span className="flex flex-wrap items-center gap-1.5">
               {detail.games.map((g) => (
                 <span key={g.gameId} className="flex items-center gap-1">
-                  <span className="font-mono text-[10px] text-hextech-text-dim">G{g.index}</span>
+                  <span className="tabular-nums text-[10px] text-ink-low">G{g.index}</span>
                   {editable
                     ? <VerdictToggle value={o.byGame[g.gameId]} label={t('teamSessions.detail.setVerdict', { objective: objectiveLabel(o.objectiveId), game: `G${g.index}` })} onSet={(met) => { void write(o, g.gameId, met) }} />
-                    : <span className={cn('font-mono text-[10px]', o.byGame[g.gameId] === true ? 'text-hextech-green' : o.byGame[g.gameId] === false ? 'text-hextech-red' : 'text-hextech-text-dim')}>
+                    : <span className={cn('tabular-nums text-[10px]', o.byGame[g.gameId] === true ? 'text-win' : o.byGame[g.gameId] === false ? 'text-fatale' : 'text-ink-low')}>
                         {o.byGame[g.gameId] === true ? '✓' : o.byGame[g.gameId] === false ? '✗' : '–'}
                       </span>}
                 </span>
               ))}
               {editable && (
                 <span className="ml-2 flex items-center gap-1">
-                  <span className="text-[10px] text-hextech-text-dim">{t('teamSessions.detail.wholeShort')}</span>
+                  <span className="text-[10px] text-ink-low">{t('teamSessions.detail.wholeShort')}</span>
                   <VerdictToggle value={o.session} label={t('teamSessions.detail.setVerdict', { objective: objectiveLabel(o.objectiveId), game: t('teamSessions.detail.whole') })} onSet={(met) => { void write(o, null, met) }} />
                 </span>
               )}
@@ -459,7 +469,7 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
   return (
     <Block title={t('teamSessions.detail.notes')}>
       {empty ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-hextech-text-dim">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-low">
           <span>{t('teamSessions.detail.noReview')}</span>
           {canManage && calendarEventId && (
             <Button asChild size="sm" variant="outline">
@@ -474,18 +484,18 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
               {reviews.map((r) => {
                 const g = gameOf(r.gameId)
                 return (
-                  <article key={r.id} className="rounded-md border border-hextech-border-dim bg-hextech-black/30 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">
+                  <article key={r.id} className="rounded-md border border-rule bg-ground/30 p-3">
+                    <p className="text-[11px] font-semibold text-ink-low">
                       {g ? t('teamSessions.detail.gameReview', { n: g.index }) : r.scope === 'meeting' ? t('teamSessions.detail.meetingReview') : t('teamSessions.detail.sessionReview')}
                     </p>
-                    {r.summary && <p className="mt-1 whitespace-pre-wrap text-sm text-hextech-text">{r.summary}</p>}
+                    {r.summary && <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{r.summary}</p>}
                     {r.youtubeUrl && (
-                      <a href={r.youtubeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-hextech-gold hover:underline">
+                      <a href={r.youtubeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-brand hover:underline">
                         {t('teamSessions.detail.watchVod')}<ExternalLink className="h-3 w-3" />
                       </a>
                     )}
                     {r.transcript && (
-                      <details className="mt-1 text-xs text-hextech-text-dim">
+                      <details className="mt-1 text-xs text-ink-low">
                         <summary className="cursor-pointer">{t('teamSessions.detail.transcript')}</summary>
                         <p className="mt-1 whitespace-pre-wrap">{r.transcript}</p>
                       </details>
@@ -498,12 +508,12 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
 
           {detail.feedback.length > 0 && (
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('teamSessions.detail.feedback')}</h3>
+              <h3 className="mb-1.5 text-[11px] font-semibold text-ink-low">{t('teamSessions.detail.feedback')}</h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 {detail.feedback.map((f) => (
-                  <article key={f.userId} className="rounded-md border border-hextech-border-dim bg-hextech-black/30 p-3">
-                    <p className="text-xs font-semibold text-hextech-text-bright">{nameOf(f.userId)}</p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-hextech-text">{f.body}</p>
+                  <article key={f.userId} className="rounded-md border border-rule bg-ground/30 p-3">
+                    <p className="text-xs font-semibold text-ink-hi">{nameOf(f.userId)}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{f.body}</p>
                   </article>
                 ))}
               </div>
@@ -512,16 +522,16 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
 
           {hasNotes && notes && (
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('teamSessions.detail.scrimNotes')}</h3>
+              <h3 className="mb-1.5 text-[11px] font-semibold text-ink-low">{t('teamSessions.detail.scrimNotes')}</h3>
               <div className="grid gap-2 sm:grid-cols-2">
-                {notes.prepNotes && <article className="rounded-md border border-hextech-border-dim bg-hextech-black/30 p-3"><p className="text-[11px] text-hextech-text-dim">{t('teamSessions.detail.prep')}</p><p className="mt-1 whitespace-pre-wrap text-sm">{notes.prepNotes}</p></article>}
-                {notes.reviewNotes && <article className="rounded-md border border-hextech-border-dim bg-hextech-black/30 p-3"><p className="text-[11px] text-hextech-text-dim">{t('teamSessions.detail.after')}</p><p className="mt-1 whitespace-pre-wrap text-sm">{notes.reviewNotes}</p></article>}
+                {notes.prepNotes && <article className="rounded-md border border-rule bg-ground/30 p-3"><p className="text-[11px] text-ink-low">{t('teamSessions.detail.prep')}</p><p className="mt-1 whitespace-pre-wrap text-sm">{notes.prepNotes}</p></article>}
+                {notes.reviewNotes && <article className="rounded-md border border-rule bg-ground/30 p-3"><p className="text-[11px] text-ink-low">{t('teamSessions.detail.after')}</p><p className="mt-1 whitespace-pre-wrap text-sm">{notes.reviewNotes}</p></article>}
               </div>
               {notes.checklist.length > 0 && (
                 <ul className="mt-2 space-y-0.5 text-xs">
                   {notes.checklist.map((c, i) => (
-                    <li key={i} className={cn('flex items-center gap-1.5', c.done ? 'text-hextech-text' : 'text-hextech-text-dim')}>
-                      {c.done ? <Check className="h-3 w-3 text-hextech-green" /> : <Minus className="h-3 w-3" />}{c.label}
+                    <li key={i} className={cn('flex items-center gap-1.5', c.done ? 'text-ink' : 'text-ink-low')}>
+                      {c.done ? <Check className="h-3 w-3 text-win" /> : <Minus className="h-3 w-3" />}{c.label}
                     </li>
                   ))}
                 </ul>
@@ -531,17 +541,17 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
 
           {attendance.length > 0 && (
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('teamSessions.detail.attendance')}</h3>
-              <p className="text-xs text-hextech-text">
+              <h3 className="mb-1.5 text-[11px] font-semibold text-ink-low">{t('teamSessions.detail.attendance')}</h3>
+              <p className="text-xs text-ink">
                 {attendance.map(([id, here]) => (
-                  <span key={id} className={cn('mr-3 inline-flex items-center gap-1', !here && 'text-hextech-text-dim line-through')}>{nameOf(id)}</span>
+                  <span key={id} className={cn('mr-3 inline-flex items-center gap-1', !here && 'text-ink-low line-through')}>{nameOf(id)}</span>
                 ))}
               </p>
             </div>
           )}
 
           {reviews.length === 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-hextech-text-dim">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-low">
               <span>{t('teamSessions.detail.noReview')}</span>
               {canManage && calendarEventId && (
                 <Button asChild size="sm" variant="outline">

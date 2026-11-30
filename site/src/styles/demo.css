@@ -1,0 +1,18 @@
+/* « Essaie la démo » (docs/contracts/site-demo.md § 6). Site rules: no gradient, no shadow, no blur, radius 6,
+   elevation by value. The stage keeps the app's 16:10 desktop frame; the frame inside is scaled by client/demo.js. */
+.demo-stage { position: relative; margin-top: 2rem; aspect-ratio: 16 / 10; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.demo-face { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 1.5rem; padding: clamp(1.25rem, 4vw, 3.5rem); }
+.demo-label { color: var(--accent); font-weight: 700; font-size: 0.9375rem; }
+.demo-tries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2.5rem; max-width: 52rem; }
+.demo-tries dt { color: var(--text-hi); font-weight: 600; }
+.demo-tries dd { margin: 0.25rem 0 0; color: var(--text-low); line-height: 1.5; }
+.demo-go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+.demo-full { font-weight: 600; font-size: 0.9375rem; }
+.demo-note { color: var(--text-low); font-size: 0.875rem; }
+.demo-stage.is-live .demo-face { display: none; }
+.demo-frame { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; background: var(--ground); }
+.demo-close { margin-top: 0.75rem; padding: 0; background: none; border: 0; color: var(--text); font: 600 0.9375rem/1.4 var(--sans); text-decoration: underline; cursor: pointer; }
+@media (max-width: 56rem) {
+  .demo-stage { aspect-ratio: auto; }
+  .demo-tries { grid-template-columns: minmax(0, 1fr); }
+}

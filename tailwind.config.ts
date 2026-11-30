@@ -40,6 +40,25 @@ const config: Config = {
           blue: c('--hextech-blue'),
           'blue-bright': c('--hextech-blue-bright'),
         },
+        // Design system v2 (src/index.css, docs/design/refonte-ui/TOKENS.md): the names new code uses.
+        ground: c('--ground'),
+        surface: c('--surface'),
+        raised: c('--raised'),
+        sidebar: { DEFAULT: c('--sidebar-bg'), hover: c('--sidebar-hover'), active: c('--sidebar-active'), 'active-text': c('--sidebar-active-text') },
+        link: c('--link'),
+        divider: c('--divider'),
+        rule: c('--rule'),
+        'rule-strong': c('--rule-strong'),
+        field: c('--field'),
+        ink: { DEFAULT: c('--text'), low: c('--text-low'), hi: c('--text-hi') },
+        brand: { DEFAULT: c('--accent'), on: c('--on-accent') },
+        fatale: c('--fatale'),
+        grave: c('--grave'),
+        win: c('--win'),
+        side: c('--blue'),
+        behind: c('--behind'),
+        // Categorical series per theme (themeV3.seriesColors, B-2): chart series and calendar kinds.
+        series: { gold: c('--series-gold'), teal: c('--series-teal'), violet: c('--series-violet'), rose: c('--series-rose'), cyan: c('--series-cyan'), orange: c('--series-orange') },
         // Win-rate scale, fixed across themes (src/index.css, docs/DESIGN_STATE.md § 9).
         wr: {
           high: c('--wr-high'),
@@ -78,32 +97,42 @@ const config: Config = {
         input: c('--hextech-elevated'),
         ring: c('--hextech-gold'),
       },
+      // Sofia Sans only (V3): Condensed for titles and scores. `font-mono` is kept as an alias of the body face (tabular
+      // figures, src/index.css) so the screens not yet redone keep rendering.
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        // Condensed display + mono (self-hosted, OFL): the typography of the
-        // planning screens, applied to the whole app since 1.0.0-beta.2. Every
-        // title (h1-h3, card and dialog titles, `font-display`) is set in the
-        // condensed face by the heading rule at the end of src/index.css.
-        display: ['"Big Shoulders Display"', '"Arial Narrow"', 'Inter', 'sans-serif'],
-        condensed: ['"Big Shoulders Display"', '"Arial Narrow"', 'Inter', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'Consolas', 'monospace'],
+        sans: ['"Sofia Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Sofia Sans Condensed"', '"Sofia Sans"', '"Arial Narrow"', 'sans-serif'],
+        condensed: ['"Sofia Sans Condensed"', '"Sofia Sans"', '"Arial Narrow"', 'sans-serif'],
+        mono: ['"Sofia Sans"', 'system-ui', 'sans-serif'],
+        logo: ['"Big Shoulders Display"', '"Arial Narrow"', 'sans-serif'],
       },
-      // Boxes (cards, panels, dialogs, tiles) are 8 px everywhere: `rounded-lg`,
-      // `-xl`, `-2xl` and `-3xl` all resolve to the same radius on purpose, so no
-      // screen can drift back to a softer corner. Pills and avatars keep
-      // `rounded-full`; small chips keep `rounded` / `rounded-sm` (4 px).
+      // V4: 6 px for surfaces and controls, 4 px for chips and kbd, full for avatars.
       borderRadius: {
-        '3xl': '0.5rem',
-        '2xl': '0.5rem',
-        xl: '0.5rem',
-        lg: '0.5rem',
-        md: '0.5rem',
-        sm: '0.25rem',
+        '3xl': '6px',
+        '2xl': '6px',
+        xl: '6px',
+        lg: '6px',
+        md: '6px',
+        DEFAULT: '4px',
+        sm: '4px',
       },
+      // One elevation (menus, pop-overs, toasts); everything else is told apart by value, not shadow.
+      boxShadow: {
+        sm: 'none',
+        DEFAULT: 'none',
+        md: 'none',
+        lg: '0 8px 24px rgb(0 0 0 / 0.45)',
+        xl: '0 8px 24px rgb(0 0 0 / 0.45)',
+        '2xl': '0 8px 24px rgb(0 0 0 / 0.45)',
+        menu: '0 8px 24px rgb(0 0 0 / 0.45)',
+      },
+      // V5 durations and curves.
+      transitionDuration: { 0: '0ms', 1: '100ms', 2: '180ms', 3: '240ms', 4: '400ms' },
+      transitionTimingFunction: { out: 'cubic-bezier(0.23, 1, 0.32, 1)', 'in-out': 'cubic-bezier(0.77, 0, 0.175, 1)' },
       keyframes: {
         'fade-in': {
-          from: { opacity: '0', transform: 'translateY(8px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
+          from: { opacity: '0' },
+          to: { opacity: '1' },
         },
         'slide-in': {
           from: { transform: 'translateX(-100%)' },
@@ -119,9 +148,9 @@ const config: Config = {
         },
       },
       animation: {
-        'fade-in': 'fade-in 0.3s ease-out',
+        'fade-in': 'fade-in 100ms ease-out',
         'slide-in': 'slide-in 0.3s ease-out',
-        'glow-pulse': 'glow-pulse 2s ease-in-out infinite',
+        'glow-pulse': 'none',
         'xp-fill': 'xp-fill 1s ease-out forwards',
       },
     },

@@ -1,0 +1,641 @@
+{
+  "or": {
+    "name": "Or",
+    "family": "sombre profond · défaut",
+    "input": {
+      "bg": "#110C07",
+      "primary": "#F3DE8C",
+      "secondary": "#CDC3AF"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#110C07",
+      "surface": "#1B140D",
+      "raised": "#261F16",
+      "sidebar": "#1A1107",
+      "sidebarHover": "#251B11",
+      "sidebarActive": "#372C18",
+      "sidebarActiveText": "#F3DE8C",
+      "rule": "#4A423A",
+      "ruleStrong": "#5F574E",
+      "field": "#827A71",
+      "textLow": "#BBB4AD",
+      "text": "#D4CEC8",
+      "textHi": "#F3EFEB",
+      "accent": "#F3DE8C",
+      "onAccent": "#000000",
+      "secondary": "#CDC3AF",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DEAA93"
+    },
+    "warnings": [],
+    "adjusted": []
+  },
+  "noir": {
+    "name": "Noir",
+    "family": "sombre profond · neutre",
+    "input": {
+      "bg": "#000000",
+      "primary": "#F2F2F2",
+      "secondary": "#9A9A9A"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#000000",
+      "surface": "#121212",
+      "raised": "#1D1D1D",
+      "sidebar": "#060606",
+      "sidebarHover": "#0F0F0F",
+      "sidebarActive": "#232323",
+      "sidebarActiveText": "#F2F2F2",
+      "rule": "#424242",
+      "ruleStrong": "#575757",
+      "field": "#7A7A7A",
+      "textLow": "#B4B4B4",
+      "text": "#CECECE",
+      "textHi": "#EFEFEF",
+      "accent": "#F2F2F2",
+      "onAccent": "#000000",
+      "secondary": "#B4B4B4",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DDA992"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #9A9A9A → #B4B4B4 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "graphite": {
+    "name": "Graphite",
+    "family": "sombre doux · neutre",
+    "input": {
+      "bg": "#252628",
+      "primary": "#C6B1F0",
+      "secondary": "#A7AEBB"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#252628",
+      "surface": "#322F30",
+      "raised": "#3E3A3B",
+      "sidebar": "#2D2D2D",
+      "sidebarHover": "#383838",
+      "sidebarActive": "#45424A",
+      "sidebarActiveText": "#D4C0FE",
+      "rule": "#545454",
+      "ruleStrong": "#676767",
+      "field": "#888888",
+      "textLow": "#C0C0C0",
+      "text": "#D9D9D9",
+      "textHi": "#F6F6F6",
+      "accent": "#D4C0FE",
+      "onAccent": "#000000",
+      "secondary": "#B9C0CD",
+      "fatale": "#FFA99D",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#8AC6F9",
+      "behind": "#E9B49D"
+    },
+    "warnings": [],
+    "adjusted": [
+      "primaire #C6B1F0 → #CBB6F5 (Lc 60 sur les surfaces)",
+      "secondaire #A7AEBB → #B9C0CD (Lc 60 sur les surfaces)",
+      "primaire #CBB6F5 → #D4C0FE (texte du bouton Lc 75)"
+    ]
+  },
+  "abysse": {
+    "name": "Abysse",
+    "family": "sombre profond · bleu marine",
+    "input": {
+      "bg": "#02081B",
+      "primary": "#85E2ED",
+      "secondary": "#8CA4D8"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#02081B",
+      "surface": "#051029",
+      "raised": "#0C1C39",
+      "sidebar": "#020C2A",
+      "sidebarHover": "#081735",
+      "sidebarActive": "#0E2946",
+      "sidebarActiveText": "#85E2ED",
+      "rule": "#394354",
+      "ruleStrong": "#4E586A",
+      "field": "#717B8D",
+      "textLow": "#ACB5C4",
+      "text": "#C8CFDC",
+      "textHi": "#EAEFF7",
+      "accent": "#85E2ED",
+      "onAccent": "#000000",
+      "secondary": "#9CB5E9",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DDA992"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #8CA4D8 → #9CB5E9 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "marine": {
+    "name": "Marine",
+    "family": "sombre doux · bleu marine",
+    "input": {
+      "bg": "#122239",
+      "primary": "#E5D99C",
+      "secondary": "#84B3CA"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#122239",
+      "surface": "#172C4A",
+      "raised": "#1F375A",
+      "sidebar": "#10284A",
+      "sidebarHover": "#1B3457",
+      "sidebarActive": "#2E4359",
+      "sidebarActiveText": "#E5D99C",
+      "rule": "#465263",
+      "ruleStrong": "#596577",
+      "field": "#7A8697",
+      "textLow": "#B5BFCE",
+      "text": "#CFD8E4",
+      "textHi": "#F0F5FD",
+      "accent": "#E5D99C",
+      "onAccent": "#000000",
+      "secondary": "#95C5DC",
+      "fatale": "#FFA79B",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#88C4F6",
+      "behind": "#E7B29A"
+    },
+    "warnings": [
+      "couleur primaire proche de « grave » (écart de teinte 36°, ΔE 0.082) : les glyphes restent, la couleur perd son sens"
+    ],
+    "adjusted": [
+      "secondaire #84B3CA → #95C5DC (Lc 60 sur les surfaces)"
+    ]
+  },
+  "acier": {
+    "name": "Acier",
+    "family": "sombre doux · bleu acier",
+    "input": {
+      "bg": "#243037",
+      "primary": "#B6F2F1",
+      "secondary": "#9FB5C2"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#243037",
+      "surface": "#2B3B44",
+      "raised": "#354751",
+      "sidebar": "#243844",
+      "sidebarHover": "#2F4450",
+      "sidebarActive": "#39525D",
+      "sidebarActiveText": "#B6F2F1",
+      "rule": "#4F5E66",
+      "ruleStrong": "#617079",
+      "field": "#819099",
+      "textLow": "#BAC7CE",
+      "text": "#D5DFE6",
+      "textHi": "#F4FBFF",
+      "accent": "#B6F2F1",
+      "onAccent": "#000000",
+      "secondary": "#B2C8D5",
+      "fatale": "#FFB2A7",
+      "grave": "#FEB879",
+      "win": "#78D98F",
+      "blue": "#8FCBFE",
+      "behind": "#EFBAA2"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #9FB5C2 → #B2C8D5 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "givre": {
+    "name": "Givre",
+    "family": "clair · bleu glace",
+    "input": {
+      "bg": "#ECF5FA",
+      "primary": "#1E4B8D",
+      "secondary": "#177F8E"
+    },
+    "polarity": "clair",
+    "tokens": {
+      "ground": "#ECF5FA",
+      "surface": "#E3EDF3",
+      "raised": "#D9E5EC",
+      "sidebar": "#F5FBFE",
+      "sidebarHover": "#E3F3FC",
+      "sidebarActive": "#D9E5F1",
+      "sidebarActiveText": "#1E4B8D",
+      "rule": "#C8D4DA",
+      "ruleStrong": "#BAC6CD",
+      "field": "#A0AAB0",
+      "textLow": "#656C71",
+      "text": "#41474B",
+      "textHi": "#1E2123",
+      "accent": "#1E4B8D",
+      "onAccent": "#FFFFFF",
+      "secondary": "#067483",
+      "fatale": "#B1473D",
+      "grave": "#9C5906",
+      "win": "#007A36",
+      "blue": "#356F9D",
+      "behind": "#8F5F4A"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #177F8E → #067483 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "cuir": {
+    "name": "Cuir",
+    "family": "sombre doux · marron",
+    "input": {
+      "bg": "#321F14",
+      "primary": "#E9DEBD",
+      "secondary": "#8DB1C6"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#321F14",
+      "surface": "#402719",
+      "raised": "#4E3221",
+      "sidebar": "#3F2311",
+      "sidebarHover": "#4C2E1D",
+      "sidebarActive": "#583D29",
+      "sidebarActiveText": "#E9DEBD",
+      "rule": "#624E43",
+      "ruleStrong": "#756155",
+      "field": "#968276",
+      "textLow": "#CDBBB2",
+      "text": "#E4D5CD",
+      "textHi": "#FCF3EE",
+      "accent": "#E9DEBD",
+      "onAccent": "#000000",
+      "secondary": "#A0C4D9",
+      "fatale": "#FFA99D",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#89C5F7",
+      "behind": "#E7B39B"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #8DB1C6 → #A0C4D9 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "cafe": {
+    "name": "Café",
+    "family": "sombre profond · marron",
+    "input": {
+      "bg": "#130803",
+      "primary": "#F0E7D6",
+      "secondary": "#8FB3AE"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#130803",
+      "surface": "#1E1006",
+      "raised": "#2B190E",
+      "sidebar": "#1E0C02",
+      "sidebarHover": "#29160A",
+      "sidebarActive": "#3B291C",
+      "sidebarActiveText": "#F0E7D6",
+      "rule": "#4E3F35",
+      "ruleStrong": "#64544A",
+      "field": "#87776E",
+      "textLow": "#BFB2A9",
+      "text": "#D7CCC5",
+      "textHi": "#F5EEEA",
+      "accent": "#F0E7D6",
+      "onAccent": "#000000",
+      "secondary": "#97BCB7",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DDA992"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #8FB3AE → #97BCB7 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "bronze": {
+    "name": "Bronze",
+    "family": "sombre doux · marron",
+    "input": {
+      "bg": "#281D0F",
+      "primary": "#E9D6A7",
+      "secondary": "#84BEB9"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#281D0F",
+      "surface": "#342613",
+      "raised": "#41311B",
+      "sidebar": "#33220B",
+      "sidebarHover": "#3F2D16",
+      "sidebarActive": "#4D3B21",
+      "sidebarActiveText": "#E9D6A7",
+      "rule": "#594C3C",
+      "ruleStrong": "#6D6050",
+      "field": "#8E8171",
+      "textLow": "#C6BBAE",
+      "text": "#DED4C9",
+      "textHi": "#F9F3EC",
+      "accent": "#E9D6A7",
+      "onAccent": "#000000",
+      "secondary": "#8DC7C2",
+      "fatale": "#FEA498",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#86C2F5",
+      "behind": "#E5B099"
+    },
+    "warnings": [
+      "couleur primaire proche de « grave » (écart de teinte 26°, ΔE 0.077) : les glyphes restent, la couleur perd son sens"
+    ],
+    "adjusted": [
+      "secondaire #84BEB9 → #8DC7C2 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "cramoisi": {
+    "name": "Cramoisi",
+    "family": "sombre profond · rouge",
+    "input": {
+      "bg": "#210104",
+      "primary": "#ECDEAA",
+      "secondary": "#DBA4C8"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#210104",
+      "surface": "#300208",
+      "raised": "#400810",
+      "sidebar": "#2B0207",
+      "sidebarHover": "#380B10",
+      "sidebarActive": "#48211C",
+      "sidebarActiveText": "#ECDEAA",
+      "rule": "#553E3E",
+      "ruleStrong": "#6B5353",
+      "field": "#8E7675",
+      "textLow": "#C6B1B0",
+      "text": "#DDCBCB",
+      "textHi": "#F8EDED",
+      "accent": "#ECDEAA",
+      "onAccent": "#000000",
+      "secondary": "#DCA5C9",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DEAA93"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #DBA4C8 → #DCA5C9 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "bordeaux": {
+    "name": "Bordeaux",
+    "family": "sombre doux · rouge vin",
+    "input": {
+      "bg": "#37151E",
+      "primary": "#F2E3C3",
+      "secondary": "#C8A4C3"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#37151E",
+      "surface": "#471A27",
+      "raised": "#572331",
+      "sidebar": "#441724",
+      "sidebarHover": "#51232F",
+      "sidebarActive": "#5F353A",
+      "sidebarActiveText": "#F2E3C3",
+      "rule": "#614A4F",
+      "ruleStrong": "#755D61",
+      "field": "#967E82",
+      "textLow": "#CCB8BC",
+      "text": "#E3D2D5",
+      "textHi": "#FDF2F4",
+      "accent": "#F2E3C3",
+      "onAccent": "#000000",
+      "secondary": "#D7B2D2",
+      "fatale": "#FEA69B",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#87C3F6",
+      "behind": "#E6B19A"
+    },
+    "warnings": [],
+    "adjusted": [
+      "secondaire #C8A4C3 → #D7B2D2 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "foret": {
+    "name": "Forêt",
+    "family": "sombre profond · vert",
+    "input": {
+      "bg": "#05100B",
+      "primary": "#EDD8AE",
+      "secondary": "#8DB9AC"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#05100B",
+      "surface": "#0A1A13",
+      "raised": "#12251D",
+      "sidebar": "#031810",
+      "sidebarHover": "#0D231A",
+      "sidebarActive": "#233225",
+      "sidebarActiveText": "#EDD8AE",
+      "rule": "#384740",
+      "ruleStrong": "#4C5C54",
+      "field": "#707F78",
+      "textLow": "#ABB9B2",
+      "text": "#C6D2CC",
+      "textHi": "#EAF1EE",
+      "accent": "#EDD8AE",
+      "onAccent": "#000000",
+      "secondary": "#92BFB1",
+      "fatale": "#FE9C8F",
+      "grave": "#FEB879",
+      "win": "#75D78D",
+      "blue": "#81BCEF",
+      "behind": "#DEAA93"
+    },
+    "warnings": [
+      "couleur primaire proche de « grave » (écart de teinte 22°, ΔE 0.083) : les glyphes restent, la couleur perd son sens"
+    ],
+    "adjusted": [
+      "secondaire #8DB9AC → #92BFB1 (Lc 60 sur les surfaces)"
+    ]
+  },
+  "craie": {
+    "name": "Craie",
+    "family": "clair · crème",
+    "input": {
+      "bg": "#F4EFE7",
+      "primary": "#2D457D",
+      "secondary": "#716146"
+    },
+    "polarity": "clair",
+    "tokens": {
+      "ground": "#F4EFE7",
+      "surface": "#FEFBF6",
+      "raised": "#FFFFFF",
+      "sidebar": "#FEF5E7",
+      "sidebarHover": "#F4EBDD",
+      "sidebarActive": "#E2DFDB",
+      "sidebarActiveText": "#2D457D",
+      "rule": "#F0EADF",
+      "ruleStrong": "#D7D0C6",
+      "field": "#BBB5AC",
+      "textLow": "#7B766F",
+      "text": "#56534D",
+      "textHi": "#2A2926",
+      "accent": "#2D457D",
+      "onAccent": "#FFFFFF",
+      "secondary": "#716146",
+      "fatale": "#C3584D",
+      "grave": "#AE6A23",
+      "win": "#228B46",
+      "blue": "#457FAE",
+      "behind": "#A06F5A"
+    },
+    "warnings": [],
+    "adjusted": []
+  },
+  "perso-blanc": {
+    "name": "Perso · blanc pur",
+    "family": "personnalisé",
+    "input": {
+      "bg": "#FFFFFF",
+      "primary": "#1F6FEB",
+      "secondary": "#6E40C9"
+    },
+    "polarity": "clair",
+    "tokens": {
+      "ground": "#FFFFFF",
+      "surface": "#F9F6F7",
+      "raised": "#F2EDEE",
+      "sidebar": "#FFFFFF",
+      "sidebarHover": "#F5F5F5",
+      "sidebarActive": "#E5EFFF",
+      "sidebarActiveText": "#1F6FEB",
+      "rule": "#DDDDDD",
+      "ruleStrong": "#D0D0D0",
+      "field": "#B4B4B4",
+      "textLow": "#797979",
+      "text": "#575757",
+      "textHi": "#353535",
+      "accent": "#1F6FEB",
+      "onAccent": "#FFFFFF",
+      "secondary": "#6E40C9",
+      "fatale": "#C2564B",
+      "grave": "#AC6820",
+      "win": "#208A44",
+      "blue": "#447DAC",
+      "behind": "#9E6E58"
+    },
+    "warnings": [],
+    "adjusted": []
+  },
+  "perso-rouge": {
+    "name": "Perso · rouge vif",
+    "family": "personnalisé",
+    "input": {
+      "bg": "#B3122E",
+      "primary": "#FFE08A",
+      "secondary": "#FFFFFF"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#81001B",
+      "surface": "#7F2E32",
+      "raised": "#93363A",
+      "sidebar": "#6B3A3A",
+      "sidebarHover": "#794646",
+      "sidebarActive": "#825347",
+      "sidebarActiveText": "#FFE08A",
+      "rule": "#7F6665",
+      "ruleStrong": "#917776",
+      "field": "#AE9594",
+      "textLow": "#E1CCCB",
+      "text": "#F7E5E4",
+      "textHi": "#FFFFFF",
+      "accent": "#FFE08A",
+      "onAccent": "#000000",
+      "secondary": "#FFFFFF",
+      "fatale": "#FFC1B8",
+      "grave": "#FFC492",
+      "win": "#83E59A",
+      "blue": "#A7D6FF",
+      "behind": "#FBC5AD"
+    },
+    "warnings": [
+      "couleur primaire proche de « grave » (écart de teinte 29°, ΔE 0.075) : les glyphes restent, la couleur perd son sens",
+      "fond dans la teinte de « fatale » : la couleur fatale se lit mal, seuls les glyphes la distinguent"
+    ],
+    "adjusted": [
+      "fond assombri de #B3122E à #81001B pour garder le texte lisible"
+    ]
+  },
+  "perso-gris": {
+    "name": "Perso · gris moyen",
+    "family": "personnalisé",
+    "input": {
+      "bg": "#7F7F7F",
+      "primary": "#E85D2A",
+      "secondary": "#3A7BD5"
+    },
+    "polarity": "sombre",
+    "tokens": {
+      "ground": "#444444",
+      "surface": "#4F4F4F",
+      "raised": "#5B5B5B",
+      "sidebar": "#4B4B4B",
+      "sidebarHover": "#575757",
+      "sidebarActive": "#655D5B",
+      "sidebarActiveText": "#FFFFFF",
+      "rule": "#6F6F6F",
+      "ruleStrong": "#808080",
+      "field": "#9E9E9E",
+      "textLow": "#D3D3D3",
+      "text": "#EBEBEB",
+      "textHi": "#FFFFFF",
+      "accent": "#FFC6B4",
+      "onAccent": "#000000",
+      "secondary": "#B8D5FE",
+      "fatale": "#FFC5BC",
+      "grave": "#FFC898",
+      "win": "#85E79C",
+      "blue": "#ABD8FE",
+      "behind": "#FDC7AF"
+    },
+    "warnings": [
+      "couleur primaire proche de « fatale » (écart de teinte 10°, ΔE 0.012) : les glyphes restent, la couleur perd son sens",
+      "couleur primaire proche de « grave » (écart de teinte 24°, ΔE 0.038) : les glyphes restent, la couleur perd son sens"
+    ],
+    "adjusted": [
+      "fond assombri de #7F7F7F à #444444 pour garder le texte lisible",
+      "primaire #E85D2A → #FFC6B4 (Lc 60 sur les surfaces)",
+      "secondaire #3A7BD5 → #B8D5FE (Lc 60 sur les surfaces)"
+    ]
+  }
+}

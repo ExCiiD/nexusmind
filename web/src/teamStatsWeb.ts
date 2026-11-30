@@ -38,8 +38,8 @@ function remember(id: string, body: any): void {
   while (bodies.size > MATCH_CACHE_MAX) bodies.delete(bodies.keys().next().value as string)
 }
 
-/** Match bodies by id, from the cache first; the missing ones fetched per region, a few at a time. */
-async function matchBodies(byRegion: Map<string, string[]>): Promise<Map<string, any>> {
+/** Match bodies by id, from the cache first; the missing ones fetched per region, a few at a time. Also the tryouts SoloQ tab's. */
+export async function matchBodies(byRegion: Map<string, string[]>): Promise<Map<string, any>> {
   const out = new Map<string, any>()
   const waits: Array<Promise<void>> = []
   for (const [region, ids] of byRegion) {

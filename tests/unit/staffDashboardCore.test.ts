@@ -3,7 +3,7 @@ import { getStaffDashboard } from '../../src/lib/staffDashboardCore'
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'in', 'limit', 'order']) c[m] = vi.fn().mockReturnValue(c)
+  for (const m of ['select', 'eq', 'in', 'limit', 'order', 'range']) c[m] = vi.fn().mockReturnValue(c)
   c.then = (resolve: (v: unknown) => void) => resolve(result)
   return c
 }

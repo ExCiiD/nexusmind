@@ -14,10 +14,14 @@ import { extractGameEvents, type GameEvent } from '../eventExtractor'
 import { analyzeLanePhase, type LanePhaseResult } from '../lanePhaseAnalyzer'
 import { autoDetectMistakesSilently, type ParsedMatch } from '../mistakeAutoDetect'
 import { getMemoDetailedStats, setMemoDetailedStats } from '../detailedStatsMemo'
-import { readMatch, readSummaries, readTimeline, saveMatch, saveTimeline, timelineFromRow, writeSummaries } from '../matchStore'
+import { readMatch, readSummaries, readTimeline, roflMatchIdsIn, saveMatch, saveTimeline, timelineFromRow, writeSummaries } from '../matchStore'
 import { pickStored, readStoredDetailedStats, storeDetailedStats } from '../detailedStatsStore'
 import { withRiotPriority, type RiotPriority } from '../riotPriority'
 import { platformOfMatchId } from '../gameCatchUpCore'
+import { pendingTimeline } from '../timelinePrefetch'
+import { historyStatsFromGame, mergeHistoryIds, queueTypesFor } from '../matchHistoryCore'
+import { isRoflMatch } from '../roflCore'
+import { resyncGameFromMatch } from '../roflImport'
 import { buildMomentNotes } from '../reviewNotes'
 
 let autoSnapshotRunning = false
@@ -234,6 +238,10 @@ export async function ensureMatchCache(gameId: string, forceRefetch: boolean, lo
   const game = await prisma.game.findUnique({ where: { id: gameId } })
   if (!game) return { ok: false, reason: 'no-game', message: 'Game record not found.' }
   if (!game.matchId) return { ok: false, reason: 'no-match-id', message: 'This game has no matchId yet — try "Try to link" first.' }
+  // 29/11/2026: a game that just ended carries `live_<ts>` until its Riot match is found: nothing to ask Riot yet (the
+  // review page opens before that now, and its loads used to send this id to Riot). The page reloads on game:updated.
+  // (Same prefix as src/lib/provisionalMatch.ts, which the renderer uses.)
+  if (game.matchId.startsWith('live_')) return { ok: false, reason: 'no-match-id', message: 'The Riot match of this game is not available yet.', matchId: game.matchId }
 
   const user = await prisma.user.findFirst({ where: { isActive: true } })
   if (!user) return { ok: false, reason: 'no-user', message: 'No active user.', matchId: game.matchId }
@@ -256,6 +264,21 @@ export async function ensureMatchCache(gameId: string, forceRefetch: boolean, lo
     ? { matchJson: row.matchJson, timelineJson: timelineFromRow(prisma, game.matchId, row.timelineJson) }
     : null
 
+  // 30/11/2026: a body built from a .rofl replay has no timeline and its participant order is not Riot's. Riot's own
+  // body replaces it as soon as Riot has the match; until then nothing that needs a timeline runs on it.
+  if (cached?.matchJson && isRoflMatch(cached.matchJson)) {
+    try {
+      const matchData = await getMatch(game.matchId, platform)
+      await saveMatch(prisma, game.matchId, matchData)
+      cached = { matchJson: JSON.stringify(matchData), timelineJson: cached.timelineJson }
+      // Cyber R4: the game row follows (win, queue, exact stats), no replay-derived figure stays behind.
+      await resyncGameFromMatch(game.matchId, matchData)
+      console.log(`[${logPrefix}] Riot body replaces the replay body for ${game.matchId}`)
+    } catch {
+      return { ok: false, reason: 'match-fetch-failed', message: 'Only the replay (.rofl) data is available for this game: no timeline.', matchId: game.matchId }
+    }
+  }
+
   if (!cached?.matchJson) {
     try {
       const matchData = await getMatch(game.matchId, platform)
@@ -270,7 +293,8 @@ export async function ensureMatchCache(gameId: string, forceRefetch: boolean, lo
 
   if (!cached?.timelineJson) {
     try {
-      const timelineData = await getMatchTimeline(game.matchId, platform)
+      // The request the post-game enrich already started, when there is one (timelinePrefetch.ts).
+      const timelineData = (await pendingTimeline(game.matchId)) ?? await getMatchTimeline(game.matchId, platform)
       await saveTimeline(prisma, game.matchId, timelineData)
       cached = { matchJson: cached!.matchJson, timelineJson: JSON.stringify(timelineData) }
       const fc = timelineData?.info?.frames?.length ?? 0
@@ -430,9 +454,11 @@ async function loadGameEventsParsed(gameId: string, forceRefetch: boolean): Prom
  * mistakes with a linked recording, auto-bookmarks them — MX5) — so mistakes
  * are already there when the player opens the review (AUDIT_REGLES_METIER MX2).
  */
-export async function prefetchGameAnalysis(gameId: string): Promise<void> {
+export async function prefetchGameAnalysis(gameId: string, hooks: { afterMistakes?: () => Promise<void> | void } = {}): Promise<void> {
   const { result, parsed } = await loadGameEventsParsed(gameId, false)
   if (result.diag.reason === 'ok') await autoDetectMistakesSilently(gameId, parsed)
+  // 29/11/2026: the open review page shows the markers and mistakes now, before the lane phase report below.
+  if (result.diag.reason === 'ok') await Promise.resolve(hooks.afterMistakes?.()).catch(() => {})
   // 20/11/2026: the lane phase report too, from the timeline just cached, so its page opens at once.
   if (result.diag.reason === 'ok') await loadLanePhase(gameId, false, parsed).catch(() => {})
 }
@@ -603,7 +629,17 @@ export function registerStatsHandlers() {
       if (!user) throw new Error('No user found')
 
       const accounts = await prisma.account.findMany({ where: { userId: user.id } })
-      const { matchIds, allPuuids } = await getAggregatedMatchIds(user, accounts, Math.min(count, 50))
+      const limit = Math.min(count, 50)
+      const { matchIds: riotIds, allPuuids } = await getAggregatedMatchIds(user, accounts, limit)
+      // 30/11/2026: the local games too (same queues as the Riot list): without a session, offline or with the proxy
+      // down, Historique used to say "no recent game" while they were in the DB (matchHistoryCore.ts).
+      const localGames = await prisma.game.findMany({
+        where: { session: { userId: user.id }, queueType: { in: queueTypesFor(user.queueFilter) }, NOT: { matchId: { startsWith: 'live_' } } },
+        orderBy: { gameEndAt: 'desc' },
+        take: limit,
+        select: { matchId: true },
+      }).catch(() => [] as Array<{ matchId: string }>)
+      const matchIds = mergeHistoryIds(riotIds, localGames.map((g) => g.matchId))
       if (matchIds.length === 0) return []
 
       // AUDIT_PERF_2 gain 7: the stored summaries first (one query), a match body is parsed only when its summary
@@ -613,6 +649,9 @@ export function registerStatsHandlers() {
         where: { matchId: { in: matchIds } },
         include: { review: { select: { id: true } } },
       })).map((g) => [g.matchId, g]))
+      const userPuuid = user.puuid
+      // 30/11/2026: games imported from a replay show « partiel (replay) » (no timeline behind them).
+      const partial = await roflMatchIdsIn(prisma, matchIds)
 
       const results = await Promise.allSettled(
         matchIds.map(async (id: string) => {
@@ -620,9 +659,27 @@ export function registerStatsHandlers() {
           if (!hit) {
             let matchData = await readMatch(prisma, id)
             if (!matchData) {
-              // The match id names its server (AUDIT_PERF_2 gain 2), not the main account's region.
-              matchData = await getMatch(id, platformOfMatchId(id) || user.region)
-              await saveMatch(prisma, id, matchData, { overwrite: false })
+              try {
+                // The match id names its server (AUDIT_PERF_2 gain 2), not the main account's region.
+                matchData = await getMatch(id, platformOfMatchId(id) || user.region)
+                await saveMatch(prisma, id, matchData, { overwrite: false })
+              } catch (err) {
+                // No body and no Riot (no session, offline): a local game is shown from its own row.
+                const local = dbGames.get(id)
+                if (!local) throw err
+                return {
+                  gameId: local.id,
+                  partialReplay: partial.has(id),
+                  ...historyStatsFromGame(local),
+                  imported: true,
+                  reviewed: !!local.review,
+                  reviewLevel: reviewLevelOfRow(local),
+                  watchedSec: local.watchedSec ?? 0,
+                  reviewStatus: local.reviewStatus ?? (local.review ? 'reviewed' : 'pending'),
+                  accountName: resolveAccountName(userPuuid, user, accounts),
+                  accountProfileIconId: resolveAccountIconId(userPuuid, user, accounts),
+                }
+              }
             }
             const puuid = resolvePuuid(matchData, allPuuids)
             if (!puuid) return null
@@ -636,6 +693,7 @@ export function registerStatsHandlers() {
 
           return {
             gameId: dbGame?.id ?? null,
+            partialReplay: partial.has(id),
             ...stats,
             imported: !!dbGame,
             reviewed: !!dbGame?.review,
@@ -688,6 +746,7 @@ export function registerStatsHandlers() {
             ...parsed,
             meta: {
               ...parsed.meta,
+              partialReplay: cached ? isRoflMatch(cached.matchJson) : false,
               accountName: resolvedPuuid
                 ? resolveAccountName(resolvedPuuid, user, accounts)
                 : (user.displayName || user.summonerName),
@@ -706,7 +765,10 @@ export function registerStatsHandlers() {
         await saveMatch(prisma, matchId, matchData, { overwrite: false })
       }
 
-      if (!timelineData) {
+      // A body built from a replay has no timeline, and Riot's (if any) does not follow its participant order: never mixed.
+      const partialReplay = isRoflMatch(matchData)
+      if (partialReplay) timelineData = null
+      if (!timelineData && !partialReplay) {
         try {
           timelineData = await getMatchTimeline(matchId, platform)
         } catch (err) {
@@ -736,6 +798,7 @@ export function registerStatsHandlers() {
         ...detailed,
         meta: {
           ...detailed.meta,
+          partialReplay,
           accountName: resolveAccountName(puuid, user, accounts),
           accountProfileIconId: resolveAccountIconId(puuid, user, accounts),
         },

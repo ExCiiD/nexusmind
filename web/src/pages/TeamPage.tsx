@@ -13,7 +13,22 @@ import { ChampPoolTab } from '@/pages/Team/ChampPoolTab'
 import { DraftTab } from '@/pages/Team/DraftTab'
 import { ScoutingTab } from '@/pages/Team/ScoutingTab'
 import { DraftSimSection } from '@/components/analyst/DraftJournalSection'
-import { useTabParam } from '@/components/team/TeamSection'
+import { SectionTabs, useTabParam } from '@/components/team/TeamSection'
+import { NextScrimBand, PhoneRoster, useNextScrim } from '@/components/team/NextScrimBand'
+
+/** True below 768 px (the web app's phone layout). */
+function useIsPhone(): boolean {
+  const query = '(max-width: 767px)'
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(query)
+    if (!m) return
+    const on = () => setPhone(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return phone
+}
 import { NoTeamPage } from '@/components/team/NoTeamPage'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
@@ -47,6 +62,8 @@ export function TeamPage() {
   const [myTeam, setMyTeam] = useState<Team | null>(null)
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useTabParam(TAB_IDS, 'roster')
+  const isPhone = useIsPhone()
+  const next = useNextScrim(groupId)
 
   useEffect(() => {
     if (!groupId && teamGroups.length > 0) setGroupId(teamGroups[0].id)
@@ -77,7 +94,7 @@ export function TeamPage() {
   useSharedDataRefresh(['team', 'members'], refresh, { groupId, enabled: !!groupId })
 
   if (collabLoading) {
-    return <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" />
+    return <Loader2 className="h-6 w-6 animate-spin text-ink-low" />
   }
 
   // § 18.2: without any group, « Rejoins une équipe ».
@@ -86,8 +103,8 @@ export function TeamPage() {
   if (teamGroups.length === 0) {
     return (
       <div className="space-y-4 animate-fade-in">
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('web.team.title', { defaultValue: 'Team' })}</h1>
-        <Card className="p-6 text-center text-hextech-text-dim">
+        <h1 className="font-display text-2xl font-bold text-ink-hi">{t('web.team.title', { defaultValue: 'Team' })}</h1>
+        <Card className="p-6 text-center text-ink-low">
           {t('web.team.noGroup', { defaultValue: 'No team group yet — create or join one from the Coaching page\'s Groups tab.' })}
         </Card>
       </div>
@@ -102,40 +119,44 @@ export function TeamPage() {
   ]
 
   return (
-    <div className={cn('animate-fade-in', tab === 'roster' ? 'flex min-h-[calc(100dvh-4rem)] flex-col gap-4' : 'space-y-4')}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('web.team.title', { defaultValue: 'Team' })}</h1>
+    // Refonte v2 (lot 4, A-5 / S-4): the common rule — the title then the group on a phone, tabs that scroll sideways.
+    <div className={cn('animate-fade-in', tab === 'roster' && !isPhone ? 'flex min-h-[calc(100dvh-4rem)] flex-col gap-4' : 'space-y-4')}>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 className="t-section md:t-page">{activeGroup?.name ?? t('web.team.title', { defaultValue: 'Team' })}</h1>
         {teamGroups.length > 1 && (
           <select
             value={groupId ?? ''}
             onChange={(e) => setGroupId(e.target.value)}
-            className="rounded border border-hextech-border-dim bg-hextech-elevated px-2 py-1 text-sm text-hextech-text"
+            aria-label={t('coaching.switcher.label')}
+            className="h-10 w-full rounded-md border border-field bg-surface px-3 text-sm text-ink-hi md:h-9 md:w-64"
           >
             {teamGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         )}
       </div>
 
-      <div className="flex border-b border-hextech-border-dim overflow-x-auto">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap',
-              tab === id ? 'border-hextech-gold text-hextech-gold-bright' : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs tabs={TABS} active={tab} onChange={setTab} />
 
-      <div className={cn(tab === 'roster' && 'flex flex-1 flex-col')}>
+      <div className={cn(tab === 'roster' && !isPhone && 'flex flex-1 flex-col gap-6')}>
         {tab === 'roster' && (
           <PanelErrorBoundary key="roster" label="Roster">
-            <RosterTab team={myTeam} loading={loading} onChange={load} fill actions={activeGroup ? <RosterLinkButton group={activeGroup} /> : undefined} />
+            {groupId && <NextScrimBand groupId={groupId} next={next} compact={isPhone} canRemind={!!activeGroup && isLegacyStaff(activeGroup.myRole, activeGroup.myStaffRoles)} />}
+            {isPhone ? (
+              // A phone (v2/8): one player per line with their availability; the cards (edit, lane, champions) fold below.
+              <div className="mt-4 space-y-4">
+                <PhoneRoster members={myTeam?.members ?? []} next={next} canRemind={!!activeGroup && isLegacyStaff(activeGroup.myRole, activeGroup.myStaffRoles)} />
+                <details className="group border-t border-rule pt-3" data-testid="phone-cards">
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-[15px] font-semibold text-ink-hi">
+                    {t('teamV2.cards')}<span aria-hidden className="text-ink-low transition-transform group-open:rotate-90">›</span>
+                  </summary>
+                  <div className="mt-3">
+                    <RosterTab team={myTeam} loading={loading} onChange={load} actions={activeGroup ? <RosterLinkButton group={activeGroup} /> : undefined} />
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <RosterTab team={myTeam} loading={loading} onChange={load} fill actions={activeGroup ? <RosterLinkButton group={activeGroup} /> : undefined} />
+            )}
           </PanelErrorBoundary>
         )}
         {tab === 'pool' && (

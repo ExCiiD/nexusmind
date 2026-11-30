@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { severityLevelOf, SEVERITY } from '@/lib/severity'
+import { ChampName } from '@/components/ChampName'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { SoloPlayerSheet, soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import type { SessionPrefillState } from '@/components/MicroReview/usePrepareSession'
@@ -16,7 +19,7 @@ import type { Fundamental, FundamentalCategory, KPI } from '@/lib/constants/fund
 import { FundamentalPickerDialog } from '@/components/Session/FundamentalPickerDialog'
 import { useLocalizedFundamentalList, useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import {
-  Target, Lock, Play, Square, Loader2, X, ChevronRight, ChevronLeft,
+  Target, Lock, Square, Loader2, X, ChevronRight, ChevronLeft,
   Swords, Eye, Clock, CheckCircle, FileSearch, Trash2, Filter, Zap, History, RotateCcw,
   Ban, Pencil, BookOpen, Sparkles, Share2,
 } from 'lucide-react'
@@ -31,9 +34,10 @@ import { SESSION_TEMPLATES, type SessionTemplate } from '@/lib/constants/session
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import { invalidateCached } from '@/lib/queryCache'
 import { levelOfGame } from '@/lib/reviewLevelView'
-import { addObjective as addCustomObjective, canStartSession, cleanObjectives, coachObjectivesOf, completedAssignmentIds, objectiveFromAssignment, parseObjectives, type CustomObjective } from '@/lib/customObjectives'
+import { addObjective as addCustomObjective, newObjectiveId, canStartSession, cleanObjectives, coachObjectivesOf, completedAssignmentIds, objectiveFromAssignment, parseObjectives, type CustomObjective } from '@/lib/customObjectives'
 import { CustomObjectivesEditor } from '@/components/Session/CustomObjectivesEditor'
 import { CustomObjectivesList } from '@/components/Session/CustomObjectivesList'
+import { nf } from '@/lib/format'
 
 type CreationStep = 'objectives' | 'kpis'
 type SessionType = 'live' | 'retroactive'
@@ -61,7 +65,9 @@ export function SessionPage() {
   const [selectedKpiIds, setSelectedKpiIds] = useState<string[]>([])
   const [customNote, setCustomNote] = useState(() => prefill?.customNote ?? '')
   // 20/11: objectives written by the player or assigned by a coach; a session can start with these alone.
-  const [customObjectives, setCustomObjectives] = useState<CustomObjective[]>([])
+  // A starter goal chosen on the first-run Dashboard arrives as a written objective.
+  const starterObjective = (useLocation().state as { starterObjective?: string } | null)?.starterObjective
+  const [customObjectives, setCustomObjectives] = useState<CustomObjective[]>(() => starterObjective ? [{ id: newObjectiveId(), text: starterObjective, source: 'player' }] : [])
   const [creating, setCreating] = useState(false)
   const [ending, setEnding] = useState(false)
   const [endDialogOpen, setEndDialogOpen] = useState(false)
@@ -458,67 +464,53 @@ export function SessionPage() {
     if (sheetParams.get('sheet') === '1') return <SoloPlayerSheet games={activeSession.games} sessionId={activeSession.id} onBack={() => navigate('/session')} />
 
     return (
-      <div className="space-y-4 animate-fade-in">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('session.activeTitle')}</h1>
-            {activeSession.autoStarted && <Badge variant="outline" className="gap-1 border-hextech-gold/50 text-hextech-gold" data-testid="auto-session-badge"><Sparkles className="h-3 w-3" aria-hidden />{t('session.autoBadge')}</Badge>}
-          </div>
-          <p className="text-sm text-hextech-text mt-1">{t('session.activeLock')}</p>
-        </div>
+      <div className="animate-fade-in">
+        <h1 className="t-page">{t('session.activeTitle')}</h1>
+        <div className="mt-4 grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0 space-y-6">
+            <p className="flex items-center gap-2 text-sm text-ink">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-win" />
+              {t('session.statusLine')}
+              {activeSession.autoStarted && <span className="text-ink-low" data-testid="auto-session-badge">· {t('session.autoBadge')}</span>}
+            </p>
 
-        <Card className="border-hextech-green/30">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-hextech-green" />
-              {t('session.objectiveLabel')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {objLabels.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {objLabels.map((label, i) => (
-                  <Badge key={i} variant="gold" className="text-sm px-3 py-1">
-                    {label}
-                  </Badge>
-                ))}
+            <section aria-label={t('session.objectiveLabel')}>
+              <p className="t-meta">{t('session.objectiveLabel')}</p>
+              {objLabels.length > 0 && <p className="t-section mt-0.5" style={{ fontSize: 24, lineHeight: '30px' }}>{objLabels.join(' · ')}</p>}
+              <div className="mt-1"><CustomObjectivesList objectives={activeObjectives} /></div>
+              {activeSession.customNote && <p className="mt-1 text-sm italic text-ink">"{activeSession.customNote}"</p>}
+              <div className="mt-4 flex items-baseline gap-4">
+                <span className="t-score tabular-nums">{activeSession.games.length}</span>
+                <span className="text-sm text-ink">
+                  {t('session.gamesPlayedCount', { count: activeSession.games.length })}
+                  <span className="block text-ink-low">{t('session.reviewsDone', { done: activeSession.games.filter((g) => levelOfGame(g) !== 'none').length, total: activeSession.games.length })}</span>
+                </span>
               </div>
-            )}
-            <CustomObjectivesList objectives={activeObjectives} />
-            {activeSession.customNote && (
-              <p className="text-sm text-hextech-text italic">"{activeSession.customNote}"</p>
-            )}
-            <div className="text-sm text-hextech-text">
-              {t('session.gamesPlayed')} {activeSession.games.length} |{' '}
-              {t('session.reviewsCompleted')} {activeSession.games.filter((g) => g.review).length}
-            </div>
+            </section>
 
-            <div className="flex gap-3 pt-2 flex-wrap items-center">
-              <Button onClick={() => navigate('/review')}>
-                <Play className="h-4 w-4 mr-2" />
-                {t('session.reviewLatest')}
-              </Button>
+            {/* Game list */}
+            <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
+            <p className="border-b border-rule pb-3 text-sm text-ink-low">{t('session.nextGameWaiting', { n: activeSession.games.length + 1 })}</p>
+
+            {activeSession.games.length > 0 && (
+              <SessionInsightPanel
+                games={activeSession.games}
+                objectiveIds={activeSession.objectiveIds}
+              />
+            )}
+
+            <AssistantCard moment="session" refreshKey={activeSession.games.length} />
+          </div>
+
+          <aside className="min-w-0 space-y-6 xl:border-l xl:border-rule xl:pl-6" aria-label={t('session.betweenGames.title')}>
+            <BetweenGames games={activeSession.games} />
+            <div className="flex flex-col items-stretch gap-2">
+              <Button onClick={() => navigate('/review')}>{t('session.reviewLatest')}</Button>
               <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}
                 onClick={() => navigate('/session?sheet=1')}>
                 {t('playerSheet.myStats')}
               </Button>
-              <Button variant="outline" onClick={handleEnd} disabled={ending}>
-                {ending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Square className="h-4 w-4 mr-2" />}
-                {t('session.endSession')}
-              </Button>
-              <Button variant="outline" onClick={openModifyDialog}>
-                <Pencil className="h-4 w-4 mr-2" />
-                {t('session.modifySession', { defaultValue: 'Modify' })}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setCancelDialogOpen(true)}
-                disabled={cancelling}
-                className="border-[#E24C3A]/40 text-[#E24C3A] hover:bg-[#E24C3A]/10"
-              >
-                {cancelling ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Ban className="h-4 w-4 mr-2" />}
-                {t('session.cancelSession', { defaultValue: 'Cancel Session' })}
-              </Button>
+              <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
               {activeSession.games.length > 0 && (() => {
                 const wins = activeSession.games.filter((g) => g.win).length
                 const losses = activeSession.games.length - wins
@@ -559,25 +551,20 @@ export function SessionPage() {
                   />
                 )
               })()}
-            </div>
 
-            <div className="border-t border-hextech-border-dim pt-3 mt-1">
               <MatchHistoryPicker onImported={loadActiveSession} />
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Game list */}
-        <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
-
-        {activeSession.games.length > 0 && (
-          <SessionInsightPanel
-            games={activeSession.games}
-            objectiveIds={activeSession.objectiveIds}
-          />
-        )}
-
-        <AssistantCard moment="session" refreshKey={activeSession.games.length} />
+            <div className="space-y-2 border-t border-rule pt-4 text-center">
+              <Button variant="ghost" onClick={handleEnd} disabled={ending} className="w-full">
+                {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.endSession')}
+              </Button>
+              <p className="text-xs text-ink-low">{t('session.endNote')}</p>
+              <Button variant="destructive" size="sm" onClick={() => setCancelDialogOpen(true)} disabled={cancelling}>
+                {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.cancelSession', { defaultValue: 'Cancel Session' })}
+              </Button>
+            </div>
+          </aside>
+        </div>
 
         {/* End session analysis dialog */}
         {endDialogOpen && (
@@ -1376,28 +1363,21 @@ function ActiveSessionGameList({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t('session.gamesList.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
+    <section aria-label={t('session.gamesList.title')}>
+      <h2 className="t-section mb-2">{t('session.gamesList.title')}</h2>
+      <div>
         {games.map((game, idx) => {
-          const csPerMin = game.duration > 0 ? (game.cs / (game.duration / 60)).toFixed(1) : '0'
+          const csPerMin = game.duration > 0 ? nf((game.cs / (game.duration / 60)), 1) : '0'
 
           return (
             <div
               key={game.id}
-              className={cn(
-                'rounded-md border p-3 transition-colors',
-                game.win ? 'border-hextech-green/20 bg-hextech-green/5' : 'border-[#E24C3A]/20 bg-[#E24C3A]/5',
-              )}
+              className="border-t border-rule py-2.5"
             >
               <div className="flex items-center gap-3">
                 <span className="text-xs text-hextech-text-dim w-5 shrink-0">#{games.length - idx}</span>
 
-                <Badge variant={game.win ? 'success' : 'destructive'} className="shrink-0">
-                  {game.win ? t('history.win') : t('history.loss')}
-                </Badge>
+                <span className={cn('inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span>
 
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <ChampionMatchup
@@ -1407,11 +1387,11 @@ function ActiveSessionGameList({
                   />
                   <div className="flex flex-col min-w-0">
                     <div className="flex items-center gap-1">
-                      <span className="font-medium text-sm text-hextech-text-bright truncate">{game.champion}</span>
+                      <span className="font-medium text-sm text-hextech-text-bright truncate"><ChampName id={game.champion} /></span>
                       <span className="text-xs text-hextech-text-dim shrink-0">{game.role}</span>
                     </div>
                     {game.opponentChampion && (
-                      <span className="text-[10px] text-hextech-text-dim truncate">vs {game.opponentChampion}</span>
+                      <span className="text-[10px] text-hextech-text-dim truncate">vs <ChampName id={game.opponentChampion} /></span>
                     )}
                   </div>
                 </div>
@@ -1529,7 +1509,39 @@ function ActiveSessionGameList({
             </div>
           )
         })}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * « Entre deux parties » (refonte v2): the one clip worth watching before the next game, taken from the latest game's
+ * worst mistake. Nothing during the loading screen (DECISIONS 29/11): this is only a line on the page.
+ */
+function BetweenGames({ games }: { games: Array<{ id: string }> }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const last = games[0]
+  const { data: worst } = useCachedQuery<{ t: number; level: ReturnType<typeof severityLevelOf>; label: string } | null>(
+    last ? `games:between:${last.id}` : null,
+    async () => {
+      const list = await window.api.listMistakesByGame(last.id)
+      const m = list.slice().sort((a, b) => b.severity - a.severity || a.gameTimeSec - b.gameTimeSec)[0]
+      return m ? { t: m.gameTimeSec, level: severityLevelOf(m.severity), label: m.tag.label } : null
+    },
+  )
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+  return (
+    <section>
+      <h2 className="t-panel">{t('session.betweenGames.title')}</h2>
+      {worst ? (
+        <>
+          <p className="mt-1 text-sm text-ink">{t('session.betweenGames.review', { glyph: SEVERITY[worst.level].glyph, label: worst.label })}</p>
+          <Button variant="outline" className="mt-3 w-full" onClick={() => navigate(`/review?gameId=${last.id}`)}>{t('session.betweenGames.clip', { time: clock(worst.t) })}</Button>
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-ink-low">{last ? t('session.betweenGames.none') : t('session.betweenGames.noGame')}</p>
+      )}
+    </section>
   )
 }

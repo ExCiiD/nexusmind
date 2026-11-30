@@ -4,7 +4,6 @@ import { CheckSquare, ListTodo, Loader2, Plus, Square, Trash2 } from 'lucide-rea
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey, type Group } from '@/lib/collab'
 import { isLegacyStaff } from '@/lib/permissions'
@@ -50,7 +49,7 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [title, setTitle] = useState('')
-  const [assignee, setAssignee] = useState('')
+  const [assignees, setAssignees] = useState<string[]>([])
   const [due, setDue] = useState('')
   const [creating, setCreating] = useState(false)
 
@@ -66,8 +65,10 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
     if (!title.trim()) return
     setCreating(true)
     try {
-      await window.api.tasksCreate(groupId, { title: title.trim(), assigneeId: assignee || null, dueDate: due || null })
-      setTitle(''); setAssignee(''); setDue('')
+      // One task per person: each ticks their own. No one picked = one unassigned task.
+      const targets: Array<string | null> = assignees.length ? assignees : [null]
+      for (const id of targets) await window.api.tasksCreate(groupId, { title: title.trim(), assigneeId: id, dueDate: due || null })
+      setTitle(''); setAssignees([]); setDue('')
       await load()
     } catch (err) { toast({ title: t(collabErrorKey(err)), variant: 'destructive' }) }
     finally { setCreating(false) }
@@ -90,14 +91,25 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
       {isStaff && (
         <div className="flex flex-wrap gap-2 rounded-lg border border-hextech-border-dim p-3">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="flex-1 min-w-[10rem]" placeholder={t('teamOps.taskTitlePlaceholder', { defaultValue: 'e.g. Prep scouting for Rival' })} />
-          <Select value={assignee} onValueChange={setAssignee}>
-            <SelectTrigger className="w-44"><SelectValue placeholder={t('teamOps.unassigned', { defaultValue: 'Unassigned' })} /></SelectTrigger>
-            <SelectContent>
-              {members.map((m) => <SelectItem key={m.userId} value={m.userId}>{m.displayName || m.riotId || m.userId}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <details className="relative">
+            <summary className="flex h-9 w-52 cursor-pointer list-none items-center justify-between rounded-md border border-hextech-border-field bg-hextech-elevated px-3 text-sm text-hextech-text-bright">
+              <span className="truncate">{assignees.length === 0 ? t('teamOps.unassigned', { defaultValue: 'Unassigned' }) : t('teamOps.assignedCount', { count: assignees.length })}</span>
+            </summary>
+            <div className="absolute z-20 mt-1 max-h-64 w-64 overflow-auto rounded-md border border-rule-strong bg-surface p-1 shadow-menu">
+              <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-ink-hi hover:bg-raised">
+                <input type="checkbox" checked={members.length > 0 && assignees.length === members.length} onChange={(e) => setAssignees(e.target.checked ? members.map((m) => m.userId) : [])} />
+                {t('teamOps.everyone')}
+              </label>
+              {members.map((m) => (
+                <label key={m.userId} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-ink hover:bg-raised">
+                  <input type="checkbox" checked={assignees.includes(m.userId)} onChange={(e) => setAssignees((cur) => e.target.checked ? [...cur, m.userId] : cur.filter((x) => x !== m.userId))} />
+                  {m.displayName || m.riotId || m.userId}
+                </label>
+              ))}
+            </div>
+          </details>
           <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="w-40" />
-          <Button size="sm" onClick={create} disabled={!title.trim() || creating}>
+          <Button size="sm" aria-label={t('common.add')} onClick={create} disabled={!title.trim() || creating}>
             {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
         </div>
@@ -118,7 +130,7 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
                   {tsk.assigneeId && <span className="text-xs text-hextech-text-dim">— {nameOf(tsk.assigneeId)}</span>}
                   {tsk.dueDate && <span className="text-xs text-hextech-text-dim">· {new Date(tsk.dueDate).toLocaleDateString(i18n.language)}</span>}
                 </button>
-                {isStaff && <Button size="sm" variant="ghost" onClick={() => remove(tsk.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>}
+                {isStaff && <Button aria-label={t('common.delete')} size="sm" variant="ghost" onClick={() => remove(tsk.id)}><Trash2 className="h-3.5 w-3.5 text-hextech-text-dim" /></Button>}
               </li>
             )
           })}

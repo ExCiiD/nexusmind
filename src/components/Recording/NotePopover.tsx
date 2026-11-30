@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Pencil, Plus, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Loader2, Plus, X } from 'lucide-react'
 import { formatMs } from '@/lib/mediaCore'
 import { tagLabel } from '@/components/MicroReview/text'
 import type { MistakeTag } from '@/lib/ipc'
@@ -41,24 +40,25 @@ export function NotePopover({ timeSec, tags, onSave, onCancel }: {
 
   return (
     <div role="dialog" aria-label={t('recording.note.button')} data-testid="note-popover"
-      className="absolute bottom-full right-3 z-40 mb-2 w-[360px] max-w-[calc(100%-1.5rem)] space-y-2 rounded-lg border border-hextech-gold bg-hextech-elevated p-3 shadow-2xl">
+      className="absolute bottom-full right-0 z-40 mb-2 w-[420px] max-w-full space-y-2.5 rounded-md border border-rule bg-raised p-4 shadow-[0_8px_24px_rgb(0_0_0/.45)]">
+      {/* Direction A (29/11, record-player-3 « Prise de note et repère »). */}
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-hextech-text-bright"><Pencil className="h-4 w-4 text-hextech-gold" />{t('recording.note.button')}</span>
-        <span className="font-mono text-xs text-hextech-gold">{formatMs(timeSec * 1000)}</span>
+        <span className="text-sm font-semibold text-ink-hi">{t('recordPlayer.noteAt', { time: formatMs(timeSec * 1000) })}</span>
+        <button type="button" onClick={onCancel} aria-label={t('record.player.closeEsc')} title={t('record.player.closeEsc')} className="text-ink-low hover:text-ink-hi"><X className="h-3.5 w-3.5" /></button>
       </div>
       <textarea ref={ref} value={text} onChange={(e) => setText(e.target.value)} maxLength={280} rows={3} aria-label={t('recording.note.text')}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); void save() } }}
         placeholder={t('recording.note.placeholder')}
-        className="h-16 w-full resize-none rounded-md border border-hextech-border-dim bg-hextech-black px-2.5 py-2 text-sm text-hextech-text placeholder:text-hextech-text-dim focus:border-hextech-gold focus:outline-none" />
+        className="h-16 w-full resize-none rounded-md border border-field bg-ground px-3 py-2 text-[13px] text-ink-hi placeholder:text-ink-low focus:border-brand focus:outline-none" />
       <div className="flex flex-wrap items-center gap-1.5">
         {picked.map((slug) => (
-          <span key={slug} className="flex items-center gap-1 rounded-full border border-hextech-red/50 bg-hextech-red/[0.14] px-2 py-0.5 text-[11px] text-hextech-text-bright">
+          <span key={slug} className="flex h-6 items-center gap-1 rounded-[4px] border border-rule-strong px-2 text-[12px] text-ink-hi">
             {tagLabel(t, slug, active.find((x) => x.slug === slug)?.label)}
             <button type="button" aria-label={t('microReview.extras.removeTag')} onClick={() => setPicked(picked.filter((x) => x !== slug))}><X className="h-3 w-3" /></button>
           </span>
         ))}
         <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking}
-          className="flex items-center gap-0.5 rounded-full border border-dashed border-hextech-border px-2 py-0.5 text-[11px] text-hextech-text-dim hover:border-hextech-gold/60 hover:text-hextech-gold">
+          className="flex h-6 items-center gap-0.5 rounded-[4px] border border-rule px-2 text-[12px] text-ink hover:border-rule-strong hover:text-ink-hi">
           <Plus className="h-3 w-3" />{t('recording.note.tag')}
         </button>
       </div>
@@ -69,10 +69,11 @@ export function NotePopover({ timeSec, tags, onSave, onCancel }: {
         </div>
       )}
       <div className="flex items-center justify-between gap-2 pt-1">
-        <span className="font-mono text-[10px] text-hextech-text-dim">{t('recording.note.keys')}</span>
-        <Button size="sm" onClick={() => void save()} disabled={!canSave || saving} data-testid="note-save">
+        <span className="text-[11px] text-ink-low">{t('recording.note.keys')}</span>
+        <button type="button" onClick={() => void save()} disabled={!canSave || saving} data-testid="note-save"
+          className="flex h-8 items-center rounded-md bg-brand px-4 text-[13px] font-semibold text-ground hover:bg-ink-hi disabled:cursor-not-allowed disabled:opacity-40">
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('recording.note.save')}
-        </Button>
+        </button>
       </div>
     </div>
   )

@@ -11,6 +11,7 @@ import { groupEvents, groupKills, mmss, participationPct, seriesRuns, summarizeE
 import { eventPills } from '@/lib/ruleView'
 import { RulePills } from './RuleParts'
 import { Section, WhyEmpty, num, signed, tone, kfmt, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
+import { nf } from '@/lib/format'
 
 /* ── VOD: « Revoir » ── */
 
@@ -75,8 +76,8 @@ function EventRow({ e, kind, recordingId, showGame }: { e: PlayerEvent; kind: 'd
       {showGame && <span className="font-mono text-[11px] text-hextech-gold">G{e.gameIndex}</span>}
       <span className="text-hextech-text">{e.zone ? t(`playerSheet.zone.${e.zone}`) : t('playerSheet.zoneUnknown')}</span>
       <span className="text-hextech-text-dim">{who}{e.assisters > 0 ? ` · ${t('playerSheet.assisters', { count: e.assisters })}` : ''}</span>
-      {e.isolated === true && <span className="rounded bg-hextech-red/15 px-1.5 font-mono text-[10px] font-bold uppercase text-hextech-red">{t('playerSheet.isolatedBadge')}</span>}
-      {e.isolated === null && <span className="rounded bg-hextech-elevated px-1.5 font-mono text-[10px] uppercase text-hextech-text-dim">{t('playerSheet.positionUnknown')}</span>}
+      {e.isolated === true && <span className="rounded bg-hextech-red/15 px-1.5 font-mono text-xs font-bold uppercase text-hextech-red">{t('playerSheet.isolatedBadge')}</span>}
+      {e.isolated === null && <span className="rounded bg-hextech-elevated px-1.5 font-mono text-xs uppercase text-hextech-text-dim">{t('playerSheet.positionUnknown')}</span>}
       <span className="ml-auto"><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={e.gameIndex} /></span>
     </li>
   )
@@ -153,22 +154,22 @@ function DiffChart({ values, label }: { values: Array<number | null>; label: str
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} tabIndex={0}
-        className="w-full rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+        className="w-full rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
         <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.35)" />
-        <text x={PAD.l - 6} y={y(0)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-[9px]">0</text>
-        <text x={PAD.l - 6} y={y(maxAbs)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-[9px]">+{Math.round(maxAbs)}</text>
-        <text x={PAD.l - 6} y={y(-maxAbs)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-[9px]">−{Math.round(maxAbs)}</text>
+        <text x={PAD.l - 6} y={y(0)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-xs">0</text>
+        <text x={PAD.l - 6} y={y(maxAbs)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-xs">+{Math.round(maxAbs)}</text>
+        <text x={PAD.l - 6} y={y(-maxAbs)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-xs">−{Math.round(maxAbs)}</text>
         {[10, 15].filter((m) => m <= last).map((m) => <line key={m} x1={x(m)} x2={x(m)} y1={PAD.t} y2={H - PAD.b} stroke="rgba(212,162,76,0.5)" strokeDasharray="3 3" />)}
-        {ticks.map((m) => <text key={m} x={x(m)} y={H - 8} textAnchor="middle" className="fill-hextech-text-dim font-mono text-[9px]">{m}′</text>)}
+        {ticks.map((m) => <text key={m} x={x(m)} y={H - 8} textAnchor="middle" className="fill-hextech-text-dim font-mono text-xs">{m}′</text>)}
         {runs.map((run, i) => run.length === 1
           ? <circle key={i} cx={x(run[0].minute)} cy={y(run[0].value)} r={2.5} fill="#D4A24C" />
           : <polyline key={i} fill="none" stroke="#D4A24C" strokeWidth={2} strokeLinejoin="round" points={run.map((p) => `${x(p.minute).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')} />)}
       </svg>
       <details className="text-xs">
-        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">{t('playerSheet.diffTable')}</summary>
+        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('playerSheet.diffTable')}</summary>
         <div className="mt-2">
           <table className="w-full">
-            <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+            <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
               <tr><th scope="col" className="px-2 py-1 text-left font-semibold">{t('playerSheet.minute')}</th><th scope="col" className="px-2 py-1 text-right font-semibold">{label}</th></tr>
             </thead>
             <tbody className="divide-y divide-hextech-border-dim/40">
@@ -196,7 +197,7 @@ function LaneTable({ at10, at15 }: { at10: LaneSnap; at15: LaneSnap }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs text-hextech-text">
-        <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+        <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
           <tr>
             <th scope="col" rowSpan={2} className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
             <th scope="colgroup" colSpan={3} className="px-2 py-1 text-center font-semibold text-hextech-gold">@10</th>
@@ -231,7 +232,7 @@ export function LaneDiffBlock(ctx: IndivCtx) {
         <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1 rounded-md border border-hextech-border-dim bg-hextech-dark p-0.5">
           {DIFF_KEYS.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={k === key} onClick={() => setKey(k)}
-              className={cn('rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold', k === key ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>{t(`playerSheet.diff.${k}`)}</button>
+              className={cn('rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', k === key ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>{t(`playerSheet.diff.${k}`)}</button>
           ))}
         </div>
       )}>
@@ -258,14 +259,14 @@ function ObjectiveRow({ line, active, onToggle }: { line: ObjectiveLine; active:
     <tr className={cn('h-8', active && 'bg-hextech-gold/10')}>
       <th scope="row" className="px-1 text-left font-medium">
         <button type="button" onClick={onToggle} aria-pressed={active} title={t(active ? 'playerSheet.objFilterClear' : 'playerSheet.objFilterHint')}
-          className={cn('w-full rounded px-1 py-1 text-left hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold', active && 'text-hextech-gold')}>
+          className={cn('w-full rounded px-1 py-1 text-left hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', active && 'text-hextech-gold')}>
           {t(`playerSheet.obj.${line.kind}`)}
         </button>
       </th>
       <td className="border-l border-hextech-border-dim px-2 text-right font-mono tabular-nums text-hextech-text-bright">{line.participated}{pct != null && <span className="ml-1 text-hextech-text-dim">({pct} %)</span>}</td>
       <td className="px-2 text-right font-mono tabular-nums">{line.ours - line.participated}</td>
       {line.theirsPresent == null
-        ? <td colSpan={2} className="border-l border-hextech-border-dim px-2 text-right font-mono tabular-nums text-hextech-text-dim" title={t('playerSheet.objNoPit')}>{line.theirs}<span className="ml-1 text-[10px]">· {t('playerSheet.objNoPitShort')}</span></td>
+        ? <td colSpan={2} className="border-l border-hextech-border-dim px-2 text-right font-mono tabular-nums text-hextech-text-dim" title={t('playerSheet.objNoPit')}>{line.theirs}<span className="ml-1 text-xs">· {t('playerSheet.objNoPitShort')}</span></td>
         : (
           <>
             <td className="border-l border-hextech-border-dim px-2 text-right font-mono tabular-nums text-hextech-text-dim">{line.theirsPresent}</td>
@@ -307,7 +308,7 @@ export function ObjectivesBlock(ctx: IndivCtx) {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-hextech-text">
-                <thead className="text-[10px] uppercase tracking-wider text-hextech-text-dim">
+                <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
                   <tr>
                     <th scope="col" rowSpan={2} className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
                     <th scope="colgroup" colSpan={2} className="border-l border-hextech-border-dim px-2 py-1 text-center font-semibold text-hextech-green">{t('playerSheet.objOursGroup')}</th>
@@ -327,7 +328,7 @@ export function ObjectivesBlock(ctx: IndivCtx) {
             {!taken && <p className="text-xs text-hextech-text-dim">{t('playerSheet.objNone')}</p>}
             {kindFilter && (
               <button type="button" onClick={() => setKindFilter(null)} aria-label={t('playerSheet.objFilterClear')}
-                className="inline-flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-0.5 text-[11px] text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold">
+                className="inline-flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-0.5 text-[11px] text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
                 {t(`playerSheet.obj.${kindFilter}`)} · {visible.length}<X className="h-3 w-3" aria-hidden />
               </button>
             )}
@@ -378,8 +379,8 @@ const HL_SIGNED: ReadonlySet<HighlightId> = new Set<HighlightId>(['goldDiff15', 
 function HighlightItem({ h, good }: { h: Highlight; good: boolean }) {
   const { t } = useTranslation()
   const d = HL_DIGITS[h.id]
-  const value = HL_SIGNED.has(h.id) ? signed(h.value, (n) => n.toFixed(d)) : `${h.value.toFixed(d)}${h.id === 'kpPct' ? ' %' : ''}`
-  const delta = h.deltaPct == null ? null : `${h.deltaPct > 0 ? '+' : h.deltaPct < 0 ? '−' : '±'}${Math.abs(h.deltaPct).toFixed(0)} %`
+  const value = HL_SIGNED.has(h.id) ? signed(h.value, (n) => nf(n, d)) : `${nf(h.value, d)}${h.id === 'kpPct' ? ' %' : ''}`
+  const delta = h.deltaPct == null ? null : `${h.deltaPct > 0 ? '+' : h.deltaPct < 0 ? '−' : '±'}${nf(Math.abs(h.deltaPct), 0)} %`
   return (
     <li className="flex items-baseline justify-between gap-3 rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2 text-xs">
       <span className="text-hextech-text">{t(`playerSheet.highlight.${h.id}`)}</span>
@@ -438,12 +439,12 @@ export function ExtrasBlock(ctx: IndivCtx & { note?: string }) {
       : ['firstBloodShare', get('firstBloodShare') == null ? null : `${Math.round(get('firstBloodShare')! * 100)} %`],
     ['largestMultiKill', fmtInt(get('largestMultiKill'))], ['doubleKills', fmtInt(get('doubleKills'))], ['tripleKills', fmtInt(get('tripleKills'))],
     ['quadraKills', fmtInt(get('quadraKills'))], ['pentaKills', fmtInt(get('pentaKills'))], ['killingSprees', fmtInt(get('killingSprees'))],
-    ['timeDeadSec', get('timeDeadSec') == null ? null : `${mmss(get('timeDeadSec'))}${get('timeDeadPct') == null ? '' : ` (${get('timeDeadPct')!.toFixed(0)} %)`}`],
+    ['timeDeadSec', get('timeDeadSec') == null ? null : `${mmss(get('timeDeadSec'))}${get('timeDeadPct') == null ? '' : ` (${nf(get('timeDeadPct')!, 0)} %)`}`],
     ['damageToObjectives', get('damageToObjectives') == null ? null : kfmt(get('damageToObjectives'))],
     ['damageToTurrets', get('damageToTurrets') == null ? null : kfmt(get('damageToTurrets'))],
     ['damageMitigated', get('damageMitigated') == null ? null : kfmt(get('damageMitigated'))],
     ['healAndShield', get('healAndShield') == null ? null : kfmt(get('healAndShield'))],
-    ['objectivesStolen', fmtInt(get('objectivesStolen'))], ['visionPerMin', get('visionPerMin') == null ? null : get('visionPerMin')!.toFixed(2)],
+    ['objectivesStolen', fmtInt(get('objectivesStolen'))], ['visionPerMin', get('visionPerMin') == null ? null : nf(get('visionPerMin')!, 2)],
   ]
   const shown = items.filter(([, v]) => v != null) as Array<[ExtraKey, string]>
   return (
@@ -454,7 +455,7 @@ export function ExtrasBlock(ctx: IndivCtx & { note?: string }) {
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {shown.map(([k, v]) => (
               <div key={k} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-                <dt className="text-[10px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`playerSheet.extra.${k}`)}</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`playerSheet.extra.${k}`)}</dt>
                 <dd className="mt-0.5 font-mono text-base tabular-nums text-hextech-text-bright">{v}</dd>
               </div>
             ))}

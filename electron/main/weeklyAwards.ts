@@ -24,13 +24,16 @@ import { app } from 'electron'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { getPrisma } from './database'
-import { getAccountByRiotId, getLeagueEntriesByPuuid, getMatch, getMatchIdsInRange } from './riotClient'
+import { getAccountByRiotId, getAllQueueIdsSince, getLeagueEntriesByPuuid, getMatch, getMatchIdsInRange } from './riotClient'
 import { RiotAuthError } from './riotTransport'
 import { withRiotPriority } from './riotPriority'
 import { ladderScore, parseLeagueEntries, type PlayerRanks, type RankedQueue } from '../../src/lib/rankCore'
 import {
   AWARD_KINDS,
+  AWARD_QUEUE_IDS,
   BASELINE_MAX_AGE_MS,
+  MIN_GAME_SECONDS,
+  addictedRace,
   HOUR_MS,
   MVP_SCORE_VERSION,
   buildWeeklyAwards,
@@ -221,6 +224,8 @@ async function readGames(m: Member, from: number, now: number): Promise<void> {
     const page = await getMatchIdsInRange(m.puuid, m.region, queue, Math.floor(since / 1000), incremental ? 1 : LIST_MAX_PAGES)
     for (const id of page) ids.add(id)
   }
+  // 30/11, Addicted: the games of every queue too (normals, ARAM, Arena…), stored with a null score.
+  for (const id of await getAllQueueIdsSince(m.puuid, m.region, Math.floor(since / 1000), incremental ? 1 : LIST_MAX_PAGES)) ids.add(id)
   if (ids.size > 0) {
     const known = new Set((await prisma.playerGameScore.findMany({
       where: { puuid: m.puuid, matchId: { in: [...ids] }, version: MVP_SCORE_VERSION },
@@ -251,7 +256,7 @@ async function readGames(m: Member, from: number, now: number): Promise<void> {
 /** A week's MVP and Grinder rankings from the stored scores and readings. */
 async function weekRaces(members: Member[] | Array<{ id: string; puuid: string }>, start: number, end: number): Promise<Record<AwardKind, AwardRaceEntry[]>> {
   const puuids = [...new Set(members.map((m) => m.puuid))]
-  if (puuids.length === 0) return { mvp: [], grinder: [] }
+  if (puuids.length === 0) return { mvp: [], grinder: [], addicted: [] }
   const prisma = getPrisma()
   // #46: team games only (MVP_MIN_TOGETHER of the roster on the same side).
   const games = teamGamesOnly(await prisma.playerGameScore.findMany({
@@ -274,7 +279,17 @@ async function weekRaces(members: Member[] | Array<{ id: string; puuid: string }
     const week = grinderWeek(points, start, end)
     return week ? [{ memberId: m.id, lp: week.lp, games: week.games }] : []
   }))
-  return { mvp, grinder }
+
+  // 30/11, Addicted: every stored game of the week, remakes left out (a game is in the week it started in).
+  const played = await prisma.playerGameScore.findMany({
+    where: { puuid: { in: puuids }, playedAt: { gte: new Date(start), lt: new Date(end) }, durationSec: { gte: MIN_GAME_SECONDS } },
+    select: { puuid: true, queueId: true, matchId: true },
+  })
+  const addicted = addictedRace(members.map((m) => {
+    const mine = new Map(played.filter((g) => g.puuid === m.puuid).map((g) => [g.matchId, g]))
+    return { memberId: m.id, played: mine.size, ranked: [...mine.values()].filter((g) => AWARD_QUEUE_IDS.includes(g.queueId)).length }
+  }))
+  return { mvp, grinder, addicted }
 }
 
 /** Weeks whose two results are stored. */

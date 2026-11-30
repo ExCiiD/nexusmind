@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { formatGameTime, formatKDA } from '@/lib/utils'
 import type { TimelineNote } from '@/components/ReviewForm/TimelineNoteInput'
+import { fmtDate } from '@/lib/format'
 
 export interface ShareReviewData {
   /** e.g. "Yone TOP vs Nasut" or external review title */
@@ -120,7 +121,7 @@ export function useShareReview() {
           : null,
         data.playerName ? `Player: ${data.playerName}` : null,
         data.gameEndAt
-          ? new Date(data.gameEndAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+          ? fmtDate(data.gameEndAt, { day: 'numeric', month: 'short', year: 'numeric' })
           : null,
       ].filter(Boolean).join('  ·  ')
 

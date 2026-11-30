@@ -20,7 +20,7 @@ describe('sanitizeAppearance', () => {
 
 describe('appearanceVars', () => {
   it('drops the image and the filter in solid-color mode', () => {
-    const v = appearanceVars({ ...DEFAULT_APPEARANCE, mode: 'color', solidColor: '#101826', tintStrength: 80 })
+    const v = appearanceVars({ ...DEFAULT_APPEARANCE, imageOn: true, mode: 'color', solidColor: '#101826', tintStrength: 80 })
     expect(v['--app-bg-image']).toBe('none')
     expect(v['--app-bg-color']).toBe('#101826')
     expect(v['--app-bg-tint-opacity']).toBe('0')
@@ -28,5 +28,16 @@ describe('appearanceVars', () => {
 
   it('maps dim to brightness', () => {
     expect(appearanceVars({ ...DEFAULT_APPEARANCE, dim: 70 })['--app-bg-brightness']).toBe('0.3')
+  })
+})
+
+describe('appearance v2 defaults', () => {
+  it('starts without a background image, comfortable, with the curve glyphs on', () => {
+    expect(DEFAULT_APPEARANCE).toMatchObject({ imageOn: false, density: 'comfortable', reducedMotion: false, curveGlyphs: true })
+    expect(appearanceVars(DEFAULT_APPEARANCE)['--app-bg-image']).toBe('none')
+  })
+  it('keeps the image of someone who had saved preferences before v2', () => {
+    expect(sanitizeAppearance({ imageId: 'abysse' }).imageOn).toBe(true)
+    expect(sanitizeAppearance({ imageId: 'abysse', imageOn: false }).imageOn).toBe(false)
   })
 })

@@ -41,7 +41,7 @@ export function RenamedNote({ member, onCleared, className }: {
         onClick={() => { void acknowledge() }}
         disabled={busy}
         aria-label={t('team.renamed.okLabel', { name: previous })}
-        className="shrink-0 rounded px-1 font-semibold text-amber-100 hover:bg-amber-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hextech-gold disabled:opacity-50"
+        className="shrink-0 rounded px-1 font-semibold text-amber-100 hover:bg-amber-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-50"
       >
         {t('team.renamed.ok')}
       </button>

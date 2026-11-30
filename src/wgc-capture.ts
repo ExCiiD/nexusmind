@@ -24,7 +24,7 @@
  * main. It also never holds references to business data.
  */
 
-export {}
+import { createFrameRelay } from './lib/frameRelayCore'
 
 type StartPayload = {
   recordFps: number
@@ -46,9 +46,13 @@ type WgcAPI = {
     audioDesktop: boolean
     audioMic: boolean
   }) => void
-  sendStopped: () => void
+  sendStopped: (reason?: string) => void
   sendError: (message: string) => void
   sendChunk: (chunk: ArrayBuffer, isLast: boolean) => void
+  /** 29/11/2026: the game window to capture now (a new one after it was recreated), or null. */
+  pickSource?: () => Promise<string | null>
+  /** 29/11/2026: a line for <userData>/logs/recording.log. */
+  sendLog?: (message: string) => void
 }
 
 declare global {
@@ -198,9 +202,129 @@ let micStream: MediaStream | null = null
 let audioMix: AudioMix = null
 let combinedStream: MediaStream | null = null
 let recorder: MediaRecorder | null = null
+/** The main process asked for the stop (wgc:stop): anything else is an interruption it resumes from. */
+let stopRequested = false
+
+// ─── Black-frame relay (29/11/2026) ──────────────────────────────────────────
+// « mets juste en écran noir quand j'alt tab mais n'arrête pas le record »: MediaRecorder records a generated track fed
+// by the window capture; when the window gives no frame (alt-tab, minimised, surface lost, window recreated) black
+// frames fill in, and a new game window is attached when the old one is gone. See src/lib/frameRelayCore.ts.
+
+/* Chromium's insertable streams (shipped in window context in Electron's Chromium; not in the TS DOM lib yet). */
+declare const MediaStreamTrackProcessor: { new (init: { track: MediaStreamTrack }): { readable: ReadableStream<VideoFrame> } } | undefined
+declare const MediaStreamTrackGenerator: { new (init: { kind: 'video' }): MediaStreamTrack & { writable: WritableStream<VideoFrame> } } | undefined
+
+// No window frame for this long = not capturable (a game renders far faster; a hitch must not flash black).
+const STALL_MS = 500
+const REATTACH_EVERY_MS = 1_000
+
+type Relay = {
+  track: MediaStreamTrack
+  attach: (sourceTrack: MediaStreamTrack) => void
+  stop: () => void
+}
+let relay: Relay | null = null
+
+function relaySupported(): boolean {
+  return typeof MediaStreamTrackProcessor !== 'undefined' && typeof MediaStreamTrackGenerator !== 'undefined' && typeof VideoFrame !== 'undefined'
+}
+
+function startRelay(payload: StartPayload, firstTrack: MediaStreamTrack, width: number, height: number): Relay {
+  const generator = new MediaStreamTrackGenerator!({ kind: 'video' })
+  const writer = generator.writable.getWriter()
+  // Writes in order; a frame that cannot be written is closed.
+  let queue: Promise<void> = Promise.resolve()
+  const write = (frame: VideoFrame) => {
+    queue = queue.then(() => writer.write(frame)).catch(() => { try { frame.close() } catch { /* closed */ } })
+  }
+  let blackCanvas: OffscreenCanvas | null = null
+  const core = createFrameRelay<VideoFrame>({
+    now: () => performance.now(),
+    write,
+    restamp: (src, timestamp) => new VideoFrame(src, { timestamp }),
+    black: (w, h, timestamp) => {
+      if (!blackCanvas || blackCanvas.width !== w || blackCanvas.height !== h) {
+        blackCanvas = new OffscreenCanvas(w, h)
+        const ctx = blackCanvas.getContext('2d')
+        if (ctx) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h) }
+      }
+      return new VideoFrame(blackCanvas, { timestamp })
+    },
+    close: (f) => { try { f.close() } catch { /* closed */ } },
+    onBlackStart: () => window.wgcAPI.sendLog?.('window gives no frames (alt-tab, minimised or lost) — black frames'),
+    onBlackEnd: (ms) => window.wgcAPI.sendLog?.(`window frames back after ${(ms / 1000).toFixed(1)} s of black`),
+  }, { fps: payload.recordFps, stallMs: STALL_MS, width, height })
+
+  let source: MediaStreamTrack | null = null
+  let reader: ReadableStreamDefaultReader<VideoFrame> | null = null
+  let stopped = false
+  let reattaching = false
+
+  const attach = (track: MediaStreamTrack) => {
+    try { reader?.cancel().catch(() => {}) } catch { /* gone */ }
+    try { if (source && source !== track) source.stop() } catch { /* gone */ }
+    source = track
+    track.addEventListener('ended', () => {
+      if (source !== track) return
+      source = null
+      window.wgcAPI.sendLog?.('captured window gone — black frames until the game window is found again')
+    })
+    const r = new MediaStreamTrackProcessor!({ track }).readable.getReader()
+    reader = r
+    void (async () => {
+      for (;;) {
+        let res: ReadableStreamReadResult<VideoFrame>
+        try { res = await r.read() } catch { break }
+        if (res.done || stopped) { if (res.value) res.value.close(); break }
+        core.onFrame(res.value)
+      }
+    })()
+  }
+  attach(firstTrack)
+
+  const tick = setInterval(() => { if (!stopped) core.tick() }, 1000 / Math.max(1, payload.recordFps))
+  // The window is gone: look for the game window again (it is recreated on some fullscreen switches).
+  const reattach = setInterval(async () => {
+    if (stopped || source || reattaching || !window.wgcAPI.pickSource) return
+    reattaching = true
+    try {
+      const id = await window.wgcAPI.pickSource()
+      if (id && !stopped && !source) {
+        const stream = await openVideoStream({ ...payload, sourceId: id })
+        const track = stream.getVideoTracks()[0]
+        if (track && !stopped) {
+          attach(track)
+          window.wgcAPI.sendLog?.(`game window attached again (${id})`)
+        } else stream.getTracks().forEach((t) => t.stop())
+      }
+    } catch (err) {
+      window.wgcAPI.sendLog?.(`re-attach failed: ${(err as Error).message}`)
+    } finally {
+      reattaching = false
+    }
+  }, REATTACH_EVERY_MS)
+
+  return {
+    track: generator,
+    attach,
+    stop: () => {
+      if (stopped) return
+      stopped = true
+      clearInterval(tick)
+      clearInterval(reattach)
+      try { reader?.cancel().catch(() => {}) } catch { /* gone */ }
+      try { source?.stop() } catch { /* gone */ }
+      const s = core.stats()
+      window.wgcAPI.sendLog?.(`relay stopped: ${s.frames} window frames, ${s.blacks} black frames`)
+      void queue.then(() => writer.close()).catch(() => {}).finally(() => { try { generator.stop() } catch { /* gone */ } })
+    },
+  }
+}
 
 function releaseAll() {
   try { recorder = null } catch { /* ignore */ }
+  try { relay?.stop() } catch { /* ignore */ }
+  relay = null
   try {
     if (audioMix) {
       audioMix.context.close().catch(() => { /* ignore */ })
@@ -241,7 +365,17 @@ async function startCapture(payload: StartPayload) {
     if (micStream) audioInputs.push(micStream)
     audioMix = mixAudioTracks(audioInputs)
 
-    const combined = new MediaStream([videoTrack])
+    // 29/11/2026: the recorded video is the black-frame relay when Chromium has it (always in Electron 45), else the
+    // window capture itself (then a lost window ends the capture and wgcRecorder.ts resumes in a new segment).
+    let recordedVideo = videoTrack
+    if (videoTrack && relaySupported()) {
+      relay = startRelay(payload, videoTrack, width, height)
+      recordedVideo = relay.track
+      window.wgcAPI.sendLog?.('recording through the black-frame relay')
+    } else {
+      window.wgcAPI.sendLog?.('black-frame relay unavailable — direct capture')
+    }
+    const combined = new MediaStream([recordedVideo])
     if (audioMix) combined.addTrack(audioMix.track)
     combinedStream = combined
 
@@ -256,25 +390,46 @@ async function startCapture(payload: StartPayload) {
     })
     recorder = mr
 
-    mr.addEventListener('dataavailable', async (event) => {
+    // 29/11/2026: chunks are sent in order and the stop is reported only after the last one, so a recording resumed
+    // in a new segment (wgcRecorder.ts) never gets the previous segment's tail at its head.
+    let sending: Promise<void> = Promise.resolve()
+    let stopReason = 'unexpected'
+    stopRequested = false
+    mr.addEventListener('dataavailable', (event) => {
       if (!event.data || event.data.size === 0) return
-      try {
-        const buf = await event.data.arrayBuffer()
-        const isLast = mr.state === 'inactive'
-        window.wgcAPI.sendChunk(buf, isLast)
-      } catch (err) {
-        window.wgcAPI.sendError(`dataavailable read error: ${(err as Error).message}`)
-      }
+      const data = event.data
+      sending = sending.then(async () => {
+        try {
+          const buf = await data.arrayBuffer()
+          window.wgcAPI.sendChunk(buf, mr.state === 'inactive')
+        } catch (err) {
+          window.wgcAPI.sendError(`dataavailable read error: ${(err as Error).message}`)
+        }
+      })
     })
 
     mr.addEventListener('error', (event) => {
       const err = (event as unknown as { error?: Error }).error
+      stopReason = `recorder-error: ${err?.message ?? 'unknown'}`
       window.wgcAPI.sendError(`MediaRecorder error: ${err?.message ?? 'unknown'}`)
     })
 
+    // Direct capture only (no relay): the captured window went away, MediaRecorder would go on with a frozen picture.
+    // Stop: the main process starts a new segment on the game window found again. With the relay, black frames fill in
+    // and the relay attaches the new window itself: the recording goes on.
+    if (!relay) {
+      videoTrack?.addEventListener('ended', () => {
+        stopReason = 'video-track-ended'
+        if (mr.state !== 'inactive') mr.stop()
+      })
+    }
+
     mr.addEventListener('stop', () => {
-      setStatus('MediaRecorder stopped')
-      window.wgcAPI.sendStopped()
+      if (stopRequested) stopReason = 'requested'
+      setStatus(`MediaRecorder stopped (${stopReason})`)
+      // Not asked for: this capture's streams go now (a requested stop releases them in stopCapture).
+      if (stopReason !== 'requested' && recorder === mr) releaseAll()
+      void sending.then(() => window.wgcAPI.sendStopped(stopReason))
     })
 
     mr.start(1000)
@@ -296,6 +451,7 @@ async function startCapture(payload: StartPayload) {
 }
 
 function stopCapture() {
+  stopRequested = true
   try {
     if (recorder && recorder.state !== 'inactive') {
       // Triggers a final `dataavailable` with any buffered bytes before `stop`.

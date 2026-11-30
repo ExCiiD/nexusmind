@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flamme aura · prototype</title>
+<style>
+  :root { --ground:#110C07; --surface:#1B140D; --raised:#261F16; --rule:#4A423A; --textLow:#BBB4AD; --text:#D4CEC8; --textHi:#F3EFEB; --accent:#F3DE8C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--text); font: 14px "Segoe UI", system-ui, sans-serif; min-height: 100vh; display: flex; gap: 48px; padding: 32px 48px; }
+  h1 { font: 700 26px Bahnschrift, "Segoe UI", sans-serif; color: var(--textHi); margin: 0 0 6px; }
+  p { color: var(--textLow); margin: 0 0 16px; line-height: 1.45; font-size: 13px; }
+  .panel { width: 340px; flex: none; }
+  label { display: block; font-size: 12px; color: var(--textLow); margin: 18px 0 6px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .val { font: 700 28px Bahnschrift, sans-serif; color: var(--textHi); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button, .btn { background: none; border: 1px solid var(--rule); color: var(--text); border-radius: 14px; padding: 4px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+  .chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  .btn.main { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; border-radius: 6px; padding: 8px 14px; }
+  .stage { position: relative; width: 440px; height: 720px; flex: none; }
+  .card { position: absolute; left: 100px; top: 200px; width: 240px; height: 400px; border-radius: 14px; background: var(--surface); border: 3px solid #C9A95B; box-shadow: inset 0 0 0 1px #000; overflow: hidden; }
+  .art { height: 200px; background: linear-gradient(#3a3046, var(--surface)); display: grid; place-items: end center; }
+  .art i { width: 120px; height: 150px; border-radius: 60px 60px 0 0; background: #4a3d58; }
+  .name { text-align: center; font: 700 22px Bahnschrift, sans-serif; color: var(--textHi); margin-top: 12px; }
+  .role { text-align: center; font-size: 12px; color: var(--textLow); }
+  .stats { display: flex; justify-content: space-around; margin-top: 22px; font-size: 11px; color: var(--textLow); }
+  .stats b { display: block; font-size: 16px; color: var(--textHi); }
+  .badge { margin: 20px auto 0; width: 150px; text-align: center; border: 1px solid var(--rule); border-radius: 12px; font-size: 11px; padding: 3px; color: var(--textHi); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .note { font-size: 12px; color: var(--textLow); margin-top: 20px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Flamme aura</h1>
+  <p>Un seul feu, calculé à partir du contour de la carte et de son cadre. Il naît en haut au milieu, s’étend des deux côtés à mesure que la série monte, et ferme la boucle à 12 semaines.</p>
+  <label>Rendu</label>
+  <div class="chips" id="vars"></div>
+  <label for="streak">Série (semaines d’affilée)</label>
+  <div class="val" id="sv">1</div>
+  <input id="streak" type="range" min="1" max="12" step="0.01" value="3">
+  <label>Couleur du feu</label>
+  <div class="chips" id="tiers"></div>
+  <label>Cadre (variante Mix)</label>
+  <div class="chips" id="frames"></div>
+  <label>Mouvement</label>
+  <div class="chips"><button id="still" aria-pressed="false">Image fixe (mouvement réduit)</button></div>
+  <div style="margin-top:22px"><button class="btn main" id="grow">Jouer la croissance 1 → 12</button></div>
+  <div class="note" id="info"></div>
+</div>
+<div class="stage" id="stage">
+  <div class="card">
+    <div class="art"><i></i></div>
+    <div class="name">Kaelis</div>
+    <div class="role">Mid · Émeraude II</div>
+    <div class="stats"><div>KDA<b>3,4</b></div><div>Winrate<b>58 %</b></div><div>Série<b id="sw">1 sem.</b></div></div>
+    <div class="badge">MVP de la semaine</div>
+  </div>
+  <canvas id="fire"></canvas>
+  <img id="frame" alt="" style="position:absolute;pointer-events:none;display:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55))">
+</div>
+
+<script>
+// Fire colour ramps, cold → hot (5 stops). Each tier is a real-looking flame: soot-red wood fire, copper/potassium
+// chemistry for blue and purple, white-hot magnesium for white, a smouldering ash fire for grey.
+// Mix: every tier stays inside its own hue, from its deep tone to a white-hot core.
+const RAMP_MIX = {
+  grey:   ['#0e0f10', '#3d4148', '#80868f', '#c7ccd3', '#f6f7f9'],
+  white:  ['#16181e', '#5f687a', '#b9c3d6', '#e9eef8', '#ffffff'],
+  blue:   ['#020a2a', '#1238b4', '#3d86ff', '#a9d6ff', '#f4fbff'],
+  red:    ['#240300', '#9a1500', '#f2401a', '#ffae8a', '#fff5ef'],
+  purple: ['#16042b', '#5a17a6', '#a74cff', '#e6b6ff', '#fff7ff'],
+};
+const RAMP = {
+  grey:   ['#0d0d0e', '#3b3a3c', '#8a8580', '#d9d2c6', '#fbf8f2'],
+  white:  ['#1a1410', '#7a5a3c', '#d9c3a3', '#f6efe4', '#ffffff'],
+  blue:   ['#020617', '#0a2a9e', '#1f6dff', '#5fd2ff', '#e9fbff'],
+  red:    ['#1a0200', '#8f1400', '#e84a00', '#ffb020', '#fff4d6'],
+  purple: ['#0d0218', '#4d0a8f', '#a32cff', '#ff7ae0', '#fff0fb'],
+};
+const TIER_FR = { auto: 'Auto (série)', grey: 'Gris', white: 'Blanc', blue: 'Bleu', red: 'Rouge', purple: 'Violet' };
+const VAR_FR = ['Anime VFX', 'Réaliste', 'Mix'];
+const tierFor = (s) => (s >= 8 ? 'purple' : s >= 5 ? 'red' : s >= 3 ? 'blue' : s >= 2 ? 'white' : 'grey');
+const coverage = (s) => 0.05 + Math.pow((s - 1) / 11, 0.9) * 1.1;
+const intensity = (s) => Math.min(1, (s - 1) / 11);
+
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform float uPx;
+uniform vec2 uC, uB; uniform float uR;
+uniform float uT, uCov, uInt, uVar;
+uniform vec3 uRamp[5];
+
+float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * noise(p); p = p * 2.02 + 17.; a *= .5; } return v; }
+float sdRR(vec2 q){ vec2 d = abs(q) - uB + uR; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - uR; }
+vec3 ramp(float h){ h = clamp(h, 0., 1.) * 4.; int i = int(min(floor(h), 3.)); return mix(uRamp[i], uRamp[i + 1], smoothstep(0., 1., h - float(i))); }
+
+float perim(vec2 q, out float L){
+  float bx = uB.x - uR, by = uB.y - uR, r = uR, A = r * 1.5707963;
+  float S1 = bx, S2 = S1 + A, S3 = S2 + 2.*by, S4 = S3 + A, S5 = S4 + 2.*bx, S6 = S5 + A, S7 = S6 + 2.*by, S8 = S7 + A; L = S8 + bx;
+  bool R = q.x > bx, Lf = q.x < -bx, D = q.y > by, U = q.y < -by;
+  if (!(R || Lf || D || U)) { float ex = bx - abs(q.x), ey = by - abs(q.y);
+    if (ex < ey) { if (q.x > 0.) R = true; else Lf = true; } else { if (q.y > 0.) D = true; else U = true; } }
+  if (R && U) return S1 + r * (atan(q.y + by, q.x - bx) + 1.5707963);
+  if (R && D) return S3 + r * atan(q.y - by, q.x - bx);
+  if (Lf && D) return S5 + r * (atan(q.y - by, q.x + bx) - 1.5707963);
+  if (Lf && U) { float a = atan(q.y + by, q.x + bx); if (a > 0.) a -= 6.2831853; return S7 + r * (a + 3.14159265); }
+  if (U) return q.x >= 0. ? q.x : S8 + (q.x + bx);
+  if (R) return S2 + (q.y + by);
+  if (D) return S4 + (bx - q.x);
+  return S6 + (by - q.y);
+}
+float tongues(float s, float sp, float seed, float spd){
+  float k = s / sp + seed, id = floor(k), f = fract(k);
+  float tri = 1. - abs(f - .5) * 2.;
+  float hgt = .3 + .7 * h1(id + seed * 7.);
+  hgt *= .65 + .35 * sin(uT * spd * (1. + h1(id) * .8) + h1(id + 3.) * 6.2831);
+  return pow(tri, 1.6) * hgt;
+}
+
+// The fire's heat at a point: 1 on the frame, 0 at the tongue tips, negative beyond.
+float heat(vec2 q, float t, out float m, out float H, out float d0){
+  bool anime = uVar < .5;
+  d0 = sdRR(q);
+  float reach = max(d0, 0.);
+  float rise = anime ? 2.2 : 1.3;                                   // VFX fire climbs faster
+  vec2 w = vec2(fbm(q * .028 + vec2(0., t * rise)), fbm(q * .028 + vec2(5.2, t * rise + 3.))) - .5;
+  vec2 qw = q + w * vec2(anime ? 34. : 26., 14.) * (.08 + reach / 80.);
+  vec2 qs = qw + vec2(0., .6 * max(sdRR(qw), 0.));
+  float d = sdRR(qs);
+  float L; float s = perim(qs, L);
+  float u = min(s, L - s) / (L * .5);
+  float tw = min(.14, uCov * .7); m = 1. - smoothstep(uCov - tw, uCov, u);
+  vec2 c = clamp(qs, -(uB - uR), uB - uR); vec2 n = normalize(qs - c + 1e-4);
+  float up = -n.y;
+  H = (36. + 70. * uInt) * m * (.6 + .5 * up);
+  float prof = anime ? max(tongues(s, 48., 0., 4.), tongues(s, 26., .37, 5.5) * .6)
+                     : .55 * max(tongues(s, 60., 0., 2.5), tongues(s, 34., .37, 3.) * .7);
+  float reachH = H * (anime ? .2 : .32) + H * prof;
+  float f = 1. - d / max(reachH, .001);
+  // turbulence: fine, fast, rising; the VFX fire tears with ridged noise near the tips
+  float tb = fbm(q * vec2(.07, .045) + vec2(0., t * (anime ? 4. : 2.6)));
+  if (anime) { float rg = 1. - abs(noise(q * vec2(.09, .03) + vec2(0., t * 5.)) * 2. - 1.); f -= smoothstep(.75, .98, rg) * .55 * smoothstep(.25, .9, 1. - f); f += (tb - .5) * .35; }
+  else f += (tb - .5) * .55 * smoothstep(0., .8, 1. - f);
+  f = min(f, (d0 + 9. * m) / 5.) - (1. - smoothstep(0., .35, m)) * .6;
+  if (m < .002) f = -1.;
+  return f;
+}
+
+// Point and outward normal on the outline at arc length s (inverse of perim).
+vec2 outlinePt(float s, out vec2 n){
+  float bx = uB.x - uR, by = uB.y - uR, r = uR, A = r * 1.5707963;
+  float S1 = bx, S2 = S1 + A, S3 = S2 + 2.*by, S4 = S3 + A, S5 = S4 + 2.*bx, S6 = S5 + A, S7 = S6 + 2.*by, S8 = S7 + A, L = S8 + bx;
+  s = mod(s, L);
+  if (s < S1) { n = vec2(0, -1); return vec2(s, -uB.y); }
+  if (s < S2) { float a = (s - S1) / r - 1.5707963; n = vec2(cos(a), sin(a)); return vec2(bx, -by) + r * n; }
+  if (s < S3) { n = vec2(1, 0); return vec2(uB.x, -by + (s - S2)); }
+  if (s < S4) { float a = (s - S3) / r; n = vec2(cos(a), sin(a)); return vec2(bx, by) + r * n; }
+  if (s < S5) { n = vec2(0, 1); return vec2(bx - (s - S4), uB.y); }
+  if (s < S6) { float a = (s - S5) / r + 1.5707963; n = vec2(cos(a), sin(a)); return vec2(-bx, by) + r * n; }
+  if (s < S7) { n = vec2(-1, 0); return vec2(-uB.x, by - (s - S6)); }
+  if (s < S8) { float a = (s - S7) / r + 3.14159265; n = vec2(cos(a), sin(a)); return vec2(-bx, -by) + r * n; }
+  n = vec2(0, -1); return vec2(-bx + (s - S8), -uB.y);
+}
+
+// Realistic variant: every tongue is anchored on the outline and rises straight up (side ones peel off the border,
+// then climb vertically; bottom ones lick up against the frame). Irregular spacing, a few tall dominant tongues that
+// fork at the tip and shed pieces, clusters of medium and small ones, all merging into one burning base.
+float heatReal(vec2 q, float t, out float m, out float d0){
+  d0 = sdRR(q);
+  float reach = max(d0, 0.);
+  vec2 w = vec2(fbm(q * vec2(.035, .02) + vec2(0., t * 1.6)), fbm(q * vec2(.035, .02) + vec2(5.2, t * 1.6 + 3.))) - .5;
+  vec2 qw = q + w * vec2(9., 5.) * (.3 + min(reach, 80.) / 40.);
+  float L; float s0 = perim(q, L);
+  float N = floor(L / 15.), sp = L / N;
+  float tw = min(.14, uCov * .7);
+  float u0 = min(s0, L - s0) / (L * .5); m = 1. - smoothstep(uCov - tw, uCov, u0);
+  float Hb = 30. + 62. * uInt;
+  float f = -1.;
+  float i0 = floor((s0 - 96.) / sp);
+  for (int k = 0; k < 14; k++) {
+    float i = i0 + float(k);
+    float id = mod(i, N);
+    float si = (i + .5 + (h1(id * 1.31) - .5) * .8) * sp;           // irregular rhythm
+    float sm = mod(si, L); float ui = min(sm, L - sm) / (L * .5);
+    float mi = 1. - smoothstep(uCov - tw, uCov, ui);
+    if (mi < .01) continue;
+    vec2 n; vec2 P = outlinePt(si, n);
+    float yn = clamp((P.y + uB.y) / (2. * uB.y), 0., 1.);              // 0 top .. 1 bottom
+    float place = n.y < -.7 ? 1. : n.y > .7 ? .16 : mix(1., .42, yn);   // taller toward the top
+    float r = h1(id + .37);
+    float dom = step(r, .14);                                           // a few dominant tongues
+    float size = dom > .5 ? 1.15 + .45 * h1(id + 5.) : .3 + .5 * h1(id + 9.);
+    size *= .65 + .7 * noise(vec2(sm / 70., 3.));                      // clusters
+    float ph = h1(id + 11.) * 6.2831;
+    float Ht = Hb * place * size * mi * (.78 + .22 * sin(t * (3. + 2. * h1(id + 2.)) + ph) + .12 * (noise(vec2(t * 5., id)) - .5));
+    float W = 6. + Ht * .3;
+    vec2 Aa = P + n * (n.y > .7 ? -3. : abs(n.x) > .5 ? W * .6 : min(W * .45, 5.));
+    float h = Aa.y - qw.y;                                              // height above the anchor
+    if (h < (n.y > .7 ? 0. : -W) || h > Ht * 1.9) continue;
+    float lean = n.x * W * .35 * (1. - exp(-max(h, 0.) / (W * 1.1)));  // off the border, then straight up
+    float sway = sin(h * .045 - t * 5. + ph) * h * .06;
+    float xc = Aa.x + lean + sway;
+    float uh = clamp(h / max(Ht, .01), 0., 1.);
+    float hw = W * .62 * pow(1. - uh, 1.05) * (h < 0. ? sqrt(max(0., 1. + h / W)) : 1.);
+    float dx = abs(qw.x - xc);
+    if (dom > .5 && uh > .62) {                                         // fork at the tip
+      float sp2 = hw * 1.1 * (uh - .62) / .38;
+      dx = min(abs(qw.x - xc - sp2), abs(qw.x - xc + sp2)); hw *= .8;
+    }
+    if (h <= Ht) f = max(f, (1. - dx / max(hw, .01)) * (1. - .4 * uh));
+    if (dom > .5) {                                                     // a piece tearing off and rising
+      float pp = fract(t * .75 + h1(id + 2.));
+      vec2 pc = vec2(xc + sin(pp * 5. + ph) * 4., Aa.y - Ht * (.9 + pp * .8));
+      float rr = W * .42 * (1. - pp);
+      float v = 1. - length((qw - pc) / vec2(rr, rr * 2.4 + .01));
+      f = max(f, v * .5 * step(pp, .85));
+    }
+  }
+  // the burning base: tongues merge into a thin curtain against the frame
+  f = max(f, (1. - reach / (4. + 5. * uInt)) * m * .9);
+  f = min(f, (d0 + 9. * m) / 5.) - (1. - smoothstep(0., .35, m)) * .6;
+  // fine turbulence inside each tongue
+  f += (fbm(q * vec2(.09, .05) + vec2(0., t * 3.4)) - .5) * .42 * smoothstep(0., .5, f + .1);
+  if (m < .002 && f < 0.) f = -1.;
+  return f;
+}
+
+// « Mix » variant: a low, crisp manga silhouette (sharp irregular tongues, white-hot core) rendered with a soft
+// realistic gradient inside the tier's own hue, sitting behind the award frame and licking off its outer edge.
+// An accent that says "streak", not a fire show.
+vec4 mixFire(vec2 p, vec2 q, float t){
+  float d0 = sdRR(q);
+  float reach = max(d0, 0.);
+  vec2 w = vec2(fbm(q * .05 + vec2(0., t * 1.8)), fbm(q * .05 + vec2(5.2, t * 1.8 + 3.))) - .5;
+  vec2 qw = q + w * vec2(7., 3.) * (.2 + min(reach, 30.) / 14.);
+  vec2 qs = qw + vec2(0., .45 * max(sdRR(qw), 0.));                // lean upward (this also stretches the top by 1 / .55)
+  float d = sdRR(qs);
+  float L; float s = perim(qs, L);
+  float u = min(s, L - s) / (L * .5);
+  float tw = min(.12, uCov * .7); float m = 1. - smoothstep(uCov - tw, uCov, u);
+  vec2 c = clamp(qs, -(uB - uR), uB - uR); vec2 n = normalize(qs - c + 1e-4);
+  float up = -n.y;
+  // low: ~4-8 % of the card width on the sides, a little more on top at the max streak, shortest under the card
+  float side = 12. + 9. * uInt, top = (17. + 23. * uInt) * .55;
+  float H = m * (up > 0. ? mix(side, top, up) : side * (1. + .45 * up));
+  // irregular sharp tongues: three layers of different pitch, a few taller ones
+  float prof = max(max(tongues(s, 19., 0., 4.5), tongues(s, 11., .37, 6.) * .62), tongues(s, 47., .71, 3.) * 1.35 * step(.6, up));
+  float reachH = H * .12 + H * prof * 1.1;
+  float f = 1. - d / max(reachH, .001);
+  f += (fbm(q * vec2(.12, .07) + vec2(0., t * 3.6)) - .5) * .28 * smoothstep(0., .6, 1. - f);
+  f = min(f, (d0 + 6.) / 4.);                                       // stop just under the frame
+  if (m < .002) f = -1.;
+  // crisp edge (manga silhouette), smooth inside (realistic gradient), white-hot core at the root of each tongue
+  float a = smoothstep(0., max(fwidth(f) * 1.4, .015), f);
+  float h = clamp(f, 0., 1.);
+  h = pow(h, .85) * (.78 + .22 * uInt);
+  float flick = .92 + .08 * noise(vec2(t * 9., 1.));
+  vec3 col = ramp(h) * flick;
+  // thin refined edge: the outer rim a touch darker, in the tier's deep tone
+  float rim = smoothstep(.0, .09, f) ;
+  col = mix(uRamp[1] * .8, col, .55 + .45 * rim);
+  // restrained glow and a few small embers
+  float glow = m * exp(-reach / (6. + 6. * uInt)) * (.12 + .12 * uInt) * step(0., d0);
+  float emb = 0.;
+  {
+    float cs = 30.; vec2 g = (p + vec2(0., t * 45.)) / cs; vec2 id = floor(g); vec2 e = (fract(g) - .5) * cs;
+    float hs = h2(id + 3.); vec2 off = (vec2(h2(id + 1.7), h2(id + 4.1)) - .5) * cs * .6; off.x += 2. * sin(t * 4. + hs * 6.);
+    vec2 ee = e - off; float sz = .8 + .9 * h2(id + 9.);
+    float body = smoothstep(sz + .6, sz - .2, length(ee * vec2(1., .55)));
+    float zone = m * smoothstep(0., 4., d0) * step(d0, H * 1.6 + 6.);
+    emb = body * zone * step(1. - (.025 + .05 * uInt), hs) * (.6 + .4 * sin(t * 18. + hs * 40.));
+  }
+  vec3 C = col * a * .9 + ramp(.5) * glow * (1. - a) + ramp(.92) * emb;
+  float A = clamp(a * .9 + glow * .7 + emb, 0., 1.);
+  return vec4(C, A);
+}
+
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uPx;
+  vec2 q = p - uC; float t = uT; bool anime = uVar < .5;
+  if (uVar > 1.5) { o = mixFire(p, q, t); return; }
+  float m, H, d0;
+  // heat haze: a faint shimmer bends everything just above the flames
+  vec2 hz = (vec2(noise(q * .08 + vec2(0., t * 3.)), noise(q * .08 + vec2(9., t * 3.))) - .5) * 3.;
+  vec2 qh = q + hz * smoothstep(0., 40., sdRR(q));
+  float f = anime ? heat(qh, t, m, H, d0) : heatReal(qh, t, m, d0);
+
+  float flick = .9 + .1 * noise(vec2(t * 9., 1.)) + .05 * sin(t * 23.);
+  // colour: smooth physical ramp; heat concentrates in the tongues, the tips cool down
+  float h = clamp(f, 0., 1.);
+  h = anime ? pow(h, .75) : pow(h, 1.1);
+  h *= mix(.62, 1., smoothstep(-8., 10., d0));
+  vec3 col = ramp(h * (.72 + .3 * uInt)) * flick;
+  // silhouette: crisp but anti-aliased for the VFX look, soft for the real fire
+  float a = anime ? smoothstep(0., max(fwidth(f) * 1.5, .02), f) * smoothstep(0., .12, f + .05)
+                  : smoothstep(0., .35, f);
+  // bloom: a wide glow of the hot colour around the fire (additive)
+  float glow = m * exp(-max(d0, 0.) / (12. + 20. * uInt)) * (.2 + .22 * uInt) * step(0., d0);
+  vec3 add = ramp(.55) * glow * flick;
+  // smoke: thin wisps dissolving above the tips
+  float smk = 0.;
+  if (f < .05 && d0 > 0.) {
+    float sn = fbm(q * vec2(.05, .03) + vec2(0., t * .9));
+    smk = smoothstep(.55, .8, sn) * smoothstep(-1.4, -.2, f) * (1. - smoothstep(-.2, .05, f)) * m * (anime ? .18 : .32);
+  }
+  // embers with motion trails, rising and swaying
+  float emb = 0.;
+  for (int k = 0; k < 2; k++){
+    float cs = 26. + float(k) * 12.;
+    float spd = 70. + float(k) * 40.;
+    vec2 g = (p + vec2(float(k) * 11., t * spd)) / cs;
+    vec2 id = floor(g); vec2 lp = (fract(g) - .5) * cs;
+    float hsh = h2(id + float(k) * 13.);
+    float ox = (h2(id + 1.7) - .5) * cs * .6 + 4. * sin(t * 4. + hsh * 6.), oy = (h2(id + 4.1) - .5) * cs * .5;
+    vec2 e = lp - vec2(ox, oy);
+    float len = 7. + 12. * h2(id + 7.), wid = 1.2 + 1. * h2(id + 9.);
+    float along = clamp(e.y / len, 0., 1.);                     // head at the top, trail below
+    float dist = length(vec2(e.x + along * 2. * sin(hsh * 9.), e.y - along * len));
+    float tr = smoothstep(wid * (1.4 - along), 0., abs(e.x + along * 2. * sin(hsh * 9.))) * step(-wid, e.y) * step(e.y, len) * (1. - along);
+    vec2 qq = p - uC; float de = sdRR(qq); float ue; float sq = perim(qq, ue); float uu = min(sq, ue - sq) / (ue * .5);
+    float mz = (1. - smoothstep(uCov - .05, uCov + .05, uu)) * smoothstep(-4., 10., de) * exp(-max(de, 0.) / (14. + 26. * uInt)) * step(de, 25. + 50. * uInt);
+    float on = step(1. - (.05 + .1 * uInt), hsh) * mz;
+    emb = max(emb, tr * on * (.6 + .4 * sin(t * 20. + hsh * 30.)));
+  }
+  vec3 C = col * a + add * (1. - a) + ramp(.85) * emb;
+  float A = clamp(a + glow * .6 + emb + smk, 0., 1.);
+  C = mix(C, vec3(.16, .14, .13) * A, smk * (1. - a));
+  // VFX only: a very faint dark edge where the fire meets the frame
+  if (anime && d0 > -2. && d0 < 3. && f > .2) C *= .88;
+  o = vec4(C, A * (anime ? .92 : .85));
+}`;
+
+const cv = document.getElementById('fire'), stage = document.getElementById('stage');
+const gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: true });
+const info = document.getElementById('info');
+let U = {};
+if (gl) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uRes', 'uPx', 'uC', 'uB', 'uR', 'uT', 'uCov', 'uInt', 'uVar', 'uRamp']) U[n] = gl.getUniformLocation(prog, n);
+} else info.textContent = 'Pas de WebGL : la carte garderait une image fixe pré-rendue de son stade.';
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+const state = { streak: 3, tier: 'auto', variant: 2, still: false, t: 0, frame: 'mvp' };
+const PX = window.devicePixelRatio || 1;
+{ const r = stage.getBoundingClientRect(); cv.width = Math.round(r.width * PX); cv.height = Math.round(r.height * PX); }
+const CARD = { x: 100, y: 200, w: 240, h: 400, r: 14 };
+// Award frames (src/assets/frames): the frame box is the card + 6 % per side; geometry from awardFrameGeometry.ts.
+const FRAMES = { none: null, mvp: { left: 0, top: 0, width: 100, height: 100 }, triple: { left: -14.2, top: -19.53, width: 128.68, height: 129.92 } };
+// The fire's outline per frame, in card sizes: MVP's outer edge = the frame box; the triple art reaches further.
+const FRAME_BOX = { none: { w: 1.02, h: 1.02 }, mvp: { w: 1.1, h: 1.1 }, triple: { w: 1.3, h: 1.24, dy: -.05 } };
+const frameImg = document.getElementById('frame');
+function placeFrame() {
+  const g = FRAMES[state.frame]; frameImg.style.display = g && state.variant === 2 ? 'block' : 'none'; if (!g) return;
+  const bx = CARD.x - CARD.w * .06, by = CARD.y - CARD.h * .06, bw = CARD.w * 1.12, bh = CARD.h * 1.12;
+  frameImg.src = '../../../../../src/assets/frames/' + state.frame + '.webp';
+  Object.assign(frameImg.style, { left: bx + bw * g.left / 100 + 'px', top: by + bh * g.top / 100 + 'px', width: bw * g.width / 100 + 'px', height: bh * g.height / 100 + 'px' });
+}
+function draw(t) {
+  if (!gl) return;
+  const s = state.streak, tier = state.tier === 'auto' ? tierFor(s) : state.tier;
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform1f(U.uPx, PX);
+  gl.uniform2f(U.uC, CARD.x + CARD.w / 2, CARD.y + CARD.h / 2);
+  if (state.variant === 2) { const g = FRAME_BOX[state.frame]; gl.uniform2f(U.uC, CARD.x + CARD.w / 2, CARD.y + CARD.h / 2 + CARD.h * (g.dy || 0)); gl.uniform2f(U.uB, CARD.w * g.w / 2, CARD.h * g.h / 2); gl.uniform1f(U.uR, 6); }
+  else { gl.uniform2f(U.uB, CARD.w / 2 + 1, CARD.h / 2 + 1); gl.uniform1f(U.uR, CARD.r); }
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uCov, coverage(s)); gl.uniform1f(U.uInt, intensity(s)); gl.uniform1f(U.uVar, state.variant);
+  gl.uniform3fv(U.uRamp, (state.variant === 2 ? RAMP_MIX : RAMP)[tier].flatMap(hex));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let visible = true, last = performance.now(), frames = 0, fpsT = last;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(stage);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!visible || state.still || reduced.matches || window.__capture) return;
+  state.t += Math.min(0.05, (now - last) / 1000); last = now;
+  draw(state.t);
+  frames++; if (now - fpsT > 1000) { info.textContent = `${frames} images/s · canvas ${cv.width} × ${cv.height}`; frames = 0; fpsT = now; }
+}
+requestAnimationFrame((n) => { last = n; loop(n); });
+
+const sl = document.getElementById('streak'), sv = document.getElementById('sv'), sw = document.getElementById('sw');
+const fmt = (s) => s.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+function setStreak(s) { placeFrame(); state.streak = s; sl.value = s; sv.textContent = `${fmt(s)} sem. · ${TIER_FR[state.tier === 'auto' ? tierFor(s) : state.tier]}`; sw.textContent = `${Math.floor(s)} sem.`; if (state.still || reduced.matches) draw(0); }
+sl.oninput = () => setStreak(+sl.value);
+const chips = (el, items, key, cast) => { for (const [k, lab] of items) { const b = document.createElement('button'); b.textContent = lab; b.setAttribute('aria-pressed', String(state[key]) === String(k)); b.onclick = () => { state[key] = cast(k); [...el.children].forEach((c) => c.setAttribute('aria-pressed', c === b)); setStreak(state.streak); }; el.append(b); } };
+chips(document.getElementById('tiers'), Object.entries(TIER_FR), 'tier', String);
+chips(document.getElementById('vars'), VAR_FR.map((l, i) => [i, l]), 'variant', Number);
+chips(document.getElementById('frames'), [['none', 'Aucun'], ['mvp', 'MVP'], ['triple', 'Triple']], 'frame', String);
+document.getElementById('still').onclick = (e) => { state.still = !state.still; e.target.setAttribute('aria-pressed', state.still); draw(state.t); };
+document.getElementById('grow').onclick = () => { const t0 = performance.now(); const step = (n) => { const k = Math.min(1, (n - t0) / 7000); setStreak(1 + 11 * k); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+setStreak(3);
+window.__frame = (streak, t, variant = 0, tier = 'auto', frame = 'mvp') => { window.__capture = true; state.variant = variant; state.tier = tier; state.frame = frame; setStreak(streak); draw(t); };
+</script>
+</body>
+</html>

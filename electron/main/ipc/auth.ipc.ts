@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
+import { sessionSummaryOf } from '../sessionUnits'
 import { getAutoYoutube, getPlayerFilters, getReviewPanel, setAutoYoutube, setPlayerFilters, setReviewPanel } from './preferences.ipc'
 import { DEFAULT_PLAYER_FILTERS } from '../../../src/lib/playerFilters'
 import { DEFAULT_REVIEW_PANEL } from '../../../src/lib/reviewPanelPref'
@@ -153,7 +154,8 @@ export function registerAuthHandlers() {
     const [games, reviews, sessions, recordings, clips, bookmarks, mistakes, externalReviews, assessments] = await Promise.all([
       prisma.game.count({ where: ownGame }),
       prisma.review.count({ where: { game: ownGame } }),
-      prisma.session.count({ where: { userId: user.id } }),
+      // 30/11: real sessions and day sessions (sessionUnitsCore.ts), never the off-session container itself.
+      sessionSummaryOf(user.id).then((s) => s.sessions),
       prisma.recording.count({ where: ownRecording }),
       prisma.clip.count({ where: { recording: ownRecording } }),
       prisma.bookmark.count({ where: { recording: ownRecording } }),

@@ -1,0 +1,353 @@
+[
+ {
+  "name": "team-stats",
+  "hash": "team",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-fr-1280.png",
+  "ms": 4495,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 226,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 8,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   34,
+   36,
+   40
+  ],
+  "cards": 6,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": ".border-hextech-border-dim\\/60"
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".px-4.py-2.border-hextech-border-dim > h3"
+   },
+   {
+    "id": "svg-img-alt",
+    "impact": "serious",
+    "n": 15,
+    "ex": ".panel-surface.text-card-foreground.p-4:nth-child(1) > .gap-4.items-center.flex > .h-56.mi"
+   }
+  ]
+ },
+ {
+  "name": "team-stats-flex",
+  "hash": "team?tab=stats",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-stats-flex-fr-1280.png",
+  "ms": 4199,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 274,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 0,
+  "btns": 7,
+  "btnStyles": 3,
+  "btnRadii": [
+   "6px",
+   "0px"
+  ],
+  "btnHeights": [
+   32,
+   36,
+   40
+  ],
+  "cards": 5,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": ".text-card-foreground.space-y-3.panel-surface:nth-child(1) > .items-baseline.gap-2.justify"
+   }
+  ]
+ },
+ {
+  "name": "team-objectives",
+  "hash": "team?tab=objectives",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-objectives-fr-1280.png",
+  "ms": 4169,
+  "msgs": [],
+  "h1": "Stats collectives",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 4,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 149,
+   "Sofia Sans Condensed": 2
+  },
+  "mono": 0,
+  "tiny": 20,
+  "btns": 27,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "0px",
+   "4px"
+  ],
+  "btnHeights": [
+   28,
+   32,
+   36,
+   40,
+   54,
+   58
+  ],
+  "cards": 3,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Stats collectives Les stats de l’équipe du groupe choisi : flex, scrim et tournoi ensemble, puis chaque source. Groupe AE Ascend Esport · Prop",
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": "#gold-diff-title"
+   }
+  ]
+ },
+ {
+  "name": "team-sessions",
+  "hash": "team-sessions",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-sessions-fr-1280.png",
+  "ms": 4239,
+  "msgs": [],
+  "h1": "Sessions d’équipe",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 3,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 59,
+   "Sofia Sans Condensed": 7
+  },
+  "mono": 0,
+  "tiny": 14,
+  "btns": 14,
+  "btnStyles": 4,
+  "btnRadii": [
+   "6px",
+   "4px"
+  ],
+  "btnHeights": [
+   20,
+   28,
+   36
+  ],
+  "cards": 4,
+  "nested": 0,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Sessions d’équipe Les sessions terminées du groupe : résultats, stats, objectifs, notes et reviews. Groupe AE Ascend Esport · Propriétaire Tou",
+  "axe": []
+ },
+ {
+  "name": "team-session",
+  "hash": "team-session/ev-hist-kca",
+  "lang": "fr",
+  "w": 1280,
+  "file": "team-session-fr-1280.png",
+  "ms": 4174,
+  "msgs": [],
+  "h1": "vs Karmine Academy",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 9,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 189,
+   "Sofia Sans Condensed": 6
+  },
+  "mono": 0,
+  "tiny": 26,
+  "btns": 33,
+  "btnStyles": 8,
+  "btnRadii": [
+   "6px",
+   "4px 4px 0px 0px",
+   "4px",
+   "0px"
+  ],
+  "btnHeights": [
+   18,
+   24,
+   32,
+   34,
+   44
+  ],
+  "cards": 11,
+  "nested": 5,
+  "grads": 0,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Sessions d’équipe Scrim vs Karmine Academy dimanche 29 novembre · 20:00 – 22:40 · Bo3 Responsables : Coach ExCiiD 2 – 1 Revoir dans le Plannin",
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": "th:nth-child(11)"
+   }
+  ]
+ },
+ {
+  "name": "web-team",
+  "hash": "web-team",
+  "lang": "fr",
+  "w": 1280,
+  "file": "web-team-fr-1280.png",
+  "ms": 4297,
+  "msgs": [
+   "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "h1": "Ascend Esport",
+  "h1Transform": "none",
+  "h1Font": "Sofia Sans Condensed",
+  "h1Size": "32px",
+  "heads": 6,
+  "headCaps": 0,
+  "caps": 0,
+  "capsEx": [],
+  "fonts": {
+   "Sofia Sans": 94,
+   "Sofia Sans Condensed": 12,
+   "Big Shoulders Display": 5
+  },
+  "mono": 0,
+  "tiny": 70,
+  "btns": 27,
+  "btnStyles": 5,
+  "btnRadii": [
+   "0px",
+   "6px"
+  ],
+  "btnHeights": [
+   11,
+   18,
+   32,
+   40,
+   311
+  ],
+  "cards": 0,
+  "nested": 0,
+  "grads": 16,
+  "glows": 0,
+  "sideBorder": 0,
+  "pills": 0,
+  "empties": 0,
+  "errBoundary": false,
+  "ph": [],
+  "theme": "or",
+  "hOverflow": false,
+  "scrollH": 800,
+  "text": "Enregistreur prêt Ascend Esport Ascend Esport Ascend Academy Roster Champion Pool Draft Sim Scouting Prochain Scrim contre Kryptos · Bo3 · jeudi 3 déc. · 01:00 ",
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 5,
+    "ex": "button[aria-label=\"Voir la fiche de Kaito\"]"
+   }
+  ]
+ }
+]

@@ -15,8 +15,10 @@ import { cn } from '@/lib/utils'
 import type { SynergyPlayerStats } from '@/lib/ipc'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { wrText } from '@/lib/winrate'
+import { nf } from '@/lib/format'
 
-const PLAYER_COLORS = ['#fbbf24', '#60a5fa', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#f87171', '#22d3ee']
+/** One colour per player (donut slices, KP bars): theme tokens derived per theme (B-2), readable on light themes. */
+const PLAYER_COLORS = ['var(--series-gold)', 'var(--blue)', 'var(--win)', 'var(--series-rose)', 'var(--series-violet)', 'var(--series-orange)', 'var(--series-teal)', 'var(--series-cyan)']
 
 interface Props {
   players: SynergyPlayerStats[]
@@ -72,10 +74,10 @@ const COLUMNS = [
   ['dmg', 'Dmg', 'text-right', 'Damage to champions per game'],
   ['dmgm', 'Dmg/M', 'text-right', 'Damage to champions per minute'],
   ['tank', 'Tank', 'text-right', 'Damage taken per game'],
-  ['tankpct', '%Tank', 'text-right text-blue-300', 'Share of the team\'s total damage taken'],
-  ['kp', 'KP%', 'text-right text-emerald-300', 'Kill participation — share of the team\'s kills you got a kill or assist on'],
-  ['goldpct', '%Gold', 'text-right text-yellow-300', 'Share of the team\'s total gold'],
-  ['dmgpct', '%Dmg', 'text-right text-red-300', 'Share of the team\'s total damage to champions'],
+  ['tankpct', '%Tank', 'text-right text-side', 'Share of the team\'s total damage taken'],
+  ['kp', 'KP%', 'text-right text-win', 'Kill participation — share of the team\'s kills you got a kill or assist on'],
+  ['goldpct', '%Gold', 'text-right text-series-gold', 'Share of the team\'s total gold'],
+  ['dmgpct', '%Dmg', 'text-right text-series-rose', 'Share of the team\'s total damage to champions'],
   ['eff', 'Eff.', 'text-right', 'Damage per gold — higher = more cost-efficient'],
   ['xpm', 'XP/M', 'text-right', 'Experience per minute'],
   ['vs', 'VS', 'text-right', 'Vision score per game'],
@@ -95,7 +97,7 @@ export function StatsTable({ players, matchCount, basedOnLabel }: { players: Syn
         <h3 className="text-sm font-bold text-hextech-text-bright">
           {t('team.dashboard.statsTable', { defaultValue: 'Player stats' })}
         </h3>
-        <span className="text-[10px] text-hextech-text-dim italic">
+        <span className="text-xs text-hextech-text-dim italic">
           {basedOnLabel ?? t('team.dashboard.basedOn', { defaultValue: 'Averages from {{n}} games', n: matchCount })}
         </span>
       </div>
@@ -114,7 +116,7 @@ export function StatsTable({ players, matchCount, basedOnLabel }: { players: Syn
                   key={i}
                   colSpan={g.span}
                   className={cn(
-                    'px-1.5 py-1 text-[9px] font-bold uppercase tracking-wider text-center border-b border-hextech-border-dim/60',
+                    'px-1 py-1 text-xs font-bold uppercase text-center border-b border-hextech-border-dim/60',
                     i > 0 && 'border-l border-hextech-border-dim/40',
                     g.cls,
                   )}
@@ -129,7 +131,7 @@ export function StatsTable({ players, matchCount, basedOnLabel }: { players: Syn
                   key={k}
                   title={k === 'player' ? undefined : t(`team.statsTable.hint.${k}`)}
                   className={cn(
-                    'px-1.5 py-1.5 font-semibold uppercase text-[9px] tracking-wider whitespace-nowrap',
+                    'px-1 py-1.5 font-semibold uppercase text-xs whitespace-nowrap',
                     cls,
                     k === 'player' && 'sticky left-0 z-10 bg-hextech-dark',
                     // Thin separators at the same boundaries as the group
@@ -150,35 +152,35 @@ export function StatsTable({ players, matchCount, basedOnLabel }: { players: Syn
               const zebra = rowIdx % 2 === 1 ? 'bg-white/[0.02]' : ''
               return (
                 <tr key={p.memberId} className={cn('hover:bg-hextech-dark/30 transition-colors group', zebra)}>
-                  <td className={cn('px-1.5 py-1.5 pl-3 whitespace-nowrap sticky left-0 z-10 bg-hextech-dark group-hover:bg-hextech-elevated', zebra)}>
+                  <td className={cn('px-1 py-1.5 pl-3 whitespace-nowrap sticky left-0 z-10 bg-hextech-dark group-hover:bg-hextech-elevated', zebra)}>
                     <span className="font-semibold text-hextech-text-bright">{p.displayName}</span>
-                    <span className="ml-1.5 text-[9px] text-hextech-text-dim">· {p.role}</span>
+                    <span className="ml-1.5 text-xs text-hextech-text-dim">· {p.role}</span>
                   </td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{p.gamesPlayed}</td>
-                  <td className={cn('px-1.5 py-1.5 text-right tabular-nums font-semibold', wrText(p.winRate, p.gamesPlayed))}>{p.winRate}%</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{a.kills.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{a.deaths.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{a.assists.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums font-semibold text-hextech-gold-bright">{a.kda.toFixed(2)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{Math.round(a.cs)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{a.csPerMin.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{Math.round(a.gold).toLocaleString()}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{Math.round(a.goldPerMin)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{formatK(a.damage)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{Math.round(a.damagePerMin)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{formatK(a.damageTaken)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums text-blue-300">{s.damageTakenPct.toFixed(1)}%</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums text-emerald-300 font-semibold">{Math.round(s.kpPct)}%</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums text-yellow-300">{s.goldPct.toFixed(1)}%</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums text-red-300 font-semibold">{s.damagePct.toFixed(1)}%</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums" title="Damage per gold — higher = more cost-efficient">
-                    {a.damagePerGold.toFixed(1)}
+                  <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{p.gamesPlayed}</td>
+                  <td className={cn('px-1 py-1.5 text-right tabular-nums font-semibold', wrText(p.winRate, p.gamesPlayed))}>{p.winRate}%</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{nf(a.kills, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(a.deaths, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(a.assists, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums font-semibold text-hextech-gold-bright">{nf(a.kda, 2)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{Math.round(a.cs)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(a.csPerMin, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(Math.round(a.gold))}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{Math.round(a.goldPerMin)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{formatK(a.damage)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{Math.round(a.damagePerMin)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{formatK(a.damageTaken)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums text-side">{nf(s.damageTakenPct, 1)}%</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums text-win font-semibold">{Math.round(s.kpPct)}%</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums text-series-gold">{nf(s.goldPct, 1)}%</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums text-series-rose font-semibold">{nf(s.damagePct, 1)}%</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums" title="Damage per gold — higher = more cost-efficient">
+                    {nf(a.damagePerGold, 1)}
                   </td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{Math.round(a.xpPerMin)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{a.visionScore.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{a.wardsPlaced.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 text-right tabular-nums">{a.wardsKilled.toFixed(1)}</td>
-                  <td className="px-1.5 py-1.5 pr-3 text-right tabular-nums">{a.controlWards.toFixed(1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{Math.round(a.xpPerMin)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{nf(a.visionScore, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(a.wardsPlaced, 1)}</td>
+                  <td className="px-1 py-1.5 text-right tabular-nums">{nf(a.wardsKilled, 1)}</td>
+                  <td className="px-1 py-1.5 pr-3 text-right tabular-nums">{nf(a.controlWards, 1)}</td>
                 </tr>
               )
             })}
@@ -202,7 +204,7 @@ function isGroupStart(i: number): boolean {
 }
 
 /** Grey slice: the team's share held by players not in the list (fewer than 5 group members in the game). */
-const REST_COLOR = '#4b5563'
+const REST_COLOR = 'var(--rule-strong)'
 
 /**
  * A share of the whole team per player (percent, 0-100, the same figure as the table's % columns), and the rest
@@ -236,7 +238,7 @@ function ShareDonut({ titleKey, defaultTitle, players, shareFn }: {
         <p className="text-xs text-hextech-text-dim italic text-center py-8">{t('team.statsTable.noData')}</p>
       ) : (
         <div className="flex items-center gap-4">
-          <div className="h-56 flex-1 min-w-0">
+          <div aria-hidden className="h-56 flex-1 min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart margin={{ top: 14, right: 8, bottom: 14, left: 8 }}>
                 <Pie
@@ -249,21 +251,25 @@ function ShareDonut({ titleKey, defaultTitle, players, shareFn }: {
                   innerRadius="50%"
                   outerRadius="78%"
                   paddingAngle={2}
-                  label={({ percent }) => {
+                  // Slice labels in the text colour: recharts paints them in the slice's colour by default (B-2).
+                  label={({ percent, x, y, textAnchor }: { percent?: number; x: number; y: number; textAnchor: string }) => {
                     const pct = (percent ?? 0) * 100
-                    return pct >= 8 ? `${pct.toFixed(0)}%` : ''
+                    return pct >= 8
+                      ? <text x={x} y={y} textAnchor={textAnchor as 'start' | 'middle' | 'end'} dominantBaseline="central" fontSize={12} fill="var(--text)">{`${nf(pct, 0)}%`}</text>
+                      : null
                   }}
                   labelLine={false}
                   isAnimationActive={false}
                 >
                   {data.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} stroke="rgba(0,0,0,0.4)" />
+                    <Cell key={entry.name} fill={entry.color} stroke="var(--surface)" />
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ background: '#0a0e1a', border: '1px solid #2a3a55', borderRadius: 4, fontSize: 12 }}
+                  contentStyle={{ background: 'var(--raised)', border: '1px solid var(--rule-strong)', borderRadius: 4, fontSize: 12, color: 'var(--text)' }}
+                  itemStyle={{ color: 'var(--text)' }}
                   formatter={(v: number, _name, ctx: any) => {
-                    const pct = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0'
+                    const pct = total > 0 ? nf(((v / total) * 100), 1) : '0.0'
                     return [`${pct}%`, ctx?.payload?.name ?? '']
                   }}
                 />
@@ -282,7 +288,7 @@ function ShareDonut({ titleKey, defaultTitle, players, shareFn }: {
                   />
                   <span className="text-hextech-text truncate flex-1" title={d.name}>{d.name}</span>
                   <span className="text-hextech-text-bright font-semibold tabular-nums">
-                    {d.pct.toFixed(1)}%
+                    {nf(d.pct, 1)}%
                   </span>
                 </li>
               ))}
@@ -328,7 +334,7 @@ function KpBars({ players }: { players: SynergyPlayerStats[] }) {
 }
 
 function formatK(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  if (n >= 1000) return `${nf((n / 1000), 1)}k`
   return Math.round(n).toString()
 }
 

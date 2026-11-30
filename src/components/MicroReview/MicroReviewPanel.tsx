@@ -37,6 +37,9 @@ import { UndetectedMistakeButton } from './UndetectedMistakeDialog'
 import { answerNote, bookmarkLabelOf, extrasOfAnswer, extraTagsPayload, preciseTimesOk, preciseTimesPayload, type AnswerExtras } from './answerExtras'
 import { SharedExcerpt } from './SharedExcerpt'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
+import { isProvisionalMatchId } from '@/lib/provisionalMatch'
+
+const PENDING_MATCH_MAX_MS = 6 * 60_000
 
 const panel = 'panel-surface rounded-2xl border border-hextech-border-dim/70 shadow-lg backdrop-blur-sm'
 
@@ -75,6 +78,20 @@ export function MicroReviewPanel({ gameId, onAnswered, sharedPlayer = false, onF
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current) }, [])
   const [noMore, setNoMore] = useState(false)
 
+  // 29/11/2026: the review opens at game end, before the Riot data. While the game has no analysis yet, the box asks
+  // again when the game gets its match and when the post-game analysis has computed the cards.
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const dataRef = useRef(data)
+  dataRef.current = data
+  useEffect(() => {
+    const again = (info: { gameId: string }) => {
+      if (info.gameId === gameId && dataRef.current !== undefined && !dataRef.current?.analysis) setReloadNonce((n) => n + 1)
+    }
+    const offUpdated = window.api.onGameUpdated(again)
+    const offReady = window.api.onGameAnalysisReady?.((info) => { if (info.stage === 'micro-review') again(info) })
+    return () => { offUpdated(); offReady?.() }
+  }, [gameId])
+
   useEffect(() => {
     let alive = true
     setData(undefined)
@@ -100,7 +117,7 @@ export function MicroReviewPanel({ gameId, onAnswered, sharedPlayer = false, onF
       })
     window.api.listMistakeTags().then((x) => { if (alive) setTags(x) }).catch(() => {})
     return () => { alive = false }
-  }, [gameId, t])
+  }, [gameId, t, reloadNonce])
 
   // The selector « Micro-review 2 / 3 » (spec § 19) reads the progress from the shared store.
   const setMicroReviewCount = useReviewPlayerStore((s) => s.setMicroReviewCount)
@@ -237,7 +254,9 @@ export function MicroReviewPanel({ gameId, onAnswered, sharedPlayer = false, onF
     }
   }, [gameId, moments])
 
-  if (data === undefined) {
+  // A game whose Riot match is not found yet (`live_…`): the cards are on their way, the box keeps loading (not past
+  // the post-game lookup's ~4.5 min budget, gameDetector.ts ENRICH_DELAYS_MS).
+  if (data === undefined || (data && !data.analysis && isProvisionalMatchId(data.matchId) && !loadError && Date.now() - Date.parse(data.gameEndAt) < PENDING_MATCH_MAX_MS)) {
     return <section className={cn(!v2 && panel, 'flex items-center justify-center gap-2 p-6 text-sm text-hextech-text-dim')}><Loader2 className="h-4 w-4 animate-spin" />{t('microReview.loading')}</section>
   }
   if (!data || !data.analysis) {

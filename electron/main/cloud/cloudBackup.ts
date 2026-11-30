@@ -12,11 +12,20 @@ import {
   importBackupPayload,
   type ImportSummary,
 } from '../backup/backupCore'
+import { backupsToPrune } from './cloudBackupPrune'
 
 /** Cloud copies kept per account (oldest pruned first). */
 export const MAX_CLOUD_BACKUPS = 10
-/** Supabase free plan: 50 MB per object. */
-const MAX_BACKUP_BYTES = 50 * 1024 * 1024
+/**
+ * Per-backup cap (AUDIT_SUPABASE_PRO, 29/11/2026). It was 50 MB, the free plan's per-file maximum; Pro allows up to
+ * 500 GB. Today a backup is ~20 KB (MatchCache stays out), so 200 MB is headroom for years of data, while the
+ * copies of one account are capped together (MAX_ACCOUNT_BACKUP_BYTES, cloudBackupPrune.ts) to fit the base Pro
+ * quota. Must match the 'backups' bucket file_size_limit (migration 20261129230000) and stay under the project's global
+ * file size limit (Storage settings).
+ */
+export const MAX_BACKUP_BYTES = 200 * 1024 * 1024
+/** All the copies of one account together (older ones pruned first; the newest is always kept). */
+export const MAX_ACCOUNT_BACKUP_BYTES = 250 * 1024 * 1024
 const AUTO_BACKUP_EVERY_MS = 24 * 60 * 60 * 1000
 
 export interface CloudBackupRow {
@@ -54,7 +63,7 @@ export async function createCloudBackup(): Promise<CloudBackupRow> {
   const payload = await buildBackupPayload({ forCloud: true })
   const buf = encodeBackup(payload)
   if (buf.length > MAX_BACKUP_BYTES) {
-    throw new Error(`Backup is too large for the cloud (${Math.round(buf.length / 1048576)} MB > 50 MB).`)
+    throw new Error(`Backup is too large for the cloud (${Math.round(buf.length / 1048576)} MB > ${MAX_BACKUP_BYTES / 1048576} MB).`)
   }
 
   const sb = getSupabase()
@@ -118,8 +127,8 @@ export async function deleteCloudBackup(id: string): Promise<void> {
 
 async function pruneOldBackups(): Promise<void> {
   const sb = getSupabase()
-  const { data } = await sb.from('cloud_backups').select('id, storage_path').order('created_at', { ascending: false })
-  const stale = (data ?? []).slice(MAX_CLOUD_BACKUPS)
+  const { data } = await sb.from('cloud_backups').select('id, storage_path, size_bytes').order('created_at', { ascending: false })
+  const stale = backupsToPrune(data ?? [], MAX_CLOUD_BACKUPS, MAX_ACCOUNT_BACKUP_BYTES)
   if (stale.length === 0) return
   await sb.storage.from('backups').remove(stale.map((r) => r.storage_path))
   await sb.from('cloud_backups').delete().in('id', stale.map((r) => r.id))

@@ -26,3 +26,15 @@ not_found_handling = "404-page"
 # The script decides first (redirect or not), then serves the files. Each request counts as a Worker request
 # (free plan: 100 000 a day).
 run_worker_first = true
+
+# Beta access form (decision 29/11, S-2): POST /api/access (accessHandler.ts) calls
+# public.submit_access_request() (supabase/migrations/20261130090000_access_requests.sql) with the publishable key
+# and a form token. No service_role key here (Cyber M1, 29/11).
+[vars]
+SUPABASE_URL = "https://zwubyzrfpelhxjjezvrh.supabase.co"
+# Public by design (the anon role): it can only call the function above, which also needs the token.
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XgtLnRRInsCQsOetbaMq5A_Wy2BRzyW"
+# Secrets ACCESS_FORM_TOKEN (its sha256 goes into private.access_form_secret) and ACCESS_IP_SALT (keys the IP hash
+# of the rate limit): step-by-step PowerShell commands, with the project's own wrangler, in docs/prod/FORMULAIRE_ACCES.md.
+# Without them the form answers "try again later" and nothing is stored.
+# Also there: the Cloudflare WAF rate-limiting rule on /api/access (free plan includes one, Cyber M3).

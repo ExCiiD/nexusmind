@@ -1,0 +1,99 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { useToast } from '@/hooks/useToast'
+import { cn } from '@/lib/utils'
+import type { Group } from '@/lib/collab'
+import { STAFF_ROLES, type RosterEntry, type RosterRole } from '@/lib/trials'
+import { checkRosterRoles } from '@/lib/tryoutsLogic'
+import { tryoutsErrorKey } from '@/lib/tryoutsView'
+
+const PLAY_ROLES: RosterRole[] = ['starter', 'sub', 'tryout']
+const playsOf = (roles: readonly RosterRole[]) => roles.some((r) => PLAY_ROLES.includes(r))
+
+/** The roles of a person as words, « Sub · Analyste » (the cumulative list of docs/contracts/roster.md). */
+export function RoleBadges({ roles, skip = [], className }: { roles: readonly RosterRole[]; skip?: readonly RosterRole[]; className?: string }) {
+  const { t } = useTranslation()
+  const shown = roles.filter((r) => !skip.includes(r))
+  if (shown.length === 0) return null
+  return <span className={cn('text-xs text-ink-low', className)}>{shown.map((r) => t(`rosterRoles.${r}`)).join(' · ')}</span>
+}
+
+/**
+ * The roles of one person, cumulative checkboxes (owner, coach, manager: docs/contracts/roster.md). Starter and Sub
+ * exclude each other. « Owner » is shown, never editable. The staff roles (coach, manager, analyst) are the owner's
+ * alone, and so is turning « plays » on or off for someone who has a staff role or is the owner (Cyber B1): those
+ * controls are greyed out, with the reason written under them, never hidden.
+ */
+export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: RosterEntry; onChanged: () => void }) {
+  const { t } = useTranslation()
+  const { toast } = useToast()
+  const [busy, setBusy] = useState(false)
+  const callerIsOwner = group.myRole === 'owner'
+  const isMember = entry.kind === 'member'
+  const isStaffOrOwner = isMember && entry.roles.some((r) => r === 'owner' || (STAFF_ROLES as readonly string[]).includes(r))
+  const label = (r: RosterRole) => t(`rosterRoles.${r}`)
+
+  const apply = async (roles: RosterRole[]) => {
+    const check = checkRosterRoles(roles, { kind: entry.kind, currentRoles: entry.roles }, callerIsOwner)
+    if (!check.ok) { toast({ title: t(`rosterRoles.errors.${check.code}`), variant: 'destructive' }); return }
+    setBusy(true)
+    try {
+      await window.api.rosterSetRoles(group.id, isMember ? { userId: entry.userId! } : { guestId: entry.guestId! }, check.roles)
+      onChanged()
+    } catch (err) { toast({ title: t(tryoutsErrorKey(err)), variant: 'destructive' }) }
+    finally { setBusy(false) }
+  }
+  const toggle = (r: RosterRole, on: boolean) => {
+    let next = on ? [...entry.roles, r] : entry.roles.filter((x) => x !== r)
+    if (on && r === 'starter') next = next.filter((x) => x !== 'sub')
+    if (on && r === 'sub') next = next.filter((x) => x !== 'starter')
+    void apply(next)
+  }
+  /** Would this checkbox flip « plays » (none ↔ at least one)? Starter ↔ Sub keeps it. */
+  const flipsPlays = (r: RosterRole, on: boolean) => {
+    const after = on ? [...entry.roles.filter((x) => !(r === 'starter' && x === 'sub') && !(r === 'sub' && x === 'starter')), r] : entry.roles.filter((x) => x !== r)
+    return playsOf(after) !== playsOf(entry.roles)
+  }
+  const playRoles = entry.kind === 'guest' ? PLAY_ROLES : PLAY_ROLES
+  const staffRoles = isMember ? STAFF_ROLES : []
+  const blockedByB1 = (r: RosterRole, on: boolean) => !callerIsOwner && isStaffOrOwner && flipsPlays(r, on)
+  const reasons: string[] = []
+  if (!callerIsOwner && staffRoles.length > 0) reasons.push(t('rosterRoles.staffOwnerOnly'))
+  if (!callerIsOwner && isStaffOrOwner) reasons.push(t('rosterRoles.playsOwnerOnly'))
+
+  return (
+    <details className="relative inline-block">
+      <summary className="inline-flex h-7 cursor-pointer list-none items-center rounded-md border border-rule-strong px-2 text-xs font-medium text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" aria-label={t('rosterRoles.change', { name: entry.displayName })}>
+        {t('rosterRoles.edit')}
+      </summary>
+      <div className="absolute right-0 z-30 mt-1 w-72 rounded-md border border-rule-strong bg-surface p-3 shadow-menu">
+        <p className="mb-2 text-xs font-semibold text-ink-hi">{entry.displayName}</p>
+        <fieldset disabled={busy} className="space-y-1">
+          <legend className="sr-only">{t('rosterRoles.change', { name: entry.displayName })}</legend>
+          {entry.roles.includes('owner') && (
+            <label className="flex items-center gap-2 text-sm text-ink-low"><input type="checkbox" checked disabled /> {label('owner')} <span className="text-xs">({t('rosterRoles.ownerFixed')})</span></label>
+          )}
+          {playRoles.map((r) => {
+            const on = entry.roles.includes(r)
+            const blocked = blockedByB1(r, !on)
+            return (
+              <label key={r} className={cn('flex items-center gap-2 text-sm', blocked ? 'text-ink-low' : 'cursor-pointer text-ink-hi')}>
+                <input type="checkbox" checked={on} disabled={blocked} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
+              </label>
+            )
+          })}
+          {staffRoles.length > 0 && <div className="my-1.5 border-t border-rule" role="separator" />}
+          {staffRoles.map((r) => (
+            <label key={r} className={cn('flex items-center gap-2 text-sm', callerIsOwner ? 'cursor-pointer text-ink-hi' : 'text-ink-low')}>
+              <input type="checkbox" checked={entry.roles.includes(r)} disabled={!callerIsOwner || entry.roles.includes('owner')} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
+            </label>
+          ))}
+        </fieldset>
+        {reasons.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink-low">{reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+        <p className="mt-2 text-xs text-ink-low">{t('rosterRoles.exclusive')}</p>
+        <Button size="sm" variant="ghost" className="mt-1 h-6 px-1 text-xs" onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open') }}>{t('rosterRoles.close')}</Button>
+      </div>
+    </details>
+  )
+}

@@ -17,9 +17,12 @@
  *   message for postgres_changes: `ok` (the hub counts the channel as live) or `error` (e.g. "Unable to subscribe"
  *   when a table is not in the publication: before the migration or after its rollback), treated like
  *   CHANNEL_ERROR. Without a confirmation the channel stays "connecting": the screens keep their normal polling.
- * - **Failure**: a channel that errors, times out or closes is subscribed again with a growing delay (1 s → 60 s).
- *   Meanwhile a slow fallback poll (3 min) emits `POLL` events, so the screens still refresh. Back online, one
- *   `POLL` per topic catches up what was missed.
+ * - **Failure**: a channel that errors, times out or closes is removed at once and subscribed again by the hub alone,
+ *   with a growing delay (5 s → 60 s, ±30 % jitter, 60 s straight on "Too many joins") that only starts again from
+ *   5 s after 2 min live. Channels open one at a time, 250 ms apart. Meanwhile a slow fallback poll (3 min) emits
+ *   `POLL` events, so the screens still refresh. Back online, one `POLL` per topic catches up what was missed, never
+ *   more than one per topic and group per minute (incident 30/11, docs/audits/INCIDENT_2026-11-30_SUPABASE.md).
+ * - **Kill switch**: public.app_flags `realtime` = false closes every channel of every app (readRealtimeSwitch).
  */
 
 /**
@@ -137,7 +140,21 @@ export function publishedTables(set?: RealtimeTableSpec['set']): string[] {
 }
 
 export const FALLBACK_POLL_MS = 3 * 60_000
-export const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
+/**
+ * Incident of 30/11/2026 (docs/audits/INCIDENT_2026-11-30_SUPABASE.md): channels that joined then dropped retried
+ * after 1 s for ever (the delay was reset at each confirmation), two apps filled realtime.subscription and the Micro
+ * database froze for 11 hours. Now: 5 s to 60 s, ±30 % jitter, reset only after STABLE_RESET_MS live.
+ */
+export const RETRY_DELAYS_MS = [5_000, 10_000, 20_000, 40_000, 60_000]
+export const MAX_RETRY_MS = 60_000
+/** A channel counts as recovered (its retry delay starts again from the first step) after this long confirmed. */
+export const STABLE_RESET_MS = 2 * 60_000
+/** At most one catch-up POLL per topic and group in this window: later ones wait for its end, none is lost. */
+export const POLL_MIN_INTERVAL_MS = 60_000
+/** Channels open one after the other, this far apart (at start-up and after retries), never all in the same instant. */
+export const JOIN_SPACING_MS = 250
+/** The server refuses joins on a busy socket ("Too many joins on this socket"): wait the longest delay. */
+const RATE_LIMITED = /too many/i
 
 /** The part of a Supabase client this module uses (supabase-js v2). */
 export interface RealtimeChannelLike {
@@ -155,13 +172,45 @@ export interface RealtimeTimers {
   clearTimeout(h: unknown): void
   setInterval(fn: () => void, ms: number): unknown
   clearInterval(h: unknown): void
+  /** The clock the timers run on (Date.now by default). */
+  now?(): number
 }
 const defaultTimers: RealtimeTimers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   setInterval: (fn, ms) => setInterval(fn, ms),
   clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
+  now: () => Date.now(),
 }
+
+/** Pure: the wait before retry number `attempt` (0-based), `random` in [0, 1). Rate-limited: always the longest. */
+export function retryDelay(attempt: number, random: number, rateLimited = false): number {
+  const base = rateLimited ? MAX_RETRY_MS : RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]
+  return Math.round(base * (0.7 + 0.6 * Math.min(Math.max(random, 0), 1)))
+}
+
+/**
+ * The remote kill switch (incident 30/11): one row of public.app_flags, `realtime`, readable by everyone. `false`
+ * closes every channel of every app at its next read and the screens go back to their normal polling, without a
+ * release. Returns null when it cannot be read (database down, table missing): the caller keeps its current state.
+ */
+export const REALTIME_SWITCH_KEY = 'realtime'
+export interface FlagsClientLike {
+  from(table: 'app_flags'): {
+    select(cols: 'enabled'): { eq(col: 'key', v: string): { maybeSingle(): PromiseLike<{ data: { enabled: boolean } | null; error: unknown }> } }
+  }
+}
+export async function readRealtimeSwitch(client: FlagsClientLike): Promise<boolean | null> {
+  try {
+    const { data, error } = await client.from('app_flags').select('enabled').eq('key', REALTIME_SWITCH_KEY).maybeSingle()
+    if (error) return null
+    return data ? data.enabled !== false : true
+  } catch {
+    return null
+  }
+}
+/** How often the apps read the switch. */
+export const SWITCH_REFRESH_MS = 5 * 60_000
 
 /** Accepts ids safe to put in a filter (uuid-like): anything else is never subscribed. */
 const SAFE_ID = /^[A-Za-z0-9-]{1,64}$/
@@ -229,16 +278,21 @@ export function toRealtimeEvent(table: string, topic: RealtimeTopic, payload: { 
 interface ChannelState {
   plan: ChannelPlan
   channel: RealtimeChannelLike | null
-  /** Bumped at each (re)open: callbacks of a replaced channel are ignored. */
+  /** Bumped at each (re)open and each failure: callbacks of a replaced or dropped channel are ignored. */
   gen: number
   /** Joined (SUBSCRIBED), waiting for the server's postgres_changes confirmation. */
   joined: boolean
   /** Confirmed: events will arrive. */
   subscribed: boolean
   everSubscribed: boolean
+  /** Failures since the channel was last stable for STABLE_RESET_MS: picks the retry delay. */
   attempt: number
   retry: unknown
   poll: unknown
+  /** Set on confirmation: after STABLE_RESET_MS live, `attempt` goes back to 0. Cleared by a failure. */
+  stable: unknown
+  /** Waiting in the join queue. */
+  queued: boolean
 }
 
 export interface RealtimeHubOptions {
@@ -246,23 +300,56 @@ export interface RealtimeHubOptions {
   onStatus?: (s: RealtimeStatus) => void
   fallbackPollMs?: number
   timers?: RealtimeTimers
+  /** Gap between two channel joins (JOIN_SPACING_MS). 0 opens at once (tests). */
+  joinSpacingMs?: number
+  /** Jitter source, [0, 1). Math.random by default. */
+  random?: () => number
 }
 
+/**
+ * One rejoin path (incident 30/11): supabase-js would also rejoin an errored channel on its own while the hub
+ * re-created it, so each failure gave two joins. Now a failed channel is removed at once (supabase-js forgets it)
+ * and only the hub opens a new one, after its delay, through the spaced join queue.
+ */
 export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubOptions) {
   const timers = opts.timers ?? defaultTimers
+  const now = () => (timers.now ? timers.now() : Date.now())
+  const random = opts.random ?? Math.random
   const fallbackMs = opts.fallbackPollMs ?? FALLBACK_POLL_MS
+  const spacing = opts.joinSpacingMs ?? JOIN_SPACING_MS
   const states = new Map<string, ChannelState>()
   let uid: string | null = null
   let groups: string[] = []
+  let enabled = true
   let lastStatus: RealtimeStatus = 'stopped'
+  const joinQueue: ChannelState[] = []
+  let queueTimer: unknown = null
+  let lastJoinAt = -Infinity
+  /** Per topic and group: when the last POLL went out, and a deferred one if any. */
+  const lastPoll = new Map<string, number>()
+  const deferredPoll = new Map<string, unknown>()
 
   const emit = (e: RealtimeEvent) => { try { opts.onEvent(e) } catch { /* a listener must not break the hub */ } }
   const topicsOf = (plan: ChannelPlan) => [...new Set(plan.tables.map((t) => t.topic))]
   const groupOf = (plan: ChannelPlan) => channelGroup(plan.name)
-  const pollEvents = (plan: ChannelPlan) => { for (const topic of topicsOf(plan)) emit({ topic, table: '', event: 'POLL', groupId: groupOf(plan), id: null }) }
+
+  /** At most one POLL per topic and group per POLL_MIN_INTERVAL_MS. A later one is deferred to the window's end. */
+  function poll(topic: RealtimeTopic, groupId: string | null) {
+    const key = `${topic}|${groupId ?? ''}`
+    if (deferredPoll.has(key)) return
+    const wait = (lastPoll.get(key) ?? -Infinity) + POLL_MIN_INTERVAL_MS - now()
+    const fire = () => {
+      deferredPoll.delete(key)
+      lastPoll.set(key, now())
+      emit({ topic, table: '', event: 'POLL', groupId, id: null })
+    }
+    if (wait <= 0) fire()
+    else deferredPoll.set(key, timers.setTimeout(fire, wait))
+  }
+  const pollEvents = (plan: ChannelPlan) => { for (const topic of topicsOf(plan)) poll(topic, groupOf(plan)) }
 
   function status(): RealtimeStatus {
-    if (!uid) return 'stopped'
+    if (!uid || !enabled) return 'stopped'
     const all = [...states.values()]
     if (all.length === 0) return 'connecting'
     if (all.every((s) => s.subscribed)) return 'live'
@@ -282,11 +369,20 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
     if (st.poll) { timers.clearInterval(st.poll); st.poll = null }
   }
 
-  function fail(st: ChannelState) {
+  /** Drops the channel now (no rejoin by supabase-js), its late callbacks ignored. */
+  function drop(st: ChannelState) {
+    st.gen++
+    if (st.channel) { try { client.removeChannel(st.channel) } catch { /* ignore */ } }
+    st.channel = null
+  }
+
+  function fail(st: ChannelState, rateLimited = false) {
+    if (st.stable) { timers.clearTimeout(st.stable); st.stable = null }
     st.joined = false
     st.subscribed = false
+    drop(st)
     startFallback(st)
-    scheduleRetry(st)
+    scheduleRetry(st, rateLimited)
     report()
   }
 
@@ -295,15 +391,18 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
     const recovered = st.everSubscribed || !!st.poll
     st.subscribed = true
     st.everSubscribed = true
-    st.attempt = 0
     stopFallback(st)
-    if (recovered) pollEvents(st.plan) // catch up what was missed while down
+    // The delay only starts again from the first step once the channel has held for a while.
+    if (!st.stable) st.stable = timers.setTimeout(() => { st.stable = null; st.attempt = 0 }, STABLE_RESET_MS)
+    if (recovered) pollEvents(st.plan) // catch up what was missed while down (rate-limited per topic)
     report()
   }
 
   function open(st: ChannelState) {
+    st.queued = false
+    if (states.get(st.plan.name) !== st || !enabled) return
     const gen = ++st.gen
-    const current = () => states.get(st.plan.name) === st && st.gen === gen // not closed, not replaced
+    const current = () => states.get(st.plan.name) === st && st.gen === gen // not closed, not replaced, not dropped
     const gid = groupOf(st.plan)
     let ch = client.channel(st.plan.name)
     for (const t of st.plan.tables) {
@@ -315,51 +414,82 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
     ch = ch.on('system', {}, (payload) => {
       if (!current() || (payload?.extension && payload.extension !== 'postgres_changes')) return
       if (payload?.status === 'ok') { if (st.joined) confirm(st) }
-      else if (payload?.status === 'error') fail(st)
+      else if (payload?.status === 'error') fail(st, RATE_LIMITED.test(String(payload?.message ?? '')))
     })
     st.channel = ch
     st.joined = false
     st.subscribed = false
-    ch.subscribe((s) => {
+    lastJoinAt = now()
+    ch.subscribe((s, err) => {
       if (!current()) return
       if (s === 'SUBSCRIBED') {
         st.joined = true
         report()
       } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
-        fail(st)
+        const message = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
+        fail(st, RATE_LIMITED.test(message))
       }
     })
   }
 
-  function scheduleRetry(st: ChannelState) {
+  /** Opens channels one at a time, `spacing` apart. */
+  function pump() {
+    queueTimer = null
+    while (joinQueue.length > 0) {
+      const wait = lastJoinAt + spacing - now()
+      if (spacing > 0 && wait > 0) { queueTimer = timers.setTimeout(pump, wait); return }
+      open(joinQueue.shift()!)
+      if (spacing > 0 && joinQueue.length > 0) { queueTimer = timers.setTimeout(pump, spacing); return }
+    }
+  }
+  function enqueue(st: ChannelState) {
+    if (st.queued) return
+    st.queued = true
+    joinQueue.push(st)
+    if (!queueTimer) pump()
+  }
+  function unqueue(st: ChannelState) {
+    const i = joinQueue.indexOf(st)
+    if (i >= 0) joinQueue.splice(i, 1)
+    st.queued = false
+  }
+
+  function scheduleRetry(st: ChannelState, rateLimited: boolean) {
     if (st.retry) return
-    const delay = RETRY_DELAYS_MS[Math.min(st.attempt, RETRY_DELAYS_MS.length - 1)]
+    const delay = retryDelay(st.attempt, random(), rateLimited)
     st.attempt++
     st.retry = timers.setTimeout(() => {
       st.retry = null
       if (states.get(st.plan.name) !== st) return
-      if (st.channel) { try { client.removeChannel(st.channel) } catch { /* ignore */ } }
-      st.channel = null
-      open(st)
+      enqueue(st)
     }, delay)
   }
 
   function close(st: ChannelState) {
     states.delete(st.plan.name)
+    unqueue(st)
     stopFallback(st)
     if (st.retry) { timers.clearTimeout(st.retry); st.retry = null }
-    if (st.channel) { try { client.removeChannel(st.channel) } catch { /* ignore */ } }
+    if (st.stable) { timers.clearTimeout(st.stable); st.stable = null }
+    drop(st)
+  }
+
+  function closeAll() {
+    for (const st of [...states.values()]) close(st)
+    for (const h of deferredPoll.values()) timers.clearTimeout(h)
+    deferredPoll.clear()
+    if (queueTimer) { timers.clearTimeout(queueTimer); queueTimer = null }
   }
 
   function apply() {
-    const wanted = uid ? planChannels(uid, groups) : []
+    const wanted = uid && enabled ? planChannels(uid, groups) : []
     const names = new Set(wanted.map((p) => p.name))
     for (const st of [...states.values()]) if (!names.has(st.plan.name)) close(st)
     for (const plan of wanted) {
       if (states.has(plan.name)) continue
-      const st: ChannelState = { plan, channel: null, gen: 0, joined: false, subscribed: false, everSubscribed: false, attempt: 0, retry: null, poll: null }
+      const st: ChannelState = { plan, channel: null, gen: 0, joined: false, subscribed: false, everSubscribed: false, attempt: 0, retry: null, poll: null, stable: null, queued: false }
       states.set(plan.name, st)
-      open(st)
+      enqueue(st)
     }
     report()
   }
@@ -367,7 +497,7 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
   return {
     /** Subscribes for this user and these groups (call again on sign-in, or use setGroups). */
     start(userId: string, groupIds: string[] = []) {
-      if (uid !== userId) { for (const st of [...states.values()]) close(st) }
+      if (uid !== userId) closeAll()
       uid = userId
       groups = groupIds
       apply()
@@ -377,8 +507,18 @@ export function createRealtimeHub(client: RealtimeClientLike, opts: RealtimeHubO
       groups = groupIds
       apply()
     },
+    /**
+     * The remote kill switch (readRealtimeSwitch): false closes every channel and reports 'stopped', so the screens
+     * keep their normal polling. true opens them again (spaced). The user and groups are kept.
+     */
+    setEnabled(on: boolean) {
+      if (on === enabled) return
+      enabled = on
+      if (!on) closeAll()
+      apply()
+    },
     stop() {
-      for (const st of [...states.values()]) close(st)
+      closeAll()
       uid = null
       report()
     },

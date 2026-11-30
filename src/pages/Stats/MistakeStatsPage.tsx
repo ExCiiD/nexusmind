@@ -17,9 +17,14 @@ import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { LAB_ROLES, LAB_WINDOWS, parseLabParams, patchLabParams, type LabUrlState } from '@/lib/mistakeLabUrl'
 import { useTranslation } from 'react-i18next'
 import { CoachVerdictsLab } from '@/components/MicroReview/CoachVerdictsForGame'
-import { AlertTriangle, Play, FlaskConical, Check, Loader2, Search, Crosshair, Tags, ChevronDown, Trash2 } from 'lucide-react'
+import { Play, FlaskConical, Check, Loader2, Search, Crosshair, Tags, ChevronDown, Trash2 } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip } from 'recharts'
 import { Button } from '@/components/ui/button'
+import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
+import { SeverityGlyph } from '@/components/ui/severity-glyph'
+import { Segmented } from '@/components/analyst/shared'
+import { formatIndicator } from '@/lib/progressView'
+import { levelOfTier, type SeverityLevel } from '@/lib/severity'
 import { CodexCard } from '@/components/MicroReview/CodexCard'
 import { usePrepareSession } from '@/components/MicroReview/usePrepareSession'
 import { useTeamCodex } from '@/components/MicroReview/useTeamCodex'
@@ -31,7 +36,7 @@ import { championLabel } from '@/lib/statsInsights'
 import { EmptyState, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { mistakeOccurrencesKey } from '@/lib/pageQueries'
-import { TierBar, TierChips, TierLegend, TierPill, barLabel, tierLine } from './MistakeTierParts'
+import { TierBar, TierLegend, TierPill, barLabel, tierLine } from './MistakeTierParts'
 import { mistakePlayFromSec } from '@/lib/microReview/playbackWindow'
 import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import {
@@ -42,7 +47,6 @@ import {
   hasComparison,
   fmtClock,
   FAMILIES,
-  FAMILY_COLOR,
   PHASES,
   hasTiers,
   inTierScope,
@@ -55,10 +59,11 @@ import {
   type MistakeFamily,
   type RankedMistake,
 } from '@/lib/mistakeInsights'
+import { nf, fmtDate } from '@/lib/format'
 
 const WINDOWS = LAB_WINDOWS
 const ROLES = LAB_ROLES
-const panel = 'panel-surface rounded-2xl border border-hextech-border-dim/70 shadow-lg backdrop-blur-sm'
+const panel = 'rounded-lg bg-surface'
 
 const NO_OCCURRENCES: MistakeOccurrence[] = []
 
@@ -91,8 +96,9 @@ export function MistakeStatsPage() {
   const tiersKnown = useMemo(() => hasTiers(occ ?? []), [occ])
   // Tier scope: « all tiers » leaves the trivial mistakes out, a picked tier keeps only that tier (the filters combine with the family).
   const activeTier: TierFilter = tiersKnown ? tier : 'all'
-  const ranking = useMemo(() => rankMistakes(occ ?? [], activeTier), [occ, activeTier])
-  const visible = useMemo(() => sortRanking(family === 'all' ? ranking : ranking.filter((r) => r.family === family), tiersKnown ? sort : 'frequency'), [ranking, family, sort, tiersKnown])
+  const ranking = useMemo(() => rankMistakes(occ ?? [], activeTier).map((r) => ({ ...r, color: 'var(--text-hi)', label: t(`microReview.tag.${r.slug}`, { defaultValue: r.label }) })), [occ, activeTier, t])
+  const costKnown = useMemo(() => ranking.some((r) => r.avgGold != null), [ranking])
+  const visible = useMemo(() => sortRanking(family === 'all' ? ranking : ranking.filter((r) => r.family === family), costKnown ? sort : sort === 'cost' ? (tiersKnown ? 'severity' : 'frequency') : (tiersKnown ? sort : 'frequency')), [ranking, family, sort, tiersKnown, costKnown])
   const scopedOcc = useMemo(() => (occ ?? []).filter((o) => inTierScope(o, activeTier)), [occ, activeTier])
   const chipCounts = useMemo(() => tierCounts((occ ?? []).filter((o) => family === 'all' || tagFamily(o.tag.slug, o.tag.category) === family)), [occ, family])
   const fatalTotal = useMemo(() => (occ ?? []).filter((o) => o.tier === 'fatal').length, [occ])
@@ -135,33 +141,40 @@ export function MistakeStatsPage() {
 
   return (
     <div className="w-full space-y-4 py-2">
-      {/* Title + compact toolbar on one line */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold text-hextech-text-bright">
-            <AlertTriangle className="h-5 w-5 text-hextech-gold" /> {t('mistakeLab.title')}
-          </h1>
-          <p className="mt-0.5 text-sm text-hextech-text">{t('mistakeLab.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-hextech-border-dim p-0.5" role="group" aria-label={t('mistakeLab.period')}>
-            {WINDOWS.map((d) => (
-              <button key={d} onClick={() => setWindowDays(d)} aria-pressed={windowDays === d}
-                className={cn('rounded-md px-3 py-1.5 text-xs font-semibold transition-colors', windowDays === d ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text-bright hover:bg-hextech-elevated')}>
-                {t('mistakeLab.days', { count: d })}
-              </button>
-            ))}
-          </div>
-          <label className="sr-only" htmlFor="ml-role">{t('mistakeLab.role')}</label>
-          <select id="ml-role" value={role} onChange={(e) => setRole(e.target.value)}
-            className="h-9 rounded-lg border border-hextech-border-dim bg-hextech-elevated px-2 text-xs text-hextech-text-bright">
-            {ROLES.map((r) => <option key={r} value={r}>{t(`mistakeLab.roles.${r || 'any'}`)}</option>)}
-          </select>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hextech-text-dim" />
-            <input value={champion} onChange={(e) => setChampion(e.target.value)} placeholder={t('mistakeLab.championPlaceholder')} aria-label={t('mistakeLab.champion')}
-              className="h-9 w-48 rounded-lg border border-hextech-border-dim bg-hextech-elevated pl-7 pr-2 text-xs text-hextech-text-bright placeholder:text-hextech-text-dim" />
-          </div>
+      {/* Title, then one filter bar */}
+      <div>
+        <h1 className="t-page">{t('mistakeLab.title')}</h1>
+        <p className="mt-0.5 text-sm text-ink-low">{t('mistakeLab.subtitle')}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label={t('mistakeLab.period')} value={String(windowDays)} onChange={(v) => setWindowDays(Number(v) as (typeof WINDOWS)[number])}
+          options={WINDOWS.map((d) => ({ id: String(d), label: t('mistakeLab.days', { count: d }) }))} />
+        <label className="sr-only" htmlFor="ml-role">{t('mistakeLab.role')}</label>
+        <select id="ml-role" value={role} onChange={(e) => setRole(e.target.value)}
+          className="h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi">
+          {ROLES.map((r) => <option key={r} value={r}>{t(`mistakeLab.roles.${r || 'any'}`)}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="ml-family">{t('mistakeLab.families')}</label>
+        <select id="ml-family" value={family} onChange={(e) => setFamily(e.target.value as typeof family)} className={SELECT_CLS}>
+          {(['all', ...FAMILIES] as const).map((f) => <option key={f} value={f}>{t(`mistakeLab.family.${f}`)}</option>)}
+        </select>
+        {tiersKnown && (
+          <>
+            <label className="sr-only" htmlFor="ml-tier">{t('mistakeLab.tier.filter')}</label>
+            <select id="ml-tier" value={activeTier} onChange={(e) => setTier(e.target.value as TierFilter)} className={SELECT_CLS}>
+              <option value="all">{t('mistakeLab.tier.all')}</option>
+              {(['fatal', 'critical', 'medium', 'trivial'] as const).filter((x) => x !== 'trivial' || chipCounts.trivial > 0 || activeTier === 'trivial').map((x) => <option key={x} value={x}>{`${t(`mistakeLab.tier.chip.${x}`)} (${chipCounts[x]})`}</option>)}
+            </select>
+            <label className="sr-only" htmlFor="ml-sort">{t('mistakeLab.sort.label')}</label>
+            <select id="ml-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={SELECT_CLS}>
+              {(['cost', 'severity', 'frequency'] as const).filter((k) => k !== 'cost' || costKnown).map((k) => <option key={k} value={k}>{`${t('mistakeLab.sort.label')} : ${t(`mistakeLab.sort.${k}`)}`}</option>)}
+            </select>
+          </>
+        )}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-low" />
+          <input value={champion} onChange={(e) => setChampion(e.target.value)} placeholder={t('mistakeLab.championPlaceholder')} aria-label={t('mistakeLab.champion')}
+            className="h-8 w-48 rounded-sm border border-rule-strong bg-transparent pl-7 pr-2 text-[13px] text-ink-hi placeholder:text-ink-low" />
         </div>
       </div>
 
@@ -176,46 +189,22 @@ export function MistakeStatsPage() {
         <EmptyState icon={Tags} title={t('mistakeLab.empty')} description={t('mistakeLab.emptyHint')} />
       ) : (
         <>
-          {/* Summary strip */}
-          <div className={cn('grid grid-cols-2 gap-3', tiersKnown ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
-            <Stat label={t('mistakeLab.kpi.total')} value={String(occ.length)} sub={t('mistakeLab.kpi.games', { count: games })} />
-            <Stat label={t('mistakeLab.kpi.perGame')} value={(occ.length / Math.max(games, 1)).toFixed(1)} sub={t('mistakeLab.kpi.perGameSub')} />
-            {tiersKnown && <Stat label={t('mistakeLab.kpi.fatal')} value={String(fatalTotal)} sub={t('mistakeLab.kpi.fatalSub', { total: occ.length, perGame: (fatalTotal / Math.max(games, 1)).toFixed(1) })} />}
-            <Stat label={t('mistakeLab.kpi.top')} value={ranking[0]?.label ?? '—'} sub={ranking[0] ? t('mistakeLab.kpi.topSub', { count: ranking[0].count, share: ranking[0].share }) : ''} color={ranking[0]?.color} small />
-            <Stat label={t('mistakeLab.kpi.phase')} value={t(`mistakeLab.phase.${worstPhase}`)} sub={t('mistakeLab.kpi.phaseSub', { share: Math.round((allPhases[worstPhase] / occ.length) * 100) })} small />
-          </div>
+          {/* The verdict in one line */}
+          {ranking[0] && (
+            <section aria-label={t('mistakeLab.verdict.kicker')}>
+              <p className="t-meta">{t('mistakeLab.verdict.kicker')}</p>
+              <p className="t-section mt-0.5" style={{ fontSize: 24, lineHeight: '30px' }}>{t('mistakeLab.verdict.line', { label: ranking[0].label, count: ranking[0].count, perGame: nf((ranking[0].count / Math.max(games, 1)), 1) })}</p>
+              <p className="mt-1 text-sm text-ink-low">{t('mistakeLab.verdict.meta', { games, days: windowDays, total: occ.length })}{tiersKnown ? ` · ${t('mistakeLab.kpi.fatal')} ${fatalTotal}` : ''} · {t('mistakeLab.kpi.phase')} {t(`mistakeLab.phase.${worstPhase}`)}</p>
+            </section>
+          )}
 
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
             {/* Left: ranking + trend */}
             <div className="space-y-4 xl:col-span-7">
               <section className={cn(panel, 'p-4')}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-hextech-text-bright">{t('mistakeLab.ranking.title')}</h2>
-                  <div className="flex flex-wrap gap-1" role="tablist" aria-label={t('mistakeLab.families')}>
-                    {(['all', ...FAMILIES] as const).map((f) => (
-                      <button key={f} role="tab" aria-selected={family === f} onClick={() => setFamily(f)}
-                        className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-                          family === f ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')}>
-                        {f !== 'all' && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FAMILY_COLOR[f] }} />}
-                        {t(`mistakeLab.family.${f}`)}
-                      </button>
-                    ))}
-                  </div>
+                  <h2 className="t-section">{t('mistakeLab.ranking.title')}</h2>
                 </div>
-                {tiersKnown && (
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <TierChips value={activeTier} onChange={setTier} counts={chipCounts} showTrivial={chipCounts.trivial > 0 || activeTier === 'trivial'} />
-                    <div className="flex items-center gap-1.5" role="group" aria-label={t('mistakeLab.sort.label')}>
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-hextech-text-dim">{t('mistakeLab.sort.label')}</span>
-                      {(['frequency', 'severity'] as const).map((k) => (
-                        <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}
-                          className={cn('rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors', sort === k ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')}>
-                          {t(`mistakeLab.sort.${k}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {visible.length === 0 ? (
                   activeTier !== 'all' ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hextech-border-dim bg-hextech-black/30 px-3 py-3 text-xs text-hextech-text-dim">
@@ -224,13 +213,19 @@ export function MistakeStatsPage() {
                     </div>
                   ) : <p className="py-6 text-center text-xs text-hextech-text-dim">{t('mistakeLab.ranking.none')}</p>
                 ) : (
-                  <ol className="space-y-1">
-                    {visible.map((r) => (
-                      <li key={r.tagId}>
-                        <RankRow row={r} max={Math.max(...visible.map((x) => x.count))} active={focused?.slug === r.slug} onClick={() => setFocus(r.slug)} tiers={tiersKnown} tierPicked={activeTier !== 'all'} />
-                      </li>
-                    ))}
-                  </ol>
+                  <DataTable>
+                    <caption className="sr-only">{t('mistakeLab.ranking.title')}</caption>
+                    <thead><tr>
+                      <Th>{t('mistakeLab.verdict.colError')}</Th>
+                      <Th align="right">{t('mistakeLab.verdict.colN')}</Th>
+                      <Th align="right">{t('mistakeLab.verdict.colPerGame')}</Th>
+                      {costKnown && <Th align="right">{t('mistakeLab.verdict.colGold')}</Th>}
+                      <Th align="right">{t('mistakeLab.verdict.colCost')}</Th>
+                    </tr></thead>
+                    <tbody>
+                      {visible.map((r) => <RankRow key={r.tagId} row={r} games={games} costKnown={costKnown} active={focused?.slug === r.slug} onClick={() => setFocus(r.slug)} />)}
+                    </tbody>
+                  </DataTable>
                 )}
                 {tiersKnown && <div className="mt-3"><TierLegend showTrivial={chipCounts.trivial > 0 || activeTier === 'trivial'} /></div>}
                 {tiersKnown && activeTier !== 'all' && (
@@ -244,7 +239,7 @@ export function MistakeStatsPage() {
 
               <section className={cn(panel, 'p-4')}>
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-bold text-hextech-text-bright">{t('mistakeLab.trend.title')}</h2>
+                  <h2 className="t-section">{t('mistakeLab.trend.title')}</h2>
                   <span className="text-[11px] text-hextech-text-dim">{t(`mistakeLab.trend.mode.${trend.mode}`)}</span>
                 </div>
                 {trend.points.length < 2 ? (
@@ -259,14 +254,14 @@ export function MistakeStatsPage() {
                         <RTooltip contentStyle={{ background: 'var(--hextech-dark)', border: '1px solid var(--hextech-border-dim)', borderRadius: 8, fontSize: 12 }} />
                         {trendSlugs.map((slug, i) => {
                           const r = ranking.find((x) => x.slug === slug)
-                          return <Line key={slug} type="linear" dataKey={slug} name={r?.label ?? slug} stroke={i === 0 ? r?.color : ['#C9C5BA', '#7C8794'][i - 1] ?? '#999'} strokeWidth={i === 0 ? 2.5 : 1.5} dot={{ r: 2.5 }} />
+                          return <Line key={slug} type="linear" dataKey={slug} name={r?.label ?? slug} stroke={i === 0 ? r?.color : ['var(--text-low)', 'var(--field)'][i - 1] ?? '#999'} strokeWidth={i === 0 ? 2.5 : 1.5} dot={{ r: 2.5 }} />
                         })}
                       </LineChart>
                     </ResponsiveContainer>
                     <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-hextech-text">
                       {trendSlugs.map((slug, i) => {
                         const r = ranking.find((x) => x.slug === slug)
-                        return <span key={slug} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ backgroundColor: i === 0 ? r?.color : ['#C9C5BA', '#7C8794'][i - 1] }} />{r?.label}</span>
+                        return <span key={slug} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ backgroundColor: i === 0 ? r?.color : ['var(--text-low)', 'var(--field)'][i - 1] }} />{r?.label}</span>
                       })}
                     </div>
                   </>
@@ -302,44 +297,33 @@ export function MistakeStatsPage() {
   )
 }
 
-function Stat({ label, value, sub, color, small }: { label: string; value: string; sub: string; color?: string; small?: boolean }) {
-  return (
-    <div className={cn(panel, 'rounded-xl p-3.5')}>
-      <div className="text-[11px] font-medium text-hextech-text">{label}</div>
-      <div className={cn('mt-1 truncate font-bold text-hextech-text-bright', small ? 'text-base' : 'font-mono text-2xl')} style={color ? { color } : undefined} title={value}>{value}</div>
-      <div className="mt-0.5 truncate text-[11px] text-hextech-text-dim">{sub}</div>
-    </div>
-  )
+/** The worst tier present decides the glyph of the row (fatale > grave > moyenne > anodine); no tier known: the stored default. */
+function dominantLevel(tiers: RankedMistake['tiers']): SeverityLevel {
+  const t = (['fatal', 'critical', 'medium', 'trivial'] as const).find((k) => tiers[k] > 0)
+  return t ? levelOfTier(t) : 'moyenne'
 }
 
-function RankRow({ row, max, active, onClick, tiers, tierPicked }: { row: RankedMistake; max: number; active: boolean; onClick: () => void; tiers: boolean; tierPicked: boolean }) {
+const SELECT_CLS = 'h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi'
+
+function RankRow({ row, games, costKnown, active, onClick }: { row: RankedMistake; games: number; costKnown: boolean; active: boolean; onClick: () => void }) {
   const { t } = useTranslation()
   const cost = hasComparison(row) ? row.winrateWith! - row.winrateWithout! : null
-  const fatal = row.tiers.fatal
+  const level = dominantLevel(row.tiers)
   return (
-    <button onClick={onClick} aria-pressed={active}
-      className={cn('grid w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors', tiers ? 'grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3.5rem_auto]' : 'grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]',
-        active ? 'bg-hextech-elevated ring-1 ring-hextech-gold/60' : 'hover:bg-hextech-elevated/60')}>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
-        <span className="truncate text-xs font-medium text-hextech-text-bright" title={row.label}>{row.label}</span>
-      </span>
-      <span className="flex min-w-0 items-center gap-2">
-        {tiers
-          ? <TierBar counts={row.tiers} color={row.color} width={(row.count / max) * 0.8} tooltip label={barLabel(row.count, row.tiers, t)} className="shrink-0" />
-          : <span className="h-3 rounded-sm" style={{ width: `${Math.max(4, (row.count / max) * 100)}%`, backgroundColor: row.color, opacity: active ? 1 : 0.75 }} />}
-        <span className="shrink-0 font-mono text-[11px] text-hextech-text-bright">{row.count}× <span className="text-hextech-text-dim">· {row.share}%</span></span>
-      </span>
-      {tiers && (
-        <span className="text-right font-mono text-[11px] font-bold" style={{ color: row.color }} title={t('mistakeLab.tier.fatalCol')}>
-          {!tierPicked && fatal > 0 ? <>{fatal} <span aria-hidden className="text-[9px] tracking-tight">●●●</span><span className="sr-only">{t('mistakeLab.tier.plural.fatal', { count: fatal })}</span></> : null}
-        </span>
-      )}
-      <span className={cn('w-20 text-right font-mono text-[11px]', cost == null ? 'text-hextech-text-dim' : cost < 0 ? 'text-hextech-red' : 'text-hextech-green')}
-        title={t('mistakeLab.ranking.costTitle')}>
-        {cost == null ? '—' : `${cost > 0 ? '+' : ''}${cost} pts`}
-      </span>
-    </button>
+    <Tr selected={active} className="cursor-pointer" onClick={onClick}>
+      <Td strong>
+        <button type="button" onClick={onClick} aria-pressed={active} className="flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+          <SeverityGlyph level={level} size={15} />
+          <span className="truncate" title={row.label}>{row.label}</span>
+        </button>
+      </Td>
+      <Td numeric strong>{row.count}</Td>
+      <Td numeric>{nf((row.count / Math.max(games, 1)), 1)}</Td>
+      {costKnown && <Td numeric strong title={t('mistakeLab.verdict.goldTip', { n: row.goldKnown, count: row.count })}>{formatIndicator('goldDiff15', row.avgGold == null ? null : -row.avgGold)}</Td>}
+      <Td numeric className={cost == null ? 'text-ink-low' : cost < 0 ? 'text-fatale' : 'text-win'}>
+        <span title={t('mistakeLab.ranking.costTitle')}>{cost == null ? '—' : `${cost > 0 ? '+' : ''}${cost}\u00a0pts`}</span>
+      </Td>
+    </Tr>
   )
 }
 
@@ -375,7 +359,7 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
   return (
     <>
       <div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: row.color }}>{t(`mistakeLab.family.${row.family}`)}</span>
+        <span className="text-xs font-medium text-ink-low">{t(`mistakeLab.family.${row.family}`)}</span>
         <h2 className="mt-0.5 text-lg font-bold text-hextech-text-bright">{row.label}</h2>
         <p className="mt-1 text-xs text-hextech-text">
           {tierPicked !== 'all'
@@ -398,20 +382,15 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
       </div>
 
       <div>
-        <h3 className="font-mono mb-2 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('mistakeLab.inspector.when')}</h3>
-        <div className="grid grid-cols-3 gap-2">
-          {PHASES.map((p) => {
-            const share = Math.round((phases[p] / total) * 100)
-            return (
-              <div key={p} className="rounded-lg border border-hextech-border-dim p-2.5">
-                <div className="text-[11px] text-hextech-text">{t(`mistakeLab.phase.${p}`)}</div>
-                <div className="text-[10px] text-hextech-text-dim">{t(`mistakeLab.phaseRange.${p}`)}</div>
-                <div className="mt-1.5 font-mono text-lg font-bold text-hextech-text-bright">{phases[p]}</div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hextech-elevated"><div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: row.color }} /></div>
-              </div>
-            )
-          })}
-        </div>
+        <h3 className="mb-2 text-base font-semibold text-ink-hi">{t('mistakeLab.inspector.when')}</h3>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          {PHASES.map((p) => (
+            <div key={p}>
+              <dt className="text-[13px] text-ink-low">{t(`mistakeLab.phase.${p}`)} <span className="text-xs">{t(`mistakeLab.phaseRange.${p}`)}</span></dt>
+              <dd className="t-key tabular-nums text-ink-hi">{phases[p]} <span className="text-sm font-normal text-ink-low">({Math.round((phases[p] / total) * 100)} %)</span></dd>
+            </div>
+          ))}
+        </dl>
         {garbage > 0 && <p className="mt-2 text-[11px] text-hextech-text-dim">{t('mistakeLab.inspector.garbage', { count: garbage })}</p>}
         {prescription ? (
           <div className="mt-3">
@@ -424,17 +403,17 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
       </div>
 
       <div>
-        <h3 className="font-mono mb-2 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{t('mistakeLab.inspector.moments')}</h3>
+        <h3 className="mb-2 text-base font-semibold text-ink-hi">{t('mistakeLab.inspector.moments')}</h3>
         <ul className="divide-y divide-hextech-border-dim/50 rounded-lg border border-hextech-border-dim">
           {shownMoments.map((o) => (
             <li key={o.id} className="flex items-center gap-3 px-3 py-2">
-              <span className="font-mono text-xs font-semibold" style={{ color: row.color }}>{fmtClock(o.gameTimeSec)}</span>
+              <span className="font-mono text-xs font-semibold text-ink-hi">{fmtClock(o.gameTimeSec)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs text-hextech-text-bright">
                   {championLabel(o.game.champion)}{o.game.opponentChampion ? ` vs ${championLabel(o.game.opponentChampion)}` : ''}
                   <span className={cn('ml-1.5 text-[10px] font-semibold', o.game.win ? 'text-hextech-green' : 'text-hextech-red')}>{o.game.win ? t('mistakeLab.win') : t('mistakeLab.loss')}</span>
                 </span>
-                <span className="block truncate text-[10px] text-hextech-text-dim">{new Date(o.game.gameEndAt).toLocaleDateString()}{o.note ? ` · ${localizeDetectedNote(o.note, t as Translate)}` : ''}</span>
+                <span className="block truncate text-[10px] text-hextech-text-dim">{fmtDate(o.game.gameEndAt)}{o.note ? ` · ${localizeDetectedNote(o.note, t as Translate)}` : ''}</span>
                 {tiers && <span className="mt-1 block"><TierPill o={o} color={row.color} /></span>}
               </span>
               {o.recordingId ? (
