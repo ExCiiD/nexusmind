@@ -130,7 +130,7 @@ export default {
     id: 'questions',
     title: 'Questions fréquentes',
     items: [
-      ['Est-ce un cheat ? Riot peut-il me bannir ?', "Ascend ne modifie pas le jeu et n'injecte rien dans le client : il filme la fenêtre de jeu comme OBS ou Discord, lit les données de partie que League of Legends met à disposition sur ton PC (en lecture seule) et n'écrit rien dans les fichiers ni les réglages du jeu. Ascend respecte [[les règles de Riot pour les applications tierces|https://developer.riotgames.com/policies/general]]. Ascend est un projet indépendant de Riot Games (mention en bas de page)."],
+      ['Est-ce un cheat ? Riot peut-il me bannir ?', "Ascend ne modifie pas le jeu et n'injecte rien dans le client : il filme la fenêtre de jeu comme OBS ou Discord, lit, en lecture seule, les données de partie que le jeu et le client League of Legends mettent à disposition sur ton PC (dont l'historique du client pour les parties personnalisées) et n'écrit rien dans les fichiers ni les réglages du jeu. Ascend respecte [[les règles de Riot pour les applications tierces|https://developer.riotgames.com/policies/general]]. Ascend est un projet indépendant de Riot Games (mention en bas de page)."],
       ['Windows affiche « SmartScreen a empêché le démarrage ».', "L'installeur n'est pas encore signé, donc Windows ne le connaît pas. Clique sur « Informations complémentaires », puis « Exécuter quand même »."],
       ['Est-ce gratuit ?', 'Oui. Tout ce qui est décrit ici est gratuit pendant la bêta, et une version gratuite complète restera toujours disponible.'],
       ['Ça marche sur Mac ?', "L'application de bureau est pour Windows 10 et 11. La web app (reviews, coaching, planning, scrims) marche sur tous les appareils, mais n'enregistre pas les parties."],

@@ -13,10 +13,11 @@ describe('Historique without the Riot proxy (matchHistoryCore)', () => {
   })
 
   it('takes the same queues as the Riot list', () => {
-    expect(queueTypesFor('soloq')).toEqual(['soloq'])
-    expect(queueTypesFor('flex')).toEqual(['flex'])
-    expect(queueTypesFor('both')).toEqual(['soloq', 'flex'])
-    expect(queueTypesFor(null)).toEqual(['soloq', 'flex'])
+    // Custom games always (01/12/2026): Riot never lists them, the League client gives their data.
+    expect(queueTypesFor('soloq')).toEqual(['soloq', 'custom'])
+    expect(queueTypesFor('flex')).toEqual(['flex', 'custom'])
+    expect(queueTypesFor('both')).toEqual(['soloq', 'flex', 'custom'])
+    expect(queueTypesFor(null)).toEqual(['soloq', 'flex', 'custom'])
   })
 
   it('builds the history fields of a game from its own row', () => {

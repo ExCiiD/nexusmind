@@ -28,7 +28,10 @@ export function parseGameLog(text: string): GameLogRef | null {
 export function leagueDirsFromInstalls(json: unknown): string[] {
   const assoc = (json as { associated_client?: Record<string, unknown> } | null)?.associated_client
   if (!assoc || typeof assoc !== 'object') return []
-  return Object.keys(assoc).filter((k) => /league of legends/i.test(k)).map((k) => k.replace(/[\\/]+$/, ''))
+  // Cyber L4 (01/12/2026): a UNC path (\\server\share, //server/share) is never read: local installs only.
+  return Object.keys(assoc)
+    .filter((k) => /league of legends/i.test(k) && !/^[\\/]{2}/.test(k))
+    .map((k) => k.replace(/[\\/]+$/, ''))
 }
 
 /**

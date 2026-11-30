@@ -73,12 +73,13 @@ import { recheckAutoDoveTowerOnce } from './mistakeAutoDetect'
 import { registerMicroReviewHandlers, ensureGameAnalysis } from './ipc/microReview.ipc'
 import { currentRecordingFinalize, trackRecordingFinalize } from './recordingFinalizeState'
 import { setLiveTeamSessionsProvider, sessionsTakingCustoms } from './teamRoutingCore'
+import { importCustomFromLcu, recoverCustomsFromLcu, type LcuImportResult } from './lcuImport'
 import { getLiveSessionsCached } from './sync/syncService'
 import { registerBookmarkHandlers } from './ipc/bookmarks.ipc'
 import { registerDataHandlers } from './ipc/data.ipc'
 import { registerCloudHandlers } from './ipc/cloud.ipc'
 import { isCloudConfigured, getSupabase, retryPendingSecretDeletes } from './cloud/supabase'
-import { listMyLiveSessions, reportSessionGame } from '../../src/lib/teamSessionsCore'
+import { listMyLiveSessions, reportSessionGame, setOurTeamId } from '../../src/lib/teamSessionsCore'
 import { startSessionAutoClose } from './sessionAutoClose'
 import { startMatchCachePurge } from './matchCachePurge'
 import { registerVideoRetentionHandlers, startVideoRetention, scheduleVideoPurgeSoon } from './videoRetention'
@@ -418,6 +419,47 @@ async function reportCustomToLiveTeamSessions(matchId: string): Promise<void> {
     console.log(`[main] custom game ${matchId} reported to ${sessions.length} live team session(s)`)
   } catch (err) {
     console.warn('[main] reportCustomToLiveTeamSessions failed:', (err as Error)?.message)
+  }
+}
+
+/**
+ * 01/12/2026 (« Oui, lecture LCU »): a custom game read from the League client (lcuImport.ts) also fills the team
+ * session's copy: the rows of this match with no data yet get the client's match (same shape as Riot's).
+ */
+async function uploadTeamMatchJson(matchId: string, match: unknown, selfTeamId?: 100 | 200): Promise<void> {
+  if (!isCloudConfigured()) return
+  try {
+    const sb = getSupabase()
+    const { data, error } = await sb.from('team_session_games').select('id').eq('match_id', matchId).is('match_json', null)
+    if (error || !data?.length) return
+    for (const row of data as Array<{ id: string }>) {
+      // Cyber L1: the update itself re-checks that the row is still empty (a teammate may have filled it meanwhile).
+      const { error: upErr } = await sb.from('team_session_games').update({ match_json: match, status: 'fetched' }).eq('id', row.id).is('match_json', null)
+      if (upErr) { console.warn('[main] team match upload failed:', upErr.message); continue }
+      // The uploader played in this team game: its side is ours (the client's raw puuids rarely match the roster).
+      if (selfTeamId) await setOurTeamId(sb, row.id, selfTeamId).catch(() => {})
+    }
+    console.log(`[main] client data of ${matchId} uploaded to ${data.length} team game(s)`)
+  } catch (err) {
+    console.warn('[main] uploadTeamMatchJson failed:', (err as Error)?.message)
+  }
+}
+
+/** The usual post-game work for a game read from the client: refresh, analysis (timeline cached), team copy. */
+async function afterCustomImported(r: Extract<LcuImportResult, { ok: true }>): Promise<void> {
+  await afterGameEnriched({ gameId: r.gameId, matchId: r.matchId, win: r.win, queueType: r.queueType })
+  await uploadTeamMatchJson(r.matchId, r.match, r.selfTeamId)
+}
+
+/** ~30 s after a custom: the client files the game a moment after it ends, so a few tries. */
+async function importCustomSoon(provisionalMatchId: string, riotMatchId: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((res) => setTimeout(res, 15_000))
+    const game = await getPrisma().game.findFirst({ where: { matchId: { in: [provisionalMatchId, riotMatchId] } }, select: { id: true } })
+    if (!game) return
+    const r = await importCustomFromLcu(game.id, riotMatchId)
+    if (r.ok) { await afterCustomImported(r); return }
+    if (r.reason !== 'not-in-client') { console.log(`[lcu] ${riotMatchId}: ${r.reason}`); return }
   }
 }
 
@@ -930,7 +972,11 @@ async function bootstrap() {
     // `win: false` set when the provisional row was created.
     afterGameEnriched,
     // Riot silent ~30 s after a game the game log identified: a custom, reported to the live team sessions now.
-    ({ matchId }) => { void reportCustomToLiveTeamSessions(matchId) },
+    ({ matchId, provisionalMatchId }) => {
+      void reportCustomToLiveTeamSessions(matchId)
+      // « Oui, lecture LCU »: the full game and its timeline from the client, read-only.
+      void importCustomSoon(provisionalMatchId, matchId)
+    },
   )
 
   // 01/12/2026: the session routing knows the live team sessions (signed out / no cloud: none).
@@ -944,6 +990,9 @@ async function bootstrap() {
     recoverStrandedGames(afterGameEnriched)
       .then((r) => { if (r.recovered) console.log(`[stranded] ${r.recovered}/${r.stranded} recovered (${r.merged} merged)`) })
       .catch((err) => console.warn('[stranded] recovery failed:', (err as Error)?.message))
+      // 01/12/2026: what Riot never returned (customs) from the League client's own history, read-only.
+      .then(() => recoverCustomsFromLcu(afterCustomImported))
+      .then((n) => { if (n) console.log(`[lcu] ${n} custom game(s) recovered from the client`) })
   }
   setTimeout(recover, 60_000)
   setInterval(recover, 20 * 60_000)

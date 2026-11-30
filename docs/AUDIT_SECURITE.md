@@ -1484,3 +1484,30 @@ Rapport complet : `docs/audits/CYBER_INVITES_30-11.md`.
   - RLS, clé étrangère composite, `security definer`, absence de fuite entre groupes et B1 sont OK, testés sur la production dans un bloc annulé.
 - **Code :** OK, avec D1 recommandé (seul le staff devrait déclencher les appels Riot de la détection) et D2 faible (repli par nom en jeu). L'entrée `tsconfig` est légitime, avec un doublon à retirer.
 - **Contre-revue du 01/12 : OK.** C1, C2, C3, D1, D2 et le tsconfig sont corrigés, et le test sur la production dans un bloc annulé est concluant. 150000 et 151000 peuvent être appliquées ; 152000 (la publication Realtime) reste pour après l'app corrigée. Détail dans `docs/audits/CYBER_INVITES_30-11.md`.
+
+## 01/12/2026 — Lecture des parties personnalisées dans le client LoL (LCU, lecture seule)
+
+Fichiers : `electron/main/lcuClient.ts`, `lcuCore.ts`, `lcuImport.ts`, le diff de `index.ts`, `teamRoutingCore.ts` et le routage dans `session.ipc` et `offSessionGames`. Revue demandée par Back (décision « Oui, lecture LCU »). Rien n'est commité, et je n'ai pas relancé les tests.
+
+**Verdict : OK, aucun défaut bloquant.**
+- **Client LCU (`lcuClient.ts`) :**
+  - La seule méthode utilisée est GET, uniquement vers `127.0.0.1`, sur le port lu dans le lockfile, compris entre 1024 et 65535.
+  - Le mot de passe doit correspondre à `[A-Za-z0-9_-]{8,128}`. Il est relu à chaque appel et n'est jamais journalisé (vérifié par grep).
+  - Seuls 3 chemins sont autorisés, ancrés et avec des nombres de 5 à 15 chiffres, et une liste de 50 parties au plus.
+  - Délai de 5 s, corps limité à 8 Mo, et `null` en cas d'échec, jamais d'exception.
+  - Le module n'est pas exposé au renderer : aucun IPC ne l'appelle.
+- **Conversion (`lcuCore.ts`) :**
+  - Les nombres sont des entiers entre 0 et 10 M, et les positions sont bornées.
+  - Les énumérations passent par `^[A-Z0-9_]{1,40}$`, et les noms par un filtre sans `<`, `>`, caractère de contrôle ni bidi.
+  - Le champion vient de Data Dragon, avec `^[A-Za-z0-9]{1,30}$`, et les plateformes d'une liste blanche.
+  - 16 participants au plus, 400 frames et 2 000 événements par frame au plus. Les champs copiés viennent d'une liste blanche.
+- **Import (`lcuImport.ts`) :**
+  - Un corps Riot n'est jamais remplacé (`riot-has-it`), et un id déjà importé est refusé.
+  - Le match lu doit avoir le même id que celui demandé, et le joueur du PC doit y figurer.
+  - Une partie personnalisée ne compte pas dans la session : `isSessionEligible` reste à `false`.
+
+Constats faibles :
+- **L1 (`index.ts`, `uploadTeamMatchJson`).** La ligne est choisie parce que `match_json` est vide, puis mise à jour par `cacheGameMatch` (`teamSessionsCore.ts:174`) sans revérifier qu'il l'est toujours. Si un autre membre la remplit entre-temps, elle est écrasée. Correctif : sur ce chemin, faire la mise à jour avec `.is('match_json', null)`.
+- **L2 (confiance, à noter).** Le corps lu dans le client local et envoyé à l'équipe n'a aucune garantie Riot. Un client local modifié pourrait fausser les stats d'une partie personnalisée de l'équipe. C'est le même niveau de confiance que les imports actuels, limité aux lignes encore vides et marqué `dataVersion: 'lcu'`.
+- **L3 (optionnel, `lcuClient.ts:43`).** Avec `rejectUnauthorized: false`, un processus local qui reprendrait le port après la fermeture du client recevrait un mot de passe déjà périmé, et ses réponses seraient de toute façon filtrées par `lcuCore`. Pour plus de sûreté, épingler l'AC publique du client (`riotgames.pem`) avec `ca` et un `checkServerIdentity` adapté.
+- **L4 (préexistant).** Les dossiers d'installation viennent de `C:/ProgramData/Riot Games/RiotClientInstalls.json` (même logique que `gameLogCore`). Un chemin UNC placé là déclencherait un accès SMB. Ce n'est pas propre à ce lot : on peut ignorer tout chemin qui commence par `\`.

@@ -126,7 +126,7 @@ export default {
     id: 'questions',
     title: 'Questions',
     items: [
-      ['Is it a cheat? Can Riot ban me?', "Ascend doesn't modify the game or inject anything into the client: it records the game window the way OBS or Discord do, reads the match data League of Legends makes available on your PC (read-only), and never writes to the game's files or settings. Ascend follows [[Riot's rules for third-party apps|https://developer.riotgames.com/policies/general]]. Ascend is independent of Riot Games (notice at the bottom of the page)."],
+      ['Is it a cheat? Can Riot ban me?', "Ascend doesn't modify the game or inject anything into the client: it records the game window the way OBS or Discord do, reads, read-only, the match data the game and the League of Legends client make available on your PC (including the client's match history for custom games), and never writes to the game's files or settings. Ascend follows [[Riot's rules for third-party apps|https://developer.riotgames.com/policies/general]]. Ascend is independent of Riot Games (notice at the bottom of the page)."],
       ['Windows says “Windows protected your PC” (SmartScreen).', 'The installer is not signed yet, so Windows does not know it. Click “More info”, then “Run anyway”.'],
       ['Is it free?', 'Yes. Everything described here is free during the beta, and a complete free version will always remain available.'],
       ['Does it work on Mac?', 'The desktop app is for Windows 10 and 11. The web app (reviews, coaching, schedule, scrims) works on every device but does not record games.'],

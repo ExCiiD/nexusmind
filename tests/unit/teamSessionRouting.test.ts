@@ -83,7 +83,9 @@ describe('wiring (source contracts)', () => {
     const src = read('electron/main/gameDetector.ts')
     expect(src).toMatch(/if \(gameRef && attempt \+ 1 === RIOT_SILENT_AFTER_TRIES\)/)
     expect(src).toMatch(/data: \{ queueType: 'custom', isSessionEligible: false \}/)
-    expect(read('electron/main/index.ts')).toMatch(/\(\{ matchId \}\) => \{ void reportCustomToLiveTeamSessions\(matchId\) \}/)
+    const index = read('electron/main/index.ts')
+    expect(index).toMatch(/void reportCustomToLiveTeamSessions\(matchId\)/)
+    expect(index).toMatch(/void importCustomSoon\(provisionalMatchId, matchId\)/)
   })
   it('a recorder resume never falls back to the whole screen', () => {
     expect(read('electron/main/wgcRecorder.ts')).toMatch(/const chosen = picked\?\.kind === 'window' \? picked : null/)

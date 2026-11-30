@@ -80,3 +80,23 @@ full scoreboard automatically, mapped with the .rofl mapper (same keys) and flag
 uploaded as the team game's match data so the team session page shows the scoreboard. Needs a decision (it changes
 the "no LCU" line of the site audit, not the « n'injecte rien / n'écrit rien » sentence). (2) Meanwhile the existing
 .rofl import fills a custom game fully when the player downloads its replay. No timeline in any case.
+
+## 7. Update after the user's decision « Oui, lecture LCU » (01/12)
+Better than the end-of-game block: the League client keeps customs in its own match history, read-only:
+`/lol-match-history/v1/games/{id}` (10 players × ~118 stats, Riot IDs, teams, objectives) and
+`/lol-match-history/v1/game-timelines/{id}` (a frame a minute: gold, XP, level, CS, POSITION per player; events
+CHAMPION_KILL / ELITE_MONSTER_KILL / BUILDING_KILL with positions). Checked on the 3 customs of 30/11. It also works
+after the fact (the client keeps its history), so stuck games are recovered, not only new ones.
+- electron/main/lcuCore.ts (pure): lockfile, client game → match-v5 (stats renamed, champion names from Data Dragon,
+  roles cleaned up per team, queue 0 = custom like match-v5, teams/objectives) and timeline → match-v5 frames/events,
+  flagged `dataVersion: 'lcu'`; untrusted-input rules as for the .rofl import. The client gives Riot's raw puuids:
+  players known by Riot ID (own accounts, rosters) get the app's puuid.
+- electron/main/lcuClient.ts: GET only, 127.0.0.1 only, 3 whitelisted paths, 5 s timeout, 8 MB cap.
+- electron/main/lcuImport.ts: ~30 s after a custom (3 tries) and, for the stuck games of the last 14 days, at start-up
+  and every 20 min: the match + timeline are cached, the game row updated (real id, queue custom), then the usual
+  post-game work (events, detected mistakes, tiers, micro-review) and the team game's `match_json` upload.
+- History lists custom games (they are never in Riot's list).
+- Verified on a fresh copy of the user's real DB, built app, the real client read-only: the 3 stuck customs recovered
+  with their timelines (37 / 39 / 25 frames), 71 / 81 / 59 events, 6 / 7 / 1 detected mistakes, shown in History as
+  custom. Not in the client's data vs Riot: item / ward / level-up events, challenges.
+- Site: the FAQ sentence now names the client's data (FR/EN), the privacy page has a row for it (site/src only).

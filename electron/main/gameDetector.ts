@@ -153,7 +153,7 @@ export class GameDetector {
      * 01/12/2026: the game log names the match but Riot still has nothing ~30 s after the game: a custom game (match-v5
      * never serves them). Called once per game with the real id, so a live team session gets it without Riot.
      */
-    private onRiotSilent?: (info: { matchId: string }) => void,
+    private onRiotSilent?: (info: { matchId: string; provisionalMatchId: string }) => void,
   ) {}
 
   /** A game is being played right now (the live client answers). */
@@ -480,7 +480,7 @@ export class GameDetector {
       if (valid.length === 0) {
         console.log(`[detector] Enrich attempt ${attempt + 1}/${DELAYS_MS.length}: no match yet…`)
         if (gameRef && attempt + 1 === RIOT_SILENT_AFTER_TRIES) {
-          try { this.onRiotSilent?.({ matchId: gameRef.matchId }) } catch (err) { console.warn('[detector] onRiotSilent failed:', err) }
+          try { this.onRiotSilent?.({ matchId: gameRef.matchId, provisionalMatchId: `live_${gameStartedAt}` }) } catch (err) { console.warn('[detector] onRiotSilent failed:', err) }
         }
         continue
       }

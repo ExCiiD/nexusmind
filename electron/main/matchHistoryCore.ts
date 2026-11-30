@@ -6,11 +6,14 @@
  */
 export type QueueFilter = 'soloq' | 'flex' | 'both'
 
-/** The local queue types the Riot list covers for that filter (getMatchIdsCached: 420 / 440). */
+/**
+ * The local queue types History lists: those the Riot list covers for that filter (getMatchIdsCached: 420 / 440), plus
+ * the custom games (01/12/2026): Riot never lists them, their data comes from the League client (lcuImport.ts).
+ */
 export function queueTypesFor(filter: QueueFilter | string | null | undefined): string[] {
-  if (filter === 'soloq') return ['soloq']
-  if (filter === 'flex') return ['flex']
-  return ['soloq', 'flex']
+  if (filter === 'soloq') return ['soloq', 'custom']
+  if (filter === 'flex') return ['flex', 'custom']
+  return ['soloq', 'flex', 'custom']
 }
 
 /** Riot ids first (their order), then the local ones Riot did not return; a provisional `live_` id is never listed. */
