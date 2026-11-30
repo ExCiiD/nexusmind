@@ -8,7 +8,9 @@ const h = vi.hoisted(() => ({
   customs: [] as any[],
 }))
 
-vi.mock('../../web/src/supabase', () => ({ sb: {} }))
+vi.mock('../../web/src/supabase', () => ({ sb: {}, currentUserId: async () => 'u1' }))
+// 30/11: the team's guests are added to the stats roster; none here (tests/unit/guestsEverywhere.test.ts covers them).
+vi.mock('@/lib/guestDetectData', () => ({ listTeamGuests: async () => [] }))
 vi.mock('../../web/src/riotWeb', () => ({
   RiotWebError: class RiotWebError extends Error { code?: string },
   BACKGROUND: { background: true },

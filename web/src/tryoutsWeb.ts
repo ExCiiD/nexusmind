@@ -7,12 +7,16 @@ import { getRankedSoloIdsSince } from './riotWeb'
 import { matchBodies } from './teamStatsWeb'
 import { loadTrialTeamStats } from '@/lib/trialTeamStatsData'
 import { lobbyDeps } from './refonteDataWeb'
+import * as riot from './riotWeb'
+import { detectGuestGames, listTeamGuests, type GuestDetectDeps } from '@/lib/guestDetectData'
+import type { GuestAddResult } from '@/lib/trials'
 
 /**
  * Tryouts, guest players, starters / subs and the team stats selection on the web (29/11/2026,
- * docs/contracts/tryouts.md): the same cores as the desktop (electron/main/cloud/tryouts.ts). The web has no match
- * cache to scan: guestDetectGames finds nothing here, the games the staff's desktop recorded are read with
- * guestGamesList / trialsList. Spread into the web's window.api (web/src/api.ts) next to the older trials* methods.
+ * docs/contracts/tryouts.md): the same cores as the desktop (electron/main/cloud/tryouts.ts). 30/11: guestDetectGames
+ * runs the shared detection (src/lib/guestDetectData.ts) with sources a (session games) and b (Riot flex lists, in the
+ * background through the proxy); the web has no match cache to scan (source c is the desktop's). Spread into the
+ * web's window.api (web/src/api.ts) next to the older trials* methods.
  */
 type TryoutsWebApi = Omit<TrialsApi, 'trialsList' | 'trialsCreate' | 'trialsSetStatus' | 'trialsDelete' | 'trialsAddEvaluation' | 'trialsDeleteEvaluation'>
 
@@ -24,14 +28,15 @@ export const tryoutsWebApi: TryoutsWebApi = {
   rosterSetRoles: (groupId, target, roles) => core.setRosterRoles(sb, groupId, target, roles),
   rosterSetLineup: (groupId, target, lineup) => core.setLineup(sb, groupId, target, lineup),
   guestsList: (groupId) => core.listGuests(sb, groupId),
-  guestAdd: (groupId, input) => core.addGuest(sb, groupId, input),
+  teamGuestsList: async (groupId) => listTeamGuests(sb, groupId, await currentUserId()),
+  guestAdd: async (groupId, input) => withCatchUp(groupId, await core.addGuest(sb, groupId, input)),
   guestUpdate: (guestId, patch) => core.updateGuest(sb, guestId, patch),
   guestRemove: (guestId) => core.removeGuest(sb, guestId),
   guestConfirmMerge: (guestId, userId) => core.confirmGuestMerge(sb, guestId, userId),
   guestUndoMerge: (guestId) => core.undoGuestMerge(sb, guestId),
   guestResolve: (guestId) => core.resolveGuest(sb, guestId),
   guestGamesList: (groupId) => core.listGuestGames(sb, groupId),
-  guestDetectGames: async () => ({ scanned: 0, found: 0, recorded: 0 }),
+  guestDetectGames: (groupId) => guestDetectGames(groupId),
   // Same core as the desktop. Bodies from the tab's LRU (shared with the team stats), then the proxy (R2 store, then Riot).
   trialsSoloqGames: async (candidateId, opts) => loadSoloqGames({
     listIds: (puuid, platform, start, count, sinceSec) => getRankedSoloIdsSince(puuid, platform ?? 'EUW1', start, count, sinceSec),
@@ -47,4 +52,36 @@ export const tryoutsWebApi: TryoutsWebApi = {
   }),
   statsSelectionGet: async (groupId) => core.getStatsSelection(sb, await currentUserId(), groupId),
   statsSelectionSet: async (groupId, keys) => core.setStatsSelection(sb, await currentUserId(), groupId, keys),
+}
+
+const detectDeps: GuestDetectDeps = {
+  listIds: async (puuid, platform, _queue, sinceSec) => {
+    const out: string[] = []
+    for (let page = 0; page < LIST_PAGES; page++) {
+      const ids = await riot.getQueueIdsSince(puuid, platform, 440, page * 100, 100, sinceSec, riot.BACKGROUND)
+      out.push(...ids)
+      if (ids.length < 100) break
+    }
+    return out
+  },
+  bodies: lobbyDeps.bodies,
+}
+/** Riot id list pages per account (100 ids each), the same as the desktop. */
+const LIST_PAGES = 10
+
+const inFlight = new Map<string, ReturnType<typeof detectGuestGames>>()
+/** One run per group at a time (the desktop does the same). */
+function guestDetectGames(groupId: string): ReturnType<typeof detectGuestGames> {
+  const running = inFlight.get(groupId)
+  if (running) return running
+  const p = currentUserId().then((uid) => detectGuestGames(sb, groupId, uid, detectDeps)).finally(() => inFlight.delete(groupId))
+  inFlight.set(groupId, p)
+  return p
+}
+
+/** Catch-up right after an add, as on the desktop: best effort, an error never fails the add itself. */
+async function withCatchUp(groupId: string, added: GuestAddResult): Promise<GuestAddResult> {
+  if (!added.guest.puuid) return added
+  const r = await guestDetectGames(groupId).catch(() => null)
+  return { ...added, gamesFound: r?.found ?? 0 }
 }

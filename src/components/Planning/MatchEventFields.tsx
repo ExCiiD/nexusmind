@@ -2,7 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { Check, Loader2, Link2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectGroup, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { GuestTag, NoAccount } from '@/components/team/GuestMark'
+import { GUEST_KEY_PREFIX, guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
+import type { EventGuest } from '@/lib/guestMarkCore'
 import { Segmented } from '@/components/analyst/shared'
 import type { KnownOpponent } from '@/lib/matchEvent'
 import {
@@ -15,7 +18,7 @@ import {
  * format, the opposing team (known or new, OP.GG multi link, the 5 opponents) and our five slots. Controlled: the
  * pop-up keeps the MatchDraft and saves it (calendarSaveMatchEvent).
  */
-export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponents, members, onCheckRiotId, disabled }: {
+export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponents, members, guests, onCheckRiotId, disabled }: {
   draft: MatchDraft
   /** A value, or an update applied to the latest draft (an async Riot ID check lands after other edits). */
   onChange: (d: MatchDraft | ((prev: MatchDraft) => MatchDraft)) => void
@@ -24,6 +27,9 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
   knownOpponents: KnownOpponent[]
   /** Who can fill one of our slots (the group's players), with their availability on this slot. */
   members: Array<{ userId: string; name: string; available: boolean | null }>
+  /** Lot 12 (v2/37 § 2): trials and guests without an account, offered under the players in the menu of their role.
+   *  Absent until the guest attendance API exists. */
+  guests?: EventGuest[]
   /**
    * Riot ID check through the relay (account-v1): true found, false no such account, null could not tell (rate limit,
    * offline: shows « — », never « Introuvable »). Without it, only the "Name#TAG" shape is checked.
@@ -64,10 +70,17 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
       opponents: prev.opponents.map((r, j) => (j === i && r.riotId.trim() === riotId ? { ...r, status } : r)),
     }))
   }
-  const setSlot = (i: number, userId: string) => {
-    const m = members.find((x) => x.userId === userId)
-    set({ roster: draft.roster.map((s, j) => (j === i ? { ...s, userId: m?.userId ?? null, name: m?.name ?? null, available: m?.available ?? null } : s)) })
+  const setSlot = (i: number, value: string) => {
+    const gid = guestIdOfKey(value)
+    const g = gid ? guests?.find((x) => x.guestId === gid) : undefined
+    const m = gid ? undefined : members.find((x) => x.userId === value)
+    set({ roster: draft.roster.map((s, j) => (j === i
+      ? g ? { ...s, userId: null, guestId: g.guestId, name: g.name, available: null } : { ...s, userId: m?.userId ?? null, guestId: null, name: m?.name ?? null, available: m?.available ?? null }
+      : s)) })
   }
+  const guestOf = (id: string | null | undefined) => (id ? guests?.find((g) => g.guestId === id) ?? null : null)
+  const guestSlots = draft.roster.filter((s) => s.guestId)
+  const guestsFor = (role: string) => (guests ?? []).filter((g) => (g.role ?? '').toUpperCase() === role.toUpperCase())
   const availabilityText = (a: boolean | null) => t(a === true ? 'planning.match.available' : a === false ? 'planning.match.unavailable' : 'planning.match.availabilityUnknown')
 
   return (
@@ -152,11 +165,17 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
       <fieldset disabled={disabled} className="space-y-2">
         <legend className="flex w-full items-center justify-between text-xs">
           <span className="font-semibold uppercase tracking-wider text-hextech-gold">{t('planning.match.roster')}</span>
-          <span className="text-hextech-text-dim">{t('planning.match.rosterHeader', { available: availableCount(draft.roster), total: draft.roster.length })}</span>
+          <span className="text-hextech-text-dim">
+            {t('planning.match.rosterHeader', { available: availableCount(draft.roster), total: draft.roster.length - guestSlots.length })}
+            {guestSlots.length > 0 && ` · ${t('planning.guests.slotHeader', { names: guestSlots.map((x) => (x.name ?? '').split('#')[0]).join(', ') })}`}
+          </span>
         </legend>
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
-          {draft.roster.map((slot, i) => (
-            <div key={slot.role} className="space-y-1 rounded-md border border-hextech-border-dim p-1.5">
+          {draft.roster.map((slot, i) => {
+            const g = guestOf(slot.guestId)
+            const roleGuests = guestsFor(slot.role)
+            return (
+            <div key={slot.role} data-slot-guest={g ? g.kind : undefined} className={cn('space-y-1 rounded-md border p-1.5', g ? (g.kind === 'trial' ? 'border-brand' : 'border-rule-strong') : 'border-hextech-border-dim')}>
               <p className="flex items-center justify-between text-[10px] font-semibold text-hextech-text-dim">
                 {ROLE_SHORT[slot.role]}
                 {slot.userId && (
@@ -164,16 +183,24 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
                     title={availabilityText(slot.available)} />
                 )}
               </p>
-              <Select value={slot.userId ?? 'none'} onValueChange={(v) => setSlot(i, v === 'none' ? '' : v)}>
+              <Select value={slot.guestId ? guestKey(slot.guestId) : slot.userId ?? 'none'} onValueChange={(v) => setSlot(i, v === 'none' ? '' : v)}>
                 <SelectTrigger className="h-7 text-xs" aria-label={t('planning.match.slotOf', { role: ROLE_SHORT[slot.role] })}><SelectValue placeholder="—" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">—</SelectItem>
                   {members.map((m) => <SelectItem key={m.userId} value={m.userId}>{m.name}</SelectItem>)}
+                  {roleGuests.length > 0 && (
+                    <SelectGroup>
+                      <div className="px-2 pb-0.5 pt-1.5 text-[10px] text-hextech-text-dim">{t('planning.guests.title')}</div>
+                      {roleGuests.map((x) => <SelectItem key={x.guestId} value={`${GUEST_KEY_PREFIX}${x.guestId}`}>{x.name} · {t(x.kind === 'trial' ? 'guestMark.trial' : 'guestMark.guest')}</SelectItem>)}
+                    </SelectGroup>
+                  )}
                 </SelectContent>
               </Select>
+              {g && <p className="flex items-center gap-1 text-[10px]"><GuestTag kind={g.kind} /><NoAccount /></p>}
               {slot.userId && <span className="sr-only">{availabilityText(slot.available)}</span>}
             </div>
-          ))}
+            )
+          })}
         </div>
       </fieldset>
 

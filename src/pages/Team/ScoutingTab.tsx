@@ -17,7 +17,7 @@ import { BulkImportModal } from './BulkImportModal'
 import { DashboardLayout } from './DashboardLayout'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { ScopeDialog, type FetchScope } from '@/components/team/ScopeDialog'
-import { useBackgroundJobsStore } from '@/store/useBackgroundJobsStore'
+import { useBackgroundJobsStore, synergyKey } from '@/store/useBackgroundJobsStore'
 import { wrText } from '@/lib/winrate'
 import { riotErrorText } from '@/lib/riotErrors'
 import { useCollab } from '@/hooks/useCollab'
@@ -840,9 +840,13 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
 function OpponentSynergyPanel({ team }: { team: Team }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
-  const [stats, setStats] = useState<TeamSynergyStats | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [cachedStats, setStats] = useState<TeamSynergyStats | null>(null)
   const [minTogether, setMinTogether] = useState(3)
+  // The computation lives in the store (it keeps running and its result is kept when this tab is left).
+  const live = useBackgroundJobsStore((st) => st.synergyLive[synergyKey(team.id, minTogether)])
+  const runSynergy = useBackgroundJobsStore((st) => st.runSynergy)
+  const loading = live?.status === 'running'
+  const stats = live?.status === 'done' && live.result ? live.result : cachedStats
 
   const cacheKey = `nexusmind:opponentSynergy:${team.id}`
   const loadCachedFor = (n: number): TeamSynergyStats | null => {
@@ -871,39 +875,29 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team.id, minTogether])
 
-  const handleRefresh = async () => {
-    setLoading(true)
-    try {
-      const res = await window.api.computeTeamSynergyStats(team.id, { minTogether })
-      setStats(res)
-      saveCachedFor(minTogether, res)
-      if (res.matchCount === 0) {
-        toast({
-          title: t('team.scouting.synergy.noGames', { defaultValue: 'No synergy games found' }),
-          description: t('team.scouting.synergy.noGamesDesc', {
-            defaultValue: 'No recent flex games where ≥{{n}} of these opponents played together.',
-            n: minTogether,
-          }),
-        })
-      } else {
-        toast({
-          title: t('team.scouting.synergy.done', { defaultValue: 'Opponent synergy ready' }),
-          description: t('team.scouting.synergy.doneDesc', {
-            defaultValue: '{{matches}} flex games · {{members}} players with data',
-            matches: res.matchCount,
-            members: res.membersWithGames,
-          }),
-        })
-      }
-    } catch (err) {
-      toast({
-        title: t('team.scouting.synergy.failed', { defaultValue: 'Opponent synergy failed' }),
-        description: riotErrorText(err, t),
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
-    }
+  const handleRefresh = () => {
+    void runSynergy({
+      teamId: team.id, minTogether, label: t('team.scouting.synergy.jobLabel', { team: team.name }),
+      onDone: ({ result: res, error, cancelled }) => {
+        if (cancelled) return
+        if (error || !res) {
+          toast({ title: t('team.scouting.synergy.failed', { defaultValue: 'Opponent synergy failed' }), description: riotErrorText(error, t), variant: 'destructive' })
+          return
+        }
+        saveCachedFor(minTogether, res)
+        if (res.matchCount === 0) {
+          toast({
+            title: t('team.scouting.synergy.noGames', { defaultValue: 'No synergy games found' }),
+            description: t('team.scouting.synergy.noGamesDesc', { defaultValue: 'No recent flex games where ≥{{n}} of these opponents played together.', n: minTogether }),
+          })
+        } else {
+          toast({
+            title: t('team.scouting.synergy.done', { defaultValue: 'Opponent synergy ready' }),
+            description: t('team.scouting.synergy.doneDesc', { defaultValue: '{{matches}} flex games · {{members}} players with data', matches: res.matchCount, members: res.membersWithGames }),
+          })
+        }
+      },
+    })
   }
 
   const sortedPlayers = useMemo(() => stats ? [...stats.players].sort(compareByRole) : [], [stats])

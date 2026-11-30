@@ -1,5 +1,8 @@
 import * as riot from './riotWeb'
-import { sb } from './supabase'
+import { sb, currentUserId } from './supabase'
+import { listTeamGuests } from '@/lib/guestDetectData'
+import { guestsMissingFromTeam } from '@/lib/tryoutsLogic'
+import { guestKey } from '@/lib/sessionRosterCore'
 import * as teamCore from '@/lib/teamCore'
 import { listGroupCustomGames, fromGroupRow, type CustomGameType } from '@/lib/teamCustomGamesCore'
 import {
@@ -87,14 +90,25 @@ function puuidOf(m: { puuid?: string | null; ign?: string | null; tagLine?: stri
 
 type StatsMember = { id: string; displayName: string; ign: string | null; role: string; puuid: string | null; region: string | null }
 
-/** The group's own roster in the aggregator's shape (only the group's team has stats: teamId === groupId). */
+/**
+ * The group's own roster in the aggregator's shape (only the group's team has stats: teamId === groupId).
+ * 30/11 (guests everywhere § 4, decision 1): plus the team's guests (starter, sub, active trial) the published roster
+ * lacks, keyed `guest:<id>`, with their verified puuid and platform. They count toward minTogether like anyone.
+ */
 async function rosterOf(groupId: string, teamId: string): Promise<{ id: string; members: StatsMember[] }> {
   if (teamId !== groupId) throw new Error('Team stats are only available for your own team.')
-  const [team] = await teamCore.listGroupTeams(sb, groupId)
-  const members = await Promise.all((team?.members ?? []).map(async (m) => ({
+  const [[team], guests] = await Promise.all([
+    teamCore.listGroupTeams(sb, groupId),
+    currentUserId().then((uid) => listTeamGuests(sb, groupId, uid)).catch(() => []),
+  ])
+  const members: StatsMember[] = await Promise.all((team?.members ?? []).map(async (m) => ({
     id: m.id, displayName: m.displayName, ign: m.ign ?? null, role: m.role,
     puuid: await puuidOf(m), region: m.region ?? null,
   })))
+  const known = members.map((m, i) => ({ puuid: m.puuid, ign: m.ign, tagLine: team?.members?.[i]?.tagLine ?? null }))
+  for (const g of guestsMissingFromTeam(known, guests)) {
+    members.push({ id: guestKey(g.id), displayName: g.displayName || g.gameName, ign: g.gameName, role: g.lane ?? '', puuid: g.puuid, region: g.platform })
+  }
   return { id: teamId, members }
 }
 

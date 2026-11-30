@@ -22,6 +22,9 @@ import type { HourRange } from './WeekGrid'
 import { TimeSelect, hmToMin, minToHm } from './TimeSelect'
 import { MatchEventFields } from './MatchEventFields'
 import { invalidateGroupCalendar } from '@/lib/groupQueries'
+import { useGuestMarks, GuestTag, NoAccount } from '@/components/team/GuestMark'
+import { defaultEventGuestIds, placeGuestsInSlots } from '@/lib/guestMarkCore'
+import { canSetEventGuests, guestAttendanceApi } from '@/lib/guestAttendanceApi'
 
 /** The four big tiles (most frequent team activities), then the rest as chips. */
 const MAIN_KINDS: CalendarEventKind[] = ['scrim', 'team_review', 'tournament', 'warmup_draft']
@@ -30,6 +33,8 @@ const OTHER_KINDS: CalendarEventKind[] = ['one_on_one', 'meeting', 'soloq_block'
 /** Event kinds that open a team session (TeamSessionPage). */
 export const SESSION_KINDS: CalendarEventKind[] = ['scrim', 'flex', 'tournament', 'meeting']
 const DURATIONS = [1, 2, 3]
+/** No hour limit (user, 30/11): an event may end up to the next day's 23:45. */
+const MAX_END_MIN = 1440 + 1425
 
 /** Date for a "YYYY-MM-DD" key + minutes since midnight (1440 = next day 00:00). */
 function atMinutes(dayKey: string, minutes: number): Date {
@@ -92,6 +97,12 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
   const [attendeeScope, setAttendeeScope] = useState<AttendeeScope>('all_players')
   const [customIds, setCustomIds] = useState<Set<string>>(new Set([myUserId]))
   const [saving, setSaving] = useState(false)
+  // Lot 12 (v2/37 § 2): trials and guests without an account. Hidden until the attendance API exists (migration).
+  const guestsOn = canSetEventGuests()
+  const guestMarks = useGuestMarks(guestsOn && open ? groupId : null)
+  const eventGuestList = guestMarks.eventGuests
+  const [guestIds, setGuestIds] = useState<Set<string>>(new Set())
+  const [guestsTouched, setGuestsTouched] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   const startRef = useRef<HTMLButtonElement>(null)
   const typeRef = useRef<HTMLDivElement>(null)
@@ -106,10 +117,13 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
       const s = new Date(editingEvent.startsAt), e = new Date(editingEvent.endsAt)
       setDayKey(localDateKey(s))
       setStartMin(minutesOf(s))
-      setEndMin(localDateKey(e) === localDateKey(s) ? minutesOf(e) : 1440)
+      // An event may run past midnight: the end is kept as minutes from the start day's midnight (> 1440).
+      setEndMin(minutesOf(s) + Math.round((e.getTime() - s.getTime()) / 60000))
       setNotes(editingEvent.notes ?? '')
       setAttendeeScope(editingEvent.attendeeScope)
       setCustomIds(new Set(editingEvent.attendeeUserIds))
+      setGuestIds(new Set((editingEvent as CalendarEvent & { attendeeGuestIds?: string[] }).attendeeGuestIds ?? []))
+      setGuestsTouched(true)
     } else if (initialRange || newSlot) {
       const day = initialRange ? initialRange.day : newSlot!.day
       setKind('scrim')
@@ -123,8 +137,18 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
       setNotes('')
       setAttendeeScope('all_players')
       setCustomIds(new Set([myUserId]))
+      setGuestsTouched(false)
     }
   }, [editingEvent, initialRange, newSlot, myUserId, t])
+
+  // « Tous les joueurs » / « Toute l'équipe » tick the trials and guests (decision 2) until the user changes them.
+  useEffect(() => {
+    if (!guestsTouched) setGuestIds(new Set(defaultEventGuestIds(attendeeScope, eventGuestList)))
+  }, [attendeeScope, eventGuestList, guestsTouched])
+  const toggleGuest = (id: string) => {
+    setGuestsTouched(true)
+    setGuestIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  }
 
   const attendeeIds = useMemo(
     () => (attendeeScope === 'custom' ? [...customIds] : resolveAttendeeScope(attendeeScope, members)),
@@ -166,6 +190,15 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, kind, editingEvent, groupId])
+  // Lot 12: an edited Scrim / Officiel gets its saved guests back in their slots, once the guests are known.
+  const placedGuests = useRef(false)
+  useEffect(() => { placedGuests.current = false }, [editingEvent])
+  useEffect(() => {
+    if (placedGuests.current || !guestsOn || !editingEvent || !matchDraft || eventGuestList.length === 0) return
+    placedGuests.current = true
+    const saved = (editingEvent as CalendarEvent & { attendeeGuestIds?: string[] }).attendeeGuestIds ?? []
+    if (saved.length) setMatchDraft((d) => (d ? { ...d, roster: placeGuestsInSlots(d.roster, saved, eventGuestList) } : d))
+  }, [guestsOn, editingEvent, matchDraft, eventGuestList])
   // Availability dots follow the slot's day and hours.
   useEffect(() => {
     setMatchDraft((d) => (d ? { ...d, roster: d.roster.map((s) => ({ ...s, available: s.userId ? freeOn(s.userId) : null })) } : d))
@@ -223,7 +256,7 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
   const start = dayKey ? atMinutes(dayKey, startMin) : null
   const end = dayKey ? atMinutes(dayKey, endMin) : null
   const durationH = (endMin - startMin) / 60
-  const setDuration = (hours: number) => setEndMin(Math.min(startMin + hours * 60, 1440))
+  const setDuration = (hours: number) => setEndMin(Math.min(startMin + hours * 60, MAX_END_MIN))
   const endInvalid = endMin <= startMin
   // Green hint when the slot fits a common free window of the followed players.
   const freeWindow = commonFree.find((w) => w.date === dayKey && hmToMin(w.startTime) <= startMin && endMin <= (hmToMin(w.endTime) || 1440))
@@ -255,11 +288,14 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
       if (matchMode && matchDraft && isMatchKind(kind)) {
         // #49: the slot, its attendees (our five), the scrim and the opponent, in one call.
         const ids = matchDraft.roster.map((s) => s.userId).filter((x): x is string => !!x)
-        await window.api.calendarSaveMatchEvent!(groupId, {
+        const slotGuests = matchDraft.roster.map((s) => s.guestId).filter((x): x is string => !!x)
+        const eventId = await window.api.calendarSaveMatchEvent!(groupId, {
           ...(editingEvent ? { id: editingEvent.id } : {}),
           kind, title: title.trim(), startsAt: start!.toISOString(), endsAt: end!.toISOString(), notes: notes.trim() || null,
           ...(ids.length ? { attendeeScope: 'custom' as const, attendeeUserIds: ids } : {}),
         }, toMatchInput(matchDraft))
+        // Lot 12: the guests of our five, set after the slot (contract § 8.5).
+        if (guestsOn && eventId && (slotGuests.length || editingEvent)) await guestAttendanceApi().calendarSetEventGuests!(eventId, slotGuests)
         onSaved()
         onClose()
         return
@@ -269,6 +305,7 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
         // The « Lier à un scrim existant » select is gone (#49): an existing link is kept as it is.
         notes: notes.trim() || null, linkedScrimId: editingEvent?.linkedScrimId ?? null,
         attendeeScope, attendeeUserIds: attendeeIds,
+        ...(guestsOn ? { attendeeGuestIds: [...guestIds].filter((id) => eventGuestList.some((g) => g.guestId === id)) } : {}),
       }
       if (editingEvent) await window.api.calendarUpdateEvent(editingEvent.id, payload)
       else await window.api.calendarCreateEvent(groupId, payload)
@@ -349,7 +386,7 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
               </div>
               <div>
                 <label className={label} htmlFor="slot-end">{t('planning.popup.end')}</label>
-                <TimeSelect id="slot-end" value={endMin} from={15} to={1440} onChange={setEndMin}
+                <TimeSelect id="slot-end" value={endMin} from={15} to={MAX_END_MIN} onChange={setEndMin}
                   invalid={endInvalid} describedBy={endInvalid ? 'slot-end-error' : freeWindow ? 'slot-free' : undefined} />
               </div>
             </div>
@@ -383,6 +420,7 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
               onFormatChange={(bo) => setEndMin(endMinFor(startMin, bo))}
               knownOpponents={knownOpponents}
               members={slotMembers}
+              guests={guestsOn ? eventGuestList : undefined}
               onCheckRiotId={window.api.riotAccountExists
                 ? (riotId, region) => window.api.riotAccountExists!(riotId, region || 'EUW1').then((r) => r.exists)
                 : undefined}
@@ -402,6 +440,34 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
                 </button>
               ))}
             </div>
+            {guestsOn && eventGuestList.length > 0 && (
+              <div className="mt-2 rounded-md border border-hextech-border-dim p-2" data-event-guests>
+                <p className="mb-1.5 text-[11px] text-hextech-text-dim">
+                  <span className="font-semibold text-hextech-text">{t('planning.guests.title')}</span>
+                  {' · '}{t('planning.guests.hint')}
+                </p>
+                <ul className="space-y-1">
+                  {eventGuestList.map((g) => (
+                    <li key={g.guestId}>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs">
+                        <input type="checkbox" checked={guestIds.has(g.guestId)} onChange={() => toggleGuest(g.guestId)} className="accent-hextech-gold" />
+                        <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-rule-strong text-[9px] font-semibold text-ink">{g.name.slice(0, 2).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5"><span className="truncate font-semibold text-hextech-text-bright">{g.name}</span><GuestTag kind={g.kind} /></span>
+                          <span className="block text-[10px] text-hextech-text-dim">{g.role ? `${t(`tryouts.roles.${g.role}`, { defaultValue: g.role })} · ` : ''}<NoAccount /></span>
+                        </span>
+                        <span className="shrink-0 text-[10px] text-hextech-text-dim">{t('planning.guests.noAvailability')}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                {guestIds.size > 0 && (
+                  <p className="mt-1.5 text-[11px] text-hextech-text-dim">
+                    {t('planning.guests.warn', { names: eventGuestList.filter((g) => guestIds.has(g.guestId)).map((g) => g.name.split('#')[0]).join(', ') })}
+                  </p>
+                )}
+              </div>
+            )}
             {attendeeScope === 'custom' && (
               <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-hextech-border-dim p-2">
                 {members.map((m) => (

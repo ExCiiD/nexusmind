@@ -15,22 +15,23 @@ import { getMatchesBulkCached } from '../ipc/team.ipc'
 import { loadTrialTeamStats } from '../../../src/lib/trialTeamStatsData'
 import { lobbyDeps } from '../refonteData'
 import { withRiotPriority } from '../riotPriority'
-import { detectionMemberPuuids, findGuestsInMatch, hasGameDetails } from '../../../src/lib/tryoutsLogic'
+import { findGuestsInMatch } from '../../../src/lib/tryoutsLogic'
+import { detectGuestGames, listTeamGuests } from '../../../src/lib/guestDetectData'
 import type {
-  GuestAddResult, GuestDetectResult, GuestGame, GuestPatch, Lineup, NewGuestInput, RosterRole, TrialCandidatePatch,
+  GuestAddResult, GuestDetectResult, GuestGame, GuestPatch, GuestPlayer, Lineup, NewGuestInput, RosterRole, TrialCandidatePatch,
 } from '../../../src/lib/trials'
 
 /** A cached match body is a few dozen KB: read them in pages, never the whole cache at once. */
 const SCAN_PAGE = 200
-/** Rights to record games (the RPC checks them again). */
-const ROSTER_ROLES = ['owner', 'coach', 'manager']
+/** Riot id list pages per account (100 ids each) for the detection's source b. */
+const LIST_PAGES = 10
 
 const inFlight = new Map<string, Promise<GuestDetectResult>>()
 
 /**
- * Looks for the group's guests in the flex and custom matches of this PC's cache. Only matches whose JSON holds a
- * guest's puuid are read (SQLite LIKE, then parsed and checked participant by participant). Records the new ones
- * when I am owner, coach or manager (otherwise only counts them). One run per group at a time.
+ * 30/11: the shared detection (src/lib/guestDetectData.ts, sources a session games, b Riot flex lists, c this PC's
+ * cache). Records the new games when I am owner, coach or manager (otherwise only counts them). One run per group at
+ * a time.
  */
 export function guestDetectGames(groupId: string): Promise<GuestDetectResult> {
   const running = inFlight.get(groupId)
@@ -41,23 +42,29 @@ export function guestDetectGames(groupId: string): Promise<GuestDetectResult> {
 }
 
 async function detect(groupId: string): Promise<GuestDetectResult> {
-  const sb = getSupabase()
   const uid = await requireSessionUserId()
-  const [members, guests, known] = await Promise.all([
-    core.readRosterMembers(sb, groupId),
-    core.listGuests(sb, groupId),
-    core.listGuestGames(sb, groupId),
-  ])
-  const open = guests.filter((g) => !g.mergedUserId && g.puuid)
-  if (open.length === 0) return { scanned: 0, found: 0, recorded: 0 }
-  // Cyber B1: a member who declares a guest's Riot account does not turn the guest's games into members' games.
-  const groupPuuids = detectionMemberPuuids(members, guests)
-  // T-6: a game recorded without its details (champion, K/D/A, teammates) is sent again, the RPC completes it.
-  const knownKeys = new Set(known.filter(hasGameDetails).map((g) => `${g.guestId}|${g.matchId}`))
-  const recordedKeys = new Set(known.map((g) => `${g.guestId}|${g.matchId}`))
+  return withRiotPriority('background', () => detectGuestGames(getSupabase(), groupId, uid, {
+    listIds: async (puuid, platform, _queue, sinceSec) => {
+      const out: string[] = []
+      for (let page = 0; page < LIST_PAGES; page++) {
+        const ids = await getMatchIdsPage(puuid, platform, 440, sinceSec, page * 100, 100)
+        out.push(...ids)
+        if (ids.length < 100) break
+      }
+      return out
+    },
+    bodies: lobbyDeps.bodies,
+    localScan,
+  }))
+}
 
+/**
+ * Source c: the guests in the flex and custom matches of this PC's cache. Only matches whose JSON holds a guest's
+ * puuid are read (SQLite LIKE, then parsed and checked participant by participant).
+ */
+async function localScan(open: GuestPlayer[], groupPuuids: ReadonlySet<string>, teammateGuests: ReadonlySet<string>): Promise<{ scanned: number; hits: GuestGame[] }> {
   const prisma = getPrisma()
-  const found: GuestGame[] = []
+  const hits: GuestGame[] = []
   let scanned = 0
   let cursor: string | undefined
   for (;;) {
@@ -72,21 +79,12 @@ async function detect(groupId: string): Promise<GuestDetectResult> {
       scanned++
       let match: unknown
       try { match = JSON.parse(row.matchJson) } catch { continue }
-      for (const hit of findGuestsInMatch(match as never, open, groupPuuids)) {
-        if (!knownKeys.has(`${hit.guestId}|${hit.matchId}`)) found.push(hit)
-      }
+      hits.push(...findGuestsInMatch(match as never, open, groupPuuids, { teammateGuests }))
     }
     if (rows.length < SCAN_PAGE) break
     cursor = rows[rows.length - 1].id
   }
-
-  const { data: mine } = await sb.from('group_members').select('role, staff_roles').eq('group_id', groupId).eq('user_id', uid).maybeSingle()
-  const me = mine as { role?: string; staff_roles?: string[] } | null
-  const roles = [me?.role, ...(me?.staff_roles ?? [])].filter(Boolean) as string[]
-  const canRecord = roles.some((r) => ROSTER_ROLES.includes(r))
-  const recorded = canRecord && found.length > 0 ? await core.recordGuestGames(sb, groupId, found) : 0
-  // `found` counts the new games only, not the old ones sent again for their details.
-  return { scanned, found: found.filter((g) => !recordedKeys.has(`${g.guestId}|${g.matchId}`)).length, recorded }
+  return { scanned, hits }
 }
 
 /** Catch-up right after an add: best effort, an error never fails the add itself. */
@@ -104,6 +102,8 @@ export const rosterSetLineup = (groupId: string, target: { userId: string } | { 
   core.setLineup(getSupabase(), groupId, target, lineup)
 
 export const guestsList = (groupId: string) => core.listGuests(getSupabase(), groupId)
+/** 30/11 (decision 1): the guests that count as players of the team (starter, sub, active trial). */
+export const teamGuestsList = async (groupId: string) => listTeamGuests(getSupabase(), groupId, await requireSessionUserId())
 export const guestAdd = async (groupId: string, input: NewGuestInput) => withCatchUp(groupId, await core.addGuest(getSupabase(), groupId, input))
 export const guestUpdate = (guestId: string, patch: GuestPatch) => core.updateGuest(getSupabase(), guestId, patch)
 export const guestRemove = (guestId: string) => core.removeGuest(getSupabase(), guestId)

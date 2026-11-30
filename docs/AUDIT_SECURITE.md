@@ -1473,3 +1473,14 @@ Revue demandée par Back (`docs/audits/INCIDENT_2026-11-30_SUPABASE.md`, « Comp
   - Aucune liste de colonnes ni aucun filtre de lignes n'existe sur la publication, qui publie INSERT, UPDATE, DELETE et TRUNCATE : le retour arrière par `add table` est donc fidèle.
 - **Effet fonctionnel, pas de sécurité :** avec `groups` hors de la publication, le signal `members_changed_at` (correctif M1) n'arrive plus en direct. La Lobby se recharge alors par interrogation périodique, comme annoncé.
 - **Précaution :** si le retour arrière est relancé alors qu'une table est déjà republiée, `add table` échoue sur toute la liste. Vérifier d'abord le compte (6 avant, 45 après).
+
+## 30/11/2026 — Invités partout (revue groupée)
+
+Rapport complet : `docs/audits/CYBER_INVITES_30-11.md`.
+- **Migrations 20261130150000 et 20261130151000 :** correctif requis.
+  - C1 : il n'y a pas de fichier de rollback.
+  - C2 : les deux migrations ajoutent leur table à la publication Realtime pendant l'incident d'IO (45 → 47), et les DELETE y exposent des clés à des utilisateurs hors du groupe.
+  - C3 (faible) : un INSERT direct accepte un invité fusionné.
+  - RLS, clé étrangère composite, `security definer`, absence de fuite entre groupes et B1 sont OK, testés sur la production dans un bloc annulé.
+- **Code :** OK, avec D1 recommandé (seul le staff devrait déclencher les appels Riot de la détection) et D2 faible (repli par nom en jeu). L'entrée `tsconfig` est légitime, avec un doublon à retirer.
+- **Contre-revue du 01/12 : OK.** C1, C2, C3, D1, D2 et le tsconfig sont corrigés, et le test sur la production dans un bloc annulé est concluant. 150000 et 151000 peuvent être appliquées ; 152000 (la publication Realtime) reste pour après l'app corrigée. Détail dans `docs/audits/CYBER_INVITES_30-11.md`.

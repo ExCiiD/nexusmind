@@ -64,6 +64,7 @@ export function registerTryoutsHandlers() {
   validatedHandle('roster:set-lineup', z.tuple([uuid, lineupTarget, lineup]), (_e, groupId, target, value) => tryouts.rosterSetLineup(groupId, target, value))
 
   validatedHandle('guests:list', z.tuple([uuid]), (_e, groupId) => tryouts.guestsList(groupId))
+  validatedHandle('guests:team-list', z.tuple([uuid]), (_e, groupId) => tryouts.teamGuestsList(groupId))
   validatedHandle('guests:add', z.tuple([uuid, guestInput]), (_e, groupId, input) => tryouts.guestAdd(groupId, input))
   validatedHandle('guests:update', z.tuple([uuid, guestPatch]), (_e, guestId, patch) => tryouts.guestUpdate(guestId, patch))
   validatedHandle('guests:remove', z.tuple([uuid]), (_e, guestId) => tryouts.guestRemove(guestId))

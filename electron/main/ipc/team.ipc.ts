@@ -1274,10 +1274,12 @@ export function registerTeamHandlers() {
     // regions live on different Riot endpoints, so we can't mix them in one
     // batched call.
     const allMatches = new Map<string, any>()
-    for (const [region, ids] of matchIdsByRegion(candidateMatchIds, matchToPuuids, resolvedMembers)) {
+    // The regions are independent (each has its own routing cluster and its own limiter bucket): fetched side by side,
+    // not one after the other. The cache is read first, so only the matches the scout did not already store are downloaded.
+    await Promise.all([...matchIdsByRegion(candidateMatchIds, matchToPuuids, resolvedMembers)].map(async ([region, ids]) => {
       const fetched = await getMatchesBulkCached(ids, region)
       for (const [id, m] of fetched) allMatches.set(id, m)
-    }
+    }))
 
     // Keep one entry per candidate (even unresolved ones, as an empty
     // match-like placeholder) so `candidateCount` below still reflects the

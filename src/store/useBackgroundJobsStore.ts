@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { TeamMember } from '@/lib/ipc'
+import type { TeamMember, TeamSynergyStats } from '@/lib/ipc'
 import { scopeToMatchCount, type FetchScope } from '@/lib/riotLimits'
 import { isRiotRateLimited } from '@/lib/riotErrors'
 import type { ScoutEvent } from '@/lib/scoutEngine'
@@ -10,12 +10,13 @@ import { createScoutLive, incompleteMemberIds, reduceScoutEvent, totalGames, tot
  *   - "autoFill" : ChampPoolTab's "Auto-fill all members" loop.
  *   - "scoutAll" : ScoutingTab's "Scout all opponents" loop.
  *   - "scoutOne" : single-member scout triggered from a row's ⟳ button.
+ *   - "synergy" : an opponent team's synergy computation (flex games where several of them played together).
  *
  * All three share the same per-member sequential structure so they live in
  * one store. The discriminator lets the global indicator label the pill
  * appropriately ("Auto-filling…" vs "Scouting…").
  */
-export type BackgroundJobKind = 'autoFill' | 'scoutAll' | 'scoutOne'
+export type BackgroundJobKind = 'autoFill' | 'scoutAll' | 'scoutOne' | 'synergy'
 
 export interface BackgroundJob {
   /** Stable id so multiple jobs can be tracked even if they start within
@@ -38,8 +39,24 @@ export interface BackgroundJob {
   unit?: 'members' | 'games'
 }
 
+/** An opponent synergy computation, kept in the store so leaving the tab neither loses nor cancels it (key = teamId:minTogether). */
+export interface SynergyLive {
+  status: 'running' | 'done' | 'error'
+  startedAt: number
+  result?: TeamSynergyStats
+  error?: unknown
+}
+export const synergyKey = (teamId: string, minTogether: number) => `${teamId}:${minTogether}`
+
 interface BackgroundJobsState {
   jobs: BackgroundJob[]
+  /** Opponent synergy runs by `synergyKey`; the result stays until the next run, so coming back shows it. */
+  synergyLive: Record<string, SynergyLive>
+  /**
+   * Computes an opponent team's synergy in the background (one call per team and threshold at a time: a second request
+   * while one runs only returns its job id). `onDone` runs when it ends, even if the tab was left meanwhile.
+   */
+  runSynergy: (args: { teamId: string; minTogether: number; label: string; onDone?: (r: { result?: TeamSynergyStats; error?: unknown; cancelled: boolean }) => void }) => Promise<string>
   /** Live view of the progressive scout per opponent team id (kept after the end until dismissed, so coming back shows the result). */
   scoutLive: Record<string, ScoutLive>
   dismissScoutLive: (teamId: string) => void
@@ -187,6 +204,31 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
   return {
     jobs: [],
     scoutLive: {},
+    synergyLive: {},
+    runSynergy: async ({ teamId, minTogether, label, onDone }) => {
+      const key = synergyKey(teamId, minTogether)
+      const running = get().jobs.find((j) => j.kind === 'synergy' && j.scoutId === key)
+      if (running && get().synergyLive[key]?.status === 'running') return running.id // dedup: already on its way
+      const id = nextId('synergy')
+      const startedAt = Date.now()
+      set((st) => ({
+        jobs: [...st.jobs, { id, kind: 'synergy', label, currentName: label, done: 0, total: 0, startedAt, cancelled: false, scoutId: key, unit: 'games' as const }],
+        synergyLive: { ...st.synergyLive, [key]: { status: 'running', startedAt } },
+      }))
+      let result: TeamSynergyStats | undefined
+      let error: unknown
+      try {
+        result = await window.api.computeTeamSynergyStats(teamId, { minTogether })
+      } catch (err) {
+        error = err
+      }
+      // Cancelled meanwhile: the call itself cannot be aborted, its answer is dropped.
+      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled
+      removeJob(id)
+      set((st) => ({ synergyLive: { ...st.synergyLive, [key]: cancelled ? { status: 'error', startedAt, error: 'cancelled' } : error ? { status: 'error', startedAt, error } : { status: 'done', startedAt, result } } }))
+      onDone?.({ result: cancelled ? undefined : result, error: cancelled ? undefined : error, cancelled })
+      return id
+    },
     resumeScout: async (teamId, onDone) => {
       const live = get().scoutLive[teamId]
       if (!live || live.phase !== 'finished' || !canScoutProgressively()) return
@@ -257,6 +299,8 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
     runScoutAll: async ({ label, teamId, members, scope, onDone }) => {
       const eligible = members.filter((m) => m.ign && m.tagLine && m.region)
       if (teamId && canScoutProgressively() && eligible.length > 0) {
+        // Already scouting this team: no second scout (it would double the Riot calls for the same data).
+        if (get().scoutLive[teamId]?.phase === 'running') return get().jobs.find((j) => j.scoutId && j.scoutId === get().scoutLive[teamId]?.scoutId)?.id ?? ''
         const r = await runProgressive({ kind: 'scoutAll', label, teamId, members: eligible, scope })
         onDone?.({ upserted: r.upserted, ok: r.ok, cancelled: r.cancelled, failed: r.failed, rateLimited: r.rateLimited })
         return r.id
@@ -305,6 +349,7 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
 
     runScoutOne: async ({ label, teamId, member, scope, onDone }) => {
       if (teamId && canScoutProgressively()) {
+        if (get().scoutLive[teamId]?.phase === 'running') return get().jobs.find((j) => j.scoutId && j.scoutId === get().scoutLive[teamId]?.scoutId)?.id ?? ''
         const r = await runProgressive({ kind: 'scoutOne', label, teamId, members: [member], scope })
         onDone?.({ upserted: r.upserted, cancelled: r.cancelled, rateLimited: r.rateLimited, failed: r.failed.length > 0, errorMessage: r.errorMessage })
         return r.id

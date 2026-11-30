@@ -9,11 +9,14 @@ import { MatchBadge } from './MatchBadge'
 
 export interface HourRange { day: Date; startHour: number; endHour: number }
 
-/** "Esport hours" (16h–24h, taller rows) vs the full day (08h–24h). */
+/**
+ * Both views show the full cycle, 00h–24h, with no hour limit (user, 30/11). "Esport" has taller rows and opens
+ * scrolled to 16h; "Journée" is compact and opens at 08h. Events that run past midnight continue on the next day.
+ */
 export type GridMode = 'esport' | 'day'
-export const GRID_MODES: Record<GridMode, { start: number; end: number; rowHeight: number }> = {
-  esport: { start: 16, end: 24, rowHeight: 56 },
-  day: { start: 8, end: 24, rowHeight: 36 },
+export const GRID_MODES: Record<GridMode, { start: number; end: number; anchor: number; rowHeight: number }> = {
+  esport: { start: 0, end: 24, anchor: 16, rowHeight: 56 },
+  day: { start: 0, end: 24, anchor: 8, rowHeight: 36 },
 }
 const RAIL_WIDTH = 12 // px, the per-day "my availability" rail
 
@@ -55,8 +58,13 @@ export function WeekGrid({
   onSelectEventRange, onSelectAvailabilityRange, onRemoveAvailabilityException, onEventClick, selectedEventId,
 }: Props) {
   const { t, i18n } = useTranslation()
-  const { start: HOUR_START, end: HOUR_END, rowHeight: ROW } = GRID_MODES[mode]
+  const { start: HOUR_START, end: HOUR_END, anchor: HOUR_ANCHOR, rowHeight: ROW } = GRID_MODES[mode]
   const columnRefs = useRef<Array<HTMLDivElement | null>>([])
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  // Open on the evening (or the morning in compact view), the rest of the day is a scroll away.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = (HOUR_ANCHOR - HOUR_START) * ROW
+  }, [HOUR_ANCHOR, HOUR_START, ROW])
   const [drag, setDrag] = useState<{ dayIndex: number; lane: 'event' | 'availability'; startHour: number; endHour: number } | null>(null)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(id) }, [])
@@ -102,11 +110,11 @@ export function WeekGrid({
   const tzLabel = `UTC${offset >= 0 ? '+' : ''}${offset}`
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-hextech-border-dim bg-hextech-black/60">
+    <div ref={scrollRef} className="max-h-[75vh] overflow-auto rounded-xl border border-hextech-border-dim bg-hextech-black/60">
       <div className="flex min-w-[860px]">
         {/* Time column */}
         <div className="relative shrink-0 border-r border-hextech-border-dim" style={{ width: 64 }}>
-          <div className="flex h-14 items-end justify-center border-b border-hextech-border-dim pb-2 font-mono text-xs text-hextech-text-dim">{tzLabel}</div>
+          <div className="sticky top-0 z-30 flex h-14 items-end justify-center border-b border-hextech-border-dim bg-hextech-black pb-2 font-mono text-xs text-hextech-text-dim">{tzLabel}</div>
           <div className="relative" style={{ height: gridHeight }}>
             {hours.map((h) => (
               <div key={h} className="flex justify-center border-b border-hextech-border-dim/40 pt-1 font-mono text-[11px] text-hextech-text" style={{ height: ROW }}>
@@ -125,6 +133,9 @@ export function WeekGrid({
           const key = toDateKey(day)
           const isToday = key === todayKey
           const dayEvents = events.filter((e) => toDateKey(new Date(e.startsAt)) === key)
+          // Events started on an earlier day that run past midnight into this one.
+          const dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()
+          const carriedEvents = events.filter((e) => new Date(e.startsAt).getTime() < dayStartMs && new Date(e.endsAt).getTime() > dayStartMs)
           const dayScrims = scrims.filter((s) => toDateKey(new Date(s.scheduledAt)) === key)
           const dayFree = commonFree.filter((w) => w.date === key)
           const dayExceptions = myAvailabilityExceptions.filter((ex) => ex.date === key && ex.available)
@@ -136,7 +147,7 @@ export function WeekGrid({
           return (
             <div key={key} className={cn('min-w-[110px] flex-1 border-r border-hextech-border-dim/60 last:border-r-0', isToday && 'bg-hextech-gold/[0.03]')}>
               {/* Day header */}
-              <div className="flex h-14 flex-col items-center justify-center gap-1 border-b border-hextech-border-dim">
+              <div className="sticky top-0 z-30 flex h-14 flex-col items-center justify-center gap-1 border-b border-hextech-border-dim bg-hextech-black">
                 <div className={cn('flex items-center gap-1.5 font-condensed text-base font-extrabold uppercase tracking-wide', isToday ? 'text-hextech-gold' : 'text-hextech-text-bright')}>
                   {day.toLocaleDateString(i18n.language, { weekday: 'short' }).replace('.', '')} {day.getDate()}
                   {isToday && <span className="rounded bg-hextech-gold px-1 font-mono text-xs font-bold text-hextech-black">{t('planning.grid.today')}</span>}
@@ -187,7 +198,7 @@ export function WeekGrid({
                     return (
                       <EventCard key={`scrim-${s.id}`} accent={KIND_STYLE.scrim.accent} tag={t('planning.tag.scrim')}
                         time={`${shortH(startMin)}–${shortH(startMin + s.durationMin)}`} title={s.opponent ? `${s.title} vs ${s.opponent}` : s.title}
-                        top={top(startMin)} height={(s.durationMin / 60) * ROW} />
+                        top={top(startMin)} height={(Math.min(s.durationMin, HOUR_END * 60 - startMin) / 60) * ROW} />
                     )
                   })}
 
@@ -207,7 +218,18 @@ export function WeekGrid({
                         ) : undefined}
                         attendance={count.total ? { free: count.present, total: count.total, declined: count.declined } : undefined}
                         declinedLabel={count.declined ? t('planning.grid.declined', { count: count.declined }) : undefined}
-                        top={top(startMin)} height={(durMin / 60) * ROW} selected={selectedEventId === e.id} onClick={() => onEventClick(e)} />
+                        top={top(startMin)} height={(Math.min(durMin, HOUR_END * 60 - startMin) / 60) * ROW} selected={selectedEventId === e.id} onClick={() => onEventClick(e)} />
+                    )
+                  })}
+
+                  {carriedEvents.map((e) => {
+                    const startMin = minutesOf(e.startsAt)
+                    const endMin = Math.min((new Date(e.endsAt).getTime() - dayStartMs) / 60000, HOUR_END * 60)
+                    const durMin = (new Date(e.endsAt).getTime() - new Date(e.startsAt).getTime()) / 60000
+                    return (
+                      <EventCard key={`carry-${e.id}`} accent={(KIND_STYLE[e.kind] ?? KIND_STYLE.other).accent} tag={t(`planning.tag.${e.kind}`, { defaultValue: e.kind })}
+                        time={`${shortH(startMin)}–${shortH((startMin + durMin) % 1440)}`} title={e.title} notes={e.notes}
+                        top={top(HOUR_START * 60)} height={((endMin - HOUR_START * 60) / 60) * ROW} selected={selectedEventId === e.id} onClick={() => onEventClick(e)} />
                     )
                   })}
 

@@ -14,9 +14,9 @@ export type { BoFormat, OpponentRole }
 /** TOP / JGL / MID / ADC / SUP on screen; the contract's values are sent. */
 export const ROLE_SHORT: Record<OpponentRole, string> = { TOP: 'TOP', JUNGLE: 'JGL', MID: 'MID', ADC: 'ADC', SUPPORT: 'SUP' }
 
-/** "18:00" + Bo3 → "20:30" in minutes since midnight (capped at 24:00, the pop-up's last slot). */
+/** "18:00" + Bo3 → "20:30" in minutes since midnight; a late match runs past midnight (> 1440 = next day). */
 export function endMinFor(startMin: number, bo: BoFormat): number {
-  return Math.min(startMin + DEFAULT_MATCH_MINUTES[bo], 1440)
+  return startMin + DEFAULT_MATCH_MINUTES[bo]
 }
 
 /** One opponent line: role, Riot ID, its region (from a pasted link), and its check. */
@@ -52,6 +52,9 @@ export interface RosterSlot {
   name: string | null
   /** Free on that slot (availability rules and exceptions); null when unknown. */
   available: boolean | null
+  /** Lot 12 (v2/37 § 2): a trial or guest without an account in the slot (userId null): no availability, counted in
+   *  neither « dispo » nor « indispo ». */
+  guestId?: string | null
 }
 
 export const availableCount = (slots: RosterSlot[]): number => slots.filter((s) => s.userId && s.available).length

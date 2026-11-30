@@ -353,6 +353,7 @@ const api = {
   rosterSetRoles: (groupId: string, target: { userId: string } | { guestId: string }, roles: RosterRole[]) => ipcRenderer.invoke('roster:set-roles', groupId, target, roles),
   rosterSetLineup: (groupId: string, target: unknown, lineup: 'starter' | 'sub' | null) => ipcRenderer.invoke('roster:set-lineup', groupId, target, lineup),
   guestsList: (groupId: string) => ipcRenderer.invoke('guests:list', groupId),
+  teamGuestsList: (groupId: string) => ipcRenderer.invoke('guests:team-list', groupId),
   guestAdd: (groupId: string, input: unknown) => ipcRenderer.invoke('guests:add', groupId, input),
   guestUpdate: (guestId: string, patch: unknown) => ipcRenderer.invoke('guests:update', guestId, patch),
   guestRemove: (guestId: string) => ipcRenderer.invoke('guests:remove', guestId),

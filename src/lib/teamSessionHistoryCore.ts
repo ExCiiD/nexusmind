@@ -9,6 +9,7 @@ import type {
 } from './teamSessionHistory'
 import { TEAM_SESSION_DELETE_MAX } from './teamSessionHistory'
 import { buildDuelRows, buildSideStats, matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
+import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 import { resolveOurTeamId } from './matchSide'
 import { isCurrentTimeline } from './teamTimelineCore'
 import { getAttendance, getObjectives } from './teamSessionsCore'
@@ -161,7 +162,7 @@ export function buildHistoryGame(g: HistoryGameInput, index: number, members: Ri
   const participants = match?.info?.participants
   const durationSec = match?.info?.gameDuration
   if (!Array.isArray(participants) || typeof durationSec !== 'number') return { ...base, stats: g.status === 'error' ? 'error' : 'not-fetched' }
-  const ourTeamId = g.ourTeamId ?? resolveOurTeamId(participants, members.map((m) => m.riotId ?? '').filter(Boolean))
+  const ourTeamId = g.ourTeamId ?? resolveOurTeamId(participants, sideIdentity(members).riotIds, sideIdentity(members).puuids)
   if (!ourTeamId) return { ...base, stats: 'no-side', durationSec }
   const ours = participants.filter((p) => p.teamId === ourTeamId)
   const theirs = participants.filter((p) => p.teamId !== ourTeamId && (p.teamId === 100 || p.teamId === 200))
@@ -443,7 +444,7 @@ export async function getTeamSessionHistoryDetail(sb: SupabaseClient, sessionId:
   const eventId: string | null = s.calendar_event_id ?? null
   const none = Promise.resolve({ data: null, error: null })
 
-  const [event, scrim, gameRows, members, reviews, feedback, attendance, objectives, results] = await Promise.all([
+  const [event, scrim, gameRows, members, reviews, feedback, attendance, objectives, results, sessionPlayers] = await Promise.all([
     eventId ? sb.from('calendar_events').select('kind, title, starts_at, ends_at, attendee_scope, created_by, notes').eq('id', eventId).maybeSingle() : none,
     eventId ? sb.from('scrims').select('bo_format, opponent, prep_notes, review_notes, checklist, status').eq('calendar_event_id', eventId).maybeSingle() : none,
     sb.from('team_session_games').select('id, match_id, status, created_at, match_json, our_team_id, enemy_team_name, timeline_summary').eq('session_id', sessionId),
@@ -453,10 +454,12 @@ export async function getTeamSessionHistoryDetail(sb: SupabaseClient, sessionId:
     getAttendance(sb, sessionId),
     getObjectives(sb, sessionId),
     objectiveResults(sb, [sessionId]),
+    loadSessionMembers(sb, s.group_id),
   ])
   for (const r of [event, scrim, gameRows, members]) if (r.error) fail(r.error, 'session detail')
 
-  const memberList: RiotIdMember[] = (members.data ?? []).map((m: any) => ({ userId: m.user_id, riotId: m.riot_id, displayName: m.display_name }))
+  // 30/11: members and guests, matched by verified puuid first (sessionRosterCore), a guest keyed `guest:<id>`.
+  const memberList: RiotIdMember[] = sessionPlayers
   const startOf = (g: any) => Number(g.match_json?.info?.gameStartTimestamp) || Date.parse(g.created_at)
   const ordered = [...(gameRows.data ?? [])].sort((a: any, b: any) => startOf(a) - startOf(b))
   const games = ordered.map((g: any, i) => buildHistoryGame({

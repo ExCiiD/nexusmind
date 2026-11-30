@@ -399,7 +399,12 @@ export function findGuestsInMatch(
   match: MatchForDetection | null | undefined,
   guests: ReadonlyArray<Pick<GuestPlayer, 'id' | 'puuid'>>,
   groupPuuids: ReadonlySet<string>,
-  opts: { minTeammates?: number; queues?: readonly number[] } = {},
+  opts: {
+    minTeammates?: number; queues?: readonly number[]
+    /** 30/11 (decision 1): the guests' puuids that count as players of the group (starter, sub, active trial).
+     *  Default: every guest given. */
+    teammateGuests?: ReadonlySet<string>
+  } = {},
 ): GuestGame[] {
   const info = match?.info
   const matchId = match?.metadata?.matchId
@@ -412,7 +417,7 @@ export function findGuestsInMatch(
   const playedAt = typeof start === 'number' && start > 0 ? new Date(start).toISOString() : null
 
   const everyone = new Set(groupPuuids)
-  for (const g of guests) if (g.puuid) everyone.add(g.puuid)
+  for (const g of guests) if (g.puuid && (!opts.teammateGuests || opts.teammateGuests.has(g.puuid))) everyone.add(g.puuid)
   const out: GuestGame[] = []
   for (const g of guests) {
     if (!g.puuid || groupPuuids.has(g.puuid)) continue
@@ -431,6 +436,52 @@ export function findGuestsInMatch(
     })
   }
   return out
+}
+
+/** Trial statuses of a trial in progress (the trial player is with the team). */
+export const ACTIVE_TRIAL_STATUSES: readonly string[] = ['invited', 'trialing']
+
+/**
+ * 30/11 (decision 1, docs/DECISIONS.md): does this guest count as a player of the team (the 3-players rule of a team
+ * game, the collective stats roster)? A starter or a sub, or a guest whose trial is in progress. Cyber B1 still holds:
+ * a merged guest is the member now, never counted twice.
+ * `trialStatusByGuest`: guest id → trial status when the caller may read the trials (owner, coach, manager,
+ * analyst), else null: the trial statuses are staff-only (RLS), so a player's device counts a guest with a lane (a
+ * trial player's lane is the role tried; a rejected trial whose lane the staff kept still counts there).
+ */
+export function guestCountsForTeam(
+  g: Pick<GuestPlayer, 'id' | 'lineup' | 'lane' | 'mergedUserId'>,
+  trialStatusByGuest: ReadonlyMap<string, string> | null,
+): boolean {
+  if (g.mergedUserId) return false
+  if (g.lineup === 'starter' || g.lineup === 'sub') return true
+  if (trialStatusByGuest) return ACTIVE_TRIAL_STATUSES.includes(trialStatusByGuest.get(g.id) ?? '')
+  return !!g.lane
+}
+
+/**
+ * 30/11 (decision 2): the guests « Tous les joueurs » of an event takes by default: a lane or a lineup, or a trial in
+ * progress. Same inputs as guestCountsForTeam.
+ */
+export function guestIsEventPlayer(
+  g: Pick<GuestPlayer, 'id' | 'lineup' | 'lane' | 'mergedUserId'>,
+  trialStatusByGuest: ReadonlyMap<string, string> | null,
+): boolean {
+  if (g.mergedUserId) return false
+  return !!g.lane || !!g.lineup || ACTIVE_TRIAL_STATUSES.includes(trialStatusByGuest?.get(g.id) ?? '')
+}
+
+/**
+ * 30/11 (§ 4): the team guests a stats roster lacks (the published team roster is the staff's last publish, a guest
+ * added since is not in it). A guest is already there when a member has its puuid or its Riot ID.
+ */
+export function guestsMissingFromTeam(
+  team: ReadonlyArray<{ puuid?: string | null; ign?: string | null; tagLine?: string | null }>,
+  guests: readonly GuestPlayer[],
+): GuestPlayer[] {
+  const puuids = new Set(team.map((m) => m.puuid).filter(Boolean))
+  const ids = new Set(team.map((m) => riotIdKey(m.ign, m.tagLine)).filter(Boolean))
+  return guests.filter((g) => !g.mergedUserId && !(g.puuid && puuids.has(g.puuid)) && !ids.has(riotIdKey(g.gameName, g.tagLine)))
 }
 
 /** Games per guest, most recent first, one row per match. */

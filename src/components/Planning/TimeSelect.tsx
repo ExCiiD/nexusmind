@@ -7,6 +7,9 @@ export const minToHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, 
 /** "HH:MM" → minutes since midnight. */
 export const hmToMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
 
+/** Picker label: past midnight (> 1440) shows the next-day time with « +1 », e.g. 1500 → "01:00 +1". */
+export const timeLabel = (m: number) => (m > 1440 ? `${minToHm(m - 1440)} +1` : minToHm(m))
+
 const STEP = 15
 
 /**
@@ -42,7 +45,7 @@ export const TimeSelect = forwardRef<HTMLButtonElement, {
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-64">
-        {options.map((m) => <SelectItem key={m} value={String(m)} className="font-mono">{minToHm(m)}</SelectItem>)}
+        {options.map((m) => <SelectItem key={m} value={String(m)} className="font-mono">{timeLabel(m)}</SelectItem>)}
       </SelectContent>
     </Select>
   )

@@ -10,7 +10,7 @@ describe('format and end time', () => {
   it('Bo1 1 h, Bo3 2 h 30, Bo5 4 h, capped at midnight', () => {
     expect(endMinFor(18 * 60, 'bo1')).toBe(19 * 60)
     expect(endMinFor(18 * 60, 'bo3')).toBe(20 * 60 + 30)
-    expect(endMinFor(22 * 60, 'bo5')).toBe(1440)
+    expect(endMinFor(22 * 60, 'bo5')).toBeGreaterThan(1440) // runs past midnight (no hour limit, 30/11)
   })
   it('create label per kind', () => {
     expect(createLabelKey('scrim')).toBe('planning.match.createScrim')

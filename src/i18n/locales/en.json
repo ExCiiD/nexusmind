@@ -2402,6 +2402,66 @@
         "updateFailed": "Could not update the pool",
         "removeFailed": "Could not remove the champion",
         "footnote": "Drag a champion to another lane, or click it, to pick its tier by hand: auto-fill keeps it. Hover a tier’s name for its full rule."
+      },
+      "trials": {
+        "title": "Trial players",
+        "hint": "click a role to change who you see",
+        "loading": "Loading trial players…",
+        "none": "No trial player",
+        "add": "Add a candidate",
+        "many_one": "{{count}} on trial",
+        "many_other": "{{count}} on trial",
+        "change": "Change",
+        "trialingGames_one": "On trial · {{count}} game",
+        "trialingGames_other": "On trial · {{count}} games",
+        "invitedGames_one": "Invited · {{count}} game",
+        "invitedGames_other": "Invited · {{count}} games",
+        "invitedNoGames": "Invited · not played yet",
+        "poolLoading": "Loading the pool…",
+        "poolFailed": "SoloQ unavailable for now",
+        "poolEmpty": "No game in the period",
+        "noAccount": "No verified Riot account",
+        "noAccountLong": "No verified Riot account: only the games with the team count",
+        "soloqOnly": "SoloQ pool · {{counts}}",
+        "pickerTitle": "{{role}} · who to see?",
+        "pickTrialing_one": "On trial since {{date}} · {{count}} game with the team",
+        "pickTrialing_other": "On trial since {{date}} · {{count}} games with the team",
+        "pickInvitedGames_one": "Invited on {{date}} · {{count}} game with the team",
+        "pickInvitedGames_other": "Invited on {{date}} · {{count}} games with the team",
+        "pickInvitedNoGames": "Invited on {{date}} · not played yet: SoloQ pool only",
+        "pickerStarter": "The starter, {{name}}, is in Roster",
+        "chipTrialing": "On trial · {{role}}",
+        "chipInvited": "Invited · {{role}}",
+        "period": "Last {{days}} days: {{soloq}} SoloQ games + {{team}} with the team",
+        "flex_one": "{{count}} flex",
+        "flex_other": "{{count}} flex",
+        "scrim_one": "{{count}} scrim",
+        "scrim_other": "{{count}} scrims",
+        "chipLegend": "“team n” = games played with you",
+        "soloqLoading": "loading SoloQ",
+        "teamChip_one": "team {{count}}",
+        "teamChip_other": "team {{count}}",
+        "teamChipHint_one": "{{count}} game played with the team",
+        "teamChipHint_other": "{{count}} games played with the team",
+        "compare": "Compare with {{name}}",
+        "starterOf": "{{role}} starter",
+        "file": "Trial file",
+        "common": "in common",
+        "brings": "they bring",
+        "starterOnly": "only {{name}} plays",
+        "colChampion": "Champion",
+        "colTrial": "{{name}} (trial)",
+        "colStarter": "{{name}} (starter)",
+        "colTag": "Difference",
+        "tagBrings": "brings",
+        "tagStarterOnly": "{{name}} only",
+        "cellGames_one": "{{count}} game",
+        "cellGames_other": "{{count}} games",
+        "draft": "For the draft: with {{name}}, the team {{parts}}.",
+        "draftKeeps": "keeps {{list}}",
+        "draftGains": "gains {{list}}",
+        "draftLoses": "loses {{list}}",
+        "draftNone": "Not enough games yet to compare the pools."
       }
     },
     "scope": {
@@ -2692,6 +2752,7 @@
         }
       },
       "synergy": {
+        "jobLabel": "Synergy — {{team}}",
         "basedOn": "Real flex stats from {{n}} games where ≥{{min}} opponents played together",
         "cacheHint": "First run can be slow; results are cached locally for next time.",
         "compute": "Compute synergy",
@@ -4095,6 +4156,13 @@
     "confirmDeleteAxis": "Delete?"
   },
   "planning": {
+    "guests": {
+      "title": "Trials and guests",
+      "hint": "included by default in “All players”",
+      "noAvailability": "no availability, no answer",
+      "warn": "Without an account, {{names}} won’t see the event: let them know yourself. Untick them if you don’t want them.",
+      "slotHeader": "{{names}}: no account, confirm availability yourself"
+    },
     "exportIcs": "Export .ics",
     "kind": {
       "tournament": "Tournament",
@@ -4165,8 +4233,8 @@
       "todayAvail": "Starters free {{free}}/{{total}}:",
       "hours": "Time range",
       "mode": {
-        "esport": "Esport hours ({{from}}h–{{to}}h)",
-        "day": "Full day ({{from}}h–{{to}}h)"
+        "esport": "Esport hours (opens at {{from}}h)",
+        "day": "Full day (opens at {{from}}h)"
       },
       "hoverAdd": "+ Add ({{h}}h)",
       "hoverFree": "+ Book",
@@ -4518,6 +4586,7 @@
       }
     },
     "meeting": {
+      "guestMarkedByStaff": "marked by the staff",
       "prepare": "Prepare the meeting",
       "reason": "Reason for the meeting",
       "reasonPlaceholder": "E.g. weekly debrief, tournament prep…",
@@ -7466,6 +7535,11 @@
       "deleteReview": "Delete the review"
     }
   },
+  "guestMark": {
+    "trial": "Trial",
+    "guest": "Guest",
+    "noAccount": "no account"
+  },
   "tryouts": {
     "addButton": "Add a candidate",
     "loading": "Loading tryouts",
@@ -7561,6 +7635,24 @@
       "notFound": "Riot account not found",
       "toCheck": "account to check",
       "noRiot": "no Riot account"
+    },
+    "riotLink": {
+      "label": "Riot ID",
+      "placeholder": "Name#TAG or op.gg link",
+      "link": "Link",
+      "checking": "Checking…",
+      "edit": "Edit",
+      "retry": "Retry",
+      "found": "Account found",
+      "emptyHint": "Without a Riot ID, the file has no games and no stats. Link {{name}}’s account to find their games with the team and their SoloQ.",
+      "checkingHint": "Asking Riot for the account. You can close the file, the check goes on.",
+      "catchingUp": "Catching up the games with the team…",
+      "caughtUp_one": "Games caught up: {{count}} found with the team.",
+      "caughtUp_other": "Games caught up: {{count}} found with the team.",
+      "caughtUpNone": "Account linked. No game with the team yet: they come with the next search.",
+      "verifiedHint": "Account linked. The games with the team come with the next search.",
+      "notFound": "Not found on {{region}}. Check the tag (after the #) and the region; an op.gg link works too.",
+      "pending": "The check could not run for now. Try again in a moment."
     },
     "states": {
       "pendingTitle": "Account lookup not done yet",

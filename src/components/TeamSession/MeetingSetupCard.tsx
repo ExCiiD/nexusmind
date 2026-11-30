@@ -11,6 +11,9 @@ import type { TeamSession } from '@/lib/teamSessions'
 import { cn } from '@/lib/utils'
 import { playsInGroup } from '@/lib/permissions'
 import { invalidateGroupCalendar } from '@/lib/groupQueries'
+import { GuestTag, useGuestMarks } from '@/components/team/GuestMark'
+import { guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
+import { canSetSessionGuests, guestAttendanceApi } from '@/lib/guestAttendanceApi'
 
 /** The people a meeting is for: its attendee list, else its quick-select
  *  scope resolved against the group (same rule as the Planning panel). */
@@ -47,6 +50,12 @@ export function MeetingSetupCard({ event, session, group, canManage, myUserId, o
     return (id: string | null | undefined) => (id && by.get(id)) || t('common.formerMember')
   }, [group.members, t])
 
+  // Lot 12 (v2/37 § 4): the event's trials and guests without an account; the staff marks them. Shown once the guest
+  // attendance API exists (migration); their presence comes back under `guest:<id>`.
+  const guestsOn = canSetSessionGuests()
+  const guestMarks = useGuestMarks(guestsOn ? group.id : null)
+  const guestKeys = guestsOn ? ((event as CalendarEvent & { attendeeGuestIds?: string[] }).attendeeGuestIds ?? []).map(guestKey) : []
+
   const scheduled = session.status === 'scheduled'
   useEffect(() => {
     if (scheduled) return
@@ -74,7 +83,9 @@ export function MeetingSetupCard({ event, session, group, canManage, myUserId, o
     const next = attendance[userId] === present ? null : present
     setMarking(userId)
     try {
-      await window.api.teamSessionSetAttendance(session.id, userId, next)
+      const gid = guestIdOfKey(userId)
+      if (gid) await guestAttendanceApi().teamSessionSetGuestAttendance!(session.id, gid, next)
+      else await window.api.teamSessionSetAttendance(session.id, userId, next)
       setAttendance((prev) => {
         const copy = { ...prev }
         if (next === null) delete copy[userId]
@@ -119,7 +130,7 @@ export function MeetingSetupCard({ event, session, group, canManage, myUserId, o
     )
   }
 
-  const ids = meetingPeople(event, group.members)
+  const ids = [...meetingPeople(event, group.members), ...guestKeys]
   const editable = canManage && session.status === 'live'
   const presentCount = ids.filter((id) => attendance[id] === true).length
   return (
@@ -137,9 +148,15 @@ export function MeetingSetupCard({ event, session, group, canManage, myUserId, o
           <ul className="space-y-1.5">
             {ids.map((id) => {
               const state = attendance[id]
+              const gm = guestMarks.markOf(guestIdOfKey(id))
               return (
-                <li key={id} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="min-w-0 truncate text-hextech-text-bright">{nameOf(id)}</span>
+                <li key={id} className="flex items-center justify-between gap-2 text-sm" data-guest-presence={gm ? gm.kind : undefined}>
+                  {gm ? (
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5"><span className="truncate text-hextech-text-bright">{gm.name}</span><GuestTag kind={gm.kind} /></span>
+                      <span className="block text-[11px] text-ink-low">{t('guestMark.noAccount')} · {t('teamSession.meeting.guestMarkedByStaff')}</span>
+                    </span>
+                  ) : <span className="min-w-0 truncate text-hextech-text-bright">{nameOf(id)}</span>}
                   {editable ? (
                     <span className="flex shrink-0 gap-1">
                       <Button size="sm" variant="outline" disabled={marking === id} aria-pressed={state === true}

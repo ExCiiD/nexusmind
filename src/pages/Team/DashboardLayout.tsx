@@ -16,6 +16,9 @@ import type { SynergyPlayerStats } from '@/lib/ipc'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { wrText } from '@/lib/winrate'
 import { nf } from '@/lib/format'
+import { Link } from 'react-router-dom'
+import { membersThenGuests, type GuestMark } from '@/lib/guestMarkCore'
+import { GuestTag, trialFileHref } from '@/components/team/GuestMark'
 
 /** One colour per player (donut slices, KP bars): theme tokens derived per theme (B-2), readable on light themes. */
 const PLAYER_COLORS = ['var(--series-gold)', 'var(--blue)', 'var(--win)', 'var(--series-rose)', 'var(--series-violet)', 'var(--series-orange)', 'var(--series-teal)', 'var(--series-cyan)']
@@ -25,12 +28,14 @@ interface Props {
   matchCount: number
   /** Custom label for the "Averages from N games" hint (e.g. "scouted games"). */
   basedOnLabel?: string
+  /** Lot 12: the « Essai » / « Invité » mark of a player without an account (their rows come after the members). */
+  markOf?: (p: SynergyPlayerStats) => GuestMark | null
 }
 
-export function DashboardLayout({ players, matchCount, basedOnLabel }: Props) {
+export function DashboardLayout({ players, matchCount, basedOnLabel, markOf }: Props) {
   return (
     <div className="space-y-3">
-      <StatsTable players={players} matchCount={matchCount} basedOnLabel={basedOnLabel} />
+      <StatsTable players={players} matchCount={matchCount} basedOnLabel={basedOnLabel} markOf={markOf} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* 20/11/2026: the shares of the WHOLE team (as in the table), not re-split among the players shown. */}
         <ShareDonut titleKey="team.dashboard.dmgShare" defaultTitle="Damage share" players={players} shareFn={(p) => p.shares.damagePct} />
@@ -89,8 +94,19 @@ const COLUMNS = [
 /** Exported for TeamSessionStatsTable.tsx (Phase 4, Planning rework) — the
  *  per-game team-vs-team stats table reuses this 24-column layout twice
  *  (our 5 rows, enemy 5 rows) instead of rebuilding it. */
-export function StatsTable({ players, matchCount, basedOnLabel }: { players: SynergyPlayerStats[]; matchCount: number; basedOnLabel?: string }) {
+export function StatsTable({ players: rows, matchCount, basedOnLabel, markOf, keepOrder }: {
+  players: SynergyPlayerStats[]
+  matchCount: number
+  basedOnLabel?: string
+  /** Lot 12 (v2/37 § 3-4): players without an account come after the members, under a rule, with their tag; a trial's
+   *  name leads to their file. */
+  markOf?: (p: SynergyPlayerStats) => GuestMark | null
+  /** Keep the rows as given (a game card: one side in lane order), tags only. */
+  keepOrder?: boolean
+}) {
   const { t } = useTranslation()
+  const players = markOf && !keepOrder ? membersThenGuests(rows, (p) => !!markOf(p)) : rows
+  const firstGuest = markOf && !keepOrder ? players.findIndex((p) => !!markOf(p)) : -1
   return (
     <Card className="p-0 overflow-hidden">
       <div className="px-4 py-2 border-b border-hextech-border-dim flex items-center justify-between">
@@ -150,10 +166,15 @@ export function StatsTable({ players, matchCount, basedOnLabel }: { players: Syn
               const a = p.averages
               const s = p.shares
               const zebra = rowIdx % 2 === 1 ? 'bg-white/[0.02]' : ''
+              const mark = markOf?.(p) ?? null
+              const href = trialFileHref(mark)
               return (
-                <tr key={p.memberId} className={cn('hover:bg-hextech-dark/30 transition-colors group', zebra)}>
+                <tr key={p.memberId} data-guest-row={mark ? mark.kind : undefined} className={cn('hover:bg-hextech-dark/30 transition-colors group', zebra, rowIdx === firstGuest && rowIdx > 0 && '[&>td]:border-t-2 [&>td]:border-t-rule-strong')}>
                   <td className={cn('px-1 py-1.5 pl-3 whitespace-nowrap sticky left-0 z-10 bg-hextech-dark group-hover:bg-hextech-elevated', zebra)}>
-                    <span className="font-semibold text-hextech-text-bright">{p.displayName}</span>
+                    {href
+                      ? <Link to={href} className="font-semibold text-hextech-text-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{p.displayName}</Link>
+                      : <span className="font-semibold text-hextech-text-bright">{p.displayName}</span>}
+                    {mark && <GuestTag kind={mark.kind} className="ml-1.5 align-[1px]" />}
                     <span className="ml-1.5 text-xs text-hextech-text-dim">· {p.role}</span>
                   </td>
                   <td className="px-1 py-1.5 text-right tabular-nums border-l border-hextech-border-dim/30">{p.gamesPlayed}</td>

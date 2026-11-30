@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SynergyPlayerStats } from './synergyStats'
 import type { TeamGameTimeline } from './analyst'
 import { buildDuelRows, buildSideStats, matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
+import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 import { resolveOurTeamId } from './matchSide'
 import { hasCurrentPlayers, hasObjectiveRules, isCurrentTimeline } from './teamTimelineCore'
 import { fail } from './supabaseErrors'
@@ -808,7 +809,7 @@ export function buildPlayerGameStats(g: PlayerGameInput, gameIndex: number, memb
 
 function teamContext(members: RiotIdMember[]): LineContext {
   return {
-    ourTeamId: (participants) => resolveOurTeamId(participants, members.map((m) => m.riotId ?? '').filter(Boolean)),
+    ourTeamId: (participants) => resolveOurTeamId(participants, sideIdentity(members).riotIds, sideIdentity(members).puuids),
     nameFor: (p) => {
       const m = matchParticipantToMember(p, members)
       return m ? { id: m.userId, displayName: m.displayName ?? participantName(p) } : { id: participantName(p), displayName: participantName(p) }
@@ -1061,9 +1062,9 @@ export async function getPlayerSessionStats(
   if (!s) throw new Error('NOT_FOUND')
   const [gameRows, memberRows] = await Promise.all([
     sb.from('team_session_games').select('id, match_id, created_at, match_json, our_team_id, timeline_summary').eq('session_id', sessionId),
-    sb.from('group_members').select('user_id, riot_id, display_name').eq('group_id', s.group_id),
+    loadSessionMembers(sb, s.group_id),
   ])
-  for (const r of [gameRows, memberRows]) if (r.error) fail(r.error, 'player stats')
+  if (gameRows.error) fail(gameRows.error, 'player stats')
   const startOf = (g: any) => Number(g.match_json?.info?.gameStartTimestamp) || Date.parse(g.created_at)
   const rows = [...(gameRows.data ?? [])].sort((a: any, b: any) => startOf(a) - startOf(b))
   if (enrich || enrichLocal) {
@@ -1079,7 +1080,7 @@ export async function getPlayerSessionStats(
       } catch { /* this game's timeline figures stay null */ }
     }
   }
-  const members: RiotIdMember[] = (memberRows.data ?? []).map((m: any) => ({ userId: m.user_id, riotId: m.riot_id, displayName: m.display_name }))
+  const members: RiotIdMember[] = memberRows
   return buildPlayerSessionStats(rows.map((g: any) => ({
     id: g.id, matchId: g.match_id, matchJson: g.match_json, ourTeamId: g.our_team_id, timelineSummary: g.timeline_summary,
   })), members)

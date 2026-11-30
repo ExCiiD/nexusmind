@@ -51,15 +51,32 @@ export interface RiotMatch {
 // Moved to matchSide.ts (importable by the main process), re-exported for the existing callers.
 export { participantName, resolveOurTeamId } from './matchSide'
 
-export interface RiotIdMember { userId: string; riotId: string | null; displayName: string | null }
+/**
+ * A player of the group for the session sheets. `userId` is the row key: the member's user id, or `guest:<id>` for
+ * a guest without an Ascend account (sessionRosterCore.ts, docs/contracts/tryouts-guests-everywhere.md).
+ * `puuid`: a verified one only (the server's), matched before the in-game name.
+ */
+export interface RiotIdMember { userId: string; riotId: string | null; displayName: string | null; puuid?: string | null; guestId?: string | null }
 
-/** Matches one match participant to a group member by Riot ID game-name
- *  (case-insensitive, tag ignored) — the same identity group members carry
- *  in Supabase (`group_members.riot_id`, no cached puuid). */
+/**
+ * Matches one match participant to a player of the group: by verified puuid first. The Riot ID game name
+ * (case-insensitive, tag ignored) is only the fallback when the participant's puuid is nobody's (a game stored under
+ * an older key, an unverified account), as before. Cyber D2 (30/11): a name both a member and a guest of the group
+ * declare is ambiguous and matches nobody, so an unverified guest's games never go to a member who declares the same
+ * Riot ID (B1), nor a member's games to the guest.
+ */
 export function matchParticipantToMember(p: RiotMatchParticipant, members: RiotIdMember[]): RiotIdMember | undefined {
+  if (p.puuid) {
+    const byPuuid = members.find((m) => m.puuid && m.puuid === p.puuid)
+    if (byPuuid) return byPuuid
+  }
   const name = normName(participantName(p))
-  return members.find((m) => m.riotId && normName(m.riotId.split('#')[0]) === name)
+  const byName = members.filter((m) => m.riotId && normName(m.riotId.split('#')[0]) === name)
+  const isGuest = (m: RiotIdMember) => !!m.guestId || (typeof m.userId === 'string' && m.userId.startsWith('guest:'))
+  if (byName.some(isGuest) && byName.some((m) => !isGuest(m))) return undefined
+  return byName[0]
 }
+
 
 
 /**

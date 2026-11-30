@@ -8,6 +8,7 @@ import { saveMatch } from './matchStore'
 import { prefetchTimeline } from './timelinePrefetch'
 import { ENRICH_DELAYS_MS } from './postGameTimingCore'
 import { currentRecordingFinalize } from './recordingFinalizeState'
+import { RIOT_SILENT_AFTER_TRIES } from './teamRoutingCore'
 import { confirmGameEnded, failureOfError, type LiveClientFailure } from './gameEndConfirmCore'
 import { withRiotPriority } from './riotPriority'
 
@@ -148,6 +149,11 @@ export class GameDetector {
      * available.
      */
     private onGameEnriched?: (info: { gameId: string; matchId: string; win: boolean; queueType: string }) => void,
+    /**
+     * 01/12/2026: the game log names the match but Riot still has nothing ~30 s after the game: a custom game (match-v5
+     * never serves them). Called once per game with the real id, so a live team session gets it without Riot.
+     */
+    private onRiotSilent?: (info: { matchId: string }) => void,
   ) {}
 
   /** A game is being played right now (the live client answers). */
@@ -473,6 +479,9 @@ export class GameDetector {
 
       if (valid.length === 0) {
         console.log(`[detector] Enrich attempt ${attempt + 1}/${DELAYS_MS.length}: no match yet…`)
+        if (gameRef && attempt + 1 === RIOT_SILENT_AFTER_TRIES) {
+          try { this.onRiotSilent?.({ matchId: gameRef.matchId }) } catch (err) { console.warn('[detector] onRiotSilent failed:', err) }
+        }
         continue
       }
 
@@ -493,6 +502,12 @@ export class GameDetector {
 
     if (!latestMatchId || !stats) {
       console.log('[detector] Enrich: no match found after all retries')
+      // 01/12/2026: a game the game log identified that Riot never returned is a custom (match-v5 does not serve them):
+      // its queue says so instead of « pending » forever. If Riot finds it later, the stranded recovery rewrites it.
+      if (gameRef) {
+        await prisma.game.updateMany({ where: { matchId: `live_${gameStartedAt}`, queueType: 'pending' }, data: { queueType: 'custom', isSessionEligible: false } })
+          .catch((err) => console.warn('[detector] could not mark the custom game:', (err as Error)?.message ?? err))
+      }
       return
     }
 

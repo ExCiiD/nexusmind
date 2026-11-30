@@ -292,6 +292,9 @@ export interface TrialsApi {
   rosterSetLineup: (groupId: string, target: { userId: string } | { guestId: string }, lineup: Lineup | null) => Promise<void>
 
   guestsList: (groupId: string) => Promise<GuestPlayer[]>
+  /** 30/11 (decision 1): the guests that count as players of the team: starter, sub, or trial in progress (a player's
+   *  device, without the trials: a guest with a lane). The group → local team sync takes these. */
+  teamGuestsList: (groupId: string) => Promise<GuestPlayer[]>
   guestAdd: (groupId: string, input: NewGuestInput) => Promise<GuestAddResult>
   guestUpdate: (guestId: string, patch: GuestPatch) => Promise<GuestResolveStatus | null>
   guestRemove: (guestId: string) => Promise<void>

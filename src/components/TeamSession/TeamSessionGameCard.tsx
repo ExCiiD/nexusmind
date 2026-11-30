@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -7,8 +7,10 @@ import { TeamSessionStatsTable } from './TeamSessionStatsTable'
 import { DuelComparisonTable } from './DuelComparisonTable'
 import {
   resolveOurTeamId, buildSideStats, buildHeaderSummary, buildDuelRows, matchParticipantToMember, participantName,
-  type RiotMatch,
+  type RiotIdMember, type RiotMatch,
 } from '@/lib/teamSessionStatsCore'
+import { guestIdOfKey, guestKey, sideIdentity } from '@/lib/sessionRosterCore'
+import { useGuestMarks } from '@/components/team/GuestMark'
 import type { Group } from '@/lib/collab'
 import type { TeamSessionGame } from '@/lib/teamSessions'
 
@@ -35,6 +37,18 @@ export function TeamSessionGameCard({ game, group, canManage, onOurTeamIdResolve
   const [error, setError] = useState<string | null>(null)
   const [ourTeamId, setOurTeamId] = useState<100 | 200 | null>(game.ourTeamId)
   const [enemyTeamName, setEnemyTeamName] = useState(game.enemyTeamName)
+  // Lot 12 (v2/37 § 4, contract tryouts-guests-everywhere § 8.4): the members, then the guests with the key
+  // `guest:<id>` and their verified puuid, so a trial player is recognised by puuid and tagged.
+  const guestMarks = useGuestMarks(group.id)
+  const players = useMemo<RiotIdMember[]>(() => [
+    ...group.members.map((m) => ({ userId: m.userId, riotId: m.riotId ?? null, displayName: m.displayName ?? null, puuid: null, guestId: null })),
+    ...guestMarks.guests.filter((g) => !g.mergedUserId).map((g) => ({
+      userId: guestKey(g.id), riotId: `${g.gameName}#${g.tagLine}`, displayName: `${g.gameName}#${g.tagLine}`,
+      puuid: g.puuid && g.puuidStatus === 'verified' ? g.puuid : null, guestId: g.id,
+    })),
+  ], [group.members, guestMarks.guests])
+  const playersRef = useRef(players)
+  playersRef.current = players
 
   useEffect(() => {
     let cancelled = false
@@ -45,8 +59,8 @@ export function TeamSessionGameCard({ game, group, canManage, onOurTeamIdResolve
         const m = raw as RiotMatch
         setMatch(m)
         if (!game.ourTeamId) {
-          const memberRiotIds = group.members.map((mm) => mm.riotId).filter((x): x is string => !!x)
-          const resolved = resolveOurTeamId(m.info.participants, memberRiotIds)
+          const side = sideIdentity(playersRef.current)
+          const resolved = resolveOurTeamId(m.info.participants, side.riotIds, side.puuids)
           if (resolved) {
             setOurTeamId(resolved)
             await window.api.teamSessionSetOurTeamId(game.id, resolved)
@@ -93,7 +107,7 @@ export function TeamSessionGameCard({ game, group, canManage, onOurTeamIdResolve
   const ourWin = ourParticipants[0]?.win ?? false
 
   const ourSide = buildSideStats(ourParticipants, durationSec, (p) => {
-    const member = matchParticipantToMember(p, group.members)
+    const member = matchParticipantToMember(p, players)
     return member
       ? { id: member.userId, displayName: member.displayName || member.riotId || participantName(p) }
       : { id: p.puuid, displayName: participantName(p) }
@@ -116,6 +130,7 @@ export function TeamSessionGameCard({ game, group, canManage, onOurTeamIdResolve
         enemySide={enemySide}
         ourTeamName={group.name}
         enemyTeamName={enemyTeamName || t('teamSession.enemyDefault', { defaultValue: 'Ennemy' })}
+        markOf={(p) => guestMarks.markOf(guestIdOfKey(p.memberId))}
       />
       <DuelComparisonTable rows={duelRows} />
     </div>

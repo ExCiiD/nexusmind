@@ -65,7 +65,7 @@ export function CoachingPage() {
           <div>
             {tab === 'pool' && (
               <PanelErrorBoundary key={`pool-${k}`} label="Champion pool">
-                <GroupTeamGate group={group}>{(team, reloadTeam) => <ChampPoolTab team={team} onChange={reloadTeam} />}</GroupTeamGate>
+                <GroupTeamGate group={group}>{(team, reloadTeam) => <ChampPoolTab team={team} onChange={reloadTeam} groupId={group.id} />}</GroupTeamGate>
               </PanelErrorBoundary>
             )}
             {tab === 'draft' && (

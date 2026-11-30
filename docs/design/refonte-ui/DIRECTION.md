@@ -843,3 +843,48 @@ L'utilisateur refuse la révision 3 et demande un mélange de la révision 2 (d�
   - `mix-violet-serie-12-triple.webp` ;
   - `mix-croissance.webp`.
 - **Pour Front** : poser le canvas entre la carte et `AwardFrame`. Passer le contour du feu selon le cadre (table `FRAME_BOX`) ; sans cadre, utiliser le bord de la carte.
+
+## Lot 11 · Coaching › Champion Pool : joueurs en essai (30/11, maquette à valider)
+
+Maquette : `v2/36-coaching-pool-essais.png`, page HTML `v2/36-coaching-pool-essais.html` (source `.mjs`).
+
+- **Une rangée « Joueurs en essai »** sous la rangée Roster de l'onglet Champion Pool. Elle a 5 emplacements fixes : Top, Jungle, Mid, ADC, Support.
+  - Un emplacement rempli montre le joueur, son statut (en essai, avec le nombre de parties, ou invité) et ses chiffres « n main · n comfort ».
+  - Un clic sur l'emplacement met son pool dans le board habituel : même répartition des parties, mêmes lanes et mêmes tuiles par tier.
+  - Le bandeau précise « En essai · ADC » et la période du pool (SoloQ 60 j + parties avec l'équipe). La puce « équipe n » sur une tuile compte les parties jouées avec l'équipe.
+- **Plusieurs candidats sur un rôle** : l'emplacement annonce « 2 en essai » et « Changer ▾ ».
+  - Il ouvre la liste des joueurs à l'essai sur ce rôle ; un invité qui n'a pas encore joué n'a que son pool SoloQ.
+  - Par défaut, on montre le plus récent en essai.
+  - Le choix reste mémorisé par rôle.
+- **Aucun candidat** : l'emplacement est en pointillés, avec « Aucun joueur en essai » et « Ajouter un candidat › », qui mène à Essais.
+- **Comparer avec le titulaire** (proposition) : le bloc reste séparé du pool de l'équipe. Un interrupteur, désactivé par défaut, ajoute :
+  - le résumé : en commun, ce qu'il apporte, ce que le titulaire joue seul ;
+  - un tableau champion par champion, essai face au titulaire ;
+  - une phrase pour le draft.
+- **Données** : rôle visé de chaque essai (déjà dans la fiche), pool SoloQ du candidat (même calcul `tierOf` que le roster), parties avec l'équipe par champion, pool du titulaire du rôle pour la comparaison.
+
+## Lot 12 · Les joueurs sans compte, partout (30/11)
+
+Maquette : `v2/37-invites-partout.png` (et `.html`, source `.mjs`). Contrat Back : `docs/contracts/tryouts-guests-everywhere.md`.
+
+**Repère commun**, le même dans tous les écrans :
+- une étiquette « Essai » (fiche d'essai en cours, `invited` ou `trialing`), bord `accent` ;
+- une étiquette « Invité » (invité du roster sans essai), bord `ruleStrong`, texte `textLow` ;
+- un avatar à bord en pointillés ;
+- la mention « sans compte » en `textLow`.
+
+Ces joueurs n'ont **ni disponibilité ni réponse** : le staff décide pour eux.
+
+1. **Essais, fiche sans Riot ID** : un champ « Riot ID » en tête de fiche (Pseudo#TAG ou lien op.gg, plus la région, plus « Relier »). Il a 4 états :
+   - **vide** : bouton grisé, aide « ni parties ni stats », onglets vides ;
+   - **vérification** : « Vérification… », qui continue si on ferme la fiche ;
+   - **vérifié** : bord `win`, « ✓ Compte trouvé », rang SoloQ, rattrapage des parties en cours, bouton « Modifier » ;
+   - **introuvable** : bord `fatale`, message qui donne la cause probable (tag, région), bouton « Réessayer ».
+2. **Planning, création d'événement** :
+   - « Personnes concernées » : un groupe « Essais et invités » sous Titulaires et Subs, coché d'office avec « Tous les joueurs ». À la place de la disponibilité : « ni dispo ni réponse ». Une aide rappelle de les prévenir soi-même.
+   - « Notre roster » (Scrim et Officiel) : le menu d'un poste propose les essais et invités du rôle sous les titulaires. Une case occupée par un essai a le bord `accent` et l'indication « sans compte ». Elle ne compte ni dans « dispo » ni dans « indispo », et l'en-tête le précise.
+3. **Stats d'équipe** : les lignes des essais et invités cochés viennent après les membres, séparées par un filet, avec leur étiquette. Le total « Équipe » ne change pas.
+4. **Fiche de session collective** :
+   - dans la carte de partie, la ligne d'un essai reconnu par son puuid porte l'étiquette, et le nom mène à sa fiche ;
+   - dans « Personnes et présence », un joueur sans compte a un sélecteur « Présent / Absent » que le staff remplit (« marqué par ExCiiD à 21:40 ») ;
+   - il est présent d'office s'il a joué une partie de la session.

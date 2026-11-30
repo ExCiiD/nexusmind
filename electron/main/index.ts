@@ -72,6 +72,8 @@ import { registerMistakeHandlers } from './ipc/mistakes.ipc'
 import { recheckAutoDoveTowerOnce } from './mistakeAutoDetect'
 import { registerMicroReviewHandlers, ensureGameAnalysis } from './ipc/microReview.ipc'
 import { currentRecordingFinalize, trackRecordingFinalize } from './recordingFinalizeState'
+import { setLiveTeamSessionsProvider, sessionsTakingCustoms } from './teamRoutingCore'
+import { getLiveSessionsCached } from './sync/syncService'
 import { registerBookmarkHandlers } from './ipc/bookmarks.ipc'
 import { registerDataHandlers } from './ipc/data.ipc'
 import { registerCloudHandlers } from './ipc/cloud.ipc'
@@ -398,6 +400,25 @@ async function afterGameEnriched(info: { gameId: string; matchId: string; win: b
     },
   }).catch((err) => console.warn('[main] post-game analysis failed:', (err as Error)?.message))
   reportGameToLiveTeamSessions(info).catch((err) => console.warn('[main] reportGameToLiveTeamSessions failed:', (err as Error)?.message))
+}
+
+/**
+ * 01/12/2026: a custom game (Riot silent, the game log names the match) goes to the live team sessions that take
+ * customs (scrim / all) right away; unique(session, match) dedupes the teammates' reports.
+ */
+async function reportCustomToLiveTeamSessions(matchId: string): Promise<void> {
+  if (!isCloudConfigured()) return
+  try {
+    const sessions = sessionsTakingCustoms(await getLiveSessionsCached())
+    if (sessions.length === 0) return
+    const sb = getSupabase()
+    for (const s of sessions) {
+      await reportSessionGame(sb, s.id, matchId).catch((err) => console.warn('[main] reportSessionGame (custom) failed:', (err as Error)?.message))
+    }
+    console.log(`[main] custom game ${matchId} reported to ${sessions.length} live team session(s)`)
+  } catch (err) {
+    console.warn('[main] reportCustomToLiveTeamSessions failed:', (err as Error)?.message)
+  }
 }
 
 async function reportGameToLiveTeamSessions(info: { matchId: string; queueType: string }): Promise<void> {
@@ -908,8 +929,12 @@ async function bootstrap() {
     // pick up the authoritative win/loss instead of the placeholder
     // `win: false` set when the provisional row was created.
     afterGameEnriched,
+    // Riot silent ~30 s after a game the game log identified: a custom, reported to the live team sessions now.
+    ({ matchId }) => { void reportCustomToLiveTeamSessions(matchId) },
   )
 
+  // 01/12/2026: the session routing knows the live team sessions (signed out / no cloud: none).
+  setLiveTeamSessionsProvider(() => (isCloudConfigured() ? getLiveSessionsCached() : Promise.resolve([])))
   gameDetector.start()
 
   // Provisional games whose Riot lookup failed at game end (Riot slow,

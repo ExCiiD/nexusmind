@@ -10,6 +10,7 @@
  */
 import { getPrisma } from './database'
 import { bumpStreak } from './streak'
+import { liveTeamSessions, routeNewGame } from './teamRoutingCore'
 
 export const OFF_SESSION_OBJECTIVE_ID = '__review_only__'
 
@@ -41,7 +42,10 @@ export function isOffSessionSession(session: { objectiveId?: string | null } | n
 export async function sessionForNewGame(userId: string): Promise<{ sessionId: string; inSession: boolean }> {
   const prisma = getPrisma()
   const active = await prisma.session.findFirst({ where: { userId, status: 'active', NOT: { objectiveId: OFF_SESSION_OBJECTIVE_ID } }, select: { id: true, autoStarted: true, _count: { select: { games: true } } } })
-  if (active) {
+  // 01/12/2026: while a team session is live the game is team context (DECISIONS 20/11): not in an automatic solo
+  // session (teamRoutingCore.routeNewGame). The team session gets it from index.ts.
+  const teamLive = (await liveTeamSessions()).length > 0
+  if (active && routeNewGame({ id: active.id, autoStarted: active.autoStarted }, teamLive) === 'active') {
     // The first game of a session Ascend started by itself: today counts as a day played (an empty one never does).
     if (active.autoStarted && active._count.games === 0) await bumpStreak(userId).catch(() => {})
     return { sessionId: active.id, inSession: true }

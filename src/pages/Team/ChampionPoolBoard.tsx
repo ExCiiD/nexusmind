@@ -267,10 +267,14 @@ function Badge({ color, children, title }: { color: string; children: ReactNode;
   )
 }
 
-function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, onDragEnd }: {
+function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, onDragEnd, readOnly, teamGames }: {
   entry: ChampionPoolEntry
   name: string
   latestPlay: number | null
+  /** Lot 11: a trial player's pool, computed from their games: no tier menu, no drag. */
+  readOnly?: boolean
+  /** Lot 11: games with the team on this champion (« équipe n » chip). */
+  teamGames?: number
   onMove: (tier: Tier) => void
   onRemove: () => void
   onDragStart: () => void
@@ -305,21 +309,24 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
     wins != null ? t('team.pool.board.record', { wins, losses: games - wins }) : null,
     mastery ? t('team.pool.board.masteryLine', { k: mastery }) : null,
     ruleTier ? t('team.pool.handPicked', { tier: ruleTier }) : null,
-    t('team.pool.board.tileHint'),
+    readOnly ? null : t('team.pool.board.tileHint'),
   ].filter(Boolean).join('\n')
 
   return (
     <li className="relative min-w-0">
       <button
         type="button"
-        draggable
-        onDragStart={(e: DragEvent) => { e.dataTransfer.setData('text/plain', entry.id); e.dataTransfer.effectAllowed = 'move'; onDragStart() }}
-        onDragEnd={onDragEnd}
-        onClick={() => setMenuOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
+        draggable={!readOnly}
+        onDragStart={readOnly ? undefined : (e: DragEvent) => { e.dataTransfer.setData('text/plain', entry.id); e.dataTransfer.effectAllowed = 'move'; onDragStart() }}
+        onDragEnd={readOnly ? undefined : onDragEnd}
+        onClick={readOnly ? undefined : () => setMenuOpen((v) => !v)}
+        aria-haspopup={readOnly ? undefined : 'menu'}
+        aria-expanded={readOnly ? undefined : menuOpen}
         title={details}
-        className="flex w-full cursor-grab items-center gap-3 rounded-lg border border-hextech-border-dim bg-hextech-elevated/70 p-3 text-left transition-colors hover:border-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link active:cursor-grabbing"
+        className={cn(
+          'flex w-full items-center gap-3 rounded-lg border border-hextech-border-dim bg-hextech-elevated/70 p-3 text-left transition-colors hover:border-hextech-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+          readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+        )}
       >
         {icon ? (
           <img src={icon} alt="" draggable={false} className="h-12 w-12 shrink-0 rounded-md border-2 object-cover" style={{ borderColor: color }} />
@@ -330,6 +337,7 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-hextech-text-bright">{name}</span>
             {ruleTier && <Badge color="#E4C285" title={t('team.pool.handPicked', { tier: ruleTier })}>{t('team.pool.board.handPickedBadge')}</Badge>}
+            {!!teamGames && <Badge color={TIER_COLOR.main} title={t('team.pool.trials.teamChipHint', { count: teamGames })}>{t('team.pool.trials.teamChip', { count: teamGames })}</Badge>}
           </span>
           <span className="block truncate font-mono text-[11px] text-hextech-text">{stats}</span>
           {games > 0 && entry.winRate != null && (
@@ -345,7 +353,7 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
           )}
         </span>
       </button>
-      {menuOpen && (
+      {menuOpen && !readOnly && (
         <TierMenu
           className="left-3 top-full mt-1"
           current={tier}
@@ -372,11 +380,15 @@ interface LaneProps {
   onRemove: (entry: ChampionPoolEntry) => void
   onDragStart: (entryId: string) => void
   onDragEnd: () => void
+  /** Lot 11: a trial player's computed pool: tiles without menu or drag, lanes without drop. */
+  readOnly?: boolean
+  /** Lot 11: games with the team per champion key (« équipe n » chip). */
+  teamGamesOf?: (championKey: string) => number
 }
 
-function useDropTarget(tier: Tier, onDropEntry: LaneProps['onDropEntry']) {
+function useDropTarget(tier: Tier, onDropEntry: LaneProps['onDropEntry'], readOnly = false) {
   const [over, setOver] = useState(false)
-  const droppable = MANUAL_TIERS.includes(tier)
+  const droppable = !readOnly && MANUAL_TIERS.includes(tier)
   return {
     over: droppable && over,
     handlers: droppable
@@ -394,7 +406,7 @@ function useDropTarget(tier: Tier, onDropEntry: LaneProps['onDropEntry']) {
   }
 }
 
-function TileGrid({ entries, nameOf, latestPlay, onMove, onRemove, onDragStart, onDragEnd }: Omit<LaneProps, 'tier' | 'dragging' | 'onDropEntry'>) {
+function TileGrid({ entries, nameOf, latestPlay, onMove, onRemove, onDragStart, onDragEnd, readOnly, teamGamesOf }: Omit<LaneProps, 'tier' | 'dragging' | 'onDropEntry'>) {
   return (
     <ul className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(220px,1fr))] content-start gap-2.5">
       {entries.map((e) => (
@@ -407,6 +419,8 @@ function TileGrid({ entries, nameOf, latestPlay, onMove, onRemove, onDragStart, 
           onRemove={() => onRemove(e)}
           onDragStart={() => onDragStart(e.id)}
           onDragEnd={onDragEnd}
+          readOnly={readOnly}
+          teamGames={teamGamesOf?.(e.championKey)}
         />
       ))}
     </ul>
@@ -415,10 +429,10 @@ function TileGrid({ entries, nameOf, latestPlay, onMove, onRemove, onDragStart, 
 
 export function TierLane(props: LaneProps) {
   const { t } = useTranslation()
-  const { tier, entries, dragging, onDropEntry } = props
-  const { over, handlers } = useDropTarget(tier, onDropEntry)
+  const { tier, entries, dragging, onDropEntry, readOnly } = props
+  const { over, handlers } = useDropTarget(tier, onDropEntry, readOnly)
   const color = TIER_COLOR[tier]
-  const droppable = MANUAL_TIERS.includes(tier)
+  const droppable = !readOnly && MANUAL_TIERS.includes(tier)
   return (
     <section
       aria-label={tier}
@@ -460,7 +474,7 @@ export function TierLane(props: LaneProps) {
 export function LearningLane(props: Omit<LaneProps, 'tier'>) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const { over, handlers } = useDropTarget('learning', props.onDropEntry)
+  const { over, handlers } = useDropTarget('learning', props.onDropEntry, props.readOnly)
   const color = TIER_COLOR.learning
   return (
     <section

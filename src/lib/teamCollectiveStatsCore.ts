@@ -18,6 +18,7 @@ import {
   type ObjectiveKind, type PlayerGameInput, type TimelineKillEvent, type TimelineObjectiveEvent, type TimelinePlayers,
 } from './playerSessionStatsCore'
 import { matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
+import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 
 // ── Thresholds (tunable here only) ──────────────────────────────────────────────────────────────────────────────
 
@@ -279,7 +280,7 @@ export function buildGameCollective(g: PlayerGameInput, gameIndex: number, membe
   const participants = match?.info?.participants
   const durationSec = match?.info?.gameDuration
   if (!Array.isArray(participants) || typeof durationSec !== 'number' || durationSec <= 0) return null
-  const us = g.ourTeamId ?? resolveOurTeamId(participants, members.map((m) => m.riotId ?? '').filter(Boolean))
+  const us = g.ourTeamId ?? resolveOurTeamId(participants, sideIdentity(members).riotIds, sideIdentity(members).puuids)
   if (us !== 100 && us !== 200) return null
   const ours = participants.filter((p) => p.teamId === us)
   if (ours.length === 0) return null
@@ -421,9 +422,9 @@ export async function getSessionCollective(
   if (!s) throw new Error('NOT_FOUND')
   const [gameRows, memberRows] = await Promise.all([
     sb.from('team_session_games').select('id, match_id, created_at, match_json, our_team_id, timeline_summary').eq('session_id', sessionId),
-    sb.from('group_members').select('user_id, riot_id, display_name').eq('group_id', s.group_id),
+    loadSessionMembers(sb, s.group_id),
   ])
-  for (const r of [gameRows, memberRows]) if (r.error) fail(r.error, 'collective stats')
+  if (gameRows.error) fail(gameRows.error, 'collective stats')
   const startOf = (g: any) => Number(g.match_json?.info?.gameStartTimestamp) || Date.parse(g.created_at)
   const rows = [...(gameRows.data ?? [])].sort((a: any, b: any) => startOf(a) - startOf(b))
   if (enrichLocal) {
@@ -436,7 +437,7 @@ export async function getSessionCollective(
       } catch { /* this game's timeline figures stay null */ }
     }
   }
-  const members: RiotIdMember[] = (memberRows.data ?? []).map((m: any) => ({ userId: m.user_id, riotId: m.riot_id, displayName: m.display_name }))
+  const members: RiotIdMember[] = memberRows
   return buildSessionCollective(rows.map((g: any) => ({
     id: g.id, matchId: g.match_id, matchJson: g.match_json, ourTeamId: g.our_team_id, timelineSummary: g.timeline_summary,
   })), members)

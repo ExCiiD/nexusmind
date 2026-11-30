@@ -17,12 +17,14 @@ const KIND_ICON: Record<BackgroundJobKind, typeof Database> = {
   autoFill: Wand2,
   scoutAll: Search,
   scoutOne: Search,
+  synergy: Search,
 }
 
 const KIND_COLOR: Record<BackgroundJobKind, string> = {
   autoFill: 'border-hextech-gold/60 bg-hextech-dark/95',
   scoutAll: 'border-red-500/60 bg-hextech-dark/95',
   scoutOne: 'border-red-500/60 bg-hextech-dark/95',
+  synergy: 'border-red-500/60 bg-hextech-dark/95',
 }
 
 export function BackgroundJobsIndicator({ bottomClass = 'bottom-4' }: { bottomClass?: string } = {}) {

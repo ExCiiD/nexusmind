@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { Hourglass, Loader2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -39,7 +40,9 @@ export function TryoutsView({ group }: { group: Group }) {
     return { list, roster: shared.roster }
   })
   const list = q.data?.list ?? null
-  const [selected, setSelected] = useState<string | null>(null)
+  // Lot 11: « Fiche d'essai › » from Coaching › Champion Pool opens that file (?candidate=id).
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<string | null>(() => params.get('candidate'))
   const [pane, setPane] = useState<Pane>({ kind: 'detail' })
   const [notice, setNotice] = useState<Notice | null>(null)
   const [showRejected, setShowRejected] = useState(false)

@@ -24,6 +24,8 @@ import { DashboardLayout } from './DashboardLayout'
 import { StatsPlayerPicker, useStatsSelection } from '@/components/team/StatsPlayerPicker'
 import { filterStatsPlayers } from '@/lib/tryoutsLogic'
 import { riotErrorText } from '@/lib/riotErrors'
+import { useGuestMarks } from '@/components/team/GuestMark'
+import { guestIdOfStatsRow } from '@/lib/guestMarkCore'
 
 interface Props {
   team: Team
@@ -58,6 +60,8 @@ export function DashboardTab({ team }: Props) {
   // the rest of the Team Management UI.
   // 29/11 tryouts: above 5 players each user picks the players shown (starters by default); totals and games counted stay the same.
   const { roster, selection, save: saveSelection } = useStatsSelection(team.groupId)
+  // Lot 12 (v2/37 § 3): the rows of trials and guests come after the members, with their tag.
+  const guestMarks = useGuestMarks(team.groupId)
   const sortedPlayers = useMemo(() => {
     if (!stats) return []
     const shown = selection ? filterStatsPlayers(stats.players, team.members ?? [], selection) : stats.players
@@ -214,6 +218,7 @@ export function DashboardTab({ team }: Props) {
         <DashboardLayout
           players={sortedPlayers}
           matchCount={stats.matchCount}
+          markOf={team.groupId ? (p) => guestMarks.markOf(guestIdOfStatsRow(p.memberId, team.members ?? [], roster ?? [])) : undefined}
           // Total of the three sources (team:compute-combined-stats): say so,
           // with what it's made of when the cache knows it.
           basedOnLabel={stats.sources

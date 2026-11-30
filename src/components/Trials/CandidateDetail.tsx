@@ -11,6 +11,7 @@ import type { Group } from '@/lib/collab'
 import { summarize, criterionLabel } from '@/lib/tryoutsGrid'
 import { isFlex, periodFigures, tryoutsErrorKey } from '@/lib/tryoutsView'
 import { SoloqTab } from './SoloqTab'
+import { RiotIdField, riotFieldShown } from './RiotIdField'
 import { TrialStatsView, useReferenceWords, useTrialTeamStats } from './TrialStatsView'
 import { MIN_GAMES } from '@/lib/trialStatsView'
 import { ChampName } from '@/components/ChampName'
@@ -115,6 +116,9 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
         <p className="mt-1 text-xs text-ink-low">{guest ? t('tryouts.detail.guestLine', { region, state: accountState }) : t('tryouts.detail.nameOnly')}</p>
       </div>
 
+      {/* Lot 12 § 1: a file created with a name only gets a Riot ID here (v2/37). */}
+      <RiotIdField groupId={group.id} candidate={c} canWrite={canWrite} onChanged={onChanged} />
+
       {notice && (
         <div role="status" className={cn('rounded-lg border bg-surface/40 p-3', notice.tone === 'ok' ? 'border-rule' : 'border-brand/50')}>
           <p className="text-sm font-semibold text-ink-hi">{notice.title}</p>
@@ -124,7 +128,7 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
 
       {!canWrite && <p className="rounded-lg border border-rule bg-surface/40 p-3 text-xs text-ink-low">{t('tryouts.readOnly')}</p>}
 
-      {guest && !guest.puuid && guest.puuidStatus !== 'not_found' && (
+      {guest && !guest.puuid && guest.puuidStatus !== 'not_found' && !(canWrite && riotFieldShown(c)) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/40 bg-surface/40 p-3">
           <div><p className="text-sm text-ink-hi">{t('tryouts.states.pendingTitle')} <span className="ml-1 rounded border border-brand/60 px-1.5 py-0.5 text-[10px] text-brand">{t('tryouts.states.toCheck')}</span></p>
             <p className="mt-1 text-xs text-ink-low">{t('tryouts.states.pendingHint')}</p></div>

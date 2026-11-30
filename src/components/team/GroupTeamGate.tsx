@@ -13,6 +13,12 @@ import { OWN_TEAMS_KEY, groupKey } from '@/lib/groupQueries'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 const NO_TEAMS: Team[] = []
 
+/** The group's team guests (decision 1), the full guest list on an older build without teamGuestsList. */
+async function teamGuestsOf(groupId: string) {
+  const api = window.api
+  return await (api.teamGuestsList ?? api.guestsList)?.(groupId).catch(() => []) ?? []
+}
+
 /** This device's own teams, and the one that is the roster of `groupId`. */
 export function useGroupTeam(groupId: string | null) {
   // Perf gain 3: this device's teams through the shared cache, so the Lobby shows the roster at once when it comes
@@ -61,7 +67,8 @@ async function doSync(group: Group): Promise<Team> {
   // 29/11: the lanes the staff published win over this device's (a lane changed on another device shows here).
   // 29/11 tryouts: the group's guests (no Ascend account) are team members too, listed FIRST so that a member who
   // declares a guest's Riot account cannot take the guest's place before the staff confirms the merge (Cyber B1).
-  const guests = await window.api.guestsList?.(group.id).catch(() => []) ?? []
+  // 30/11 (decision 1): only the guests that count as players of the team (starter, sub, trial in progress).
+  const guests = await teamGuestsOf(group.id)
   const g = guestSyncInputs(guests)
   const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => lanes.get(k) ?? g.lanes.get(k), { adoptPublishedLanes: true })
   for (const id of plan.remove) await window.api.removeTeamMember(id)
@@ -95,7 +102,7 @@ export function GroupTeamGate({ group, children }: {
   const { team, reload } = useGroupTeam(group.id)
   const [state, setState] = useState<'syncing' | 'ready' | 'failed'>('syncing')
   const [error, setError] = useState<string | null>(null)
-  const guestsQ = useCachedResource<string>(groupKey(group.id, 'guestsKey'), async () => (await window.api.guestsList?.(group.id).catch(() => []) ?? []).map((x) => `${x.id}:${x.puuid ?? ''}:${x.lane ?? ''}:${x.mergedUserId ?? ''}`).join('|'))
+  const guestsQ = useCachedResource<string>(groupKey(group.id, 'guestsKey'), async () => (await teamGuestsOf(group.id)).map((x) => `${x.id}:${x.puuid ?? ''}:${x.lane ?? ''}:${x.mergedUserId ?? ''}`).join('|'))
   const membersKey = (guestsQ.data ?? '') + '#' + group.members.map((m) => `${m.userId}:${m.role}:${m.riotId ?? ''}:${m.puuid ?? ''}:${m.alsoPlays ? 1 : 0}`).join('|')
   const run = useRef(0)
   const groupRef = useRef(group)

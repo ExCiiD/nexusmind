@@ -328,7 +328,9 @@ export class WgcRecorder {
       if (ws) await new Promise<void>((r) => ws.end(() => r()))
       for (let attempt = 1; attempt <= RESUME_TRIES; attempt++) {
         if (!this.isRecording || this.isStopping) break
-        const chosen = await this.pickSource().catch(() => null)
+        // 01/12/2026: only the game window, never the whole screen (it filmed the desktop for ~2 s at a game's end).
+        const picked = await this.pickSource().catch(() => null)
+        const chosen = picked?.kind === 'window' ? picked : null
         const win = await this.ensureCaptureWindow().catch(() => null)
         if (chosen && win && this.isRecording && !this.isStopping) {
           const first = this.segments[0]?.path ?? this.currentFilePath ?? ''

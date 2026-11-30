@@ -20,6 +20,7 @@ import { getMatchIds, getMatch, getMatchTimeline, extractPlayerStats } from '../
 import { forgetIgnoredMatches, rememberDeletedMatches } from '../ignoredMatches'
 import { pickNewest, PICK_CONCURRENCY, PICK_DEADLINE_MS } from '../matchHistoryPickCore'
 import { isOffSessionSession } from '../offSessionGames'
+import { liveTeamSessions } from '../teamRoutingCore'
 import { soloSessionPlayerStats } from '../soloPlayerStats'
 
 /**
@@ -97,6 +98,11 @@ export async function startAutoSession(): Promise<{ id: string; created: boolean
     if (!user) return null
     const active = await prisma.session.findFirst({ where: { userId: user.id, status: 'active' }, select: { id: true } })
     if (active) return { id: active.id, created: false }
+    // 01/12/2026: a team session is live: the game belongs to it, no solo session in parallel.
+    if ((await liveTeamSessions()).length > 0) {
+      console.log('[session] team session live: no automatic solo session')
+      return null
+    }
     const created = await prisma.session.create({ data: { userId: user.id, objectiveId: '', autoStarted: true } })
     console.log(`[session] started automatically (${created.id})`)
     return { id: created.id, created: true }

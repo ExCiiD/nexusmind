@@ -16,6 +16,7 @@ import {
   assembleDossierView, DOSSIER_SNAPSHOT_VERSION, duosOf, poolChangeOf, recentFormOf, scoutingFor, type PlayerRankedGame,
 } from './opponentDossierCore'
 import { resolveOurTeamId } from './matchSide'
+import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 import { getSharedTeam } from './teamCore'
 
 /** What the platform reads from Riot (through its own limiter and cache). */
@@ -91,10 +92,9 @@ export async function listTeamObjectivesGames(sb: SupabaseClient, groupId: strin
 }
 
 /** The Riot IDs of a group's members (to tell our side in a match). */
-async function memberRiotIds(sb: SupabaseClient, groupId: string): Promise<string[]> {
-  const { data, error } = await sb.from('group_members').select('riot_id').eq('group_id', groupId)
-  if (error) fail(error, 'members')
-  return (data ?? []).map((m: any) => m.riot_id).filter(Boolean)
+/** 30/11: the group's Riot IDs and verified puuids, members and guests (sessionRosterCore), to find our side. */
+async function memberRiotIds(sb: SupabaseClient, groupId: string): Promise<{ riotIds: string[]; puuids: string[] }> {
+  return sideIdentity(await loadSessionMembers(sb, groupId))
 }
 
 /**
@@ -130,7 +130,8 @@ export async function loadTeamGameTimeline(sb: SupabaseClient, gameId: string, r
 
   let ourTeamId = game.our_team_id as 100 | 200 | null
   if (ourTeamId !== 100 && ourTeamId !== 200) {
-    ourTeamId = resolveOurTeamId(match?.info?.participants ?? [], await memberRiotIds(sb, session.group_id))
+    const side = await memberRiotIds(sb, session.group_id)
+    ourTeamId = resolveOurTeamId(match?.info?.participants ?? [], side.riotIds, side.puuids)
     if (!ourTeamId) return { unavailable: 'no-side' }
     await sb.from('team_session_games').update({ our_team_id: ourTeamId }).eq('id', gameId)
   }
@@ -228,7 +229,7 @@ export async function syncDraftsFromGames(
   const { data: events } = eventIds.length ? await sb.from('calendar_events').select('id, kind').in('id', eventIds) : { data: [] as any[] }
   const kindOfEvent = new Map((events ?? []).map((e: any) => [e.id, e.kind]))
   const kindOfSession = new Map(sessions.map((s: any) => [s.id, kindOfEvent.get(s.calendar_event_id) ?? null]))
-  let riotIds: string[] | null = null
+  let riotIds: { riotIds: string[]; puuids: string[] } | null = null
 
   const rows: Record<string, unknown>[] = []
   for (const g of games ?? []) {
@@ -236,7 +237,7 @@ export async function syncDraftsFromGames(
     let ourTeamId = g.our_team_id as 100 | 200 | null
     if (ourTeamId !== 100 && ourTeamId !== 200) {
       riotIds ??= await memberRiotIds(sb, groupId)
-      ourTeamId = resolveOurTeamId(g.match_json?.info?.participants ?? [], riotIds)
+      ourTeamId = resolveOurTeamId(g.match_json?.info?.participants ?? [], riotIds.riotIds, riotIds.puuids)
       if (!ourTeamId) continue
     }
     const d = draftFromMatch(g.match_json, ourTeamId, {

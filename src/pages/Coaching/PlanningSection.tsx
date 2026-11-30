@@ -706,7 +706,7 @@ function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, 
           {(Object.keys(GRID_MODES) as GridMode[]).map((m) => (
             <button key={m} onClick={() => onMode(m)} aria-pressed={mode === m}
               className={cn('rounded-md px-3 py-1.5 tabular-nums text-[11px] font-semibold ', mode === m ? 'bg-brand text-ground' : 'text-ink-hi hover:bg-raised')}>
-              {t(`planning.grid.mode.${m}`, { from: String(GRID_MODES[m].start).padStart(2, '0'), to: GRID_MODES[m].end - 1 })}
+              {t(`planning.grid.mode.${m}`, { from: String(GRID_MODES[m].anchor).padStart(2, '0') })}
             </button>
           ))}
         </div>

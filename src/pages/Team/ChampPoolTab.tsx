@@ -38,6 +38,7 @@ import {
   isPoolRole,
   useMemberLooks,
 } from './ChampionPoolBoard'
+import { TrialPoolBoard, TrialSlotsRow, starterFor, useTrialPools } from './TrialPoolSection'
 
 
 /** Lanes shown open, in display order; "learning" is folded below them. */
@@ -47,6 +48,8 @@ interface Props {
   team: Team | null
   /** Called when team membership or pools change — parent should re-fetch */
   onChange?: () => void
+  /** Lot 11: the cloud group (Coaching) — adds the « Joueurs en essai » row. */
+  groupId?: string | null
 }
 
 const hasRiotId = (m: TeamMember) => !!(m.ign && m.tagLine && m.region)
@@ -55,7 +58,7 @@ const roleOf = (m: TeamMember | undefined): Role => {
   return isPoolRole(r) ? r : 'MID'
 }
 
-export function ChampPoolTab({ team, onChange }: Props) {
+export function ChampPoolTab({ team, onChange, groupId }: Props) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const { champions, loading: champsLoading } = useAllChampions()
@@ -80,6 +83,24 @@ export function ChampPoolTab({ team, onChange }: Props) {
   const effectiveMemberId = selectedMember?.id ?? null
   const role = roleOf(selectedMember)
   const eligibleMembers = useMemo(() => members.filter(hasRiotId), [members])
+
+  // Lot 11: a trial slot picked shows that trial player's pool instead of a roster member's.
+  const trials = useTrialPools(groupId)
+  const [trialRole, setTrialRole] = useState<Role | null>(null)
+  const [compareOn, setCompareOn] = useState(false)
+  const trialShown = trialRole ? trials.shown[trialRole] : null
+  const trialStarter = useMemo(() => (trialRole ? starterFor(trialRole, trials.roster, members) : null), [trialRole, trials.roster, members])
+  const [starterPool, setStarterPool] = useState<ChampionPoolEntry[] | null>(null)
+  useEffect(() => {
+    setStarterPool(null)
+    if (!trialStarter) return
+    let alive = true
+    // The roster's pool, read in parallel with the trial's SoloQ pages (local, no Riot call).
+    const local = trialStarter.champPool
+    const load = local ? Promise.resolve(local) : window.api.listChampionPool(trialStarter.id)
+    load.then((p) => { if (alive) setStarterPool(p) }).catch(() => { if (alive) setStarterPool([]) })
+    return () => { alive = false }
+  }, [trialStarter])
 
   // Profile looks for the selector (same sources as the roster cards).
   const user = useUserStore((s) => s.user)
@@ -311,11 +332,31 @@ export function ChampPoolTab({ team, onChange }: Props) {
       <div className="space-y-5">
         <PlayerSelector
           members={members}
-          selectedId={effectiveMemberId}
-          onSelect={setSelectedMemberId}
+          selectedId={trialShown ? null : effectiveMemberId}
+          onSelect={(id) => { setTrialRole(null); setSelectedMemberId(id) }}
           lookOf={(m) => lookForMember(m, lookSources)}
           countsOf={countsOf}
         />
+        {groupId && (
+          <TrialSlotsRow
+            pools={trials}
+            selectedRole={trialShown ? trialRole : null}
+            onSelect={setTrialRole}
+            starterNameOf={(r) => starterFor(r, trials.roster, members)?.displayName ?? null}
+          />
+        )}
+        {trialShown ? (
+          <TrialPoolBoard
+            key={trialShown.id}
+            candidate={trialShown}
+            pools={trials}
+            nameOf={nameOf}
+            starter={trialStarter}
+            starterPool={starterPool ? starterPool.filter((e) => e.role === trialShown.role) : null}
+            compareOn={compareOn}
+            onCompare={setCompareOn}
+          />
+        ) : (<>
         {selectedMember && <RenamedNote member={selectedMember} onCleared={() => onChange?.()} />}
 
         <PoolHeader
@@ -379,6 +420,7 @@ export function ChampPoolTab({ team, onChange }: Props) {
         )}
 
         <p className="text-[11px] text-hextech-text-dim">{t('team.pool.board.footnote')}</p>
+        </>)}
 
         <ScopeDialog
           open={scopeFor != null}

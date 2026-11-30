@@ -2402,6 +2402,66 @@
         "updateFailed": "Impossible de modifier le pool",
         "removeFailed": "Impossible de retirer le champion",
         "footnote": "Glisse un champion d’une ligne à l’autre, ou clique-le, pour choisir son tier à la main : l’auto-remplissage le garde. Survole le nom d’un tier pour sa règle complète."
+      },
+      "trials": {
+        "title": "Joueurs en essai",
+        "hint": "clique un rôle pour changer la personne à voir",
+        "loading": "Chargement des joueurs en essai…",
+        "none": "Aucun joueur en essai",
+        "add": "Ajouter un candidat",
+        "many_one": "{{count}} en essai",
+        "many_other": "{{count}} en essai",
+        "change": "Changer",
+        "trialingGames_one": "En essai · {{count}} partie",
+        "trialingGames_other": "En essai · {{count}} parties",
+        "invitedGames_one": "Invité · {{count}} partie",
+        "invitedGames_other": "Invité · {{count}} parties",
+        "invitedNoGames": "Invité · pas encore joué",
+        "poolLoading": "Pool en cours de chargement…",
+        "poolFailed": "SoloQ indisponible pour le moment",
+        "poolEmpty": "Aucune partie sur la période",
+        "noAccount": "Pas de compte Riot vérifié",
+        "noAccountLong": "Pas de compte Riot vérifié : seules les parties avec l’équipe comptent",
+        "soloqOnly": "Pool SoloQ · {{counts}}",
+        "pickerTitle": "{{role}} · qui voir ?",
+        "pickTrialing_one": "En essai depuis le {{date}} · {{count}} partie avec l’équipe",
+        "pickTrialing_other": "En essai depuis le {{date}} · {{count}} parties avec l’équipe",
+        "pickInvitedGames_one": "Invité le {{date}} · {{count}} partie avec l’équipe",
+        "pickInvitedGames_other": "Invité le {{date}} · {{count}} parties avec l’équipe",
+        "pickInvitedNoGames": "Invité le {{date}} · pas encore joué : pool SoloQ seulement",
+        "pickerStarter": "Le titulaire, {{name}}, est dans Roster",
+        "chipTrialing": "En essai · {{role}}",
+        "chipInvited": "Invité · {{role}}",
+        "period": "{{days}} derniers jours : {{soloq}} parties SoloQ + {{team}} avec l’équipe",
+        "flex_one": "{{count}} flex",
+        "flex_other": "{{count}} flex",
+        "scrim_one": "{{count}} scrim",
+        "scrim_other": "{{count}} scrims",
+        "chipLegend": "« équipe n » = parties jouées avec vous",
+        "soloqLoading": "SoloQ en cours de chargement",
+        "teamChip_one": "équipe {{count}}",
+        "teamChip_other": "équipe {{count}}",
+        "teamChipHint_one": "{{count}} partie jouée avec l’équipe",
+        "teamChipHint_other": "{{count}} parties jouées avec l’équipe",
+        "compare": "Comparer avec {{name}}",
+        "starterOf": "{{role}} titulaire",
+        "file": "Fiche d’essai",
+        "common": "en commun",
+        "brings": "qu’il apporte",
+        "starterOnly": "que {{name}} joue seul",
+        "colChampion": "Champion",
+        "colTrial": "{{name}} (essai)",
+        "colStarter": "{{name}} (titulaire)",
+        "colTag": "Différence",
+        "tagBrings": "apporte",
+        "tagStarterOnly": "{{name}} seul",
+        "cellGames_one": "{{count}} partie",
+        "cellGames_other": "{{count}} parties",
+        "draft": "Pour le draft : avec {{name}}, l’équipe {{parts}}.",
+        "draftKeeps": "garde {{list}}",
+        "draftGains": "gagne {{list}}",
+        "draftLoses": "perd {{list}}",
+        "draftNone": "Pas encore assez de parties pour comparer les pools."
       }
     },
     "scope": {
@@ -2692,6 +2752,7 @@
         }
       },
       "synergy": {
+        "jobLabel": "Synergie — {{team}}",
         "basedOn": "Stats flex réelles sur {{n}} parties où ≥{{min}} adversaires ont joué ensemble",
         "cacheHint": "Le premier calcul peut être lent ; les résultats sont ensuite mis en cache localement.",
         "compute": "Calculer la synergie",
@@ -4095,6 +4156,13 @@
     "confirmDeleteAxis": "Supprimer ?"
   },
   "planning": {
+    "guests": {
+      "title": "Essais et invités",
+      "hint": "inclus d’office dans « Tous les joueurs »",
+      "noAvailability": "ni dispo ni réponse",
+      "warn": "Sans compte, {{names}} ne voient pas l’événement : préviens-les toi-même. Décoche-les si tu ne les veux pas.",
+      "slotHeader": "{{names}} : sans compte, dispo à confirmer toi-même"
+    },
     "exportIcs": "Exporter en .ics",
     "kind": {
       "tournament": "Tournoi",
@@ -4165,8 +4233,8 @@
       "todayAvail": "Dispo {{free}}/{{total}} titulaires :",
       "hours": "Plage horaire",
       "mode": {
-        "esport": "Heures esport ({{from}}h–{{to}}h)",
-        "day": "Journée ({{from}}h–{{to}}h)"
+        "esport": "Heures esport (ouvre à {{from}}h)",
+        "day": "Journée (ouvre à {{from}}h)"
       },
       "hoverAdd": "+ Ajouter ({{h}}h)",
       "hoverFree": "+ Poser",
@@ -4518,6 +4586,7 @@
       }
     },
     "meeting": {
+      "guestMarkedByStaff": "marqué par le staff",
       "prepare": "Préparer la réunion",
       "reason": "Raison de la réunion",
       "reasonPlaceholder": "Ex. bilan de la semaine, préparation du tournoi…",
@@ -7466,6 +7535,11 @@
       "deleteReview": "Supprimer la review"
     }
   },
+  "guestMark": {
+    "trial": "Essai",
+    "guest": "Invité",
+    "noAccount": "sans compte"
+  },
   "tryouts": {
     "addButton": "Ajouter un candidat",
     "loading": "Chargement des essais",
@@ -7561,6 +7635,24 @@
       "notFound": "compte Riot introuvable",
       "toCheck": "compte à vérifier",
       "noRiot": "sans compte Riot"
+    },
+    "riotLink": {
+      "label": "Riot ID",
+      "placeholder": "Pseudo#TAG ou lien op.gg",
+      "link": "Relier",
+      "checking": "Vérification…",
+      "edit": "Modifier",
+      "retry": "Réessayer",
+      "found": "Compte trouvé",
+      "emptyHint": "Sans Riot ID, la fiche n’a ni parties ni stats. Relie le compte de {{name}} pour retrouver ses parties avec l’équipe et sa SoloQ.",
+      "checkingHint": "On demande le compte à Riot. Tu peux fermer la fiche, la vérification continue.",
+      "catchingUp": "Rattrapage des parties avec l’équipe en cours…",
+      "caughtUp_one": "Rattrapage des parties : {{count}} trouvée avec l’équipe.",
+      "caughtUp_other": "Rattrapage des parties : {{count}} trouvées avec l’équipe.",
+      "caughtUpNone": "Compte relié. Aucune partie avec l’équipe pour l’instant : elles arrivent à la prochaine recherche.",
+      "verifiedHint": "Compte relié. Les parties avec l’équipe arrivent à la prochaine recherche.",
+      "notFound": "Introuvable sur {{region}}. Vérifie le tag (après le #) et la région ; un lien op.gg marche aussi.",
+      "pending": "La vérification n’a pas pu se faire pour l’instant. Réessaie dans un moment."
     },
     "states": {
       "pendingTitle": "Recherche du compte pas encore faite",

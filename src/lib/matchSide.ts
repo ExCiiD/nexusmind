@@ -6,6 +6,7 @@
 /** The fields of a match-v5 participant read here. */
 export interface SideParticipant {
   teamId: number
+  puuid?: string
   riotIdGameName?: string
   summonerName?: string
 }
@@ -25,12 +26,14 @@ export const normName = (s: string) => s.trim().toLowerCase()
  * group's Riot IDs aren't filled in yet — so the caller can fall back to
  * showing both sides unlabeled rather than guessing.
  */
-export function resolveOurTeamId(participants: SideParticipant[], memberRiotIds: string[]): 100 | 200 | null {
+export function resolveOurTeamId(participants: SideParticipant[], memberRiotIds: string[], puuids: readonly string[] = []): 100 | 200 | null {
   const names = new Set(memberRiotIds.filter(Boolean).map((id) => normName(id.split('#')[0])))
+  // 30/11 (guests everywhere): a verified puuid (member or guest) is matched first, the in-game name after.
+  const ids = new Set(puuids.filter(Boolean))
   const score: Record<100 | 200, number> = { 100: 0, 200: 0 }
   for (const p of participants) {
     if (p.teamId !== 100 && p.teamId !== 200) continue
-    if (names.has(normName(participantName(p)))) score[p.teamId as 100 | 200]++
+    if ((p.puuid && ids.has(p.puuid)) || names.has(normName(participantName(p)))) score[p.teamId as 100 | 200]++
   }
   if (score[100] === 0 && score[200] === 0) return null
   return score[100] >= score[200] ? 100 : 200
