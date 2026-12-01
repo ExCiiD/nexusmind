@@ -10,7 +10,8 @@ import { localGameIdOf, localGamesByMatch, needsMatchLookup } from '@/lib/vodRes
 import { groupEvents, groupKills, mmss, participationPct, seriesRuns, summarizeEvents, vodHref, zonesOf } from '@/lib/playerSheetView'
 import { eventPills } from '@/lib/ruleView'
 import { RulePills } from './RuleParts'
-import { Section, WhyEmpty, num, signed, tone, kfmt, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
+import { useGameLabel } from './gameLabel'
+import { KeyValues, Section, WhyEmpty, num, signed, tone, kfmt, panel, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
 import { nf } from '@/lib/format'
 
 /* ── VOD: « Revoir » ── */
@@ -67,13 +68,14 @@ export function ReviewButton({ recordingId, seekSec, clock, game }: { recordingI
 
 function EventRow({ e, kind, recordingId, showGame }: { e: PlayerEvent; kind: 'death' | 'kill'; recordingId: string | null | undefined; showGame: boolean }) {
   const { t } = useTranslation()
+  const gl = useGameLabel()
   const who = e.otherChampion
     ? t(kind === 'death' ? 'playerSheet.killedBy' : 'playerSheet.victim', { champion: e.otherChampion })
     : t('playerSheet.executed')
   return (
-    <li className="flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
-      <span className="w-12 font-mono tabular-nums text-hextech-text-bright">{e.clock}</span>
-      {showGame && <span className="font-mono text-[11px] text-hextech-gold">G{e.gameIndex}</span>}
+    <li className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[13px]">
+      <span className="w-11 tabular-nums text-ink-low">{e.clock}</span>
+      {showGame && <span className="text-xs font-semibold text-hextech-gold">{gl.of(e.gameIndex)}</span>}
       <span className="text-hextech-text">{e.zone ? t(`playerSheet.zone.${e.zone}`) : t('playerSheet.zoneUnknown')}</span>
       <span className="text-hextech-text-dim">{who}{e.assisters > 0 ? ` · ${t('playerSheet.assisters', { count: e.assisters })}` : ''}</span>
       {e.isolated === true && <span className="rounded bg-hextech-red/15 px-1.5 font-mono text-xs font-bold uppercase text-hextech-red">{t('playerSheet.isolatedBadge')}</span>}
@@ -87,19 +89,22 @@ function EventList({ title, events, kind, rec, showGame, note }: { title: string
   const { t } = useTranslation()
   return (
     <div className="space-y-1">
-      <h4 className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">
-        {title}<span className="font-mono text-hextech-text-bright">{events.length}</span>
-      </h4>
+      {title && (
+        <h4 className="flex items-baseline gap-2 text-xs text-ink-low">
+          {title}<span className="font-semibold text-ink-hi">{events.length}</span>
+        </h4>
+      )}
       {events.length === 0
         ? <p className="text-xs text-hextech-text-dim">{t('playerSheet.noneListed')}</p>
-        : <ul className="divide-y divide-hextech-border-dim/60" aria-label={title}>{events.map((e) => <EventRow key={`${e.gameId}-${e.atSec}`} e={e} kind={kind} recordingId={rec[e.gameId]} showGame={showGame} />)}</ul>}
+        : <ul className="divide-y divide-hextech-border-dim/60" aria-label={title || t('playerSheet.killsIsolatedTitle')}>{events.map((e) => <EventRow key={`${e.gameId}-${e.atSec}`} e={e} kind={kind} recordingId={rec[e.gameId]} showGame={showGame} />)}</ul>}
       {note && <p className="text-[11px] text-hextech-text-dim">{note}</p>}
     </div>
   )
 }
 
 /** Deaths before 14:00, isolated deaths after, isolated kills — each with its clock, zone, killer and a « Review » button. */
-export function EventsBlock(ctx: IndivCtx) {
+/** `part` (player sheet, 02/12): the deaths or the isolated kills alone; both without it. */
+export function EventsBlock(ctx: IndivCtx & { part?: 'deaths' | 'kills' }) {
   const { t } = useTranslation()
   const { single, g, tot } = useIndivView(ctx)
   const reason = useReason(ctx)
@@ -111,17 +116,17 @@ export function EventsBlock(ctx: IndivCtx) {
   const summary = single ? summarizeEvents(deathEvents) : tot?.deaths ?? summarizeEvents(deathEvents)
   const zones = zonesOf(summary)
   return (
-    <Section title={t('playerSheet.eventsTitle')}>
+    <Section title={t(ctx.part === 'kills' ? 'playerSheet.killsIsolatedTitle' : ctx.part === 'deaths' ? 'playerSheet.deathsTitle' : 'playerSheet.eventsTitle')}>
       {!deaths || !kills ? (
-        <WhyEmpty text={reason?.text ?? t('playerSheet.noEvents')} />
+        ctx.part === 'kills' ? null : <WhyEmpty text={reason?.text ?? t('playerSheet.noEvents')} />
       ) : (
-        <div className="space-y-4">
-          <EventList title={t('playerSheet.deathsEarlyTitle')} events={deaths.early} kind="death" rec={rec} showGame={!single} />
-          <EventList title={t('playerSheet.deathsLateTitle')} events={deaths.isolatedLate} kind="death" rec={rec} showGame={!single}
-            note={deaths.unknownLate.length > 0 ? t('playerSheet.unknownLate', { count: deaths.unknownLate.length }) : undefined} />
-          <EventList title={t('playerSheet.killsIsolatedTitle')} events={kills.isolated} kind="kill" rec={rec} showGame={!single}
-            note={kills.unknown.length > 0 ? t('playerSheet.unknownKills', { count: kills.unknown.length }) : undefined} />
-          {zones.length > 0 && (
+        <div className="space-y-3">
+          {ctx.part !== 'kills' && <EventList title={t('playerSheet.deathsEarlyTitle')} events={deaths.early} kind="death" rec={rec} showGame={!single} />}
+          {ctx.part !== 'kills' && <EventList title={t('playerSheet.deathsLateTitle')} events={deaths.isolatedLate} kind="death" rec={rec} showGame={!single}
+            note={deaths.unknownLate.length > 0 ? t('playerSheet.unknownLate', { count: deaths.unknownLate.length }) : undefined} />}
+          {ctx.part !== 'deaths' && <EventList title={ctx.part === 'kills' ? '' : t('playerSheet.killsIsolatedTitle')} events={kills.isolated} kind="kill" rec={rec} showGame={!single}
+            note={kills.unknown.length > 0 ? t('playerSheet.unknownKills', { count: kills.unknown.length }) : undefined} />}
+          {ctx.part !== 'kills' && zones.length > 0 && (
             <p className="text-[11px] text-hextech-text-dim">
               <span className="font-semibold uppercase tracking-wider">{t('playerSheet.deathZones')}</span>{' '}
               {zones.map(([z, n]) => `${t(`playerSheet.zone.${z}`)} ×${n}`).join(' · ')}
@@ -137,9 +142,9 @@ export function EventsBlock(ctx: IndivCtx) {
 
 type DiffKey = 'gold' | 'xp' | 'cs'
 const DIFF_KEYS: DiffKey[] = ['gold', 'xp', 'cs']
-const W = 520, H = 170, PAD = { l: 44, r: 10, t: 12, b: 24 }
+const W = 640, H = 130, PAD = { l: 44, r: 10, t: 10, b: 22 }
 
-function DiffChart({ values, label }: { values: Array<number | null>; label: string }) {
+function DiffChart({ values, label, note }: { values: Array<number | null>; label: string; note?: string }) {
   const { t } = useTranslation()
   const runs = seriesRuns(values)
   const known = runs.flat()
@@ -154,7 +159,7 @@ function DiffChart({ values, label }: { values: Array<number | null>; label: str
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} tabIndex={0}
-        className="w-full rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+        className="max-h-[240px] w-full rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
         <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.35)" />
         <text x={PAD.l - 6} y={y(0)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-xs">0</text>
         <text x={PAD.l - 6} y={y(maxAbs)} textAnchor="end" dominantBaseline="middle" className="fill-hextech-text-dim font-mono text-xs">+{Math.round(maxAbs)}</text>
@@ -166,7 +171,7 @@ function DiffChart({ values, label }: { values: Array<number | null>; label: str
           : <polyline key={i} fill="none" stroke="#D4A24C" strokeWidth={2} strokeLinejoin="round" points={run.map((p) => `${x(p.minute).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')} />)}
       </svg>
       <details className="text-xs">
-        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('playerSheet.diffTable')}</summary>
+        <summary className="cursor-pointer rounded text-hextech-text-dim hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('playerSheet.diffTable')}{note && <span className="float-right text-ink-low">{note}</span>}</summary>
         <div className="mt-2">
           <table className="w-full">
             <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
@@ -184,36 +189,32 @@ function DiffChart({ values, label }: { values: Array<number | null>; label: str
   )
 }
 
-function LaneTable({ at10, at15 }: { at10: LaneSnap; at15: LaneSnap }) {
+/** The gaps against the lane opponent at 10, at 15 and at the end of the game (the end from the match, no timeline needed). */
+function LaneGaps({ at10, at15, end }: { at10: LaneSnap | null; at15: LaneSnap | null; end: { goldDiff: number | null; xpDiff: number | null } | null }) {
   const { t } = useTranslation()
-  const rows: Array<{ k: keyof LaneSide; label: string }> = [
-    { k: 'cs', label: 'CS' }, { k: 'gold', label: t('playerSheet.diff.gold') }, { k: 'xp', label: 'XP' }, { k: 'level', label: t('playerSheet.level') },
+  const rows: Array<{ k: keyof LaneSide; label: string; end: number | null }> = [
+    { k: 'gold', label: t('playerSheet.gapGold'), end: end?.goldDiff ?? null },
+    { k: 'xp', label: t('playerSheet.gapXp'), end: end?.xpDiff ?? null },
+    { k: 'cs', label: t('playerSheet.gapCs'), end: null },
   ]
-  const cells = (s: LaneSnap, k: keyof LaneSide, key: string) => [
-    <td key={`${key}p`} className="px-2 text-right font-mono tabular-nums text-hextech-text-bright">{k === 'gold' ? kfmt(s.player[k]) : num(s.player[k])}</td>,
-    <td key={`${key}o`} className="px-2 text-right font-mono tabular-nums">{s.opponent ? (k === 'gold' ? kfmt(s.opponent[k]) : num(s.opponent[k])) : '—'}</td>,
-    <td key={`${key}d`} className={cn('px-2 text-right font-mono tabular-nums', tone(s.diff?.[k] ?? null))}>{signed(s.diff?.[k] ?? null, (n) => String(Math.round(n)))}</td>,
-  ]
+  const diff = (s: LaneSnap | null, k: keyof LaneSide) => s?.diff?.[k] ?? null
+  const cell = (v: number | null, key: string) => <td key={key} className={cn('px-2 text-right tabular-nums', tone(v))}>{signed(v, (n) => String(Math.round(n)))}</td>
+  const level = (s: LaneSnap | null) => (s ? `${num(s.player.level)} vs ${s.opponent ? num(s.opponent.level) : '—'}` : '—')
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs text-hextech-text">
-        <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
-          <tr>
-            <th scope="col" rowSpan={2} className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
-            <th scope="colgroup" colSpan={3} className="px-2 py-1 text-center font-semibold text-hextech-gold">@10</th>
-            <th scope="colgroup" colSpan={3} className="px-2 py-1 text-center font-semibold text-hextech-gold">@15</th>
-          </tr>
-          <tr>
-            {['10', '15'].flatMap((m) => [t('playerSheet.laneYou'), t('playerSheet.laneOpp'), t('playerSheet.gap')].map((h, i) => <th key={`${m}${i}`} scope="col" className="px-2 py-1 text-right font-semibold">{h}</th>))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-hextech-border-dim">
-          {rows.map((r) => (
-            <tr key={r.k} className="h-8"><th scope="row" className="px-2 text-left font-medium">{r.label}</th>{cells(at10, r.k, '10')}{cells(at15, r.k, '15')}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <table className="w-full text-[13px] text-ink">
+      <thead className="t-colhead">
+        <tr className="h-7">
+          <th scope="col" className="px-2 text-left font-semibold"><span className="sr-only">{t('playerSheet.metric')}</span></th>
+          {(['at10', 'at15', 'atEnd'] as const).map((k) => <th key={k} scope="col" className="px-2 text-right font-semibold">{t(`teamSessions.detail.indiv.${k}`)}</th>)}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-hextech-border-dim">
+        {rows.map((r) => (
+          <tr key={r.k} className="h-[30px]"><th scope="row" className="px-2 text-left font-medium">{r.label}</th>{cell(diff(at10, r.k), '10')}{cell(diff(at15, r.k), '15')}{cell(r.end, 'e')}</tr>
+        ))}
+        <tr className="h-[30px]"><th scope="row" className="px-2 text-left font-medium">{t('playerSheet.level')}</th><td className="px-2 text-right tabular-nums">{level(at10)}</td><td className="px-2 text-right tabular-nums">{level(at15)}</td><td className="px-2 text-right text-ink-low">—</td></tr>
+      </tbody>
+    </table>
   )
 }
 
@@ -226,8 +227,16 @@ export function LaneDiffBlock(ctx: IndivCtx) {
   const series = (single ? g?.diffSeries : tot?.diffSeries) ?? null
   const lane = (single ? g?.laneSummary : tot?.laneSummary) ?? null
   const label = t(`playerSheet.diff.${key}`)
+  // The @10 / @15 gaps of the lane report, else the timeline's own (vsOpponent); the end from the match.
+  const opp = single ? g?.vsOpponent ?? null : tot
+  const snap = (w: 'at10' | 'at15'): LaneSnap | null => lane?.[w] ?? (opp?.[w] && (opp[w].goldDiff != null || opp[w].xpDiff != null)
+    ? { player: { cs: null, gold: null, xp: null, level: null }, opponent: null, diff: { cs: null, gold: opp[w].goldDiff, xp: opp[w].xpDiff, level: null } } as unknown as LaneSnap
+    : null)
+  const at10 = snap('at10'), at15 = snap('at15'), end = opp?.end ?? null
+  const hasGaps = !!(at10 || at15 || end?.goldDiff != null || end?.xpDiff != null)
   return (
-    <Section title={t('playerSheet.diffTitle')}
+    <>
+    <Section title={t('playerSheet.diffTitle')} detail={t('playerSheet.diffDetail')}
       right={series && (
         <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1 rounded-md border border-hextech-border-dim bg-hextech-dark p-0.5">
           {DIFF_KEYS.map((k) => (
@@ -236,17 +245,13 @@ export function LaneDiffBlock(ctx: IndivCtx) {
           ))}
         </div>
       )}>
-      {series ? <DiffChart values={series[key]} label={label} />
+      {series ? <DiffChart values={series[key]} label={label} note={hasGaps ? [lane ? t(`playerSheet.laneSource.${lane.source}`) : '', !single ? t('playerSheet.meanNote') : ''].filter(Boolean).join(' · ') : undefined} />
         : <WhyEmpty text={reason?.text ?? t('playerSheet.diffNoSeries')} />}
-      {lane
-        ? (
-          <>
-            <LaneTable at10={lane.at10} at15={lane.at15} />
-            <p className="text-[11px] text-hextech-text-dim">{t(`playerSheet.laneSource.${lane.source}`)}{!single && ` · ${t('playerSheet.meanNote')}`}</p>
-          </>
-        )
-        : series ? <WhyEmpty text={t('playerSheet.noLane')} /> : null}
     </Section>
+    <section className={cn(panel, 'space-y-1')} aria-label={t('playerSheet.gapsTitle')}>
+      {hasGaps ? <LaneGaps at10={at10} at15={at15} end={end} /> : <WhyEmpty text={series ? t('playerSheet.noLane') : reason?.text ?? t('playerSheet.noLane')} />}
+    </section>
+    </>
   )
 }
 
@@ -256,7 +261,7 @@ function ObjectiveRow({ line, active, onToggle }: { line: ObjectiveLine; active:
   const { t } = useTranslation()
   const pct = participationPct(line)
   return (
-    <tr className={cn('h-8', active && 'bg-hextech-gold/10')}>
+    <tr className={cn('h-[30px]', active && 'bg-hextech-gold/10')}>
       <th scope="row" className="px-1 text-left font-medium">
         <button type="button" onClick={onToggle} aria-pressed={active} title={t(active ? 'playerSheet.objFilterClear' : 'playerSheet.objFilterHint')}
           className={cn('w-full rounded px-1 py-1 text-left hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', active && 'text-hextech-gold')}>
@@ -277,10 +282,10 @@ function ObjectiveRow({ line, active, onToggle }: { line: ObjectiveLine; active:
   )
 }
 
-const OBJECTIVE_EVENTS_COLLAPSED = 5
+const OBJECTIVE_EVENTS_COLLAPSED = 4
 const OBJECTIVE_KINDS: ReadonlyArray<ObjectiveLine['kind'] | ''> = ['', 'dragon', 'elder', 'grubs', 'herald', 'baron', 'tower']
 
-export function ObjectivesBlock(ctx: IndivCtx) {
+export function ObjectivesBlock(ctx: IndivCtx & { part?: 'table' | 'events' }) {
   const { t } = useTranslation()
   const { single, g, tot } = useIndivView(ctx)
   const reason = useReason(ctx)
@@ -301,31 +306,9 @@ export function ObjectivesBlock(ctx: IndivCtx) {
   const setKindFilter = (f: ObjectiveLine['kind'] | null | ((k: ObjectiveLine['kind'] | null) => ObjectiveLine['kind'] | null)) => { const v = typeof f === 'function' ? f(kindFilter) : f; setKindParam(v ?? '') }
   const visible = useMemo(() => (kindFilter ? events.filter((x) => x.e.kind === kindFilter) : events), [events, kindFilter])
   const shown = showAll ? visible : visible.slice(0, OBJECTIVE_EVENTS_COLLAPSED)
-  return (
-    <Section title={t('playerSheet.objectivesTitle')}>
-      {!lines ? <WhyEmpty text={reason?.text ?? t('playerSheet.noObjectives')} />
-        : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-hextech-text">
-                <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
-                  <tr>
-                    <th scope="col" rowSpan={2} className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
-                    <th scope="colgroup" colSpan={2} className="border-l border-hextech-border-dim px-2 py-1 text-center font-semibold text-hextech-green">{t('playerSheet.objOursGroup')}</th>
-                    <th scope="colgroup" colSpan={2} className="border-l border-hextech-border-dim px-2 py-1 text-center font-semibold text-hextech-red">{t('playerSheet.objTheirsGroup')}</th>
-                  </tr>
-                  <tr>
-                    <th scope="col" className="border-l border-hextech-border-dim px-2 py-1 text-right font-semibold">{t('playerSheet.objWithYou')}</th>
-                    <th scope="col" className="px-2 py-1 text-right font-semibold">{t('playerSheet.objWithoutYou')}</th>
-                    <th scope="col" className="border-l border-hextech-border-dim px-2 py-1 text-right font-semibold">{t('playerSheet.objYouAround')}</th>
-                    <th scope="col" className="px-2 py-1 text-right font-semibold">{t('playerSheet.objYouAbsent')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hextech-border-dim">{lines.map((l) => <ObjectiveRow key={l.kind} line={l} active={kindFilter === l.kind} onToggle={() => { setKindFilter((k) => (k === l.kind ? null : l.kind)); setShowAll(false) }} />)}</tbody>
-              </table>
-            </div>
-            {!single && <p className="text-[11px] text-hextech-text-dim">{t('playerSheet.objDenom', { count: tot?.gamesWithObjectives ?? 0 })}</p>}
-            {!taken && <p className="text-xs text-hextech-text-dim">{t('playerSheet.objNone')}</p>}
+  const part = ctx.part
+  const eventList = (
+    <>
             {kindFilter && (
               <button type="button" onClick={() => setKindFilter(null)} aria-label={t('playerSheet.objFilterClear')}
                 className="inline-flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-0.5 text-[11px] text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
@@ -339,11 +322,48 @@ export function ObjectivesBlock(ctx: IndivCtx) {
               </ul>
             )}
             {visible.length > OBJECTIVE_EVENTS_COLLAPSED && (
-              <Button type="button" size="sm" variant="outline" className="w-full gap-1.5" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+              <Button type="button" size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
                 <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showAll && 'rotate-180')} aria-hidden />
                 {showAll ? t('playerSheet.objShowLess') : t('playerSheet.objShowAll', { count: visible.length })}
               </Button>
             )}
+    </>
+  )
+  if (part === 'events') {
+    if (!lines || events.length === 0) return null
+    return (
+      <Section title={t('playerSheet.objEvents')} detail={String(visible.length)}>
+        {eventList}
+      </Section>
+    )
+  }
+  return (
+    <Section title={t('playerSheet.objectivesTitle')} detail={!single ? t('playerSheet.objDenom', { count: tot?.gamesWithObjectives ?? 0 }) : undefined}>
+      {!lines ? <WhyEmpty text={reason?.text ?? t('playerSheet.noObjectives')} />
+        : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px] text-ink">
+                <thead className="t-colhead">
+                  <tr>
+                    <th scope="col" rowSpan={2} className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
+                    <th scope="colgroup" colSpan={2} className="border-l border-hextech-border-dim px-2 py-1 text-center font-semibold text-hextech-green">{t('playerSheet.objOursGroup')}</th>
+                    <th scope="colgroup" colSpan={2} className="border-l border-hextech-border-dim px-2 py-1 text-center font-semibold text-hextech-red">{t('playerSheet.objTheirsGroup')}</th>
+                  </tr>
+                  <tr>
+                    <th scope="col" className="border-l border-hextech-border-dim px-2 py-1 text-right font-semibold">{t('playerSheet.objWithYou')}</th>
+                    <th scope="col" className="px-2 py-1 text-right font-semibold">{t('playerSheet.objWithoutYou')}</th>
+                    <th scope="col" className="border-l border-hextech-border-dim px-2 py-1 text-right font-semibold">{t('playerSheet.objYouAround')}</th>
+                    <th scope="col" className="px-2 py-1 text-right font-semibold">{t('playerSheet.objYouAbsent')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hextech-border-dim">{lines.filter((l) => l.ours + l.theirs > 0 || kindFilter === l.kind).map((l) => <ObjectiveRow key={l.kind} line={l} active={kindFilter === l.kind} onToggle={() => { setKindFilter((k) => (k === l.kind ? null : l.kind)); setShowAll(false) }} />)}</tbody>
+              </table>
+            </div>
+            {!taken && <p className="text-xs text-hextech-text-dim">{t('playerSheet.objNone')}</p>}
+            {/* An objective nobody took is a row of zeros: one line instead (layout audit 02/12). */}
+            {taken && lines.some((l) => l.ours + l.theirs === 0) && <p className="text-xs text-ink-low">{t('playerSheet.objNoneTaken', { list: lines.filter((l) => l.ours + l.theirs === 0).map((l) => t(`playerSheet.obj.${l.kind}`)).join(', ') })}</p>}
+            {part !== 'table' && eventList}
           </>
         )}
     </Section>
@@ -352,15 +372,16 @@ export function ObjectivesBlock(ctx: IndivCtx) {
 
 function ObjectiveEventRow({ e, role, gameIndex, recordingId, showGame }: { e: ObjectiveEvent; role: string; gameIndex: number; recordingId: string | null | undefined; showGame: boolean }) {
   const { t } = useTranslation()
+  const gl = useGameLabel()
   const why = e.reason ? ` (${t(`playerSheet.objReason.${e.reason}`)})` : ''
   const noPit = e.kind === 'tower'
   const who = e.ours
     ? (e.involved ? `${t('playerSheet.objOursWith')}${why}` : t('playerSheet.objOursNotIn'))
     : noPit ? t('playerSheet.objTheirsTook') : e.involved ? `${t('playerSheet.objTheirsAround')}${why}` : t('playerSheet.objTheirsAbsent')
   return (
-    <li className="flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
-      <span className="w-12 font-mono tabular-nums text-hextech-text-bright">{e.clock}</span>
-      {showGame && <span className="font-mono text-[11px] text-hextech-gold">G{gameIndex}</span>}
+    <li className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[13px]">
+      <span className="w-11 tabular-nums text-ink-low">{e.clock}</span>
+      {showGame && <span className="text-xs font-semibold text-hextech-gold">{gl.of(gameIndex)}</span>}
       <span className="text-hextech-text">{t(`playerSheet.obj.${e.kind}`)}{e.subType ? ` · ${e.subType}` : ''}{e.lane ? ` · ${e.lane}` : ''}</span>
       <span className={cn(e.ours && e.involved ? 'text-hextech-green' : e.ours ? 'text-hextech-text-dim' : 'text-hextech-red/80')}>{who}</span>
       <span className="ml-auto flex items-center gap-2"><RulePills {...eventPills(e, role)} /><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={gameIndex} /></span>
@@ -376,45 +397,36 @@ const HL_DIGITS: Record<HighlightId, number> = {
 }
 const HL_SIGNED: ReadonlySet<HighlightId> = new Set<HighlightId>(['goldDiff15', 'csDiff15'])
 
-function HighlightItem({ h, good }: { h: Highlight; good: boolean }) {
-  const { t } = useTranslation()
+function highlightText(h: Highlight, t: (k: string, o?: Record<string, unknown>) => string) {
   const d = HL_DIGITS[h.id]
   const value = HL_SIGNED.has(h.id) ? signed(h.value, (n) => nf(n, d)) : `${nf(h.value, d)}${h.id === 'kpPct' ? ' %' : ''}`
-  const delta = h.deltaPct == null ? null : `${h.deltaPct > 0 ? '+' : h.deltaPct < 0 ? '−' : '±'}${nf(Math.abs(h.deltaPct), 0)} %`
-  return (
-    <li className="flex items-baseline justify-between gap-3 rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2 text-xs">
-      <span className="text-hextech-text">{t(`playerSheet.highlight.${h.id}`)}</span>
-      <span className="text-right font-mono tabular-nums">
-        <span className={good ? 'text-hextech-green' : 'text-hextech-red'}>{value}</span>
-        {delta && <span className="ml-2 text-hextech-text-dim">{delta} {t(`playerSheet.refSource.${h.referenceSource}`)}</span>}
-      </span>
-    </li>
-  )
+  const delta = h.deltaPct == null ? null : `${h.deltaPct > 0 ? '+' : h.deltaPct < 0 ? '−' : '±'}${nf(Math.abs(h.deltaPct), 0)} % ${t(`playerSheet.refSource.${h.referenceSource}`)}`
+  return `${t(`playerSheet.highlight.${h.id}`)} ${value}${delta ? ` (${delta})` : ''}`
 }
 
+/** « Points forts » and « À travailler » on one line, under the figures (layout audit 02/12). */
 export function HighlightsBlock(ctx: IndivCtx) {
   const { t } = useTranslation()
   const { single, g } = useIndivView(ctx)
   const reason = useReason(ctx)
   const hl = (single ? g?.highlights : ctx.indiv?.highlights) ?? null
   const ref = hl && [...hl.strengths, ...hl.weaknesses].some((h) => h.referenceSource === '30d')
+  if (!hl) {
+    return (
+      <section className={cn(panel, 'py-2')} aria-label={t('playerSheet.highlightsTitle')}>
+        <WhyEmpty text={reason?.text ?? t('playerSheet.noHighlights')} />
+      </section>
+    )
+  }
   return (
-    <Section title={t('playerSheet.highlightsTitle')}>
-      {!hl ? <WhyEmpty text={reason?.text ?? t('playerSheet.noHighlights')} />
-        : (
-          <>
-            <div className="grid gap-3 md:grid-cols-2">
-              {([['strengths', hl.strengths, true], ['weaknesses', hl.weaknesses, false]] as const).map(([k, list, good]) => (
-                <div key={k} className="space-y-1.5">
-                  <h4 className={cn('text-[11px] font-semibold uppercase tracking-wider', good ? 'text-hextech-green' : 'text-hextech-red')}>{t(`playerSheet.${k}`)}</h4>
-                  {list.length === 0 ? <p className="text-xs text-hextech-text-dim">{t('playerSheet.nothingMarked')}</p> : <ul className="space-y-1.5">{list.map((h) => <HighlightItem key={h.id} h={h} good={good} />)}</ul>}
-                </div>
-              ))}
-            </div>
-            <p className="text-[11px] text-hextech-text-dim">{t(ref ? 'playerSheet.highlightsNote30d' : 'playerSheet.highlightsNoteLane')}</p>
-          </>
-        )}
-    </Section>
+    <div className="grid gap-3 md:grid-cols-2" aria-label={t('playerSheet.highlightsTitle')} role="group" title={t(ref ? 'playerSheet.highlightsNote30d' : 'playerSheet.highlightsNoteLane')}>
+      {([['strengths', hl.strengths, true], ['weaknesses', hl.weaknesses, false]] as const).map(([k, list, good]) => (
+        <p key={k} className={cn(panel, 'flex min-h-10 items-center gap-3 py-2 text-[13px] text-ink')}>
+          <span className={cn('shrink-0 font-semibold', good ? 'text-hextech-green' : 'text-grave')}>{t(`playerSheet.${k}`)}</span>
+          <span className="min-w-0">{list.length === 0 ? <span className="text-ink-low">{t('playerSheet.nothingMarked')}</span> : list.map((h) => highlightText(h, t)).join(' · ')}</span>
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -447,21 +459,13 @@ export function ExtrasBlock(ctx: IndivCtx & { note?: string }) {
     ['objectivesStolen', fmtInt(get('objectivesStolen'))], ['visionPerMin', get('visionPerMin') == null ? null : nf(get('visionPerMin')!, 2)],
   ]
   const shown = items.filter(([, v]) => v != null) as Array<[ExtraKey, string]>
+  // A count at 0 (no triple kill, nothing stolen) says nothing: it goes in « À zéro : … ».
+  const ZEROABLE: ReadonlySet<ExtraKey> = new Set<ExtraKey>(['soloKills', 'doubleKills', 'tripleKills', 'quadraKills', 'pentaKills', 'killingSprees', 'objectivesStolen'])
   return (
-    <Section title={t('playerSheet.extrasTitle')}>
+    <Section title={t('playerSheet.extrasTitle')} detail={!single && shown.length > 0 ? ctx.note ?? t('playerSheet.extrasNote') : undefined}>
       {shown.length === 0
         ? <WhyEmpty text={ex ? t('playerSheet.noExtras') : reason?.text ?? t('playerSheet.noExtras')} />
-        : (
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-            {shown.map(([k, v]) => (
-              <div key={k} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-                <dt className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`playerSheet.extra.${k}`)}</dt>
-                <dd className="mt-0.5 font-mono text-base tabular-nums text-hextech-text-bright">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      {!single && shown.length > 0 && <p className="text-[11px] text-hextech-text-dim">{ctx.note ?? t('playerSheet.extrasNote')}</p>}
+        : <KeyValues zeroKeys items={shown.map(([k, v]) => ({ key: k, label: t(`playerSheet.extra.${k}`), value: v, zero: ZEROABLE.has(k) && get(k) === 0 }))} />}
     </Section>
   )
 }

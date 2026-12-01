@@ -4,7 +4,7 @@ import { AppLayout } from '@/components/Layout/AppLayout'
 import { OnboardingPage } from '@/pages/Onboarding/OnboardingPage'
 import { DashboardPage } from '@/pages/Dashboard/DashboardPage'
 import { SessionPage } from '@/pages/Session/SessionPage'
-import { ReviewPage } from '@/pages/Review/ReviewPage'
+import { ReviewHub } from '@/pages/Review/ReviewHub'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { GameEndNav } from '@/components/GameEndNav'
 import { PageCacheWarmup } from '@/components/PageCacheWarmup'
@@ -46,6 +46,7 @@ const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPag
 const SoloSessionSheetPage = lazy(() => import('@/pages/History/SoloSessionSheetPage').then((m) => ({ default: m.SoloSessionSheetPage })))
 const PlayerSheetPage = lazy(() => import('@/pages/TeamSessions/PlayerSheetPage').then((m) => ({ default: m.PlayerSheetPage })))
 const TeamSessionByIdPage = lazy(() => import('@/pages/TeamSessions/TeamSessionByIdPage').then((m) => ({ default: m.TeamSessionByIdPage })))
+const SessionsReviewPage = lazy(() => import('@/pages/TeamSessions/SessionsReviewPage').then((m) => ({ default: m.SessionsReviewPage })))
 
 export function App() {
   const user = useUserStore((s) => s.user)
@@ -91,7 +92,7 @@ export function App() {
             <Route path="/session" element={<SessionPage />} />
             <Route path="/record" element={<RecordPage />} />
             <Route path="/record/:recordingId" element={<RecordPlayerPage />} />
-            <Route path="/review" element={<ReviewPage />} />
+            <Route path="/review" element={<ReviewHub />} />
             <Route path="/external-review/:id" element={<ExternalReviewPage />} />
             <Route path="/analytics" element={<Navigate to="/stats?tab=progress" replace />} />
             <Route path="/history" element={<HistoryPage />} />
@@ -108,6 +109,7 @@ export function App() {
             <Route path="/coaching" element={<PanelErrorBoundary label="Coaching page"><CoachingPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions/:sessionId" element={<PanelErrorBoundary label="Team session"><TeamSessionByIdPage /></PanelErrorBoundary>} />
+            <Route path="/sessions-review" element={<PanelErrorBoundary label="Sessions review"><SessionsReviewPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId/player/:userId" element={<PanelErrorBoundary label="Player sheet"><PlayerSheetPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId" element={<PanelErrorBoundary label="Team session"><TeamSessionPage /></PanelErrorBoundary>} />
             <Route path="/help" element={<HelpPage />} />

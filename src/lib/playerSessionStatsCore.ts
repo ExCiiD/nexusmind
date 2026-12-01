@@ -181,7 +181,10 @@ function normalize(player: Record<RadarAxisKey, number>, opponent: Record<RadarA
 /** The radar of a player against his lane opponent, one game (`durationSec` = the game's length). Empty without opponent. */
 export function buildPlayerRadar(player: SynergyPlayerStats, opponent: SynergyPlayerStats | null, durationSec: number): RadarAxis[] {
   if (!opponent || durationSec <= 0) return []
+  // XP is unknown on both sides (a custom read before 02/12 without the client's total XP): drop the axis rather than
+  // draw a fake 0 vs 0 (user report 02/12).
   return normalize(radarRaw(player, durationSec / 60), radarRaw(opponent, durationSec / 60))
+    .filter((a) => !(a.key === 'xpPerMin' && a.playerRaw <= 0 && a.opponentRaw <= 0))
 }
 
 // ── Contract (docs/contracts/player-session-stats.md part B) ───────────────────────────────────────────────────

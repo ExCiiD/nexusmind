@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Segmented } from '@/components/analyst/shared'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Film, FileBarChart, GraduationCap, ListTree, Swords, Target } from 'lucide-react'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
@@ -46,6 +48,10 @@ export function CoachingPage() {
     { id: 'vod' as const, label: t('coaching.tabs.vod'), icon: Film, show: hasGroup },
     { id: 'reports' as const, label: t('coaching.tabs.reports'), icon: FileBarChart, show: isStaff },
   ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show), [t, hasGroup, isStaff, canLinkTeams])
+  // Layout audit 02/12: Review VOD in two views (the sessions, the team's Codex) instead of two stacked cards.
+  const [params, setParams] = useSearchParams()
+  const vodView: 'sessions' | 'codex' = params.get('vodView') === 'codex' ? 'codex' : 'sessions'
+  const setVodView = (v: 'sessions' | 'codex') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('vodView', v); return n }, { replace: true })
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), tabs[0]?.id ?? 'vod')
 
   const k = group?.id ?? 'none'
@@ -87,9 +93,10 @@ export function CoachingPage() {
             )}
             {tab === 'vod' && (
               <PanelErrorBoundary key={`vod-${k}`} label="VOD review">
-                <div className="space-y-4">
-                  <VodReviewSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} />
-                  <TeamCodexCard staffGroups={staffHere} />
+                <div className="space-y-3">
+                  <Segmented label={t('coachingV2.vodViews.label')} value={vodView} onChange={setVodView}
+                    options={[{ id: 'sessions', label: t('coachingV2.vodViews.sessions') }, { id: 'codex', label: t('coachingV2.vodViews.codex') }]} />
+                  {vodView === 'sessions' ? <VodReviewSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} /> : <TeamCodexCard staffGroups={staffHere} />}
                 </div>
               </PanelErrorBoundary>
             )}

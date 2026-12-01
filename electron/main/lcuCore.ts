@@ -204,6 +204,21 @@ const EVENT_TYPES = new Set(['CHAMPION_KILL', 'ELITE_MONSTER_KILL', 'BUILDING_KI
 const pos = (p: any) => (coord(p?.x) !== null && coord(p?.y) !== null ? { x: p.x, y: p.y } : undefined)
 
 /** The client's timeline → match-v5 shaped timeline (same participant ids as lcuGameToMatch). */
+/**
+ * The client's end-of-game stats have no total XP (match-v5 `champExperience`), so XP/min read 0 for every custom
+ * (user report 02/12). The timeline's last frame carries each player's XP: copy it when the field is missing.
+ */
+export function fillChampExperience(match: any, timelineV5: any): void {
+  const frames: any[] = timelineV5?.info?.frames ?? timelineV5?.frames ?? []
+  const last = frames[frames.length - 1]?.participantFrames
+  if (!last) return
+  for (const p of match?.info?.participants ?? []) {
+    if (typeof p.champExperience === 'number' && p.champExperience > 0) continue
+    const xp = last[String(p.participantId)]?.xp
+    if (typeof xp === 'number' && xp > 0) p.champExperience = xp
+  }
+}
+
 export function lcuTimelineToV5(timeline: any, match: any): any {
   const frames: any[] = Array.isArray(timeline?.frames) ? timeline.frames : []
   if (frames.length < 1 || frames.length > 400) throw new LcuShapeError('bad-timeline')

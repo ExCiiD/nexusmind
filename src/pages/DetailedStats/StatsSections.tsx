@@ -1,0 +1,277 @@
+import { useState, type ReactNode } from 'react'
+import { Loader2, TrendingUp } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { ChampName } from '@/components/ChampName'
+import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
+import { EmptyState } from '@/components/ui/data-state'
+import { WeeklyCodex } from '@/components/MicroReview/WeeklyCodex'
+import { CoachingPatternCard } from '@/components/Coaching/CoachingPatternCard'
+import { AssistantBestWorst, AssistantDrivers, AssistantInsightList, AssistantWeeklySummary, useAssistantReport } from '@/components/Assistant/AssistantCard'
+import { useProgress } from '@/hooks/useProgress'
+import { useUserStore } from '@/store/useUserStore'
+import { championPool, MIN_SAMPLE, type InsightGame } from '@/lib/statsInsights'
+import type { ProgressData, ProgressQueue } from '@/lib/playerProgressCore'
+import { wrText } from '@/lib/winrate'
+import { cn } from '@/lib/utils'
+import { ProgressBlock, ProfileFootprint } from '@/pages/Analytics/AnalyseFromDashboard'
+import { DaypartBlock, DurationBlock, IndicatorTable, InsightFilters, InsightsLoading, LeadPanel, TiltBlock, dec, enoughGames, useInsightGames } from './StatsInsightsTab'
+import { EngineView, ObjectivesView, PoolView, RolesView, SittingView, SynergyView, TimeView, useEngineFigures, useStatsNight } from './StatsSeason'
+import { StatsTimelineFigures } from './StatsTimelineFigures'
+import { AveragesTab, useAutoSnapshot } from './StatsLandingPage'
+import './StatsSections.css'
+
+/** The 7 section tabs of Statistiques › Analyse (DIRECTION « Lot 16, révision 2 »), in reading order. */
+export const STATS_SECTIONS = ['semaine', 'gagner', 'leviers', 'profil', 'champions', 'habitudes', 'moyennes'] as const
+export type StatsSection = (typeof STATS_SECTIONS)[number]
+export const isStatsSection = (v: string | null | undefined): v is StatsSection => !!v && (STATS_SECTIONS as readonly string[]).includes(v)
+
+/** The tabs whose content the queue / patch filters change (they sit on the right of the tab bar there). */
+const FILTERED: ReadonlySet<StatsSection> = new Set<StatsSection>(['gagner', 'profil', 'champions', 'habitudes'])
+
+/**
+ * Statistiques › Analyse, Lot 16 rév. 2: the former long page (≈ 25 stacked blocks) as 7 tabs that each fit one screen
+ * at 1440 × 900 and 1024 × 900. A sticky bar of pills; the tab lives in the URL (?tab=<section>, AnalyticsPage). Every
+ * figure of revision 1 stays; the donut, the 6-total row and the progression curve left as blocks (their numbers are
+ * on the « Moyennes » header line and in Statistiques › Progression).
+ */
+export function StatsSections({ section, onSection }: { section: StatsSection; onSection: (s: StatsSection) => void }) {
+  const { t } = useTranslation()
+  const [queue, setQueue] = useState<ProgressQueue>('both')
+  const [patch, setPatch] = useState<string | null>(null)
+  const progressQ = useProgress({ queue, patch })
+  const progress = progressQ.data ?? null
+  const autoSnapMsg = useAutoSnapshot()
+
+  return (
+    <div className="st-v">
+      <div className="st-tabs sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-1 pb-2.5 pt-1">
+        <div role="tablist" aria-label={t('statsSections.label')} className="flex flex-wrap gap-1.5">
+          {STATS_SECTIONS.map((s) => (
+            <button key={s} id={`st-tab-${s}`} type="button" role="tab" aria-selected={section === s} aria-controls="st-panel" className="st-tab" onClick={() => onSection(s)}>
+              {t(`statsSections.tab.${s}`)}
+            </button>
+          ))}
+        </div>
+        {FILTERED.has(section) && (progress || progressQ.data === null) && (
+          <div className="ml-auto"><InsightFilters queue={queue} patch={patch} onQueue={setQueue} onPatch={setPatch} progress={progress} /></div>
+        )}
+      </div>
+      {autoSnapMsg && <p className="mt-2 flex items-center gap-2 text-xs text-ink-low"><TrendingUp className="h-3.5 w-3.5" aria-hidden />{autoSnapMsg}</p>}
+
+      <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${section}`} className="pt-3">
+        {section === 'semaine' && <WeekSection />}
+        {section === 'gagner' && <WinSection progress={progress} />}
+        {section === 'leviers' && <LeversSection progress={progress} />}
+        {section === 'profil' && <ProfileSection queue={queue} />}
+        {section === 'champions' && <ChampionsSection queue={queue} patch={patch} />}
+        {section === 'habitudes' && <HabitsSection queue={queue} patch={patch} />}
+        {section === 'moyennes' && <AveragesTab />}
+      </div>
+    </div>
+  )
+}
+
+function Panel({ title, hint, className, children, label }: { title?: ReactNode; hint?: ReactNode; className?: string; children: ReactNode; label?: string }) {
+  return (
+    <section aria-label={label} className={cn('st-panel min-w-0 px-4 py-3', className)}>
+      {title && (
+        <div className="mb-2 flex flex-wrap items-baseline gap-x-2.5">
+          <h2 className="st-title">{title}</h2>
+          {hint && <span className="text-xs text-ink-low">{hint}</span>}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
+
+/** The insight games, with the loading and « not enough games » states every insight tab shares. */
+function WithGames({ children }: { children: (games: InsightGame[]) => ReactNode }) {
+  const { t } = useTranslation()
+  const games = useInsightGames()
+  if (games === null) return <InsightsLoading />
+  if (!enoughGames(games)) return <EmptyState title={t('statsInsights.notEnough')} />
+  return <>{children(games)}</>
+}
+
+/* ─── 1. Ta semaine ─── */
+
+function WeekSection() {
+  const { t } = useTranslation()
+  const user = useUserStore((s) => s.user)
+  const a = useAssistantReport('weekly')
+  return (
+    <div className="grid items-start gap-3 md:grid-cols-12">
+      <Panel className="space-y-2.5 md:col-span-8" label={t('assistant.title.weekly')}>
+        {!a.loaded ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
+          : !a.report ? <p className="text-sm text-ink-low">{t('assistant.empty.weekly')}</p>
+            : (
+              <>
+                <AssistantWeeklySummary a={a} className="st-verdict !text-ink-hi [&>span]:font-sans [&>span]:text-sm [&>span]:font-normal" />
+                <p className="text-xs text-ink-low">{t(a.report.intro.key, a.report.intro.params)}</p>
+                <AssistantInsightList a={a} />
+              </>
+            )}
+      </Panel>
+      <div className="space-y-3 md:col-span-4">
+        <Panel title={t('statsSections.week.priority')}><WeeklyCodex role={user?.mainRole} /></Panel>
+        <ProgressPanel />
+        <div className="empty:hidden"><CoachingPatternCard /></div>
+      </div>
+    </div>
+  )
+}
+
+/** « Progrès sur ton objectif » in its panel, or nothing when there is no progress to show. */
+function ProgressPanel() {
+  const { t } = useTranslation()
+  return (
+    <div className="st-panel px-4 py-3 [&:not(:has(section))]:hidden">
+      <ProgressBlock title={<h2 className="st-title mb-1">{t('dashboard.progress.title')}</h2>} />
+    </div>
+  )
+}
+
+/* ─── 2. Ce qui te fait gagner ─── */
+
+function WinSection({ progress }: { progress: ProgressData | null }) {
+  return (
+    <WithGames>
+      {(games) => (
+        <div className="space-y-3">
+          <Panel><LeadPanel progress={progress} games={games} /></Panel>
+          <Panel><IndicatorTable progress={progress} games={games} /></Panel>
+        </div>
+      )}
+    </WithGames>
+  )
+}
+
+/* ─── 3. Tes leviers ─── */
+
+function LeversSection({ progress }: { progress: ProgressData | null }) {
+  const { t } = useTranslation()
+  const a = useAssistantReport('weekly')
+  const none = <p className="text-sm text-ink-low">{t('statsSections.levers.none')}</p>
+  return (
+    <WithGames>
+      {(games) => (
+        // 1024: the two assistant panels stack in the first column; from 1280 they are columns of their own.
+        <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:grid-cols-3">
+          <div className="space-y-3 xl:contents xl:space-y-0">
+          <Panel title={t('assistant.drivers.title')}>{a.report?.drivers?.drivers.length ? <AssistantDrivers a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
+          <Panel title={t('assistant.bestWorst.title')}>{a.report?.bestWorst?.indicators.length ? <AssistantBestWorst a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
+          </div>
+          <Panel className="space-y-4">
+            <DurationBlock progress={progress} games={games} />
+            <TiltBlock progress={progress} games={games} />
+            <DaypartBlock games={games} />
+          </Panel>
+        </div>
+      )}
+    </WithGames>
+  )
+}
+
+/* ─── 4. Profil ─── */
+
+function ProfileSection({ queue }: { queue: ProgressQueue }) {
+  const { t } = useTranslation()
+  const user = useUserStore((s) => s.user)
+  const figures = useEngineFigures(queue)
+  return (
+    <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Panel title={t('dashboard.v3.print.title')} className="flex min-h-[520px] flex-col [&>*:last-child]:flex-1">
+        <ProfileFootprint role={user?.mainRole ?? null} />
+      </Panel>
+      <Panel>
+        {figures === undefined ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
+          : figures ? <EngineView figures={figures} />
+            : <p className="text-sm text-ink-low">{t('statsSections.profile.noEngine')}</p>}
+      </Panel>
+    </div>
+  )
+}
+
+/* ─── 5. Champions ─── */
+
+function ChampionsSection({ queue, patch }: { queue: ProgressQueue; patch: string | null }) {
+  const { t } = useTranslation()
+  const { night, names, hasGroup } = useStatsNight(queue, patch)
+  return (
+    <WithGames>
+      {(games) => {
+        const pool = championPool(games)
+        const deaths = new Map(pool.map((r) => [r.champion, r.avgDeaths]))
+        return (
+          <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <Panel>
+              {night ? <PoolView night={night} deaths={deaths} /> : night === undefined ? <InsightsLoading /> : <InsightPool games={games} />}
+            </Panel>
+            <div className="space-y-3">
+              {night && night.roles.length > 0 && <Panel><RolesView night={night} /></Panel>}
+              {night && hasGroup && (night.duo.length > 0 || night.teamPairs.length > 0)
+                ? <Panel><SynergyView night={night} names={names} hasGroup={hasGroup} /></Panel>
+                : night && <Panel title={t('statsSeason.synergy.title')}><p className="text-sm text-ink-low">{t(hasGroup ? 'statsSections.champions.noDuo' : 'statsSections.champions.noGroup')}</p></Panel>}
+              {night && <p className="px-1 text-xs text-ink-low">{t('statsSeason.basis', { count: night.games })}</p>}
+            </div>
+          </div>
+        )
+      }}
+    </WithGames>
+  )
+}
+
+/** The pool from the 50 latest games, where the season read (Stats nuit) does not exist (web build). */
+function InsightPool({ games }: { games: InsightGame[] }) {
+  const { t } = useTranslation()
+  const pool = championPool(games)
+  return (
+    <section aria-label={t('statsInsights.pool.title')}>
+      <h2 className="t-section mb-2">{t('statsInsights.pool.title')}</h2>
+      <DataTable>
+        <thead><tr>
+          <Th>{t('statsInsights.pool.champion')}</Th>
+          <Th align="right">{t('statsInsights.pool.games')}</Th>
+          <Th align="right">{t('statsInsights.pool.winrate')}</Th>
+          <Th align="right">KDA</Th>
+          <Th align="right">CS/min</Th>
+          <Th align="right">{t('statsInsights.pool.deaths')}</Th>
+        </tr></thead>
+        <tbody>
+          {pool.slice(0, 12).map((r) => (
+            <Tr key={r.champion} className={cn(r.games < MIN_SAMPLE && 'opacity-60')}>
+              <Td strong><ChampName id={r.champion} /></Td>
+              <Td numeric>{r.games}</Td>
+              <Td numeric className={wrText(r.winrate, r.games, r.games < MIN_SAMPLE)}>{r.winrate}&nbsp;%</Td>
+              <Td numeric strong>{dec(r.kda, 2)}</Td>
+              <Td numeric>{dec(r.csPerMin)}</Td>
+              <Td numeric>{dec(r.avgDeaths)}</Td>
+            </Tr>
+          ))}
+        </tbody>
+      </DataTable>
+      <p className="mt-2 text-xs text-ink-low">{t('statsInsights.v2.smallSample', { min: MIN_SAMPLE })}</p>
+    </section>
+  )
+}
+
+/* ─── 6. Habitudes et matchs ─── */
+
+function HabitsSection({ queue, patch }: { queue: ProgressQueue; patch: string | null }) {
+  const { t } = useTranslation()
+  const { night } = useStatsNight(queue, patch)
+  return (
+    <div className="space-y-3">
+      {night === undefined ? <InsightsLoading />
+        : night ? (
+          <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
+            <Panel className="[&:not(:has(section))]:hidden"><TimeView night={night} /></Panel>
+            <Panel className="[&:not(:has(section))]:hidden"><SittingView night={night} /></Panel>
+            <Panel className="[&:not(:has(section))]:hidden"><ObjectivesView night={night} /></Panel>
+          </div>
+        ) : <p className="text-sm text-ink-low">{t('statsSections.habits.none')}</p>}
+      <StatsTimelineFigures />
+    </div>
+  )
+}

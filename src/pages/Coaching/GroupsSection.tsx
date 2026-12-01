@@ -28,6 +28,8 @@ interface Props {
   active: Group | null
   myUserId: string
   reload: () => Promise<void>
+  /** More cards for the right column (Management: the notification preferences). */
+  aside?: React.ReactNode
 }
 
 /** Every group in one block: three rows visible, the rest scrolls. A row
@@ -74,7 +76,7 @@ function GroupList({ groups, active }: { groups: Group[]; active: Group | null }
   )
 }
 
-export function GroupsSection({ groups, active, myUserId, reload }: Props) {
+export function GroupsSection({ groups, active, myUserId, reload, aside }: Props) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [name, setName] = useState('')
@@ -150,7 +152,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
   const extraRoles = (role: GroupRole, staffRoles?: StaffRole[]): StaffRole[] => (staffRoles ?? []).filter((r) => r !== role)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <WellbeingConsentDialog
         open={consentAskOpen}
         onOpenChange={setConsentAskOpen}
@@ -169,51 +171,10 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
           if (g) void run(`del-${g.id}`, async () => { await window.api.collabDeleteGroup(g.id, 'DELETE'); await reload() })
         }}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-hextech-gold" />{t('coaching.groups.title')}
-          </CardTitle>
-          <CardDescription>{t('coaching.groups.desc')}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create() }}>
-            <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.create')}</div>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('coaching.groups.namePlaceholder')} />
-            <div className="flex gap-2">
-              <Select value={kind} onValueChange={(v) => setKind(v as GroupKind)}>
-                <SelectTrigger aria-label={t('a11y.groupKind')} className="w-44"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="team">{t('coaching.kinds.team')}</SelectItem>
-                  <SelectItem value="coaching">{t('coaching.kinds.coaching')}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button type="submit" disabled={!name.trim() || busy !== null} className="gap-1">
-                {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                {t('common.create')}
-              </Button>
-            </div>
-          </form>
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (code.trim() && joinRiotId) join() }}>
-            <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.join')}</div>
-            <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} placeholder="ABCD2345EF" />
-            {localRiotId ? (
-              <p className="text-xs text-hextech-text-dim">{t('coaching.groups.joinAs', { riotId: localRiotId })}</p>
-            ) : (
-              <div className="space-y-1">
-                <Input value={typedRiotId} onChange={(e) => setTypedRiotId(e.target.value)} maxLength={40} placeholder={t('coaching.groups.riotIdPlaceholder')} aria-label={t('coaching.groups.riotIdLabel')} />
-                <p className={cn('text-xs', typedRiotId && !joinRiotId ? 'text-hextech-red' : 'text-hextech-text-dim')}>{t(typedRiotId && !joinRiotId ? 'coaching.groups.riotIdInvalid' : 'coaching.groups.riotIdHint')}</p>
-              </div>
-            )}
-            <Button type="submit" variant="outline" disabled={!code.trim() || !joinRiotId || busy !== null}>
-              {busy === 'join' && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-              {t('coaching.groups.joinButton')}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {groups.length > 0 && <GroupList groups={groups} active={active} />}
+      {/* Layout audit 02/12: the picked group (members, roles, invites) on the left; creating / joining a group and the
+          list of groups in a sticky column on the right, at their content height. */}
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-3">
 
       {/* The group picked (here or in the page header) in detail. */}
       {active && [active].map((g) => {
@@ -223,7 +184,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
         const management = canEditCalendar(g.myRole, !!g.members.find((m) => m.userId === myUserId)?.isCaptain, g.myStaffRoles)
         return (
           <Card key={g.id}>
-            <CardHeader className="pb-2">
+            <CardHeader className="pb-2 pt-4">
               <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 <GroupLogo group={g} className="h-9 w-9" />
                 {g.name}
@@ -234,7 +195,9 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
                 ))}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3 pb-4">
+              {/* Layout audit 02/12: the logo and « je joue aussi » side by side, one line per member (staff boxes included). */}
+              <div className="grid items-stretch gap-3 empty:hidden lg:grid-cols-2">
               {management && <GroupLogoEditor group={g} onChanged={reload} />}
               {/* #48: the owner can also be one of the group's players. Hidden before the migration (no field) or
                   without the IPC. The main process reloads the groups after the change. */}
@@ -260,6 +223,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
                 <p id={`also-plays-hint-${g.id}`} className="mt-1 pl-6 text-xs text-hextech-text-dim">{t('coaching.groups.alsoPlays.hint')}</p>
                 </div>
               )}
+              </div>
               {/* #38: Riot ID check problems (conflict, not found), for the staff. */}
               {(staff || effectiveRoles(g.myRole, g.myStaffRoles).includes('manager')) && (
                 <RiotIdChecks
@@ -272,8 +236,8 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
               )}
               <ul className="divide-y divide-hextech-border-dim rounded-lg border border-hextech-border-dim text-sm">
                 {g.members.map((m) => (
-                  <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <span className="truncate text-hextech-text-bright">
+                  <li key={m.userId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1">
+                    <span className="min-w-0 flex-1 truncate text-hextech-text-bright">
                       {m.displayName || m.riotId || '—'}
                       {m.userId === myUserId && <span className="ml-1 text-xs text-hextech-text-dim">({t('coaching.comments.you')})</span>}
                       {(staff || effectiveRoles(g.myRole, g.myStaffRoles).includes('manager')) && (m.puuidStatus === 'conflict' || m.puuidStatus === 'not_found') && (
@@ -282,7 +246,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
                         </span>
                       )}
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-hextech-text-dim">
+                    <span className="order-3 flex items-center gap-2 text-xs text-hextech-text-dim">
                       {canChangeRoles(g.myRole) && m.role !== 'owner' && m.userId !== myUserId ? (
                         <Select
                           value={m.role}
@@ -328,7 +292,7 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
                     {/* #39: the owner adds staff roles on top of a member's main role (not for the owner, who holds
                         them all). Hidden before the migration (no staffRoles field) or without the IPC. */}
                     {g.myRole === 'owner' && m.role !== 'owner' && m.staffRoles !== undefined && window.api.collabSetMemberStaffRoles && (
-                      <fieldset className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs text-hextech-text-dim">
+                      <fieldset className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-hextech-text-dim">
                         <legend className="sr-only">{t('coaching.groups.staffRoles.legend', { name: m.displayName || m.riotId || '—' })}</legend>
                         <span aria-hidden>{t('coaching.groups.staffRoles.label')}</span>
                         {ASSIGNABLE_STAFF_ROLES.filter((r) => r !== m.role).map((r) => {
@@ -452,6 +416,56 @@ export function GroupsSection({ groups, active, myUserId, reload }: Props) {
           </Card>
         )
       })}
+      </div>
+      <div className="space-y-3 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-16.5rem)] xl:overflow-y-auto xl:pr-1">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-hextech-gold" />{t('coaching.groups.title')}
+          </CardTitle>
+          <CardDescription>{t('coaching.groups.desc')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create() }}>
+            <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.create')}</div>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('coaching.groups.namePlaceholder')} />
+            <div className="flex gap-2">
+              <Select value={kind} onValueChange={(v) => setKind(v as GroupKind)}>
+                <SelectTrigger aria-label={t('a11y.groupKind')} className="w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="team">{t('coaching.kinds.team')}</SelectItem>
+                  <SelectItem value="coaching">{t('coaching.kinds.coaching')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button type="submit" disabled={!name.trim() || busy !== null} className="gap-1">
+                {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {t('common.create')}
+              </Button>
+            </div>
+          </form>
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (code.trim() && joinRiotId) join() }}>
+            <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.join')}</div>
+            <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} placeholder="ABCD2345EF" />
+            {localRiotId ? (
+              <p className="text-xs text-hextech-text-dim">{t('coaching.groups.joinAs', { riotId: localRiotId })}</p>
+            ) : (
+              <div className="space-y-1">
+                <Input value={typedRiotId} onChange={(e) => setTypedRiotId(e.target.value)} maxLength={40} placeholder={t('coaching.groups.riotIdPlaceholder')} aria-label={t('coaching.groups.riotIdLabel')} />
+                <p className={cn('text-xs', typedRiotId && !joinRiotId ? 'text-hextech-red' : 'text-hextech-text-dim')}>{t(typedRiotId && !joinRiotId ? 'coaching.groups.riotIdInvalid' : 'coaching.groups.riotIdHint')}</p>
+              </div>
+            )}
+            <Button type="submit" variant="outline" disabled={!code.trim() || !joinRiotId || busy !== null}>
+              {busy === 'join' && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+              {t('coaching.groups.joinButton')}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {groups.length > 0 && <GroupList groups={groups} active={active} />}
+      {aside}
+      </div>
+      </div>
     </div>
   )
 }

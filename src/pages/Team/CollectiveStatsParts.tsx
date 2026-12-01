@@ -1,6 +1,6 @@
 /**
  * Lot 13 (DIRECTION « Lot 13 », maquette v2/38): the pieces of the Stats collectives page — the team KPIs, the sortable
- * players table with the role reference tint and the 8-week curve, « Qui porte l'équipe », a player's detail and the
+ * players table with the team best / worst highlight and the 8-week curve, « Qui porte l'équipe », a player's detail and the
  * phone cards. Assembled by CollectiveStatsTab.tsx; the numbers come from src/lib/collectiveStatsView.ts. Theme tokens
  * only: text stays neutral, colour only says better (win) or worse (grave).
  */
@@ -12,10 +12,9 @@ import { ChampName } from '@/components/ChampName'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
 import type { GuestMark } from '@/lib/guestMarkCore'
 import { GuestTag, trialFileHref } from '@/components/team/GuestMark'
-import type { RankReferenceTable } from '@/lib/rankReferenceCore'
 import {
-  FEW_GAMES, KEY_COLUMNS, carryRows, carryScale, refGap, weeklyWinRates, weeklyTrend,
-  type KeyColumn, type SortKey, type StatsWeek, type TeamTotals,
+  FEW_GAMES, carryRows, carryScale, weeklyWinRates, weeklyTrend,
+  type Extreme, type KeyColumn, type PlayerExtremes, type SortKey, type StatsWeek, type TeamTotals,
 } from '@/lib/collectiveStatsView'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -60,21 +59,21 @@ export interface Kpi { id: string; label: string; value: string; big?: boolean; 
 
 export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) {
   return (
-    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-4 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] lg:divide-x lg:divide-rule')} data-kpis>
+    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-3 border-y border-rule py-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] lg:divide-x lg:divide-rule')} data-kpis>
       {kpis.map((k) => (
         <div key={k.id} className={cn('min-w-0', compact ? 'bg-surface p-3' : 'lg:px-5 lg:first:pl-0')}>
           <p className="text-xs text-ink-low">{k.label}</p>
-          <div className="mt-1 flex items-end gap-3">
-            <span className={cn('font-display font-bold leading-none tabular-nums text-ink-hi', k.big && !compact ? 'text-5xl' : compact ? 'text-2xl' : 'text-3xl')}>{k.value}</span>
-            {!compact && k.spark && <Sparkline values={k.spark} width={k.big ? 96 : 80} className="mb-1" />}
+          <div className="mt-0.5 flex items-end gap-3">
+            <span className={cn('whitespace-nowrap font-display font-bold leading-none tabular-nums text-ink-hi', k.big && !compact ? 'text-3xl xl:text-4xl' : 'text-2xl')}>{k.value}</span>
+            {!compact && k.spark && <Sparkline values={k.spark} width={k.big ? 96 : 72} height={20} className="mb-0.5 hidden xl:block" />}
           </div>
           {k.bar && !compact && (
-            <div className="mt-2 flex h-1.5 w-full max-w-[180px] gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            <div className="mt-1.5 flex h-1.5 w-full max-w-[180px] gap-0.5 overflow-hidden rounded-full" aria-hidden>
               {k.bar.filter((b) => b.n > 0).map((b, i) => <span key={b.label} className={cn('h-full', ['bg-ink-hi', 'bg-ink', 'bg-ink-low'][i] ?? 'bg-ink-low')} style={{ flexGrow: b.n }} />)}
             </div>
           )}
           {(k.sub || k.delta) && (
-            <p className="mt-1.5 text-[11px] leading-snug text-ink-low">
+            <p className="mt-1 text-[11px] leading-snug text-ink-low">
               {k.sub}{k.sub && k.delta ? ' · ' : ''}{k.delta}
             </p>
           )}
@@ -96,7 +95,7 @@ export function useColumns(): Col[] {
     { key: 'games', label: t('team.collective.col.games'), hint: h('games'), group: 1, render: (p) => String(p.gamesPlayed), team: (x) => String(x.games) },
     { key: 'winRate', label: 'WR', hint: h('wr'), group: 1, render: (p) => `${Math.round(p.winRate)} %`, team: (x) => (x.winRate == null ? '—' : `${Math.round(x.winRate)} %`) },
     { key: 'kills', label: 'K', hint: h('k'), group: 2, render: (p) => nf(p.averages.kills, 1), team: (x) => nf(x.kills, 1) },
-    { key: 'deaths', label: 'D', hint: h('d'), group: 2, render: (p) => nf(p.averages.deaths, 1), team: (x) => nf(x.deaths, 1) },
+    { key: 'deaths', label: 'D', hint: h('d'), group: 2, keyCol: 'deaths', render: (p) => nf(p.averages.deaths, 1), team: (x) => nf(x.deaths, 1) },
     { key: 'assists', label: 'A', hint: h('a'), group: 2, render: (p) => nf(p.averages.assists, 1), team: (x) => nf(x.assists, 1) },
     { key: 'kda', label: 'KDA', hint: h('kda'), group: 2, keyCol: 'kda', render: (p) => nf(p.averages.kda, 2), team: (x) => nf(x.kda, 2) },
     { key: 'cs', label: 'CS', hint: h('cs'), group: 3, render: (p) => String(Math.round(p.averages.cs)), team: (x) => String(Math.round(x.cs)) },
@@ -126,10 +125,10 @@ function TrendCell({ weeks }: { weeks: StatsWeek[] | undefined }) {
   const { t } = useTranslation()
   const trend = weeklyTrend(weeks)
   const wr = weeklyWinRates(weeks)
-  if (trend == null) return <span className="text-[10px] text-ink-low">{t('team.collective.trendSoon')}</span>
+  if (trend == null) return <span className="whitespace-nowrap text-[10px] text-ink-low">{t('team.collective.trendSoon')}</span>
   return (
     <span className="flex items-center gap-1.5">
-      <Sparkline values={wr} width={64} height={18} label={t('team.collective.trendLabel', { from: Math.round(wr.find((v) => v != null) ?? 0), to: Math.round([...wr].reverse().find((v) => v != null) ?? 0) })} />
+      <Sparkline values={wr} width={52} height={16} label={t('team.collective.trendLabel', { from: Math.round(wr.find((v) => v != null) ?? 0), to: Math.round([...wr].reverse().find((v) => v != null) ?? 0) })} />
       <span className={cn('flex items-center text-[10px] font-semibold tabular-nums', trend > 0 ? 'text-win' : trend < 0 ? 'text-grave' : 'text-ink-low')}>
         {trend > 0 ? <ArrowUp className="h-3 w-3" aria-hidden /> : trend < 0 ? <ArrowDown className="h-3 w-3" aria-hidden /> : null}
         {trend === 0 ? '=' : Math.abs(trend)}
@@ -138,7 +137,10 @@ function TrendCell({ weeks }: { weeks: StatsWeek[] | undefined }) {
   )
 }
 
-export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, weeklyOf, reference, refLabel, selectedId, onSelect }: {
+/** The highlight of a team best / worst cell (decision 02/12: inside the team only). */
+export const extremeTint = (e: Extreme) => `color-mix(in srgb, var(--${e === 'best' ? 'win' : 'grave'}) 24%, transparent)`
+
+export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, weeklyOf, extremes, selectedId, onSelect }: {
   rows: SynergyPlayerStats[]
   guests: SynergyPlayerStats[]
   totals: TeamTotals | null
@@ -148,8 +150,8 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
   markOf: (p: SynergyPlayerStats) => GuestMark | null
   /** The player's weeks when the backend sends them; the « 8 sem. » column shows only then. */
   weeklyOf: ((p: SynergyPlayerStats) => StatsWeek[] | undefined) | null
-  reference: RankReferenceTable | null
-  refLabel: string | null
+  /** Who is the team's best / worst in each key column (teamExtremes), by member id. */
+  extremes: Map<string, PlayerExtremes>
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
@@ -160,7 +162,7 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
   const sortBtn = (key: SortKey, label: string, hint?: string, keyCol?: boolean, align = 'text-right') => {
     const on = sortKey === key
     return (
-      <th key={key} scope="col" aria-sort={on ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'} className={cn('whitespace-nowrap px-1.5 py-1.5 font-semibold', align, keyCol ? 'bg-ink/[0.06] text-ink-hi' : 'text-ink-low', key === 'name' && 'sticky left-0 z-20 bg-surface')}>
+      <th key={key} scope="col" aria-sort={on ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'} className={cn('whitespace-nowrap px-1 py-1 font-semibold', align, keyCol ? 'bg-ink/[0.06] text-ink-hi' : 'text-ink-low', key === 'name' && 'sticky left-0 z-20 bg-surface')}>
         <button type="button" title={hint} onClick={() => onSort(key)} className={cn('inline-flex items-center gap-0.5 rounded hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', on && 'text-brand')}>
           {label}{on && (sortDir === 'desc' ? <ArrowDown className="h-3 w-3" aria-hidden /> : <ArrowUp className="h-3 w-3" aria-hidden />)}
         </button>
@@ -168,13 +170,11 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
     )
   }
 
-  const cell = (p: SynergyPlayerStats, c: Col, few: boolean) => {
-    const gap = c.keyCol && !few ? refGap(p, c.keyCol, reference) : null
-    const tint = gap?.tone ? `color-mix(in srgb, var(--${gap.tone === 'above' ? 'win' : 'grave'}) ${Math.round(8 + gap.strength * 22)}%, transparent)` : undefined
-    const title = gap ? t(gap.tone === 'below' ? 'team.collective.gapBelow' : 'team.collective.gapAbove', { pct: Math.round(Math.abs(gap.gap) * 100), ref: nf(gap.reference, gap.reference < 10 ? 2 : 0) }) : undefined
+  const cell = (p: SynergyPlayerStats, c: Col) => {
+    const ext = c.keyCol ? extremes.get(p.memberId)?.[c.keyCol] : undefined
     return (
-      <td key={c.key} title={title} data-tint={gap?.tone ?? undefined} style={tint ? { backgroundColor: tint } : undefined}
-        className={cn('whitespace-nowrap px-1.5 py-2 text-right tabular-nums', c.key === 'winRate' ? 'font-semibold text-ink-hi' : 'text-ink', c.keyCol && !tint && 'bg-ink/[0.03]')}>
+      <td key={c.key} title={ext ? t(`team.collective.${ext}InTeam`) : undefined} data-tint={ext} style={ext ? { backgroundColor: extremeTint(ext) } : undefined}
+        className={cn('whitespace-nowrap px-1 py-1 text-right tabular-nums', c.key === 'winRate' || ext ? 'font-semibold text-ink-hi' : 'text-ink', c.keyCol && !ext && 'bg-ink/[0.03]')}>
         {c.render(p)}
       </td>
     )
@@ -188,19 +188,19 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
     return (
       <tr key={p.memberId} onClick={() => onSelect(p.memberId)} aria-selected={on} data-guest-row={mark ? mark.kind : undefined}
         className={cn('cursor-pointer border-t border-rule transition-colors hover:bg-ink/[0.04]', few && 'opacity-60', on && 'bg-brand/[0.07]', firstGuest && idx > 0 && 'border-t-2 border-t-rule-strong')}>
-        <td className={cn('sticky left-0 z-10 whitespace-nowrap py-2 pl-2 pr-3', on ? 'bg-raised' : 'bg-surface')}>
+        <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1 pl-2 pr-2', on ? 'bg-raised' : 'bg-surface')}>
           <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(p.memberId) }} className="block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-baseline gap-1.5">
               {href
                 ? <Link to={href} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink-hi hover:underline">{p.displayName}</Link>
                 : <span className="font-semibold text-ink-hi">{p.displayName}</span>}
+              <span className="text-[10px] text-ink-low">{t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })}</span>
               {mark && <GuestTag kind={mark.kind} />}
             </span>
-            <span className="block text-[10px] text-ink-low">{t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })}</span>
           </button>
         </td>
-        {weeklyOf && <td className="px-1.5 py-2">{few ? <span className="text-[10px] text-ink-low">{t('team.collective.fewGames')}</span> : <TrendCell weeks={weeklyOf(p)} />}</td>}
-        {cols.map((c) => cell(p, c, few))}
+        {weeklyOf && <td className="px-1 py-1">{few ? <span className="whitespace-nowrap text-[10px] text-ink-low">{t('team.collective.fewGames')}</span> : <TrendCell weeks={weeklyOf(p)} />}</td>}
+        {cols.map((c) => cell(p, c))}
       </tr>
     )
   }
@@ -210,7 +210,7 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
       <table className="w-full border-collapse text-xs">
         <thead>
           <tr className="text-[10px] uppercase tracking-wider text-ink-low">
-            {spans.map((s, i) => <th key={i} colSpan={s} className={cn('px-1.5 pt-2 text-center font-medium', i === 0 && 'sticky left-0 z-20 bg-surface')}>{GROUPS[i] ? t(GROUPS[i]) : ''}</th>)}
+            {spans.map((s, i) => <th key={i} colSpan={s} className={cn('px-1 pt-1.5 text-center font-medium', i === 0 && 'sticky left-0 z-20 bg-surface')}>{GROUPS[i] ? t(GROUPS[i]) : ''}</th>)}
           </tr>
           <tr className="border-b border-rule-strong">
             {sortBtn('name', t('team.statsTable.player'), undefined, false, 'text-left pl-2')}
@@ -223,37 +223,34 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
           {guests.map((p, i) => row(p, rows.length + i, i === 0))}
           {totals && (
             <tr className="border-t-2 border-rule-strong font-semibold" data-team-row>
-              <td className="sticky left-0 z-10 bg-surface py-2 pl-2 pr-3">
-                <span className="block text-ink-hi">{t('team.collective.teamRow')}</span>
-                <span className="block text-[10px] font-normal text-ink-low">{t('team.collective.teamRowHint')}</span>
+              <td className="sticky left-0 z-10 whitespace-nowrap bg-surface py-1 pl-2 pr-2" title={t('team.collective.teamRowHint')}>
+                <span className="text-ink-hi">{t('team.collective.teamRow')}</span>
               </td>
               {weeklyOf && <td />}
-              {cols.map((c) => <td key={c.key} className="whitespace-nowrap px-1.5 py-2 text-right tabular-nums text-ink-hi">{c.team ? c.team(totals) : '—'}</td>)}
+              {cols.map((c) => <td key={c.key} className="whitespace-nowrap px-1 py-1 text-right tabular-nums text-ink-hi">{c.team ? c.team(totals) : '—'}</td>)}
             </tr>
           )}
         </tbody>
       </table>
-      {refLabel && <p className="border-t border-rule px-3 py-2 text-[11px] text-ink-low">{t('team.collective.refLegend', { label: refLabel })}</p>}
     </div>
   )
 }
 
-/** « au-dessus du repère du rôle / en dessous » chips for the table header. */
-export function RefLegend({ label }: { label: string }) {
+/** « meilleur de l'équipe / moins bon de l'équipe » chips for the table header. */
+export function ExtremesLegend() {
   const { t } = useTranslation()
-  const chip = (tone: 'win' | 'grave') => <span className="inline-block h-2.5 w-3.5 rounded-sm" style={{ backgroundColor: `color-mix(in srgb, var(--${tone}) 28%, transparent)` }} />
+  const chip = (e: Extreme) => <span className="inline-block h-2.5 w-3.5 rounded-sm" style={{ backgroundColor: extremeTint(e) }} />
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-low">
-      <span className="flex items-center gap-1.5">{chip('win')}{t('team.collective.above')}</span>
-      <span className="flex items-center gap-1.5">{chip('grave')}{t('team.collective.below')}</span>
-      <span>{t('team.collective.refShort', { label })}</span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-low" data-legend>
+      <span className="flex items-center gap-1.5">{chip('best')}{t('team.collective.bestInTeam')}</span>
+      <span className="flex items-center gap-1.5">{chip('worst')}{t('team.collective.worstInTeam')}</span>
     </span>
   )
 }
 
 // ── Qui porte l'équipe ────────────────────────────────────────────────────────────────────────────────────────
 
-export function CarryPanel({ members }: { members: SynergyPlayerStats[] }) {
+export function CarryPanel({ members, bare }: { members: SynergyPlayerStats[]; /** Inside the lower panel: no frame, no title (the tab says it). */ bare?: boolean }) {
   const { t, i18n } = useTranslation()
   const rows = carryRows(members)
   const scale = carryScale(rows)
@@ -263,9 +260,9 @@ export function CarryPanel({ members }: { members: SynergyPlayerStats[] }) {
   const givers = rows.filter((r) => r.givesBack).map((r) => r.name)
   const takers = rows.filter((r) => !r.givesBack).map((r) => r.name)
   return (
-    <section className="space-y-3 rounded-lg border border-rule bg-surface p-4" data-carry>
+    <section className={cn('space-y-2', !bare && 'rounded-lg border border-rule bg-surface p-4')} data-carry>
       <div>
-        <h3 className="font-display text-lg font-bold text-ink-hi">{t('team.collective.carry.title')}</h3>
+        {!bare && <h3 className="font-display text-lg font-bold text-ink-hi">{t('team.collective.carry.title')}</h3>}
         <p className="text-xs text-ink-low">{t('team.collective.carry.hint')}</p>
       </div>
       <div className="grid grid-cols-[minmax(70px,auto)_1fr_auto_auto_auto] items-center gap-x-3 gap-y-0 text-[11px]">
@@ -279,11 +276,11 @@ export function CarryPanel({ members }: { members: SynergyPlayerStats[] }) {
         <span className="text-ink-low">KP</span>
         {rows.map((r) => (
           <div key={r.memberId} className="contents">
-            <span className="border-t border-rule py-2">
-              <span className="block font-semibold text-ink-hi">{r.name}</span>
-              <span className="block text-[10px] text-ink-low">{t(`team.pool.board.role.${(r.role || '').toUpperCase()}`, { defaultValue: r.role })}</span>
+            <span className="flex items-baseline gap-1.5 whitespace-nowrap border-t border-rule py-1">
+              <span className="font-semibold text-ink-hi">{r.name}</span>
+              <span className="text-[10px] text-ink-low">{t(`team.pool.board.role.${(r.role || '').toUpperCase()}`, { defaultValue: r.role })}</span>
             </span>
-            <span className="flex items-center gap-3 border-t border-rule py-2">
+            <span className="flex items-center gap-3 border-t border-rule py-1">
               <span className="relative h-3 min-w-[120px] flex-1" role="img" aria-label={t('team.collective.carry.rowLabel', { gold: nf(r.goldPct, 1), dmg: nf(r.damagePct, 1) })}>
                 <span className="absolute inset-x-0 top-1/2 h-px bg-rule" />
                 <span className={cn('absolute top-1/2 h-[3px] -translate-y-1/2 rounded', r.givesBack ? 'bg-win' : 'bg-brand/60')}
@@ -293,13 +290,13 @@ export function CarryPanel({ members }: { members: SynergyPlayerStats[] }) {
               </span>
               <span className="w-[86px] text-right tabular-nums text-ink">{nf(r.goldPct, 1)} → <b className="text-ink-hi">{nf(r.damagePct, 1)} %</b></span>
             </span>
-            <span className="border-t border-rule py-2 font-semibold tabular-nums text-ink-hi">{nf(r.damagePerGold, 1)}</span>
+            <span className="border-t border-rule py-1 font-semibold tabular-nums text-ink-hi">{nf(r.damagePerGold, 1)}</span>
             <Bar value={r.tankPct} max={Math.max(35, ...rows.map((x) => x.tankPct))} label={`${nf(r.tankPct, 1)} %`} />
             <Bar value={r.kpPct} max={100} label={`${Math.round(r.kpPct)} %`} />
           </div>
         ))}
       </div>
-      <p className="text-xs leading-relaxed text-ink">
+      <p className="text-xs leading-snug text-ink">
         {givers.length > 0 && t('team.collective.carry.givers', { names: list(givers), count: givers.length })}
         {givers.length > 0 && takers.length > 0 && ' '}
         {takers.length > 0 && t('team.collective.carry.takers', { names: list(takers), count: takers.length })}
@@ -310,7 +307,7 @@ export function CarryPanel({ members }: { members: SynergyPlayerStats[] }) {
 
 function Bar({ value, max, label }: { value: number; max: number; label: string }) {
   return (
-    <span className="flex items-center gap-1.5 border-t border-rule py-2">
+    <span className="flex items-center gap-1.5 border-t border-rule py-1">
       <span className="h-1.5 w-14 overflow-hidden rounded-full bg-rule"><span className="block h-full rounded-full bg-ink" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} /></span>
       <span className="w-11 text-right tabular-nums text-ink">{label}</span>
     </span>
@@ -332,16 +329,14 @@ function ChampRow({ c }: { c: SynergyPlayerStats['byChampion'][number] }) {
   )
 }
 
-export function PlayerDetail({ p, reference, weeks, totals, extra }: { p: SynergyPlayerStats; reference: RankReferenceTable | null; weeks: StatsWeek[] | undefined; totals: TeamTotals | null; /** The player's session sheets (decision 02/12). */ extra?: ReactNode }) {
+export function PlayerDetail({ p, extremes, weeks, totals, extra, bare }: { bare?: boolean; p: SynergyPlayerStats; extremes: PlayerExtremes | undefined; weeks: StatsWeek[] | undefined; totals: TeamTotals | null; /** The player's session sheets (decision 02/12). */ extra?: ReactNode }) {
   const { t } = useTranslation()
   const a = p.averages
   const few = p.gamesPlayed < FEW_GAMES
-  const gapOf = (col: KeyColumn) => (few ? null : refGap(p, col, reference))
   const vsRef = (col: KeyColumn) => {
-    const g = gapOf(col)
-    if (!g) return null
-    const pct = Math.round(g.gap * 100)
-    return <span className={cn(g.tone === 'above' ? 'text-win' : g.tone === 'below' ? 'text-grave' : 'text-ink-low')}>{t('team.collective.detail.vsRef', { pct: `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}` })}</span>
+    const e = extremes?.[col]
+    if (!e) return null
+    return <span className={e === 'best' ? 'text-win' : 'text-grave'}>{t(`team.collective.${e}InTeam`)}</span>
   }
   const tiles: Array<{ label: string; value: string; sub?: ReactNode; ref?: ReactNode }> = [
     { label: 'KDA', value: nf(a.kda, 2), sub: `${nf(a.kills, 1)} / ${nf(a.deaths, 1)} / ${nf(a.assists, 1)}`, ref: vsRef('kda') },
@@ -357,19 +352,19 @@ export function PlayerDetail({ p, reference, weeks, totals, extra }: { p: Synerg
   const wr = weeklyWinRates(weeks)
   const first = wr.find((v) => v != null), last = [...wr].reverse().find((v) => v != null)
   return (
-    <section className="space-y-3 rounded-lg border border-rule bg-surface p-4" data-player-detail>
+    <section className={cn('space-y-3', !bare && 'rounded-lg border border-rule bg-surface p-4')} data-player-detail>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg font-bold text-ink-hi">{p.displayName} · {t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })}</h3>
+        <h3 className={cn('font-display font-bold text-ink-hi', bare ? 'text-base' : 'text-lg')}>{p.displayName} · {t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })}</h3>
         <span className="text-xs text-ink-low">
           {Math.round(p.winRate)} % · {t('team.collective.detail.record', { wins: p.wins, losses: p.gamesPlayed - p.wins })} · {t('team.collective.detail.played', { n: p.gamesPlayed, total: totals?.games ?? p.gamesPlayed })}
         </span>
       </div>
       {few && <p className="text-xs text-ink-low">{t('team.collective.fewGamesLong', { min: FEW_GAMES })}</p>}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-3">
+      <div className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-3', bare && 'lg:grid-cols-5 xl:grid-cols-9')}>
         {tiles.map((x) => (
-          <div key={x.label} className="bg-surface p-2.5">
+          <div key={x.label} className="bg-surface px-2.5 py-2">
             <p className="text-[10px] uppercase tracking-wider text-ink-low">{x.label}</p>
-            <p className="font-display text-xl font-bold tabular-nums text-ink-hi">{x.value}</p>
+            <p className="font-display text-lg font-bold leading-tight tabular-nums text-ink-hi">{x.value}</p>
             {x.sub && <p className="text-[10px] text-ink-low">{x.sub}</p>}
             {x.ref && <p className="text-[10px]">{x.ref}</p>}
           </div>
@@ -390,7 +385,6 @@ export function PlayerDetail({ p, reference, weeks, totals, extra }: { p: Synerg
           </div>
         )}
       </div>
-      {KEY_COLUMNS.length > 0 && reference == null && <p className="text-[11px] text-ink-low">{t('team.collective.noReference')}</p>}
       {extra}
     </section>
   )

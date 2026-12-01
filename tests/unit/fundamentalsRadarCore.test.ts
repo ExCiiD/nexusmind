@@ -72,9 +72,10 @@ describe('radarPolygonPoints', () => {
 })
 
 describe('support radar', () => {
-  it('uses support axes for UTILITY and laner axes otherwise', async () => {
+  it('Empreinte KPIs are LOCKED (user, 02/12): the same 9 axes for every role, support included', async () => {
     const { radarAxesForRole, SUPPORT_RADAR_AXES, RADAR_AXES } = await import('../../src/lib/fundamentalsRadarCore')
-    expect(radarAxesForRole('UTILITY')).toBe(SUPPORT_RADAR_AXES)
+    expect(RADAR_AXES.map((a) => a.label)).toEqual(['KDA', 'CS/m', 'Gold/m', 'DMG/m', 'KP', 'FB', 'CS@15', 'XP@15', 'Gold@15'])
+    expect(radarAxesForRole('UTILITY')).toBe(RADAR_AXES)
     expect(radarAxesForRole('JUNGLE')).toBe(RADAR_AXES)
     expect(radarAxesForRole(null)).toBe(RADAR_AXES)
     expect(SUPPORT_RADAR_AXES).toHaveLength(9)

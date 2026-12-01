@@ -3,7 +3,7 @@ import * as notifications from '@/lib/notificationsCore'
 import * as team from '@/lib/teamCore'
 import { assertScoutMemberCount } from '@/lib/scoutEngine'
 import { scoutMemberWeb, autoFillPoolWeb, scoutTeamWeb, scoutCancelWeb, onScoutProgressWeb } from './scoutingWeb'
-import { computeCollectiveStatsWeb, computeCombinedStatsWeb, computeCustomStatsWeb, computeTeamSynergyStatsWeb, listCustomGamesWeb, onCollectiveStatsProgressWeb } from './teamStatsWeb'
+import { computeCollectiveStatsWeb, computeCombinedStatsWeb, computeCustomStatsWeb, computeSessionsReviewWeb, computeTeamSynergyStatsWeb, listCustomGamesWeb, onCollectiveStatsProgressWeb, onSessionsReviewProgressWeb } from './teamStatsWeb'
 import { analystWebApi } from './analystWeb'
 import { cardChampionWebApi } from './cardChampionWeb'
 import { teamSessionHistoryWebApi } from './teamSessionHistoryWeb'
@@ -517,6 +517,10 @@ export const webApi = {
   computeCollectiveStats: (teamId: string, opts: import('@/lib/collectiveStatsCore').CollectiveStatsOptions) =>
     computeCollectiveStatsWeb(requireActiveGroup(), teamId, opts),
   onCollectiveStatsProgress: onCollectiveStatsProgressWeb,
+  // « Bilan des sessions » (docs/contracts/bilan-sessions.md): same shared loader as the desktop.
+  computeSessionsReview: (groupId: string, opts: import('@/lib/sessionsReviewCore').SessionsReviewOptions) =>
+    computeSessionsReviewWeb(groupId, opts),
+  onSessionsReviewProgress: onSessionsReviewProgressWeb,
   computeCustomStats: (teamId: string, gameType: 'scrim' | 'tournament' | 'all') =>
     computeCustomStatsWeb(requireActiveGroup(), teamId, gameType),
   listCustomGames: (teamId: string, gameType?: 'scrim' | 'tournament') =>

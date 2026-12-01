@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { carryRows, carryScale, kpiDelta, refGap, sortPlayers, teamTotals, weeklyTrend, weeklyWinRates, minutesOf } from '../../src/lib/collectiveStatsView'
+import { carryRows, carryScale, kpiDelta, sortPlayers, teamExtremes, teamTotals, weeklyTrend, weeklyWinRates } from '../../src/lib/collectiveStatsView'
 import type { SynergyPlayerStats } from '../../src/lib/synergyStats'
-import type { RankReferenceTable } from '../../src/lib/rankReferenceCore'
 
 function player(id: string, role: string, over: Partial<SynergyPlayerStats> & { a?: Partial<SynergyPlayerStats['averages']>; s?: Partial<SynergyPlayerStats['shares']> } = {}): SynergyPlayerStats {
   const { a, s, ...rest } = over
@@ -13,11 +12,6 @@ function player(id: string, role: string, over: Partial<SynergyPlayerStats> & { 
     ...rest,
   }
 }
-
-const table = {
-  v: 1, source: 'lobbies', labelKey: 'x', season: 2026, patches: [], builtAt: '', games: 1, queueId: 420, minDurationSec: 900,
-  roles: { BOTTOM: { kda: { n: 1, mean: 3 }, csm: { n: 1, mean: 8 }, goldm: { n: 1, mean: 400 }, dmgm: { n: 1, mean: 1000 }, kp: { n: 1, mean: 50 }, vspm: { n: 1, mean: 1 } } },
-} as unknown as RankReferenceTable
 
 describe('teamTotals', () => {
   it('sums per-game figures, KDA from the sums, KP weighted by games', () => {
@@ -50,23 +44,25 @@ describe('sortPlayers', () => {
   })
 })
 
-describe('refGap', () => {
-  it('tints above / below the role reference, nothing under 5 %, capped strength', () => {
-    expect(refGap(player('r', 'ADC', { a: { goldPerMin: 500 } }), 'goldPerMin', table)).toMatchObject({ tone: 'above', reference: 400 })
-    expect(refGap(player('r', 'ADC', { a: { goldPerMin: 410 } }), 'goldPerMin', table)?.tone).toBeNull()
-    expect(refGap(player('r', 'ADC', { a: { kda: 1 } }), 'kda', table)).toMatchObject({ tone: 'below', strength: 1 })
+describe('teamExtremes (decision 02/12: inside the team only)', () => {
+  const team = [
+    player('top', 'TOP', { a: { kda: 2.5, deaths: 4.2, goldPerMin: 420 } }),
+    player('mid', 'MID', { a: { kda: 4.1, deaths: 2.1, goldPerMin: 470 } }),
+    player('adc', 'ADC', { a: { kda: 3.3, deaths: 3, goldPerMin: 470 } }),
+  ]
+  it('marks the best and the worst, lower is better for deaths, ties all marked', () => {
+    const e = teamExtremes(team)
+    expect(e.get('mid')).toMatchObject({ kda: 'best', deaths: 'best', goldPerMin: 'best' })
+    expect(e.get('top')).toMatchObject({ kda: 'worst', deaths: 'worst', goldPerMin: 'worst' })
+    expect(e.get('adc')?.kda).toBeUndefined()
+    expect(e.get('adc')?.goldPerMin).toBe('best')
   })
-
-  it('compares vision per minute (the table shows it per game)', () => {
-    // 25 VS over 25 min = 1 / min = the reference
-    expect(minutesOf(player('r', 'ADC'))).toBe(25)
-    expect(refGap(player('r', 'ADC'), 'visionScore', table)?.tone).toBeNull()
+  it('a column stays neutral when everyone is equal', () => {
+    expect(teamExtremes(team).get('mid')?.csPerMin).toBeUndefined()
   })
-
-  it('no tint without a reference, a known role, or enough games', () => {
-    expect(refGap(player('r', 'ADC'), 'kda', null)).toBeNull()
-    expect(refGap(player('r', 'TOP'), 'kda', table)).toBeNull()
-    expect(refGap(player('r', 'ADC', { gamesPlayed: 3 }), 'kda', table)).toBeNull()
+  it('nothing under 3 players with enough games', () => {
+    expect(teamExtremes(team.slice(0, 2)).size).toBe(0)
+    expect(teamExtremes([...team.slice(0, 2), player('sup', 'SUPPORT', { gamesPlayed: 3, a: { kda: 9 } })]).size).toBe(0)
   })
 })
 

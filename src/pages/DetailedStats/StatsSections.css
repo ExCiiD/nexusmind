@@ -1,0 +1,120 @@
+/*
+ * Statistiques › Analyse, Lot 16 rév. 2 (DIRECTION « Lot 16, révision 2 », mock-ups v2/42-statistiques-r2-*): 7 tabs
+ * that each fit one screen, in the Cendre et or language of the dashboard (Lot 14): bronze panels with a light top
+ * edge, condensed capitals on the titles, compact tables. Every colour is a theme token or a mix of them.
+ */
+.st-v {
+  --st-bronze: color-mix(in oklab, var(--series-gold) 42%, var(--rule));
+  --row-h: 29px;
+}
+
+.st-v .st-panel {
+  background: color-mix(in srgb, var(--surface) var(--app-panel-opacity, 90%), transparent);
+  border: 1px solid var(--st-bronze);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--series-gold) 9%, transparent);
+}
+
+/* Titles: condensed capitals, as the dashboard blocks. */
+h1.st-h1.st-h1,
+.st-v .st-title.st-title,
+.st-v .t-section,
+.st-v .st-verdict,
+.st-v .st-num {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+}
+h1.st-h1.st-h1 {
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+/* Doubled class: index.css sets every h1–h3 face with :is()/:not() selectors written outside the layers. */
+.st-v .st-title.st-title,
+.st-v .t-section {
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+.st-v .st-verdict {
+  font-size: 25px;
+  line-height: 29px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-hi);
+}
+.st-v .st-num { letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+
+/* Section tabs: pills on one line, kept at the top while the page scrolls. */
+.st-tabs {
+  background: color-mix(in srgb, var(--ground) 94%, transparent);
+  backdrop-filter: blur(6px);
+}
+.st-tab {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 4px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  transition: color 120ms, border-color 120ms, background-color 120ms;
+}
+.st-tab:hover { color: var(--text-hi); border-color: var(--st-bronze); }
+.st-tab[aria-selected='true'] {
+  color: var(--text-hi);
+  border-color: var(--series-gold);
+  background: color-mix(in srgb, var(--series-gold) 12%, transparent);
+}
+.st-tab:focus-visible { outline: 2px solid var(--link, var(--series-gold)); outline-offset: 2px; }
+
+/* Compact tables (the page is read on one screen). */
+.st-v table td { padding-top: 2px; padding-bottom: 2px; }
+.st-v table th { padding-top: 4px; padding-bottom: 4px; position: static; background: transparent; }
+.st-v table td.text-right,
+.st-v table th { white-space: nowrap; }
+
+/* The week's Codex priority sits in its own panel: no rule above it. */
+.st-v [data-testid='weekly-codex'] { border-top: 0; padding-top: 0; }
+/* …and its inline « Priorité de la semaine : » lead repeats the panel title. */
+.st-v [data-testid='weekly-codex'] > p > span > span:first-child { display: none; }
+
+/* Timeline figures: the session sheet's tiles read as two columns of compact rows here. */
+.st-v .st-figures dl.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.st-v .st-figures dl.grid > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+  border-radius: 0;
+  background: none;
+}
+.st-v .st-figures dl.grid dt { font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); }
+.st-v .st-figures dl.grid dd { margin: 0; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--text-hi); }
+/* …and the sheet's own inner panel melts into ours (its title takes the panel title style). */
+.st-v .st-figures .st-panel > section { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; }
+.st-v .st-figures .st-panel > section > div:first-child h3 {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-hi);
+}
+.st-v .st-figures table td,
+.st-v .st-figures table th { padding-top: 2px; padding-bottom: 2px; }
+
+/* 1024 px: the tabs keep their columns with a slightly smaller text (DIRECTION Lot 16 rév. 2). */
+@media (max-width: 1279px) {
+  .st-v { --row-h: 26px; }
+  .st-v .st-panel { font-size: 12.5px; }
+  .st-v .st-verdict { font-size: 22px; line-height: 26px; }
+}

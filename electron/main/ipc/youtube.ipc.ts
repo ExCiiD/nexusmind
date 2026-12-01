@@ -16,6 +16,7 @@
  * scripts/release.ps1). Never committed, never logged. Without them, the upload is off (youtubeUploadAvailable()).
  */
 import { ipcMain, shell, app, safeStorage } from 'electron'
+import { trackBusy } from '../busyWork'
 import { createServer } from 'http'
 import { AddressInfo } from 'net'
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs'
@@ -416,7 +417,10 @@ async function uploadWithoutAudio(sender: Electron.WebContents | null, opts: { f
   }
 }
 
-async function uploadVideo(sender: Electron.WebContents | null, opts: { filePath: string; title: string; description?: string; visibility?: Visibility }, run: UploadRun = {}, preparedCopy = false): Promise<{ videoId: string; url: string }> {
+/** An upload keeps the silent update waiting until it ends (busyWork.ts). */
+const uploadVideo = (...args: Parameters<typeof uploadVideoNow>): ReturnType<typeof uploadVideoNow> => trackBusy('youtube upload', uploadVideoNow(...args))
+
+async function uploadVideoNow(sender: Electron.WebContents | null, opts: { filePath: string; title: string; description?: string; visibility?: Visibility }, run: UploadRun = {}, preparedCopy = false): Promise<{ videoId: string; url: string }> {
     const progress = (percent: number) => {
       if (sender && !sender.isDestroyed()) sender.send('youtube:upload-progress', { jobId, percent })
       run.onProgress?.(percent)

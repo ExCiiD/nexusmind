@@ -22,7 +22,9 @@ describe('appearanceVars', () => {
   it('drops the image and the filter in solid-color mode', () => {
     const v = appearanceVars({ ...DEFAULT_APPEARANCE, imageOn: true, mode: 'color', solidColor: '#101826', tintStrength: 80 })
     expect(v['--app-bg-image']).toBe('none')
-    expect(v['--app-bg-color']).toBe('#101826')
+    // Lot 17: a plain colour is a veil over the theme's ground, it never replaces it.
+    expect(v['--app-bg-color']).toContain('var(--ground)')
+    expect(v['--app-bg-color']).toContain('#101826')
     expect(v['--app-bg-tint-opacity']).toBe('0')
   })
 

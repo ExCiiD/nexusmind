@@ -4,6 +4,7 @@ import { appendFile, createWriteStream, mkdirSync, renameSync, statSync, unlinkS
 import { join } from 'path'
 import { ensureRecordingsDir, getFfmpegBinaryPath, getFileSize, QUALITY_HEIGHT, type RecordingSettings } from './recorder'
 import { concatArgs, concatListText, remuxArgs, type RecordingSegment, type RemuxMode } from './remuxCore'
+import { trackChild } from './busyWork'
 
 /**
  * 29/11/2026: the recorder's events also go to `<userData>/logs/recording.log` (the main console is not kept): the 0:08
@@ -468,7 +469,7 @@ export class WgcRecorder {
     const t0 = Date.now()
 
     const run = (mode: RemuxMode) => new Promise<void>((resolve, reject) => {
-      const proc = spawn(bin, argsFor(mode), { windowsHide: true })
+      const proc = trackChild(spawn(bin, argsFor(mode), { windowsHide: true }), 'ffmpeg remux')
       let stderr = ''
       proc.stderr.on('data', (d) => { stderr += d.toString() })
       proc.on('error', (err) => reject(err))

@@ -34,10 +34,12 @@ interface CommentThreadProps {
   /** Hide entirely when there is nothing to show (player side). */
   hideWhenEmpty?: boolean
   onLoaded?: (comments: ReviewComment[]) => void
+  /** One-line composer, no « no comment yet » line (many threads side by side). */
+  compact?: boolean
 }
 
 /** Coach ↔ player conversation on one review, optionally at a video timestamp. */
-export function CommentThread({ reviewId, playerId, groupId, gameId, myUserId, authorName, hideWhenEmpty, onLoaded }: CommentThreadProps) {
+export function CommentThread({ reviewId, playerId, groupId, gameId, myUserId, authorName, hideWhenEmpty, onLoaded, compact = false }: CommentThreadProps) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [comments, setComments] = useState<ReviewComment[] | null>(null)
@@ -98,8 +100,8 @@ export function CommentThread({ reviewId, playerId, groupId, gameId, myUserId, a
   if (hideWhenEmpty && comments.length === 0) return null
 
   return (
-    <div className="space-y-3">
-      {comments.length === 0 && <p className="text-xs text-hextech-text-dim">{t('coaching.comments.empty')}</p>}
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
+      {comments.length === 0 && !compact && <p className="text-xs text-hextech-text-dim">{t('coaching.comments.empty')}</p>}
       <ul className="space-y-2">
         {comments.map((c) => {
           const mine = c.authorId === myUserId
@@ -139,7 +141,18 @@ export function CommentThread({ reviewId, playerId, groupId, gameId, myUserId, a
         })}
       </ul>
 
-      {targetGroup && (
+      {targetGroup && compact && (
+        // Layout audit 02/12: one line (comment, time, send) where many threads sit side by side (Coaching journal).
+        <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); if (!busy && body.trim()) void send() }}>
+          <Input value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} className="h-8 min-w-0 flex-1 text-[13px]"
+            placeholder={isPlayer ? t('coaching.comments.replyPlaceholder') : t('coaching.comments.placeholder')} aria-label={isPlayer ? t('coaching.comments.replyPlaceholder') : t('coaching.comments.placeholder')} />
+          <Input value={time} onChange={(e) => setTime(e.target.value)} placeholder="12:34" className="h-8 w-16 text-[13px]" aria-label={t('coaching.comments.timeLabel')} title={t('coaching.comments.timeHint')} />
+          <Button type="submit" size="sm" className="h-8 px-2" disabled={busy || !body.trim()} aria-label={t('coaching.comments.send')}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          </Button>
+        </form>
+      )}
+      {targetGroup && !compact && (
         <div className="space-y-2">
           <Textarea
             value={body}

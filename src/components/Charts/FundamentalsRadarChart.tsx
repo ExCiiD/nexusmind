@@ -52,10 +52,10 @@ export function FundamentalsRadarChart({ points, size = 180 }: Props) {
         )
       })}
 
-      {/* Snapshot (longer window) — dashed */}
-      <polygon points={snapshotPoly} fill="none" stroke="var(--field)" strokeWidth={1} strokeDasharray="3 2" />
-      {/* Recent form — solid gold */}
-      <polygon points={recentPoly} fill="none" stroke="var(--text-hi)" strokeWidth={1.5} />
+      {/* Recent form — filled gold (same two shapes as the dashboard Empreinte, DECISIONS 02/12) */}
+      <polygon points={recentPoly} fill="var(--series-gold)" fillOpacity={0.24} stroke="var(--series-gold)" strokeWidth={1.5} />
+      {/* Snapshot (longer window) — thin dashed outline */}
+      <polygon points={snapshotPoly} fill="none" stroke="var(--text-low)" strokeWidth={1} strokeDasharray="4 3" />
     </svg>
   )
 }

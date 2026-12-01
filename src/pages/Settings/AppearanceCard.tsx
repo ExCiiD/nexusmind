@@ -6,7 +6,7 @@ import { Segmented } from '@/components/analyst/shared'
 import { Switch } from '@/components/ui/switch'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
-import { applyTheme, getStoredTheme, getCustomPalette, saveCustomPalette, resolveTheme, COLOR_THEMES, DEFAULT_CUSTOM_PALETTE, type ColorTheme, type CustomPalette } from '@/lib/theme'
+import { ThemeSection } from './ThemeSection'
 import { saveLocalImage, deleteLocalImage } from '@/lib/localImageStore'
 import {
   BACKGROUND_IMAGES,
@@ -20,8 +20,6 @@ import {
   CUSTOM_IMAGE_ID,
   type AppearancePrefs,
 } from '@/lib/appearance'
-
-const THEME_IDS = COLOR_THEMES.filter((id): id is Exclude<ColorTheme, 'custom'> => id !== 'custom')
 
 /** Quick picks for the color filter / solid color — the native color input
  *  stays available for anything else. */
@@ -38,25 +36,12 @@ const PANEL_PRESETS = [{ id: 'glass', value: 60 }, { id: 'balanced', value: 90 }
  */
 export function AppearanceCard() {
   const { t } = useTranslation()
-  const [theme, setTheme] = useState<ColorTheme>(() => getStoredTheme())
   const [prefs, setPrefs] = useState<AppearancePrefs>(() => getStoredAppearance())
-  const [palette, setPalette] = useState<CustomPalette>(() => getCustomPalette())
   const [customUrl, setCustomUrl] = useState<string | null>(() => getCustomImageUrl())
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const chooseTheme = (id: ColorTheme) => {
-    applyTheme(id, palette)
-    setTheme(id)
-  }
-  const updatePalette = (patch: Partial<CustomPalette>) => {
-    const next = { ...palette, ...patch }
-    setPalette(next)
-    saveCustomPalette(next)
-    applyTheme('custom', next)
-    setTheme('custom')
-  }
   /** The picture is downscaled and kept in this device's IndexedDB only. */
   const onPickImage = async (file: File | undefined) => {
     if (!file) return
@@ -116,36 +101,7 @@ export function AppearanceCard() {
       <h2 id="ap-title" className="t-section">{t('appearance.title')}</h2>
       <p className="mt-1 text-sm text-ink-low">{t('appearance.desc')}</p>
 
-      {/* ── Theme: a real preview of each (annotated line, curve, button) ── */}
-      <div className="mt-5">
-        <h3 className="t-panel mb-2">{t('appearance.themes')}</h3>
-        <div role="radiogroup" aria-label={t('appearance.themes')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {THEME_IDS.map((id) => {
-            const active = theme === id
-            const { ground, accent, text, fatale } = resolveTheme(id).tokens
-            return (
-              <button key={id} type="button" role="radio" aria-checked={active} onClick={() => chooseTheme(id)}
-                className={cn('rounded-lg border p-2 text-left transition-colors duration-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', active ? 'border-brand' : 'border-rule hover:border-rule-strong')}>
-                <div className="rounded-md p-2.5" style={{ backgroundColor: ground, color: text }}>
-                  <div className="flex items-baseline gap-2 text-[12px] tabular-nums">
-                    <span style={{ opacity: 0.75 }}>14:22</span><span className="font-bold" style={{ color: fatale }}>??</span><span>{t('appearance.sampleMoment')}</span><span className="ml-auto font-semibold">{'\u2212'}1&nbsp;120&nbsp;g</span>
-                  </div>
-                  <svg viewBox="0 0 120 24" className="mt-1.5 h-6 w-full" aria-hidden><polyline points="0,14 25,8 50,18 75,9 120,6" fill="none" stroke={text} strokeWidth="1.5" /></svg>
-                </div>
-                <div className="mt-2 flex items-center gap-2 px-0.5">
-                  <span className="rounded-md px-2.5 py-1 text-xs font-semibold" style={{ backgroundColor: accent, color: ground }}>{t('appearance.sampleButton')}</span>
-                  <span className="text-sm font-semibold text-ink-hi">{t(`appearance.theme.${id}.label`)}{active && <span className="ml-1 font-normal text-ink-low">· {t('appearance.chosen')}</span>}</span>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-        <div className="mt-2 flex items-center justify-between gap-3 text-sm text-ink-low">
-          <span>{t('appearance.customHint')}</span>
-          <button type="button" onClick={() => chooseTheme('custom')} className={cn('shrink-0 font-medium hover:text-ink-hi hover:underline', theme === 'custom' ? 'text-brand' : 'text-ink')}>{t('appearance.theme.custom.label')}</button>
-        </div>
-        {theme === 'custom' && <CustomTheme palette={palette} onChange={updatePalette} onReset={() => updatePalette(DEFAULT_CUSTOM_PALETTE)} />}
-      </div>
+      <ThemeSection />
 
       <div className="mt-5 border-t border-rule">
         {row('density', t('appearance.density.title'), t('appearance.density.hint'),
@@ -265,78 +221,6 @@ function ColorRow({ value, onChange, presets = COLOR_PRESETS }: { value: string;
         {value.toUpperCase()}
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
-    </div>
-  )
-}
-
-/** A free colour: the system colour picker (any colour) and a hex field that takes what is typed or pasted. */
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
-  const [text, setText] = useState(value)
-  const [prev, setPrev] = useState(value)
-  if (value !== prev) { setPrev(value); setText(value) }
-  const valid = /^#[0-9a-f]{6}$/i.test(text)
-  return (
-    <div className="space-y-1.5">
-      <span className="text-sm font-semibold text-ink-hi">{label}</span>
-      <div className="flex items-center gap-2">
-        <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-12 cursor-pointer rounded-md border border-rule-strong bg-transparent p-0.5" />
-        <input
-          type="text" aria-label={`${label} (hex)`} value={text} maxLength={7} spellCheck={false}
-          onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value; setText(v); if (/^#[0-9a-f]{6}$/i.test(v)) onChange(v.toUpperCase()) }}
-          className={cn('h-9 w-28 rounded-md border bg-transparent px-2 font-mono text-[13px] uppercase text-ink-hi', valid ? 'border-rule-strong' : 'border-fatale')}
-        />
-      </div>
-    </div>
-  )
-}
-
-/** The custom theme (Thèmes v3): three free colours, a live mini-shell, what the derivation adjusted and warned about. */
-function CustomTheme({ palette, onChange, onReset }: { palette: CustomPalette; onChange: (patch: Partial<CustomPalette>) => void; onReset: () => void }) {
-  const { t } = useTranslation()
-  const { tokens: k, polarity, adjusted, warnings } = resolveTheme('custom', palette)
-  const say = (code: string): string => {
-    const p = code.split(':')
-    switch (p[0]) {
-      case 'bg': return t(p[1] === 'darkened' ? 'appearance.custom.adj.bgDark' : 'appearance.custom.adj.bgLight', { from: p[2], to: p[3] })
-      case 'primary': return t('appearance.custom.adj.primary', { from: p[1], to: p[2] })
-      case 'secondary': return t('appearance.custom.adj.secondary', { from: p[1], to: p[2] })
-      case 'near': return t('appearance.custom.warn.near', { which: t(`appearance.custom.${p[1] === 'primary' ? 'accent' : 'secondary'}`).toLowerCase(), data: t(`appearance.custom.warn.${p[2]}`) })
-      case 'bgHue': return t('appearance.custom.warn.bgHue', { data: t(`appearance.custom.warn.${p[1]}`) })
-      default: return t('appearance.custom.warn.text')
-    }
-  }
-  return (
-    <div className="mt-3 grid gap-5 border-t border-rule pt-3 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <ColorField label={t('appearance.custom.base')} value={palette.base} onChange={(base) => onChange({ base })} />
-          <ColorField label={t('appearance.custom.accent')} value={palette.accent} onChange={(accent) => onChange({ accent })} />
-          <ColorField label={t('appearance.custom.secondary')} value={palette.secondary} onChange={(secondary) => onChange({ secondary })} />
-        </div>
-        <p className="text-sm text-ink-low">{t('appearance.custom.hint')}{' '}<button type="button" className="underline hover:text-ink-hi" onClick={onReset}>{t('appearance.custom.reset')}</button></p>
-        {(adjusted.length > 0 || warnings.length > 0) && (
-          <ul className="space-y-1 text-sm" aria-live="polite">
-            {adjusted.map((a) => <li key={a} className="text-ink">{say(a)}</li>)}
-            {warnings.map((w) => <li key={w} className="text-grave"><span aria-hidden>! </span>{say(w)}</li>)}
-          </ul>
-        )}
-      </div>
-      {/* Live mini-shell: the sidebar (active item, badge) and the top of a page, in the derived colours. */}
-      <div aria-hidden className="flex h-44 overflow-hidden rounded-md border" style={{ borderColor: k.rule, backgroundColor: k.ground, color: k.text }}>
-        <div className="flex w-24 flex-col gap-1 p-2 text-[11px]" style={{ backgroundColor: k.sidebar }}>
-          <span className="rounded px-1.5 py-0.5" style={{ color: k.text }}>{t('nav.dashboard')}</span>
-          <span className="relative rounded px-1.5 py-0.5 font-semibold" style={{ backgroundColor: k.sidebarActive, color: k.sidebarActiveText }}><span className="absolute inset-y-0.5 left-0 w-0.5 rounded-full" style={{ backgroundColor: k.accent }} />{t('nav.history')}</span>
-          <span className="flex justify-between rounded px-1.5 py-0.5" style={{ backgroundColor: k.sidebarHover }}>{t('nav.review')}<span style={{ color: k.secondary }}>2</span></span>
-        </div>
-        <div className="min-w-0 flex-1 space-y-2 p-3 text-[11px]">
-          <div className="text-sm font-semibold" style={{ color: k.textHi }}>{t('dashboard.title')}</div>
-          <div className="rounded p-2" style={{ backgroundColor: k.surface }}>
-            <div className="flex items-baseline gap-2"><span style={{ color: k.textLow }}>14:22</span><span className="font-bold" style={{ color: k.fatale }}>??</span><span className="truncate">{t('appearance.sampleMoment')}</span></div>
-            <div className="mt-1 flex gap-2"><span style={{ color: k.win }}>V</span><span style={{ color: k.blue }}>{polarity}</span><span style={{ color: k.secondary }}>{t('appearance.custom.link')}</span></div>
-          </div>
-          <span className="inline-block rounded px-2.5 py-1 font-semibold" style={{ backgroundColor: k.accent, color: k.onAccent }}>{t('appearance.sampleButton')}</span>
-        </div>
-      </div>
     </div>
   )
 }

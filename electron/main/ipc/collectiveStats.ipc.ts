@@ -11,7 +11,7 @@ import { getPrisma } from '../database'
 import { getAccountByRiotId, getMatchIdsPage } from '../riotClient'
 import { getMatchesBulkCached, customGamesOf } from './team.ipc'
 import { inBackground } from '../riotPriority'
-import { loadCollectiveStats, readSessionSheetGames, type CollectiveRosterMember } from '../../../src/lib/collectiveStatsData'
+import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames, type CollectiveRosterMember } from '../../../src/lib/collectiveStatsData'
 import { currentReference } from '../../../src/lib/rankReference'
 import { getSupabase, isCloudConfigured } from '../cloud/supabase'
 import { listGuests } from '../../../src/lib/tryoutsCore'
@@ -83,9 +83,26 @@ export function registerCollectiveStatsHandlers(): void {
       // 02/12: the session sheets of the local team's group (none for a team without group).
       sessions: async (fromMs) => {
         const { team } = await once()
-        return team.groupId && isCloudConfigured() ? readSessionSheetGames(getSupabase(), team.groupId, fromMs) : { games: [], members: [] }
+        return team.groupId && isCloudConfigured() ? readSessionSheetGames(getSupabase(), team.groupId, fromMs) : { games: [], members: [], sessions: [] }
       },
       onProgress: (done, total) => { try { sender.send('team:collective-progress', { teamId, done, total }) } catch { /* window closed */ } },
     })
   }))
+
+  // « Bilan des sessions » (02/12, docs/contracts/bilan-sessions.md): every team session sheet of the group, from the
+  // database only (team_session_games under RLS: any member of the group), no Riot call.
+  validatedHandle('team:compute-sessions-review', z.tuple([idSchema, reviewOptsSchema]), async (e, groupId: string, opts: z.infer<typeof reviewOptsSchema>) => {
+    if (!isCloudConfigured()) throw new Error('CLOUD_NOT_CONFIGURED')
+    const sender = e.sender
+    return loadSessionsReview(groupId, opts, {
+      read: (onProgress) => readSessionSheetGames(getSupabase(), groupId, 0, onProgress),
+      onProgress: (done, total) => { try { sender.send('team:sessions-review-progress', { groupId, done, total }) } catch { /* window closed */ } },
+    })
+  })
 }
+
+const reviewOptsSchema = z.object({
+  source: z.enum(['all', 'flex', 'scrim', 'tournament']),
+  period: z.enum(['all', '30d', 'split']),
+  refresh: z.boolean().optional(),
+}).strict()

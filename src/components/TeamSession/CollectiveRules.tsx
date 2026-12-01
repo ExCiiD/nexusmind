@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import type { RuleCounts } from '@/lib/objectiveRuleFigures'
 import { KIND_SIDE, RULE_KINDS, duoDeaths, nothingToRead, ruleSummary, sidePrio, splitTotals } from '@/lib/ruleView'
 import { DuoTable, PartlyEstimated, PrioBar, PrioLegend, ResourceChips } from './RuleParts'
+import { useGameLabel } from './gameLabel'
 
 /**
  * Section 8 « Prio, crossmap & duo » of the collective block (docs/design/STATS_COLLECTIVES_EQUIPE.md A.3-A.4).
@@ -36,6 +37,7 @@ function Sub({ title, right }: { title: string; right?: string }) {
 
 export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: RuleCounts; noTimeline: number[]; games: number; duoNames?: { adc?: string; support?: string } }) {
   const { t } = useTranslation()
+  const gl = useGameLabel()
   const j = rules.prio.jungle
   const cm = splitTotals(rules)
   const dash = '—'
@@ -142,7 +144,7 @@ export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: Ru
 
       {noTimeline.length > 0 && (
         <p className="rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[11px] text-hextech-gold">
-          {t('prioRules.partial', { ready: games - noTimeline.length, games, list: noTimeline.map((n) => `G${n}`).join(', ') })}
+          {t('prioRules.partial', { ready: games - noTimeline.length, games, list: noTimeline.map((n) => gl.of(n)).join(', ') })}
         </p>
       )}
       <p className="text-[11px] text-hextech-text-dim">{t('prioRules.footnoteTeam', { count: rules.games, deaths: duoDeaths(rules, 'adcDeaths') + duoDeaths(rules, 'supDeaths') })}</p>

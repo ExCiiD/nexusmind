@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apparence · Thèmes v4</title>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
+<script src="themes-v4/kit.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 13.5px/1.4 "Sofia Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; background: var(--ground); color: var(--text); }
+  /* app chrome uses the selected theme too */
+  .app { display: flex; min-height: 100vh; }
+  aside.side { width: 216px; flex: none; padding: 16px 10px; background: var(--sidebar); color: var(--sidebarText); border-right: 1px solid var(--rule); }
+  .logo { font: 800 20px "Big Shoulders Display"; letter-spacing: .04em; margin: 0 10px 12px; color: var(--sidebarText); }
+  .logo b { color: var(--accent); }
+  .ng { font-size: 11.5px; opacity: .75; margin: 10px 12px 2px; }
+  .nv { padding: 5px 12px; border-radius: 6px; font-size: 13.5px; }
+  .nv.on { background: var(--sidebarActive); color: var(--sidebarActiveText); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+  .nv.hv { background: var(--sidebarHover); }
+  main { flex: 1; min-width: 0; padding: 16px 24px; max-width: 1280px; display: flex; flex-direction: column; gap: 12px; }
+  .ph { display: flex; align-items: center; gap: 14px; height: 40px; }
+  .ph h1 { font: 800 26px/1 "Big Shoulders Display"; letter-spacing: .02em; text-transform: uppercase; color: var(--textHi); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
+  .tabs a { padding: 7px 12px; color: var(--text); border-bottom: 2px solid transparent; cursor: pointer; }
+  .tabs a.on { color: var(--textHi); font-weight: 600; border-color: var(--accent); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 12px; align-items: start; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+  .card h3 { font: 800 13.5px "Big Shoulders Display"; letter-spacing: .06em; text-transform: uppercase; color: var(--textHi); margin-bottom: 8px; display: flex; gap: 10px; align-items: baseline; }
+  .card h3 small { font: 400 12px "Sofia Sans"; letter-spacing: 0; text-transform: none; color: var(--textLow); }
+  .low { color: var(--textLow); font-size: 12px; }
+  /* gallery */
+  .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .sw { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--raised); }
+  .sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sw .mini { display: flex; height: 64px; }
+  .sw .mini i { display: block; }
+  .sw .nm { padding: 5px 8px; font-size: 12px; color: var(--textHi); font-weight: 600; display: flex; justify-content: space-between; }
+  .sw .nm small { font-weight: 400; color: var(--textLow); }
+  /* editor */
+  .pk { display: grid; grid-template-columns: 150px 34px 92px 1fr auto; gap: 8px; align-items: center; height: 38px; border-bottom: 1px solid var(--rule); }
+  .pk input[type=color] { width: 30px; height: 26px; border: 1px solid var(--ruleStrong); border-radius: 5px; background: none; padding: 0; cursor: pointer; }
+  .pk input[type=text], .code input { font: 13px "Sofia Sans"; background: var(--ground); color: var(--textHi); border: 1px solid var(--ruleStrong); border-radius: 5px; padding: 4px 7px; width: 100%; }
+  .st { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .st.ok { color: var(--win); } .st.ko { color: var(--grave); font-weight: 600; }
+  button { font: 600 12.5px "Sofia Sans"; border-radius: 6px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--accent); color: var(--accent); background: none; }
+  button.p { background: var(--accentFill); color: var(--onAccent); border: 0; }
+  .warn { border: 1px solid var(--grave); border-radius: 6px; padding: 8px 10px; margin-top: 8px; font-size: 12.5px; color: var(--text); }
+  .warn b { color: var(--grave); }
+  .code { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 10px; }
+  /* live preview: a small app inside, driven by --pv-* */
+  .pv { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; display: flex; height: 360px; font-size: 12px; }
+  .pv aside { width: 132px; background: var(--pv-sidebar); color: var(--pv-sidebarText); padding: 10px 6px; }
+  .pv aside div { padding: 4px 8px; border-radius: 5px; }
+  .pv aside .on { background: var(--pv-sidebarActive); color: var(--pv-sidebarActiveText); font-weight: 600; box-shadow: inset 2px 0 0 var(--pv-accent); }
+  .pv .m { flex: 1; background: var(--pv-ground); color: var(--pv-text); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pv .m > * { flex: none; } .pv td { white-space: nowrap; } .pv h4 { font: 800 16px "Big Shoulders Display"; color: var(--pv-textHi); text-transform: uppercase; letter-spacing: .03em; }
+  .pv .k { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--pv-rule); border: 1px solid var(--pv-rule); border-radius: 6px; overflow: hidden; }
+  .pv .k div { background: var(--pv-surface); padding: 5px 8px; }
+  .pv .k span { color: var(--pv-textLow); font-size: 10.5px; display: block; }
+  .pv .k b { font: 800 17px "Big Shoulders Display"; color: var(--pv-textHi); }
+  .pv .c { background: var(--pv-surface); border: 1px solid var(--pv-rule); border-radius: 6px; padding: 6px 8px; }
+  .pv table { width: 100%; border-collapse: collapse; }
+  .pv td { padding: 3px 4px; border-bottom: 1px solid var(--pv-rule); }
+  .pv td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .pv .tl { color: var(--pv-textLow); }
+  .pv button { background: var(--pv-accentFill); color: var(--pv-onAccent); border: 0; }
+  .pv .ac { color: var(--pv-accent); font-weight: 600; }
+  /* board (PNG of the palettes on a real screen) */
+  .board { padding: 24px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; background: #0b0b0c; }
+  .board figure { margin: 0; }
+  .board figcaption { color: #e8e8e8; font: 600 13px "Sofia Sans"; margin: 6px 2px 0; display: flex; justify-content: space-between; }
+  .board figcaption small { color: #9a9a9a; font-weight: 400; }
+  .board .pv { height: 300px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const K = ThemeKit;
+const VARS = (t, pre = '') => Object.entries(t).map(([k, v]) => `--${pre}${k}:${v}`).join(';');
+const qs = new URLSearchParams(location.search);
+let current = K.PALETTES.find((p) => p.id === (qs.get('t') || 'cendre-or')) || K.PALETTES[0];
+let custom = null;   // { sidebar, ground, text, surface, accent, border? }
+const PICK = [['sidebar', 'Fond de la barre latérale'], ['ground', 'Fond de l’application'], ['text', 'Couleur du texte'], ['surface', 'Fond des cartes'], ['accent', 'Accent (élément actif, boutons)'], ['border', 'Bordures (facultatif)']];
+
+function preview(t) {
+  return `<div class="pv" style="${VARS(t, 'pv-')}"><aside><div style="font:800 14px 'Big Shoulders Display';color:${t.sidebarText}">A ASCEND</div><div>Tableau de bord</div><div class="on">Statistiques</div><div>Revue</div><div>Lobby d’équipe</div><div>Coaching</div></aside>
+  <div class="m"><h4>Statistiques</h4><div class="k">${[['Winrate', '58 %'], ['KDA', '3,4'], ['CS/min', '7,1'], ['Vision', '31']].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="c"><table>${[['V', 'Ahri', '6/2/9', '?', 'grave'], ['D', 'Syndra', '3/5/4', '??', 'fatale'], ['V', 'Orianna', '7/1/8', '!', 'win'], ['D', 'Ahri', '2/4/6', '?', 'grave']].map(([r, c, k, g, s]) => `<tr><td style="color:${r === 'V' ? t.win : t.fatale};font-weight:700">${r}</td><td>${c}</td><td class="n">${k}</td><td style="color:${t[s]};font-weight:800">${g}</td><td class="tl">il y a 2 h</td></tr>`).join('')}</table></div>
+  <div style="display:flex;gap:8px;align-items:center"><button>Revoir la partie</button><span class="ac">Voir le détail ›</span><span class="tl" style="margin-left:auto">Données : <b style="color:${t.blue}">bleu</b></span></div></div></div>`;
+}
+function mini(p) { const t = p.tokens; return `<div class="sw${p === current && !custom ? ' on' : ''}" data-id="${p.id}"><div class="mini"><i style="width:22%;background:${t.sidebar}"></i><i style="flex:1;background:${t.ground};padding:8px"><b style="display:block;height:20px;border-radius:4px;background:${t.surface};border:1px solid ${t.rule}"></b><b style="display:inline-block;margin-top:6px;width:44%;height:8px;border-radius:3px;background:${t.textHi}"></b><b style="display:inline-block;margin:6px 0 0 6px;width:24%;height:12px;border-radius:3px;background:${t.accentFill}"></b></i></div><div class="nm">${p.name}<small>${p.light ? 'clair' : 'sombre'}</small></div></div>`; }
+
+function warnings(inp, t) {
+  const pairs = [['text', 'Texte sur le fond', t.text, inp.ground, K.TH.text], ['text', 'Texte sur les cartes', t.text, inp.surface, K.TH.text], ['accent', 'Accent sur les cartes', inp.accent, inp.surface, K.TH.accent]];
+  if (inp.border) pairs.push(['border', 'Bordures sur les cartes', inp.border, inp.surface, K.TH.rule]);
+  const res = pairs.map(([key, name, fg, bg, min]) => ({ key, name, lc: K.apca(fg, bg), min }));
+  const worst = ['fatale', 'grave', 'win', 'blue'].map((x) => K.apca(t[x], inp.surface)).reduce((m, v) => Math.min(m, v), 99);
+  if (worst < K.TH.data) res.push({ key: 'surface', name: 'Couleurs des données (défaite, ?, victoire) sur ce fond de carte', lc: worst, min: K.TH.data });
+  const info = t.sidebarText !== inp.text ? `<div class="warn" style="border-color:var(--ruleStrong)">Ton texte (Lc ${K.apca(inp.text, inp.sidebar).toFixed(0)} sur la barre) ne se lit pas sur ce fond de barre : la barre prend automatiquement un texte ${K.oklch(t.sidebarText)[0] > .5 ? 'clair' : 'foncé'}. Les deux fonds restent ceux que tu as choisis.</div>` : '';
+  return { res, info };
+}
+
+function render() {
+  const t = custom ? K.derive(custom) : current.tokens;
+  // While the custom theme has a warning, this page keeps the last readable theme; only the preview shows the custom one.
+  const unsafe = custom && K.check(t).some((r) => !r.ok);
+  document.body.style.cssText = VARS(unsafe ? current.tokens : t);
+  if (qs.get('board')) { renderBoard(); return; }
+  const inp = custom || { sidebar: t.sidebar, ground: t.ground, text: t.text, surface: t.surface, accent: t.accent };
+  const { res, info } = warnings(inp, t);
+  const status = (key) => { const r = res.filter((x) => x.key === key); if (!r.length) return ['', '']; const bad = r.find((x) => x.lc < x.min); return bad ? [`<span class="st ko">⚠ ${bad.name} : Lc ${bad.lc.toFixed(0)} (il faut ${bad.min})</span>`, `<button data-fix="${key}">Corriger</button>`] : [`<span class="st ok">✓ Lc ${Math.min(...r.map((x) => x.lc)).toFixed(0)}</span>`, '']; };
+  const bad = res.filter((x) => x.lc < x.min);
+  document.getElementById('root').innerHTML = `<div class="app"><aside class="side"><div class="logo"><b>A</b> ASCEND</div>${[['Entraînement', ['Tableau de bord', 'Mon plan', 'Session', 'Enregistrements']], ['Analyse', ['Revue', 'Historique', 'Statistiques', 'Labo d’erreurs']], ['Équipe', ['Lobby d’équipe', 'Management', 'Coaching', 'Stats collectives', 'Sessions d’équipe', 'Essais']], ['Compte', ['Paramètres']]].map(([g, its]) => `<div class="ng">${g}</div>${its.map((i) => `<div class="nv${i === 'Paramètres' ? ' on' : i === 'Revue' ? ' hv' : ''}">${i}</div>`).join('')}`).join('')}</aside>
+  <main><div class="ph"><h1>Paramètres</h1></div><nav class="tabs"><a>Comptes</a><a>Enregistrement</a><a>Vidéos et YouTube</a><a>Confidentialité</a><a class="on">Apparence</a></nav>
+  <div class="cols"><div style="display:flex;flex-direction:column;gap:12px">
+   <section class="card"><h3>Thème <small>${K.PALETTES.length} palettes · clique pour appliquer</small></h3><div class="gal">${K.PALETTES.map(mini).join('')}<div class="sw${custom ? ' on' : ''}" data-id="custom"><div class="mini" style="align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,var(--raised) 0 8px,var(--surface) 8px 16px);font-weight:700;color:var(--textHi)">+ Le tien</div><div class="nm">Personnalisé<small>${custom ? 'actif' : ''}</small></div></div></div>
+   <p class="low" style="margin-top:8px">${custom ? 'Personnalisé, à partir de tes 5 couleurs.' : `${current.name} · ${current.origin}${current.licence !== 'Ascend' ? ' · licence ' + current.licence : ''}.`} Toutes les palettes passent le contrôle de contraste ; les couleurs d’origine trop pâles pour un texte ont été ajustées (détail dans le rapport).</p></section>
+   <section class="card"><h3>Personnaliser <small>${custom ? 'tes couleurs' : 'part du thème sélectionné'}</small></h3>
+    ${PICK.map(([k, l]) => { const v = inp[k] || ''; const [s, b] = status(k); return `<div class="pk"><span>${l}</span><input type="color" data-k="${k}" value="${v || '#000000'}"><input type="text" data-kt="${k}" value="${v}" placeholder="${k === 'border' ? 'auto' : ''}">${s || '<span class="low">' + (k === 'sidebar' || k === 'ground' ? 'libre : clair, sombre ou saturé' : '') + '</span>'}${b}</div>`; }).join('')}
+    ${bad.length ? `<div class="warn"><b>${bad.length} paire${bad.length > 1 ? 's' : ''} sous le seuil de lecture.</b> Tu peux garder tes couleurs : la page restera difficile à lire. « Corriger » déplace seulement la couleur concernée, du plus petit pas qui passe le seuil.</div>` : ''}${info}${unsafe ? `<div class="warn" style="border-color:var(--ruleStrong)">Cette page reste en ${current.name} tant que ton thème a une alerte, pour que tu puisses toujours la lire. Tu peux quand même l’appliquer : <button>Appliquer quand même</button></div>` : ''}
+    <div class="code"><input id="code" value="${custom ? K.encode(custom) : ''}" placeholder="Code de thème (ASC1-…) à coller ici"><button id="imp">Importer</button><button class="p" id="exp">Copier mon code</button></div></section>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;position:sticky;top:16px"><section class="card"><h3>Aperçu en direct</h3>${preview(t)}</section>
+   <section class="card"><h3>Contraste <small>APCA, en direct</small></h3>${K.check(t).map((r) => `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--rule);font-size:12.5px"><span>${r.name}</span><span class="st ${r.ok ? 'ok' : 'ko'}">Lc ${r.lc.toFixed(0)} / ${r.min}${r.ok ? '' : ' ⚠'}</span></div>`).join('')}</section></div>
+  </div></main></div>`;
+  wire();
+}
+function wire() {
+  document.querySelectorAll('.sw').forEach((el) => el.onclick = () => { const id = el.dataset.id; if (id === 'custom') { custom = custom || { sidebar: current.tokens.sidebar, ground: current.tokens.ground, text: current.tokens.text, surface: current.tokens.surface, accent: current.tokens.accent }; } else { custom = null; current = K.PALETTES.find((p) => p.id === id); } render(); });
+  const set = (k, v) => { if (!/^#[0-9a-fA-F]{6}$/.test(v) && !(k === 'border' && v === '')) return; custom = { ...(custom || { sidebar: current.tokens.sidebar, ground: current.tokens.ground, text: current.tokens.text, surface: current.tokens.surface, accent: current.tokens.accent }), [k]: v.toUpperCase() || undefined }; if (!v) delete custom.border; render(); };
+  document.querySelectorAll('[data-k]').forEach((el) => el.oninput = () => set(el.dataset.k, el.value));
+  document.querySelectorAll('[data-kt]').forEach((el) => el.onchange = () => set(el.dataset.kt, el.value.trim()));
+  document.querySelectorAll('[data-fix]').forEach((el) => el.onclick = () => { custom = K.fix(custom, el.dataset.fix); render(); });
+  document.getElementById('exp').onclick = () => { if (custom) navigator.clipboard?.writeText(K.encode(custom)); };
+  document.getElementById('imp').onclick = () => { try { const v = document.getElementById('code').value; if (v) { custom = K.decode(v); render(); } } catch (e) { alert('Code invalide'); } };
+}
+function renderBoard() {
+  document.body.style.background = '#0b0b0c';
+  document.getElementById('root').innerHTML = `<div class="board">${K.PALETTES.map((p) => `<figure>${preview(p.tokens)}<figcaption>${p.name}<small>${p.origin.split(',')[0]} · ${p.licence}</small></figcaption></figure>`).join('')}</div>`;
+}
+// demo state for screenshots: ?demo=gris reproduces the user's case (mid-grey background, light text)
+if (qs.get('demo') === 'gris') custom = { sidebar: '#F4E8EA', ground: '#000000', text: '#E8E2DA', surface: '#B3A8A8', accent: '#E6C77A' };
+render();
+</script>
+</body>
+</html>

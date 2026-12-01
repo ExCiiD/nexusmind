@@ -15,6 +15,7 @@ import {
 import { ReviewButton, useRecordings } from './PlayerTimelineBlocks'
 import { WhyEmpty } from './PlayerIndivBlocks'
 import { RulesSection, RulesSummary } from './CollectiveRules'
+import { useGameLabel } from './gameLabel'
 
 /* ── Data ── */
 
@@ -172,6 +173,7 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
 }) {
   const single = scope.kind === 'game'
   const head = headerOf(scope)
+  const gl = useGameLabel()
   const nf = (n: number, d = 0) => n.toLocaleString(lang, { maximumFractionDigits: d })
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${nf(Math.abs(Math.round(n)))}`
   const obj = useMemo(() => objectivesOf(scope), [scope])
@@ -213,7 +215,7 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
         <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('teamCollective.title')}</h2>
         <p className="font-mono text-[11px] text-hextech-text-dim">
           {metaGame
-            ? <>G{metaGame.gameIndex} · <SideDot side={metaGame.side} />{sideWord(metaGame.side)} · {mmss(metaGame.durationSec)} · {t(metaGame.win ? 'teamCollective.win' : 'teamCollective.loss')}</>
+            ? <>{gl.of(metaGame.gameIndex)} · <SideDot side={metaGame.side} />{sideWord(metaGame.side)} · {mmss(metaGame.durationSec)} · {t(metaGame.win ? 'teamCollective.win' : 'teamCollective.loss')}</>
             : <>
               {t('teamCollective.meta', { count: head.games, wins: head.wins, losses: head.losses })}
               {head.blue.games > 0 && <> · <SideDot side="blue" />{sideWord('blue')} {head.blue.wins}–{head.blue.games - head.blue.wins}</>}
@@ -226,7 +228,7 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
       {(noTimeline.length > 0) && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-3 py-2 text-xs text-hextech-text">
           <span>
-            <b className="block text-hextech-gold">{single ? t('teamCollective.noTimelineGame', { n: noTimeline[0].gameIndex }) : noneReady ? t('teamCollective.noTimelineAll', { count: noTimeline.length }) : t('teamCollective.noTimelineSome', { count: noTimeline.length, list: noTimeline.map((g) => `G${g.gameIndex}`).join(', ') })}</b>
+            <b className="block text-hextech-gold">{single ? t('teamCollective.noTimelineGame', { n: noTimeline[0].gameIndex }) : noneReady ? t('teamCollective.noTimelineAll', { count: noTimeline.length }) : t('teamCollective.noTimelineSome', { count: noTimeline.length, list: noTimeline.map((g) => gl.of(g.gameIndex)).join(', ') })}</b>
             <span className="text-hextech-text-dim">{t(noneReady ? 'teamCollective.noTimelineAllHint' : 'teamCollective.noTimelineSomeHint', { count: head.games })}</span>
           </span>
           {extractAction}
@@ -280,7 +282,7 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
         {/* 4 · Objective setup */}
         <Accordion id="setup" title={t('teamCollective.sec.setup')} open={open.includes('setup')} onToggle={() => toggle('setup')}
           summary={setup.known
-            ? <>{b(`${setup.taken} / ${setup.rows.length}`)} {t('teamCollective.takenWord')} · {t('teamCollective.wardsAvg', { avg: nf(setup.avgWards ?? 0, 1) })}{over(setup.games)}{setup.missing.length > 0 && <> · {setup.missing.map((n) => `G${n}`).join(', ')} {t('teamCollective.unavailableShort')}</>}</>
+            ? <>{b(`${setup.taken} / ${setup.rows.length}`)} {t('teamCollective.takenWord')} · {t('teamCollective.wardsAvg', { avg: nf(setup.avgWards ?? 0, 1) })}{over(setup.games)}{setup.missing.length > 0 && <> · {setup.missing.map((n) => gl.of(n)).join(', ')} {t('teamCollective.unavailableShort')}</>}</>
             : noneReady ? timelineNeeded : t('teamCollective.notAvailable')}>
           {setup.known ? <SetupSection setup={setup} t={t} rec={rec} /> : setup.missing.length === 0 && noTimeline.length > 0 ? needsTimeline(false, null) : <WhyEmpty text={t('teamCollective.setupWhy', { count: Math.max(1, setup.missing.length) })} />}
         </Accordion>
@@ -387,6 +389,7 @@ type Rec = Record<string, string | null>
 
 function GoldSection({ gold, single, t, signed, rec }: { gold: ReturnType<typeof goldOf>; single: boolean; t: Tr; signed: (n: number) => string; rec: Rec }) {
   const list = useLimited(gold.perGame)
+  const gl = useGameLabel()
   const vals = [['10', gold.at10], ['15', gold.at15], ['20', gold.at20]] as const
   const max = Math.max(1, ...vals.map(([, v]) => Math.abs(v ?? 0)))
   const tone = (v: number | null) => (v == null || v === 0 ? 'text-hextech-text-dim' : v > 0 ? 'text-hextech-green' : 'text-hextech-red')
@@ -412,7 +415,7 @@ function GoldSection({ gold, single, t, signed, rec }: { gold: ReturnType<typeof
             <ul className="divide-y divide-hextech-border-dim/60" aria-label={t('teamCollective.sec.gold')}>
               {list.shown.map((g) => (
                 <li key={g.gameId} className="flex min-h-[34px] flex-wrap items-center gap-x-4 gap-y-1 py-1 text-xs">
-                  <span className="w-8 font-mono text-[11px] text-hextech-gold">G{g.gameIndex}</span>
+                  <span className="min-w-8 font-mono text-[11px] text-hextech-gold">{gl.of(g.gameIndex)}</span>
                   {([['10', g.at10], ['15', g.at15], ['20', g.at20]] as const).map(([m, v]) => (
                     <span key={m} className={cn('font-mono tabular-nums', tone(v))}>{v == null ? '—' : signed(v)} <span className="text-hextech-text-dim">@{m}</span></span>
                   ))}
@@ -431,6 +434,7 @@ function GoldSection({ gold, single, t, signed, rec }: { gold: ReturnType<typeof
 
 function ConversionSection({ conv, t, rec }: { conv: ReturnType<typeof conversionOf>; t: Tr; rec: Rec }) {
   const list = useLimited(conv.items)
+  const gl = useGameLabel()
   const by = new Map<string, number>()
   for (const i of conv.items) if (i.objective) by.set(i.objective, (by.get(i.objective) ?? 0) + 1)
   return (
@@ -446,7 +450,7 @@ function ConversionSection({ conv, t, rec }: { conv: ReturnType<typeof conversio
           {list.shown.map((f, i) => (
             <li key={`${f.gameId}-${f.atSec}-${i}`} className="flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
               <span className="w-12 font-mono tabular-nums text-hextech-text-bright">{mmss(f.atSec)}</span>
-              <span className="font-mono text-[11px] text-hextech-gold">G{f.gameIndex}</span>
+              <span className="font-mono text-[11px] text-hextech-gold">{gl.of(f.gameIndex)}</span>
               <span className="text-hextech-text">{t('teamCollective.netKills', { count: f.kills })}</span>
               {f.objective
                 ? <span className="text-hextech-green">→ {t(`playerSheet.obj.${f.objective}`)} {t('teamCollective.inSeconds', { s: f.delaySec ?? 0 })}</span>
@@ -463,16 +467,17 @@ function ConversionSection({ conv, t, rec }: { conv: ReturnType<typeof conversio
 
 function SetupSection({ setup, t, rec }: { setup: ReturnType<typeof setupOf>; t: Tr; rec: Rec }) {
   const list = useLimited(setup.rows)
+  const gl = useGameLabel()
   const tone = { taken: 'green', lost: 'red', contested: 'gold' } as const
   const x = (s: { taken: number; total: number }) => `${s.taken} / ${s.total}`
   return (
     <>
-      {setup.missing.length > 0 && <WhyEmpty text={t('teamCollective.setupMissing', { count: setup.missing.length, list: setup.missing.map((n) => `G${n}`).join(', ') })} />}
+      {setup.missing.length > 0 && <WhyEmpty text={t('teamCollective.setupMissing', { count: setup.missing.length, list: setup.missing.map((n) => gl.of(n)).join(', ') })} />}
       <ul className="divide-y divide-hextech-border-dim/60" aria-label={t('teamCollective.sec.setup')}>
         {list.shown.map((r, i) => (
           <li key={`${r.gameId}-${r.atSec}-${i}`} className="flex min-h-[40px] flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
             <span className="w-12 font-mono tabular-nums text-hextech-text-bright">{mmss(r.atSec)}</span>
-            <span className="font-mono text-[11px] text-hextech-gold">G{r.gameIndex}</span>
+            <span className="font-mono text-[11px] text-hextech-gold">{gl.of(r.gameIndex)}</span>
             <span className="w-14 text-hextech-text">{t(r.kind === 'dragon' ? 'teamCollective.drake' : `playerSheet.obj.${r.kind}`)}</span>
             <span className="inline-flex items-center gap-1.5" title={t('teamCollective.wardsBefore')}>
               <b className="w-3 font-mono tabular-nums text-hextech-text-bright">{r.wardsPlaced}</b>
@@ -497,6 +502,7 @@ function SetupSection({ setup, t, rec }: { setup: ReturnType<typeof setupOf>; t:
 function DeathsSection({ deaths, t }: { deaths: NonNullable<ReturnType<typeof deathsOf>>; t: Tr }) {
   // Every number is a button: it opens the deaths behind it (who, on which champion, when).
   const [pick, setPick] = useState<{ phase: 'early' | 'mid' | 'late' | 'all'; zone: 'isolated' | 'grouped' | 'unknown' } | null>(null)
+  const gl = useGameLabel()
   const phases = [['early', '0 – 14′'], ['mid', '14 – 25′'], ['late', '25′ +']] as const
   const rows = [['isolated', t('teamCollective.isolated')], ['grouped', t('teamCollective.grouped')], ['unknown', t('teamCollective.unknownPos')]] as const
   const max = Math.max(1, ...phases.flatMap(([p]) => rows.map(([r]) => deaths[p][r])))
@@ -535,7 +541,7 @@ function DeathsSection({ deaths, t }: { deaths: NonNullable<ReturnType<typeof de
           <ul className="divide-y divide-rule/60">
             {picked.map((e, i) => (
               <li key={i} className="flex items-center gap-3 py-1.5 text-xs">
-                <span className="w-8 shrink-0 font-mono text-ink-low">G{e.gameIndex}</span>
+                <span className="min-w-8 shrink-0 font-mono text-ink-low">{gl.of(e.gameIndex)}</span>
                 <span className="w-12 shrink-0 font-mono tabular-nums text-ink-hi">{mmss(e.tSec)}</span>
                 {e.champion ? <ChampName id={e.champion} size={22} /> : null}
                 <span className="min-w-0 truncate text-ink">{e.player}</span>

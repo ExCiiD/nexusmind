@@ -29,10 +29,11 @@ export function TeamSectionHeader({ title, subtitle, section }: {
   // Refonte v2 (lot 4, A-5 / S-4): the title then the group on a phone, side by side from 768 px; the switcher
   // never leaves the screen (full width on a phone).
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between" data-testid="team-section-header">
-      <div className="min-w-0">
-        <h1 className="t-section md:t-page">{title}</h1>
-        <p className="mt-1 hidden text-sm text-ink md:block">{subtitle}</p>
+    // Layout audit 02/12: one line of 40 px (title, context as secondary text on the same line, the group on the right).
+    <div className="flex flex-col gap-3 md:min-h-10 md:flex-row md:items-center md:justify-between" data-testid="team-section-header">
+      <div className="flex min-w-0 items-baseline gap-3">
+        <h1 className="t-section shrink-0 md:t-page">{title}</h1>
+        <p className="hidden truncate text-sm text-ink-low md:block" title={subtitle}>{subtitle}</p>
       </div>
       {available && groups.length > 0 && <GroupSwitcher groups={groups} active={group} />}
     </div>

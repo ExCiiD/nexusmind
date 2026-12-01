@@ -65,6 +65,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
+  const view: 'collective' | 'team' | 'notes' = params.get('view') === 'team' ? 'team' : params.get('view') === 'notes' ? 'notes' : 'collective'
+  const setView = (v: 'collective' | 'team' | 'notes') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('view', v); return n }, { replace: true })
   const [detail, setDetail] = useState<TeamSessionHistoryDetail | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const filled = useRef(false)
@@ -168,36 +170,29 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   }
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      <BackLink />
-
-      {/* Header */}
-      {/* Refonte v2 (V6): no coloured side border; the kind is a coloured word. */}
-      <header className={cn(panel, 'flex flex-wrap items-start justify-between gap-4')}>
-        <div className="min-w-0 space-y-1">
-          <span className="text-xs font-semibold" style={{ color: accent }}>
-            {t(`teamSessions.type.${h.kind}`)}
-          </span>
-          <h1 className="font-display text-2xl font-bold text-ink-hi">{h.title}</h1>
-          <p className="tabular-nums text-xs text-ink-low">{dateLine}</p>
-          {h.responsibleUserIds.length > 0 && (
-            <p className="text-xs text-ink-low">{t('teamSessions.detail.responsible', { names: h.responsibleUserIds.map((id) => nameOf(id)).join(', ') })}</p>
-          )}
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <p className="font-display text-4xl tabular-nums text-ink-hi" aria-label={t('teamSessions.detail.score', { wins: h.wins, losses: h.losses })}>
-            {h.wins} – {h.losses}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {calendarEventId && (
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/management?tab=planning&event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={() => { void exportSummary() }}>
-              <ClipboardCopy className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.export')}
+    <div className="space-y-3 animate-fade-in">
+      {/* Layout audit 02/12: back link, kind, title, date, staff and score on one line (was a 140 px card), actions on
+          the right. */}
+      <header className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+        <BackLink />
+        <span className="text-xs font-semibold" style={{ color: accent }}>{t(`teamSessions.type.${h.kind}`)}</span>
+        <h1 className="font-display text-2xl font-bold text-ink-hi">{h.title}</h1>
+        <p className="font-display text-2xl tabular-nums text-ink-hi" aria-label={t('teamSessions.detail.score', { wins: h.wins, losses: h.losses })}>
+          {h.wins} – {h.losses}
+        </p>
+        <p className="min-w-0 truncate text-xs tabular-nums text-ink-low">
+          {dateLine}
+          {h.responsibleUserIds.length > 0 && <> · {t('teamSessions.detail.responsible', { names: h.responsibleUserIds.map((id) => nameOf(id)).join(', ') })}</>}
+        </p>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {calendarEventId && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/management?tab=planning&event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
             </Button>
-          </div>
+          )}
+          <Button variant="outline" size="sm" onClick={() => { void exportSummary() }}>
+            <ClipboardCopy className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.export')}
+          </Button>
         </div>
       </header>
 
@@ -217,24 +212,36 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
             ))}
           </div>
 
-          {/* Game filter */}
-          <GameFilter games={detail.games} value={gameIndex} onPick={pickGame} />
+          {/* Game filter, and the team view's 3 parts (layout audit 02/12: one long column became 3 views that each fit) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <GameFilter games={detail.games} value={gameIndex} onPick={pickGame} />
+            <div role="tablist" aria-label={t('teamSessions.detail.views.label')} className="flex flex-wrap gap-1.5">
+              {(['collective', 'team', 'notes'] as const).map((v) => (
+                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                  className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', view === v ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
+                  {t(v === 'collective' ? 'teamSessions.detail.views.collective' : v === 'team' ? 'teamSessions.detail.views.team' : 'teamSessions.detail.views.notes')}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {sel.game && sel.game.stats !== 'ready' ? (
+          {view !== 'notes' && (sel.game && sel.game.stats !== 'ready' ? (
             <p className={cn(panel, 'text-sm text-ink-low')}>
               {t(sel.game.stats === 'not-fetched' ? 'teamSessions.detail.statsLoading' : sel.game.stats === 'no-side' ? 'teamSessions.detail.statsNoSide' : 'teamSessions.detail.statsError', { n: sel.game.index })}
             </p>
           ) : (
             <>
-              <div id="team-panel" role="tabpanel" aria-labelledby="tab-team" className="space-y-4">
-                <CollectiveStatsBlock state={collective.state} gameIndex={gameIndex} onRetry={() => { void collective.reload() }} onExtract={(ids) => { void collective.extract(ids) }} extracting={collective.extracting}
-                  matchIdOf={gameMatchIds} roleOf={(id) => sel.players.find((p) => p.memberId === id)?.role} />
-                {sel.team && <TeamStatsBlock team={sel.team} single={!!sel.game} counted={sel.counted} />}
-                {sel.game?.timeline && <GamesFrieze games={[sel.game.timeline]} pageSize={1} />}
-                {sel.players.length > 0 && <PlayerStatsBlock players={sel.players} duels={sel.duels} whole={!sel.game} sheetPath={sheetPath} />}
+              <div id="team-panel" role="tabpanel" aria-labelledby="tab-team" className="space-y-3">
+                {view === 'collective' && (
+                  <CollectiveStatsBlock state={collective.state} gameIndex={gameIndex} onRetry={() => { void collective.reload() }} onExtract={(ids) => { void collective.extract(ids) }} extracting={collective.extracting}
+                    matchIdOf={gameMatchIds} roleOf={(id) => sel.players.find((p) => p.memberId === id)?.role} />
+                )}
+                {view === 'team' && sel.team && <TeamStatsBlock team={sel.team} single={!!sel.game} counted={sel.counted} />}
+                {view === 'team' && sel.game?.timeline && <GamesFrieze games={[sel.game.timeline]} pageSize={1} />}
+                {view === 'team' && sel.players.length > 0 && <PlayerStatsBlock players={sel.players} duels={sel.duels} whole={!sel.game} sheetPath={sheetPath} />}
               </div>
             </>
-          )}
+          ))}
           {!sel.game && detail.games.some((g) => g.stats === 'error' || g.stats === 'no-side') && (
             <p className="text-xs text-ink-low">
               {detail.games.filter((g) => g.stats === 'error' || g.stats === 'no-side').map((g) => t('teamSessions.detail.statsError', { n: g.index })).join(' · ')}
@@ -243,11 +250,14 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
         </>
       )}
 
-      {detail.objectives.length > 0 && (
-        <ObjectivesBlock detail={detail} canManage={canManage} objectiveLabel={objectiveLabel} onChanged={setDetail} />
+      {(view === 'notes' || detail.games.length === 0) && (
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          {detail.objectives.length > 0 && (
+            <ObjectivesBlock detail={detail} canManage={canManage} objectiveLabel={objectiveLabel} onChanged={setDetail} />
+          )}
+          <NotesBlock detail={detail} gameId={sel.game?.gameId ?? null} canManage={canManage} nameOf={nameOf} calendarEventId={calendarEventId} />
+        </div>
       )}
-
-      <NotesBlock detail={detail} gameId={sel.game?.gameId ?? null} canManage={canManage} nameOf={nameOf} calendarEventId={calendarEventId} />
     </div>
   )
 }

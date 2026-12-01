@@ -3,7 +3,6 @@ import { championDisplayName } from '@/lib/championDisplay'
 import { ChampName } from '@/components/ChampName'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChampionMatchup } from '@/components/ChampionMatchup'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useSessionStore } from '@/store/useSessionStore'
@@ -55,8 +54,17 @@ import { allObjectivesAnswered, parseObjectives, parseResults, type CustomObject
 import { ReviewSidePanel } from '@/components/Review/ReviewSidePanel'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
 import { NotepadCard } from '@/components/Review/NotepadCard'
+import { setUnsavedEdit } from '@/lib/unsavedEdits'
+import { useUrlParam } from '@/hooks/useUrlParam'
+import { tabArrows } from '@/components/Recording/RecordSidePanel'
 
-export function ReviewPage() {
+/** Layout audit 02/12 (docs/audits/LAYOUT_ESPACE_02-12.md, 43-revue-*.png): the review in 3 tabs. « Vidéo » first and
+ *  opened by default when the game has a recording (01/12, user: the replay is reached without scrolling). */
+type ReviewTab = 'video' | 'moments' | 'scores'
+const REVIEW_TABS: readonly ReviewTab[] = ['video', 'moments', 'scores']
+
+/** `embedded`: shown inside the Revue hub (ReviewHub), whose tab bar already offers the external reviews. */
+export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [qualifyLeft, setQualifyLeft] = useState(0)
   const { t } = useTranslation()
   const [showExternalWizard, setShowExternalWizard] = useState(false)
@@ -311,6 +319,12 @@ export function ReviewPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [isDirty, saved])
 
+  // 02/12/2026: an unsaved review keeps a silent update from restarting the app (src/lib/unsavedEdits.ts).
+  useEffect(() => {
+    setUnsavedEdit('review', isDirty && !saved)
+    return () => setUnsavedEdit('review', false)
+  }, [isDirty, saved])
+
   // 20/11: a session may have written objectives, alone or with fundamentals.
   const writtenObjectives = useMemo(() => parseObjectives((session as { customObjectives?: unknown } | null)?.customObjectives), [session])
   const hasFundamentals = objectiveIds.filter(Boolean).length > 0
@@ -319,6 +333,19 @@ export function ReviewPage() {
   const selfReview = !!user?.selfReview
   const panelOpen = useReviewPlayerStore((s) => s.panelOpen)
   const panelSide = useReviewPlayerStore((s) => s.panelSide)
+  // Whether this game has a recording: the « Vidéo » tab opens by default only then (else « Moments »).
+  const [hasVideo, setHasVideo] = useState<boolean | null>(null)
+  const gameIdForVideo = latestGame?.id ?? null
+  useEffect(() => {
+    if (!gameIdForVideo) return
+    let alive = true
+    const get = window.api?.getRecording
+    if (!get) { setHasVideo(false); return }
+    get(gameIdForVideo).then((r) => { if (alive) setHasVideo(!!r) }).catch(() => { if (alive) setHasVideo(false) })
+    return () => { alive = false }
+  }, [gameIdForVideo])
+  const [tabParam, setTab] = useUrlParam<ReviewTab | ''>('part', '', ['', ...REVIEW_TABS])
+  const tab: ReviewTab = tabParam || (hasVideo === false ? 'moments' : 'video')
 
   const biasWarningsByObjective = useMemo(() => {
     const warnings: Record<string, string[]> = {}
@@ -384,7 +411,7 @@ export function ReviewPage() {
     return (
       <>
         {/* Tab bar */}
-        <div className="flex items-center gap-1 border-b border-hextech-border-dim mb-6">
+        <div className={cn('flex items-center gap-1 border-b border-hextech-border-dim mb-6', embedded && 'hidden')}>
           <button
             onClick={() => setActiveTab('review')}
             className={cn(
@@ -478,7 +505,7 @@ export function ReviewPage() {
           <p className="text-sm text-hextech-text mt-1">{t('review.waiting.title')}</p>
         </div>
 
-        <div className="flex items-center gap-1 border-b border-hextech-border-dim mb-2">
+        <div className={cn('flex items-center gap-1 border-b border-hextech-border-dim mb-2', embedded && 'hidden')}>
           <button
             onClick={() => setActiveTab('review')}
             className={cn(
@@ -638,16 +665,27 @@ export function ReviewPage() {
     !!latestGame?.role &&
     latestGame.role !== user.mainRole
 
+  const partial = !!(latestGame as { partialReplay?: boolean }).partialReplay
+  const context = [
+    latestGame.opponentChampion ? `vs ${championDisplayName(latestGame.opponentChampion)}` : null,
+    latestGame.role || null,
+    formatKDA(latestGame.kills, latestGame.deaths, latestGame.assists),
+    `${latestGame.cs} CS (${formatCSPerMin(latestGame.cs, latestGame.duration)}/min)`,
+    `${t('review.stats.vision').toLowerCase()} ${latestGame.visionScore}`,
+    formatGameTime(latestGame.duration),
+  ].filter(Boolean).join(' · ')
+
   return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="t-page">{t('review.title')}</h1>
-          <p className="mt-1 text-sm text-ink-low">
-            {t('review.objective')} <span className="font-semibold text-ink-hi">{objectiveLabel}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="w-full max-w-[1280px] space-y-3 animate-fade-in">
+      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="font-condensed text-[26px] font-extrabold leading-none tracking-[0.02em] text-ink-hi">{t('review.title')}</h1>
+        {latestGame.champion && <span className="shrink-0 text-[13px] text-ink"><ChampName id={latestGame.champion} size={24} /></span>}
+        <p className="min-w-0 flex-1 truncate text-[13px] text-ink-low" aria-label={t('review.stats.kda')}>
+          <span className={cn('font-semibold', latestGame.win ? 'text-win' : 'text-fatale')}>{latestGame.win ? t('review.victory') : t('review.defeat')}</span>
+          {' · '}{context}{' · '}{t('review.objective')} <span className="text-ink">{objectiveLabel}</span>
+        </p>
+        {latestGame.accountName && <AccountBadge name={latestGame.accountName} profileIconId={latestGame.accountProfileIconId} />}
+        <div className="ml-auto flex items-center gap-2">
           {/* Hidden for « Je tague mes erreurs moi-même » (spec § 19 point 1). */}
           {!user?.selfTagMistakes && <DetectedMistakesButton gameId={latestGame.id} />}
           <ShareButton
@@ -673,9 +711,8 @@ export function ReviewPage() {
               aiSummary: latestGame.review?.aiSummary ?? undefined,
             }}
           />
-          <span className={cn('text-base font-bold', latestGame.win ? 'text-win' : 'text-fatale')}>{latestGame.win ? t('review.victory') : t('review.defeat')}</span>
         </div>
-      </div>
+      </header>
 
       {/* Off-role banner — shown when game role doesn't match main role in a live session */}
       {/* 30/11/2026: Riot never returned this game: import it from its .rofl replay. */}
@@ -709,35 +746,32 @@ export function ReviewPage() {
         </div>
       )}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <ChampionMatchup
-          playerChampion={latestGame.champion}
-          opponentChampion={latestGame.opponentChampion}
-          size="lg"
-        />
-        <div className="flex flex-col gap-1">
-          {latestGame.opponentChampion && (
-            <span className="text-xs text-hextech-text-dim">
-              <ChampName id={latestGame.champion} size={22} /> <span className="text-hextech-text-dim">vs</span> <ChampName id={latestGame.opponentChampion} size={22} />
-            </span>
-          )}
-          {latestGame.accountName && (
-            <AccountBadge name={latestGame.accountName} profileIconId={latestGame.accountProfileIconId} />
-          )}
+      <div role="tablist" aria-label={t('review.tabs.label')} className="sticky top-0 z-10 flex h-9 items-end gap-1 border-b border-rule bg-ground">
+        {REVIEW_TABS.map((x) => (
+          <button key={x} id={`review-tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls={`review-panel-${x}`} tabIndex={tab === x ? 0 : -1}
+            onClick={() => setTab(x)} onKeyDown={tabArrows(REVIEW_TABS, tab, setTab, 'review-tab-')}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              tab === x ? 'border-[var(--series-gold)] font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
+            {x === 'moments' && qualifyLeft > 0 ? t('review.tabs.momentsCount', { count: qualifyLeft }) : t(`review.tabs.${x}`)}
+          </button>
+        ))}
+      </div>
+
+      {/* Moments: the gold curve and the moments to qualify, the micro-review beside (equal heights). Always mounted, so the
+          tab's « N à qualifier » is known from any tab. */}
+      <div id="review-panel-moments" role="tabpanel" aria-labelledby="review-tab-moments" hidden={tab !== 'moments'}>
+        <div className="grid items-start gap-3 lg:grid-cols-12 lg:items-stretch">
+          <div className="min-w-0 self-start rounded-lg border border-rule bg-surface/60 px-3.5 py-3 lg:col-span-7">
+            {partial
+              ? <div className="space-y-1"><PartialBadge /><PartialNote /></div>
+              : <MomentsQualify gameId={latestGame.id} onRemaining={setQualifyLeft} />}
+          </div>
+          {tab === 'moments' && <div className="relative min-w-0 lg:col-span-5 lg:min-h-[420px]"><div className="lg:absolute lg:inset-0"><ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} onAnswered={() => setVerifyKey((k) => k + 1)} /></div></div>}
         </div>
       </div>
 
-      <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-ink" aria-label={t('review.stats.kda')}>
-        <span className="t-key tabular-nums">{formatKDA(latestGame.kills, latestGame.deaths, latestGame.assists)}</span>
-        <span className="tabular-nums">{latestGame.cs} CS ({formatCSPerMin(latestGame.cs, latestGame.duration)}/min)</span>
-        <span className="tabular-nums">{t('review.stats.vision')} {latestGame.visionScore}</span>
-        <span className="tabular-nums">{formatGameTime(latestGame.duration)}</span>
-      </p>
-
-      {(latestGame as { partialReplay?: boolean }).partialReplay
-        ? <div className="space-y-1"><PartialBadge /><PartialNote /></div>
-        : <MomentsQualify gameId={latestGame.id} onRemaining={setQualifyLeft} />}
-
+      {tab === 'video' && (
+      <div id="review-panel-video" role="tabpanel" aria-labelledby="review-tab-video">
       {/* Recording panel — passes notes for video markers + receives new video-timestamped notes */}
       {/* The single player + its right panel « Micro-review · Notes marquées » (DECISIONS 21/11, spec § 19 point 3). */}
       <div className={cn('grid items-start gap-4', panelOpen && (panelSide === 'left' ? 'lg:grid-cols-[360px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'))}
@@ -763,6 +797,11 @@ export function ReviewPage() {
       />
       {panelOpen && panelSide === 'right' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} onAnswered={() => setVerifyKey((k) => k + 1)} />}
       </div>
+      </div>
+      )}
+
+      {tab === 'scores' && (
+      <div id="review-panel-scores" role="tabpanel" aria-labelledby="review-tab-scores" className="space-y-3">
 
       {/* Coach feedback on this review (hidden when not in a group / no comments) */}
       {latestGame.review?.id && <CoachFeedbackPanel reviewId={latestGame.review.id} gameId={latestGame.id} />}
@@ -779,8 +818,9 @@ export function ReviewPage() {
         </Card>
       )}
 
+      <div className={cn('grid items-start gap-3', hasFundamentals && 'lg:grid-cols-12')}>
       {/* 21/11: no timeline notes here any more (notes are taken with the recorder's « Prise de note »). */}
-      {hasFundamentals && <DynamicKPIForm
+      {hasFundamentals && <div className="min-w-0 rounded-lg border border-rule bg-surface/60 px-3.5 py-3 lg:col-span-6"><DynamicKPIForm
         objectiveIds={objectiveIds}
         subObjectiveId={activeSubObjective ?? undefined}
         scores={kpiScores}
@@ -789,7 +829,8 @@ export function ReviewPage() {
         onNoteChange={(kpiId, note) => setKpiNotes((prev) => ({ ...prev, [kpiId]: note }))}
         biasWarningsByObjective={biasWarningsByObjective}
         selectedKpiIds={selectedKpiIds.length > 0 ? selectedKpiIds : undefined}
-      />}
+      /></div>}
+      <div className="min-w-0 space-y-3 lg:col-span-6">
 
       {/* 21/11: the free notepad, where the player writes everything; the timeline-notes guide, collapsed. */}
       <NotepadCard value={freeText} onChange={setFreeText} savedAt={draftSavedAt}
@@ -832,6 +873,7 @@ export function ReviewPage() {
       )}
 
       {qualifyLeft > 0 && <p className="text-right text-sm text-ink-low">{t('review.qualify.remaining', { count: qualifyLeft })}</p>}
+      {/* The review's actions close the right column (the two columns stay within 15 % of each other, 02/12). */}
       <div className="grid gap-3 sm:grid-cols-2">
         {!latestGame.review && latestGame.reviewStatus !== 'to_be_reviewed' && (
           <Button variant="outline" onClick={handleReviewLater} disabled={saving} size="lg">
@@ -839,12 +881,16 @@ export function ReviewPage() {
             {t('review.reviewLater')}
           </Button>
         )}
-        <Button onClick={handleSave} disabled={saving} className={latestGame.review || latestGame.reviewStatus === 'to_be_reviewed' ? 'w-full' : ''} size="lg">
+        <Button onClick={handleSave} disabled={saving} className={latestGame.review || latestGame.reviewStatus === 'to_be_reviewed' ? 'w-full sm:col-span-2' : ''} size="lg">
           {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}
           {t('review.saveButton')}
         </Button>
       </div>
+      </div>
+      </div>
 
+      </div>
+      )}
     </div>
   )
 }

@@ -82,7 +82,8 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
         ) : (
           <TooltipProvider delayDuration={150}>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            {/* Layout audit 02/12: 13 px, one line a player (the « vs team » and « pending » words in the tooltip). */}
+            <table className="w-full text-[13px] [&_td]:py-1 [&_th]:py-1.5">
               <thead>
                 <tr className="border-b border-hextech-border-dim text-left text-xs uppercase tracking-wide text-hextech-text-dim">
                   <th className="py-2 pr-3">{t('team.dashboard.col.player', { defaultValue: 'Player' })}</th>
@@ -104,14 +105,14 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                 {lines.map(({ entry, row: r, id, name }) => (
                   <tr key={id} className="border-b border-hextech-border-dim/50">
                     <td className="py-2 pr-3 font-medium text-hextech-text-bright">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">{name}{entry && <RoleBadges roles={entry.roles} />}{entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}</span>
+                      <span className="flex items-center gap-x-2 whitespace-nowrap">{name}{entry && <RoleBadges roles={entry.roles} />}{entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}</span>
                     </td>
                     {!r ? <td colSpan={8} className="py-2 text-ink-low">{t('rosterRoles.noData')}</td> : <>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.winrateLast10 === null ? '—' : `${r.winrateLast10}%`}
                       {r.winrateVsTeamAvg !== null && r.winrateVsTeamAvg !== 0 && (
-                        <span className={cn('ml-1 text-[10px]', r.winrateVsTeamAvg > 0 ? 'text-hextech-green' : 'text-[#E24C3A]')}>
-                          ({r.winrateVsTeamAvg > 0 ? '+' : ''}{r.winrateVsTeamAvg} {t('team.dashboard.vsTeam', { defaultValue: 'vs team' })})
+                        <span className={cn('ml-1 whitespace-nowrap text-[11px]', r.winrateVsTeamAvg > 0 ? 'text-hextech-green' : 'text-[#E24C3A]')} title={t('team.dashboard.vsTeam', { defaultValue: 'vs team' })}>
+                          {r.winrateVsTeamAvg > 0 ? '+' : ''}{r.winrateVsTeamAvg}
                         </span>
                       )}
                     </td>
@@ -121,15 +122,15 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.perfIndex === null ? '—' : r.perfIndex}
                     </td>
-                    <td className="py-2 pr-3 text-hextech-text">{t('team.dashboard.games', { count: r.gamesThisWeek })}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-hextech-text">{t('team.dashboard.games', { count: r.gamesThisWeek })}</td>
                     <td className="py-2 pr-3 text-hextech-text">
                       {r.reviewsDone}/{r.reviewsDone + r.reviewsPending}
-                      {r.reviewsPending > 0 && <span className="ml-1 text-hextech-gold">({r.reviewsPending} {t('team.dashboard.pending', { defaultValue: 'pending' })})</span>}
+                      {r.reviewsPending > 0 && <span className="ml-1 whitespace-nowrap text-hextech-gold" title={`${r.reviewsPending} ${t('team.dashboard.pending', { defaultValue: 'pending' })}`}>({r.reviewsPending})</span>}
                     </td>
-                    <td className="py-2 pr-3 text-hextech-text">
+                    <td className="max-w-[12rem] truncate py-2 pr-3 text-hextech-text" title={r.dominantMistake ? `${r.dominantMistake.label} (${r.dominantMistake.count})` : undefined}>
                       {r.dominantMistake ? `${r.dominantMistake.label} (${r.dominantMistake.count})` : '—'}
                     </td>
-                    <td className="py-2 pr-3 text-hextech-text">
+                    <td className="max-w-[13rem] truncate py-2 pr-3 text-hextech-text">
                       {r.currentObjective
                         ? `${problemLabel(t, r.currentObjective.problemId)}${r.currentObjective.verdict ? ` · ${t(`team.dashboard.verdict.${r.currentObjective.verdict}`)}` : ` · ${t('team.dashboard.verdict.active')}`}`
                         : '—'}

@@ -7,6 +7,7 @@ import { ChampName } from '@/components/ChampName'
 import { PartialBadge } from '@/components/ui/partial-badge'
 import { RankEmblem } from '@/components/lft/parts'
 import { FirstRunDashboard } from './FirstRunDashboard'
+import { CoachAdviceBlock, RecentGamesStrip } from './DashboardExtras'
 import { useUserStore } from '@/store/useUserStore'
 import { useSessionStore } from '@/store/useSessionStore'
 import { useGameStore } from '@/store/useGameStore'
@@ -19,7 +20,8 @@ import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
 import { formatGold, topMoments } from '@/lib/momentView'
 import { SEVERITY, SEVERITY_ORDER } from '@/lib/severity'
 import { currentReference } from '@/lib/rankReference'
-import { buildFundamentalsRadar, radarAxesForRole, type RadarAxisPoint } from '@/lib/fundamentalsRadarCore'
+import { buildFundamentalsRadar, radarAxesForRole } from '@/lib/fundamentalsRadarCore'
+import { FootprintRadar } from '@/components/Charts/FootprintRadar'
 import { APEX_TIERS, DIVISIONS, TIERS, ladderScore, type MemberRankResult, type QueueRank } from '@/lib/rankCore'
 import { DDRAGON_BASE } from '@/lib/ddragon'
 import { championDisplayName } from '@/lib/championDisplay'
@@ -52,7 +54,7 @@ async function loadDashboardRecentGames(): Promise<RecentGame[]> {
   return ((games ?? []) as any[]).map((g) => ({ ...g, offSession: off.has(g.matchId), localId: localId.get(g.matchId) as string | undefined }))
 }
 
-interface RecentGame {
+export interface RecentGame {
   /** The local game row (for its moments), when the history knows it. */
   localId?: string
   /** Played outside a session (decision of 20/11/2026): from getGameHistory's `offSession`, matched by matchId. */
@@ -71,6 +73,9 @@ interface RecentGame {
   win: boolean
   gameEndAt: string
   reviewStatus?: 'pending' | 'to_be_reviewed' | 'reviewed'
+  /** Riot queue id (420 SoloQ, 440 Flex…), and the local row's queue type when the game comes from it. */
+  queueId?: number
+  queueType?: string
 }
 
 /**
@@ -112,31 +117,43 @@ export function DashboardPage() {
       data-swirl={ownBackground ? undefined : ''}
       style={{ '--dash-swirl': `url("${swirl}")` } as React.CSSProperties}
     >
-      <header>
+      {/* 02/12: the links to the detail sit on the header line (the strip of last games needed the row). */}
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <div>
         <h1 className="dash-h1">{t('dashboard.v3.hello')} <span className="dash-name">{name}</span></h1>
         <p className="mt-1.5 text-sm text-ink-low">
           {activeSession && <>{t('dashboard.v3.subtitle.session', { count: activeSession.games.length })}{formWr !== null && ' · '}</>}
           {formWr !== null && t('dashboard.v3.subtitle.form', { winrate: formWr, count: recentGames.length })}
         </p>
+        </div>
+        <nav aria-label={t('dashboard.v3.links.label')} className="flex flex-wrap gap-x-6 gap-y-1 pb-0.5 text-[13.5px] text-ink-low">
+          <Link to="/stats" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.analyse')}</Link>
+          <Link to="/team" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.collective')}</Link>
+          <Link to="/stats/mistakes" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.lab')}</Link>
+        </nav>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,0.74fr)_minmax(0,1.26fr)] lg:gap-x-[18px]">
-        <LastGameBlock game={lastGame} loading={recentQuery.data === undefined} />
-        <RankBlock games={recentGames} />
-        <FootprintBlock role={user.mainRole} />
+      {/* 02/12 (beta.33 feedback « un peu vide, image mal cadrée »): no forced row ratios any more. The rank card takes
+          its content's height and the footprint the rest of the column (its radar grows with it); the last game holds
+          its content together on the left, the champion framed on the right. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] lg:gap-x-[18px]">
+        <div className="flex min-h-0 flex-col gap-3.5">
+          <LastGameBlock game={lastGame} loading={recentQuery.data === undefined} />
+          <RecentGamesStrip games={recentGames} />
+        </div>
+        <div className="flex min-h-0 flex-col gap-3.5">
+          <RankBlock games={recentGames} />
+          <FootprintBlock role={user.mainRole} />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] lg:gap-[18px]">
+      {/* 02/12: « Conseils du coach » joins this row only when the staff left advice (no empty box otherwise). */}
+      <div className="dash-bottom grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:flex lg:gap-[18px]">
         <GoalBlock />
         <NextEventBlock />
+        <CoachAdviceBlock />
         <WeekBlock />
       </div>
-
-      <nav aria-label={t('dashboard.v3.links.label')} className="flex flex-wrap gap-x-7 gap-y-1.5 pb-1 text-[13.5px] text-ink-low">
-        <Link to="/stats" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.analyse')}</Link>
-        <Link to="/team" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.collective')}</Link>
-        <Link to="/stats/mistakes" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.lab')}</Link>
-      </nav>
     </div>
   )
 }
@@ -174,7 +191,7 @@ function LastGameBlock({ game, loading }: { game: RecentGame | null; loading: bo
   const { t } = useTranslation()
   if (!game) {
     return (
-      <section aria-label={t('dashboard.v3.last.title')} className="dash-panel flex min-h-[220px] flex-col justify-center gap-2 p-6 lg:row-span-2">
+      <section aria-label={t('dashboard.v3.last.title')} className="dash-panel flex min-h-[220px] flex-col justify-center gap-2 p-6">
         <p className="dash-kicker">{t('dashboard.v3.last.title')}</p>
         <p className="text-sm text-ink-low">{loading ? '…' : t('dashboard.v3.last.none')}</p>
       </section>
@@ -203,10 +220,13 @@ function LastGameCard({ game }: { game: RecentGame }) {
   const lane = laneLabel(game.role)
 
   return (
-    <section aria-label={t('dashboard.v3.last.title')} className="dash-panel dash-corners relative min-h-[420px] overflow-hidden lg:row-span-2 lg:min-h-0">
-      <div className="dash-splash" aria-hidden style={{ backgroundImage: `url("${DDRAGON_BASE}/cdn/img/champion/splash/${game.champion}_0.jpg")` }} />
-      <div className="dash-hero-veil relative flex h-full flex-col gap-2 px-5 py-4 sm:px-[26px] sm:py-[22px]">
-        <div className="flex flex-wrap items-center gap-3">
+    // 02/12 (beta.33 « un peu vide, image mal cadrée »): the art is a band at the top that takes whatever height the row
+    // gives (the champion's face framed, never an over-zoom of the armour); the result and K/D/A sit on its lower edge;
+    // the takeaway, the 3 moments and « Revoir la partie » follow right under, together.
+    <section aria-label={t('dashboard.v3.last.title')} className="dash-panel dash-corners relative flex min-h-[420px] flex-1 flex-col overflow-hidden lg:min-h-0">
+      <div className="dash-hero relative flex min-h-[150px] flex-1 flex-col justify-between gap-3 px-5 pb-2 pt-4 sm:px-[26px] sm:pt-[18px]">
+        <ChampionArt champion={game.champion} />
+        <div className="relative flex flex-wrap items-center gap-3">
           <span className={cn('rounded border px-2.5 py-0.5 text-[13.5px] font-bold', game.win ? 'border-win text-win' : 'border-fatale text-fatale')}>
             {game.win ? t('scoreBand.win') : t('scoreBand.loss')}
           </span>
@@ -216,6 +236,7 @@ function LastGameCard({ game }: { game: RecentGame }) {
             {game.offSession && <span className="text-ink-low">· {t('history.offSession.badge')}</span>}
           </span>
         </div>
+        <div className="relative">
         <p className="dash-kicker">{t('dashboard.v3.last.title')}</p>
         <div className="flex items-baseline gap-1.5 text-ink-hi" aria-label={`${game.kills} / ${game.deaths} / ${game.assists}`}>
           <b className="dash-num text-[56px] font-extrabold leading-[0.85] sm:text-[68px]">{game.kills}</b>
@@ -223,11 +244,14 @@ function LastGameCard({ game }: { game: RecentGame }) {
           <b className="dash-num text-[56px] font-extrabold leading-[0.85] text-fatale sm:text-[68px]">{game.deaths}</b>
           <i className="dash-num text-[34px] not-italic text-ink-low sm:text-[40px]" aria-hidden>/</i>
           <b className="dash-num text-[56px] font-extrabold leading-[0.85] sm:text-[68px]">{game.assists}</b>
-          <span className="ml-3.5 text-[13.5px] font-medium leading-snug text-ink-low">KDA {nf(kda, 1)}<br />{nf(cspm, 1)} CS/min</span>
+          <span className="ml-3.5 text-[13.5px] font-medium leading-snug text-ink">KDA {nf(kda, 1)}<br />{nf(cspm, 1)} CS/min</span>
         </div>
-        {takeaway && <p className="max-w-[470px] text-[15.5px] text-ink-hi">{takeaway}</p>}
+        </div>
+      </div>
+      <div className="relative flex shrink-0 flex-col gap-2.5 px-5 pb-4 pt-1 sm:px-[26px] sm:pb-[18px]">
+        {takeaway && <p className="max-w-[560px] text-[15px] text-ink-hi">{takeaway}</p>}
 
-        <div className="mt-auto space-y-3">
+        <div className="space-y-3">
           {game.partialReplay
             ? <p className="flex flex-wrap items-center gap-2 text-sm text-ink-low"><PartialBadge />{t('partialReplay.lastGame')}</p>
             : shown.length > 0 ? (
@@ -235,7 +259,7 @@ function LastGameCard({ game }: { game: RecentGame }) {
                 {shown.map((m, i) => {
                   const sev = SEVERITY[m.level]
                   return (
-                    <li key={m.key} style={{ '--i': i } as React.CSSProperties} className="grid grid-cols-[40px_24px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-rule py-2 first:border-t-0 sm:grid-cols-[44px_26px_minmax(0,1fr)_auto_auto]">
+                    <li key={m.key} style={{ '--i': i } as React.CSSProperties} className="grid grid-cols-[40px_24px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-rule py-1.5 first:border-t-0 sm:grid-cols-[44px_26px_minmax(0,1fr)_auto_auto]">
                       <span className="text-sm tabular-nums text-ink-low">{clock(m.tSec)}</span>
                       <span className="dash-num text-[17px] font-extrabold" style={{ color: sev.color }} aria-label={t(`severity.${m.level}`, { defaultValue: m.level })}>{sev.glyph}</span>
                       <span className="truncate text-[14.5px] text-ink-hi" title={m.label}>{m.label}</span>
@@ -261,6 +285,19 @@ function LastGameCard({ game }: { game: RecentGame }) {
       </div>
     </section>
   )
+}
+
+/**
+ * The champion's art for the last-game card: Data Dragon's « centered » splash (the champion in the middle of the
+ * frame), aimed at the face and upper body (center 20 %), in the right part of the card; the regular splash if the
+ * centered one is missing. Same host as before (CSP unchanged).
+ */
+function ChampionArt({ champion }: { champion: string }) {
+  const centered = `${DDRAGON_BASE}/cdn/img/champion/centered/${champion}_0.jpg`
+  const fallback = `${DDRAGON_BASE}/cdn/img/champion/splash/${champion}_0.jpg`
+  const [failed, setFailed] = useState<string | null>(null)
+  const src = failed === champion ? fallback : centered
+  return <img className="dash-splash" src={src} alt="" aria-hidden draggable={false} onError={() => setFailed(champion)} />
 }
 
 /** The one sentence to keep: the costliest mistake, else the best moment. */
@@ -312,9 +349,12 @@ function RankBlock({ games }: { games: RecentGame[] }) {
   const tierName = (tier: string) => t(`team.lft.tiers.${tier}`)
   const next = solo ? nextStep(solo) : null
   const form = [...games].slice(0, FORM_GAMES).reverse()
+  const flex = result?.status === 'ok' ? result.ranks.flex : null
+  // The current streak: the latest games with the same result as the last one.
+  const streak = games.length ? { win: games[0].win, count: games.findIndex((g) => g.win !== games[0].win) === -1 ? games.length : games.findIndex((g) => g.win !== games[0].win) } : null
 
   return (
-    <Block title={t('dashboard.v3.rank.title')} link={{ to: '/stats', text: t('dashboard.v3.analyseLink') }}>
+    <Block title={t('dashboard.v3.rank.title')} link={{ to: '/stats?tab=gagner', text: t('dashboard.v3.analyseLink') }}>
       {result === undefined ? <p className="text-sm text-ink-low">…</p>
         : solo ? (
           <>
@@ -329,11 +369,17 @@ function RankBlock({ games }: { games: RecentGame[] }) {
               </div>
             </div>
             {next && <div className="dash-lpbar h-1.5 shrink-0 rounded-[3px] bg-raised" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={solo.lp}><i style={{ width: `${Math.min(100, Math.max(2, solo.lp))}%` }} /></div>}
+            {/* 02/12: compact facts instead of an empty box: the season record, the current streak, the Flex rank. */}
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-low">
+              {solo.wins + solo.losses > 0 && <span>{t('dashboard.v3.rank.season', { wins: solo.wins, losses: solo.losses, winrate: Math.round((solo.wins / (solo.wins + solo.losses)) * 100) })}</span>}
+              {streak && streak.count >= 2 && <span className={streak.win ? 'text-win' : 'text-fatale'}>{t(streak.win ? 'dashboard.v3.rank.winStreak' : 'dashboard.v3.rank.lossStreak', { count: streak.count })}</span>}
+              {flex && <span>{t('dashboard.v3.rank.flex', { rank: `${tierName(flex.tier)}${flex.division ? ` ${flex.division}` : ''}`, lp: flex.lp })}</span>}
+            </p>
           </>
         ) : (
           <p className="text-sm text-ink-low">{result?.status === 'ok' ? t('dashboard.v3.rank.unranked') : t('dashboard.v3.rank.unavailable')}</p>
         )}
-      <div className="mt-auto flex items-center justify-between gap-3 text-[12.5px] text-ink-low">
+      <div className="flex items-center justify-between gap-3 text-[12.5px] text-ink-low">
         <span>{solo && next ? t('dashboard.v3.rank.toNext', { lp: Math.max(0, 100 - solo.lp), next: `${tierName(next.tier)}${next.division ? ` ${next.division}` : ''}` }) : ''}</span>
         {form.length > 0 && (
           <span className="flex gap-[3px]" role="img" aria-label={t('dashboard.v3.rank.form', { count: form.length, wins: form.filter((g) => g.win).length })}>
@@ -345,12 +391,13 @@ function RankBlock({ games }: { games: RecentGame[] }) {
   )
 }
 
-/* ─── 3. Empreinte (simplified: one shape, the weakest axis named, the value on hover or tap) ─── */
+/* ─── 3. Empreinte (recent 15 filled gold vs last 40 dashed — DECISIONS 02/12; weakest axis named; values on hover or tap) ─── */
 
 function FootprintBlock({ role }: { role: string | null }) {
   const { t } = useTranslation()
-  const radar = useCachedQuery<{ recent: any; snapshot: any } | null>('games:radar', () => window.api.getFundamentalsRadar())
+  const radar = useCachedQuery<{ recent: any; recentGameCount?: number; snapshot: any; snapshotGameCount?: number } | null>('games:radar', () => window.api.getFundamentalsRadar())
   const data = radar.error ? null : radar.data
+  const counts = { recent: data?.recentGameCount || 15, older: data?.snapshotGameCount || 40 }
   const points = useMemo(() => {
     if (!data) return []
     const reference = currentReference()
@@ -362,88 +409,32 @@ function FootprintBlock({ role }: { role: string | null }) {
   const touch = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches
 
   return (
-    <Block title={t('dashboard.v3.print.title')} link={{ to: '/stats', text: t('dashboard.v3.print.detail') }} className="min-h-[300px] lg:min-h-0">
+    <Block title={t('dashboard.v3.print.title')} link={{ to: '/stats?tab=profil', text: t('dashboard.v3.print.detail') }} className="min-h-[340px] flex-1 lg:min-h-[300px]">
       {data === undefined ? <p className="text-sm text-ink-low">{t('dashboard.radar.loading')}</p>
         : points.length < 3 ? <p className="text-sm text-ink-low">{t('dashboard.v3.print.none')}</p>
           : (
             <>
-              <div className="flex min-h-0 flex-1 justify-center">
-                <RadarShape points={points} weakest={weakest?.key ?? null} active={active} onActive={setActive} />
+              {/* The SVG fills this box and keeps its ratio, so the shape sits centred both ways whatever the card height. */}
+              <div className="relative min-h-[200px] flex-1">
+                <FootprintRadar points={points} counts={counts} weakest={weakest?.key ?? null} active={active} onActive={setActive} />
               </div>
-              {weakest && (
-                <p className="text-[13.5px] text-ink-low">
-                  {t('dashboard.v3.print.weakestLead')} <b className="font-semibold text-grave">{weakest.label}</b>. {touch ? t('dashboard.v3.print.hintTap') : t('dashboard.v3.print.hintHover')}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <p className="flex items-center gap-4 text-[12px] text-ink-low" aria-hidden>
+                  <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_30%,transparent)]" />{t('dashboard.v3.print.legend', { count: counts.recent })}</span>
+                  <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t border-dashed border-[var(--text-low)]" />{t('dashboard.v3.print.legend', { count: counts.older })}</span>
                 </p>
-              )}
+                {weakest && (
+                  <p className="text-[13.5px] text-ink-low">
+                    {t('dashboard.v3.print.weakestLead')} <b className="font-semibold text-grave">{weakest.label}</b>. {touch ? t('dashboard.v3.print.hintTap') : t('dashboard.v3.print.hintHover')}
+                  </p>
+                )}
+              </div>
             </>
           )}
     </Block>
   )
 }
 
-const RW = 300
-const RH = 214
-const CX = 150
-const CY = 112
-const R = 76
-
-function RadarShape({ points, weakest, active, onActive }: { points: Array<RadarAxisPoint & { label: string }>; weakest: string | null; active: string | null; onActive: (k: string | null) => void }) {
-  const { t } = useTranslation()
-  const n = points.length
-  const at = (i: number, r: number) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n
-    return [CX + Math.cos(a) * r, CY + Math.sin(a) * r] as const
-  }
-  const ring = (f: number) => points.map((_, i) => at(i, R * f).map((v) => v.toFixed(1)).join(',')).join(' ')
-  const shape = points.map((p, i) => at(i, R * Math.max(0.04, (p.recentScore ?? 0) / 100)).map((v) => v.toFixed(1)).join(',')).join(' ')
-  const shown = points.find((p) => p.key === (active ?? '')) ?? null
-  const shownIdx = shown ? points.indexOf(shown) : -1
-
-  return (
-    <svg viewBox={`0 0 ${RW} ${RH}`} className="h-full max-h-[236px] w-full max-w-[330px] overflow-visible" role="img" aria-label={t('dashboard.v3.print.aria', { list: points.map((p) => `${p.label} ${p.recentScore ?? '—'}`).join(', ') })} onMouseLeave={() => onActive(null)}>
-      {[1, 0.66, 0.33].map((f) => <polygon key={f} points={ring(f)} fill="none" stroke="var(--rule)" />)}
-      {points.map((p, i) => { const [x, y] = at(i, R); return <line key={p.key} x1={CX} y1={CY} x2={x} y2={y} stroke="var(--rule)" /> })}
-      <polygon className="dash-radar-shape" points={shape} fill="var(--series-gold)" fillOpacity={0.22} stroke="var(--series-gold)" strokeWidth={1.6} />
-      {points.map((p, i) => {
-        const [lx, ly] = at(i, R + 16)
-        const [dx, dy] = at(i, R * Math.max(0.04, (p.recentScore ?? 0) / 100))
-        const weak = p.key === weakest
-        const on = p.key === active
-        return (
-          <g
-            key={p.key}
-            tabIndex={0}
-            role="button"
-            aria-label={t('dashboard.v3.print.value', { axis: p.label, score: p.recentScore ?? '—' })}
-            className="cursor-pointer outline-none"
-            onMouseEnter={() => onActive(p.key)}
-            onFocus={() => onActive(p.key)}
-            onBlur={() => onActive(null)}
-            onClick={() => onActive(on ? null : p.key)}
-          >
-            {/* A wide invisible spoke: the axis is easy to hover or tap. */}
-            <line x1={CX} y1={CY} x2={lx} y2={ly} stroke="transparent" strokeWidth={22} />
-            <text x={lx} y={ly + 3.5} textAnchor="middle" fontSize={10.5} fontWeight={weak || on ? 700 : 400} fill={weak ? 'var(--grave)' : on ? 'var(--text-hi)' : 'var(--text-low)'}>{p.label}</text>
-            {(weak || on) && <circle cx={dx} cy={dy} r={4} fill={weak ? 'var(--grave)' : 'var(--series-gold)'} />}
-          </g>
-        )
-      })}
-      {shown && (() => {
-        const [dx, dy] = at(shownIdx, R * Math.max(0.04, (shown.recentScore ?? 0) / 100))
-        const label = t('dashboard.v3.print.tip', { axis: shown.label, score: shown.recentScore ?? '—' })
-        const w = Math.max(84, label.length * 6.2 + 44)
-        const x = Math.min(RW - w, Math.max(0, dx - w / 2))
-        const y = dy > CY ? dy - 38 : dy + 10
-        return (
-          <g pointerEvents="none">
-            <rect x={x} y={y} width={w} height={26} rx={4} fill="var(--raised)" stroke="var(--dash-bronze)" />
-            <text x={x + 9} y={y + 17} fontSize={11.5} fill="var(--text-hi)">{label}<tspan fill="var(--text-low)"> / 100</tspan></text>
-          </g>
-        )
-      })()}
-    </svg>
-  )
-}
 
 /* ─── 4. Ton objectif (one box per game) ─── */
 
@@ -460,10 +451,17 @@ function GoalBlock() {
   const games = session ? [...session.games].sort((a, b) => new Date(a.gameEndAt).getTime() - new Date(b.gameEndAt).getTime()) : []
   const target = Math.max(GOAL_TARGET, games.length)
   const done = games.filter((g) => g.review?.objectiveRespected === true).length
+  const coachAxis = useCoachAxis()
 
   return (
     <Block title={t('dashboard.v3.goal.title')} icon={<Crosshair className="h-4 w-4" aria-hidden />} link={{ to: '/plan', text: t('dashboard.v3.goal.plan') }}>
-      {!session ? <p className="text-sm text-ink-low">{t('dashboard.v3.goal.none')}</p>
+      {/* 02/12: no session → a compact state with one action (the plan's axis when the coach set one), not a tall empty box. */}
+      {!session ? (
+        <div className="space-y-1">
+          <p className="text-[15px] font-semibold leading-snug text-ink-hi">{coachAxis ? t('dashboard.v3.goal.suggest', { axis: findFundamentalLabel(coachAxis, all) }) : t('dashboard.v3.goal.none')}</p>
+          <p className="text-[13px] text-ink-low">{t('dashboard.v3.goal.pitch', { count: GOAL_TARGET })}</p>
+        </div>
+      )
         : goal ? <p className="text-[16.5px] font-bold leading-snug text-ink-hi">{goal}</p>
           : <p className="text-sm text-ink-low">{t('dashboard.v3.goal.choose')}</p>}
       {session && (
@@ -489,6 +487,9 @@ function GoalBlock() {
           })}
           <b className="dash-num ml-2 text-lg font-extrabold text-ink-hi" aria-label={t('dashboard.v3.goal.counter', { done, target })}>{done} / {target}</b>
         </div>
+      )}
+      {session && games.length > 0 && (
+        <p className="text-[13px] text-ink-low">{t('dashboard.v3.goal.status', { count: games.length, review: games.filter((g) => g.review == null).length })}</p>
       )}
       <button type="button" className="dash-secondary mt-auto self-start" onClick={() => navigate('/session')}>
         <Play className="h-3 w-3 fill-current" aria-hidden />{session ? t('dashboard.v3.goal.continue') : t('dashboard.v3.goal.start')}
@@ -546,9 +547,17 @@ function NextEventBlock() {
             </div>
             <div className="min-w-0">
               <b className="dash-num block truncate text-[19px] font-extrabold text-ink-hi">{shown.opponent ? t('dashboard.v3.next.vs', { name: shown.opponent }) : shown.title}</b>
-              {shown.avail && <small className="text-[13px] text-ink-low">{t('dashboard.v3.next.available', { available: shown.avail.available, total: shown.avail.total })}</small>}
+              <small className="block text-[13px] text-ink-low">{relativeIn(when, i18n.language)}</small>
             </div>
           </div>
+          {shown.avail && (
+            <p className="flex items-center gap-2 text-[13px] text-ink-low">
+              <span className="flex gap-[3px]" aria-hidden>
+                {Array.from({ length: shown.avail.total }, (_, i) => <i key={i} className={cn('h-2.5 w-2.5 rounded-full', i < shown.avail!.available ? 'bg-win' : 'border border-rule')} />)}
+              </span>
+              {t('dashboard.v3.next.available', { available: shown.avail.available, total: shown.avail.total })}
+            </p>
+          )}
           <div className="mt-auto flex flex-wrap gap-2">
             <button type="button" onClick={() => { void respond('confirmed') }} aria-pressed={mine === 'confirmed'}
               className={cn('rounded-md border px-3 py-1.5 text-[13.5px]', mine === 'confirmed' ? 'border-win bg-win/10 font-semibold text-win' : 'border-win/70 font-semibold text-win hover:bg-win/10')}>
@@ -563,6 +572,15 @@ function NextEventBlock() {
       )}
     </Block>
   )
+}
+
+/** « dans 2 jours », « dans 3 heures », « dans 20 minutes » (the locale's own wording). */
+function relativeIn(when: Date, lang: string): string {
+  const min = Math.round((when.getTime() - Date.now()) / 60_000)
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
+  if (Math.abs(min) < 60) return rtf.format(min, 'minute')
+  if (Math.abs(min) < 48 * 60) return rtf.format(Math.round(min / 60), 'hour')
+  return rtf.format(Math.round(min / 1440), 'day')
 }
 
 /* ─── 6. Bilan de la semaine (the assistant): summary, 3 biggest changes, Focus = the coach's tip ─── */
@@ -620,7 +638,7 @@ function WeekBlock() {
   const s = report?.summary
 
   return (
-    <Block title={t('dashboard.v3.week.title')} icon={<Sparkles className="h-4 w-4" aria-hidden />} link={{ to: '/stats', text: t('dashboard.v3.analyseLink') }} className="md:col-span-2 lg:col-span-1">
+    <Block title={t('dashboard.v3.week.title')} icon={<Sparkles className="h-4 w-4" aria-hidden />} link={{ to: '/stats?tab=semaine', text: t('dashboard.v3.analyseLink') }} className="md:col-span-2 lg:col-span-1">
       <p className="text-sm text-ink">
         {s && s.games > 0 ? (
           <>

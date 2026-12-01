@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { laneLabel } from '@/lib/laneLabel'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { ChevronRight, Loader2, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +36,9 @@ interface PlayerRef { userId: string; groupId: string; name: string; group: stri
 
 /** Section headings of the dossier (V3: Sofia Sans 16/600, no kicker, no icon). */
 const h3 = 't-panel'
+/** Layout audit 02/12: a card's own padding (12 × 14 px), never a card in a card. */
+const panel = 'rounded-lg border border-rule bg-surface px-3.5 py-3'
+type DossierTab = 'plan' | 'journal' | 'notes'
 /** Dates on the day: JJ/MM only (lot 3). */
 const dayMonth = (v: string | number | null | undefined, lang: string) =>
   (v ? new Date(typeof v === 'number' ? v : Date.parse(v)).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' }) : '—')
@@ -85,23 +89,24 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
     return <p className="py-6 text-sm text-ink">{t('coaching.players.none')}</p>
   }
 
+  // Layout audit 02/12 (mock-ups 43-coaching-joueurs-*): the roster is a row of chips above the dossier (it was a side
+  // column stretched over 2 464 px), the dossier is in 3 tabs.
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[208px_minmax(0,1fr)] 2xl:grid-cols-[208px_minmax(0,1fr)_320px]" data-testid="coaching-players">
-      <nav aria-label={t('coachingV2.rosterLabel')} className="lg:pt-1">
-        <p className="t-meta mb-2 px-2">{t('coachingV2.roster', { count: players.length })}</p>
-        <ul className="space-y-0.5">
+    <div className="space-y-3" data-testid="coaching-players">
+      {(() => { const rosterNav = (
+      <nav aria-label={t('coachingV2.rosterLabel')}>
+        <ul className="flex flex-wrap items-center gap-1.5">
+          <li className="t-meta mr-1">{t('coachingV2.roster', { count: players.length })}</li>
           {players.map((p) => {
             const info = roster[p.userId]
             const active = p.userId === selected
             return (
               <li key={p.userId}>
                 <button type="button" onClick={() => setSelected(p.userId)} aria-current={active ? 'true' : undefined} data-testid={`roster-${p.userId}`}
-                  className={cn('flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-1',
-                    active ? 'bg-raised' : 'hover:bg-raised')}>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('block truncate text-sm', active ? 'font-semibold text-ink-hi' : 'text-ink-hi')}>{p.name}</span>
-                    <span className="block truncate text-xs font-medium text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ') || p.group}</span>
-                  </span>
+                  className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors duration-1',
+                    active ? 'border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_12%,transparent)] font-semibold text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
+                  {p.name}
+                  <span className="text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ')}</span>
                   {info?.alert && (
                     <span className="h-2 w-2 shrink-0 rounded-full bg-fatale" title={t('coachingV2.alertDot')}>
                       <span className="sr-only">{t('coachingV2.alertDot')}</span>
@@ -113,12 +118,12 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
           })}
         </ul>
       </nav>
-      {player && <PlayerView key={player.userId} player={player} myUserId={myUserId} nameOf={nameOf} />}
+      ); return player ? <PlayerView key={player.userId} player={player} myUserId={myUserId} nameOf={nameOf} roster={rosterNav} /> : rosterNav })()}
     </div>
   )
 }
 
-function PlayerView({ player, myUserId, nameOf }: { player: PlayerRef; myUserId: string; nameOf: NameOf }) {
+function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; myUserId: string; nameOf: NameOf; roster: React.ReactNode }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const fundamentals = useLocalizedFundamentals()
@@ -152,6 +157,9 @@ function PlayerView({ player, myUserId, nameOf }: { player: PlayerRef; myUserId:
   const status = playerStatus(days, stats)
   const role = laneLabel(mainRole(list))
   const champs = topChampions(list)
+  const [params, setParams] = useSearchParams()
+  const tab: DossierTab = (['plan', 'journal', 'notes'] as const).find((x) => x === params.get('ptab')) ?? 'plan'
+  const setTab = (x: DossierTab) => setParams((p) => { const n = new URLSearchParams(p); n.set('ptab', x); return n }, { replace: true })
   const open = assignments.filter((a) => a.status === 'open')
   const nextDue = open.filter((a) => a.dueDate).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
 
@@ -161,59 +169,65 @@ function PlayerView({ player, myUserId, nameOf }: { player: PlayerRef; myUserId:
     champs.length ? champs.map(championLabel).join(', ') : null,
   ].filter(Boolean)
 
+  const tabs: Array<{ id: DossierTab; label: string }> = [
+    { id: 'plan', label: t('coachingV2.tabs.plan') },
+    { id: 'journal', label: t('coachingV2.tabs.journal', { count: days.length }) },
+    { id: 'notes', label: t('coachingV2.tabs.notes') },
+  ]
+
   return (
-    <>
-      <div className="min-w-0 space-y-10" data-testid="player-dossier">
-        <header>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h2 className="t-key">{player.name}</h2>
-            <span className="text-sm text-ink">{meta.join(' · ') || player.group}</span>
-          </div>
-          {/* The alert in one sentence (a dot, the word in fatale), else the review discipline. */}
-          {status.tone === 'warn' ? (
-            <p className="mt-4 flex items-center gap-2.5 rounded-md bg-surface px-4 py-2.5 text-sm text-ink-hi" role="status" data-testid="player-alert">
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-fatale" />
-              {t('coaching.dossier.status.alert', { date: dayMonth(status.date, i18n.language), games: status.games })}
-            </p>
-          ) : (
-            <p className="mt-2 text-[13px] font-medium text-ink-low">
-              {t(`coaching.dossier.status.${status.key}`, { date: dayMonth(status.date, i18n.language), games: status.games, pct: status.pct })}
-              {' · '}{t('coaching.players.desc')}
-            </p>
-          )}
-        </header>
-
-        <DevPlanCard groupId={player.groupId} playerId={player.userId} mode="staff" bare />
-
-        <AssignedTable assignments={assignments} label={label} onChanged={load} />
-
-        <StaffNotesCard groupId={player.groupId} playerId={player.userId} playerName={player.name} nameOf={nameOf} />
-
-        <PlayerMicroReviewsCard playerId={player.userId} groupId={player.groupId} bare />
-
-        {sessions === null ? (
-          <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
+    <div className="min-w-0 space-y-3" data-testid="player-dossier">
+      {/* One line: the player, their lane, review discipline and champions; the alert (or the status) on the right. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {roster}
+        <span className="text-[13px] text-ink"><b className="font-semibold text-ink-hi">{player.name}</b> · {meta.join(' · ') || player.group}</span>
+        {status.tone === 'warn' ? (
+          <p className="ml-auto flex items-center gap-2 text-[13px] font-medium text-ink-hi" role="status" data-testid="player-alert">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-fatale" />
+            {t('coaching.dossier.status.alert', { date: dayMonth(status.date, i18n.language), games: status.games })}
+          </p>
         ) : (
-          <SessionJournal days={days} label={label} player={player} myUserId={myUserId} nameOf={nameOf} />
+          <p className="ml-auto text-[13px] font-medium text-ink-low" title={t('coaching.players.desc')}>
+            {t(`coaching.dossier.status.${status.key}`, { date: dayMonth(status.date, i18n.language), games: status.games, pct: status.pct })}
+          </p>
         )}
+      </header>
+
+      <div role="tablist" aria-label={t('coachingV2.tabs.label')} className="flex gap-1 border-b border-rule">
+        {tabs.map((x) => (
+          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}
+            className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors', tab === x.id ? 'border-[var(--series-gold)] text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
+            {x.label}
+          </button>
+        ))}
       </div>
 
-      {/* The action column: assign a goal, then the next deadline. Under 1536 px it goes under the dossier. */}
-      <aside className="space-y-8 border-rule lg:col-start-2 2xl:col-start-auto 2xl:border-l 2xl:pl-8" data-testid="player-actions">
-        <AssignForm player={player} objectives={allObjectives} onChanged={load} />
-        <section className="border-t border-rule pt-6">
-          <h3 className={h3}>{t('coachingV2.nextDue')}</h3>
-          {nextDue ? (
-            <>
-              <p className="t-key mt-3">{dayMonth(nextDue.dueDate, i18n.language)}</p>
-              <p className="mt-1 text-[13px] font-medium text-ink">{nextDue.objectiveIds.map(label).join(', ')}</p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-ink">{t('coaching.dossier.noDue')}</p>
-          )}
+      {tab === 'plan' && (
+        <div className="space-y-3">
+          <section className={panel}><DevPlanCard groupId={player.groupId} playerId={player.userId} mode="staff" bare /></section>
+          <section className={cn(panel, 'space-y-3')}>
+            <AssignedTable assignments={assignments} label={label} onChanged={load} />
+            <AssignForm player={player} objectives={allObjectives} onChanged={load} />
+            <p className="text-[13px] text-ink-low" data-testid="player-actions">
+              {t('coachingV2.nextDue')} :{' '}
+              {nextDue ? <b className="font-semibold text-ink-hi">{dayMonth(nextDue.dueDate, i18n.language)} · {nextDue.objectiveIds.map(label).join(', ')}</b> : t('coaching.dossier.noDue')}
+            </p>
+          </section>
+        </div>
+      )}
+      {tab === 'journal' && (
+        <section className={panel}>
+          {sessions === null ? <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
+            : <SessionJournal days={days} label={label} player={player} myUserId={myUserId} nameOf={nameOf} />}
         </section>
-      </aside>
-    </>
+      )}
+      {tab === 'notes' && (
+        <div className="space-y-3">
+          <section className={panel}><StaffNotesCard groupId={player.groupId} playerId={player.userId} playerName={player.name} nameOf={nameOf} /></section>
+          <section className={panel}><PlayerMicroReviewsCard playerId={player.userId} groupId={player.groupId} bare /></section>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -240,10 +254,10 @@ function AssignedTable({ assignments, label, onChanged }: { assignments: Assigne
       {visible.length === 0 ? (
         <p className="mt-2 text-sm text-ink">{t('coachingV2.noAssigned')}</p>
       ) : (
-        <table className="mt-3 w-full text-left text-[13px]">
+        <table className="mt-1.5 w-full text-left text-[13px]">
           <thead>
             <tr className="border-b border-rule">
-              <th className="t-colhead py-2 pr-4 font-semibold">{t('coachingV2.col.objective')}</th>
+              <th className="t-colhead py-1 pr-4 font-semibold">{t('coachingV2.col.objective')}</th>
               <th className="t-colhead hidden py-2 pr-4 font-semibold md:table-cell">{t('coachingV2.col.focus')}</th>
               <th className="t-colhead py-2 pr-4 text-right font-semibold">{t('coachingV2.col.due')}</th>
               <th className="t-colhead py-2 font-semibold">{t('coachingV2.col.state')}</th>
@@ -255,10 +269,10 @@ function AssignedTable({ assignments, label, onChanged }: { assignments: Assigne
               const late = !done && !!a.dueDate && a.dueDate.slice(0, 10) < today
               return (
                 <tr key={a.id} className="border-b border-rule align-top">
-                  <td className="py-2.5 pr-4 text-sm font-medium text-ink-hi">{a.objectiveIds.map(label).join(', ')}</td>
+                  <td className="py-1 pr-4 text-sm font-medium text-ink-hi">{a.objectiveIds.map(label).join(', ')}</td>
                   <td className="hidden max-w-[280px] py-2.5 pr-4 text-ink md:table-cell">{a.note || '—'}</td>
-                  <td className="py-2.5 pr-4 text-right font-medium tabular-nums text-ink-hi">{dayMonth(a.dueDate, i18n.language)}</td>
-                  <td className="py-2.5">
+                  <td className="py-1 pr-4 text-right font-medium tabular-nums text-ink-hi">{dayMonth(a.dueDate, i18n.language)}</td>
+                  <td className="py-1">
                     {/* The state is a coloured word (V6), a click switches done / open. */}
                     <button type="button" onClick={() => void toggle(a)} title={t('coaching.assign.toggleHint')}
                       className={cn('text-[13px] font-semibold underline-offset-4 hover:underline', done ? 'text-win' : late ? 'text-grave' : 'text-ink')}>
@@ -303,35 +317,30 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
   }
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!busy) void assign() }} noValidate data-testid="assign-form">
-      <h3 className={h3}>{t('coachingV2.assignTitle')}</h3>
-      <div className="mt-4 space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="assign-objective">{t('coachingV2.indicator')}</Label>
-          <Select value={objective} onValueChange={(v) => { setObjective(v); setMissing(false) }}>
-            <SelectTrigger id="assign-objective" className="h-10" aria-invalid={missing || undefined}><SelectValue placeholder={t('coaching.assign.pick')} /></SelectTrigger>
-            <SelectContent>{objectives.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
-          </Select>
-          {missing && <p role="alert" className="text-xs font-medium text-fatale">{t('coachingV2.pickFirst')}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="assign-due">{t('coaching.assign.due')}</Label>
-          <Input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-10" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="assign-note">{t('coachingV2.focus')}</Label>
-          <Textarea id="assign-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder={t('coaching.assign.notePlaceholder')} />
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {Array.isArray(presets) && presets.map((p) => (
-              <button key={p} type="button" onClick={() => setNote(p)}
-                className="rounded border border-rule px-2 py-1 text-xs font-medium text-ink hover:bg-raised hover:text-ink-hi">{p}</button>
-            ))}
-          </div>
-        </div>
-        <Button type="submit" className="h-10 w-full" disabled={busy}>
+    // Layout audit 02/12: the form on one line under the goals (indicator, due date, focus, button), presets below.
+    <form onSubmit={(e) => { e.preventDefault(); if (!busy) void assign() }} noValidate data-testid="assign-form" className="space-y-2 border-t border-rule pt-2">
+      <h3 className="sr-only">{t('coachingV2.assignTitle')}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="assign-objective" className="sr-only">{t('coachingV2.indicator')}</Label>
+        <Select value={objective} onValueChange={(v) => { setObjective(v); setMissing(false) }}>
+          <SelectTrigger id="assign-objective" className="h-9 w-56" aria-invalid={missing || undefined}><SelectValue placeholder={t('coaching.assign.pick')} /></SelectTrigger>
+          <SelectContent>{objectives.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <Label htmlFor="assign-due" className="sr-only">{t('coaching.assign.due')}</Label>
+        <Input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9 w-40" title={t('coaching.assign.due')} />
+        <Label htmlFor="assign-note" className="sr-only">{t('coachingV2.focus')}</Label>
+        <Input id="assign-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t('coaching.assign.notePlaceholder')} className="h-9 min-w-[14rem] flex-1" />
+        <Button type="submit" className="h-9" disabled={busy}>
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
           {t('coaching.assign.titleFor', { name: player.name })}
         </Button>
+      </div>
+      {missing && <p role="alert" className="text-xs font-medium text-fatale">{t('coachingV2.pickFirst')}</p>}
+      <div className="flex flex-wrap gap-1.5">
+        {Array.isArray(presets) && presets.map((p) => (
+          <button key={p} type="button" onClick={() => setNote(p)}
+            className="rounded-full border border-rule px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-raised hover:text-ink-hi">{p}</button>
+        ))}
       </div>
     </form>
   )
@@ -402,10 +411,12 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
                   <span className={cn('shrink-0 text-[13px] font-semibold tabular-nums', tone)}>{t('coaching.journal.counts', { games: day.games, reviews: day.reviews })}</span>
                 </button>
                 {isOpen && (
-                  <div className="space-y-3 pb-4 pl-7">
+                  <div className="space-y-2 pb-3 pl-7">
                     {day.sessions.map((s) => s.sessionConclusion && <p key={s.id} className="text-sm italic text-ink">« {localizeConclusion(s.sessionConclusion, t)} »</p>)}
+                    {/* Layout audit 02/12: the day's games side by side, each with a one-line comment composer. */}
+                    <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
                     {day.sessions.flatMap((s) => s.games).map((g) => (
-                      <div key={g.id} className="space-y-2 border-l-0 pt-1">
+                      <div key={g.id} className="min-w-0 space-y-1.5 rounded-md border border-rule p-2.5">
                         <div className="flex flex-wrap items-baseline gap-2.5 text-[13px]">
                           <span className={cn('font-semibold', g.win ? 'text-win' : 'text-fatale')}>{g.win ? t('coaching.journal.w') : t('coaching.journal.l')}</span>
                           <span className="font-semibold text-ink-hi">{championLabel(g.champion)}</span>
@@ -424,11 +435,12 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
                             {Object.keys(g.review.kpiScores).length > 0 && (
                               <p className="text-[13px] text-ink">{Object.entries(g.review.kpiScores).map(([k, v]) => `${k} ${v}/10`).join(' · ')}</p>
                             )}
-                            <CommentThread reviewId={g.review.id} playerId={player.userId} groupId={player.groupId} gameId={g.id} myUserId={myUserId} authorName={nameOf} />
+                            <CommentThread compact reviewId={g.review.id} playerId={player.userId} groupId={player.groupId} gameId={g.id} myUserId={myUserId} authorName={nameOf} />
                           </>
                         )}
                       </div>
                     ))}
+                    </div>
                   </div>
                 )}
               </li>

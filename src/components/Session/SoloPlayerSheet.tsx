@@ -10,6 +10,7 @@ import type { PlayerSessionStats } from '@/lib/playerSessionStatsCore'
 import { sheetFromPlayerStats } from '@/lib/playerSheetView'
 import { useUserStore } from '@/store/useUserStore'
 import { formatClock } from '@/lib/teamSessionHistoryView'
+import { championDisplayName } from '@/lib/championDisplay'
 
 /** Rank (1-based) of a stored solo game in the order played, as buildSoloPlayerStatsSheet numbers them. */
 export function soloGameRank(games: ReadonlyArray<Pick<SoloGameInput, 'id' | 'gameEndAt'>>, id: string): number {
@@ -57,43 +58,35 @@ export function SoloPlayerSheet({ games, onBack, sessionId = null, live = true, 
 
   const played = sheet.series.filter((p) => p.played)
   const wins = played.filter((p) => p.win === true).length, losses = played.filter((p) => p.win === false).length
-  const champs = [...played.reduce((m, p) => m.set(p.championKey ?? '', (m.get(p.championKey ?? '') ?? 0) + 1), new Map<string, number>())].filter(([c]) => c).map(([c, n]) => `${c} ×${n}`).join(' · ')
+  const champs = [...played.reduce((m, p) => m.set(p.championKey ?? '', (m.get(p.championKey ?? '') ?? 0) + 1), new Map<string, number>())].filter(([c]) => c).map(([c, n]) => `${championDisplayName(c)} ×${n}`).join(', ')
   const seconds = played.reduce((n, p) => n + (p.durationSec ?? 0), 0)
   const role = sheet.line?.role ?? games[0]?.role ?? ''
 
-  return (
-    <div className="space-y-4 animate-fade-in">
-      <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
-        <button type="button" onClick={onBack} className="rounded text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">← {backLabel ?? t('playerSheet.soloBack')}</button>
-        <span aria-hidden className="text-hextech-text-dim">/</span>
-        <span aria-current="page" className="text-hextech-text-bright">{t('playerSheet.mySheet')}{gameIndex != null ? ` · G${gameIndex}` : ''}</span>
-      </nav>
+  const roleShort = role === 'SUPPORT' ? 'SUP' : role === 'JUNGLE' ? 'JGL' : role
+  const context = [champs, t('teamSessions.detail.gamesCount', { count: played.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, seconds > 0 ? formatClock(seconds) : null].filter(Boolean).join(' · ')
 
-      <header className="flex flex-wrap items-center gap-4 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4">
-        <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-hextech-gold font-mono text-xs font-bold text-hextech-gold">{role === 'SUPPORT' ? 'SUP' : role === 'JUNGLE' ? 'JGL' : role || '—'}</span>
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl font-bold text-hextech-text-bright">{name}</h1>
-            <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-hextech-gold">{t(live ? 'playerSheet.soloLive' : 'playerSheet.soloEnded')}</span>
-          </div>
-          <p className="font-mono text-xs text-hextech-text-dim">
-            {[champs, t('teamSessions.detail.gamesCount', { count: played.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`].filter(Boolean).join(' · ')}
-          </p>
-        </div>
+  return (
+    // Layout audit 02/12: the team player sheet's layout (one-line header, figures band, 4 tabs), max 1280 px.
+    <div className="w-full max-w-[1280px] space-y-3 pb-3 pt-1 animate-fade-in">
+      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+        <nav aria-label="breadcrumb" className="flex h-7 shrink-0 items-center rounded-full border border-hextech-border-dim px-3 text-xs">
+          <button type="button" onClick={onBack} className="rounded text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">← {backLabel ?? t('playerSheet.soloBack')}</button>
+        </nav>
+        <h1 className="font-condensed text-[26px] font-extrabold leading-none tracking-[0.02em] text-ink-hi">{name}</h1>
+        {roleShort && <span className="rounded border border-hextech-gold/70 px-1.5 text-[11px] font-bold text-hextech-gold">{roleShort}</span>}
+        <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 text-[11px] font-bold text-hextech-gold">{t(live ? 'playerSheet.soloLive' : 'playerSheet.soloEnded')}</span>
+        <p className="min-w-0 truncate text-[13px] text-ink-low">{context}</p>
+        {games.length > 0 && <div className="ml-auto"><GameFilter inline games={sheet.series} value={gameIndex} onPick={pick} /></div>}
       </header>
 
-      {games.length > 0 && <GameFilter games={sheet.series} value={gameIndex} onPick={pick} right={seconds > 0 ? formatClock(seconds) ?? undefined : undefined} />}
-
       {state === 'error' && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hextech-red/40 bg-hextech-red/10 p-3">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hextech-red/40 bg-hextech-red/10 px-3.5 py-2">
           <p className="text-sm text-hextech-text-bright">{t('playerSheet.errorTitle', { name })}</p>
           <Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>{t('dataState.retry')}</Button>
         </div>
       )}
 
       <PlayerSheet sheet={sheet} name={name} role={role} teamPlayers={[]} indiv={stats} indivState={state} onPickGame={pick} />
-
-      <Button variant="outline" size="sm" onClick={onBack}>{backLabel ?? t('playerSheet.soloBack')}</Button>
     </div>
   )
 }

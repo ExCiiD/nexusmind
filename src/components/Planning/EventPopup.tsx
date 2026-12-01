@@ -104,7 +104,7 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
   const [guestIds, setGuestIds] = useState<Set<string>>(new Set())
   const [guestsTouched, setGuestsTouched] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
-  const startRef = useRef<HTMLButtonElement>(null)
+  const startRef = useRef<HTMLInputElement>(null)
   const typeRef = useRef<HTMLDivElement>(null)
   // No DialogTrigger: remember the element focused when the popup opened and give focus back on close.
   const returnTo = useRef<HTMLElement | null>(null)
@@ -257,7 +257,13 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
   const end = dayKey ? atMinutes(dayKey, endMin) : null
   const durationH = (endMin - startMin) / 60
   const setDuration = (hours: number) => setEndMin(Math.min(startMin + hours * 60, MAX_END_MIN))
-  const endInvalid = endMin <= startMin
+  // Full 24 h cycle (user, 30/11 and 02/12): an end time at or before the start is the next day, never an error.
+  const endFromClock = (clock: number, from: number) => (clock <= from ? clock + 1440 : clock)
+  const changeEnd = (clock: number) => setEndMin(endFromClock(clock % 1440, startMin))
+  // Moving the start keeps the duration (a 23:00 BO3 moved to 22:00 still lasts 2h30).
+  const changeStart = (s: number) => { const d = Math.max(endMin - startMin, 15); setStartMin(s); setEndMin(Math.min(s + d, s + 1440)) }
+  const endNextDay = endMin > 1440
+  const endInvalid = endMin <= startMin || endMin - startMin > 1440
   // Green hint when the slot fits a common free window of the followed players.
   const freeWindow = commonFree.find((w) => w.date === dayKey && hmToMin(w.startTime) <= startMin && endMin <= (hmToMin(w.endTime) || 1440))
   const fmtDuration = (min: number) => (min % 60 ? t('planning.popup.durationHm', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') }) : t('planning.popup.durationH', { h: min / 60 }))
@@ -382,12 +388,15 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
               </div>
               <div>
                 <label className={label} htmlFor="slot-start">{t('planning.popup.start')}</label>
-                <TimeSelect ref={startRef} id="slot-start" value={startMin} to={1425} onChange={setStartMin} />
+                <TimeSelect ref={startRef} id="slot-start" value={startMin} to={1425} onChange={changeStart} />
               </div>
               <div>
                 <label className={label} htmlFor="slot-end">{t('planning.popup.end')}</label>
-                <TimeSelect id="slot-end" value={endMin} from={15} to={MAX_END_MIN} onChange={setEndMin}
-                  invalid={endInvalid} describedBy={endInvalid ? 'slot-end-error' : freeWindow ? 'slot-free' : undefined} />
+                <div className="flex items-center gap-2">
+                  <TimeSelect id="slot-end" value={endMin} to={1425} onChange={changeEnd}
+                    invalid={endInvalid} describedBy={endInvalid ? 'slot-end-error' : endNextDay ? 'slot-next-day' : freeWindow ? 'slot-free' : undefined} />
+                  {endNextDay && <span id="slot-next-day" className="whitespace-nowrap rounded bg-hextech-gold/15 px-1.5 py-0.5 text-xs font-semibold text-hextech-gold">{t('planning.popup.nextDay', { defaultValue: 'le lendemain' })}</span>}
+                </div>
               </div>
             </div>
             {endInvalid ? (

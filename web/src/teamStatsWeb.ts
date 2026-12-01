@@ -3,7 +3,8 @@ import { sb, currentUserId } from './supabase'
 import { listTeamGuests } from '@/lib/guestDetectData'
 import { guestsMissingFromTeam } from '@/lib/tryoutsLogic'
 import { guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
-import { loadCollectiveStats, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import type { SessionsReview, SessionsReviewOptions } from '@/lib/sessionsReviewCore'
 import type { CollectiveStats, CollectiveStatsOptions } from '@/lib/collectiveStatsCore'
 import { currentReference } from '@/lib/rankReference'
 import * as teamCore from '@/lib/teamCore'
@@ -189,6 +190,19 @@ const collectiveListeners = new Set<(p: { teamId: string; done: number; total: n
 export function onCollectiveStatsProgressWeb(cb: (p: { teamId: string; done: number; total: number }) => void): () => void {
   collectiveListeners.add(cb)
   return () => { collectiveListeners.delete(cb) }
+}
+
+/** « Bilan des sessions » (docs/contracts/bilan-sessions.md): the same shared loader as the desktop, database only. */
+export function computeSessionsReviewWeb(groupId: string, opts: SessionsReviewOptions): Promise<SessionsReview> {
+  return loadSessionsReview(groupId, opts, {
+    read: (onProgress) => readSessionSheetGames(sb, groupId, 0, onProgress),
+    onProgress: (done, total) => { for (const cb of reviewListeners) cb({ groupId, done, total }) },
+  })
+}
+const reviewListeners = new Set<(p: { groupId: string; done: number; total: number }) => void>()
+export function onSessionsReviewProgressWeb(cb: (p: { groupId: string; done: number; total: number }) => void): () => void {
+  reviewListeners.add(cb)
+  return () => { reviewListeners.delete(cb) }
 }
 
 /** The group's scrim / tournament games (read only on the web: the import reads a Replaybook CSV on the desktop). */

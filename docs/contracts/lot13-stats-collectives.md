@@ -126,6 +126,10 @@ interface RoleReference {           // médianes du rôle
 
 ## 6. Moyennes des fiches de session (décision du 02/12)
 
+> La page « Bilan des sessions » a son propre appel, plus complet : chaque champ des deux fiches, les listes
+> d'événements, la couverture par chiffre et la période « all ». Voir `docs/contracts/bilan-sessions.md`. Ce § 6 reste
+> le résumé affiché dans Stats collectives.
+
 `CollectiveStats.sessionSheets: SessionSheets | null` : les chiffres des **fiches de session d'équipe** que Stats
 collectives n'affiche pas encore, sur **toutes les parties de session** de la période et de la source (mêmes calculs
 que les fiches : `buildSessionCollective` et `buildPlayerSessionStats`). Lu en base (`team_session_games`, avec le

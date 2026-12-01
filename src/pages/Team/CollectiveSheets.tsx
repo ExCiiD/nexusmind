@@ -37,7 +37,7 @@ function Line({ label, value, className }: { label: ReactNode; value: ReactNode;
 }
 
 /** The team's sheets, averaged. */
-export function SessionSheetsTeam({ sheets }: { sheets: SessionSheets }) {
+export function SessionSheetsTeam({ sheets, bare }: { sheets: SessionSheets; /** Inside the lower panel: no frame, no title (the tab says it). */ bare?: boolean }) {
   const { t } = useTranslation()
   const c = sheets.team
   if (!c || c.gamesCounted === 0) return null
@@ -48,13 +48,13 @@ export function SessionSheetsTeam({ sheets }: { sheets: SessionSheets }) {
   const wl = (w: { games: number; wins: number }) => (w.games ? `${w.wins} V · ${w.games - w.wins} D (${pct(pctOf(w.wins, w.games))})` : dash)
   const d = c.deaths
   return (
-    <section className="space-y-3 rounded-lg border border-rule bg-surface p-4" data-session-sheets>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg font-bold text-ink-hi">{t('team.collective.sheets.title')}</h3>
+    <section className={cn('space-y-3', !bare && 'rounded-lg border border-rule bg-surface p-4')} data-session-sheets>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        {!bare && <h3 className="font-display text-lg font-bold text-ink-hi">{t('team.collective.sheets.title')}</h3>}
+        <p className="text-xs text-ink-low">{t('team.collective.sheets.hint')}</p>
         <span className="text-xs text-ink-low">{t('team.collective.sheets.meta', { sessions: sheets.sessions, games: g, timeline: tl })}</span>
       </div>
-      <p className="text-xs text-ink-low">{t('team.collective.sheets.hint')}</p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <Block title={t('team.collective.sheets.objectives')} note={t('team.collective.sheets.usThem')}>
           <Line label={t('team.collective.sheets.obj.dragons')} value={pair(o.dragons)} />
           <Line label={t('team.collective.sheets.obj.elder')} value={pair(o.elder)} />

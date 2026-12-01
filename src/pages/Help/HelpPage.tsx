@@ -77,23 +77,21 @@ export function HelpPage() {
   const tipItems = t('help.tips.items', { returnObjects: true }) as string[]
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Page header */}
-      <div>
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright flex items-center gap-3">
+    // Layout audit 02/12: a long page by nature (legitimate scroll), so: the header on one line, the table of contents
+    // as a sticky row of chips, « what is Ascend » and the workflow side by side, the feature cards in balanced columns
+    // (no hole under the short ones), 12 px between blocks.
+    <div className="space-y-3 animate-fade-in">
+      <div className="flex min-h-10 items-baseline gap-3">
+        <h1 className="font-display flex shrink-0 items-center gap-3 text-2xl font-bold text-hextech-gold-bright">
           <HelpCircle className="h-6 w-6" />
           {t('help.title')}
         </h1>
-        <p className="mt-1 text-sm text-hextech-text">{t('help.subtitle')}</p>
+        <p className="truncate text-sm text-hextech-text">{t('help.subtitle')}</p>
       </div>
 
-      {/* Table of contents */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">{t('help.toc')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <nav className="flex flex-wrap gap-2">
+      <div className="sticky top-0 z-20 -mx-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 py-1.5 backdrop-blur-sm">
+          <nav className="flex flex-wrap items-center gap-2" aria-label={t('help.toc')}>
+            <span className="text-xs text-ink-low">{t('help.toc')}</span>
             {tocItems.map((item) => (
               <button
                 key={item.id}
@@ -105,8 +103,7 @@ export function HelpPage() {
               </button>
             ))}
           </nav>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* What is Ascend */}
       <section ref={(el) => { sectionRefs.current['what-is'] = el }}>
@@ -126,6 +123,7 @@ export function HelpPage() {
         </Card>
       </section>
 
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       {/* How it works - Workflow */}
       <section ref={(el) => { sectionRefs.current['workflow'] = el }}>
         <Card>
@@ -146,24 +144,6 @@ export function HelpPage() {
             </ol>
           </CardContent>
         </Card>
-      </section>
-
-      {/* Feature-by-feature guide */}
-      <section ref={(el) => { sectionRefs.current['features'] = el }}>
-        <h2 className="font-display text-lg font-semibold text-hextech-gold-bright mb-3">
-          {t('help.featuresTitle')}
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
-          {FEATURE_KEYS.map(({ key, icon }) => (
-            <FeatureSection
-              key={key}
-              icon={icon}
-              title={t(`help.features.${key}.title`)}
-              body={t(`help.features.${key}.body`)}
-              why={t(`help.features.${key}.why`)}
-            />
-          ))}
-        </div>
       </section>
 
       {/* Tips */}
@@ -187,6 +167,26 @@ export function HelpPage() {
           </CardContent>
         </Card>
       </section>
+      </div>
+
+      {/* Feature-by-feature guide */}
+      <section ref={(el) => { sectionRefs.current['features'] = el }}>
+        <h2 className="font-display text-lg font-semibold text-hextech-gold-bright mb-3">
+          {t('help.featuresTitle')}
+        </h2>
+        <div className="gap-3 lg:columns-2 2xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
+          {FEATURE_KEYS.map(({ key, icon }) => (
+            <FeatureSection
+              key={key}
+              icon={icon}
+              title={t(`help.features.${key}.title`)}
+              body={t(`help.features.${key}.body`)}
+              why={t(`help.features.${key}.why`)}
+            />
+          ))}
+        </div>
+      </section>
+
 
       {/* R7: Riot's legal notice. */}
       <RiotLegalNotice withTitle className="rounded-lg border border-hextech-border-dim p-4" />

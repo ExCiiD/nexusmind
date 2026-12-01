@@ -5,7 +5,6 @@ import { CheckSquare, Film, Loader2, Plus, Square, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey, type Group } from '@/lib/collab'
@@ -65,16 +64,30 @@ export function VodReviewSection({ groups, myUserId, nameOf }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
+      {/* Layout audit 02/12: the title and its description on one line; the session picker beside the new-session
+          form; the session in 2 columns (comments | actions and assignments), each composer on one line. */}
+      <CardHeader className="pb-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <CardTitle className="flex shrink-0 items-center gap-2 text-base">
             <Film className="h-5 w-5 text-hextech-gold" />{t('vodReview.title', { defaultValue: 'VOD review' })}
           </CardTitle>
+          <CardDescription className="min-w-0 truncate">{t('vodReview.desc', { defaultValue: 'Review a scrim VOD together: timestamped comments, team mistakes, action items, and watch assignments.' })}</CardDescription>
         </div>
-        <CardDescription>{t('vodReview.desc', { defaultValue: 'Review a scrim VOD together: timestamped comments, team mistakes, action items, and watch assignments.' })}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+        {sessions && sessions.length > 0 && (
+            <Select value={selectedId ?? ''} onValueChange={setSelectedId}>
+              <SelectTrigger aria-label={t('a11y.reviewSession')} className="w-full md:w-80"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {sessions.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>{s.title} — {new Date(s.createdAt).toLocaleDateString(i18n.language)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+        )}
         {isStaff && groupId && <NewSessionForm groupId={groupId} scrims={scrims} onCreated={load} />}
+        </div>
 
         {sessions === null ? (
           <Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" />
@@ -82,14 +95,6 @@ export function VodReviewSection({ groups, myUserId, nameOf }: Props) {
           <p className="text-sm text-hextech-text-dim">{t('vodReview.none', { defaultValue: 'No review session yet.' })}</p>
         ) : (
           <>
-            <Select value={selectedId ?? ''} onValueChange={setSelectedId}>
-              <SelectTrigger aria-label={t('a11y.reviewSession')} className="w-full md:w-96"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {sessions.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>{s.title} — {new Date(s.createdAt).toLocaleDateString(i18n.language)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             {session && (
               <SessionDetail key={session.id} session={session} group={group!} isStaff={isStaff} myUserId={myUserId} nameOf={nameOf} scrims={scrims} onChanged={load} />
             )}
@@ -123,7 +128,7 @@ function NewSessionForm({ groupId, scrims, onCreated }: { groupId: string; scrim
   }
 
   return (
-    <div className="flex flex-wrap gap-2 rounded-lg border border-hextech-border-dim p-3">
+    <div className="flex min-w-0 flex-1 flex-wrap gap-2 rounded-lg border border-dashed border-hextech-border-dim p-1.5">
       <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="flex-1 min-w-[10rem]" placeholder={t('vodReview.sessionTitlePlaceholder', { defaultValue: 'e.g. Scrim vs Rival — game 2' })} />
       <Input value={vodUrl} onChange={(e) => setVodUrl(e.target.value)} maxLength={500} className="flex-1 min-w-[12rem]" placeholder={t('vodReview.vodUrlPlaceholder', { defaultValue: 'VOD link (YouTube, clip…)' })} />
       {scrims.length > 0 && (
@@ -214,8 +219,8 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-hextech-border-dim p-3">
+    <div className="space-y-3">
+      <div className="rounded-lg border border-hextech-border-dim px-3 py-2">
         <div className="flex items-center justify-between">
           <div>
             <a href={session.vodUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-hextech-gold underline">{session.vodUrl}</a>
@@ -245,6 +250,7 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
         )}
       </div>
 
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       <div className="space-y-2">
         <h4 className="text-sm font-medium text-hextech-text-bright">{t('vodReview.comments', { defaultValue: 'Timestamped comments' })}</h4>
         {session.comments.length > 0 && (
@@ -267,21 +273,22 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <Input value={commentTime} onChange={(e) => setCommentTime(e.target.value)} type="number" min={0} className="w-24" placeholder={t('vodReview.seconds', { defaultValue: 'sec' })} />
+          <Input value={commentTime} onChange={(e) => setCommentTime(e.target.value)} type="number" min={0} className="w-20" placeholder={t('vodReview.seconds', { defaultValue: 'sec' })} />
           <Select value={commentTag} onValueChange={(v) => setCommentTag(v as TeamMistakeTag | 'none')}>
-            <SelectTrigger aria-label={t('a11y.commentTag')} className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={t('a11y.commentTag')} className="w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">{t('vodReview.tag.none', { defaultValue: 'No tag' })}</SelectItem>
               {TEAM_TAGS.map((tag) => <SelectItem key={tag} value={tag}>{t(`vodReview.tag.${tag}`)}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Textarea value={commentBody} onChange={(e) => setCommentBody(e.target.value)} rows={1} maxLength={2000} className="flex-1 min-w-[10rem]" placeholder={t('vodReview.commentPlaceholder', { defaultValue: 'Comment…' })} />
+          <Input value={commentBody} onChange={(e) => setCommentBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addComment() }} maxLength={2000} className="flex-1 min-w-[10rem]" placeholder={t('vodReview.commentPlaceholder', { defaultValue: 'Comment…' })} aria-label={t('vodReview.commentPlaceholder', { defaultValue: 'Comment…' })} />
           <Button size="sm" aria-label={t('common.add')} onClick={addComment} disabled={!commentBody.trim() || addingComment}>
             {addingComment ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
         </div>
       </div>
 
+      <div className="space-y-3">
       <div className="space-y-2">
         <h4 className="text-sm font-medium text-hextech-text-bright">{t('vodReview.actionItems', { defaultValue: 'Actions to remember' })}</h4>
         {session.actionItems.length > 0 && (
@@ -338,6 +345,8 @@ function SessionDetail({ session, group, isStaff, myUserId, nameOf, scrims, onCh
             </Button>
           </div>
         )}
+      </div>
+      </div>
       </div>
     </div>
   )

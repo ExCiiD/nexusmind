@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui/chip'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/hooks/useToast'
-import { Save, Copy, Plus, Trash2, Search, X, Ban, Users, Target, ChevronRight, AlertTriangle, Flame, Crown, Crosshair, MessageSquare, Sparkles } from 'lucide-react'
+import { Save, Copy, Plus, Trash2, Search, X, Ban, Users, Target, AlertTriangle, Flame, Crown, Crosshair, MessageSquare, Sparkles } from 'lucide-react'
 import { DiscussionThread } from '@/components/team/DiscussionThread'
 import { Link, useSearchParams } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -498,33 +498,10 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
     {/* Height is measured at runtime (see useLayoutEffect above): the grid takes exactly the space left below the title, team selector, tabs and toolbar. The page never scrolls; the 4 columns share one height. */}
     <div
       ref={containerRef}
-      className="grid grid-cols-[180px_1fr_380px] gap-3 min-h-[420px]"
+      className="grid grid-cols-[minmax(0,1fr)_340px] gap-3 min-h-[420px]"
       style={areaHeight ? { height: `${areaHeight}px` } : undefined}
     >
-      {/* Sidebar: drafts list */}
-      <Card className="p-2 space-y-1 h-full overflow-y-auto">
-        <Button size="sm" className="w-full mb-2" onClick={newDraft}>
-          <Plus className="h-3 w-3 mr-1" />{t('team.draft.new', { defaultValue: 'New' })}
-        </Button>
-        {drafts.length === 0 && (
-          <p className="text-xs text-hextech-text-dim italic px-2 text-center">{t('team.draft.noDrafts', { defaultValue: 'No drafts saved yet.' })}</p>
-        )}
-        {drafts.map((d) => (
-          <button
-            key={d.id}
-            onClick={() => loadDraft(d)}
-            className={cn(
-              'w-full text-left px-2 py-1.5 rounded text-xs transition-colors',
-              activeId === d.id
-                ? 'bg-hextech-gold/20 text-hextech-gold-bright'
-                : 'text-hextech-text hover:bg-white/5',
-            )}
-          >
-            <div className="truncate font-medium">{d.name}</div>
-            <div className="text-xs text-hextech-text-dim">{fmtDate(d.updatedAt)}</div>
-          </button>
-        ))}
-      </Card>
+      {/* Layout audit 02/12: the saved drafts moved from a stretched side column into the toolbar (menu + « Nouveau »). */}
 
       {/* Main draft area — flex column so the toolbar stays fixed at the
           top and the inner 3-col grid grabs all remaining vertical
@@ -533,6 +510,19 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
       <div className="flex flex-col gap-3 min-w-0 h-full min-h-0">
         {/* Toolbar */}
         <Card className="p-2 flex items-center gap-2 flex-wrap shrink-0">
+          <select
+            value={activeId ?? ''}
+            onChange={(e) => { const d = drafts.find((x) => x.id === e.target.value); if (d) loadDraft(d) }}
+            className="max-w-[220px] bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-sm"
+            aria-label={t('team.draft.savedDrafts')}
+            title={t('team.draft.savedDrafts')}
+          >
+            <option value="" disabled>{drafts.length === 0 ? t('team.draft.noDrafts', { defaultValue: 'No drafts saved yet.' }) : t('team.draft.savedDrafts')}</option>
+            {drafts.map((d) => <option key={d.id} value={d.id}>{d.name} · {fmtDate(d.updatedAt)}</option>)}
+          </select>
+          <Button size="sm" variant="outline" onClick={newDraft}>
+            <Plus className="h-3 w-3 mr-1" />{t('team.draft.new', { defaultValue: 'New' })}
+          </Button>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -1121,7 +1111,8 @@ function PoolSidebar({
 }) {
   const { t } = useTranslation()
   return (
-    <Card className="p-2 h-full overflow-y-auto">
+    // Layout audit 02/12: the card takes its content's height (no stretched empty column), scrolls inside past the screen.
+    <Card className="p-2 max-h-full self-start overflow-y-auto">
       <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-hextech-text-dim mb-2 flex items-center gap-1.5">
         <Target className="h-3 w-3" />
         {t('team.draft.poolSidebar', { defaultValue: 'Champion pools' })}
@@ -1172,6 +1163,11 @@ function PoolSidebar({
             .map((m) => (
               <MemberPoolBlock key={m.id} member={m} usedChampions={usedChampions} />
             ))}
+          <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[11.5px] text-ink-low">
+            {(['main', 'comfort', 'flex', 'new'] as const).map((tier) => (
+              <span key={tier} className="flex items-center gap-1"><span aria-hidden className="h-2.5 w-2.5 rounded-sm border-2" style={{ borderColor: TIER_COLOR[tier] }} />{tier}</span>
+            ))}
+          </p>
         </div>
       )}
     </Card>
@@ -1191,7 +1187,6 @@ function MemberPoolBlock({ member, usedChampions }: {
 }) {
   const { t } = useTranslation()
   const [pool, setPool] = useState<ChampionPoolEntry[]>([])
-  const [expanded, setExpanded] = useState(true)
 
   useEffect(() => {
     let cancelled = false
@@ -1215,52 +1210,31 @@ function MemberPoolBlock({ member, usedChampions }: {
     return out
   }, [pool, memberRole])
 
+  // Layout audit 02/12 (DIRECTION « Règles de mise en page », mock-up 43-draft): one line of icons per player, the tier
+  // in the icon's border colour (main → comfort → flex → new; « learning » stays hidden), the legend under the list.
+  const ordered = (['main', 'comfort', 'flex', 'new'] as const).flatMap((tier) => groups[tier])
   return (
-    <div className="rounded border border-hextech-border-dim overflow-hidden">
-      <button
-        onClick={() => setExpanded((v) => !v)}
-        className="w-full px-2 py-1 bg-hextech-elevated/50 hover:bg-hextech-elevated flex items-center gap-1.5 text-left"
-      >
-        <ChevronRight className={cn('h-3 w-3 transition-transform shrink-0', expanded && 'rotate-90')} />
-        <span className="text-xs font-bold text-hextech-text-bright truncate">{member.displayName}</span>
-        <span className="text-xs text-hextech-text-dim shrink-0 ml-auto">{member.role}</span>
-      </button>
-      {expanded && (
-        <div className="p-1.5 space-y-1">
-          {pool.length === 0 ? (
-            <p className="text-xs text-hextech-text-dim italic text-center py-1">
-              {t('team.draft.poolEmpty')}
-            </p>
-          ) : (
-            // "learning" stays hidden here: champions touched a few times only.
-            // Same order as the Champion Pool (TIERS): "new" below "flex".
-            (['main', 'comfort', 'flex', 'new'] as const).map((tier) => {
-              const items = groups[tier]
-              if (items.length === 0) return null
-              return (
-                <div key={tier}>
-                  <p className="flex items-center gap-1 text-xs uppercase tracking-wider text-hextech-text-dim font-semibold mb-0.5">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-sm" style={{ backgroundColor: TIER_COLOR[tier] }} />
-                    {tier} ({items.length})
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {items.map((e) => (
-                      <PoolMiniIcon
-                        key={e.id}
-                        championKey={e.championKey}
-                        tier={e.tier}
-                        winRate={e.winRate ?? undefined}
-                        playRate={e.playRate ?? undefined}
-                        masteryPoints={e.masteryPoints ?? undefined}
-                        kda={e.kda ?? undefined}
-                        used={usedChampions.has(e.championKey)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            })
-          )}
+    <div className="border-b border-rule pb-2 last:border-b-0">
+      <p className="mb-1 flex items-baseline gap-1.5">
+        <span className="truncate text-[13px] font-bold text-ink-hi">{member.displayName}</span>
+        <span className="ml-auto shrink-0 text-[11.5px] text-ink-low">{member.role}</span>
+      </p>
+      {pool.length === 0 || ordered.length === 0 ? (
+        <p className="text-xs italic text-ink-low">{t('team.draft.poolEmpty')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-1">
+          {ordered.map((e) => (
+            <PoolMiniIcon
+              key={e.id}
+              championKey={e.championKey}
+              tier={e.tier}
+              winRate={e.winRate ?? undefined}
+              playRate={e.playRate ?? undefined}
+              masteryPoints={e.masteryPoints ?? undefined}
+              kda={e.kda ?? undefined}
+              used={usedChampions.has(e.championKey)}
+            />
+          ))}
         </div>
       )}
     </div>

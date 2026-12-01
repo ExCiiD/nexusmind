@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import type { SynergyPlayerStats } from '@/lib/ipc'
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { wrText } from '@/lib/winrate'
 import { nf } from '@/lib/format'
 import { Link } from 'react-router-dom'
@@ -36,11 +35,10 @@ export function DashboardLayout({ players, matchCount, basedOnLabel, markOf }: P
   return (
     <div className="space-y-3">
       <StatsTable players={players} matchCount={matchCount} basedOnLabel={basedOnLabel} markOf={markOf} />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* 20/11/2026: the shares of the WHOLE team (as in the table), not re-split among the players shown. */}
-        <ShareDonut titleKey="team.dashboard.dmgShare" defaultTitle="Damage share" players={players} shareFn={(p) => p.shares.damagePct} />
-        <ShareDonut titleKey="team.dashboard.dmgTakenShare" defaultTitle="Damage taken share" players={players} shareFn={(p) => p.shares.damageTakenPct} />
-        <ShareDonut titleKey="team.dashboard.goldShare" defaultTitle="Gold share" players={players} shareFn={(p) => p.shares.goldPct} />
+      {/* Layout audit 02/12 (and the rule of 02/12 on charts): the three share donuts became one table of bars, a row per
+          player, the number always written; the KP bars beside it. The shares are the WHOLE team's (as in the table). */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <ShareBars players={players} />
         <KpBars players={players} />
       </div>
     </div>
@@ -224,106 +222,50 @@ function isGroupStart(i: number): boolean {
   return false
 }
 
-/** Grey slice: the team's share held by players not in the list (fewer than 5 group members in the game). */
-const REST_COLOR = 'var(--rule-strong)'
-
-/**
- * A share of the whole team per player (percent, 0-100, the same figure as the table's % columns), and the rest
- * of the team as a grey slice when the players listed hold less than 100 %. Re-splitting the total among the
- * players shown made 3 players out of 5 look like 100 % of the team (20/11/2026).
- */
-function ShareDonut({ titleKey, defaultTitle, players, shareFn }: {
-  titleKey: string
-  defaultTitle: string
-  players: SynergyPlayerStats[]
-  shareFn: (p: SynergyPlayerStats) => number
-}) {
+/** Damage dealt, damage taken and gold: each player's share of the team, a bar and its number (scale 0–50 %). */
+function ShareBars({ players }: { players: SynergyPlayerStats[] }) {
   const { t } = useTranslation()
-  const shown = players.map((p, i) => ({
-    name: p.displayName,
-    value: Math.max(0, shareFn(p) || 0),
-    color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-    rest: false,
-  }))
-  const shownTotal = shown.reduce((s, d) => s + d.value, 0)
-  const rest = Math.max(0, 100 - shownTotal)
-  const data = rest >= 0.5
-    ? [...shown, { name: t('team.dashboard.restOfTeam'), value: rest, color: REST_COLOR, rest: true }]
-    : shown
-  const total = data.reduce((s, d) => s + d.value, 0)
-
+  const cols: Array<{ key: string; label: string; get: (p: SynergyPlayerStats) => number }> = [
+    { key: 'dmg', label: t('team.dashboard.dmgShare', { defaultValue: 'Damage share' }), get: (p) => p.shares.damagePct },
+    { key: 'taken', label: t('team.dashboard.dmgTakenShare', { defaultValue: 'Damage taken share' }), get: (p) => p.shares.damageTakenPct },
+    { key: 'gold', label: t('team.dashboard.goldShare', { defaultValue: 'Gold share' }), get: (p) => p.shares.goldPct },
+  ]
   return (
     <Card className="p-4">
-      <h3 className="text-sm font-bold text-hextech-text-bright mb-2">{t(titleKey, { defaultValue: defaultTitle })}</h3>
-      {total === 0 ? (
-        <p className="text-xs text-hextech-text-dim italic text-center py-8">{t('team.statsTable.noData')}</p>
+      {players.length === 0 ? (
+        <p className="py-8 text-center text-xs italic text-hextech-text-dim">{t('team.statsTable.noData')}</p>
       ) : (
-        <div className="flex items-center gap-4">
-          <div aria-hidden className="h-56 flex-1 min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 14, right: 8, bottom: 14, left: 8 }}>
-                <Pie
-                  rootTabIndex={-1}
-                  data={data}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="50%"
-                  outerRadius="78%"
-                  paddingAngle={2}
-                  // Slice labels in the text colour: recharts paints them in the slice's colour by default (B-2).
-                  label={({ percent, x, y, textAnchor }: { percent?: number; x: number; y: number; textAnchor: string }) => {
-                    const pct = (percent ?? 0) * 100
-                    return pct >= 8
-                      ? <text x={x} y={y} textAnchor={textAnchor as 'start' | 'middle' | 'end'} dominantBaseline="central" fontSize={12} fill="var(--text)">{`${nf(pct, 0)}%`}</text>
-                      : null
-                  }}
-                  labelLine={false}
-                  isAnimationActive={false}
-                >
-                  {data.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} stroke="var(--surface)" />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ background: 'var(--raised)', border: '1px solid var(--rule-strong)', borderRadius: 4, fontSize: 12, color: 'var(--text)' }}
-                  itemStyle={{ color: 'var(--text)' }}
-                  formatter={(v: number, _name, ctx: any) => {
-                    const pct = total > 0 ? nf(((v / total) * 100), 1) : '0.0'
-                    return [`${pct}%`, ctx?.payload?.name ?? '']
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <ul className="flex flex-col gap-1.5 text-xs min-w-[120px] shrink-0">
-            {[...data]
-              .map((d) => ({ ...d, pct: total > 0 ? (d.value / total) * 100 : 0 }))
-              .sort((a, b) => Number(a.rest) - Number(b.rest) || b.pct - a.pct)
-              .map((d) => (
-                <li key={d.name} className="flex items-center gap-2">
-                  <span
-                    className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
-                    style={{ backgroundColor: d.color }}
-                  />
-                  <span className="text-hextech-text truncate flex-1" title={d.name}>{d.name}</span>
-                  <span className="text-hextech-text-bright font-semibold tabular-nums">
-                    {nf(d.pct, 1)}%
-                  </span>
-                </li>
-              ))}
-          </ul>
-        </div>
+        <table className="w-full text-xs">
+          <thead><tr>
+            <th className="pb-2 text-left font-semibold text-hextech-text-dim" />
+            {cols.map((c) => <th key={c.key} className="pb-2 text-left font-bold text-hextech-text-bright">{c.label}</th>)}
+          </tr></thead>
+          <tbody>
+            {players.map((p, i) => (
+              <tr key={p.memberId ?? p.displayName} className="h-[30px] border-t border-hextech-border-dim/50">
+                <td className="max-w-[9rem] truncate pr-3 text-hextech-text" title={p.displayName}>
+                  <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ backgroundColor: PLAYER_COLORS[i % PLAYER_COLORS.length] }} />{p.displayName}
+                </td>
+                {cols.map((c) => {
+                  const v = Math.max(0, c.get(p) || 0)
+                  return (
+                    <td key={c.key} className="pr-4">
+                      <span className="flex items-center gap-2">
+                        <span className="h-2 flex-1 rounded-full bg-hextech-bg"><span className="block h-2 rounded-full" style={{ width: `${Math.min(100, v * 2)}%`, backgroundColor: PLAYER_COLORS[i % PLAYER_COLORS.length] }} /></span>
+                        <span className="w-11 text-right font-semibold tabular-nums text-hextech-text-bright">{nf(v, 1)} %</span>
+                      </span>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </Card>
   )
 }
 
-/**
- * Kill participation per player: each one's share of the team's kills (kill or assist). These do not add up to
- * 100 % (several players share a kill), so bars, not a donut (20/11/2026).
- */
 function KpBars({ players }: { players: SynergyPlayerStats[] }) {
   const { t } = useTranslation()
   const rows = players

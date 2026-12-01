@@ -1444,3 +1444,148 @@ Il a essayé les vidéos Gemini de transition (« fonte et reforge ») et **les 
 - Mesuré : 4 ms par image au plus.
 - **Plus de vides entre le champion et le cadre** (retour de l'utilisateur). L'illustration ne s'arrête plus au rectangle d'ouverture : elle va jusqu'au vrai bord intérieur du cadre. Le cadre est rendu seul, puis on remplit son extérieur depuis les bords du canvas ; tout ce qui n'est pas extérieur reçoit l'illustration, sous le cadre.
   Pour Front : même masque, calculé une fois par cadre et mis en cache, ou `mask-image` avec un masque PNG exporté par cadre.
+
+## Lot 16 · Statistiques (onglet Analyse) : mise en page (02/12, maquette à valider)
+
+L'utilisateur : « le layout de la page Statistiques est immonde ».
+
+Fichiers :
+- avant : `v2/42-statistiques-avant.png` (harness, thème Or, 1 440 px, 7 400 px de haut) ;
+- après : `v2/42-statistiques.png` (1 440 px), `v2/42-statistiques-1024.png`, `.html` et source `.mjs`.
+
+Le langage est Cendre et or (Lot 14). **Toutes les données sont gardées.**
+
+**Constat** (critique-composition, critique-information-density) :
+- environ 25 blocs empilés sans ordre de lecture (bilan, progrès, tendances, empreinte, tableau, deux tableaux de pool, puis les habitudes et les moyennes) ;
+- deux colonnes de hauteurs très inégales, dont une colonne droite flottante (radar minuscule et liste de 9 chiffres, nuage seul en bas) ;
+- largeurs de blocs irrégulières, beaucoup d'espace mort ;
+- une courbe « Progression au fil du temps » sans repère ;
+- un donut qui répète les 55 %.
+Le texte coupé à gauche signalé par l'utilisateur n'est pas reproduit dans le harness, ni à 1 440 ni à 1 024 px : il dépend sans doute de la largeur de sa fenêtre. La maquette n'utilise aucune largeur fixe.
+
+**Mise en page** :
+- colonne de contenu de 1 260 px maximum, centrée ;
+- grille de 12 colonnes, gouttières de 16 px ;
+- sommaire collant en haut, avec une puce par section ;
+- à 1 024 px, les blocs passent à 6 ou 12 colonnes, sans trou.
+
+**Les 6 sections, dans l'ordre de lecture** :
+1. **Ta semaine** (8 + 4 colonnes). À gauche, le verdict (12 parties, 7 V, 58 %, 5 revues, et l'écart avec la semaine d'avant), le Focus avec son objectif suggéré, puis les 3 autres constats. À droite : priorité de la semaine, règle de l'équipe, progrès sur l'objectif (1,1 → 0,7), tendances détectées.
+2. **Ce qui te fait gagner** :
+   - filtres sur une ligne ;
+   - la phrase « Devant à 15:00, tu gagnes 78 %… » à côté de son nuage (une partie par point, trait à 0 g, zone « devant » teintée, les deux taux écrits sur le dessin) ;
+   - le tableau des 7 indicateurs (plage p25-p75 et trait de la valeur actuelle, repère du niveau, tendance) ;
+   - trois cartes : ce qui compte pour toi, toi au meilleur vs au pire, durée, défaites et heure.
+3. **Ton profil de joueur** : l'empreinte centrée et grande, avec la forme des 15 dernières parties (pleine, or) sur celle des 40 dernières (pointillés) et une légende d'une ligne. Le point faible est nommé, avec son recul (20, contre 28 sur 40 parties), et les valeurs s'affichent au survol ; la liste de 9 chiffres est retirée. À côté, les chiffres du moteur avec ta place sur 100 en barre.
+4. **Champions, rôles et duos** : un seul tableau de pool (toutes les colonnes et la tendance), par rôle, avec qui tu gagnes.
+5. **Tes habitudes de jeu** : quand tu joues le mieux (moment et jour, trait à 50 %, nombre de parties), longueur de séance, objectifs tenus par semaine.
+6. **Moyennes de tes 20 dernières parties** :
+   - la ligne d'en-tête reprend les totaux (84 parties, KDA 3,47, CS/min 6,1, vision 31,0, objectifs 72 %, sessions) ;
+   - 7 indicateurs avec leur écart, plus « plus forte progression » et « à surveiller » ;
+   - 6 familles en cartes égales (les mesures sans donnée sont regroupées sur une ligne grisée) ;
+   - chiffres de match et participation aux objectifs.
+
+**Retirés en tant que blocs** (leurs chiffres restent ailleurs) : le donut « Taux de victoire », la rangée des 6 totaux, la courbe « Progression au fil du temps » (règle du 02/12 : une courbe doit démontrer quelque chose ; les écarts sont écrits en ▲).
+
+### Lot 16, révision 2 (02/12) : des onglets qui tiennent sans défiler
+
+L'utilisateur : la page est mieux mais trop longue ; il la veut en onglets, chacun sur un écran sans défiler.
+
+Fichiers :
+- un écran par onglet, `v2/42-statistiques-r2-<n>.png` (1440 × 900, ligne rouge pointillée au bas de l'écran) et `.html` ;
+- la planche des 7 : `v2/42-statistiques-r2-planche.png` ;
+- la source : `42-statistiques-r2.mjs`.
+
+L'en-tête est compacté sur une ligne : le titre et les onglets Analyse, Progression, Succès. En dessous, la barre des 7 onglets de section reste collée en haut.
+
+| # | Onglet | Contenu | Hauteur à 1440 | À 1024 |
+|---|---|---|---|---|
+| 1 | Ta semaine | verdict et Focus, 3 constats ; priorité, règle d'équipe, progrès, tendances | 603 px | 844 px |
+| 2 | Ce qui te fait gagner | filtres ; phrase « devant à 15:00 » et son nuage ; tableau des 7 indicateurs | 690 px | 784 px |
+| 3 | Tes leviers | ce qui compte pour toi ; toi au meilleur vs au pire ; durée, défaites, heure | 554 px | 892 px |
+| 4 | Profil | empreinte (15 vs 40 parties) ; chiffres du moteur | 679 px | 708 px |
+| 5 | Champions | pool (une seule table) ; par rôle ; avec qui tu gagnes | 584 px | 733 px |
+| 6 | Habitudes et matchs | quand tu joues le mieux, longueur de séance, objectifs tenus ; chiffres de match ; participation aux objectifs | 670 px | 804 px |
+| 7 | Moyennes | ligne des totaux ; 7 indicateurs avec leur écart, plus forte progression, à surveiller ; 6 familles | 802 px | 886 px |
+
+**Aucun onglet ne défile**, ni à 1440 × 900 ni à 1024 × 900. À 1024, les onglets gardent leurs colonnes (avec un texte un peu plus petit) au lieu de passer à une colonne, sinon « Tes leviers » débordait de 310 px.
+
+Toutes les données de la révision 1 restent, sans tiroir « voir tout » nécessaire. Les valeurs de l'empreinte restent au survol.
+
+## Lot 17 · Thèmes v4 : personnalisation précise et nouvelles palettes (02/12, maquette à valider)
+
+L'utilisateur : la personnalisation n'est pas assez précise (couleurs de la barre latérale, du fond, du texte et des cartes séparées), une app noire à côté d'une barre rose n'a « aucun sens », et les thèmes de base ne sont pas assez différents.
+
+Fichiers :
+- page Paramètres › Apparence, interactive : `v2/43-themes.html` (`?t=<id>` pour une palette, `?demo=gris` reproduit le cas de l'utilisateur, `?board=1` pour la planche) ;
+- captures :
+  - `v2/43-themes.png` : les 14 palettes sur un vrai écran (Statistiques : chiffres, tableau V/D avec glyphes, bouton, lien) ;
+  - `v2/43-themes-apparence.png` et `-apparence-latte.png` ;
+  - `v2/43-themes-perso-alerte.png` ;
+- noyau : `v2/themes-v4/kit.js` (palettes, calcul, contrôle APCA, correction, code de partage) ;
+- rapport : `themes-v4/themes-v4.txt` et `.json`, source `report.cjs`.
+
+**Le bogue de la capture** (pour Front), constaté dans le code : il y a deux réglages de fond indépendants.
+- La barre latérale et les surfaces sont dérivées du fond du thème (`themeV3.derive`, `bg`).
+- Le fond de l'application est écrasé par le réglage d'arrière-plan (`appearance.ts:125` : `--app-bg-color` = la couleur unie choisie), qui ne passe pas par le thème.
+
+Avec un fond de thème gris clair rosé (`#B3A8A8`) et un arrière-plan noir, la barre vient du premier et l'app du second. Correction : un seul fond, celui du thème. L'arrière-plan (image ou couleur) se pose **par-dessus** ce fond avec un voile, et ne remplace jamais `--ground`. Dans le thème personnalisé, la barre a son propre sélecteur. Son texte est calculé à partir de **son** fond, plus jamais à partir du fond de l'app ni de l'accent.
+
+### 1. Les palettes de base (14, toutes à 0 échec APCA)
+
+| Palette | Type | Origine · licence |
+|---|---|---|
+| Cendre et or | sombre, défaut | Ascend (Lot 14) |
+| Arène | sombre, encre marine et turquoise | Ascend, inspirée des habillages esport |
+| Catppuccin Mocha | sombre, mauve | Catppuccin · MIT |
+| Catppuccin Latte | clair, lavande | Catppuccin · MIT |
+| Nord | sombre bleu-gris, givre | Arctic Ice Studio · MIT |
+| Dracula | sombre, rose | Dracula Theme · MIT |
+| Gruvbox | sombre chaud, jaune | morhetz/gruvbox · MIT |
+| Rosé Pine | sombre prune, rose poudré | Rosé Pine · MIT |
+| Rosé Pine Dawn | clair crème rosé | Rosé Pine · MIT |
+| Ayu Light | clair blanc, orange | ayu-theme · MIT |
+| Solarized Dark | sombre pétrole, bleu | Ethan Schoonover · MIT |
+| Solarized Light | clair crème, bleu | Ethan Schoonover · MIT |
+| Everforest | sombre vert de forêt | sainnhe/everforest · MIT |
+| Kanagawa | sombre encre, or pâle | rebelot/kanagawa.nvim · MIT |
+
+**Choix et vérification** :
+- Tokyo Night a été écartée : trop proche de Catppuccin Mocha (distance OKLab moyenne de 0,04 sur le fond, la barre et l'accent).
+- Dracula prend son rose au lieu du violet (trop proche de Mocha), et Solarized Dark prend son bleu au lieu du jaune (trop proche de Gruvbox).
+- La paire la plus proche est maintenant Rosé Pine Dawn / Ayu Light, toutes deux claires : crème rosé contre blanc, accent vieux rose contre orange.
+
+**Tokens** : chaque palette définit les 23 tokens.
+- Repris de la palette : `sidebar`, `ground`, `surface`, `raised`, `rule`, `ruleStrong`, `textHi`, `text`, `textLow`, `accent`, `fatale`, `grave`, `win`, `blue`.
+- Calculés : `sidebarText`, `sidebarHover`, `sidebarActive`, `sidebarActiveText`, `accentFill`, `onAccent`.
+- `accentFill` est nouveau : c'est le fond des boutons. L'accent garde sa teinte pour le texte et les traits. Le fond du bouton s'éclaircit (ou s'assombrit) juste assez pour que son texte atteigne Lc 75. Sans lui, 11 palettes échouaient sur le texte des boutons.
+
+**Contrôle** : seuils des thèmes v3 (titre 90, texte 75, secondaire 60, accent 60, bouton 75, données 60, bordure 7). Les couleurs publiées trop pâles pour un texte d'interface sont ajustées au plus petit pas qui passe. Chaque ajustement est écrit dans le rapport : les gris de commentaire de Dracula, Nord et Kanagawa, et presque tout Solarized, conçus pour du code, ne pour une interface. Les couleurs de victoire, défaite et gravité restent lisibles sur toutes les palettes.
+
+### 2. Le thème personnalisé
+
+**Sélecteurs séparés** : fond de la barre latérale, fond de l'application, couleur du texte, fond des cartes, accent (élément actif et boutons), et bordures (facultatif, sinon calculées). Chaque ligne a la pastille, le code hexadécimal modifiable et l'état de contraste mesuré. Les fonds clairs, sombres ou saturés sont tous permis.
+
+**Calculé à partir de ces couleurs** :
+- titres et texte secondaire, dérivés du texte et amenés à leur seuil ;
+- surfaces surélevées et bordures ;
+- texte de la barre : la couleur du texte si elle passe Lc 75 sur la barre, sinon un texte clair ou foncé choisi pour **ce** fond, avec une phrase qui le dit ;
+- couleurs des données : teintes fixes (défaite 25°, ? 62°, victoire 150°, bleu 245°), amenées à Lc 60 **sur le fond des cartes**, là où elles s'affichent ;
+- fond des boutons et encre.
+
+**Garde-fou de lecture** :
+- Contraste APCA mesuré en direct sur 13 paires (titre, texte sur le fond et sur les cartes, secondaire, barre, élément actif, accent, bouton, défaite, ?, victoire, bleu, bordure).
+- Une paire sous le seuil affiche une alerte avec la valeur mesurée et le seuil, par exemple « ⚠ Texte sur les cartes : Lc 32 (il faut 75) », et un bouton **« Corriger »**.
+- « Corriger » déplace **seulement** la couleur concernée, du plus petit pas qui passe. Si cette couleur ne peut pas suffire, il corrige le fond concerné à la place. Exemple : sur un fond de carte gris moyen, aucune couleur n'atteint Lc 60, pas même le noir. Le fond des cartes passe de `#B3A8A8` à `#827878`, et le texte et les données passent.
+- Rien n'est jamais refusé : le joueur peut garder un thème sous le seuil.
+- Tant que le thème personnalisé a une alerte, **la page Apparence reste dans le dernier thème lisible** ; l'aperçu, lui, montre le thème du joueur. Un bouton « Appliquer quand même » l'applique à toute l'app.
+
+**Code de partage** : `ASC1-` suivi des 5 ou 6 couleurs en base64url (26 à 30 caractères), avec « Copier mon code » et « Importer ».
+
+### 3. La page Paramètres › Apparence
+
+Deux colonnes de hauteurs proches (règle du Lot 16).
+- À gauche : la galerie (14 vignettes à la taille de leur contenu, plus « Le tien ») et l'éditeur personnalisé.
+- À droite, collé au défilement : l'aperçu en direct (barre, chiffres, tableau V/D avec glyphes, bouton, lien, donnée bleue) et la liste des contrastes mesurés.
+
+Les sous-sections des Paramètres passent en onglets horizontaux (audit layout du 02/12).

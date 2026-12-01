@@ -1,50 +1,38 @@
-import { PRESET_THEMES, derive, tokensToCss, type DerivedTheme, type PresetThemeId } from './themeV3'
+import { OLD_THEME_TO_PALETTE, PALETTES, PALETTE_IDS, DEFAULT_CUSTOM, deriveCustom, isHex, paletteById, tokensToCss, type CustomInput, type PaletteId, type ThemeTokens } from './themeV4'
+import { derive as deriveV3 } from './themeV3'
 
 /**
- * Color themes (Settings → Appearance). Pure client-side preference — no
- * backend, no sync — applied via a `data-theme` attribute on `<html>` that
- * the CSS custom properties in `src/index.css` key off of. Every other
- * color token in the app (`hextech-*`, plus the shadcn `primary`/`accent`/
- * etc. aliases in tailwind.config.ts) reads those same variables, so
- * switching themes re-colors the whole app without a rebuild.
+ * Color themes (Settings → Appearance). Pure client-side preference, no backend, no sync, applied by writing the theme's
+ * tokens inline on `<html>` (they win over the stylesheet) and a `data-theme` attribute. Every other color token in the app
+ * (`hextech-*`, the shadcn aliases in tailwind.config.ts) reads those variables, so switching themes re-colors the whole app.
  *
- * `red`/`green` are deliberately NOT themed (see index.css) — they carry a
- * fixed semantic meaning (loss/danger, win/success) that shouldn't change
- * with the cosmetic theme.
+ * Lot 17 (02/12): 14 base palettes where every token is specified, and a custom theme from separate pickers
+ * (src/lib/themeV4.ts). `--ground` is the ONE app ground: the background setting (appearance.ts) sits over it, it never replaces it.
+ * `red`/`green` are deliberately not themed beyond their data colours: they carry a fixed meaning (loss, win).
  */
-
-/**
- * Themes v3 (DECISIONS 30/11): 14 predefined themes and a free custom one, all produced by the same derivation
- * (src/lib/themeV3.ts). Or is the default; a stored choice that is not one of these (a region theme, the old `hextech`
- * id) becomes Or, see `normalizeTheme`.
- */
-export const COLOR_THEMES = [...(Object.keys(PRESET_THEMES) as PresetThemeId[]), 'custom'] as readonly [...PresetThemeId[], 'custom']
-export type ColorTheme = PresetThemeId | 'custom'
+export const COLOR_THEMES = [...PALETTE_IDS, 'custom'] as readonly [...PaletteId[], 'custom']
+export type ColorTheme = PaletteId | 'custom'
+export type { CustomInput, ThemeTokens }
 
 const STORAGE_KEY = 'ascend_color_theme'
-const CUSTOM_KEY = 'ascend_custom_theme'
-const DEFAULT_THEME: ColorTheme = 'or'
+/** The custom colours the app wears when the applied theme is `custom` (always a readable version unless « Appliquer quand même »). */
+const CUSTOM_KEY = 'ascend_custom_theme_v4'
+/** The editor's draft, kept even when it is not applied (a warning is active). */
+const DRAFT_KEY = 'ascend_custom_draft_v4'
+const LEGACY_CUSTOM_KEY = 'ascend_custom_theme'
+const DEFAULT_THEME: ColorTheme = 'cendre-or'
 
-/** The three colors a user picks for the "custom" theme: background, primary (buttons, active item) and secondary
- *  (badges, links, focus). Anything, light or saturated included: derive() adjusts and warns, never refuses. */
-export interface CustomPalette {
-  base: string
-  accent: string
-  secondary: string
+/** Everything a theme sets: its tokens and polarity. */
+export function resolveTheme(theme: ColorTheme, custom: CustomInput = getCustomInput()): { tokens: ThemeTokens; polarity: 'sombre' | 'clair' } {
+  const tokens = theme === 'custom' ? deriveCustom(custom) : paletteById(theme)!.tokens
+  const l = (h: string) => { const m = h.replace('#', ''); const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  return { tokens, polarity: l(tokens.ground) < 0.4 ? 'sombre' : 'clair' }
 }
 
-export const DEFAULT_CUSTOM_PALETTE: CustomPalette = { base: '#0E0F14', accent: '#FF6B3D', secondary: '#4FB3D9' }
-
-const HEX = /^#[0-9a-f]{6}$/i
-
-/** Everything a theme sets: tokens, polarity, and what the derivation adjusted or warned about. */
-export function resolveTheme(theme: ColorTheme, palette: CustomPalette = DEFAULT_CUSTOM_PALETTE): DerivedTheme {
-  return derive(theme === 'custom' ? { bg: palette.base, primary: palette.accent, secondary: palette.secondary } : PRESET_THEMES[theme])
-}
-
-/** Anything stored before v2 (a region theme, the old `hextech` id) lands on Or. */
+/** Anything stored before Lot 17 lands on its closest new palette (Or → Cendre et or, Craie → Solarized Light…); garbage on the default. */
 export function normalizeTheme(value: string | null): ColorTheme {
-  return isColorTheme(value) ? value : DEFAULT_THEME
+  if (isColorTheme(value)) return value
+  return (value && OLD_THEME_TO_PALETTE[value]) || DEFAULT_THEME
 }
 
 export function isColorTheme(value: string | null): value is ColorTheme {
@@ -53,40 +41,60 @@ export function isColorTheme(value: string | null): value is ColorTheme {
 
 export function getStoredTheme(): ColorTheme {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return normalizeTheme(stored)
+    return normalizeTheme(localStorage.getItem(STORAGE_KEY))
   } catch {
     return DEFAULT_THEME
   }
 }
 
-export function getCustomPalette(): CustomPalette {
+function readInput(key: string): CustomInput | null {
   try {
-    const r = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? 'null') ?? {}
-    const pick = (k: keyof CustomPalette) => (typeof r[k] === 'string' && HEX.test(r[k]) ? r[k] : DEFAULT_CUSTOM_PALETTE[k])
-    return { base: pick('base'), accent: pick('accent'), secondary: pick('secondary') }
+    const r = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (!r || typeof r !== 'object') return null
+    const { sidebar, ground, text, surface, accent, border } = r as Record<string, unknown>
+    if (![sidebar, ground, text, surface, accent].every(isHex)) return null
+    return { sidebar: sidebar as string, ground: ground as string, text: text as string, surface: surface as string, accent: accent as string, ...(isHex(border) ? { border } : {}) }
   } catch {
-    return DEFAULT_CUSTOM_PALETTE
+    return null
   }
 }
 
-export function saveCustomPalette(p: CustomPalette): void {
-  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(p)) } catch { /* per-viewer convenience only */ }
+/** A v3 custom theme (background, primary, secondary) becomes the same look in the new pickers. */
+function fromLegacyCustom(): CustomInput | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(LEGACY_CUSTOM_KEY) ?? 'null')
+    if (!r || ![r.base, r.accent, r.secondary].every(isHex)) return null
+    const t = deriveV3({ bg: r.base, primary: r.accent, secondary: r.secondary }).tokens
+    return { sidebar: t.sidebar, ground: t.ground, text: t.text, surface: t.surface, accent: t.accent }
+  } catch {
+    return null
+  }
 }
 
-/** Sets the `data-theme` attribute and persists the choice. Call once at boot with `getStoredTheme()`, and again whenever
- *  the user picks a new theme in Settings. Or is the stylesheet's own (first paint, no flash): its inline tokens are
- *  cleared; every other theme, custom included, writes its derived tokens inline on `<html>` (they win over the stylesheet). */
-export function applyTheme(theme: ColorTheme, palette?: CustomPalette): void {
+/** The custom colours the app wears. */
+export function getCustomInput(): CustomInput {
+  return readInput(CUSTOM_KEY) ?? fromLegacyCustom() ?? DEFAULT_CUSTOM
+}
+/** The editor's draft (what the player is working on), else what the app wears. */
+export function getCustomDraft(): CustomInput {
+  return readInput(DRAFT_KEY) ?? getCustomInput()
+}
+export function saveCustomDraft(p: CustomInput): void {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(p)) } catch { /* per-viewer convenience only */ }
+}
+
+/** Writes the tokens inline on `<html>` and persists the choice. Call once at boot with `getStoredTheme()`, and again whenever
+ *  the player picks a theme in Settings. For `custom`, `input` is what gets applied (and stored as what the app wears). */
+export function applyTheme(theme: ColorTheme, input?: CustomInput): void {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
-  const derived = resolveTheme(theme, palette ?? getCustomPalette())
-  const css = tokensToCss(derived.tokens)
-  for (const k of Object.keys(css)) {
-    if (theme === 'or') root.style.removeProperty(k)
-    else root.style.setProperty(k, css[k])
-  }
+  if (theme === 'custom' && input) { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(input)) } catch { /* per-viewer convenience only */ } }
+  const { tokens, polarity } = resolveTheme(theme, theme === 'custom' ? input ?? getCustomInput() : undefined)
+  const css = tokensToCss(tokens)
+  for (const k of Object.keys(css)) root.style.setProperty(k, css[k])
   // Native controls (scrollbars, date pickers, selects) follow the polarity.
-  root.style.colorScheme = derived.polarity === 'clair' ? 'light' : 'dark'
+  root.style.colorScheme = polarity === 'clair' ? 'light' : 'dark'
   try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* per-viewer convenience only */ }
 }
+
+export { PALETTES }

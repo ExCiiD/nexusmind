@@ -20,6 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DatedSessionGame, GameSource } from './collectiveStatsCore'
 import type { RiotIdMember } from './teamSessionStatsCore'
 import { loadSessionMembers } from './sessionRosterCore'
+import { buildSessionsReview, type ReviewSessionMeta, type SessionsReview, type SessionsReviewOptions } from './sessionsReviewCore'
 
 export interface CollectiveRosterMember extends CollectiveMember { region: string | null }
 export interface CollectiveCustomGame { gameType: string; durationSec: number; participantsJson: string; gameDate?: string | Date | null }
@@ -136,24 +137,38 @@ async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: 
  * RLS: any member of the group), with their source: flex for queue 440, else tournament when the session's event is a
  * tournament, else scrim. Paged reads, no Riot call. Shared by the desktop and the web.
  */
-export async function readSessionSheetGames(sb: SupabaseClient, groupId: string, fromMs: number): Promise<{ games: DatedSessionGame[]; members: RiotIdMember[] }> {
+export interface SessionSheetData { games: DatedSessionGame[]; members: RiotIdMember[]; sessions: ReviewSessionMeta[] }
+
+export async function readSessionSheetGames(
+  sb: SupabaseClient, groupId: string, fromMs: number, onProgress?: (done: number, total: number) => void,
+): Promise<SessionSheetData> {
   const [sessionsRes, members] = await Promise.all([
-    sb.from('team_sessions').select('id, calendar_event_id').eq('group_id', groupId),
+    sb.from('team_sessions').select('id, calendar_event_id, event_kind, event_title, event_starts_at, started_at, created_at').eq('group_id', groupId),
     loadSessionMembers(sb, groupId),
   ])
-  const sessions = (sessionsRes.data ?? []) as Array<{ id: string; calendar_event_id: string | null }>
-  if (sessions.length === 0) return { games: [], members }
-  const eventIds = [...new Set(sessions.map((s) => s.calendar_event_id).filter(Boolean))] as string[]
+  if (sessionsRes.error) throw new Error(sessionsRes.error.message)
+  type Row = { id: string; calendar_event_id: string | null; event_kind: string | null; event_title: string | null; event_starts_at: string | null; started_at: string | null; created_at: string | null }
+  const rows = (sessionsRes.data ?? []) as Row[]
+  if (rows.length === 0) return { games: [], members, sessions: [] }
+  // The slot's kind is copied on the session (20261120110436); older rows without it read their calendar event.
+  const eventIds = [...new Set(rows.filter((s) => !s.event_kind).map((s) => s.calendar_event_id).filter(Boolean))] as string[]
   const kinds = new Map<string, string>()
-  for (let i = 0; i < eventIds.length; i += 100) {
-    const { data } = await sb.from('calendar_events').select('id, kind').in('id', eventIds.slice(i, i + 100))
+  await Promise.all(Array.from({ length: Math.ceil(eventIds.length / 100) }, async (_, i) => {
+    const { data } = await sb.from('calendar_events').select('id, kind').in('id', eventIds.slice(i * 100, i * 100 + 100))
     for (const e of (data ?? []) as Array<{ id: string; kind: string }>) kinds.set(e.id, e.kind)
-  }
-  const kindOf = new Map(sessions.map((s) => [s.id, s.calendar_event_id ? kinds.get(s.calendar_event_id) ?? null : null]))
+  }))
+  const kindOf = new Map(rows.map((s) => [s.id, s.event_kind ?? (s.calendar_event_id ? kinds.get(s.calendar_event_id) ?? null : null)]))
+  const dateOf = (v: string | null) => (v ? Date.parse(v) || null : null)
+  const sessions: ReviewSessionMeta[] = rows.map((s) => ({
+    id: s.id, title: s.event_title ?? null, eventKind: kindOf.get(s.id) ?? null,
+    startsAt: dateOf(s.event_starts_at) ?? dateOf(s.started_at) ?? dateOf(s.created_at),
+  }))
   const games: DatedSessionGame[] = []
-  const ids = sessions.map((s) => s.id)
+  const ids = rows.map((s) => s.id)
   const pages: string[][] = []
   for (let i = 0; i < ids.length; i += 50) pages.push(ids.slice(i, i + 50))
+  let done = 0
+  onProgress?.(0, pages.length)
   await Promise.all(pages.map(async (page) => {
     const { data } = await sb.from('team_session_games')
       .select('id, session_id, match_id, created_at, match_json, our_team_id, timeline_summary').in('session_id', page).eq('status', 'fetched')
@@ -167,6 +182,45 @@ export async function readSessionSheetGames(sb: SupabaseClient, groupId: string,
         input: { id: g.id, matchId: g.match_id, matchJson: g.match_json, ourTeamId: g.our_team_id, timelineSummary: g.timeline_summary },
       })
     }
+    onProgress?.(++done, pages.length)
   }))
-  return { games, members }
+  return { games, members, sessions }
+}
+
+// ── « Bilan des sessions » (02/12): docs/contracts/bilan-sessions.md ─────────────────────────────────────────────
+
+export interface SessionsReviewDeps {
+  /** Every team session game of the group (readSessionSheetGames with fromMs 0), with the sessions and the sheets' members. */
+  read: (onProgress: (done: number, total: number) => void) => Promise<SessionSheetData>
+  onProgress?: (done: number, total: number) => void
+  now?: () => number
+}
+
+const reviewRaw = new Map<string, { at: number; data: Promise<SessionSheetData> }>()
+const reviewResults = new Map<string, { at: number; value: Promise<SessionsReview> }>()
+
+export function resetSessionsReviewCacheForTests(): void { reviewRaw.clear(); reviewResults.clear() }
+
+/**
+ * The review of a group for a period and a source. Speed without reading less: the group's session games are read ONCE
+ * (every game, all time, pages in parallel with progress) and kept 5 min, so changing the period or the source only
+ * recomputes in memory; each result is kept 5 min too, and a read already running is awaited.
+ */
+export function loadSessionsReview(groupKey: string, opts: SessionsReviewOptions, deps: SessionsReviewDeps): Promise<SessionsReview> {
+  const now = (deps.now ?? Date.now)()
+  const key = `${groupKey}|${opts.source}|${opts.period}`
+  const hit = reviewResults.get(key)
+  if (!opts.refresh && hit && now - hit.at < COLLECTIVE_TTL_MS) return hit.value
+  let raw = reviewRaw.get(groupKey)
+  if (opts.refresh || !raw || now - raw.at >= COLLECTIVE_TTL_MS) {
+    const entry = { at: now, data: deps.read((done, total) => deps.onProgress?.(done, total)) }
+    reviewRaw.set(groupKey, entry)
+    entry.data.catch(() => { if (reviewRaw.get(groupKey) === entry) reviewRaw.delete(groupKey) })
+    raw = entry
+  }
+  const value = raw.data.then((d) => buildSessionsReview(d.games, d.members, d.sessions, { source: opts.source, period: opts.period, now }))
+  const entry = { at: now, value }
+  reviewResults.set(key, entry)
+  value.catch(() => { if (reviewResults.get(key) === entry) reviewResults.delete(key) })
+  return value
 }

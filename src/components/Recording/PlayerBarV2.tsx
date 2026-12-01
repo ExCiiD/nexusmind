@@ -414,7 +414,7 @@ function ActionBtn({ onClick, title, testid, kbd, strong, children }: { onClick:
 }
 
 /** A plain text button of the bar (Barre, Panneau ▸). */
-export function BarTextBtn({ label, onClick, pressed, disabled, testid, children }: { label: string; onClick: () => void; pressed?: boolean; disabled?: boolean; testid?: string; children: ReactNode }) {
+export function BarTextBtn({ label, onClick, pressed, disabled, testid, children }: { label: string; onClick: (e: { detail: number }) => void; pressed?: boolean; disabled?: boolean; testid?: string; children: ReactNode }) {
   return (
     <button type="button" title={label} aria-label={label} onClick={onClick} aria-pressed={pressed} disabled={disabled} data-testid={testid}
       className="flex h-8 items-center whitespace-nowrap rounded-md border border-rule px-3 text-[13px] text-ink hover:border-rule-strong hover:text-ink-hi disabled:opacity-30">

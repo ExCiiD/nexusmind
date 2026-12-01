@@ -141,11 +141,11 @@ export function MistakeStatsPage() {
   }
 
   return (
-    <div className="w-full space-y-4 py-2">
-      {/* Title, then one filter bar */}
-      <div>
-        <h1 className="t-page">{t('mistakeLab.title')}</h1>
-        <p className="mt-0.5 text-sm text-ink-low">{t('mistakeLab.subtitle')}</p>
+    <div className="w-full space-y-3 py-1">
+      {/* Layout audit 02/12: the title on one line, one filter bar, then the verdict and the coach's verdicts side by side. */}
+      <div className="flex min-h-10 items-baseline gap-3">
+        <h1 className="t-page shrink-0">{t('mistakeLab.title')}</h1>
+        <p className="truncate text-sm text-ink-low">{t('mistakeLab.subtitle')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label={t('mistakeLab.period')} value={String(windowDays)} onChange={(v) => setWindowDays(Number(v) as (typeof WINDOWS)[number])}
@@ -179,10 +179,6 @@ export function MistakeStatsPage() {
         </div>
       </div>
 
-      {/* § 18.5 L3: the coach's verdicts on the mistakes shown (the focused one alone when one is picked). */}
-      {occ && occ.length > 0 && (
-        <CoachVerdictsLab days={windowDays} tags={new Map(occ.filter((o) => !focus || o.tag.slug === focus).map((o) => [o.tag.slug, o.tag.label]))} />
-      )}
 
       {occ === null ? (
         <SkeletonKpiTiles />
@@ -190,18 +186,24 @@ export function MistakeStatsPage() {
         <EmptyState icon={Tags} title={t('mistakeLab.empty')} description={t('mistakeLab.emptyHint')} />
       ) : (
         <>
+          <div className="grid items-center gap-3 xl:grid-cols-12">
           {/* The verdict in one line */}
           {ranking[0] && (
-            <section aria-label={t('mistakeLab.verdict.kicker')}>
+            <section aria-label={t('mistakeLab.verdict.kicker')} className="xl:col-span-7">
               <p className="t-meta">{t('mistakeLab.verdict.kicker')}</p>
               <p className="t-section mt-0.5" style={{ fontSize: 24, lineHeight: '30px' }}>{t('mistakeLab.verdict.line', { label: ranking[0].label, count: ranking[0].count, perGame: nf((ranking[0].count / Math.max(games, 1)), 1) })}</p>
               <p className="mt-1 text-sm text-ink-low">{t('mistakeLab.verdict.meta', { games, days: windowDays, total: occ.length })}{tiersKnown ? ` · ${t('mistakeLab.kpi.fatal')} ${fatalTotal}` : ''} · {t('mistakeLab.kpi.phase')} {t(`mistakeLab.phase.${worstPhase}`)}</p>
             </section>
           )}
+          {/* § 18.5 L3: the coach's verdicts on the mistakes shown (the focused one alone when one is picked). */}
+          <div className="min-w-0 empty:hidden xl:col-span-5">
+            <CoachVerdictsLab days={windowDays} tags={new Map(occ.filter((o) => !focus || o.tag.slug === focus).map((o) => [o.tag.slug, o.tag.label]))} />
+          </div>
+          </div>
 
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
             {/* Left: ranking + trend */}
-            <div className="space-y-4 xl:col-span-7">
+            <div className="space-y-3 xl:col-span-7">
               <section className={cn(panel, 'p-4')}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="t-section">{t('mistakeLab.ranking.title')}</h2>

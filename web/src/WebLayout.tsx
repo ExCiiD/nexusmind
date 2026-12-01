@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Briefcase, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon } from 'lucide-react'
+import { BarChart3, Briefcase, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon, ClipboardCheck } from 'lucide-react'
 import { useCollab } from '@/hooks/useCollab'
 import { cn } from '@/lib/utils'
 import { FeedbackButton } from '@/components/Feedback/FeedbackDialog'
@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { to: '/reviews', icon: FileSearch, key: 'web.nav.reviews' },
   { to: '/team', icon: Swords, key: 'web.nav.team' },
   { to: '/team-sessions', icon: History, key: 'web.nav.teamSessions' },
+  { to: '/sessions-review', icon: ClipboardCheck, key: 'web.nav.sessionsReview' },
   { to: '/team-stats', icon: BarChart3, key: 'web.nav.teamStats' },
   { to: '/coaching', icon: GraduationCap, key: 'web.nav.coaching' },
   { to: '/management', icon: Briefcase, key: 'web.nav.management' },
@@ -33,7 +34,7 @@ const ACCOUNT: NavItem = { to: '/account', icon: UserCircle, key: 'web.nav.accou
 const PHONE_TABS = ['/', '/reviews', '/team', '/coaching']
 
 /** § 18.2: the team entries hidden without a group (/team then shows « Rejoins une équipe »). */
-const TEAM_ONLY = new Set(['/management', '/coaching', '/team-stats', '/team-sessions'])
+const TEAM_ONLY = new Set(['/management', '/coaching', '/team-stats', '/team-sessions', '/sessions-review'])
 
 /**
  * The web app's shell, refonte v2 (lot 6, v2/29-web-coque-accueil.png; lot 4, v2/8 to 11 for the phone):

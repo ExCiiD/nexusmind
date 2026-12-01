@@ -17,6 +17,11 @@ import { TryoutsView } from '@/components/Trials/TryoutsView'
 import { canReadTryouts } from '@/lib/tryoutsView'
 import { MySpaceTab } from './MySpaceTab'
 import { OrganisationTab } from './OrganisationTab'
+import { ManagementCockpit } from './ManagementCockpit'
+import './ManagementPage.css'
+import { useSearchParams } from 'react-router-dom'
+import { Segmented } from '@/components/analyst/shared'
+import { cn } from '@/lib/utils'
 
 type TabId = 'mySpace' | 'organisation' | 'overview' | 'planning' | 'wellbeing' | 'teamOps' | 'trials' | 'groups'
 
@@ -58,9 +63,14 @@ export function ManagementPage() {
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), mySpaceOnly ? 'mySpace' : managerView ? 'organisation' : 'overview')
 
   const k = group?.id ?? 'none'
+  const [params, setParams] = useSearchParams()
+  const ovView: 'team' | 'me' = params.get('ov') === 'me' ? 'me' : 'team'
+  const setOvView = (v: 'team' | 'me') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('ov', v); return n }, { replace: true })
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    // 02/12 (user: « plus agréable, plus fancy, que les managers aient envie de l'utiliser »): the Cendre et or panels
+    // (ManagementPage.css, scoped to .mg-v), the cockpit of what needs the staff now, the tabs as pills.
+    <div className="mg-v space-y-3 animate-fade-in">
       <TeamSectionHeader title={t('management.title')} subtitle={t('management.subtitle')} section={section} />
       {loading ? (
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -68,6 +78,9 @@ export function ManagementPage() {
         <p className="text-sm text-ink-low">{t('coaching.unavailable')}</p>
       ) : (
         <>
+          {group && (isStaff || managerView) && (
+            <ManagementCockpit group={group} onTab={(x) => setTab(x)} show={{ wellbeing: tabs.some((x) => x.id === 'wellbeing'), trials: tabs.some((x) => x.id === 'trials') }} />
+          )}
           {tabs.length > 1 && <SectionTabs tabs={tabs} active={tab} onChange={setTab} />}
           <div>
             {tab === 'organisation' && group && (
@@ -82,12 +95,21 @@ export function ManagementPage() {
             )}
             {tab === 'overview' && (
               <PanelErrorBoundary key={`overview-${k}`} label="Overview">
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {!hasGroup && <NoGroupNotice />}
-                  <AssignedObjectivesCard />
-                  <MyMicroVerdictsCard />
-                  {group && playsInGroup({ role: group.myRole, alsoPlays: group.myAlsoPlays }) && <DevPlanCard key={`plan-${group.id}`} groupId={group.id} playerId={myUserId} mode="player" />}
-                  <StaffDashboardSection key={`staff-${k}`} staffGroups={staffHere} />
+                  {/* Layout audit 02/12: for the staff, two views (the team table · what concerns me as a player), each on a
+                      screen; my own cards in 2 balanced columns. */}
+                  {isStaff && (
+                    <Segmented label={t('mgmt.overviewViews.label')} value={ovView} onChange={setOvView}
+                      options={[{ id: 'team', label: t('mgmt.overviewViews.team') }, { id: 'me', label: t('mgmt.overviewViews.me') }]} />
+                  )}
+                  {isStaff && ovView === 'team' && <StaffDashboardSection key={`staff-first-${k}`} staffGroups={staffHere} />}
+                  <div className={cn('gap-3 xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid', isStaff && ovView !== 'me' && 'hidden')}>
+                    <AssignedObjectivesCard />
+                    <MyMicroVerdictsCard />
+                    {group && playsInGroup({ role: group.myRole, alsoPlays: group.myAlsoPlays }) && <DevPlanCard key={`plan-${group.id}`} groupId={group.id} playerId={myUserId} mode="player" />}
+                  </div>
+                  {!isStaff && <StaffDashboardSection key={`staff-${k}`} staffGroups={staffHere} />}
                 </div>
               </PanelErrorBoundary>
             )}
@@ -114,8 +136,7 @@ export function ManagementPage() {
             {tab === 'groups' && (
               <PanelErrorBoundary key="groups" label="Groups">
                 <div className="space-y-4">
-                  <GroupsSection groups={groups} active={group} myUserId={myUserId} reload={reload} />
-                  <NotificationPrefsCard />
+                  <GroupsSection groups={groups} active={group} myUserId={myUserId} reload={reload} aside={<NotificationPrefsCard />} />
                 </div>
               </PanelErrorBoundary>
             )}

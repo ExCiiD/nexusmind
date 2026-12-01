@@ -42,9 +42,23 @@ interface AccountEntry {
 const SECTIONS = ['comptes', 'enregistrement', 'videos', 'confidentialite', 'apparence'] as const
 type SettingsSection = (typeof SECTIONS)[number]
 
-/** One group of cards: all stay mounted (their state is kept), only the chosen section shows. */
+/**
+ * One group of cards: all stay mounted (their state is kept), only the chosen section shows. Layout audit 02/12: from
+ * 1280 px the cards flow in 2 balanced columns (CSS columns: no card is stretched to match a neighbour, no hole);
+ * Apparence keeps one column (its own layout, frontend-scout-progress).
+ */
 function Sec({ id, active, children }: { id: SettingsSection; active: SettingsSection; children: ReactNode }) {
-  return <div hidden={id !== active} className="space-y-4">{children}</div>
+  // A section is written in several blocks: they melt into their parent (display: contents), so all its cards flow in
+  // the same columns.
+  return <div hidden={id !== active} className={id !== active ? 'hidden' : id === 'apparence' ? 'space-y-3' : 'contents [&>*]:mb-3 [&>*]:break-inside-avoid'}>{children}</div>
+}
+
+/** Paramètres › Enregistrement, sub-tab of a card (layout audit 02/12: the section fits 1440 × 900). Hidden, not
+ *  unmounted, like the sections. */
+const REC_PARTS = ['general', 'quality', 'files'] as const
+type RecPart = (typeof REC_PARTS)[number]
+function Rp({ part, active, children }: { part: RecPart; active: RecPart; children: ReactNode }) {
+  return <div hidden={part !== active} className={part !== active ? 'hidden' : 'contents [&>*]:mb-3 [&>*]:break-inside-avoid'}>{children}</div>
 }
 
 export function SettingsPage() {
@@ -222,27 +236,43 @@ export function SettingsPage() {
   const rawSection = params.get('section')
   const section: SettingsSection = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? (rawSection as SettingsSection) : 'comptes'
   const setSection = (id: SettingsSection) => setParams((p) => { const n = new URLSearchParams(p); n.set('section', id); return n }, { replace: true })
+  const recPart: RecPart = (REC_PARTS as readonly string[]).includes(params.get('rec') ?? '') ? (params.get('rec') as RecPart) : 'general'
+  const setRecPart = (id: RecPart) => setParams((p) => { const n = new URLSearchParams(p); n.set('rec', id); return n }, { replace: true })
 
   return (
-    <div className="animate-fade-in">
-      <div>
-        <h1 className="t-page">{t('settings.title')}</h1>
-        <p className="mt-1 text-sm text-ink-low">{t('settings.subtitle')}</p>
+    <div className="max-w-[1280px] animate-fade-in">
+      {/* Layout audit 02/12: the header on one line, the 5 sections as tabs on top (the side menu was stretched over
+          the whole page), the content on the full width. */}
+      <div className="flex min-h-10 items-baseline gap-3">
+        <h1 className="t-page shrink-0">{t('settings.title')}</h1>
+        <p className="truncate text-sm text-ink-low">{t('settings.subtitle')}</p>
       </div>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[200px_1fr]">
-        <nav aria-label={t('settings.sections.label')} className="lg:sticky lg:top-0 lg:self-start">
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+      <div className="mt-2 space-y-3">
+        <nav aria-label={t('settings.sections.label')} className="sticky top-0 z-20 -mx-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 backdrop-blur-sm">
+          <ul className="flex gap-1 overflow-x-auto border-b border-rule">
             {SECTIONS.map((id) => (
               <li key={id}>
                 <button type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}
-                  className={cn('h-9 w-full whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', section === id ? 'bg-raised font-semibold text-brand' : 'font-medium text-ink hover:bg-raised hover:text-ink-hi')}>
+                  className={cn('-mb-px h-9 whitespace-nowrap border-b-2 px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', section === id ? 'border-brand font-semibold text-ink-hi' : 'border-transparent font-medium text-ink hover:text-ink-hi')}>
                   {t(`settings.sections.${id}`)}
                 </button>
               </li>
             ))}
           </ul>
+          {section === 'enregistrement' && (
+            <ul className="flex gap-1.5 py-2" role="tablist" aria-label={t('settings.recParts.label')}>
+              {REC_PARTS.map((id) => (
+                <li key={id}>
+                  <button type="button" role="tab" aria-selected={recPart === id} onClick={() => setRecPart(id)}
+                    className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', recPart === id ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
+                    {t(id === 'general' ? 'settings.recParts.general' : id === 'quality' ? 'settings.recParts.quality' : 'settings.recParts.files')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </nav>
-        <div className="min-w-0 space-y-4">
+        <div className={cn('min-w-0', section === 'apparence' ? 'space-y-3' : 'gap-3 xl:columns-2')}>
       <Sec id="apparence" active={section}>
       {/* Appearance */}
       <AppearanceCard />
@@ -250,7 +280,7 @@ export function SettingsPage() {
 
       <Sec id="enregistrement" active={section}>
       {/* Launch with Windows */}
-      <StartupCard />
+      <Rp part="general" active={recPart}><StartupCard /></Rp>
       </Sec>
 
       <Sec id="confidentialite" active={section}>
@@ -259,6 +289,7 @@ export function SettingsPage() {
       </Sec>
 
       <Sec id="enregistrement" active={section}>
+      <Rp part="general" active={recPart}>
       {/* Main role for stats */}
       <Card>
         <CardHeader>
@@ -368,8 +399,19 @@ export function SettingsPage() {
             </Button>
           )}
 
-          {/* ── Recording options (only when auto-record is on) ───────── */}
-          {user?.autoRecord && <div className="space-y-4">
+        </CardContent>
+      </Card>
+
+      </Rp>
+
+      {/* Layout audit 02/12: the recording settings in 3 cards (the toggles · quality and capture · files and sound)
+          instead of one card of 1 200 px; quality and capture only when auto-record is on, as before. */}
+      <Rp part="quality" active={recPart}>
+      {!user?.autoRecord && <p className="rounded-lg border border-rule px-4 py-3 text-sm text-ink-low">{t('settings.recParts.needsAuto')}</p>}
+      {user?.autoRecord && (
+      <Card>
+        <CardHeader><CardTitle>{t('settings.rec.qualityCard')}</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
 
           {/* ── Quality ──────────────────────────────────────────────── */}
           <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
@@ -542,8 +584,19 @@ export function SettingsPage() {
             </div>
           </div>
 
+        </CardContent>
+      </Card>
+      )}
+      </Rp>
+
+      <Rp part="files" active={recPart}>
+      <Card>
+        <CardHeader><CardTitle>{t('settings.rec.filesCard')}</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          {user?.autoRecord && <div className="space-y-4">
+
           {/* ── Recordings folder ─────────────────────────────────────── */}
-          <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
+          <div className="space-y-2">
             <p className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.folder')}</p>
             <div className="flex items-center gap-2">
               <div className="flex-1 rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2 text-xs text-hextech-text truncate min-w-0">
@@ -835,7 +888,10 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
+      </Rp>
+
       {/* ── External recordings folder ──────────────────────────────────────── */}
+      <Rp part="general" active={recPart}>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -897,6 +953,7 @@ export function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+      </Rp>
       </Sec>
 
       <Sec id="videos" active={section}>

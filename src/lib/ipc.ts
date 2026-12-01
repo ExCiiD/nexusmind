@@ -535,6 +535,13 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   onUpdateDownloaded: (cb: () => void) => () => void
   onUpdateError: (cb: (message: string) => void) => () => void
   installUpdate: () => Promise<void>
+  /** Cyber U2: a downloaded update has waited 24 h for a safe moment. Desktop only. */
+  onUpdateRestartOffered?: (cb: (version?: string) => void) => () => void
+  /** 02/12/2026: what is open and unsaved (null: nothing), so a silent update waits for it. Desktop only. */
+  reportUnsavedEdit?: (what: string | null) => void
+  /** The version a silent update just installed (once per restart), or null. Desktop only. */
+  getJustUpdated?: () => Promise<{ version: string } | null>
+  openReleaseNotes?: (version: string) => Promise<void>
   checkForUpdates: () => Promise<{
     status: 'available' | 'up-to-date' | 'unknown' | 'error' | 'dev-mode'
     updateAvailable: boolean
@@ -763,6 +770,9 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** Lot 13 (docs/contracts/lot13-stats-collectives.md): one source and one period, previous window, 8 weeks, references. */
   computeCollectiveStats?: (teamId: string, opts: import('./collectiveStatsCore').CollectiveStatsOptions) => Promise<import('./collectiveStatsCore').CollectiveStats>
   onCollectiveStatsProgress?: (callback: (p: { teamId: string; done: number; total: number }) => void) => () => void
+  /** « Bilan des sessions » (docs/contracts/bilan-sessions.md): every team session sheet of the group, averaged. */
+  computeSessionsReview?: (groupId: string, opts: import('./sessionsReviewCore').SessionsReviewOptions) => Promise<import('./sessionsReviewCore').SessionsReview>
+  onSessionsReviewProgress?: (callback: (p: { groupId: string; done: number; total: number }) => void) => () => void
   listChampionPool: (memberId: string) => Promise<ChampionPoolEntry[]>
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Partial<{ tier: string; notes: string | null; playRate: number | null; winRate: number | null; masteryPoints: number | null; kda: number | null }>) => Promise<ChampionPoolEntry>
   removeChampionPoolEntry: (entryId: string) => Promise<{ ok: true }>

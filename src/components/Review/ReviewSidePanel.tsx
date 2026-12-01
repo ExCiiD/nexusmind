@@ -13,7 +13,8 @@ import { useReviewPlayerStore, type ReviewPanelTab } from '@/store/useReviewPlay
  * answer, else the marked notes. Gold outline in micro-review mode. « Je fais mes reviews moi-même »: no selector,
  * the marked notes only.
  */
-export function ReviewSidePanel({ gameId, selfReview, onAnswered }: { gameId: string; selfReview: boolean; onAnswered: () => void }) {
+/** `fill` (Revue › Moments, 02/12): as tall as its grid cell, scrolling inside, beside the moments (equal heights). */
+export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false }: { gameId: string; selfReview: boolean; onAnswered: () => void; fill?: boolean }) {
   const { t } = useTranslation()
   const bookmarks = useReviewPlayerStore((s) => s.bookmarks)
   const count = useReviewPlayerStore((s) => s.microReviewCount)
@@ -49,8 +50,8 @@ export function ReviewSidePanel({ gameId, selfReview, onAnswered }: { gameId: st
     <aside data-testid="review-side-panel"
       // Beta.20: the same height as the player beside it (lg, side by side); stacked under it, at most 80 % of the screen.
       style={playerHeight ? ({ '--player-h': `${playerHeight}px` } as React.CSSProperties) : undefined}
-      className={cn('flex max-h-[80vh] min-h-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-hextech-dark p-4',
-        playerHeight && 'lg:h-[var(--player-h)] lg:max-h-none',
+      className={cn('flex max-h-[80vh] min-h-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-hextech-dark px-3.5 py-3',
+        fill ? 'lg:h-full lg:max-h-none' : playerHeight && 'lg:h-[var(--player-h)] lg:max-h-none',
         current === 'microReview' ? 'border-hextech-gold' : 'border-hextech-border-dim')}>
       {!selfReview && (
         <div role="tablist" aria-label={t('review.panel.label')} className="flex w-full max-w-[328px] gap-1 rounded-lg border border-hextech-border-dim bg-hextech-black p-1">

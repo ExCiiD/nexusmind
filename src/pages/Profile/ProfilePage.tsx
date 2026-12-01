@@ -77,11 +77,13 @@ export function ProfilePage() {
   const unlockedCount = titles.filter((x) => x.unlocked).length
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-hextech-text-bright">{t('profile.title')}</h1>
-          <p className="mt-0.5 text-sm text-hextech-text">{t('profile.subtitle')}</p>
+    // Layout audit 02/12: the header on one line; the ascension path under the card (the left column was empty under it),
+    // the titles in the right column at the screen's height.
+    <div className="space-y-3 animate-fade-in">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-baseline gap-3">
+          <h1 className="font-display shrink-0 text-2xl font-extrabold text-hextech-text-bright">{t('profile.title')}</h1>
+          <p className="truncate text-sm text-hextech-text">{t('profile.subtitle')}</p>
         </div>
         {editing ? (
           <div className="flex gap-2">
@@ -93,8 +95,8 @@ export function ProfilePage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <div className="space-y-2 xl:sticky xl:top-4 xl:col-span-5">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
+        <div className="space-y-3 xl:sticky xl:top-0 xl:col-span-5">
           <ProfileCard
             prefs={prefs}
             stats={stats}
@@ -105,9 +107,10 @@ export function ProfilePage() {
             totalXp={user.xp}
           />
           {editing && <p className="text-center text-[11px] text-hextech-text-dim">{t('profile.livePreview')}</p>}
+          {!editing && <TierPath currentTierId={tp.tier.id} level={tp.level} iconId={prefs.iconId} />}
         </div>
 
-        <div className="space-y-6 xl:col-span-7">
+        <div className="space-y-3 xl:col-span-7">
           {editing ? (
             <section className={panel}>
               <div role="tablist" aria-label={t('profile.editTabsLabel')} className="mb-4 flex flex-wrap gap-1 rounded-lg border border-hextech-border-dim p-1">
@@ -183,9 +186,7 @@ export function ProfilePage() {
               )}
               </div>
             </section>
-          ) : (
-            <TierPath currentTierId={tp.tier.id} level={tp.level} iconId={prefs.iconId} />
-          )}
+          ) : null}
 
           <section className={panel}>
             <div className="mb-4 flex items-center justify-between">
@@ -197,9 +198,9 @@ export function ProfilePage() {
             {titles.length === 0 ? (
               <p className="py-6 text-center text-xs text-hextech-text-dim">{t('profile.loadingStats')}</p>
             ) : (
-              // Unlocked first, then the closest to unlocking; 12 at most, in a short scrolling box.
+              // Unlocked first, then the closest to unlocking; 18 at most, in a scrolling box at the screen's height.
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
-              <div tabIndex={0} role="region" aria-label={t('profile.titlesRegion')} className="grid max-h-[17rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              <div tabIndex={0} role="region" aria-label={t('profile.titlesRegion')} className="grid max-h-[max(17rem,calc(100dvh-15rem))] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                 {[...titles].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.progress - a.progress).slice(0, TITLES_SHOWN).map((title) => (
                   <TitleRow key={title.id} title={title} />
                 ))}
@@ -212,8 +213,9 @@ export function ProfilePage() {
   )
 }
 
-/** Titles listed in the Profile's titles block. */
-const TITLES_SHOWN = 12
+/** Titles listed in the Profile's titles block (18 since the layout audit of 02/12: the block matches the height of
+ *  the card and the ascension path beside it). */
+const TITLES_SHOWN = 18
 
 function TitleRow({ title }: { title: TitleState }) {
   const { t } = useTranslation()

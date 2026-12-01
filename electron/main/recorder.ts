@@ -6,6 +6,7 @@ import os from 'os'
 import { getPrisma } from './database'
 import { clipFfmpegTimeoutMs } from './clipCore'
 import { clipAudioArgs, parseAudioCodec } from './remuxCore'
+import { trackChild } from './busyWork'
 
 /**
  * Resolves which ffmpeg binary to use, in priority order:
@@ -256,7 +257,7 @@ export class RecordingManager {
 
     this.donePromise = new Promise<void>((resolve) => { this.doneResolve = resolve })
 
-    this.process = spawn(ffmpegBinPath()!, args, { stdio: ['pipe', 'pipe', 'pipe'], detached: false, windowsHide: true })
+    this.process = trackChild(spawn(ffmpegBinPath()!, args, { stdio: ['pipe', 'pipe', 'pipe'], detached: false, windowsHide: true }), 'ffmpeg')
 
     if (this.process.pid) {
       try { os.setPriority(this.process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* ignore */ }
@@ -391,7 +392,7 @@ export function stripAudioCopy(srcPath: string, destPath: string): Promise<void>
   const bin = ffmpegBinPath()
   if (!bin || !existsSync(bin)) return Promise.reject(new Error('FFMPEG_UNAVAILABLE'))
   return new Promise((resolve, reject) => {
-    const proc = spawn(bin, ['-i', srcPath, '-map', '0:v:0', '-c:v', 'copy', '-an', '-movflags', '+faststart', '-y', destPath], { stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true })
+    const proc = trackChild(spawn(bin, ['-i', srcPath, '-map', '0:v:0', '-c:v', 'copy', '-an', '-movflags', '+faststart', '-y', destPath], { stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true }), 'ffmpeg')
     proc.on('error', () => reject(new Error('AUDIO_STRIP_FAILED')))
     proc.on('close', (code) => (code === 0 && existsSync(destPath) ? resolve() : reject(new Error('AUDIO_STRIP_FAILED'))))
   })
@@ -431,7 +432,7 @@ export function mergeAudioIntoVideo(videoPath: string, audioBuffer: Buffer, form
       '-y', mergedPath,
     ]
 
-    const proc = spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }), 'ffmpeg')
     proc.stderr?.on('data', (d: Buffer) => {
       if (!app.isPackaged) process.stdout.write('[merge] ' + d.toString())
     })
@@ -486,7 +487,7 @@ export async function generateThumbnail(
       '-y',
       outputPath,
     ]
-    const proc = spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }), 'ffmpeg')
     proc.stderr?.resume()
     proc.on('exit', (code) => resolve(code === 0 && existsSync(outputPath) ? outputPath : null))
     proc.on('error', () => resolve(null))
@@ -500,7 +501,7 @@ export function probeDuration(filePath: string): Promise<number> {
     let resolved = false
     const done = (val: number) => { if (!resolved) { resolved = true; clearTimeout(timer); resolve(val) } }
     const args = ['-i', filePath, '-hide_banner']
-    const proc = spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }), 'ffmpeg')
     let output = ''
     proc.stderr?.on('data', (d: Buffer) => { output += d.toString() })
     proc.stdout?.on('data', (d: Buffer) => { output += d.toString() })
@@ -620,7 +621,7 @@ export function probeAudioCodec(filePath: string): Promise<string | null> {
   return new Promise((resolve) => {
     let resolved = false
     const done = (val: string | null) => { if (!resolved) { resolved = true; clearTimeout(timer); resolve(val) } }
-    const proc = spawn(ffmpegBinPath()!, ['-hide_banner', '-i', filePath], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBinPath()!, ['-hide_banner', '-i', filePath], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }), 'ffmpeg')
     let output = ''
     proc.stderr?.on('data', (d: Buffer) => { output += d.toString() })
     proc.on('exit', () => done(parseAudioCodec(output)))
@@ -638,7 +639,7 @@ export function probeAudioCodec(filePath: string): Promise<string | null> {
 function runFfmpeg(args: string[], timeoutMs = 120_000): Promise<{ code: number | null; stderrTail: string }> {
   return new Promise((resolve) => {
     if (!ffmpegBinPath()) { resolve({ code: null, stderrTail: 'ffmpeg binary not found' }); return }
-    const proc = spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBinPath()!, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }), 'ffmpeg')
     let stderrTail = ''
     proc.stderr?.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-4096)

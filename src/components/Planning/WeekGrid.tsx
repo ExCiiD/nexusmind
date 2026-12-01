@@ -15,8 +15,9 @@ export interface HourRange { day: Date; startHour: number; endHour: number }
  */
 export type GridMode = 'esport' | 'day'
 export const GRID_MODES: Record<GridMode, { start: number; end: number; anchor: number; rowHeight: number }> = {
-  esport: { start: 0, end: 24, anchor: 16, rowHeight: 56 },
-  day: { start: 0, end: 24, anchor: 8, rowHeight: 36 },
+  // Layout audit 02/12: 40 px an hour in the esport view, 32 in the whole-day view (was 56 / 36).
+  esport: { start: 0, end: 24, anchor: 16, rowHeight: 40 },
+  day: { start: 0, end: 24, anchor: 8, rowHeight: 32 },
 }
 const RAIL_WIDTH = 12 // px, the per-day "my availability" rail
 
@@ -110,7 +111,7 @@ export function WeekGrid({
   const tzLabel = `UTC${offset >= 0 ? '+' : ''}${offset}`
 
   return (
-    <div ref={scrollRef} className="max-h-[75vh] overflow-auto rounded-xl border border-hextech-border-dim bg-hextech-black/60">
+    <div ref={scrollRef} className="max-h-[max(320px,calc(100dvh-32.5rem))] overflow-auto rounded-xl border border-hextech-border-dim bg-hextech-black/60">
       <div className="flex min-w-[860px]">
         {/* Time column */}
         <div className="relative shrink-0 border-r border-hextech-border-dim" style={{ width: 64 }}>
@@ -197,7 +198,7 @@ export function WeekGrid({
                     if (!visible(startMin)) return null
                     return (
                       <EventCard key={`scrim-${s.id}`} accent={KIND_STYLE.scrim.accent} tag={t('planning.tag.scrim')}
-                        time={`${shortH(startMin)}–${shortH(startMin + s.durationMin)}`} title={s.opponent ? `${s.title} vs ${s.opponent}` : s.title}
+                        time={`${shortH(startMin)}–${shortH((startMin + s.durationMin) % 1440)}`} title={s.opponent ? `${s.title} vs ${s.opponent}` : s.title}
                         top={top(startMin)} height={(Math.min(s.durationMin, HOUR_END * 60 - startMin) / 60) * ROW} />
                     )
                   })}
@@ -209,7 +210,7 @@ export function WeekGrid({
                     const count = attendanceOf(e, rules, exceptions)
                     return (
                       <EventCard key={e.id} accent={(KIND_STYLE[e.kind] ?? KIND_STYLE.other).accent} tag={t(`planning.tag.${e.kind}`, { defaultValue: e.kind })}
-                        time={`${shortH(startMin)}–${shortH(startMin + durMin)}`} title={e.title} notes={e.notes}
+                        time={`${shortH(startMin)}–${shortH((startMin + durMin) % 1440)}`} title={e.title} notes={e.notes}
                         badge={(e.match || prepReady?.has(e.id)) ? (
                           <>
                             {e.match && <MatchBadge match={e.match} className="mt-0.5" />}

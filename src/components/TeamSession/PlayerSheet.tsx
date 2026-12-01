@@ -7,18 +7,22 @@ import { cn } from '@/lib/utils'
 import type { PlayerStatsSheet, SheetGamePoint } from '@/lib/playerStatsSheetCore'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
 import { formatClock } from '@/lib/teamSessionHistoryView'
-import { IsolationBlock, RadarBlock, VsOpponentBlock, VsTeamBlock, WhyEmpty, type IndivState } from './PlayerIndivBlocks'
+import { IsolationBlock, KeyValues, Section, VsTeamBlock, type IndivState } from './PlayerIndivBlocks'
+import { tabArrows } from '@/components/Recording/RecordSidePanel'
 import { PlayerRulesCard } from './PlayerRulesCard'
 import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlock } from './PlayerTimelineBlocks'
 import type { Baseline30d, LaneSummary } from '@/lib/playerSessionStatsCore'
+import { groupEvents, groupKills } from '@/lib/playerSheetView'
 import type { PlayerSessionStats } from '@/pages/TeamSessions/historyContract'
 import { nf } from '@/lib/format'
-import { ChampName } from '@/components/ChampName'
 
 type Averages = SynergyPlayerStats['averages']
 type Missing = PlayerStatsSheet['missing'][number]
 
-const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
+const panel = 'min-w-0 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 px-3.5 py-3'
+/** Layout audit 02/12: the sheet in 4 tabs, each fitting 1440 × 900 without scrolling. */
+export type SheetTab = 'laning' | 'combat' | 'objectives' | 'numbers'
+const SHEET_TABS: readonly SheetTab[] = ['laning', 'combat', 'objectives', 'numbers']
 const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : nf(v, d))
 const gname = (p: SheetGamePoint) => `G${p.index}`
 const signedNum = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), d)}`
@@ -128,20 +132,27 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
   }
   const unavailable = sheet.source === 'solo' ? indiv?.unavailableGames ?? [] : []
 
+  const ctx = { sheet, role, indiv, state: indivState, onExtract, extracting, gameMatchIds }
+  const lane = single ? indiv?.games.find((x) => x.gameIndex === sheet.gameIndex)?.laneSummary ?? null : indiv?.total.laneSummary ?? null
+  // Combat tab: the isolated kills go under the deaths or under the right column, whichever keeps the two columns closest
+  // in height (the 15 % rule), counted in list rows: a card's header ≈ 2 rows, the isolation card ≈ 4.5, the duo ≈ 4.
+  const g1 = single ? indiv?.games.find((x) => x.gameIndex === sheet.gameIndex) ?? null : null
+  const dGroups = groupEvents((single ? g1?.deathEvents : indiv?.deathEvents) ?? null)
+  const kGroups = groupKills((single ? g1?.killEvents : indiv?.killEvents) ?? null)
+  const nDeaths = dGroups ? dGroups.early.length + dGroups.isolatedLate.length : 0
+  const nKills = kGroups ? kGroups.isolated.length : 0
+  const duo = role === 'ADC' || role === 'SUPPORT'
+  const left = 3 + nDeaths, right = 4.5 + (duo ? 4 : 0)
+  const killsLeft = Math.abs(left + 1.5 + nKills - right) < Math.abs(left - (right + 2.5 + nKills))
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {notReady.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hextech-gold/30 bg-hextech-gold/10 p-3">
-          <div className="flex items-start gap-2.5">
-            <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-hextech-gold" />
-            <div>
-              <p className="text-sm font-semibold text-hextech-text-bright">{t('playerSheet.partialTitle', { games: games(notReady) })}</p>
-              <p className="text-xs text-hextech-text-dim">
-                {sheet.source === 'solo' ? unavailable.filter((u) => !single || u.gameIndex === sheet.gameIndex).map((u) => t(`playerSheet.unavail.${u.reason}`, { n: u.gameIndex })).join(' ') : fetchable.length > 0 ? t('playerSheet.notFetched') : notReady.some((p) => p.status === 'no-side') ? t('playerSheet.noSide') : t('playerSheet.notFound')}{' '}
-                {!single && t('playerSheet.othersOk')}
-              </p>
-            </div>
-          </div>
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hextech-gold/30 bg-hextech-gold/10 px-3.5 py-2">
+          <p className="text-[13px] text-ink">
+            <span className="font-semibold text-ink-hi">{t('playerSheet.partialTitle', { games: games(notReady) })}</span>{' '}
+            {sheet.source === 'solo' ? unavailable.filter((u) => !single || u.gameIndex === sheet.gameIndex).map((u) => t(`playerSheet.unavail.${u.reason}`, { n: u.gameIndex })).join(' ') : fetchable.length > 0 ? t('playerSheet.notFetched') : notReady.some((p) => p.status === 'no-side') ? t('playerSheet.noSide') : t('playerSheet.notFound')}{' '}
+            {!single && t('playerSheet.othersOk')}
+          </p>
           {fetchable.length > 0 && onFetch && (
             <Button size="sm" variant="outline" disabled={fetching} onClick={onFetch}>
               {fetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t(fetching ? 'playerSheet.fetching' : 'playerSheet.fetch')}
@@ -150,49 +161,78 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7" aria-label={t('playerSheet.title')}>
+      {/* The figures band: 64 px, one row, the cells sized by their content. */}
+      <div className="grid overflow-hidden rounded-lg border border-hextech-border-dim bg-hextech-dark/50 [grid-template-columns:repeat(auto-fit,minmax(128px,1fr))]" aria-label={t('playerSheet.title')} role="group">
         {TILES.map((d) => {
           const f = footer(d)
           const f30 = footer30(d)
+          const main = f30 ?? f
           return (
-            <div key={d.key} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{d.label}</p>
-              <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-hextech-text-bright">{line ? `${num(d.value(line.averages, line), d.digits)}${d.suffix ?? ''}` : '—'}</p>
-              <p className={cn('min-h-[1rem] font-mono text-[11px] tabular-nums', tone(f?.good ?? null))}>{f?.text ?? ''}</p>
-              {f30 && <p className={cn('font-mono text-[11px] tabular-nums', tone(f30.good))}>{f30.text}</p>}
+            <div key={d.key} className="h-16 min-w-0 border-r border-hextech-border-dim px-3 py-1.5 last:border-r-0" title={[f30?.text, f?.text].filter(Boolean).join(' · ') || undefined}>
+              <p className="truncate text-xs text-ink-low">{d.label}</p>
+              <p className="font-condensed text-[22px] font-bold leading-6 tabular-nums text-ink-hi">{line ? `${num(d.value(line.averages, line), d.digits)}${d.suffix ?? ''}` : '—'}</p>
+              <p className={cn('truncate text-[11px] tabular-nums', tone(main?.good ?? null))}>{main?.text ?? ''}</p>
             </div>
           )
         })}
       </div>
 
-      {(() => {
-        const ctx = { sheet, role, indiv, state: indivState, onExtract, extracting, gameMatchIds }
-        return (
-          <>
-            <HighlightsBlock {...ctx} />
-            {/* One flowing two-column layout (CSS columns): blocks of any height pack without holes or stretched empty frames. Order = importance. */}
-            <div className="gap-4 xl:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-              {!hidden('duel') && <DuelPanel sheet={sheet} name={name} lane={single ? indiv?.games.find((x) => x.gameIndex === sheet.gameIndex)?.laneSummary ?? null : indiv?.total.laneSummary ?? null} />}
-              <RadarBlock {...ctx} />
-              <LaneDiffBlock {...ctx} />
-              <VsOpponentBlock {...ctx} />
-              <ObjectivesBlock {...ctx} />
-              <PlayerRulesCard {...ctx} />
-              <IsolationBlock {...ctx} />
-              <EventsBlock {...ctx} />
-              <ExtrasBlock {...ctx} />
-              <VsTeamBlock {...ctx} />
-            </div>
-          </>
-        )
-      })()}
+      <HighlightsBlock {...ctx} />
 
-      <UsualStats sheet={sheet} />
+      <SheetTabs>
+        {(tab) => (
+          <div className="grid items-start gap-3 lg:grid-cols-12">
+            {tab === 'laning' && (
+              <>
+                {!hidden('duel') && <div className="lg:col-span-5"><DuelPanel sheet={sheet} name={name} lane={lane} /></div>}
+                <div className={cn('flex min-w-0 flex-col gap-3', hidden('duel') ? 'lg:col-span-12' : 'lg:col-span-7')}><LaneDiffBlock {...ctx} /></div>
+              </>
+            )}
+            {tab === 'combat' && (
+              <>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-7"><EventsBlock {...ctx} part="deaths" />{killsLeft && <EventsBlock {...ctx} part="kills" />}</div>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-5"><IsolationBlock {...ctx} cols={1} />{!killsLeft && <EventsBlock {...ctx} part="kills" />}<PlayerRulesCard {...ctx} part="duo" /></div>
+              </>
+            )}
+            {tab === 'objectives' && (
+              <>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-6"><ObjectivesBlock {...ctx} part="table" /><ObjectivesBlock {...ctx} part="events" /></div>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-6"><PlayerRulesCard {...ctx} part="prio" /><PlayerRulesCard {...ctx} part="crossmap" /></div>
+              </>
+            )}
+            {tab === 'numbers' && (
+              <>
+                <div className="lg:col-span-7"><UsualStats sheet={sheet} /></div>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">
+                  {sheet.source !== 'solo' && !single && <VsTeamBlock {...ctx} />}
+                  {single ? <ThisGamePanel sheet={sheet} indiv={indiv} /> : <GameByGamePanel sheet={sheet} onPickGame={onPickGame} />}
+                </div>
+                <div className="lg:col-span-12"><ExtrasBlock {...ctx} /></div>
+              </>
+            )}
+          </div>
+        )}
+      </SheetTabs>
+    </div>
+  )
+}
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        {single ? <ThisGamePanel sheet={sheet} indiv={indiv} /> : <GameByGamePanel sheet={sheet} onPickGame={onPickGame} />}
-        {!single && <BestWorst sheet={sheet} onPickGame={onPickGame} />}
+/** The 4 tabs (36 px, stuck at the top on scroll), in the URL (?tab=). */
+function SheetTabs({ children }: { children: (tab: SheetTab) => React.ReactNode }) {
+  const { t } = useTranslation()
+  const [tab, setTab] = useUrlParam<SheetTab>('tab', 'laning', SHEET_TABS)
+  return (
+    <div>
+      <div role="tablist" aria-label={t('playerSheet.tabs.label')} className="sticky top-0 z-10 mb-3 flex h-9 items-end gap-1 border-b border-rule bg-ground">
+        {SHEET_TABS.map((x) => (
+          <button key={x} id={`sheet-tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="sheet-tabpanel" tabIndex={tab === x ? 0 : -1} onClick={() => setTab(x)} onKeyDown={tabArrows(SHEET_TABS, tab, setTab, 'sheet-tab-')}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              tab === x ? 'border-[var(--series-gold)] font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
+            {t(`playerSheet.tabs.${x}`)}
+          </button>
+        ))}
       </div>
+      <div id="sheet-tabpanel" role="tabpanel" aria-labelledby={`sheet-tab-${tab}`}>{children(tab)}</div>
     </div>
   )
 }
@@ -221,23 +261,20 @@ function DuelPanel({ sheet, name, lane }: { sheet: PlayerStatsSheet; name: strin
   ]
   const champ = them?.byChampion[0]?.championKey
   return (
-    <section className={panel} aria-label={t('playerSheet.duel')}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-hextech-gold">{them ? (them.displayName ? t('playerSheet.duelVs', { name: them.displayName }) : t('playerSheet.duelOpponents')) : t('playerSheet.duel')}</h3>
-        {them && <span className="font-mono text-[11px] text-hextech-text-dim">{[champ, them.role].filter(Boolean).join(' · ')}</span>}
-      </div>
+    <Section title={them ? (them.displayName ? t('playerSheet.duelVs', { name: them.displayName }) : t('playerSheet.duelOpponents')) : t('playerSheet.duel')}
+      detail={them ? [champ ? championDisplayName(champ) : null, them.role].filter(Boolean).join(' · ') : undefined}>
       {unavailable
-        ? <p className="text-xs text-hextech-text-dim">{t('playerSheet.duelUnavailable', { n: sheet.gameIndex })}</p>
+        ? <p className="text-xs text-ink-low">{t('playerSheet.duelUnavailable', { n: sheet.gameIndex })}</p>
         : !them || !us
-          ? <p className="text-xs text-hextech-text-dim">{t('playerSheet.duelNone')}</p>
+          ? <p className="text-xs text-ink-low">{t('playerSheet.duelNone')}</p>
           : (
-            <table className="w-full text-xs text-hextech-text">
-              <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">
-                <tr>
-                  <th scope="col" className="px-2 py-1.5 text-left font-semibold">{t('playerSheet.metric')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-semibold text-hextech-gold">{name}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-semibold">{them.displayName || t('playerSheet.laneOpp')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-semibold">{t('playerSheet.gap')}</th>
+            <table className="w-full text-[13px] text-ink">
+              <thead className="t-colhead">
+                <tr className="h-7">
+                  <th scope="col" className="px-2 text-left font-semibold">{t('playerSheet.metric')}</th>
+                  <th scope="col" className="px-2 text-right font-semibold text-hextech-gold">{name}</th>
+                  <th scope="col" className="px-2 text-right font-semibold">{them.displayName || t('playerSheet.laneOpp')}</th>
+                  <th scope="col" className="px-2 text-right font-semibold">{t('playerSheet.gap')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hextech-border-dim">
@@ -245,18 +282,18 @@ function DuelPanel({ sheet, name, lane }: { sheet: PlayerStatsSheet; name: strin
                   const mine = r.pair ? r.pair[0] : r.pick(us), theirs = r.pair ? r.pair[1] : r.pick(them)
                   const diff = mine == null || theirs == null ? null : mine - theirs
                   return (
-                    <tr key={r.key} className="h-9">
+                    <tr key={r.key} className="h-[30px]">
                       <th scope="row" className="px-2 text-left font-medium">{r.label}</th>
-                      <td className="px-2 text-right font-mono tabular-nums text-hextech-text-bright">{num(mine, r.d)}</td>
-                      <td className="px-2 text-right font-mono tabular-nums">{num(theirs, r.d)}</td>
-                      <td className={cn('px-2 text-right font-mono tabular-nums', tone(diff == null ? null : better(Math.abs(diff) < 10 ** -(r.d + 1) ? 0 : diff, r.lower)))}>{diff == null ? '—' : signedNum(diff, r.d)}</td>
+                      <td className="px-2 text-right font-semibold tabular-nums text-ink-hi">{num(mine, r.d)}</td>
+                      <td className="px-2 text-right tabular-nums">{num(theirs, r.d)}</td>
+                      <td className={cn('px-2 text-right tabular-nums', tone(diff == null ? null : better(Math.abs(diff) < 10 ** -(r.d + 1) ? 0 : diff, r.lower)))}>{diff == null ? '—' : signedNum(diff, r.d)}</td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           )}
-    </section>
+    </Section>
   )
 }
 
@@ -266,31 +303,23 @@ function ThisGamePanel({ sheet, indiv }: { sheet: PlayerStatsSheet; indiv: Playe
   const { t } = useTranslation()
   const p = sheet.series.find((x) => x.index === sheet.gameIndex)
   const g = indiv?.games.find((x) => x.gameIndex === sheet.gameIndex) ?? null
-  const int = (v: number | null | undefined) => (v == null ? '—' : String(v))
-  const pct = (v: number | null | undefined) => (v == null ? '—' : `${signedNum(v, 1)} %`)
-  const rows: Array<[string, React.ReactNode]> = [
-    [t('playerSheet.champion'), p?.championKey ? <ChampName id={p.championKey} size={20} /> : '—'],
-    [t('playerSheet.result'), p?.win == null ? '—' : t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')],
-    [t('playerSheet.duration'), p?.durationSec ? formatClock(p.durationSec) ?? '—' : '—'],
-    // Timeline figures: a field without timeline stays « — », never 0.
-    [t('playerSheet.deathsBefore14'), int(g?.deathsBefore14)],
-    [t('playerSheet.isolatedDeaths'), int(g?.isolatedDeathsAfter14)],
-    [t('playerSheet.isolatedKills'), int(g?.isolatedKills)],
-    [t('playerSheet.goldVsTeam'), pct(g?.goldVsTeamAvgPct)],
-    [t('playerSheet.xpVsTeam'), pct(g?.xpVsTeamAvgPct)],
+  const int = (v: number | null | undefined) => (v == null ? null : String(v))
+  const pct = (v: number | null | undefined) => (v == null ? null : `${signedNum(v, 1)} %`)
+  const items = [
+    { key: 'champ', label: t('playerSheet.champion'), value: p?.championKey ? championDisplayName(p.championKey) : null },
+    { key: 'result', label: t('playerSheet.result'), value: p?.win == null ? null : t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort') },
+    { key: 'duration', label: t('playerSheet.duration'), value: p?.durationSec ? formatClock(p.durationSec) ?? null : null },
+    // Timeline figures: a field without timeline is « Sans donnée », never 0.
+    { key: 'd14', label: t('playerSheet.deathsBefore14'), value: int(g?.deathsBefore14) },
+    { key: 'iso', label: t('playerSheet.isolatedDeaths'), value: int(g?.isolatedDeathsAfter14) },
+    { key: 'isoK', label: t('playerSheet.isolatedKills'), value: int(g?.isolatedKills) },
+    { key: 'gold', label: t('playerSheet.goldVsTeam'), value: pct(g?.goldVsTeamAvgPct) },
+    { key: 'xp', label: t('playerSheet.xpVsTeam'), value: pct(g?.xpVsTeamAvgPct) },
   ]
   return (
-    <section className={panel} aria-label={t('playerSheet.thisGame')}>
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('playerSheet.thisGameN', { n: sheet.gameIndex })}</h3>
-      <dl className="divide-y divide-hextech-border-dim text-xs">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex h-9 items-center justify-between gap-3">
-            <dt className="text-hextech-text-dim">{k}</dt>
-            <dd className="font-mono tabular-nums text-hextech-text-bright">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Section title={t('playerSheet.thisGameN', { n: sheet.gameIndex })}>
+      <KeyValues cols={1} items={items} />
+    </Section>
   )
 }
 
@@ -308,42 +337,40 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
   const metrics = METRICS.filter((m) => !m.needs || !sheet.missing.includes(m.needs))
   const m = metrics.find((x) => x.key === metric) ?? metrics[0]
   const values = sheet.series.map((p) => p[m.key])
-  const known = values.filter((v): v is number => v != null)
-  const max = Math.max(...known, 0.0001)
   const avg = sheet.averages ? sheet.averages[m.key] : null
-  const H = 120
+  const played = sheet.series.filter((p) => p.played && p[m.key] != null)
+  const best = played.length >= 2 ? played.reduce((a, p) => (p[m.key]! > a[m.key]! ? p : a)) : null
+  const worst = played.length >= 2 ? played.reduce((a, p) => (p[m.key]! < a[m.key]! ? p : a)) : null
+  const trend = played.length >= 2 ? played[played.length - 1][m.key]! - played[0][m.key]! : null
   return (
-    <section className={panel} aria-label={t('playerSheet.byGame')}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('playerSheet.byGame')}</h3>
-        <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1 rounded-md border border-hextech-border-dim bg-hextech-dark p-0.5">
-          {metrics.map((x) => (
-            <button key={x.key} type="button" role="radio" aria-checked={x.key === m.key} onClick={() => setMetric(x.key)}
-              className={cn('rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', x.key === m.key ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text hover:bg-hextech-elevated')}>{x.label}</button>
-          ))}
-        </div>
+    <Section title={t('playerSheet.byGame')} right={(
+      <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1">
+        {metrics.map((x) => (
+          <button key={x.key} type="button" role="radio" aria-checked={x.key === m.key} onClick={() => setMetric(x.key)}
+            className={cn('rounded-full border px-2.5 py-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', x.key === m.key ? 'border-hextech-gold text-hextech-gold' : 'border-hextech-border-dim text-ink hover:text-ink-hi')}>{x.label}</button>
+        ))}
       </div>
+    )}>
       <p className="sr-only">{t('playerSheet.chartSummary', { metric: m.label, values: values.map((v) => num(v, m.d)).join(', '), avg: num(avg, m.d), count: sheet.gamesCounted })}</p>
-      <div className="relative flex items-end gap-2 overflow-x-auto pb-1" style={{ height: H + 56 }}>
-        {avg != null && known.length > 0 && (
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-hextech-gold/70" style={{ bottom: 36 + (Math.min(avg, max) / max) * H }} />
-        )}
+      <ul className="divide-y divide-hextech-border-dim/60">
         {sheet.series.map((p, i) => {
           const v = values[i]
           const label = `${gname(p)}${p.championKey ? ` · ${championDisplayName(p.championKey)}` : ''}${p.win == null ? '' : ` · ${t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')}`}`
           return (
-            <button key={p.gameId} type="button" onClick={() => onPickGame(p.index)} aria-label={t('playerSheet.pickGame', { n: p.index })}
-              className="flex h-full min-w-[56px] flex-1 flex-col items-center justify-end gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-              <span className="font-mono text-[11px] tabular-nums text-hextech-text-bright">{num(v, m.d)}</span>
-              <span className={cn('w-full max-w-[44px] rounded-t border', v == null ? 'border-dashed border-hextech-border-dim' : p.win === false ? 'border-hextech-red bg-hextech-red/55' : p.win ? 'border-hextech-green bg-hextech-green/55' : 'border-hextech-text-dim bg-hextech-text-dim/40')}
-                style={{ height: v == null ? 4 : Math.max(4, (v / max) * H) }} />
-              <span className="h-7 text-center font-mono text-xs leading-tight text-hextech-text-dim">{label}</span>
-            </button>
+            <li key={p.gameId}>
+              <button type="button" onClick={() => onPickGame(p.index)} aria-label={t('playerSheet.pickGame', { n: p.index })}
+                className="flex min-h-7 w-full items-center justify-between gap-3 py-1 text-left text-[13px] hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                <span className="text-ink">{label}</span>
+                <span className={cn('font-semibold tabular-nums', v == null ? 'text-ink-low' : 'text-ink-hi')}>{v == null ? t('playerSheet.statsMissing') : `${m.label} ${num(v, m.d)}`}</span>
+              </button>
+            </li>
           )
         })}
-      </div>
-      {avg != null && <p className="mt-1 font-mono text-[11px] text-hextech-gold">{t('playerSheet.avg', { v: num(avg, m.d), count: sheet.gamesCounted })}</p>}
-    </section>
+      </ul>
+      {best && worst && trend != null
+        ? <p className="text-xs text-ink-low">{t('playerSheet.bestWorstLine', { best: `${gname(best)} (${num(best[m.key], m.d)})`, worst: `${gname(worst)} (${num(worst[m.key], m.d)})`, trend: `${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${nf(Math.abs(trend), m.d)}`, metric: m.label })}</p>
+        : avg != null && <p className="text-xs text-ink-low">{t('playerSheet.avg', { v: num(avg, m.d), count: sheet.gamesCounted })}</p>}
+    </Section>
   )
 }
 
@@ -367,54 +394,8 @@ function UsualStats({ sheet }: { sheet: PlayerStatsSheet }) {
     [t('teamSessions.detail.indiv.cc'), num(a.ccTime, 1), 'ccTime'], [t('playerSheet.xpMin'), num(a.xpPerMin), 'xpPerMin'],
   ]
   return (
-    <section className={cn(panel, 'space-y-3')} aria-label={t('teamSessions.detail.indiv.usual')}>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('teamSessions.detail.indiv.usual')}</h3>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
-        {items.filter(([, , need]) => !need || !hidden(need)).map(([k, v]) => (
-          <div key={k} className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-            <dt className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{k}</dt>
-            <dd className="mt-0.5 font-mono text-base tabular-nums text-hextech-text-bright">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {sheet.gamesCounted > 1 && <p className="text-[11px] text-hextech-text-dim">{t('playerSheet.perGameAvg', { count: sheet.gamesCounted })}</p>}
-    </section>
-  )
-}
-
-/* ── Best / worst game of the session (by KDA) and trend ── */
-
-function BestWorst({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPickGame: (index: number) => void }) {
-  const { t } = useTranslation()
-  const played = sheet.series.filter((p) => p.played && p.kda != null)
-  if (played.length < 2) {
-    return (
-      <section className={panel} aria-label={t('playerSheet.bestWorst')}>
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('playerSheet.bestWorst')}</h3>
-        <WhyEmpty text={t('playerSheet.needTwoGames')} />
-      </section>
-    )
-  }
-  const best = played.reduce((m, p) => (p.kda! > m.kda! ? p : m)), worst = played.reduce((m, p) => (p.kda! < m.kda! ? p : m))
-  const first = played[0], last = played[played.length - 1]
-  const trend = last.kda! - first.kda!
-  const row = (label: string, p: SheetGamePoint, good: boolean) => (
-    <button type="button" onClick={() => onPickGame(p.index)} className="flex w-full items-center justify-between gap-3 rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2 text-left hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-      <span>
-        <span className="block text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</span>
-        <span className="text-xs text-hextech-text">{`G${p.index}${p.championKey ? ` · ${championDisplayName(p.championKey)}` : ''}`}</span>
-      </span>
-      <span className={cn('font-mono text-lg tabular-nums', good ? 'text-hextech-green' : 'text-hextech-red')}>{nf(p.kda!, 2)}</span>
-    </button>
-  )
-  return (
-    <section className={cn(panel, 'space-y-2')} aria-label={t('playerSheet.bestWorst')}>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('playerSheet.bestWorst')}</h3>
-      {row(t('playerSheet.bestGame'), best, true)}
-      {row(t('playerSheet.worstGame'), worst, false)}
-      <p className={cn('font-mono text-xs', trend > 0 ? 'text-hextech-green' : trend < 0 ? 'text-hextech-red' : 'text-hextech-text-dim')}>
-        {t('playerSheet.trend', { from: `G${first.index}`, to: `G${last.index}`, v: `${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${nf(Math.abs(trend), 2)}` })}
-      </p>
-    </section>
+    <Section title={t('teamSessions.detail.indiv.usual')} detail={sheet.gamesCounted > 1 ? t('playerSheet.perGameAvg', { count: sheet.gamesCounted }) : undefined}>
+      <KeyValues items={items.filter(([, , need]) => !need || !hidden(need)).map(([k, v]) => ({ key: k, label: k, value: v.includes('—') && !/\d/.test(v) ? null : v }))} />
+    </Section>
   )
 }

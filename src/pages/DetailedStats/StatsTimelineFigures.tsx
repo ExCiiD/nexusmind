@@ -81,14 +81,16 @@ export function StatsTimelineFigures() {
   // The blocks only read the sheet's source and « whole session » mode (no game picked).
   const sheet = { gameIndex: null, source: 'solo' } as unknown as PlayerStatsSheet
   const ctx = { sheet, role: indiv.role, indiv, state }
+  // Lot 16 rév. 2 (tab « Habitudes et matchs »): the two blocks side by side, each in its panel; the session sheet's
+  // tiles read as compact rows there (StatsSections.css, .st-figures).
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-sm font-bold text-hextech-text-bright">{t('statsInsights.figures.title')}</h2>
-        <p className="text-xs text-hextech-text-dim">{t('statsInsights.figures.basis', { count: indiv.total.gamesWithTimeline })}</p>
-      </div>
-      <ExtrasBlock {...ctx} note={t('statsInsights.figures.note', { count: indiv.total.gamesWithTimeline })} />
-      <ObjectivesBlock {...ctx} />
+    <div className="st-figures grid gap-3 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:grid-cols-2">
+      <section className="st-panel min-w-0 px-4 py-3" aria-label={t('statsInsights.figures.title')} title={t('statsInsights.figures.basis', { count: indiv.total.gamesWithTimeline })}>
+        <ExtrasBlock {...ctx} note={t('statsInsights.figures.note', { count: indiv.total.gamesWithTimeline })} />
+      </section>
+      <section className="st-panel min-w-0 px-4 py-3">
+        <ObjectivesBlock {...ctx} />
+      </section>
     </div>
   )
 }

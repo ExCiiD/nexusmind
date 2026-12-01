@@ -110,10 +110,19 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
   const showKeep = c.status === 'kept' && !!c.guestId && !!guest && !guest.lineup && !guest.mergedUserId && laterFor !== c.id
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* Layout audit 02/12: « Modifier la fiche » and « Retirer » in the header (they sat under the fold at the bottom). */}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
       <div>
         <h2 ref={titleRef} tabIndex={-1} className="font-display text-2xl font-bold normal-case text-ink-hi focus:outline-none">{guest ? `${guest.gameName}#${guest.tagLine}` : c.displayName}</h2>
         <p className="mt-1 text-xs text-ink-low">{guest ? t('tryouts.detail.guestLine', { region, state: accountState }) : t('tryouts.detail.nameOnly')}</p>
+      </div>
+      {canWrite && (
+        <div className="flex items-center gap-4 text-sm">
+          <button className="font-semibold text-ink-hi hover:text-brand" onClick={onEdit}>{t('tryouts.edit.action')}</button>
+          <button className="text-fatale hover:underline" onClick={() => setConfirmRemove(true)}>{t('tryouts.remove.action')}</button>
+        </div>
+      )}
       </div>
 
       {/* Lot 12 § 1: a file created with a name only gets a Riot ID here (v2/37). */}
@@ -230,12 +239,6 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
 
       {c.notes && <div className="border-t border-rule pt-3"><div className="text-xs text-ink-low">{t('tryouts.notes')}</div><p className="mt-1 whitespace-pre-wrap text-sm text-ink-hi">{c.notes}</p></div>}
 
-      {canWrite && (
-        <div className="flex items-center justify-between border-t border-rule pt-3 text-sm">
-          <button className="text-fatale hover:underline" onClick={() => setConfirmRemove(true)}>{t('tryouts.remove.action')}</button>
-          <button className="font-semibold text-ink-hi hover:text-brand" onClick={onEdit}>{t('tryouts.edit.action')}</button>
-        </div>
-      )}
       <ConfirmDialog open={confirmRemove} onOpenChange={setConfirmRemove} title={t('tryouts.remove.title', { name: c.displayName })} description={t('tryouts.remove.desc')} confirmLabel={t('tryouts.remove.confirm')}
         onConfirm={() => { void run('remove', async () => { await window.api.trialsDelete(c.id); if (c.guestId) await window.api.guestRemove(c.guestId).catch(() => undefined); onRemoved() }) }} />
     </div>

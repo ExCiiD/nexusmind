@@ -15,6 +15,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { extname } from 'node:path'
 import { setPriority, constants } from 'node:os'
 import type { Rgb } from './minimapCore'
+import { trackChild } from '../busyWork'
 
 export const FFMPEG_LIMITS = {
   probeMs: 15_000,
@@ -56,7 +57,7 @@ interface BlockedHandle { proc: null; done: Promise<RunResult>; stop: () => void
  */
 export function runProcess(bin: string, args: string[], o: { timeoutMs: number; stallMs?: number; lowPriority?: boolean; stdout?: (d: Buffer) => void; stderr?: (d: Buffer) => void }): RunHandle | BlockedHandle {
   if (blocked) return { proc: null, done: Promise.resolve({ code: null, killed: 'stopped', error: null }), stop: () => undefined }
-  const proc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false })
+  const proc = trackChild(spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false }), 'minimap read')
   alive.add(proc)
   if (proc.pid) { hooks.onSpawn?.(proc.pid); if (o.lowPriority) { try { setPriority(proc.pid, constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* not allowed: keep the default */ } } }
   let killed: RunResult['killed'] = null

@@ -17,10 +17,9 @@ import { cn } from '@/lib/utils'
 import { historyApi, type PlayerSessionStats, type TeamSessionHistoryDetail } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
-import { ChampName } from '@/components/ChampName'
+import { championDisplayName } from '@/lib/championDisplay'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
-const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
 
 /**
  * Player sheet of a finished team session (docs/DESIGN_STATE.md § 24.1): /team-session/:calendarEventId/player/:userId?game=N.
@@ -149,46 +148,37 @@ export function PlayerSheetPage() {
   const day = fmtDate(h.startsAt)
   const crumb = 'text-hextech-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link rounded'
 
-  return (
-    <div className="w-full space-y-4 py-4 animate-fade-in">
-      <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
-        <Link to="/team-sessions" className={crumb}>← {t('teamSessions.title')}</Link>
-        <span aria-hidden className="text-hextech-text-dim">/</span>
-        <Link to={sessionPath} className={crumb}>{h.title}</Link>
-        <span aria-hidden className="text-hextech-text-dim">/</span>
-        <span aria-current="page" className="text-hextech-text-bright">{name}{gameIndex != null ? ` · G${gameIndex}` : ''}</span>
-      </nav>
+  const roleShort = role === 'SUPPORT' ? 'SUP' : role === 'JUNGLE' ? 'JGL' : role
+  const context = [
+    (me?.byChampion ?? []).slice(0, 3).map((c) => `${championDisplayName(c.championKey)} ×${c.games}`).join(', '),
+    t('teamSessions.detail.gamesCount', { count: playedGames.length }),
+    `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`,
+    seconds > 0 ? formatClock(seconds) : null,
+    day,
+  ].filter(Boolean).join(' · ')
 
-      <header className={cn(panel, 'flex flex-wrap items-center justify-between gap-4')}>
-        <div className="flex min-w-0 items-center gap-4">
-          <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-hextech-gold font-mono text-xs font-bold text-hextech-gold">{role === 'SUPPORT' ? 'SUP' : role === 'JUNGLE' ? 'JGL' : role}</span>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-3xl font-bold text-hextech-text-bright">{name}</h1>
-              <span className="rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: kindTint(accent, 13) }}>{t(`teamSessions.type.${h.kind}`)}</span>
-            </div>
-            <p className="font-mono text-xs text-hextech-text-dim">
-              {(me?.byChampion ?? []).slice(0, 4).map((c) => <span key={c.championKey} className="mr-1 inline-flex items-center gap-0.5"><ChampName id={c.championKey} size={16} />×{c.games}</span>)}{(me?.byChampion.length ?? 0) > 4 && <span className="mr-1">+{(me?.byChampion.length ?? 0) - 4}</span>}{(me?.byChampion.length ?? 0) > 0 && ' · '}{[t('teamSessions.detail.gamesCount', { count: playedGames.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, day].filter(Boolean).join(' · ')}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {prev && <Button variant="outline" size="sm" onClick={() => navigate(sheetPath(prev.memberId))} aria-label={t('playerSheet.prev', { name: prev.displayName })}><ChevronLeft className="mr-1 h-3.5 w-3.5" />{prev.displayName} · {prev.role}</Button>}
-          {next && <Button variant="outline" size="sm" onClick={() => navigate(sheetPath(next.memberId))} aria-label={t('playerSheet.next', { name: next.displayName })}>{next.displayName} · {next.role}<ChevronRight className="ml-1 h-3.5 w-3.5" /></Button>}
+  return (
+    // Layout audit 02/12 (docs/audits/LAYOUT_ESPACE_02-12.md): max 1280 px, a one-line 40 px header, the sheet in 4 tabs.
+    <div className="w-full max-w-[1280px] space-y-3 pb-3 pt-1 animate-fade-in">
+      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+        <nav aria-label="breadcrumb" className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-hextech-border-dim px-3 text-xs">
+          <Link to="/team-sessions" className={crumb}>← {t('teamSessions.title')}</Link>
+          <span aria-hidden className="text-ink-low">/</span>
+          <Link to={sessionPath} className={cn(crumb, 'max-w-[220px] truncate')}>{h.title}</Link>
+        </nav>
+        <h1 className="font-condensed text-[26px] font-extrabold uppercase leading-none tracking-[0.02em] text-ink-hi">{name}</h1>
+        {roleShort && <span className="rounded border border-hextech-gold/70 px-1.5 text-[11px] font-bold text-hextech-gold">{roleShort}</span>}
+        <span className="rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: kindTint(accent, 13) }}>{t(`teamSessions.type.${h.kind}`)}</span>
+        <p className="min-w-0 truncate text-[13px] text-ink-low">{context}</p>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {detail.games.length > 0 && <GameFilter inline games={detail.games} value={gameIndex} onPick={pickGame} />}
+          {prev && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(prev.memberId))} aria-label={t('playerSheet.prev', { name: prev.displayName })}><ChevronLeft className="mr-0.5 h-3.5 w-3.5" />{prev.displayName}</Button>}
+          {next && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(next.memberId))} aria-label={t('playerSheet.next', { name: next.displayName })}>{next.displayName}<ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>}
         </div>
       </header>
 
-      {detail.games.length > 0 && (
-        <GameFilter games={detail.games} value={gameIndex} onPick={pickGame}
-          right={seconds > 0 ? [t('teamSessions.detail.gamesCount', { count: playedGames.length }), formatClock(seconds)].join(' · ') : undefined} />
-      )}
-
       <PlayerSheet sheet={sheet} name={name} role={role} teamPlayers={sel.players} indiv={indiv} indivState={factsState} onExtract={() => { void loadFacts(true) }} extracting={extracting} onPickGame={pickGame} gameMatchIds={gameMatchIds}
         onFetch={() => { void fetchMissing() }} fetching={fetching} />
-
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="sm"><Link to={sessionPath}>{t('playerSheet.backToSession')}</Link></Button>
-      </div>
     </div>
   )
 }

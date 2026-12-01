@@ -152,7 +152,7 @@ export function NotificationBell() {
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* A panel on the right, over the page dimmed (refonte v2, mock-up 17). */}
-        <DialogContent className="!fixed !left-auto !right-0 !top-0 flex h-screen max-h-screen w-[420px] max-w-full !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-rule bg-surface p-0 sm:rounded-none">
+        <DialogContent className="!fixed !left-auto !right-0 !top-9 flex h-[calc(100vh-2.25rem)] max-h-[calc(100vh-2.25rem)] w-[420px] max-w-full !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-rule bg-surface p-0 sm:rounded-none">
           <DialogHeader className="shrink-0 px-6 pb-3 pt-5">
             <div className="flex items-center justify-between gap-2 pr-6">
               <DialogTitle className="t-section">{t('notifications.title')}</DialogTitle>

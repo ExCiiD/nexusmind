@@ -1,15 +1,14 @@
 /**
  * Stats collectives, Lot 13 (DIRECTION « Lot 13 », maquette v2/38): one page for every source. A filter bar (source,
  * period when the backend supports it, players shown, min. together, refresh), 5 team KPIs, the sortable players table
- * (role reference tint, 8-week curve, trials and guests under a rule, the team row), « Qui porte l'équipe » and the
+ * (team best / worst highlight, 8-week curve, trials and guests under a rule, the team row), « Qui porte l'équipe » and the
  * detail of the row picked. On a phone: the KPIs, one card per player, the full table one tap away.
  *
  * Data: computeCollectiveStats (docs/contracts/lot13-stats-collectives.md: source, period, the window before, 8 weeks,
  * team KPIs, progress) when the build has it; else the endpoints the tabs used before (combined, flex, imported scrim /
- * tournament), and then no delta, curve or period filter: never a made-up value. Cached per filter. The role reference is
- * the one frozen in the app (rankReference, the same table the contract's `reference` serves).
+ * tournament), and then no delta, curve or period filter: never a made-up value. Cached per filter.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,19 +20,22 @@ import { filterStatsPlayers } from '@/lib/tryoutsLogic'
 import { riotErrorText } from '@/lib/riotErrors'
 import { useGuestMarks } from '@/components/team/GuestMark'
 import { guestIdOfStatsRow } from '@/lib/guestMarkCore'
-import { currentReference } from '@/lib/rankReference'
 import {
-  fromCollective, kpiDelta, sortPlayers, teamTotals, weeklyTrend, weeklyWinRates,
+  fromCollective, kpiDelta, sortPlayers, teamExtremes, teamTotals, weeklyTrend, weeklyWinRates,
   type SortKey, type StatsPeriod, type StatsSource, type StatsWeek, type ViewStats,
 } from '@/lib/collectiveStatsView'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SessionSheetsPlayer, SessionSheetsTeam } from './CollectiveSheets'
-import { CarryPanel, Delta, KpiStrip, PlayerCards, PlayerDetail, PlayersTable, RefLegend, type Kpi } from './CollectiveStatsParts'
+import { CarryPanel, Delta, KpiStrip, PlayerCards, PlayerDetail, PlayersTable, ExtremesLegend, type Kpi } from './CollectiveStatsParts'
 
 type Stats = ViewStats
 const SOURCES: StatsSource[] = ['all', 'flex', 'scrim', 'tournament']
 const PERIODS: StatsPeriod[] = ['7d', '30d', 'split']
+type Lower = 'carry' | 'detail' | 'sheets'
+const LOWER_LABEL: Record<Lower, string> = { carry: 'team.collective.carry.title', detail: 'team.collective.detailTitle', sheets: 'team.collective.sheets.title' }
+/** The lower panel never gets smaller than this: below it the page scrolls a little instead (1024 and less). */
+const LOWER_MIN = 240
 const CACHE = 'nexusmind:collectiveStats:'
 const cacheKey = (teamId: string, source: StatsSource, min: number, period: StatsPeriod) => `${CACHE}${teamId}:${source}:${source === 'scrim' || source === 'tournament' ? 0 : min}:${period}`
 const readCache = (k: string): Stats | null => { try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) as Stats : null } catch { return null } }
@@ -58,10 +60,11 @@ export function CollectiveStatsTab({ team, onOpenImports }: { team: Team; onOpen
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [phoneTable, setPhoneTable] = useState(false)
+  const [lower, setLower] = useState<Lower>('carry')
+  const lowerRef = useRef<HTMLElement>(null)
+  const [lowerMax, setLowerMax] = useState<number | null>(null)
   const { roster, selection, save: saveSelection } = useStatsSelection(team.groupId)
   const guestMarks = useGuestMarks(team.groupId)
-  const reference = useMemo(() => currentReference(), [])
-  const refLabel = reference ? t(reference.labelKey) : null
   const key = cacheKey(team.id, source, minTogether, period)
   const visited = useRef<string | null>(null)
   const lot13 = typeof window.api.computeCollectiveStats === 'function'
@@ -112,8 +115,35 @@ export function CollectiveStatsTab({ team, onOpenImports }: { team: Team; onOpen
   const members = sortPlayers(shown.filter((p) => !markOf(p)), sortKey, sortDir, trendOf)
   const guests = sortPlayers(shown.filter((p) => !!markOf(p)), sortKey, sortDir, trendOf)
   const allMembers = useMemo(() => (stats?.players ?? []).filter((p) => !markOf(p)), [stats, markOf])
+  const extremes = teamExtremes(members)
   const totals = stats && stats.matchCount > 0 ? teamTotals(allMembers, stats.matchCount, stats.team?.wins ?? null) : null
   const selected = [...members, ...guests].find((p) => p.memberId === selectedId) ?? members[0] ?? null
+  const hasSheets = !!stats?.sessionSheets?.team?.gamesCounted
+  const lowerTabs: Lower[] = hasSheets ? ['carry', 'detail', 'sheets'] : ['carry', 'detail']
+  const onSelectRow = (id: string) => { setSelectedId(id); setLower('detail') }
+
+  // The lower panel takes what is left of the screen, so the page itself does not scroll (decision 02/12).
+  const hasRows = !!stats && stats.matchCount > 0
+  useLayoutEffect(() => {
+    const el = lowerRef.current
+    if (!el) return
+    let scroller: HTMLElement | null = el.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const fit = () => {
+      const sc = scroller ?? document.documentElement
+      const origin = sc.getBoundingClientRect().top - sc.scrollTop
+      const r = el.getBoundingClientRect()
+      // Where the panel starts and what comes after it (paddings, the shell's footer), in the scrolled content.
+      const top = r.top - origin
+      const after = sc.scrollHeight - (r.bottom - origin)
+      setLowerMax(Math.max(LOWER_MIN, Math.floor(sc.clientHeight - top - after)))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    if (scroller) ro.observe(scroller)
+    window.addEventListener('resize', fit)
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit) }
+  }, [hasRows, loading])
 
   const onSort = (k: SortKey) => {
     if (k === sortKey) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
@@ -202,7 +232,7 @@ export function CollectiveStatsTab({ team, onOpenImports }: { team: Team; onOpen
         <button type="button" onClick={() => onOpenImports(source)} className="text-xs font-semibold text-link hover:underline">{t('team.collective.manageImports')} ›</button>
       )}
       <span className="ml-auto flex items-center gap-3">
-        {updated && <span className="text-xs text-ink-low">{t('team.collective.updated', { when: updated })}</span>}
+        {updated && <span className="text-xs text-ink-low md:hidden">{t('team.collective.updated', { when: updated })}</span>}
         <Button size="sm" onClick={() => { void compute(true) }} disabled={loading || (!isImported && (team.members ?? []).length < minTogether)}>
           {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
           {loading ? (progress ? t('team.collective.progress', { done: progress.done, total: progress.total }) : t('team.collective.computing')) : stats ? t('team.stats.refresh', { defaultValue: 'Refresh' }) : t('team.collective.compute')}
@@ -244,35 +274,48 @@ export function CollectiveStatsTab({ team, onOpenImports }: { team: Team; onOpen
       rows={members} guests={guests} totals={totals}
       sortKey={sortKey} sortDir={sortDir} onSort={onSort}
       markOf={markOf} weeklyOf={weeklyOf}
-      reference={reference} refLabel={null}
-      selectedId={selected?.memberId ?? null} onSelect={(id) => setSelectedId(id)}
+      extremes={extremes}
+      selectedId={selected?.memberId ?? null} onSelect={onSelectRow}
     />
   )
-  const detail = selected && <PlayerDetail p={selected} reference={reference} weeks={weeklyOf?.(selected)} totals={totals} extra={<SessionSheetsPlayer sheets={stats.sessionSheets} memberId={selected.memberId} />} />
+  const detail = selected && <PlayerDetail p={selected} extremes={extremes.get(selected.memberId)} weeks={weeklyOf?.(selected)} totals={totals} extra={<SessionSheetsPlayer sheets={stats.sessionSheets} memberId={selected.memberId} />} />
 
   return (
-    <div className="space-y-5" data-collective>
+    <div className="space-y-3" data-collective>
       {filters}
       {loading && <p className="flex items-center gap-2 text-xs text-ink-low" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" />{progress ? t('team.collective.progressKeep', { done: progress.done, total: progress.total }) : t('team.collective.computingKeep')}</p>}
 
-      {/* Desktop and tablet */}
-      <div className="hidden space-y-5 md:block">
+      {/* Desktop and tablet: everything on one screen (02/12), the three lower blocks share one panel sized to what is left */}
+      <div className="hidden space-y-3 md:block">
         <KpiStrip kpis={kpis} />
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="flex items-baseline gap-3 font-display text-lg font-bold text-ink-hi">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="flex items-baseline gap-3 font-display text-base font-bold text-ink-hi">
               {t('team.collective.players')}
               <span className="font-sans text-xs font-normal text-ink-low">{t('team.collective.playersHint')}</span>
             </h3>
-            {refLabel && <RefLegend label={refLabel} />}
+            <span className="flex items-baseline gap-4">
+              <ExtremesLegend />
+              {updated && <span className="text-[11px] text-ink-low">{t('team.collective.updated', { when: updated })}</span>}
+            </span>
           </div>
           {table}
         </div>
-        <div className="grid gap-5 xl:grid-cols-2">
-          <CarryPanel members={allMembers} />
-          {detail}
-        </div>
-        {stats.sessionSheets && <SessionSheetsTeam sheets={stats.sessionSheets} />}
+        <section className="flex flex-col rounded-lg border border-rule bg-surface" data-lower-panel ref={lowerRef} style={lowerMax ? { height: lowerMax } : undefined}>
+          <div role="tablist" aria-label={t('team.collective.lowerPanel')} className="flex shrink-0 items-center gap-1 border-b border-rule px-2">
+            {lowerTabs.map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={lower === k} onClick={() => setLower(k)}
+                className={cn('-mb-px border-b-2 px-3 py-2 font-display text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', lower === k ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+                {k === 'detail' && selected ? t('team.collective.detailOf', { name: selected.displayName }) : t(LOWER_LABEL[k])}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            {lower === 'carry' && <CarryPanel members={allMembers} bare />}
+            {lower === 'detail' && selected && <PlayerDetail bare p={selected} extremes={extremes.get(selected.memberId)} weeks={weeklyOf?.(selected)} totals={totals} extra={<SessionSheetsPlayer sheets={stats.sessionSheets} memberId={selected.memberId} />} />}
+            {lower === 'sheets' && stats.sessionSheets && <SessionSheetsTeam sheets={stats.sessionSheets} bare />}
+          </div>
+        </section>
       </div>
 
       {/* Phone */}

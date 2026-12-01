@@ -104,8 +104,8 @@ export function TryoutsView({ group }: { group: Group }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink">{[t('tryouts.sub.trialing', { count: counts.trialing }), t('tryouts.sub.invited', { count: counts.invited }), t('tryouts.sub.kept', { count: counts.kept }), t('tryouts.sub.tail')].join(' · ')}</p>
         {canWrite && <Button onClick={() => guarded(() => { setPane({ kind: 'add' }); setNotice(null) })}><UserPlus className="mr-1.5 h-4 w-4" />{t('tryouts.addButton')}</Button>}
       </div>
@@ -120,8 +120,9 @@ export function TryoutsView({ group }: { group: Group }) {
                 {canWrite && <Button className="mt-4" onClick={() => setPane({ kind: 'add' })}>{t('tryouts.addButton')}</Button>}
               </div>
             ) : (
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
-                <div className="space-y-4">
+              // Layout audit 02/12: the list sticks and scrolls on its own at the screen height, the candidate's sheet beside it.
+              <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,22rem)_1fr]">
+                <div className="space-y-3 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:pr-1">
                   {LIST_ORDER.filter((s) => s !== 'rejected').map((s: TrialStatus) => groups[s].length > 0 && (
                     <section key={s} aria-label={t(`tryouts.status.${s}`)}>
                       <h2 className="px-3 pb-1 text-xs normal-case text-ink-low">{t(`tryouts.group.${s}`, { count: groups[s].length })}</h2>
@@ -139,7 +140,7 @@ export function TryoutsView({ group }: { group: Group }) {
                     {searching ? t('tryouts.searching') : lastSearch ? (Date.now() - lastSearch < 60000 ? t('tryouts.lastSearchNow') : t('tryouts.lastSearch', { minutes: Math.round((Date.now() - lastSearch) / 60000) })) : ''}
                   </p>
                 </div>
-                <div className="min-w-0 border-rule lg:border-l lg:pl-6">
+                <div className="min-w-0 border-rule lg:border-l lg:pl-4">
                   {pane.kind === 'add' && canWrite ? <AddCandidatePanel groupId={groupId} onDirty={(d) => setDirty(d ? 1 : 0)} onDone={(r) => { void onAdded(r) }} onCancel={() => guarded(() => setPane({ kind: 'detail' }))} />
                     : current && pane.kind === 'edit' && canWrite ? <AddCandidatePanel groupId={groupId} editing={current} onDirty={(d) => setDirty(d ? 1 : 0)} onDone={() => { void reload(); setPane({ kind: 'detail' }) }} onCancel={() => guarded(() => setPane({ kind: 'detail' }))} />
                       : current && pane.kind === 'evaluate' && canWrite ? <EvaluationGrid candidate={current} myUserId={myUserId} nameOf={nameOf} locale={i18n.language} onDirty={setDirty} onDone={() => { void reload(); setPane({ kind: 'detail' }) }} onCancel={() => guarded(() => setPane({ kind: 'detail' }))} />

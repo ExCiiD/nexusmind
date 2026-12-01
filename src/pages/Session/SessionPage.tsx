@@ -465,21 +465,27 @@ export function SessionPage() {
 
     return (
       <div className="animate-fade-in">
-        <h1 className="t-page">{t('session.activeTitle')}</h1>
-        <div className="mt-4 grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 space-y-6">
-            <p className="flex items-center gap-2 text-sm text-ink">
-              <span aria-hidden className="h-2 w-2 rounded-full bg-win" />
-              {t('session.statusLine')}
-              {activeSession.autoStarted && <span className="text-ink-low" data-testid="auto-session-badge">· {t('session.autoBadge')}</span>}
-            </p>
+        {/* Layout audit 02/12: the header on one line (title, status), the objective and the counter on one row, 12 px
+            between blocks, the session summary and the assistant side by side, the side column sticky. */}
+        <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+          <h1 className="t-page">{t('session.activeTitle')}</h1>
+          <p className="flex items-center gap-2 text-sm text-ink">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-win" />
+            {t('session.statusLine')}
+            {activeSession.autoStarted && <span className="text-ink-low" data-testid="auto-session-badge">· {t('session.autoBadge')}</span>}
+          </p>
+        </div>
+        <div className="mt-3 grid gap-x-8 gap-y-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-3">
 
-            <section aria-label={t('session.objectiveLabel')}>
+            <section aria-label={t('session.objectiveLabel')} className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
               <p className="t-meta">{t('session.objectiveLabel')}</p>
               {objLabels.length > 0 && <p className="t-section mt-0.5" style={{ fontSize: 24, lineHeight: '30px' }}>{objLabels.join(' · ')}</p>}
               <div className="mt-1"><CustomObjectivesList objectives={activeObjectives} /></div>
               {activeSession.customNote && <p className="mt-1 text-sm italic text-ink">"{activeSession.customNote}"</p>}
-              <div className="mt-4 flex items-baseline gap-4">
+              </div>
+              <div className="flex shrink-0 items-baseline gap-3">
                 <span className="t-score tabular-nums">{activeSession.games.length}</span>
                 <span className="text-sm text-ink">
                   {t('session.gamesPlayedCount', { count: activeSession.games.length })}
@@ -492,18 +498,18 @@ export function SessionPage() {
             <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
             <p className="border-b border-rule pb-3 text-sm text-ink-low">{t('session.nextGameWaiting', { n: activeSession.games.length + 1 })}</p>
 
+            <AssistantCard moment="session" refreshKey={activeSession.games.length} />
+          </div>
+
+          <aside className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start xl:border-l xl:border-rule xl:pl-6" aria-label={t('session.betweenGames.title')}>
+            <BetweenGames games={activeSession.games} />
+            {/* The session summary sits here (short), the assistant gets the main column's width (layout audit 02/12). */}
             {activeSession.games.length > 0 && (
               <SessionInsightPanel
                 games={activeSession.games}
                 objectiveIds={activeSession.objectiveIds}
               />
             )}
-
-            <AssistantCard moment="session" refreshKey={activeSession.games.length} />
-          </div>
-
-          <aside className="min-w-0 space-y-6 xl:border-l xl:border-rule xl:pl-6" aria-label={t('session.betweenGames.title')}>
-            <BetweenGames games={activeSession.games} />
             <div className="flex flex-col items-stretch gap-2">
               <Button onClick={() => navigate('/review')}>{t('session.reviewLatest')}</Button>
               <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}

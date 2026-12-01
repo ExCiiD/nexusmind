@@ -1,39 +1,17 @@
-import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
+import { useGameStore } from '@/store/useGameStore'
 import {
   Loader2,
   TrendingUp,
-  TrendingDown,
-  Crown,
-  Coins,
-  Swords,
-  Target,
-  Eye,
-  Zap,
   Filter,
-  ChevronDown,
 } from 'lucide-react'
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RTooltip,
-  Legend,
-} from 'recharts'
-import { StatsInsightsTab } from './StatsInsightsTab'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { invalidateCached } from '@/lib/queryCache'
 import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
-import { CHART_GRID, seriesColorIn } from '@/lib/chartTheme'
-import { nf, fmtDate, appLocale } from '@/lib/format'
+import { nf, fmtDate } from '@/lib/format'
 
 const NO_ACCOUNTS: any[] = []
 const NO_SNAPSHOTS: any[] = []
@@ -56,64 +34,35 @@ interface LinkedAccount {
   createdAt: string
 }
 
-/** Rendered as the "Stats détaillées" tab of the Statistics page
- *  (AnalyticsPage) — no page title of its own there. */
-/** The "Page" tab of /stats (AnalyticsPage), which supplies the page title. */
-/** F-2 (final review): no sub-tabs. `analysis` = the insights, then the 20-game averages; `progression` = the snapshots comparison. */
-export function StatsLandingPage({ view = 'analysis' }: { view?: 'analysis' | 'progression' }) {
+/**
+ * Once per visit of Statistiques: computes the missing snapshots (Riot reads) after the page shows, and refreshes the
+ * snapshots when it adds one. Returns the short « N snapshots calculés » note for 5 s.
+ */
+export function useAutoSnapshot(): string | null {
   const { t } = useTranslation()
-  const user = useUserStore((s) => s.user)
-  const showInsights = view === 'analysis'
-  const showAverages = view === 'analysis'
-  const showProgression = view === 'progression'
-  const [avgChartSeries, setAvgChartSeries] = useState<string[]>(DEFAULT_SERIES)
-  const [autoSnapMsg, setAutoSnapMsg] = useState<string | null>(null)
-
-  // Account filter: null = all accounts, user.puuid = main (default), account.puuid = secondary
-  const [selectedAccountPuuid, setSelectedAccountPuuid] = useState<string | null | '__main__'>('__main__')
-  const mainRole = user?.mainRole ?? null
-  const resolvedPuuid = selectedAccountPuuid === '__main__' ? (user?.puuid ?? null) : selectedAccountPuuid
-
-  // Cached (useCachedQuery): back on the page, everything shows at once and refreshes behind. The page no longer
-  // waits for the automatic snapshot (Riot reads): it runs after, and refreshes the snapshots when it adds one.
-  const accountsQ = useCachedQuery<LinkedAccount[]>('accounts:list', () => window.api.listAccounts())
-  const snapshotsQ = useCachedQuery<any[]>(SNAPSHOTS_KEY, fetchSnapshots)
-  const averagesQ = useCachedQuery<any>(
-    user?.puuid || selectedAccountPuuid !== '__main__' ? `games:averages:${resolvedPuuid ?? 'all'}` : null,
-    () => window.api.getAccountAverages(resolvedPuuid),
-  )
-  const linkedAccounts = accountsQ.data ?? NO_ACCOUNTS
-  const snapshots = snapshotsQ.data ?? NO_SNAPSHOTS
-  const loading = (accountsQ.loading || snapshotsQ.loading) && !accountsQ.error && !snapshotsQ.error
-  const accountLoading = averagesQ.loading
-  const latestSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null
-  const averageSource = averagesQ.data
-    ? averagesQ.data
-    : !user?.puuid && selectedAccountPuuid === '__main__' && latestSnapshot
-      ? { averages: latestSnapshot.stats, gameCount: latestSnapshot.gameCount, firstGameAt: latestSnapshot.firstGameAt, lastGameAt: latestSnapshot.lastGameAt }
-      : null
-  const averages = averageSource?.averages ?? null
-  const averagesMeta: { gameCount: number; firstGameAt: string; lastGameAt: string } | null = averageSource
-    ? { gameCount: averageSource.gameCount, firstGameAt: averageSource.firstGameAt, lastGameAt: averageSource.lastGameAt }
-    : null
-
+  const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
     window.api.autoSnapshot().then((snapResult) => {
       if (cancelled || !snapResult || snapResult.created <= 0) return
-      setAutoSnapMsg(t('statsAvg.autoSnapshotDone', { count: snapResult.created }))
-      setTimeout(() => setAutoSnapMsg(null), 5000)
+      setMsg(t('statsAvg.autoSnapshotDone', { count: snapResult.created }))
+      setTimeout(() => setMsg(null), 5000)
       invalidateCached(SNAPSHOTS_KEY)
     }).catch(() => {})
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [])
+  return msg
+}
 
-  const handleAccountSelect = (puuid: string | null | '__main__') => {
-    setSelectedAccountPuuid(puuid)
-  }
+/** Statistiques › Progression: the snapshots comparison (the Analyse tab is StatsSections since Lot 16 rév. 2). */
+export function StatsLandingPage() {
+  const { t } = useTranslation()
+  const snapshotsQ = useCachedQuery<any[]>(SNAPSHOTS_KEY, fetchSnapshots)
+  const snapshots = snapshotsQ.data ?? NO_SNAPSHOTS
+  const autoSnapMsg = useAutoSnapshot()
 
-  if (loading) {
+  if (snapshotsQ.loading && !snapshotsQ.error) {
     return (
       <div className="flex items-center justify-center py-24 gap-3 text-hextech-text-dim animate-fade-in">
         <Loader2 className="h-5 w-5 animate-spin" />
@@ -122,210 +71,163 @@ export function StatsLandingPage({ view = 'analysis' }: { view?: 'analysis' | 'p
     )
   }
 
-  // Only show account filter when there are secondary accounts
-  const showAccountFilter = linkedAccounts.length > 0
-
   return (
     <div className="space-y-4 animate-fade-in">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-       <div>
-        <div className="flex items-center gap-2 mt-1 flex-wrap">
-          <p className="text-sm text-hextech-text">{t('statsAvg.subtitle')}</p>
-          {mainRole && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-hextech-cyan/40 bg-hextech-cyan/10 px-2.5 py-0.5 text-[11px] font-medium text-hextech-cyan">
-              <Filter className="h-3 w-3" />
-              {t('statsAvg.roleOnly', { role: ROLE_LABELS[mainRole] ?? mainRole })}
-            </span>
-          )}
-        </div>
-       </div>
-      </div>
-
-      {/* Account filter — only shown when secondary accounts exist */}
-      {showAccountFilter && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-hextech-text-dim shrink-0">{t('statsAvg.account')}</span>
-
-          {/* Main account chip (default) */}
-          <button
-            onClick={() => handleAccountSelect('__main__')}
-            className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              selectedAccountPuuid === '__main__'
-                ? 'border-hextech-gold bg-hextech-gold/10 text-hextech-gold-bright'
-                : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border',
-            )}
-          >
-            {t('statsAvg.mainAccount', { name: user?.displayName || user?.summonerName || 'Main' })}
-          </button>
-
-          {/* Secondary accounts */}
-          {linkedAccounts.map((acc) => (
-            <button
-              key={acc.puuid}
-              onClick={() => handleAccountSelect(acc.puuid)}
-              className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                selectedAccountPuuid === acc.puuid
-                  ? 'border-hextech-cyan bg-hextech-cyan/10 text-hextech-cyan'
-                  : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border',
-              )}
-            >
-              {acc.gameName}
-            </button>
-          ))}
-
-          {/* All accounts */}
-          <button
-            onClick={() => handleAccountSelect(null)}
-            className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              selectedAccountPuuid === null
-                ? 'border-hextech-cyan bg-hextech-cyan/10 text-hextech-cyan'
-                : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border',
-            )}
-          >
-            {t('statsAvg.allAccounts')}
-          </button>
-
-          {accountLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-hextech-text-dim" />}
-        </div>
-      )}
-
       {autoSnapMsg && (
         <div className="flex items-center gap-2 rounded-lg border border-hextech-cyan/30 bg-hextech-cyan/5 px-4 py-2 text-sm text-hextech-cyan">
           <TrendingUp className="h-4 w-4 shrink-0" />
           {autoSnapMsg}
         </div>
       )}
+      <ProgressionTab snapshots={snapshots} />
+    </div>
+  )
+}
 
-      {showInsights && <StatsInsightsTab />}
+/**
+ * Statistiques › Analyse › Moyennes (Lot 16 rév. 2, tab 7): the totals on the header line (the former 6-tile row and
+ * win-rate donut, removed as blocks), the 7 indicators with their gap plus « plus forte progression » and « à
+ * surveiller », then the 6 families in equal cards. The progression curve left as a block (02/12: a curve must prove
+ * something; the gaps are written ▲); it stays in Statistiques › Progression.
+ */
+export function AveragesTab() {
+  const { t } = useTranslation()
+  const user = useUserStore((s) => s.user)
+  const stats = useGameStore((s) => s.stats)
+  const mainRole = user?.mainRole ?? null
+  // Account filter: null = all accounts, '__main__' = the main one (default), else a linked account.
+  const [selectedAccountPuuid, setSelectedAccountPuuid] = useState<string | null | '__main__'>('__main__')
+  const resolvedPuuid = selectedAccountPuuid === '__main__' ? (user?.puuid ?? null) : selectedAccountPuuid
+  const accountsQ = useCachedQuery<LinkedAccount[]>('accounts:list', () => window.api.listAccounts())
+  const snapshotsQ = useCachedQuery<any[]>(SNAPSHOTS_KEY, fetchSnapshots)
+  const averagesQ = useCachedQuery<any>(
+    user?.puuid || selectedAccountPuuid !== '__main__' ? `games:averages:${resolvedPuuid ?? 'all'}` : null,
+    () => window.api.getAccountAverages(resolvedPuuid),
+  )
+  const linkedAccounts = accountsQ.data ?? NO_ACCOUNTS
+  const snapshots = snapshotsQ.data ?? NO_SNAPSHOTS
+  const accountLoading = averagesQ.loading
+  const latestSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null
+  const averageSource = averagesQ.data
+    ? averagesQ.data
+    : !user?.puuid && selectedAccountPuuid === '__main__' && latestSnapshot
+      ? { averages: latestSnapshot.stats, gameCount: latestSnapshot.gameCount, firstGameAt: latestSnapshot.firstGameAt, lastGameAt: latestSnapshot.lastGameAt }
+      : null
+  const averages = averageSource?.averages ?? null
+  const meta: { gameCount: number; firstGameAt: string; lastGameAt: string } | null = averageSource
+    ? { gameCount: averageSource.gameCount, firstGameAt: averageSource.firstGameAt, lastGameAt: averageSource.lastGameAt }
+    : null
+  const chip = (on: boolean) => cn('rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors', on ? 'border-[var(--series-gold)] text-ink-hi' : 'border-rule text-ink-low hover:text-ink')
+  const moves = highlightMoves(snapshots)
+  const d = (path: (s: any) => number | null) => diffFromSnapshots(snapshots, path)
 
-      {/* The 20-game averages, under the analysis. */}
-      {showAverages && (
-        <>
-          <h2 className="t-section pt-4">{t('statsAvg.tabs.averages')}</h2>
-          {!averages && !accountLoading && (
-            <Card>
-              <CardContent className="py-16 text-center text-hextech-text-dim">
-                {t('statsAvg.empty')}
-              </CardContent>
-            </Card>
+  return (
+    <div className="space-y-3">
+      {/* One line: period and basis, the totals (former tile row), then the filters that apply here. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-ink-low">
+        {meta && <span>{fmtDate(meta.firstGameAt, { day: 'numeric', month: 'short' })} → {fmtDate(meta.lastGameAt, { day: 'numeric', month: 'short' })} · {t('statsAvg.basedOnGames', { count: meta.gameCount })}</span>}
+        {stats && stats.totalGames > 0 && (
+          <span>· {t('statsAvg.totalsLine', {
+            games: stats.totalGames, kda: nf(stats.avgKDA, 2), cs: nf(stats.avgCSPerMin, 1), vision: nf(stats.avgVisionScore, 1),
+            objectives: stats.objectiveSuccessRate, sessions: (stats as any).sessionsCompleted ?? 0,
+          })}</span>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {mainRole && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs font-medium text-ink">
+              <Filter className="h-3 w-3" aria-hidden />
+              {t('statsAvg.roleOnly', { role: ROLE_LABELS[mainRole] ?? mainRole })}
+            </span>
           )}
-          {accountLoading && (
-            <div className="flex items-center justify-center py-16 gap-3 text-hextech-text-dim">
-              <Loader2 className="h-5 w-5 animate-spin" />
-              {t('statsAvg.computing')}
-            </div>
-          )}
-
-          {averages && !accountLoading && (
+          {linkedAccounts.length > 0 && (
             <>
-              {/* Context: what these averages are actually based on — without
-                  this, the whole page is a wall of numbers with no sense of
-                  sample size or recency. */}
-              {averagesMeta && (
-                <p className="text-xs text-hextech-text-dim">
-                  {t('statsAvg.basedOnGames', { count: averagesMeta.gameCount })}
-                  {' · '}
-                  {fmtDate(averagesMeta.firstGameAt, { day: 'numeric', month: 'short', year: 'numeric' })} → {fmtDate(averagesMeta.lastGameAt, { day: 'numeric', month: 'short', year: 'numeric' })}
-                </p>
-              )}
-
-              {/* Highlights — the one thing this page was missing: a direct
-                  answer to "so what changed", instead of making the user
-                  scan 6 cards of ~45 rows to find it themselves. */}
-              <PanelErrorBoundary label="highlights"><HighlightsCard snapshots={snapshots} /></PanelErrorBoundary>
-
-              {/* Summary banner */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                <MiniStat label={t('statsAvg.winRate')} value={`${averages.meta.winRate}%`} trend={diffFromSnapshots(snapshots, (s) => s.meta.winRate)} />
-                <MiniStat label="KDA" value={`${averages.meta.avgKills}/${averages.meta.avgDeaths}/${averages.meta.avgAssists}`} trend={diffFromSnapshots(snapshots, kdaRatio)} />
-                <MiniStat label={t('statsAvg.csMin')} value={averages.economy.csPerMin} trend={diffFromSnapshots(snapshots, (s) => s.economy.csPerMin)} />
-                <MiniStat label={t('statsAvg.gpm')} value={averages.economy.goldPerMin} trend={diffFromSnapshots(snapshots, (s) => s.economy.goldPerMin)} />
-                <MiniStat label={t('statsAvg.dpm')} value={averages.combat.damagePerMin} trend={diffFromSnapshots(snapshots, (s) => s.combat.damagePerMin)} />
-                <MiniStat label={t('statsAvg.kp')} value={`${averages.combat.killParticipation}%`} trend={diffFromSnapshots(snapshots, (s) => s.combat.killParticipation)} />
-                <MiniStat label={t('statsAvg.vsMin')} value={averages.vision.visionScorePerMin} trend={diffFromSnapshots(snapshots, (s) => s.vision.visionScorePerMin)} />
-              </div>
-
-              {/* Category breakdowns */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <AvgCard icon={Crown} color="text-hextech-gold" title={t('detailedStats.laning.title')} rows={[
-                  { label: t('detailedStats.laning.gold15'), value: averages.laning.gold15 },
-                  { label: t('detailedStats.laning.xp15'), value: averages.laning.xp15 },
-                  { label: t('detailedStats.laning.xpPerMin15'), value: averages.laning.xpPerMin15 },
-                  { label: t('detailedStats.laning.cs15'), value: averages.laning.cs15 },
-                  { label: t('detailedStats.laning.dmg15'), value: averages.laning.damage15 },
-                  { label: t('detailedStats.laning.dpm15'), value: averages.laning.damagePerMin15 },
-                  { label: `${t('detailedStats.laning.gold15')} diff`, value: averages.laning.goldDiff15, diff: true },
-                  { label: `${t('detailedStats.laning.xp15')} diff`, value: averages.laning.xpDiff15, diff: true },
-                  { label: `${t('detailedStats.laning.cs15')} diff`, value: averages.laning.csDiff15, diff: true },
-                  { label: `${t('detailedStats.laning.dmg15')} diff`, value: averages.laning.damageDiff15, diff: true },
-                  { label: t('detailedStats.laning.turretPlates15'), value: averages.laning.turretPlates15 },
-                  { label: t('detailedStats.laning.firstBlood'), value: `${averages.laning.firstBloodRate}%` },
-                ]} />
-                <AvgCard icon={Coins} color="text-hextech-gold" title={t('detailedStats.economy.title')} rows={[
-                  { label: t('detailedStats.economy.xp'), value: averages.economy.xp },
-                  { label: t('detailedStats.economy.xpPerMin'), value: averages.economy.xpPerMin },
-                  { label: t('detailedStats.economy.gpm'), value: averages.economy.goldPerMin },
-                  { label: t('detailedStats.economy.cspm'), value: averages.economy.csPerMin },
-                  { label: t('detailedStats.economy.teamGold'), value: `${averages.economy.teamGoldPercent}%` },
-                  { label: t('detailedStats.economy.maxCsAdv'), value: averages.economy.maxCsAdvantage },
-                ]} />
-                <AvgCard icon={Swords} color="text-hextech-red" title={t('detailedStats.combat.title')} rows={[
-                  { label: t('detailedStats.combat.totalDamage'), value: averages.meta.avgDuration ? Math.round(averages.combat.damagePerMin * (averages.meta.avgDuration / 60)) : null },
-                  { label: t('detailedStats.combat.kp'), value: `${averages.combat.killParticipation}%` },
-                  { label: t('detailedStats.combat.dpm'), value: averages.combat.damagePerMin },
-                  { label: t('detailedStats.combat.teamDmg'), value: `${averages.combat.teamDamagePercent}%` },
-                  { label: t('detailedStats.combat.soloKills'), value: averages.combat.soloKills },
-                  { label: t('detailedStats.combat.dmgTaken'), value: averages.combat.damageTaken },
-                ]} />
-                <AvgCard icon={Target} color="text-hextech-cyan" title={t('detailedStats.objectives.title')} rows={[
-                  { label: t('detailedStats.objectives.dmgEpic'), value: averages.objectives.damageToEpicMonsters },
-                  { label: t('detailedStats.objectives.epicDmgPercent'), value: averages.objectives.teamEpicMonsterDmgPercent != null ? `${averages.objectives.teamEpicMonsterDmgPercent}%` : null },
-                  { label: t('detailedStats.objectives.dmgBuild'), value: averages.objectives.damageToBuildings },
-                  { label: t('detailedStats.objectives.turretPlates'), value: averages.objectives.turretPlates },
-                  { label: t('detailedStats.objectives.inhibitors'), value: averages.objectives.inhibitorTakedowns },
-                  { label: t('detailedStats.objectives.stolen'), value: averages.objectives.objectivesStolen },
-                  { label: t('detailedStats.objectives.firstTower'), value: `${averages.objectives.firstTowerRate}%` },
-                ]} />
-                <AvgCard icon={Eye} color="text-hextech-teal" title={t('detailedStats.vision.title')} rows={[
-                  { label: t('detailedStats.vision.vsPerMin'), value: averages.vision.visionScorePerMin },
-                  { label: t('detailedStats.vision.controlWards'), value: averages.vision.controlWardsPurchased },
-                  { label: t('detailedStats.vision.wardsPlaced'), value: averages.vision.wardsPlaced },
-                  { label: t('detailedStats.vision.wardsDestroyed'), value: averages.vision.wardsDestroyed },
-                ]} />
-                <AvgCard icon={Zap} color="text-hextech-gold-bright" title={t('detailedStats.behavioral.title')} rows={[
-                  { label: t('detailedStats.behavioral.skillshots'), value: averages.behavioral.skillshotsDodged },
-                  { label: t('detailedStats.behavioral.killsNearTurret'), value: averages.behavioral.killsNearEnemyTurret },
-                  { label: t('detailedStats.behavioral.outnumbered'), value: averages.behavioral.outnumberedKills },
-                  { label: t('detailedStats.behavioral.enemyJungle'), value: averages.behavioral.takedownsInEnemyJungle },
-                ]} />
-              </div>
-
-              {/* Progression graph */}
-              {snapshots.length >= 2 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <TrendingUp className="h-4 w-4 text-hextech-cyan" />
-                      {t('statsAvg.progression')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <SeriesFilterBar selected={avgChartSeries} onChange={setAvgChartSeries} />
-                    <ProgressionLineChart snapshots={snapshots} selectedSeries={avgChartSeries} />
-                  </CardContent>
-                </Card>
-              )}
+              <span className="sr-only">{t('statsAvg.account')}</span>
+              <button type="button" onClick={() => setSelectedAccountPuuid('__main__')} className={chip(selectedAccountPuuid === '__main__')}>
+                {t('statsAvg.mainAccount', { name: user?.displayName || user?.summonerName || 'Main' })}
+              </button>
+              {linkedAccounts.map((acc) => (
+                <button type="button" key={acc.puuid} onClick={() => setSelectedAccountPuuid(acc.puuid)} className={chip(selectedAccountPuuid === acc.puuid)}>{acc.gameName}</button>
+              ))}
+              <button type="button" onClick={() => setSelectedAccountPuuid(null)} className={chip(selectedAccountPuuid === null)}>{t('statsAvg.allAccounts')}</button>
             </>
           )}
-        </>
+          {accountLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-low" />}
+        </span>
+      </div>
+
+      {!averages && !accountLoading && <p className="st-panel px-4 py-10 text-center text-sm text-ink-low">{t('statsAvg.empty')}</p>}
+      {accountLoading && !averages && (
+        <div className="flex items-center justify-center gap-3 py-16 text-ink-low"><Loader2 className="h-5 w-5 animate-spin" />{t('statsAvg.computing')}</div>
       )}
 
-      {/* Progression Tab */}
-      {showProgression && (
-        <ProgressionTab snapshots={snapshots} />
+      {averages && (
+        <>
+          <div className="st-panel grid grid-cols-3 divide-rule sm:grid-cols-5 lg:grid-cols-9 lg:divide-x">
+            <MiniStat label={t('statsAvg.winRate')} value={`${nf(averages.meta.winRate)} %`} trend={d((s) => s.meta.winRate)} />
+            <MiniStat label="KDA" value={`${nf(averages.meta.avgKills, 1)}/${nf(averages.meta.avgDeaths, 1)}/${nf(averages.meta.avgAssists, 1)}`} trend={d(kdaRatio)} />
+            <MiniStat label={t('statsAvg.csMin')} value={nf(averages.economy.csPerMin, 1)} trend={d((s) => s.economy.csPerMin)} />
+            <MiniStat label={t('statsAvg.gpm')} value={nf(averages.economy.goldPerMin)} trend={d((s) => s.economy.goldPerMin)} />
+            <MiniStat label={t('statsAvg.dpm')} value={nf(averages.combat.damagePerMin)} trend={d((s) => s.combat.damagePerMin)} />
+            <MiniStat label={t('statsAvg.kp')} value={`${nf(averages.combat.killParticipation)} %`} trend={d((s) => s.combat.killParticipation)} />
+            <MiniStat label={t('statsAvg.vsMin')} value={nf(averages.vision.visionScorePerMin, 2)} trend={d((s) => s.vision.visionScorePerMin)} />
+            <MoveStat move={moves?.best ?? null} positive />
+            <MoveStat move={moves && moves.worst !== moves.best ? moves.worst : null} positive={false} />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <AvgCard title={t('detailedStats.laning.title')} rows={[
+              { label: t('detailedStats.laning.gold15'), value: averages.laning.gold15 },
+              { label: t('detailedStats.laning.xp15'), value: averages.laning.xp15 },
+              { label: t('detailedStats.laning.xpPerMin15'), value: averages.laning.xpPerMin15 },
+              { label: t('detailedStats.laning.cs15'), value: averages.laning.cs15 },
+              { label: t('detailedStats.laning.dmg15'), value: averages.laning.damage15 },
+              { label: t('detailedStats.laning.dpm15'), value: averages.laning.damagePerMin15 },
+              { label: `${t('detailedStats.laning.gold15')} diff`, value: averages.laning.goldDiff15, diff: true },
+              { label: `${t('detailedStats.laning.xp15')} diff`, value: averages.laning.xpDiff15, diff: true },
+              { label: `${t('detailedStats.laning.cs15')} diff`, value: averages.laning.csDiff15, diff: true },
+              { label: `${t('detailedStats.laning.dmg15')} diff`, value: averages.laning.damageDiff15, diff: true },
+              { label: t('detailedStats.laning.turretPlates15'), value: averages.laning.turretPlates15 },
+              { label: t('detailedStats.laning.firstBlood'), value: averages.laning.firstBloodRate != null ? `${averages.laning.firstBloodRate} %` : null },
+            ]} />
+            <AvgCard title={t('detailedStats.economy.title')} rows={[
+              { label: t('detailedStats.economy.xp'), value: averages.economy.xp },
+              { label: t('detailedStats.economy.xpPerMin'), value: averages.economy.xpPerMin },
+              { label: t('detailedStats.economy.gpm'), value: averages.economy.goldPerMin },
+              { label: t('detailedStats.economy.cspm'), value: averages.economy.csPerMin },
+              { label: t('detailedStats.economy.teamGold'), value: averages.economy.teamGoldPercent != null ? `${averages.economy.teamGoldPercent} %` : null },
+              { label: t('detailedStats.economy.maxCsAdv'), value: averages.economy.maxCsAdvantage },
+            ]} />
+            <AvgCard title={t('detailedStats.combat.title')} rows={[
+              { label: t('detailedStats.combat.kp'), value: averages.combat.killParticipation != null ? `${averages.combat.killParticipation} %` : null },
+              { label: t('detailedStats.combat.dpm'), value: averages.combat.damagePerMin },
+              { label: t('detailedStats.combat.teamDmg'), value: averages.combat.teamDamagePercent != null ? `${averages.combat.teamDamagePercent} %` : null },
+              { label: t('detailedStats.combat.soloKills'), value: averages.combat.soloKills },
+              { label: t('detailedStats.combat.dmgTaken'), value: averages.combat.damageTaken },
+              { label: t('detailedStats.combat.totalDamage'), value: averages.meta.avgDuration ? Math.round(averages.combat.damagePerMin * (averages.meta.avgDuration / 60)) : null },
+            ]} />
+            <AvgCard title={t('detailedStats.objectives.title')} rows={[
+              { label: t('detailedStats.objectives.dmgEpic'), value: averages.objectives.damageToEpicMonsters },
+              { label: t('detailedStats.objectives.epicDmgPercent'), value: averages.objectives.teamEpicMonsterDmgPercent != null ? `${averages.objectives.teamEpicMonsterDmgPercent} %` : null },
+              { label: t('detailedStats.objectives.dmgBuild'), value: averages.objectives.damageToBuildings },
+              { label: t('detailedStats.objectives.turretPlates'), value: averages.objectives.turretPlates },
+              { label: t('detailedStats.objectives.inhibitors'), value: averages.objectives.inhibitorTakedowns },
+              { label: t('detailedStats.objectives.stolen'), value: averages.objectives.objectivesStolen },
+              { label: t('detailedStats.objectives.firstTower'), value: averages.objectives.firstTowerRate != null ? `${averages.objectives.firstTowerRate} %` : null },
+            ]} />
+            <AvgCard title={t('detailedStats.vision.title')} rows={[
+              { label: t('detailedStats.vision.vsPerMin'), value: averages.vision.visionScorePerMin },
+              { label: t('detailedStats.vision.controlWards'), value: averages.vision.controlWardsPurchased },
+              { label: t('detailedStats.vision.wardsPlaced'), value: averages.vision.wardsPlaced },
+              { label: t('detailedStats.vision.wardsDestroyed'), value: averages.vision.wardsDestroyed },
+            ]} />
+            <AvgCard title={t('detailedStats.behavioral.title')} rows={[
+              { label: t('detailedStats.behavioral.skillshots'), value: averages.behavioral.skillshotsDodged },
+              { label: t('detailedStats.behavioral.killsNearTurret'), value: averages.behavioral.killsNearEnemyTurret },
+              { label: t('detailedStats.behavioral.outnumbered'), value: averages.behavioral.outnumberedKills },
+              { label: t('detailedStats.behavioral.enemyJungle'), value: averages.behavioral.takedownsInEnemyJungle },
+            ]} />
+          </div>
+        </>
       )}
     </div>
   )
@@ -333,9 +235,7 @@ export function StatsLandingPage({ view = 'analysis' }: { view?: 'analysis' | 'p
 
 /* ─── Sub-components ─── */
 
-/** Diff between the last two snapshots for any `computeAverages()` path —
- *  same comparison basis as the Progression tab, reused here so the
- *  Averages tab isn't a flat wall of numbers with no sense of direction. */
+/** Diff between the last two snapshots for any `computeAverages()` path (same basis as the Progression tab). */
 function diffFromSnapshots(snapshots: any[], path: (s: any) => number | null): { diff: number; higherIsBetter: boolean } | null {
   if (snapshots.length < 2) return null
   const prev = path(snapshots[snapshots.length - 2].stats)
@@ -346,296 +246,88 @@ function diffFromSnapshots(snapshots: any[], path: (s: any) => number | null): {
 
 const kdaRatio = (s: any) => (s.meta.avgDeaths > 0 ? (s.meta.avgKills + s.meta.avgAssists) / s.meta.avgDeaths : s.meta.avgKills + s.meta.avgAssists)
 
-function TrendBadge({ trend }: { trend: { diff: number; higherIsBetter: boolean } | null | undefined }) {
+/** The gap written « ▲ +0,42 » (green when better, red when worse). */
+function TrendLine({ trend }: { trend: { diff: number; higherIsBetter: boolean } | null | undefined }) {
   if (!trend || trend.diff === 0) return null
   const isPositive = trend.higherIsBetter ? trend.diff > 0 : trend.diff < 0
   return (
-    <span className={cn('ml-1 inline-flex items-center gap-0.5 text-[10px] font-semibold', isPositive ? 'text-hextech-green' : 'text-hextech-red')}>
-      {isPositive ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-      {trend.diff > 0 ? '+' : ''}{trend.diff}
+    <span className={cn('block text-[11px] font-semibold tabular-nums', isPositive ? 'text-win' : 'text-grave')}>
+      {isPositive ? '▲' : '▼'} {trend.diff > 0 ? '+' : ''}{nf(trend.diff)}
     </span>
   )
 }
 
 function MiniStat({ label, value, trend }: { label: string; value: any; trend?: { diff: number; higherIsBetter: boolean } | null }) {
   return (
-    <div className="rounded-lg bg-hextech-elevated border border-hextech-border-dim p-3 text-center">
-      <div className="flex items-baseline justify-center">
-        <span className="text-lg font-bold text-hextech-gold-bright">{value ?? '—'}</span>
-        <TrendBadge trend={trend} />
-      </div>
-      <div className="text-[10px] text-hextech-text-dim">{label}</div>
+    <div className="min-w-0 px-3 py-2">
+      <div className="truncate text-[11px] text-ink-low">{label}</div>
+      <div className="st-num truncate text-[19px] font-bold leading-tight text-ink-hi">{value ?? '—'}</div>
+      <TrendLine trend={trend} />
     </div>
   )
 }
 
-/** Biggest improvement + biggest regression since the previous snapshot,
- *  picked from the same STAT_ROWS list the Progression tab already uses —
- *  the one "so what" the Averages tab was missing. */
-function HighlightsCard({ snapshots }: { snapshots: any[] }) {
-  const { t } = useTranslation()
-  if (snapshots.length < 2) return null
+type Move = { row: StatRowDef; diff: number; signed: number }
 
+/** Biggest improvement and biggest regression since the previous snapshot, from the Progression tab's STAT_ROWS. */
+function highlightMoves(snapshots: any[]): { best: Move; worst: Move } | null {
+  if (snapshots.length < 2) return null
   const prevStats = snapshots[snapshots.length - 2].stats
   const currStats = snapshots[snapshots.length - 1].stats
-
   const moves = STAT_ROWS
     .map((row) => {
       const prev = row.path(prevStats)
       const curr = row.path(currStats)
       if (prev == null || curr == null) return null
       const diff = curr - prev
-      const signed = row.higherIsBetter === false ? -diff : diff
-      return { row, diff, signed }
+      return { row, diff, signed: row.higherIsBetter === false ? -diff : diff }
     })
-    .filter((m): m is { row: StatRowDef; diff: number; signed: number } => m !== null && m.diff !== 0)
-
+    .filter((m): m is Move => m !== null && m.diff !== 0)
   if (moves.length === 0) return null
+  return { best: [...moves].sort((a, b) => b.signed - a.signed)[0], worst: [...moves].sort((a, b) => a.signed - b.signed)[0] }
+}
 
-  const best = [...moves].sort((a, b) => b.signed - a.signed)[0]
-  const worst = [...moves].sort((a, b) => a.signed - b.signed)[0]
-
-  const renderMove = (m: typeof best, positive: boolean) => {
-    const fmt = m.row.format ?? ((v: number) => nf(v))
-    return (
-      <div className={cn(
-        'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 flex-1 min-w-0',
-        positive ? 'border-hextech-green/30 bg-hextech-green/5' : 'border-hextech-red/30 bg-hextech-red/5',
-      )}>
-        {positive ? <TrendingUp className="h-4 w-4 text-hextech-green shrink-0" /> : <TrendingDown className="h-4 w-4 text-hextech-red shrink-0" />}
-        <div className="min-w-0">
-          <p className="text-[11px] text-hextech-text-dim">
-            {positive ? t('statsAvg.highlights.improved') : t('statsAvg.highlights.regressed')}
-          </p>
-          <p className="text-sm font-semibold text-hextech-text-bright truncate">
-            {m.row.label}
-            <span className={cn('ml-1.5 font-mono', positive ? 'text-hextech-green' : 'text-hextech-red')}>
-              {m.diff > 0 ? '+' : ''}{fmt(Number(m.diff.toFixed(1)))}
-            </span>
-          </p>
-        </div>
-      </div>
-    )
-  }
-
+/** « Plus forte progression » / « À surveiller » as the last two tiles of the indicator strip. */
+function MoveStat({ move, positive }: { move: Move | null; positive: boolean }) {
+  const { t } = useTranslation()
+  if (!move) return <div className="hidden lg:block" />
+  const fmt = move.row.format ?? ((v: number) => nf(v))
   return (
-    <div className="flex flex-col sm:flex-row gap-3">
-      {renderMove(best, true)}
-      {worst !== best && renderMove(worst, false)}
+    <div className="min-w-0 px-3 py-2">
+      <div className="truncate text-[11px] text-ink-low">{positive ? t('statsAvg.highlights.improved') : t('statsAvg.highlights.regressed')}</div>
+      <div className="truncate text-[13px] font-semibold leading-snug text-ink-hi" title={move.row.label}>{move.row.label}</div>
+      <span className={cn('block text-[11px] font-semibold tabular-nums', positive ? 'text-win' : 'text-grave')}>
+        {positive ? '▲' : '▼'} {move.diff > 0 ? '+' : ''}{fmt(Number(move.diff.toFixed(1)))}
+      </span>
     </div>
   )
 }
 
-function AvgCard({ icon: Icon, color, title, rows }: {
-  icon: any; color: string; title: string;
-  rows: Array<{ label: string; value: any; diff?: boolean }>
-}) {
+/** One family of averages; the measures without data are grouped on one dim line (Lot 16). */
+function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; value: any; diff?: boolean }> }) {
+  const { t } = useTranslation()
+  const shown = rows.filter((r) => r.value !== null && r.value !== undefined)
+  const empty = rows.filter((r) => r.value === null || r.value === undefined)
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className={`flex items-center gap-2 text-base ${color}`}>
-          <Icon className="h-4 w-4" />
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-0 divide-y divide-hextech-border-dim/50">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between py-1.5">
-            <span className="text-xs text-hextech-text">{row.label}</span>
-            <span className={`text-sm font-semibold ${
-              row.diff && row.value !== null
-                ? (row.value > 0 ? 'text-hextech-green' : row.value < 0 ? 'text-hextech-red' : 'text-hextech-text-bright')
-                : 'text-hextech-text-bright'
-            }`}>
-              {row.value !== null && row.value !== undefined
-                ? (row.diff && row.value > 0 ? `+${typeof row.value === 'number' ? nf(row.value) : row.value}` : typeof row.value === 'number' ? nf(row.value) : row.value)
-                : '—'}
-            </span>
+    <section className="st-panel px-4 py-3" aria-label={title}>
+      <h3 className="st-title mb-1.5">{title}</h3>
+      <dl className="divide-y divide-rule/60">
+        {shown.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3 py-[3px]">
+            <dt className="min-w-0 truncate text-[12.5px] text-ink">{row.label}</dt>
+            <dd className={cn('text-[13px] font-semibold tabular-nums',
+              row.diff && typeof row.value === 'number' ? (row.value > 0 ? 'text-win' : row.value < 0 ? 'text-grave' : 'text-ink-hi') : 'text-ink-hi')}>
+              {row.diff && typeof row.value === 'number' && row.value > 0 ? `+${nf(row.value)}` : typeof row.value === 'number' ? nf(row.value) : row.value}
+            </dd>
           </div>
         ))}
-      </CardContent>
-    </Card>
-  )
-}
-
-/* ─── Line chart series config ─── */
-
-interface LineSeries {
-  key: string
-  label: string
-  category: string
-  get: (snap: any) => number | null
-}
-
-const LINE_SERIES: LineSeries[] = [
-  { key: 'winRate',    label: 'Win Rate %',    category: 'general',    get: (s) => s.stats.meta.winRate },
-  { key: 'xpPerMin',   label: 'XP/min',        category: 'economy',    get: (s) => s.stats.economy.xpPerMin },
-  { key: 'csPerMin',   label: 'CS/min',        category: 'economy',    get: (s) => s.stats.economy.csPerMin },
-  { key: 'goldPerMin', label: 'Gold/min',      category: 'economy',    get: (s) => s.stats.economy.goldPerMin },
-  { key: 'kp',         label: 'Kill Part. %',  category: 'combat',     get: (s) => s.stats.combat.killParticipation },
-  { key: 'dpm',        label: 'DMG/min',       category: 'combat',     get: (s) => s.stats.combat.damagePerMin },
-  { key: 'teamDmg',    label: '% Team DMG',    category: 'combat',     get: (s) => s.stats.combat.teamDamagePercent },
-  { key: 'damage15',   label: 'DMG @15',       category: 'laning',     get: (s) => s.stats.laning.damage15 },
-  { key: 'dpm15',      label: 'DMG/min @15',   category: 'laning',     get: (s) => s.stats.laning.damagePerMin15 },
-  { key: 'xpPerMin15', label: 'XP/min @15',    category: 'laning',     get: (s) => s.stats.laning.xpPerMin15 },
-  { key: 'goldDiff15', label: 'Gold Diff @15', category: 'laning',     get: (s) => s.stats.laning.goldDiff15 },
-  { key: 'xpDiff15',   label: 'XP Diff @15',   category: 'laning',     get: (s) => s.stats.laning.xpDiff15 },
-  { key: 'csDiff15',   label: 'CS Diff @15',   category: 'laning',     get: (s) => s.stats.laning.csDiff15 },
-  { key: 'plates15',   label: 'Plates @15',    category: 'laning',     get: (s) => s.stats.laning.turretPlates15 },
-  { key: 'vsPerMin',   label: 'VS/min',         category: 'vision',    get: (s) => s.stats.vision.visionScorePerMin },
-  { key: 'epicMonsterDmg', label: 'Epic Monster DMG', category: 'objectives', get: (s) => s.stats.objectives.damageToEpicMonsters },
-  { key: 'epicMonsterDmgPct', label: 'Epic Monster DMG %', category: 'objectives', get: (s) => s.stats.objectives.teamEpicMonsterDmgPercent },
-]
-
-const LINE_CATEGORIES = ['general', 'economy', 'combat', 'laning', 'vision', 'objectives'] as const
-
-const DEFAULT_SERIES = ['csPerMin', 'kp', 'winRate', 'vsPerMin']
-
-/**
- * Series picker for the progression chart. One row of category tabs, then
- * only that category's series (≤ 8) — instead of 23 pills at once (UI/UX
- * audit 17/11/2026: no "tag soup"). Selections persist across tabs.
- */
-function SeriesFilterBar({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
-  const { t } = useTranslation()
-  const firstCat = LINE_SERIES.find((s) => selected.includes(s.key))?.category ?? LINE_CATEGORIES[0]
-  const [cat, setCat] = useState<string>(firstCat)
-  const toggleSeries = (key: string) => {
-    if (selected.includes(key)) onChange(selected.filter((k) => k !== key))
-    else onChange([...selected, key])
-  }
-  const countIn = (c: string) => LINE_SERIES.filter((s) => s.category === c && selected.includes(s.key)).length
-
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap rounded-lg border border-hextech-border-dim p-0.5" role="tablist">
-          {LINE_CATEGORIES.map((c) => (
-            <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}
-              className={cn('rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                cat === c ? 'bg-hextech-gold text-hextech-black' : 'text-hextech-text-bright hover:bg-hextech-elevated')}>
-              {t(`statsAvg.seriesCat.${c}`)}
-              {countIn(c) > 0 && <span className={cn('ml-1.5 font-mono text-[10px]', cat === c ? 'text-hextech-black/70' : 'text-hextech-gold')}>{countIn(c)}</span>}
-            </button>
-          ))}
-        </div>
-        <button onClick={() => onChange(DEFAULT_SERIES)} className="text-xs text-hextech-text underline hover:text-hextech-text-bright">
-          {t('statsAvg.seriesReset')}
-        </button>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {LINE_SERIES.filter((s) => s.category === cat).map((s) => {
-          const on = selected.includes(s.key)
-          return (
-            <button key={s.key} onClick={() => toggleSeries(s.key)} aria-pressed={on}
-              className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                on ? 'text-hextech-text-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')}
-              style={on ? { borderColor: seriesColorIn(selected, s.key), backgroundColor: `color-mix(in oklab, ${seriesColorIn(selected, s.key)} 14%, transparent)` } : undefined}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: seriesColorIn(selected, s.key) }} />
-              {s.label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Custom tooltip that shows both the indexed value (for the chart scale)
- * and the original raw value (for context), keyed by `${key}_raw`.
- */
-function IndexedTooltip({ active, payload, label }: any) {
-  const { t } = useTranslation()
-  if (!active || !payload?.length) return null
-  return (
-    <div className="rounded-lg border border-hextech-border bg-hextech-dark p-3 text-xs shadow-lg min-w-[160px]">
-      <p className="mb-2 font-medium text-hextech-gold-bright">{label}</p>
-      {payload.map((entry: any) => {
-        const rawKey = `${entry.dataKey}_raw`
-        const raw = entry.payload[rawKey]
-        const rawStr = raw !== null && raw !== undefined
-          ? (typeof raw === 'number' ? raw.toLocaleString(appLocale(), { maximumFractionDigits: 2 }) : raw)
-          : null
-        return (
-          <div key={entry.dataKey} className="flex items-center justify-between gap-4 py-0.5">
-            <span className="flex items-center gap-1.5" style={{ color: entry.color }}>
-              <span className="inline-block h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
-              {entry.name}
-            </span>
-            <span className="text-hextech-text-bright font-medium">
-              {rawStr ?? '—'}
-              {entry.value !== null && <span className="ml-1 text-hextech-text-dim">({entry.value > 0 ? '+' : ''}{entry.value})</span>}
-            </span>
+        {empty.length > 0 && (
+          <div className="flex items-center justify-between gap-3 py-[3px] text-[12px] text-ink-low" title={t('statsAvg.noDataTip')}>
+            <span className="min-w-0">{empty.map((r) => r.label).join(', ')}</span><span>—</span>
           </div>
-        )
-      })}
-      <p className="mt-2 border-t border-hextech-border-dim pt-1.5 text-hextech-text-dim">
-        {t('statsAvg.chart.tooltipNote')}
-      </p>
-    </div>
-  )
-}
-
-function ProgressionLineChart({ snapshots, selectedSeries }: { snapshots: any[]; selectedSeries: string[] }) {
-  const { t } = useTranslation()
-  const activeSeries = LINE_SERIES.filter((s) => selectedSeries.includes(s.key))
-
-  // Collect the baseline (first snapshot) raw value for each series
-  const baseline: Record<string, number | null> = {}
-  for (const s of LINE_SERIES) {
-    baseline[s.key] = snapshots.length > 0 ? s.get(snapshots[0]) : null
-  }
-
-  /**
-   * Normalize each value to an index relative to the first snapshot:
-   *   index = round((value / baseline) * 100) - 100
-   * This gives 0 at the start and shows % change since then.
-   * Values where baseline is 0 or null are shown as-is (raw) to avoid divide-by-zero.
-   */
-  const normalize = (key: string, value: number | null): number | null => {
-    if (value === null) return null
-    const base = baseline[key]
-    if (base === null || base === 0) return null
-    return Math.round(((value - base) / Math.abs(base)) * 100)
-  }
-
-  const data = snapshots.map((snap, i) => {
-    const row: Record<string, any> = {
-      name: `#${i + 1}`,
-      date: fmtDate(snap.lastGameAt),
-    }
-    for (const s of LINE_SERIES) {
-      const raw = s.get(snap)
-      row[s.key] = normalize(s.key, raw)
-      row[`${s.key}_raw`] = raw !== null && typeof raw === 'number'
-        ? parseFloat(raw.toFixed(2))
-        : raw
-    }
-    return row
-  })
-
-  return (
-    <div className="space-y-1">
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
-          <XAxis dataKey="date" tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
-          <YAxis
-            tick={{ fill: 'var(--hextech-text)', fontSize: 11 }}
-            tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}`}
-          />
-          <RTooltip content={<IndexedTooltip />} />
-          <Legend />
-          {activeSeries.map((s) => (
-            <Line key={s.key} type="monotone" dataKey={s.key} stroke={seriesColorIn(selectedSeries, s.key)} name={s.label} strokeWidth={2} dot={{ r: 3 }} connectNulls />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
-      <p className="text-center text-[10px] text-hextech-text-dim">
-        {t('statsAvg.chart.axisNote')}
-      </p>
-    </div>
+        )}
+      </dl>
+    </section>
   )
 }
 
@@ -680,138 +372,78 @@ const STAT_ROWS: StatRowDef[] = [
   { label: 'Skillshots Dodged', path: (s) => s.behavioral?.skillshotsDodged, higherIsBetter: true },
 ]
 
-const SNAPSHOTS_PAGE = 10
-
+/**
+ * Statistiques › Progression › Comparer deux bilans (layout audit 02/12, mock-up 43-progression-1): two snapshot menus
+ * (« De … à … »), the measures that have a value in both on 2 columns of 30 px rows, those without data grouped on one
+ * line. The « progression au fil du temps » curve left (02/12: a curve must prove something; the move is the column).
+ */
 function ProgressionTab({ snapshots }: { snapshots: any[] }) {
   const { t } = useTranslation()
-  const [visibleCount, setVisibleCount] = useState(SNAPSHOTS_PAGE)
   const [baseIdx, setBaseIdx] = useState(snapshots.length >= 2 ? snapshots.length - 2 : 0)
   const [targetIdx, setTargetIdx] = useState(snapshots.length - 1)
-  const [chartSeries, setChartSeries] = useState<string[]>(DEFAULT_SERIES)
 
   if (snapshots.length < 2) {
-    return (
-      <Card>
-        <CardContent className="py-16 text-center text-hextech-text-dim">
-          {t('statsAvg.noProgressionData')}
-        </CardContent>
-      </Card>
-    )
+    return <p className="rounded-lg border border-rule bg-surface px-4 py-10 text-center text-sm text-ink-low">{t('statsAvg.noProgressionData')}</p>
   }
 
-  const visibleStart = Math.max(0, snapshots.length - visibleCount)
-  const visibleSnapshots = snapshots.slice(visibleStart)
-  const hasMore = visibleStart > 0
   const base = snapshots[baseIdx]
   const target = snapshots[targetIdx]
+  const optionLabel = (s: any, i: number) => `${t('statsAvg.progTable.snapshot', { n: i + 1 })} · ${fmtDate(s.lastGameAt)}`
+  const rows = STAT_ROWS.map((row) => ({ row, a: row.path(base.stats), b: row.path(target.stats) }))
+  const valued = rows.filter((r) => r.a != null && r.b != null)
+  const empty = rows.filter((r) => r.a == null || r.b == null)
+  const half = Math.ceil(valued.length / 2)
+  const select = 'h-8 rounded-full border border-[var(--series-gold)] bg-transparent px-3 text-[12.5px] text-ink-hi'
 
-  const snapBtn = (idx: number, role: 'base' | 'target') => {
-    const s = snapshots[idx]
-    const isActive = role === 'base' ? idx === baseIdx : idx === targetIdx
-    return (
-      <button
-        key={s.id}
-        onClick={() => role === 'base' ? setBaseIdx(idx) : setTargetIdx(idx)}
-        className={cn(
-          'px-2.5 py-0.5 rounded-full text-[10px] border transition-colors',
-          isActive
-            ? role === 'base'
-              ? 'border-hextech-cyan bg-hextech-cyan/10 text-hextech-cyan'
-              : 'border-hextech-gold bg-hextech-gold/10 text-hextech-gold-bright'
-            : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border hover:text-hextech-text',
-        )}
-      >
-        #{idx + 1}
-        <span className="ml-1 opacity-60">
-          {fmtDate(s.firstGameAt)}
-          {' → '}
-          {fmtDate(s.lastGameAt)}
-        </span>
-      </button>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-hextech-cyan font-medium shrink-0 w-24">{t('statsAvg.progTable.compareFrom')}:</span>
-          {visibleSnapshots.map((_, i) => snapBtn(visibleStart + i, 'base'))}
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-hextech-gold font-medium shrink-0 w-24">{t('statsAvg.progTable.compareTo')}:</span>
-          {visibleSnapshots.map((_, i) => snapBtn(visibleStart + i, 'target'))}
-        </div>
-        {hasMore && (
-          <Button variant="ghost" size="sm" className="text-xs gap-1 text-hextech-text-dim"
-            onClick={() => setVisibleCount((c) => c + SNAPSHOTS_PAGE)}>
-            <ChevronDown className="h-3 w-3" />
-            {t('statsAvg.progTable.loadMore')}
-          </Button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-4 gap-2 text-xs font-medium text-hextech-text-dim px-3 py-2 bg-hextech-elevated rounded-lg">
+  const table = (list: typeof valued) => (
+    <section className="rounded-lg border border-rule bg-surface px-3.5 py-2">
+      <div className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-xs font-semibold text-ink-low">
         <span>{t('statsAvg.progTable.stat')}</span>
-        <span className="text-right text-hextech-cyan">
-          {t('statsAvg.progTable.snapshot', { n: baseIdx + 1 })}
-          <span className="ml-1 opacity-60 font-normal">
-            {t('statsAvg.avgOf', { count: base.gameCount })}
-          </span>
-        </span>
-        <span className="text-right text-hextech-gold">
-          {t('statsAvg.progTable.snapshot', { n: targetIdx + 1 })}
-          <span className="ml-1 opacity-60 font-normal">
-            {t('statsAvg.avgOf', { count: target.gameCount })}
-          </span>
-        </span>
+        <span className="text-right">{t('statsAvg.progTable.snapshot', { n: baseIdx + 1 })}</span>
+        <span className="text-right">{t('statsAvg.progTable.snapshot', { n: targetIdx + 1 })}</span>
         <span className="text-right">{t('statsAvg.progTable.diff')}</span>
       </div>
+      {list.map(({ row, a, b }) => {
+        const fmt = row.format ?? ((v: number) => nf(v))
+        const diff = (b as number) - (a as number)
+        const good = row.higherIsBetter === false ? diff < 0 : diff > 0
+        const bad = row.higherIsBetter === false ? diff > 0 : diff < 0
+        return (
+          <div key={row.label} className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-[13px] last:border-b-0">
+            <span className="truncate text-ink">{row.label}</span>
+            <span className="text-right tabular-nums text-ink-low">{fmt(a as number)}</span>
+            <span className="text-right font-semibold tabular-nums text-ink-hi">{fmt(b as number)}</span>
+            <span className={cn('text-right font-semibold tabular-nums', good ? 'text-win' : bad ? 'text-fatale' : 'text-ink-low')}>
+              {diff === 0 ? nf(0, 1) : `${good ? '▲' : '▼'} ${diff > 0 ? '+' : ''}${nf(diff, 1)}`}
+            </span>
+          </div>
+        )
+      })}
+    </section>
+  )
 
-      <Card>
-        <CardContent className="p-0 divide-y divide-hextech-border-dim/50">
-          {STAT_ROWS.map((row) => {
-            const baseVal = row.path(base.stats)
-            const targetVal = row.path(target.stats)
-            const diff = baseVal != null && targetVal != null ? targetVal - baseVal : null
-            const fmt = row.format ?? ((v: number) => typeof v === 'number' ? nf(v) : String(v))
-            const isPositive = diff !== null && (row.higherIsBetter ? diff > 0 : diff < 0)
-            const isNegative = diff !== null && (row.higherIsBetter ? diff < 0 : diff > 0)
-
-            return (
-              <div key={row.label} className="grid grid-cols-4 gap-2 px-4 py-2 text-sm items-center hover:bg-hextech-elevated/50 transition-colors">
-                <span className="text-xs text-hextech-text">{row.label}</span>
-                <span className="text-right text-xs text-hextech-text-dim">{baseVal != null ? fmt(baseVal) : '—'}</span>
-                <span className="text-right text-xs font-medium text-hextech-text-bright">{targetVal != null ? fmt(targetVal) : '—'}</span>
-                <span className={cn(
-                  'text-right text-xs font-semibold flex items-center justify-end gap-1',
-                  isPositive ? 'text-hextech-green' : isNegative ? 'text-hextech-red' : 'text-hextech-text-dim',
-                )}>
-                  {diff !== null ? (
-                    <>
-                      {isPositive ? <TrendingUp className="h-3 w-3" /> : isNegative ? <TrendingDown className="h-3 w-3" /> : null}
-                      {diff > 0 ? '+' : ''}{nf(diff, 1)}
-                    </>
-                  ) : '—'}
-                </span>
-              </div>
-            )
-          })}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <TrendingUp className="h-4 w-4 text-hextech-cyan" />
-            {t('statsAvg.progression')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <SeriesFilterBar selected={chartSeries} onChange={setChartSeries} />
-          <ProgressionLineChart snapshots={snapshots} selectedSeries={chartSeries} />
-        </CardContent>
-      </Card>
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-low">
+        <span>{t('statsAvg.progTable.compareFrom')}</span>
+        <select value={baseIdx} onChange={(e) => setBaseIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareFrom')}>
+          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)} ({t('statsAvg.avgOf', { count: s.gameCount })})</option>)}
+        </select>
+        <span>{t('statsAvg.progTable.compareTo')}</span>
+        <select value={targetIdx} onChange={(e) => setTargetIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareTo')}>
+          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)} ({t('statsAvg.avgOf', { count: s.gameCount })})</option>)}
+        </select>
+        <span className="ml-auto">{t('statsAvg.progTable.counts', { valued: valued.length, empty: empty.length })}</span>
+      </div>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        {table(valued.slice(0, half))}
+        {valued.length > half && table(valued.slice(half))}
+      </div>
+      {empty.length > 0 && (
+        <p className="rounded-lg border border-rule px-3.5 py-2 text-[12.5px] text-ink-low">
+          {t('statsAvg.progTable.noData')} {empty.map((r) => r.row.label).join(', ')}.
+        </p>
+      )}
     </div>
   )
 }

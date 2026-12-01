@@ -1,5 +1,95 @@
 {
+  "sessionsReview": {
+    "sessionsN_one": "{{count}} session",
+    "sessionsN_other": "{{count}} sessions",
+    "gamesN_one": "{{count}} game",
+    "gamesN_other": "{{count}} games",
+    "title": "Sessions review",
+    "subtitle": "The average of every team session sheet, for the team and for each player.",
+    "source": "Source",
+    "sources": {
+      "all": "All",
+      "scrim": "Scrim",
+      "tournament": "Tournament",
+      "flex": "Flex"
+    },
+    "period": "Period",
+    "periods": {
+      "all": "All time",
+      "30d": "30 d",
+      "split": "Split"
+    },
+    "minGames": "Min. games",
+    "counted": "over {{what}}",
+    "refresh": "Refresh",
+    "progress": "Reading {{done}}/{{total}}",
+    "progressLong": "Reading the sessions: {{done}} of {{total}}…",
+    "loading": "Reading the session sheets…",
+    "tabs": {
+      "team": "Team",
+      "player": "Player"
+    },
+    "unavailableTitle": "Not available yet",
+    "unavailable": "This version cannot compute the sessions review yet.",
+    "errorTitle": "The review could not be computed",
+    "errorCause": "Reading the session sheets failed. Try again in a moment.",
+    "emptyTitle": "No session for this filter",
+    "empty": "No team session has a game for this period and source.",
+    "sessionsTitle": "Sessions counted",
+    "untitled": "Untitled session",
+    "kind": {
+      "scrim": "Scrim",
+      "tournament": "Tournament",
+      "training": "Training",
+      "flex": "Flex",
+      "other": "Session"
+    },
+    "remake": "remake",
+    "winShort": "W",
+    "lossShort": "L",
+    "overNone": "—",
+    "noTeamTitle": "No team sheet",
+    "noTeam": "No usable game for the team sheet with this filter.",
+    "crossmapTitle": "Crossmap: reasons and examples",
+    "crossmapLimit": "Examples: at most 2 per verdict and per game. The counters are complete.",
+    "wardsTitle": "Wards",
+    "wardsNote": "per player and per game (the team sheet has none outside setup)",
+    "wards": {
+      "player": "Player",
+      "perGame": "Wards",
+      "spot": "Precise",
+      "offensive": "Offensive",
+      "defensive": "Defensive",
+      "deep": "Deep",
+      "setup": "Setup",
+      "bad": "Bad",
+      "over": "Over"
+    },
+    "pickPlayer": "Pick a player",
+    "noPlayerTitle": "No player for this filter",
+    "noPlayer_one": "No player has at least {{count}} session game here.",
+    "noPlayer_other": "No player has at least {{count}} session games here.",
+    "p": {
+      "counted": "Games",
+      "timeline": "Timeline",
+      "vsOpponent": "Lane opponent",
+      "lane": "Lane",
+      "objectives": "Objectives",
+      "rules": "Rules",
+      "wards": "Wards"
+    },
+    "perGame": "Averages per game",
+    "perGameOver_one": "over {{count}} game",
+    "perGameOver_other": "over {{count}} games",
+    "badWards": "Bad wards",
+    "badPlay": {
+      "objective": "useless ward before the objective at {{at}}",
+      "tower": "useless ward before the tower at {{at}}",
+      "fight": "useless ward before the fight at {{at}}"
+    }
+  },
   "nav": {
+    "sessionsReview": "Sessions review",
     "dashboard": "Dashboard",
     "session": "Session",
     "review": "Review",
@@ -252,7 +342,25 @@
       "assist": "assist",
       "nearby": "nearby",
       "fight": "in the fight"
-    }
+    },
+    "tabs": {
+      "label": "Sheet sections",
+      "laning": "Laning",
+      "combat": "Fights and deaths",
+      "objectives": "Objectives and vision",
+      "numbers": "Numbers"
+    },
+    "atZero": "At zero: {{list}}.",
+    "noData": "No data: {{list}}.",
+    "gapGold": "Gold gap",
+    "gapXp": "XP gap",
+    "gapCs": "CS gap",
+    "gapsTitle": "Gaps at 10 min, 15 min and at the end",
+    "diffDetail": "per minute · lines at 10 and 15 min",
+    "statsMissing": "stats unavailable",
+    "bestWorstLine": "Best: {{best}} · worst: {{worst}} · trend {{trend}} {{metric}}.",
+    "objNoneTaken": "None taken: {{list}}.",
+    "deathsTitle": "Deaths"
   },
   "teamSessions": {
     "title": "Team sessions",
@@ -323,6 +431,12 @@
       "reviewPending": "Review pending"
     },
     "detail": {
+      "views": {
+        "label": "Team view parts",
+        "collective": "Collective stats",
+        "team": "Team and players",
+        "notes": "Objectives and notes"
+      },
       "loadFailed": "This session couldn’t be loaded",
       "notFound": "This session no longer exists, or isn’t part of your group.",
       "responsible": "In charge: {{names}}",
@@ -543,6 +657,13 @@
     }
   },
   "settings": {
+    "recParts": {
+      "label": "Recording settings parts",
+      "general": "General",
+      "quality": "Quality and capture",
+      "files": "Files and sound",
+      "needsAuto": "Quality and capture are set when auto-record is on (General tab)."
+    },
     "title": "Settings",
     "subtitle": "Manage your accounts and preferences",
     "startup": {
@@ -601,6 +722,8 @@
       "importSummary": "Added {{sessions}} sessions, {{games}} games, {{reviews}} reviews, {{recordings}} recordings ({{conflicts}} conflicts)."
     },
     "rec": {
+      "qualityCard": "Quality and capture",
+      "filesCard": "Files and sound",
       "mainRole": "Main Role",
       "mainRoleDesc": "Stats averages and progression will only include games played on your main role. Click again to deselect.",
       "title": "Game Recording",
@@ -973,6 +1096,28 @@
   },
   "dashboard": {
     "v3": {
+      "recent": {
+        "title": "Your last games",
+        "all": "Full history ›",
+        "tile": "{{champion}}, {{result}}, {{kda}}: open the game sheet",
+        "queue": {
+          "solo": "SoloQ",
+          "flex": "Flex",
+          "normal": "Normal",
+          "aram": "ARAM",
+          "arena": "Arena",
+          "custom": "Custom"
+        }
+      },
+      "coach": {
+        "title": "Coach’s advice",
+        "axis": "Your focus: {{axis}}. {{target}}",
+        "goal": "Goal set: {{what}}",
+        "verdict": {
+          "validated": "Validated your micro-review.",
+          "corrected": "Corrected your micro-review."
+        }
+      },
       "hello": "Welcome back,",
       "minutesAgo_one": "{{count}} min ago",
       "minutesAgo_other": "{{count}} min ago",
@@ -997,6 +1142,10 @@
         "allGames": "All your games ›"
       },
       "rank": {
+        "season": "Season: {{wins}} W · {{losses}} L ({{winrate}} %)",
+        "winStreak": "{{count}} wins in a row",
+        "lossStreak": "{{count}} losses in a row",
+        "flex": "Flex: {{rank}}, {{lp}} LP",
         "title": "SoloQ rank",
         "today": "{{delta}} today",
         "toNext": "{{lp}} LP to {{next}}",
@@ -1010,13 +1159,17 @@
         "detail": "Details ›",
         "none": "The footprint shows up after a few ranked games.",
         "weakestLead": "Your weakest point:",
-        "hintHover": "Hover an axis for its value.",
-        "hintTap": "Tap an axis for its value.",
-        "value": "{{axis}}: {{score}} / 100",
-        "tip": "{{axis}}: {{score}}",
-        "aria": "Performance footprint out of 100: {{list}}"
+        "hintHover": "Hover an axis to compare.",
+        "hintTap": "Tap an axis to compare.",
+        "legend": "Last {{count}}",
+        "value": "{{axis}}: {{recent}} over the last {{recentCount}}, {{older}} over the last {{olderCount}}",
+        "aria": "Performance footprint out of 100, last {{recentCount}} vs last {{olderCount}}: {{list}}"
       },
       "goal": {
+        "status_one": "{{count}} game played · {{review}} to review",
+        "status_other": "{{count}} games played · {{review}} to review",
+        "suggest": "Your plan has you working on {{axis}}.",
+        "pitch": "Start a session with this goal: each of your {{count}} games gets its box here.",
         "title": "Your goal",
         "plan": "My plan ›",
         "none": "No session running.",
@@ -1432,6 +1585,50 @@
       "noGame": "Play a game: its moment to review will show here."
     }
   },
+  "reviewHub": {
+    "tabs": {
+      "label": "Review",
+      "annotated": "Annotated games",
+      "review": "Review",
+      "external": "External reviews"
+    },
+    "loading": "Loading your annotations…",
+    "loadingCoach": "Loading the staff’s annotations…",
+    "filter": "Filter the annotations",
+    "all_one": "All ({{count}})",
+    "all_other": "All ({{count}})",
+    "mine": "Mine",
+    "coach_one": "From the coach ({{count}})",
+    "coach_other": "From the coach ({{count}})",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "empty": "No annotated game yet.",
+    "emptyCoach": "Your coach has not annotated anything yet.",
+    "emptyDesc": "The notes of your reviews, of your tagged mistakes and the staff’s (micro-reviews, team sessions) show up here.",
+    "count_one": "{{count}} annotation",
+    "count_other": "{{count}} annotations",
+    "coachBadge_one": "{{count}} coach",
+    "coachBadge_other": "{{count}} coach",
+    "coachShort": "Coach",
+    "teamSession": "Team session",
+    "vs": "vs {{name}}",
+    "gameN": "game {{n}}",
+    "open": "Open the review ›",
+    "openTeam": "Open the team session ›",
+    "kind": {
+      "free": "Free note",
+      "kpi": "KPI",
+      "verdict": "Verdict",
+      "team": "Team review",
+      "note": "Note",
+      "mistake": "Mistake"
+    },
+    "verdict": {
+      "validated": "Validated your micro-review.",
+      "corrected": "Corrected your micro-review."
+    },
+    "note": "Click a game to read its annotations without leaving the list."
+  },
   "review": {
     "noSession": {
       "title": "No Active Session",
@@ -1578,9 +1775,32 @@
         "mechanics": "Mechanics",
         "team": "Team decision"
       }
+    },
+    "tabs": {
+      "label": "Review sections",
+      "video": "Video",
+      "moments": "Moments",
+      "momentsCount": "Moments ({{count}} to qualify)",
+      "scores": "Scores and notes"
     }
   },
   "analytics": {
+    "progressTabs": {
+      "label": "Progression sections",
+      "compare": "Compare two assessments",
+      "bilan": "Where I stand",
+      "skills": "Skills",
+      "history": "Game history ›",
+      "movedTitle": "Change since the previous assessment",
+      "movedCount_one": "{{count}} skill moved",
+      "movedCount_other": "{{count}} skills moved",
+      "fundamentals": "Fundamentals",
+      "skillsTitle_one": "Your skill",
+      "skillsTitle_other": "Your {{count}} skills",
+      "skillsLegend": "bar = latest assessment · tick = previous · sorted by change",
+      "skillsLegendLive": "bar = sessions average · tick = latest assessment · sorted by change",
+      "skillTip": "{{prev}} → {{cur}}"
+    },
     "title": "Analytics",
     "subtitle": "Track your improvement over time",
     "tabs": {
@@ -1796,7 +2016,39 @@
       "noMistake": "No mistake"
     }
   },
+  "statsSections": {
+    "label": "Analysis sections",
+    "tab": {
+      "semaine": "Your week",
+      "gagner": "What makes you win",
+      "leviers": "Your levers",
+      "profil": "Profile",
+      "champions": "Champions",
+      "habitudes": "Habits and matches",
+      "moyennes": "Averages"
+    },
+    "week": {
+      "priority": "Priority of the week"
+    },
+    "levers": {
+      "none": "Not enough games this season to tell yet."
+    },
+    "profile": {
+      "falls": "It is slipping: {{older}} over your last {{count}}.",
+      "rises": "It is improving: {{older}} over your last {{count}}.",
+      "noEngine": "The engine figures show up with games that have a timeline."
+    },
+    "champions": {
+      "noGroup": "Join a team to see who you win with.",
+      "noDuo": "No ranked game with a teammate yet."
+    },
+    "habits": {
+      "none": "Your play habits show up after a few ranked games."
+    }
+  },
   "statsAvg": {
+    "totalsLine": "{{games}} games in total · average KDA {{kda}} · CS/min {{cs}} · vision {{vision}} · objectives met {{objectives}} % · {{sessions}} sessions",
+    "noDataTip": "No data yet for these measures.",
     "avgOf_one": "avg of {{count}} game",
     "avgOf_other": "avg of {{count}} games",
     "subtitle": "What makes you win, your averages and your progression over time",
@@ -1814,6 +2066,8 @@
       "insights": "Insights"
     },
     "progTable": {
+      "counts": "{{valued}} measures with a value · {{empty}} without data, grouped below",
+      "noData": "No data in these snapshots:",
       "stat": "Stat",
       "snapshot": "Snapshot {{n}}",
       "diff": "Change",
@@ -2021,7 +2275,11 @@
     "availableTitle": "Update available",
     "availableDesc": "A new version is being downloaded in the background.",
     "readyTitle": "Update ready",
-    "readyDesc": "Restart the app to apply the update.",
+    "readyDesc": "It installs by itself as soon as you are away, outside a game. You can also restart now.",
+    "updatedTitle": "Ascend is up to date ({{version}})",
+    "offeredTitle": "Update ready — restart whenever you like",
+    "offeredDesc": "It could not install by itself. Save what you are doing, then restart.",
+    "whatsNew": "See what's new",
     "restart": "Restart now",
     "availableVersion": "Version {{version}} is downloading…",
     "checkBusy": "Update check in progress",
@@ -2406,12 +2664,11 @@
       "import": "Import games",
       "players": "Players",
       "playersHint": "per-game average · click a header to sort, a row for the detail",
-      "above": "above the role reference",
-      "below": "below",
-      "refShort": "reference: {{label}}, same role · lighter columns",
-      "refLegend": "Reference: {{label}}, same role.",
-      "gapAbove": "{{pct}} % above the role reference ({{ref}}, SoloQ reference)",
-      "gapBelow": "{{pct}} % below the role reference ({{ref}}, SoloQ reference)",
+      "bestInTeam": "best in the team",
+      "worstInTeam": "weakest in the team",
+      "lowerPanel": "Carry, detail and sheets",
+      "detailOf": "Detail: {{name}}",
+      "detailTitle": "Player detail",
       "col": {
         "games": "Games",
         "trend": "8 wk"
@@ -2424,7 +2681,6 @@
       "teamRowHint": "total or average",
       "gamesCount_one": "{{count}} game",
       "gamesCount_other": "{{count}} games",
-      "noReference": "No role reference for this season.",
       "kpi": {
         "wr": "Team winrate",
         "record": "{{wins}} W · {{losses}} L",
@@ -2453,7 +2709,6 @@
       "detail": {
         "record": "{{wins}} W · {{losses}} L",
         "played": "{{n}}/{{total}} games",
-        "vsRef": "{{pct}} % vs reference",
         "perGame": "{{v}} per game",
         "dmgPerMin": "Damage/min",
         "taken": "Taken",
@@ -2749,6 +3004,7 @@
       "cacheNoteWeb": "Games already read by other players come back faster; the rest is read again from Riot."
     },
     "draft": {
+      "savedDrafts": "Saved drafts",
       "saved": "Draft saved",
       "duplicated": "Draft duplicated",
       "confirmDelete": "Delete this draft?",
@@ -4251,6 +4507,7 @@
   },
   "web": {
     "nav": {
+      "sessionsReview": "Sessions review",
       "home": "Home",
       "reviews": "Reviews",
       "scrims": "Scrims",
@@ -4530,7 +4787,8 @@
       "day": "Day",
       "start": "Start",
       "end": "End",
-      "endBeforeStart": "The end must be after the start ({{time}}).",
+      "endBeforeStart": "The length must be between 5 min and 24 h (start {{time}}).",
+      "nextDay": "next day",
       "freeHint_one": "Free for the {{count}} starter from {{from}} to {{to}} · duration {{duration}}",
       "freeHint_other": "Free for the {{count}} starters from {{from}} to {{to}} · duration {{duration}}",
       "durationH": "{{h}} h",
@@ -4956,7 +5214,56 @@
       "failed": "Couldn’t update your agreement"
     }
   },
+  "mgmt": {
+    "overviewViews": {
+      "label": "Overview",
+      "team": "The team",
+      "me": "For me"
+    },
+    "cockpit": {
+      "label": "What needs you",
+      "next": "Next event",
+      "noEvent": "Nothing planned",
+      "available": "{{available}}/{{total}} available",
+      "vs": "vs {{name}}",
+      "tasks": "Open tasks",
+      "late_one": "{{count}} late",
+      "late_other": "{{count}} late",
+      "onTime": "All on time",
+      "allDone": "All done",
+      "wellbeing": "Mood",
+      "moodDown_one": "{{count}} player going down",
+      "moodDown_other": "{{count}} players going down",
+      "moodOk": "Nobody going down",
+      "trials": "Trials",
+      "trialsRunning_one": "{{count}} trial running",
+      "trialsRunning_other": "{{count}} trials running",
+      "noTrial": "No trial running",
+      "roster": "Roster",
+      "members_one": "{{count}} member",
+      "members_other": "{{count}} members"
+    }
+  },
   "teamOps": {
+    "newTask": "New task",
+    "dueLabel": "Due date",
+    "progress": "{{done}} tasks done out of {{total}}",
+    "doneShort": "done",
+    "markDone": "Mark as done",
+    "reopen": "Reopen",
+    "due": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "late_one": "{{count}} d late",
+      "late_other": "{{count}} d late"
+    },
+    "group": {
+      "late": "Late",
+      "week": "This week",
+      "later": "Later",
+      "noDate": "No due date",
+      "done": "Done"
+    },
     "assignedCount_one": "{{count}} person",
     "assignedCount_other": "{{count}} people",
     "everyone": "Everyone",
@@ -5049,6 +5356,13 @@
     }
   },
   "plan": {
+    "tabs": {
+      "label": "Plan sections",
+      "plan": "What the app suggests",
+      "coach": "From your coach",
+      "history": "Experiments history",
+      "noHistory": "No finished experiment yet."
+    },
     "weekStreak_one": "This week: {{count}} session",
     "weekStreak_other": "This week: {{count}} sessions",
     "weeksInARow_one": "{{count}} week in a row",
@@ -5371,11 +5685,59 @@
       "waitingReference": "Bar: your usual range (p25 to p75 over your recent games), your current value as a tick. The reference for your level shows up as soon as your games are analysed.",
       "leadVerdict": "When you are ahead at 15:00 you win {{ahead}}% of the time; behind, {{behind}}%.",
       "leadHint": "Each point is a game, n = {{n}}.",
+      "leadAhead": "ahead: {{rate}} wins",
+      "leadBehind": "behind: {{rate}}",
       "afterTwo": "After 2 losses in a row, your win rate drops to {{winrate}}% (n = {{n}}).",
       "referenceNote": "Bar: your usual range (p25 to p75 over your recent games), your current value as a tick. Reference column: median of {{label}} in your role (win rate and score have none)."
     }
   },
   "appearance": {
+    "v4": {
+      "yours": "Yours",
+      "warnIcon": "This combination has too little contrast",
+      "editorTitle": "Your theme",
+      "editorHint": "Pick the colours one by one: sidebar, background, text, cards and accent. The rest (titles, borders, data colours) is computed to stay readable. Nothing is refused.",
+      "sidebar": "Sidebar",
+      "ground": "App background",
+      "text": "Text",
+      "surface": "Cards",
+      "accent": "Accent (active item, buttons)",
+      "border": "Borders",
+      "borderAuto": "Computed",
+      "borderPick": "Pick one (otherwise computed)",
+      "warnTitle_one": "1 pair is below the reading threshold",
+      "warnTitle_other": "{{count}} pairs are below the reading threshold",
+      "warnLine": "⚠ {{pair}}: Lc {{lc}} (needs {{min}})",
+      "fix": "Fix",
+      "keptLast": "The app keeps the last readable theme. The preview shows yours.",
+      "appliedAnyway": "This theme is applied to the whole app, even below the threshold.",
+      "applyAnyway": "Apply anyway",
+      "shareTitle": "Share code",
+      "copy": "Copy my code",
+      "import": "Import",
+      "shareHint": "An ASC1-… code holds your colours: paste another player’s to import it.",
+      "codeBad": "This code is not valid.",
+      "codeCopied": "Code copied.",
+      "codeImported": "Theme imported.",
+      "contrasts": "Measured contrast",
+      "contrastNote": "Lc: APCA readability contrast, higher is better. Reaching the threshold is readable.",
+      "sampleWr": "Wins",
+      "pair": {
+        "title": "Title on the background",
+        "text": "Text on the background",
+        "cardText": "Text on a card",
+        "low": "Secondary text on a card",
+        "sidebar": "Sidebar text",
+        "active": "Active sidebar item",
+        "accent": "Accent on a card",
+        "button": "Button text",
+        "fatale": "Loss on a card",
+        "grave": "“?” on a card",
+        "win": "Win on a card",
+        "blue": "Blue data on a card",
+        "border": "Card border"
+      }
+    },
     "title": "Appearance",
     "desc": "Color theme and background — everything applies live, no restart needed.",
     "themes": "Color theme",
@@ -5768,7 +6130,7 @@
     "ranking": {
       "title": "Ranked by frequency",
       "none": "No mistakes from this family in the period.",
-      "legend": "Bar length: how often, against the most frequent mistake. Its shades: the severity (above); hover a bar for the detail. « Effect on your wins » compares your win rate with and without the mistake."
+      "legend": "Bar length: how often, against the most frequent mistake. Its patterns: the severity (solid, hatched, striped, outline, above); hover a bar for the detail. « Effect on your wins » compares your win rate with and without the mistake."
     },
     "trend": {
       "title": "Trend",
@@ -7534,9 +7896,24 @@
   "prioRules": {
     "justifiedByTitle": "Justified objectives, by reason",
     "examplesTitle": "Timed examples",
-    "reason": {"outnumbered":"we were outnumbered","jungle-out":"our jungler was dead","jungle-away":"our jungler was on the other side of the map","garbage":"game already decided"},
-    "verdict": {"traded":"traded","no-trade":"no trade","justified":"justified"},
-    "kindOne": {"dragon":"Dragon","elder":"Elder","grubs":"Grubs","herald":"Herald","baron":"Baron"},
+    "reason": {
+      "outnumbered": "we were outnumbered",
+      "jungle-out": "our jungler was dead",
+      "jungle-away": "our jungler was on the other side of the map",
+      "garbage": "game already decided"
+    },
+    "verdict": {
+      "traded": "traded",
+      "no-trade": "no trade",
+      "justified": "justified"
+    },
+    "kindOne": {
+      "dragon": "Dragon",
+      "elder": "Elder",
+      "grubs": "Grubs",
+      "herald": "Herald",
+      "baron": "Baron"
+    },
     "exampleLine": "{{kind}} given up: {{verdict}}",
     "verdictHelp": "Traded: what you took on the other side is worth at least the objective given up. No trade: nothing equivalent taken elsewhere. Justified: one of the reasons above.",
     "sectionPrio": "Prio",
@@ -7752,7 +8129,9 @@
       "zoom": "Zoom",
       "zoomIn": "Zoom in the timeline (+)",
       "zoomOut": "Zoom out of the timeline (−)",
-      "shortcuts": "Keyboard shortcuts"
+      "shortcuts": "Keyboard shortcuts",
+      "fsLock": "Double-click: keep it shown in fullscreen",
+      "fsUnlock": "Kept in fullscreen · double-click to stop"
     },
     "pos": {
       "right": "right",
@@ -7825,7 +8204,8 @@
       "moments_one": "{{count}} moment",
       "moments_other": "{{count}} moments",
       "deleteVideo": "Delete the video",
-      "deleteReview": "Delete the review"
+      "deleteReview": "Delete the review",
+      "filesToggle": "File, clips and YouTube"
     }
   },
   "guestMark": {
@@ -8294,6 +8674,18 @@
     "novice": "New to this? Ascend guides you step by step after your first game."
   },
   "coachingV2": {
+    "vodViews": {
+      "label": "VOD review view",
+      "sessions": "VOD sessions",
+      "codex": "Team Codex"
+    },
+    "tabs": {
+      "label": "Player dossier",
+      "plan": "Plan and goals",
+      "journal_one": "Session journal ({{count}} day)",
+      "journal_other": "Session journal ({{count}} days)",
+      "notes": "Notes and diagnostics"
+    },
     "rosterLabel": "Players",
     "roster": "Roster · {{count}}",
     "alertDot": "Alert",

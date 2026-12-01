@@ -124,7 +124,7 @@ export interface RiotGameEntry {
 
 export function HistoryPage() {
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="space-y-2 animate-fade-in">
       <PageHeader />
       <HistoryList />
     </div>
@@ -134,9 +134,11 @@ export function HistoryPage() {
 function PageHeader() {
   const { t } = useTranslation()
   return (
-    <div>
-      <h1 className="t-page">{t('history.title')}</h1>
-      <p className="mt-1 text-sm text-ink-low">{t('history.subtitle')}</p>
+    // Layout audit 02/12: the header on one line; the filters and the pagination stay at the top while the list scrolls
+    // (a long list is the one legitimate scroll).
+    <div className="flex min-h-10 items-baseline gap-3">
+      <h1 className="t-page shrink-0">{t('history.title')}</h1>
+      <p className="truncate text-sm text-ink-low">{t('history.subtitle')}</p>
     </div>
   )
 }
@@ -298,6 +300,7 @@ function HistoryList() {
 
   return (
     <div className="space-y-3">
+      <div className="sticky top-0 z-20 -mx-1 space-y-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 py-1.5 backdrop-blur-sm">
       {/* One filter bar, and the total */}
       <div className="flex flex-wrap items-center gap-2">
         {user?.mainRole && (
@@ -335,6 +338,7 @@ function HistoryList() {
           </div>
         </div>
       )}
+      </div>
 
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 text-sm" role="status">

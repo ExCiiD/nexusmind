@@ -125,9 +125,13 @@ export const SUPPORT_RADAR_AXES: RadarAxisDef[] = [
   { key: 'cc', label: 'CC/m', unit: '', min: 0, max: 3, pick: (s) => s?.combat?.ccPerMin ?? null },
 ]
 
-/** Axis set for the user's main role (Riot `teamPosition` values). */
-export function radarAxesForRole(role: string | null | undefined): RadarAxisDef[] {
-  return role === 'UTILITY' || role === 'SUPPORT' ? SUPPORT_RADAR_AXES : RADAR_AXES
+/**
+ * Axis set of the « Empreinte » — LOCKED by the user (02/12/2026, docs/DECISIONS.md): always the 9 KPIs of RADAR_AXES
+ * (KDA, CS/m, Gold/m, DMG/m, KP, FB, CS@15, XP@15, Gold@15), every role, every screen. Never change, add or remove an
+ * axis unless the user asks. SUPPORT_RADAR_AXES stays defined but unused by the Empreinte.
+ */
+export function radarAxesForRole(_role?: string | null): RadarAxisDef[] {
+  return RADAR_AXES
 }
 
 export interface RadarAxisPoint {

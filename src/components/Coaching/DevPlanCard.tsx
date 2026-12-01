@@ -4,7 +4,6 @@ import { ClipboardList, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
@@ -57,7 +56,7 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
     return (
       <section data-testid="dev-plan">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="t-panel">{t('devPlan.title', { defaultValue: 'Development plan' })}</h3>
+          <h3 className="t-panel">{t('devPlan.title', { defaultValue: 'Development plan' })}{plan?.title && <span className="ml-2 text-sm font-medium text-ink-low">· {plan.title}</span>}</h3>
           {plan && (plan.periodStart || plan.periodEnd) && <span className="text-xs font-medium tabular-nums text-ink-low">{dm(plan.periodStart)} → {dm(plan.periodEnd)}</span>}
         </div>
         {plan === null ? (
@@ -67,9 +66,8 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
               : <p className="text-sm text-ink">{t('devPlan.none', { defaultValue: 'No development plan yet.' })}</p>}
           </div>
         ) : (
-          <div className="mt-3 space-y-4">
-            {plan.title && <p className="text-sm font-medium text-ink-hi">{plan.title}</p>}
-            <div className="space-y-2">
+          <div className="mt-2 space-y-3">
+            <div className={mode === 'staff' ? '' : 'space-y-2'}>
               {plan.axes.map((axis) => (
                 <AxisRow key={axis.id} axis={axis} mode={mode} label={labelOf(axis.fundamentalId)} onChanged={load} />
               ))}
@@ -109,7 +107,7 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
                 </span>
               )}
             </div>
-            <div className="space-y-2">
+            <div className={mode === 'staff' ? '' : 'space-y-2'}>
               {plan.axes.map((axis) => (
                 <AxisRow key={axis.id} axis={axis} mode={mode} label={labelOf(axis.fundamentalId)} onChanged={load} />
               ))}
@@ -174,51 +172,57 @@ function AxisRow({ axis, mode, label, onChanged }: { axis: DevPlan['axes'][numbe
     }
   }
 
-  return (
-    <div className="space-y-2 rounded-lg border border-hextech-border-dim p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="text-xs font-medium uppercase tracking-wide text-hextech-gold">{label}</span>
-          <p className="text-sm text-hextech-text">{axis.targetText}</p>
-        </div>
-        {mode === 'staff' ? (
-          <div className="flex items-center gap-2">
+  // Layout audit 02/12 (Coaching › Joueurs): for the staff, one row per axis (fundamental, target, state, delete) and
+  // the player's note under it, instead of a card each.
+  if (mode === 'staff') {
+    return (
+      <div className="border-b border-rule py-1.5 last:border-b-0">
+        <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-3">
+          <span className="truncate text-[13px] font-semibold text-ink-hi">{label}</span>
+          <p className="min-w-0 text-[13px] text-ink">{axis.targetText}</p>
+          <div className="flex items-center gap-1.5">
             <Select value={axis.status} onValueChange={(v) => setStatus(v as 'active' | 'done' | 'dropped')}>
-              <SelectTrigger aria-label={t('a11y.axisStatus')} className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('a11y.axisStatus')} className="h-8 w-28"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="active">{t('devPlan.status.active', { defaultValue: 'Active' })}</SelectItem>
                 <SelectItem value="done">{t('devPlan.status.done', { defaultValue: 'Done' })}</SelectItem>
                 <SelectItem value="dropped">{t('devPlan.status.dropped', { defaultValue: 'Dropped' })}</SelectItem>
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" onClick={remove} onBlur={() => setConfirmingDelete(false)}
+            <Button size="sm" variant="ghost" onClick={remove} onBlur={() => setConfirmingDelete(false)}
               aria-label={t('devPlan.deleteAxis', { defaultValue: 'Delete this axis' })}
-              className={cn('gap-1 text-hextech-red hover:text-hextech-red', !confirmingDelete && 'px-2')}>
+              className={cn('h-8 gap-1 text-hextech-red hover:text-hextech-red', !confirmingDelete && 'px-2')}>
               <Trash2 className="h-3.5 w-3.5" />{confirmingDelete && t('devPlan.confirmDeleteAxis', { defaultValue: 'Delete?' })}
             </Button>
           </div>
-        ) : (
-          <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-medium', axis.status === 'done' ? 'bg-hextech-green/10 text-hextech-green' : axis.status === 'dropped' ? 'bg-hextech-text-dim/10 text-hextech-text-dim' : 'bg-hextech-gold/10 text-hextech-gold')}>
-            {t(`devPlan.status.${axis.status}`)}
-          </span>
-        )}
-      </div>
-      {mode === 'player' && (
-        <div className="space-y-2 pt-1">
-          <label className="flex items-center gap-2 text-sm text-hextech-text">
-            <input type="checkbox" checked={axis.progress?.playerMarkedDone ?? false} onChange={toggleDone} className="h-4 w-4 accent-hextech-gold" />
-            {t('devPlan.markedDone', { defaultValue: 'I consider this done' })}
-          </label>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000}
-            placeholder={t('devPlan.notePlaceholder', { defaultValue: 'How is it going? (visible to your coach)' })} />
-          <Button size="sm" variant="outline" onClick={saveNote} disabled={saving}>
-            {saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('devPlan.saveNote', { defaultValue: 'Save note' })}
-          </Button>
         </div>
-      )}
-      {mode === 'staff' && axis.progress?.playerNote && (
-        <p className="rounded bg-hextech-elevated/30 p-2 text-xs italic text-hextech-text-dim">{axis.progress.playerNote}</p>
-      )}
+        {axis.progress?.playerNote && <p className="mt-0.5 pl-[calc(11rem+0.75rem)] text-xs italic text-ink-low">« {axis.progress.playerNote} »</p>}
+      </div>
+    )
+  }
+
+  // Layout audit 02/12 (Mon plan): the axis on one line (fundamental, target, state), then « done » + my note + save
+  // on one line (the 2-row text area and its button under it took 210 px an axis).
+  return (
+    <div className="space-y-1.5 rounded-lg border border-hextech-border-dim px-3 py-2">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <span className="text-xs font-medium uppercase tracking-wide text-hextech-gold">{label}</span>
+        <p className="min-w-0 flex-1 text-sm text-hextech-text">{axis.targetText}</p>
+        <span className={cn('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', axis.status === 'done' ? 'bg-hextech-green/10 text-hextech-green' : axis.status === 'dropped' ? 'bg-hextech-text-dim/10 text-hextech-text-dim' : 'bg-hextech-gold/10 text-hextech-gold')}>
+          {t(`devPlan.status.${axis.status}`)}
+        </span>
+      </div>
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void saveNote() }}>
+        <label className="flex shrink-0 items-center gap-2 text-[13px] text-hextech-text">
+          <input type="checkbox" checked={axis.progress?.playerMarkedDone ?? false} onChange={toggleDone} className="h-4 w-4 accent-hextech-gold" />
+          {t('devPlan.markedDone', { defaultValue: 'I consider this done' })}
+        </label>
+        <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="h-8 min-w-[12rem] flex-1 text-[13px]"
+          placeholder={t('devPlan.notePlaceholder', { defaultValue: 'How is it going? (visible to your coach)' })} aria-label={t('devPlan.notePlaceholder', { defaultValue: 'How is it going? (visible to your coach)' })} />
+        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={saving}>
+          {saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('devPlan.saveNote', { defaultValue: 'Save note' })}
+        </Button>
+      </form>
     </div>
   )
 }
@@ -292,7 +296,7 @@ function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: s
   }
 
   return (
-    <div className="space-y-2 border-t border-hextech-border-dim pt-3">
+    <div className="space-y-1.5 border-t border-hextech-border-dim pt-2">
       <h4 className="text-sm font-medium text-hextech-text-bright">{t('devPlan.checkins', { defaultValue: '1:1 check-ins' })}</h4>
       {checkins.length > 0 && (
         <ul className="space-y-1 text-xs text-hextech-text-dim">
@@ -302,12 +306,12 @@ function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: s
         </ul>
       )}
       {mode === 'staff' && (
-        <div className="flex gap-2">
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} maxLength={4000} className="flex-1" placeholder={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} />
-          <Button size="sm" aria-label={t('common.add')} onClick={add} disabled={adding || !note.trim()}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={4000} className="h-9 flex-1" placeholder={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} aria-label={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} />
+          <Button type="submit" size="sm" className="h-9" aria-label={t('common.add')} disabled={adding || !note.trim()}>
             {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
-        </div>
+        </form>
       )}
     </div>
   )

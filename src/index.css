@@ -37,6 +37,8 @@
   --text-hi: #F3EFEB;
   /* Accent: the active state only. */
   --accent: #F3DE8C;
+  /* Lot 17: the fill of buttons (the accent moved just enough for its label to reach Lc 75); the accent keeps its hue for text and lines. */
+  --accent-fill: var(--accent);
   --on-accent: #000000;
 
   /* Data colours, the same in the four themes. */
@@ -102,6 +104,10 @@
   --sidebar-hover: #251B11;
   --sidebar-active: #372C18;
   --sidebar-active-text: #F3DE8C;
+  /* The sidebar's own text levels, derived from ITS background (Lot 17), not from the app's. */
+  --sidebar-text: var(--text);
+  --sidebar-text-hi: var(--text-hi);
+  --sidebar-text-low: var(--text-low);
   --link: #CDC3AF;
   --divider: var(--rule);
 
@@ -324,3 +330,73 @@ h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.62
     transition: none !important;
   }
 }
+
+/*
+ * Sidebar sections (rev 4, 02/12): « Cendre et or » rule between two sections, a thin gold line fading at both ends with a
+ * small gem at its centre. When the pointer enters the section below it, a glint crosses the rule once (transform and
+ * opacity only, 360 ms); nothing moves on a row hover. Reduced motion: the global rule above cuts the animation.
+ */
+.nav-section-title {
+  margin: 0 0 3px;
+  padding: 0 12px;
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--series-gold) 78%, var(--text-low));
+}
+.nav-rule {
+  position: relative;
+  height: 13px;
+  margin: 4px 4px 4px;
+  overflow: hidden;
+}
+.nav-rule::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--series-gold) 70%, transparent) 30%, color-mix(in srgb, var(--series-gold) 70%, transparent) 70%, transparent);
+}
+.nav-rule::after {
+  content: '';
+  position: absolute;
+  inset: 5px auto auto 0;
+  width: 38%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--series-gold), transparent);
+  opacity: 0;
+  transform: translateX(-100%);
+  will-change: transform, opacity;
+}
+.nav-rule-gem {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  rotate: 45deg;
+  background: var(--sidebar-bg, var(--bg));
+  border: 1px solid var(--series-gold);
+  box-shadow: 0 0 0 2px var(--sidebar-bg, var(--bg));
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms;
+}
+@media (hover: hover) {
+  .nav-section:hover > .nav-rule::after { animation: nav-glint 360ms cubic-bezier(0.23, 1, 0.32, 1) 1; }
+  .nav-section:hover > .nav-rule .nav-rule-gem { transform: scale(1.18); background: color-mix(in srgb, var(--series-gold) 40%, var(--sidebar-bg, var(--bg))); }
+}
+@keyframes nav-glint {
+  0% { opacity: 0; transform: translateX(-100%); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(270%); }
+}
+
+/* Lot 17: a filled accent surface (buttons) uses --accent-fill; text-brand, borders and dots keep --accent. */
+.bg-brand { background-color: var(--accent-fill); }
+
+/* Inside the sidebar every text level reads the sidebar's own tokens, so the text stays readable on ITS background. */
+.app-sidebar { --text: var(--sidebar-text); --text-hi: var(--sidebar-text-hi); --text-low: var(--sidebar-text-low); color: var(--sidebar-text); }

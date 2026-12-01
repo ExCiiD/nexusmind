@@ -24,40 +24,30 @@ const signed = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Ma
  * the number always written, the bar only to compare (Tufte). Each view hides itself without data and says why when it
  * is a data limit (no group, no timeline), never an invented line.
  */
-export function StatsSeason({ queue, patch }: { queue: ProgressQueue; patch: string | null }) {
-  const { t } = useTranslation()
+/** The season views' data (Stats nuit) for the filters, with the active group's member names; undefined while loading. */
+export function useStatsNight(queue: ProgressQueue, patch: string | null) {
   const collab = useCollab()
   const stored = useActiveGroupStore((s) => s.groupId)
   const group = resolveActiveGroup(collab.groups, stored)
   const query: StatsNightQuery = { queue, patch, groupId: group?.id ?? null }
-  const night = useCachedQuery<StatsNight | null>(`stats-night:${JSON.stringify(query)}`, async () => {
+  const q = useCachedQuery<StatsNight | null>(`stats-night:${JSON.stringify(query)}`, async () => {
     const api = window.api as unknown as { statsNightGet?: (q?: StatsNightQuery) => Promise<StatsNight> }
     return api.statsNightGet ? api.statsNightGet(query) : null
-  }).data ?? null
-  const figures = useCachedQuery<EngineFigures | null>(`engine-figures:${queue}`, async () => {
-    const api = window.api as unknown as { engineFiguresGet?: (q?: { queue?: ProgressQueue }) => Promise<EngineFigures> }
-    return api.engineFiguresGet ? api.engineFiguresGet({ queue: queue === 'both' ? 'both' : queue }) : null
-  }).data ?? null
+  })
   const names = new Map<string, string>()
   for (const m of group?.members ?? []) names.set(m.userId, m.displayName || m.riotId || m.userId)
+  const night = q.error ? null : q.data
+  return { night: night && night.games > 0 ? night : night === undefined ? undefined : null, names, hasGroup: !!group }
+}
 
-  if (!night && !figures) return null
-  return (
-    <>
-      {night && night.games > 0 && (
-        <>
-          <p className="t-meta">{t('statsSeason.basis', { count: night.games })}</p>
-          <PoolView night={night} />
-          <RolesView night={night} />
-          <TimeView night={night} />
-          <SittingView night={night} />
-          <SynergyView night={night} names={names} hasGroup={!!group} />
-          <ObjectivesView night={night} />
-        </>
-      )}
-      {figures && figures.games > 0 && <EngineView figures={figures} />}
-    </>
-  )
+/** The engine's figures (Moteur nuit) for a queue; undefined while loading. */
+export function useEngineFigures(queue: ProgressQueue) {
+  const q = useCachedQuery<EngineFigures | null>(`engine-figures:${queue}`, async () => {
+    const api = window.api as unknown as { engineFiguresGet?: (q?: { queue?: ProgressQueue }) => Promise<EngineFigures> }
+    return api.engineFiguresGet ? api.engineFiguresGet({ queue: queue === 'both' ? 'both' : queue }) : null
+  })
+  const figures = q.error ? null : q.data
+  return figures && figures.games > 0 ? figures : figures === undefined ? undefined : null
 }
 
 function Heading({ id, title, hint }: { id: string; title: string; hint?: string }) {
@@ -83,7 +73,8 @@ function RateCell({ line }: { line: Pick<PerfLine, 'winRate' | 'games'> }) {
   )
 }
 
-function PoolView({ night }: { night: StatsNight }) {
+/** The champion pool, one table (Lot 16): the season pool with the deaths per game of the insights pool. */
+export function PoolView({ night, deaths }: { night: StatsNight; deaths?: Map<string, number> }) {
   const { t } = useTranslation()
   if (night.pool.length === 0) return null
   return (
@@ -93,7 +84,7 @@ function PoolView({ night }: { night: StatsNight }) {
         <caption className="sr-only">{t('statsSeason.pool.title')}</caption>
         <thead><tr>
           <Th>{t('statsSeason.col.champion')}</Th><Th align="right">{t('statsSeason.col.games')}</Th><Th align="right">{t('statsSeason.col.winRate')}</Th>
-          <Th align="right">KDA</Th><Th align="right">CS/min</Th><Th align="right">{t('statsSeason.col.score')}</Th><Th>{t('statsSeason.col.trend')}</Th>
+          <Th align="right">KDA</Th><Th align="right">CS/min</Th><Th align="right">{t('statsInsights.pool.deaths')}</Th><Th align="right">{t('statsSeason.col.score')}</Th><Th>{t('statsSeason.col.trend')}</Th>
         </tr></thead>
         <tbody>
           {night.pool.slice(0, 12).map((c) => {
@@ -105,6 +96,7 @@ function PoolView({ night }: { night: StatsNight }) {
                 <Td numeric><RateCell line={c} /></Td>
                 <Td numeric>{c.kda == null ? '—' : nf(c.kda, 2)}</Td>
                 <Td numeric>{c.csPerMin == null ? '—' : nf(c.csPerMin, 1)}</Td>
+                <Td numeric>{deaths?.get(c.champion) == null ? '—' : nf(deaths.get(c.champion)!, 1)}</Td>
                 <Td numeric>{c.score == null ? '—' : nf(c.score, 1)}</Td>
                 <Td>{w ? <span className={cn('text-[13px] font-medium', w.tone === 'win' ? 'text-win' : w.tone === 'grave' ? 'text-grave' : 'text-ink')}>{t(`dashboard.mistakes.trendWord.${w.key}`)}</span> : <span className="text-xs text-ink-low" title={t('statsSeason.trendMissing')}>—</span>}</Td>
               </Tr>
@@ -117,7 +109,7 @@ function PoolView({ night }: { night: StatsNight }) {
   )
 }
 
-function RolesView({ night }: { night: StatsNight }) {
+export function RolesView({ night }: { night: StatsNight }) {
   const { t } = useTranslation()
   if (night.roles.length < 1) return null
   return (
@@ -150,17 +142,17 @@ function RolesView({ night }: { night: StatsNight }) {
 function RateColumns({ items, label }: { items: Array<{ key: string; short: string; line: PerfLine }>; label: string }) {
   const { t } = useTranslation()
   return (
-    <ul className="flex max-w-xl items-end gap-1" aria-label={label}>
+    <ul className="flex max-w-xl items-end gap-0.5 xl:gap-1" aria-label={label}>
       {items.map(({ key, short, line }) => {
         const small = line.games < MIN_N
         return (
-          <li key={key} className="flex min-w-[2rem] flex-1 flex-col items-center gap-1" aria-label={t('statsSeason.columnLabel', { name: short, rate: pct(line.winRate), count: line.games })}>
+          <li key={key} className="flex min-w-0 flex-1 flex-col items-center gap-1" aria-label={t('statsSeason.columnLabel', { name: short, rate: pct(line.winRate), count: line.games })}>
             <span className={cn('text-xs tabular-nums', small ? 'text-ink-low' : 'text-ink-hi')}>{line.winRate == null ? '—' : Math.round(line.winRate * 100)}</span>
             <span aria-hidden className="relative flex h-16 w-full items-end bg-rule/40">
-              <span className="w-full bg-ink" style={{ height: `${Math.round((line.winRate ?? 0) * 100)}%`, opacity: small ? 0.35 : 0.9 }} />
+              <span className={cn('w-full', (line.winRate ?? 0) >= 0.5 ? 'bg-win' : 'bg-grave')} style={{ height: `${Math.round((line.winRate ?? 0) * 100)}%`, opacity: small ? 0.35 : 0.9 }} />
               <span className="absolute inset-x-0 top-1/2 h-px bg-rule-strong" />
             </span>
-            <span className="text-[11px] text-ink-low">{short}</span>
+            <span className="text-[10px] tracking-tight text-ink-low xl:text-[11px] xl:tracking-normal">{short}</span>
             <span className="text-[11px] tabular-nums text-ink-low">{line.games}</span>
           </li>
         )
@@ -169,7 +161,7 @@ function RateColumns({ items, label }: { items: Array<{ key: string; short: stri
   )
 }
 
-function TimeView({ night }: { night: StatsNight }) {
+export function TimeView({ night }: { night: StatsNight }) {
   const { t } = useTranslation()
   const { byWeekday, byDayPart } = night.time
   if (byWeekday.length === 0 && byDayPart.length === 0) return null
@@ -193,7 +185,7 @@ function TimeView({ night }: { night: StatsNight }) {
   )
 }
 
-function SittingView({ night }: { night: StatsNight }) {
+export function SittingView({ night }: { night: StatsNight }) {
   const { t } = useTranslation()
   const s = night.sitting
   if (s.byPosition.length < 2) return null
@@ -207,7 +199,7 @@ function SittingView({ night }: { night: StatsNight }) {
   )
 }
 
-function SynergyView({ night, names, hasGroup }: { night: StatsNight; names: Map<string, string>; hasGroup: boolean }) {
+export function SynergyView({ night, names, hasGroup }: { night: StatsNight; names: Map<string, string>; hasGroup: boolean }) {
   const { t } = useTranslation()
   const nameOf = (key: string | null | undefined) => (key && names.get(key)) || key || '—'
   if (!hasGroup) return null
@@ -252,7 +244,7 @@ function SynergyView({ night, names, hasGroup }: { night: StatsNight; names: Map
   )
 }
 
-function ObjectivesView({ night }: { night: StatsNight }) {
+export function ObjectivesView({ night }: { night: StatsNight }) {
   const { t } = useTranslation()
   const weeks = night.objectives
   if (weeks.length === 0) return null
@@ -260,15 +252,15 @@ function ObjectivesView({ night }: { night: StatsNight }) {
   return (
     <section aria-labelledby="ss-obj">
       <Heading id="ss-obj" title={t('statsSeason.objectives.title')} hint={t('statsSeason.objectives.hint')} />
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {weeks.slice(-12).map((w) => (
-          <li key={w.week} className="flex items-center gap-3 text-[13px]">
-            <span className="w-32 shrink-0 whitespace-nowrap text-ink-low">{t('statsSeason.objectives.weekOf', { date: week(w.week) })}</span>
-            <span aria-hidden className="relative h-2 flex-1 bg-rule/40">
+          <li key={w.week} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+            <span className="w-[6.5rem] shrink-0 whitespace-nowrap text-ink-low">{t('statsSeason.objectives.weekOf', { date: week(w.week) })}</span>
+            <span aria-hidden className="relative order-3 h-1.5 basis-full bg-rule/40">
               <span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${w.total ? (w.met / w.total) * 100 : 0}%` }} />
               <span className="absolute inset-y-0 bg-ink/40" style={{ left: `${w.total ? (w.met / w.total) * 100 : 0}%`, width: `${w.total ? (w.partial / w.total) * 100 : 0}%` }} />
             </span>
-            <span className="w-28 shrink-0 text-right tabular-nums text-ink-hi">{t('statsSeason.objectives.met', { met: w.met, total: w.total })}</span>
+            <span className="ml-auto shrink-0 whitespace-nowrap text-right tabular-nums text-ink-hi">{t('statsSeason.objectives.met', { met: w.met, total: w.total })}</span>
           </li>
         ))}
       </ul>
@@ -291,7 +283,7 @@ function formatFigure(m: FigureStat['metric'], v: number | null): string {
   return signed(v, Math.abs(v) < 10 ? 1 : 0)
 }
 
-function EngineView({ figures }: { figures: EngineFigures }) {
+export function EngineView({ figures }: { figures: EngineFigures }) {
   const { t } = useTranslation()
   const rows = figures.metrics.filter((m) => m.value != null)
   const rate = (x: { n: number; taken: number }) => (x.n > 0 ? `${Math.round((x.taken / x.n) * 100)} %` : null)

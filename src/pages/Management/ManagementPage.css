@@ -1,0 +1,92 @@
+/*
+ * Management, 02/12 (user: « l'affichage fait un peu vieux bureau de RH, il faut le rendre plus fancy »): the Cendre et
+ * or language of the dashboard (Lot 14) on every tab, scoped to .mg-v so the shared components keep their look
+ * elsewhere: bronze panels with a light top edge, condensed capitals on the page and panel titles, pill tabs, the
+ * cockpit tiles. Theme tokens only (Or, Craie and the other themes follow).
+ */
+.mg-v {
+  --mg-bronze: color-mix(in oklab, var(--series-gold) 42%, var(--rule));
+}
+
+/* Page title (shared header): condensed capitals, as the dashboard. Doubled class: index.css sets h1–h3 outside layers. */
+.mg-v [data-testid='team-section-header'] h1.t-section.t-section,
+.mg-v [data-testid='team-section-header'] h1 {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+
+/* Panels: every Card of the tabs. */
+.mg-v .panel-surface {
+  background: color-mix(in srgb, var(--surface) var(--app-panel-opacity, 90%), transparent);
+  border-color: var(--mg-bronze);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--series-gold) 9%, transparent);
+}
+.mg-v .panel-surface > div:first-child h3:not(.font-sans) {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 17px;
+  line-height: 21px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+.mg-v .panel-surface > div:first-child h3 svg { color: var(--series-gold); }
+
+/* Tabs: pills on one line instead of underlined text. */
+.mg-v [data-testid='section-tabs'] {
+  gap: 6px;
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.mg-v [data-testid='section-tabs'] [role='tab'] {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin: 0;
+  color: var(--text);
+  background: transparent;
+  transition: color 120ms, border-color 120ms, background-color 120ms;
+}
+.mg-v [data-testid='section-tabs'] [role='tab']:hover { color: var(--text-hi); border-color: var(--mg-bronze); }
+.mg-v [data-testid='section-tabs'] [role='tab'][aria-selected='true'] {
+  color: var(--text-hi);
+  border-color: var(--series-gold);
+  background: color-mix(in srgb, var(--series-gold) 12%, transparent);
+  box-shadow: none;
+}
+.mg-v [data-testid='section-tabs'] [role='tab'][aria-selected='true']::after { display: none; }
+.mg-v [data-testid='section-tabs'] [role='tab'] svg { color: var(--series-gold); }
+
+/* Cockpit tiles. */
+.mg-v .mg-tile {
+  background: color-mix(in srgb, var(--surface) var(--app-panel-opacity, 90%), transparent);
+  border: 1px solid var(--mg-bronze);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--series-gold) 9%, transparent);
+  transition: transform 140ms ease-out, border-color 140ms, background-color 140ms;
+}
+.mg-v .mg-tile:hover {
+  border-color: var(--series-gold);
+  background: color-mix(in srgb, var(--series-gold) 7%, var(--surface));
+  transform: translateY(-1px);
+}
+.mg-v .mg-tile:focus-visible { outline: 2px solid var(--series-gold); outline-offset: 2px; }
+.mg-v .mg-tile-alert { border-color: color-mix(in oklab, var(--grave) 60%, var(--rule)); }
+.mg-v .mg-tile-good { border-color: color-mix(in oklab, var(--win) 45%, var(--rule)); }
+.mg-v .mg-num {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-v .mg-tile { transition: none; }
+  .mg-v .mg-tile:hover { transform: none; }
+}
+:root[data-motion='reduced'] .mg-v .mg-tile:hover { transform: none; }

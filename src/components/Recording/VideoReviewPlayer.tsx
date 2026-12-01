@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { deriveOffsetSec, gameTimeToVideoTime } from '@/lib/eventSync'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
-import { ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Sword, Skull, Handshake, Flame, Crown, Eye, Bug, RadioTower, ShieldOff, Shield, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, Crosshair } from 'lucide-react'
+import { ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Sword, Skull, Handshake, Flame, Crown, Eye, Bug, RadioTower, ShieldOff, Shield, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, Crosshair, Lock } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { resolveUnknownDuration } from '@/lib/mediaCore'
@@ -298,6 +298,15 @@ export function VideoReviewPlayer({
     return 'right'
   })
   useEffect(() => { try { localStorage.setItem('nm.player.sidePosition', sidebarPosition) } catch { /* per-device convenience */ } }, [sidebarPosition])
+  // 01/12 (user): in fullscreen the record player's panel is hidden by default; « Panneau » shows it, a double-click on
+  // « Panneau » keeps it shown in every fullscreen (remembered app-wide), a double-click again stops that.
+  const [fsPanelLocked, setFsPanelLocked] = useState<boolean>(() => { try { return localStorage.getItem('nm.player.fsPanelLocked') === '1' } catch { return false } })
+  const fsPanelLockedRef = useRef(fsPanelLocked)
+  fsPanelLockedRef.current = fsPanelLocked
+  /** The windowed position, put back when fullscreen ends (what fullscreen hides is not remembered). */
+  const fsSavedPos = useRef<SidebarPosition | null>(null)
+  /** The position before the first click of a double-click on « Panneau » (the double-click undoes that click). */
+  const panelBeforeClick = useRef<SidebarPosition>('right')
   // Which sidebar sections are visible. The sidebar exists in BOTH windowed
   // and fullscreen modes, and shows several sections AT ONCE (notes +
   // mistakes + bookmarks) — the chips just filter what's listed. Persisted so
@@ -578,6 +587,20 @@ export function VideoReviewPlayer({
   const switchPanelSide = useCallback(() => {
     setSidebarPosition((pos) => (pos === 'hidden' ? lastSideRef.current : pos === 'left' ? 'right' : 'left'))
   }, [])
+  // « Panneau » in fullscreen: a click shows / hides; a double-click (its 2nd click) undoes the 1st and locks / unlocks.
+  const fsPanelClick = useCallback((e: { detail: number }) => {
+    if (e.detail === 2) {
+      const next = !fsPanelLockedRef.current
+      setFsPanelLocked(next)
+      try { localStorage.setItem('nm.player.fsPanelLocked', next ? '1' : '0') } catch { /* per-device convenience */ }
+      const before = panelBeforeClick.current
+      setSidebarPosition(next && before === 'hidden' ? lastSideRef.current : before)
+      return
+    }
+    if (e.detail > 2) return
+    setSidebarPosition((pos) => { panelBeforeClick.current = pos; return pos })
+    togglePanel()
+  }, [togglePanel])
 
   const cycleSidebar = useCallback(() => {
     setSidebarPosition((pos) => {
@@ -754,6 +777,21 @@ export function VideoReviewPlayer({
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [layers, setBarHidden])
+  // The record player's panel on entering / leaving fullscreen (fsPanelLocked above).
+  useEffect(() => {
+    if (!layers || !sidePanel) return
+    if (isFullscreen) {
+      setSidebarPosition((pos) => {
+        fsSavedPos.current = pos
+        if (!fsPanelLockedRef.current) return 'hidden'
+        return pos === 'hidden' ? lastSideRef.current : pos
+      })
+    } else if (fsSavedPos.current) {
+      const pos = fsSavedPos.current
+      fsSavedPos.current = null
+      setSidebarPosition(pos)
+    }
+  }, [isFullscreen, layers, sidePanel])
   // Beta.20: the side panel takes the player's height (video + bar).
   useEffect(() => {
     const el = containerRef.current
@@ -1822,11 +1860,12 @@ export function VideoReviewPlayer({
       <div
         ref={containerRef}
         onMouseMove={barHidden ? revealBarArrow : undefined}
-        className={cn('select-none flex flex-col', isFullscreen ? 'h-full bg-ground p-3' : 'gap-2')}
+        // Fullscreen (01/12): no padding or rounded corners around the video, only the bar under it (DECISIONS 21/11: the bar never covers the video).
+        className={cn('select-none flex flex-col', isFullscreen ? 'h-full bg-black' : 'gap-2')}
         data-testid="player-v2"
       >
-        <div className={cn('flex min-h-0 gap-3', isFullscreen && 'flex-1')}>
-          <div className={cn('relative min-w-0 flex-1 overflow-hidden rounded-md bg-black', isFullscreen && 'flex flex-col')}>
+        <div className={cn('flex min-h-0', isFullscreen ? 'flex-1 bg-ground' : 'gap-3')}>
+          <div className={cn('relative min-w-0 flex-1 overflow-hidden bg-black', isFullscreen ? 'flex flex-col' : 'rounded-md')}>
             {videoArea}
           </div>
           {/* The panel takes the video's height and scrolls inside: its rows never push the bar (no layout jump). */}
@@ -1840,7 +1879,7 @@ export function VideoReviewPlayer({
             </div>
           )}
         </div>
-        <div className={cn('shrink-0', barHidden && 'hidden')}>
+        <div className={cn('shrink-0', isFullscreen && 'bg-ground px-3', barHidden && 'hidden')}>
           <PlayerBarV2
             currentTime={currentTime}
             duration={duration}
@@ -1917,8 +1956,14 @@ export function VideoReviewPlayer({
                   </BarTextBtn>
                 )}
                 {sidePanel && (
-                  <BarTextBtn label={i18n.t('recordPlayer.bar.panelHint', { pos: i18n.t(`recordPlayer.pos.${sidebarPosition}`) })} onClick={sidebarPosition === 'hidden' ? togglePanel : switchPanelSide} pressed={sidebarPosition !== 'hidden'} testid="bar-panel">
+                  <BarTextBtn
+                    label={isFullscreen
+                      ? `${i18n.t('recordPlayer.bar.panelHint', { pos: i18n.t(`recordPlayer.pos.${sidebarPosition}`) })} · ${i18n.t(fsPanelLocked ? 'recordPlayer.bar.fsUnlock' : 'recordPlayer.bar.fsLock')}`
+                      : i18n.t('recordPlayer.bar.panelHint', { pos: i18n.t(`recordPlayer.pos.${sidebarPosition}`) })}
+                    onClick={isFullscreen ? fsPanelClick : sidebarPosition === 'hidden' ? togglePanel : switchPanelSide}
+                    pressed={sidebarPosition !== 'hidden'} testid="bar-panel">
                     {sidebarPosition === 'hidden' ? i18n.t('recordPlayer.bar.panelHidden') : sidebarPosition === 'left' ? i18n.t('recordPlayer.bar.panelLeft') : i18n.t('recordPlayer.bar.panelRight')}
+                    {isFullscreen && fsPanelLocked && <Lock aria-hidden data-testid="bar-panel-locked" className="ml-1.5 h-3 w-3 text-brand" />}
                   </BarTextBtn>
                 )}
                 <IconBtn label={i18n.t('recording.bar.fullscreen')} onClick={toggleFullscreen} pressed={isFullscreen} boxed>

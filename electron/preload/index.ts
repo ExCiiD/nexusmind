@@ -440,6 +440,17 @@ const api = {
     return () => { ipcRenderer.removeListener('updater:error', handler) }
   },
   installUpdate: () => ipcRenderer.invoke('updater:install-now'),
+  /** Cyber U2: a downloaded update has waited 24 h for a safe moment: the user may restart when they want. */
+  onUpdateRestartOffered: (cb: (version?: string) => void) => {
+    const handler = (_: Electron.IpcRendererEvent, version?: string) => cb(version)
+    ipcRenderer.on('updater:restart-offered', handler)
+    return () => { ipcRenderer.removeListener('updater:restart-offered', handler) }
+  },
+  /** 02/12/2026: what is open and unsaved (null: nothing), so a silent update waits for it. */
+  reportUnsavedEdit: (what: string | null) => ipcRenderer.send('updater:unsaved-edit', what),
+  /** The version a silent update just installed (once per restart), or null. */
+  getJustUpdated: () => ipcRenderer.invoke('updater:just-updated') as Promise<{ version: string } | null>,
+  openReleaseNotes: (version: string) => ipcRenderer.invoke('updater:open-release-notes', version),
   checkForUpdates: () => ipcRenderer.invoke('updater:check') as Promise<{
     status: 'available' | 'up-to-date' | 'unknown' | 'error' | 'dev-mode'
     updateAvailable: boolean
@@ -615,6 +626,14 @@ const api = {
     const handler = (_e: unknown, p: { teamId: string; done: number; total: number }) => callback(p)
     ipcRenderer.on('team:collective-progress', handler)
     return () => { ipcRenderer.removeListener('team:collective-progress', handler) }
+  },
+  // « Bilan des sessions » (docs/contracts/bilan-sessions.md): progress on 'team:sessions-review-progress'.
+  computeSessionsReview: (groupId: string, opts: import('../../src/lib/sessionsReviewCore').SessionsReviewOptions) =>
+    ipcRenderer.invoke('team:compute-sessions-review', groupId, opts),
+  onSessionsReviewProgress: (callback: (p: { groupId: string; done: number; total: number }) => void) => {
+    const handler = (_e: unknown, p: { groupId: string; done: number; total: number }) => callback(p)
+    ipcRenderer.on('team:sessions-review-progress', handler)
+    return () => { ipcRenderer.removeListener('team:sessions-review-progress', handler) }
   },
   listChampionPool: (memberId: string) => ipcRenderer.invoke('team:pool-list', memberId),
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Record<string, unknown>) =>

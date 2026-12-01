@@ -115,6 +115,9 @@ export function getStoredAppearance(): AppearancePrefs {
   }
 }
 
+/** How much of the plain background colour shows over the theme's ground, in %. */
+export const SOLID_VEIL = 35
+
 /** CSS custom properties for a given preference set — also used inline by
  *  the small preview tile in Settings so it matches the real thing. */
 export function appearanceVars(p: AppearancePrefs): Record<string, string> {
@@ -122,7 +125,9 @@ export function appearanceVars(p: AppearancePrefs): Record<string, string> {
   // Custom image not loaded (yet / deleted elsewhere): fall back to the default.
   const image = p.mode !== 'image' || !p.imageOn ? 'none' : `url("${src ?? BACKGROUND_IMAGES.swirl.full}")`
   return {
-    '--app-bg-color': p.mode === 'color' && p.imageOn ? p.solidColor : 'var(--ground)',
+    // ONE ground (Lot 17): the theme's. A plain colour is laid over it as a veil, it never replaces --ground (the sidebar and the
+    // surfaces derive from the ground, so replacing it left a black app beside a pink sidebar).
+    '--app-bg-color': p.mode === 'color' && p.imageOn ? `color-mix(in srgb, var(--ground) ${100 - SOLID_VEIL}%, ${p.solidColor})` : 'var(--ground)',
     '--app-bg-image': image,
     '--app-bg-brightness': String(Number((1 - p.dim / 100).toFixed(2))),
     '--app-bg-blur': `${p.blur}px`,

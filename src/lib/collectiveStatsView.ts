@@ -2,12 +2,11 @@
  * Lot 13 (DIRECTION « Lot 13 », maquette v2/38): what the Stats collectives page shows, computed from the stats the
  * backends already return (TeamSynergyStats). Pure: team totals and KPIs, the deltas and weekly series when the backend
  * sends them (contract docs/contracts/lot13-stats-collectives.md, every field optional, hidden while absent), sorting,
- * the role reference tint, the 8-week trend and « Qui porte l'équipe ». The screen is
+ * the team best / worst highlight, the 8-week trend and « Qui porte l'équipe ». The screen is
  * src/pages/Team/CollectiveStatsTab.tsx.
  */
 import type { SynergyPlayerStats } from './synergyStats'
 import type { SessionSheets } from './collectiveStatsCore'
-import { referenceMedian, type ReferenceMetric, type RankReferenceTable } from './rankReferenceCore'
 
 // ── Optional fields of the Lot 13 contract ────────────────────────────────────────────────────────────────────
 
@@ -123,48 +122,52 @@ export function sortPlayers<T extends SynergyPlayerStats>(rows: T[], key: SortKe
     .map((x) => x.p)
 }
 
-// ── Role reference tint ───────────────────────────────────────────────────────────────────────────────────────
+// ── Best and worst of the team ────────────────────────────────────────────────────────────────────────────────
 
-/** The 6 key columns compared with the role reference. */
-export type KeyColumn = 'kda' | 'csPerMin' | 'goldPerMin' | 'damagePerMin' | 'kpPct' | 'visionScore'
-export const KEY_COLUMNS: readonly KeyColumn[] = ['kda', 'csPerMin', 'goldPerMin', 'damagePerMin', 'kpPct', 'visionScore']
-const METRIC: Record<KeyColumn, ReferenceMetric> = { kda: 'kda', csPerMin: 'csm', goldPerMin: 'goldm', damagePerMin: 'dmgm', kpPct: 'kp', visionScore: 'vspm' }
+/**
+ * The key columns where the team's best and worst player are highlighted. Decision 02/12: compare inside the team
+ * only, no outside reference (« surligne juste les perf supérieures et inférieures dans la team »).
+ */
+export type KeyColumn = 'kda' | 'deaths' | 'csPerMin' | 'goldPerMin' | 'damagePerMin' | 'kpPct' | 'visionScore'
+export const KEY_COLUMNS: readonly KeyColumn[] = ['kda', 'deaths', 'csPerMin', 'goldPerMin', 'damagePerMin', 'kpPct', 'visionScore']
+/** Columns where the smallest value is the best one. */
+export const LOWER_IS_BETTER: ReadonlySet<KeyColumn> = new Set<KeyColumn>(['deaths'])
 
-/** Below this gap (share of the reference) no tint: « rien sous ± 5 % ». */
-export const TINT_MIN = 0.05
-/** The gap that reaches the strongest tint (opacity capped). */
-export const TINT_FULL = 0.3
-/** Fewer games than this: no tint, no curve, « peu de parties ». */
+/** Fewer games than this: no highlight, no curve, « peu de parties ». */
 export const FEW_GAMES = 5
+/** Fewer comparable players than this: no highlight (with two, best and worst would be everyone). */
+export const EXTREMES_MIN_PLAYERS = 3
 
-/** Average game length in minutes, read back from the averages (damage / damage per minute, else CS / CS per minute). */
-export function minutesOf(p: SynergyPlayerStats): number | null {
-  const a = p.averages
-  if (a.damagePerMin > 0 && a.damage > 0) return a.damage / a.damagePerMin
-  if (a.csPerMin > 0 && a.cs > 0) return a.cs / a.csPerMin
-  return null
+export type Extreme = 'best' | 'worst'
+export type PlayerExtremes = Partial<Record<KeyColumn, Extreme>>
+
+/** The value as the table shows it (2 decimals), so two players that read the same are equal. */
+function shown(p: SynergyPlayerStats, col: KeyColumn): number {
+  const v = col === 'kpPct' ? p.shares.kpPct : p.averages[col]
+  return Math.round(v * 100) / 100
 }
 
-/** The value compared with the reference: vision is per game in the table, per minute in the reference. */
-function compared(p: SynergyPlayerStats & { visionPerMin?: number | null }, col: KeyColumn): number | null {
-  if (col === 'kpPct') return p.shares.kpPct
-  // The backend's VS / min when it sends it (contract § 4), else read back from the averages.
-  if (col === 'visionScore') { if (p.visionPerMin != null) return p.visionPerMin; const m = minutesOf(p); return m ? p.averages.visionScore / m : null }
-  return p.averages[col]
-}
-
-export interface RefGap { reference: number; /** (value − reference) / reference */ gap: number; tone: 'above' | 'below' | null; /** 0-1 */ strength: number }
-
-/** The gap of one key cell to the role reference; null without a reference, a role, or enough games. */
-export function refGap(p: SynergyPlayerStats, col: KeyColumn, table: RankReferenceTable | null): RefGap | null {
-  if (!table || p.gamesPlayed < FEW_GAMES) return null
-  const reference = referenceMedian(table, p.role, METRIC[col])
-  const value = compared(p, col)
-  if (reference == null || reference <= 0 || value == null) return null
-  const gap = (value - reference) / reference
-  const abs = Math.abs(gap)
-  if (abs < TINT_MIN) return { reference, gap, tone: null, strength: 0 }
-  return { reference, gap, tone: gap > 0 ? 'above' : 'below', strength: Math.min(1, (abs - TINT_MIN) / (TINT_FULL - TINT_MIN)) }
+/**
+ * For each key column, the team's best and worst players (ties all marked), by member id. Only players with enough
+ * games compare; a column stays neutral when fewer than 3 compare or everyone is equal.
+ */
+export function teamExtremes(players: SynergyPlayerStats[]): Map<string, PlayerExtremes> {
+  const out = new Map<string, PlayerExtremes>()
+  const pool = players.filter((p) => p.gamesPlayed >= FEW_GAMES)
+  if (pool.length < EXTREMES_MIN_PLAYERS) return out
+  for (const col of KEY_COLUMNS) {
+    const values = pool.map((p) => shown(p, col)).filter((v) => Number.isFinite(v))
+    if (values.length < EXTREMES_MIN_PLAYERS) continue
+    const lo = Math.min(...values), hi = Math.max(...values)
+    if (hi === lo) continue
+    const [best, worst] = LOWER_IS_BETTER.has(col) ? [lo, hi] : [hi, lo]
+    for (const p of pool) {
+      const v = shown(p, col)
+      const mark: Extreme | null = v === best ? 'best' : v === worst ? 'worst' : null
+      if (mark) out.set(p.memberId, { ...out.get(p.memberId), [col]: mark })
+    }
+  }
+  return out
 }
 
 // ── 8 weeks ───────────────────────────────────────────────────────────────────────────────────────────────────

@@ -123,19 +123,33 @@
 .dash-v3 .dash-link:hover { color: var(--text-hi); text-decoration: underline; }
 
 /* The champion's art, faded to the left, warm and desaturated; it comes closer once (14 s). */
-.dash-v3 .dash-splash {
+/* 02/12 (beta.33: « l'image est mal cadrée »): Data Dragon's centered splash as the band at the top of the card,
+   sized to that band (cover of its own box), aimed at the face and upper body, lighter; it melts into the panel at the
+   bottom where the K/D/A sits, and a light veil on the left keeps the text readable. */
+.dash-v3 .dash-hero > .dash-splash {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: 72% 18%;
-  -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 72%);
-  mask-image: linear-gradient(90deg, transparent 22%, #000 72%);
-  filter: saturate(0.85) brightness(0.6) sepia(0.15);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  filter: saturate(0.95) brightness(0.9);
   animation: dash-push 14s ease-out both;
+  user-select: none;
 }
-.dash-v3 .dash-hero-veil {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 96%, transparent) 40%, transparent 80%);
+.dash-v3 .dash-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--surface) 78%, transparent) 0, color-mix(in srgb, var(--surface) 30%, transparent) 38%, transparent 60%),
+    linear-gradient(0deg, color-mix(in srgb, var(--surface) 70%, transparent) 0, transparent 45%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 62%, transparent) 0, transparent 70px);
 }
+.dash-v3 .dash-hero > .relative { z-index: 1; }
 /* Two square gold corners on the main block (the frames, without ornament). */
 .dash-v3 .dash-corners::before,
 .dash-v3 .dash-corners::after {
@@ -175,3 +189,9 @@
 :root[data-motion='reduced'] .dash-v3 .dash-splash,
 :root[data-motion='reduced'] .dash-v3 .dash-moments > li,
 :root[data-motion='reduced'] .dash-v3 .dash-lpbar > i { animation: none; }
+
+/* Bottom row (02/12): equal columns, the weekly review a bit wider; a missing block (no coach advice) leaves no hole. */
+@media (min-width: 1024px) {
+  .dash-v3 .dash-bottom > section { flex: 1 1 0; min-width: 0; }
+  .dash-v3 .dash-bottom > section:last-child { flex-grow: 1.45; }
+}

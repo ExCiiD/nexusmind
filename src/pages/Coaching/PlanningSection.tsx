@@ -266,14 +266,15 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   return (
     <div className="space-y-4">
       {/* Page header */}
-      <div className="flex flex-col gap-3 border-b border-rule pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        {/* Layout audit 02/12: title, windows and hint on one line (the hint as the line's tooltip), actions on the right. */}
+        <div className="flex min-w-0 items-baseline gap-3" title={t('planning.hint')}>
           {/* Refonte v2 (V3, lot 4): a section title in normal case, the windows as a coloured word; the grid's hint only
               where the grid is (768 px and up). */}
-          <h2 className="t-section">{t('planning.heading')}</h2>
-          <p className="mt-1 text-[13px] font-medium text-ink">
+          <h2 className="t-section shrink-0">{t('planning.heading')}</h2>
+          <p className="truncate text-[13px] font-medium text-ink">
             {starterIds.length > 0 && <span className="text-win">{t('planning.windowsBadge', { count: commonFree.length })}</span>}
-            <span className="hidden md:inline">{starterIds.length > 0 ? ' · ' : ''}{t('planning.hint')}</span>
+            <span className="hidden 2xl:inline">{starterIds.length > 0 ? ' · ' : ''}{t('planning.hint')}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -297,8 +298,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
 
       {groupId && <AnnouncementsCard groupId={groupId} canEdit={canEdit} nameOf={nameOf} />}
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-        <div className="min-w-0 space-y-4 xl:col-span-9">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
+        <div className="min-w-0 space-y-3 xl:col-span-9">
           <WeekHeader
             weekStart={weekStart}
             lastDay={days[6]}
@@ -343,7 +344,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           )}
         </div>
 
-        <aside className="space-y-4 xl:col-span-3">
+        {/* Layout audit 02/12: the side panels stick and scroll inside the height of the week (no page scroll for them). */}
+        <aside className="space-y-3 xl:sticky xl:top-0 xl:col-span-3 xl:max-h-[calc(100dvh-24.5rem)] xl:overflow-y-auto xl:pr-1">
           {/* Common windows */}
           <section className="panel-surface rounded-xl border border-rule p-4">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 border-b border-rule pb-2">

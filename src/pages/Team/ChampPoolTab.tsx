@@ -329,7 +329,7 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
 
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="space-y-5">
+      <div className="space-y-3">
         <PlayerSelector
           members={members}
           selectedId={trialShown ? null : effectiveMemberId}
@@ -413,10 +413,11 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
             {t('common.loading')}
           </Card>
         ) : (
-          <>
+          // Layout audit 02/12: the tiers in 2 balanced columns from 1280 px (full-width rows were mostly empty).
+          <div className="gap-3 xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid">
             {OPEN_LANES.map((tier) => <TierLane key={tier} tier={tier} entries={groups[tier]} {...laneProps} />)}
             <LearningLane entries={groups.learning} {...laneProps} />
-          </>
+          </div>
         )}
 
         <p className="text-[11px] text-hextech-text-dim">{t('team.pool.board.footnote')}</p>

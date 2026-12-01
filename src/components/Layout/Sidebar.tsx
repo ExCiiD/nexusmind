@@ -7,6 +7,7 @@ import {
   TrendingUp,
   LogOut,
   ClipboardList,
+  ClipboardCheck,
   Settings,
   Film,
   FileSearch,
@@ -188,6 +189,7 @@ export function Sidebar() {
         { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
+        { to: '/sessions-review', icon: ClipboardCheck, label: t('nav.sessionsReview') },
         ...(canTryouts ? [{ to: '/management?tab=trials', icon: UserSearch, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
       ],
     },
@@ -215,7 +217,7 @@ export function Sidebar() {
   const accountItems = navGroups.find((g) => g.id === 'account')!.items
   const groupsShown = navGroups.filter((g) => g.id !== 'account')
   return (
-    <aside className="flex h-screen w-[232px] shrink-0 flex-col border-r border-divider bg-sidebar">
+    <aside className="app-sidebar flex h-screen w-[232px] shrink-0 flex-col border-r border-divider bg-sidebar">
       <div className="app-drag-region flex h-14 items-center gap-2.5 px-5">
         <AscendMark size={24} className="shrink-0" />
         <div className="min-w-0 flex-1">
@@ -235,20 +237,20 @@ export function Sidebar() {
       </div>
 
       {/* Scrolls on its own: on a short window the link list used to push the whole layout past 100vh. */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2" aria-label={t('nav.label')}>
-        {/* my-auto: the groups sit in the middle of the free height (and scroll when the window is short). */}
-        <div className="my-auto space-y-5 py-4">
-        {[...groupsShown, { id: 'account' as const, items: accountItems.filter((i) => i.to !== '/profile') }].map((group) => (
-          <div key={group.id}>
-            {group.id !== 'account' && <p className="mb-1.5 px-3 text-xs font-medium text-ink-low">{t(`nav.groups.${group.id}`)}</p>}
-            <ul className="space-y-1">
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 pt-2" aria-label={t('nav.label')}>
+        {/* Four sections from the top: Entraînement, Analyse, Équipe, then Compte (Paramètres, Aide) pinned last.
+            A stylised rule with a gem separates them; it glints once when the pointer enters the section below it. */}
+        {[...groupsShown, { id: 'account' as const, items: accountItems.filter((i) => i.to !== '/profile') }].map((group, i) => (
+          <section key={group.id} className={cn('nav-section', group.id === 'account' && 'mt-auto pt-2')}>
+            {i > 0 && <div className="nav-rule" aria-hidden><span className="nav-rule-gem" /></div>}
+            <h2 className="nav-section-title keep-caps font-sans">{t(`nav.groups.${group.id}`)}</h2>
+            <ul className="space-y-0.5">
               {group.items.map((item) => (
                 <li key={item.to}><SidebarLink item={item} /></li>
               ))}
             </ul>
-          </div>
+          </section>
         ))}
-        </div>
       </nav>
 
       <div className="shrink-0 space-y-3 border-t border-divider px-2 py-3">

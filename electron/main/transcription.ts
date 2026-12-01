@@ -3,6 +3,7 @@ import { existsSync, readFileSync, unlinkSync } from 'fs'
 import { app } from 'electron'
 import { join } from 'path'
 import { getFfmpegBinaryPath, waitUntilReadable } from './recorder'
+import { trackChild } from './busyWork'
 
 /**
  * Local Whisper transcription (Phase 5, Planning rework §9 — team session
@@ -48,7 +49,7 @@ function extractAudioWav(sourcePath: string): Promise<string> {
   const outPath = join(app.getPath('temp'), `nxm-transcribe-${Date.now()}.wav`)
   return new Promise((resolve, reject) => {
     const args = ['-i', sourcePath, '-ar', '16000', '-ac', '1', '-f', 'wav', '-y', outPath]
-    const proc = spawn(ffmpegBin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const proc = trackChild(spawn(ffmpegBin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }), 'ffmpeg transcription')
     let stderrTail = ''
     proc.stderr?.on('data', (d: Buffer) => {
       stderrTail = (stderrTail + d.toString()).slice(-600)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {ChevronDown, ChevronUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -39,6 +39,7 @@ export function MyPlanPage() {
   const summary = useCachedQuery('games:sessions-summary', async () => (window.api as unknown as { sessionsSummary?: () => Promise<{ thisWeek: number; weeksInARow: number } | null> }).sessionsSummary?.() ?? null).data ?? null
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const fundamentals = useLocalizedFundamentals()
   const objectiveLabel = useCallback(
     (id: string) => fundamentals.flatMap((c) => c.fundamentals).find((f) => f.id === id)?.label ?? id,
@@ -72,23 +73,41 @@ export function MyPlanPage() {
   const others = insights.filter((i) => i !== focus)
   // The streak, weekly and discreet (decision 30/11): days of this week on the current run, out of the sidebar.
   const experiment = experiments?.active ?? experiments?.recent ?? null
+  const tab: 'plan' | 'coach' | 'history' = params.get('tab') === 'coach' ? 'coach' : params.get('tab') === 'history' ? 'history' : 'plan'
+  const setTab = (x: 'plan' | 'coach' | 'history') => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n }, { replace: true })
 
   return (
     <div className="animate-fade-in">
-      <div>
-        <h1 className="t-page">{t('plan.title')}</h1>
-        <p className="mt-1 text-sm text-ink-low">{t('plan.subtitle')}</p>
-        {summary && summary.thisWeek > 0 && <p className="mt-1 text-xs text-ink-low">{t('plan.weekStreak', { count: summary.thisWeek })}{summary.weeksInARow > 1 ? ` · ${t('plan.weeksInARow', { count: summary.weeksInARow })}` : ''}</p>}
+      {/* Layout audit 02/12: the header on one line (title, streak, the next step and its button), then 3 tabs
+          (what the app suggests · from my coach · history) instead of one long column beside a near-empty one. */}
+      <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+        <h1 className="t-page" title={t('plan.subtitle')}>{t('plan.title')}</h1>
+        {summary && summary.thisWeek > 0 && <p className="text-xs text-ink-low">{t('plan.weekStreak', { count: summary.thisWeek })}{summary.weeksInARow > 1 ? ` · ${t('plan.weeksInARow', { count: summary.weeksInARow })}` : ''}</p>}
+        <p className="ml-auto hidden max-w-md truncate text-[13px] text-ink-low lg:block" title={focus ? t('plan.next.withFocus') : t('plan.next.noFocus')}>{focus ? t('plan.next.withFocus') : t('plan.next.noFocus')}</p>
+        <Button size="sm" className="lg:ml-0 ml-auto" onClick={() => navigate('/session')}>{t('plan.next.start')}</Button>
+      </div>
+      <div role="tablist" aria-label={t('plan.tabs.label')} className="mt-2 flex gap-1 border-b border-rule">
+        {(['plan', 'coach', 'history'] as const).map((x) => (
+          <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
+            className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors', tab === x ? 'border-[var(--series-gold)] text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
+            {t(x === 'plan' ? 'plan.tabs.plan' : x === 'coach' ? 'plan.tabs.coach' : 'plan.tabs.history')}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-4 grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0 space-y-6">
-      <ReassessmentBanner />
-
+      <div className="mt-3">
+      <div className={cn('min-w-0 space-y-3', tab !== 'coach' && 'hidden')}>
       {/* 20/11 (docs/DECISIONS.md): the axes and notes my staff gave me, read here too. Nothing without a group or a plan. */}
+      <div className="grid items-start gap-3 xl:grid-cols-2">
       <StaffPlans />
+      <div className="space-y-3">
       <CoachGoals />
       <VodActions />
+      </div>
+      </div>
+      </div>
+      <div className={cn('min-w-0 space-y-3', tab !== 'plan' && 'hidden')}>
+      <ReassessmentBanner />
 
       {!focus && others.length === 0 && (
         <Card><CardContent className="pt-6 text-sm text-hextech-text-dim">{t('plan.empty')}</CardContent></Card>
@@ -109,6 +128,9 @@ export function MyPlanPage() {
         </section>
       )}
 
+      </div>
+      <div className={cn('min-w-0 space-y-3', tab !== 'history' && 'hidden')}>
+      {experiments && experiments.history.length === 0 && experiments.graduated.length === 0 && <p className="text-sm text-ink-low">{t('plan.tabs.noHistory')}</p>}
       {experiments && experiments.history.length > 0 && (
         <section data-testid="plan-history" aria-label={t('plan.historyTitle')}>
           <h2 className="t-section mb-1">{t('plan.historyTitle')}</h2>
@@ -149,12 +171,6 @@ export function MyPlanPage() {
         </section>
       )}
       </div>
-
-      <aside className="min-w-0 space-y-4 xl:border-l xl:border-rule xl:pl-6" aria-label={t('plan.next.title')}>
-        <h2 className="t-panel">{t('plan.next.title')}</h2>
-        <p className="text-sm text-ink">{focus ? t('plan.next.withFocus') : t('plan.next.noFocus')}</p>
-        <Button className="w-full" onClick={() => navigate('/session')}>{t('plan.next.start')}</Button>
-      </aside>
       </div>
     </div>
   )

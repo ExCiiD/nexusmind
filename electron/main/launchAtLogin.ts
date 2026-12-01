@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron'
 import { join } from 'path'
 import { z } from 'zod'
+import { resumeHiddenAfterUpdate } from './autoUpdate'
 
 /**
  * "Launch Ascend when Windows starts" (Settings → Démarrage), off by default.
@@ -30,7 +31,8 @@ export function isLaunchAtLoginEnabled(): boolean {
 
 /** Started by the login item: stay in the notification area. */
 export function startedHidden(): boolean {
-  return process.argv.includes(HIDDEN_ARG)
+  // Or relaunched by a silent update while it lived in the tray (autoUpdate.ts): it goes back there.
+  return process.argv.includes(HIDDEN_ARG) || resumeHiddenAfterUpdate()
 }
 
 /**

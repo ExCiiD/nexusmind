@@ -31,7 +31,10 @@ export function readLockfile(): Lockfile | null {
 }
 
 /** Paths this module may read (a whitelist: nothing else of the client is ever asked). */
-const ALLOWED = [/^\/lol-match-history\/v1\/games\/\d{5,15}$/, /^\/lol-match-history\/v1\/game-timelines\/\d{5,15}$/, /^\/lol-match-history\/v1\/products\/lol\/current-summoner\/matches\?begIndex=0&endIndex=\d{1,2}$/]
+const ALLOWED = [/^\/lol-match-history\/v1\/games\/\d{5,15}$/, /^\/lol-match-history\/v1\/game-timelines\/\d{5,15}$/, /^\/lol-match-history\/v1\/products\/lol\/current-summoner\/matches\?begIndex=0&endIndex=\d{1,2}$/,
+  // 02/12/2026 (automatic updates): the client's phase (a single string: Lobby, ChampSelect, InProgress…), so the app
+  // never restarts to update while a game is about to start.
+  /^\/lol-gameflow\/v1\/gameflow-phase$/]
 
 /** GET a whitelisted path; null on 404, client closed, timeout or anything unexpected. Never throws. */
 export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Promise<any | null> {
@@ -60,4 +63,9 @@ export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Pr
 
 export const lcuGame = (gameId: number | string) => lcuGet(`/lol-match-history/v1/games/${gameId}`)
 export const lcuTimeline = (gameId: number | string) => lcuGet(`/lol-match-history/v1/game-timelines/${gameId}`)
+/** The client's gameflow phase ("None", "Lobby", "ChampSelect", "InProgress"…), or null when it does not answer. */
+export const lcuGameflowPhase = async (): Promise<string | null> => {
+  const phase = await lcuGet('/lol-gameflow/v1/gameflow-phase')
+  return typeof phase === 'string' && /^[A-Za-z]{1,32}$/.test(phase) ? phase : null
+}
 export const lcuRecentGames = (count = 20) => lcuGet(`/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=${Math.min(Math.max(1, count), 50)}`)

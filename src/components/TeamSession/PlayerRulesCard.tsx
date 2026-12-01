@@ -6,6 +6,7 @@ import { Section, WhyEmpty, useIndivView, useReason, type IndivCtx } from './Pla
 import { DuoTable, PartlyEstimated, PrioBar, PrioLegend, ResourceChips, Row } from './RuleParts'
 import { mmss } from '@/lib/playerSheetView'
 import { JUSTIFIED_REASONS } from '@/lib/objectiveRuleFigures'
+import { useGameLabel } from './gameLabel'
 
 /**
  * « Prio, crossmap & duo » card of the player sheet, under « Objective participation » (docs/design/STATS_COLLECTIVES_EQUIPE.md A.2).
@@ -14,10 +15,13 @@ import { JUSTIFIED_REASONS } from '@/lib/objectiveRuleFigures'
 
 const PREFIX = 'prioRules'
 
-export function PlayerRulesCard(ctx: IndivCtx) {
+/** `part` (player sheet tabs, 02/12): only the prio, the crossmap or the duo card; all three without it. */
+export function PlayerRulesCard(ctx: IndivCtx & { part?: 'prio' | 'crossmap' | 'duo' }) {
+  const show = (p: 'prio' | 'crossmap' | 'duo') => !ctx.part || ctx.part === p
   const { t } = useTranslation()
   const { single, g, tot } = useIndivView(ctx)
   const reason = useReason(ctx)
+  const gl = useGameLabel()
   const role = ruleRoleOf(ctx.role)
   const rules: RuleCounts | null = (single ? g?.objectiveRules : tot?.objectiveRules) ?? null
   const roleLabel = t(`${PREFIX}.role.${role ?? 'none'}`)
@@ -32,6 +36,7 @@ export function PlayerRulesCard(ctx: IndivCtx) {
   const withTl = (ctx.indiv?.games ?? []).length - without.length
 
   if (!rules) {
+    if (!show('prio')) return null
     return (
       <Section title={t(`${PREFIX}.title`)} right={headerOf('noTimeline')}>
         {/* A game with a timeline but no block is an older cache: the same words, the figure is unknown. */}
@@ -59,10 +64,10 @@ export function PlayerRulesCard(ctx: IndivCtx) {
   return (
     <>
     {/* 1. Prio */}
-    <Section title={t(`${PREFIX}.sectionPrio`)} right={headerOf(empty ? 'nothing' : without.length > 0 ? 'partial' : null)}>
+    {show('prio') && <Section title={t(`${PREFIX}.sectionPrio`)} right={headerOf(empty ? 'nothing' : without.length > 0 ? 'partial' : null)}>
       {/* Figure put forward */}
-      <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2.5">
-        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`${PREFIX}.hero.${hero.id}`)}</p>
+      <div>
+        <p className="text-xs text-ink-low">{t(`${PREFIX}.hero.${hero.id}`)}</p>
         <p className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-2xl font-bold tabular-nums text-hextech-text-bright">{heroFigure}</span>
           {heroPct != null && <span className="font-mono text-[11px] text-hextech-text-dim">{heroPct} %</span>}
@@ -100,15 +105,15 @@ export function PlayerRulesCard(ctx: IndivCtx) {
       )}
 
       {without.length > 0 && (
-        <p className="rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[11px] text-hextech-gold">
-          {t(`${PREFIX}.partial`, { ready: withTl, games: withTl + without.length, list: without.map((n) => `G${n}`).join(', ') })}
+        <p className="text-[11px] text-hextech-gold">
+          {t(`${PREFIX}.partial`, { ready: withTl, games: withTl + without.length, list: without.map((n) => gl.of(n)).join(', ') })}
         </p>
       )}
       <p className={cn('text-[11px] text-hextech-text-dim')}>{t(`${PREFIX}.footnote`, { count: rules.games })}</p>
-    </Section>
+    </Section>}
 
     {/* 2. Crossmap */}
-    {!empty && (
+    {show('crossmap') && !empty && (
       <Section title={t(`${PREFIX}.sectionCrossmap`)} right={judgedRole ? t(`${PREFIX}.beforeAfter`) : t(`${PREFIX}.notJudged`, { role: roleLabel })}>
         <p className="text-[11px] text-hextech-text-dim">{t(`${PREFIX}.crossExplain`)}</p>
         <CrossmapDetail cross={rules.crossmap} />
@@ -130,7 +135,7 @@ export function PlayerRulesCard(ctx: IndivCtx) {
     )}
 
     {/* 3. Duo: only for an ADC or a Support */}
-    {duoRole && rules.duoApplies !== false && (
+    {show('duo') && duoRole && rules.duoApplies !== false && (
       <Section title={t(`${PREFIX}.sectionDuo`)} right={duoRole === 'ADC' ? t(`${PREFIX}.duoAway`) : undefined}>
       {!empty && duoRole === 'ADC' && (
         <>
@@ -161,8 +166,9 @@ export function PlayerRulesCard(ctx: IndivCtx) {
 }
 
 /** The crossmap's reasons and examples (docs/contracts/refonte-v2-data.md « Moteur 02/12 »): why a given-up objective was justified, and up to two timed examples per verdict. */
-function CrossmapDetail({ cross }: { cross: RuleCounts['crossmap'] }) {
+export function CrossmapDetail({ cross }: { cross: RuleCounts['crossmap'] }) {
   const { t } = useTranslation()
+  const gl = useGameLabel()
   const reasons = JUSTIFIED_REASONS.filter((r) => (cross.justifiedBy?.[r] ?? 0) > 0)
   const examples = cross.examples ?? []
   if (reasons.length === 0 && examples.length === 0) return null
@@ -177,6 +183,7 @@ function CrossmapDetail({ cross }: { cross: RuleCounts['crossmap'] }) {
         <ul className="divide-y divide-rule/60" aria-label={t(`${PREFIX}.examplesTitle`)}>
           {examples.map((e, i) => (
             <li key={i} className="py-1 text-xs text-ink">
+              {gl.ofId(e.gameId) && <span className="mr-2 font-mono text-[11px] text-hextech-gold">{gl.ofId(e.gameId)}</span>}
               <span className="mr-2 font-mono tabular-nums text-ink-hi">{mmss(e.atSec)}</span>
               {t(`${PREFIX}.exampleLine`, { kind: t(`${PREFIX}.kindOne.${e.kind}`), verdict: t(`${PREFIX}.verdict.${e.verdict}`) })}
               {e.verdict === 'justified' && e.reason ? <span className="text-ink-low">, {t(`${PREFIX}.reason.${e.reason}`)}</span> : null}

@@ -13,7 +13,8 @@ export function NotepadCard({ value, onChange, savedAt, guide }: { value: string
     const el = ref.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.max(160, el.scrollHeight)}px`
+    // 2 lines to start, growing with the text (layout audit 02/12).
+    el.style.height = `${Math.max(64, el.scrollHeight)}px`
   }, [value])
   // « il y a N s » keeps counting.
   const [now, setNow] = useState(() => Date.now())
@@ -25,7 +26,7 @@ export function NotepadCard({ value, onChange, savedAt, guide }: { value: string
   const ago = savedAt == null ? null : Math.max(0, Math.round((Math.max(now, savedAt) - savedAt) / 1000))
 
   return (
-    <section className="space-y-2 rounded-lg border border-hextech-border-dim bg-hextech-dark p-4" data-testid="review-notepad-card">
+    <section className="space-y-2 rounded-lg border border-hextech-border-dim bg-hextech-dark px-3.5 py-3" data-testid="review-notepad-card">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-base font-semibold text-hextech-text-bright">{t('review.notepad.title')}</h3>
         {ago != null && (
@@ -37,7 +38,7 @@ export function NotepadCard({ value, onChange, savedAt, guide }: { value: string
       <p className="text-xs text-hextech-text">{t('review.notepad.hint')}</p>
       <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('review.notepad.placeholder')}
         aria-label={t('review.notepad.title')} data-testid="review-notepad"
-        className="min-h-[160px] w-full resize-none overflow-hidden rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5 text-sm text-hextech-text placeholder:text-hextech-text-dim focus:border-hextech-gold focus:outline-none" />
+        className="min-h-[64px] w-full resize-none overflow-hidden rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5 text-sm text-hextech-text placeholder:text-hextech-text-dim focus:border-hextech-gold focus:outline-none" />
       {guide}
     </section>
   )

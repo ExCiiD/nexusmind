@@ -27,7 +27,7 @@ import { statsPlayerKeys } from '@/lib/tryoutsLogic'
 import type { RosterEntry } from '@/lib/trials'
 import { CARD_FRAMES, isCardFrameId, type CardFrameId } from '@/lib/cardFrameCore'
 import { useCardFrameChoice } from '@/components/team/cardBackgrounds'
-import { frameReach, type FrameReach } from '@/components/team/AwardFrame'
+import { frameReach, SLOT_RESERVE, type FrameReach } from '@/components/team/AwardFrame'
 import { LobbyFlames } from '@/components/team/LobbyFlames'
 import { awardStreak } from '@/lib/cardAwardCore'
 import { awardFrameOf } from '@/lib/cardAwardCore'
@@ -251,12 +251,14 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
         }
       }
       const footer = cardFooter?.(member)
-      return { key: member.id, reach: reachOf(member), node: footer ? <div className="flex flex-col gap-2">{card(member, role)}{footer}</div> : card(member, role) }
+      return { key: member.id, reach: reachOf(member), node: footer ? <div className="flex flex-col gap-2">{card(member, role)}{/* the frame reaches 0.175 card widths below the card: the footer starts under it */}<div className="pt-[calc(0.18*var(--card-w))]">{footer}</div></div> : card(member, role) }
     }),
     ...others.map((m) => ({ key: m.id, reach: reachOf(m), node: card(m, (ROLES.includes(m.role as Role) ? m.role : 'TOP') as Role) })),
   ]
   /** The deepest frame below a card, the same under every slot so the cards' bottoms line up. */
   const deepest = Math.max(0, ...slots.map((x) => x.reach.bottom))
+  /** One reserve for every slot (framed or not): the largest of the Lobby, so all the slots are the same size and the gaps equal. */
+  const reserve = { x: Math.max(SLOT_RESERVE.x, ...slots.map((x) => x.reach.x)), top: Math.max(SLOT_RESERVE.top, ...slots.map((x) => x.reach.top)) }
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -272,23 +274,25 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
             raises its own row. */}
         <div
           ref={flamesRoot}
-          className={cn('relative flex flex-wrap items-end justify-center gap-x-4 gap-y-4 [container-type:inline-size] [--cols:2] sm:[--cols:3] lg:[--cols:4] 2xl:[--cols:5]', fill && 'my-auto w-full')}
+          className={cn('relative flex flex-wrap items-end justify-center gap-x-4 gap-y-4 [container-type:inline-size] [--cols:2] sm:[--cols:3] lg:[--cols:4] xl:[--cols:5]', fill && 'my-auto w-full')}
           style={{
             // Under 18.5rem of header, tabs, actions and the flames' headroom, a card is 1.75 times as tall as it is wide.
             ...(fill ? { ['--card-max' as string]: 'min(250px, calc((100dvh - 18.5rem) / 1.75))' } : {}),
-            // 2 / 3 / 4 / 5 cards a row as the width grows, never wider than 250 px (or --card-max); wider frames wrap.
-            ['--card-w' as string]: 'min(var(--card-max, 250px), 100cqw / var(--cols) - 2rem)',
+            // 2 / 3 / 4 / 5 cards a row as the width grows (5 from 1280 px: layout audit 02/12), never wider than 250 px
+            // (or --card-max). The slot adds the frames' reach on both sides, so it is taken out of the share.
+            ['--card-w' as string]: `min(var(--card-max, 250px), (100cqw / var(--cols) - 1rem) / ${(1 + 2 * reserve.x).toFixed(3)})`,
           }}
         >
           {/* The streak fire of every burning card, one canvas under the slots. */}
           <LobbyFlames root={flamesRoot} />
-          {slots.map(({ key, node, reach }) => (
+          {slots.map(({ key, node }) => (
             <div
               key={key}
+              data-slot
               className="relative box-content shrink-0"
               style={{
                 width: 'var(--card-w)',
-                padding: `calc(${(reach.top * 1.75).toFixed(3)} * var(--card-w)) calc(${reach.x.toFixed(3)} * var(--card-w)) calc(${(deepest * 1.75).toFixed(3)} * var(--card-w))`,
+                padding: `calc(${(reserve.top * 1.75).toFixed(3)} * var(--card-w)) calc(${reserve.x.toFixed(3)} * var(--card-w)) calc(${(deepest * 1.75).toFixed(3)} * var(--card-w))`,
               }}
             >
               {node}

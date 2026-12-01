@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import {
-  TIERS, TIER_OPACITY, fmtClock, pipsOf, tierSegments,
+  TIERS, fmtClock, pipsOf, tierSegments,
   type MistakeOccurrence, type MistakeTier, type TierCounts, type TierFilter, type TierKey, type TierReason,
 } from '@/lib/mistakeInsights'
 
@@ -16,6 +16,20 @@ const UNKNOWN_COLOR = '#978769'
 
 const tierLabelKey = (t: MistakeTier) => `mistakeLab.tier.name.${t}` as const
 
+/**
+ * 02/12 (user: « pas du tout daltonien friendly »): the tiers no longer differ by opacity alone. Each has its texture,
+ * readable without colour: fatal solid, critical diagonal hatching, medium thin vertical lines, trivial an outline. The
+ * family hue stays (docs/design/TIERS_ERREURS_LABO.md); the ink density still falls from fatal to medium.
+ */
+export function tierFill(tier: MistakeTier, color: string): React.CSSProperties {
+  switch (tier) {
+    case 'fatal': return { backgroundColor: color }
+    case 'critical': return { backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 2px, transparent 2px 4.5px)`, boxShadow: `inset 0 0 0 1px ${color}` }
+    case 'medium': return { backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 1.25px, transparent 1.25px 4px)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 55%, transparent)` }
+    case 'trivial': return { border: `1.5px solid ${color}`, boxSizing: 'border-box' }
+  }
+}
+
 /** One segmented bar: segments in the fixed order fatal → critical → medium → trivial → unknown, 2 px apart. `width` = share of the track (0–1). */
 export function TierBar({ counts, color, width = 1, height = 12, label, tooltip = false, className }: {
   counts: TierCounts; color: string; width?: number; height?: number; label: string; tooltip?: boolean; className?: string
@@ -28,8 +42,7 @@ export function TierBar({ counts, color, width = 1, height = 12, label, tooltip 
           const first = i === 0, last = i === segs.length - 1
           const round = cn(first && 'rounded-l-sm', last && 'rounded-r-sm')
           if (sg.tier === 'unknown') return <span key="u" className={round} style={{ flexGrow: sg.n, flexBasis: 0, backgroundColor: UNKNOWN_COLOR, opacity: 0.3 }} />
-          if (sg.tier === 'trivial') return <span key="t" className={round} style={{ flexGrow: sg.n, flexBasis: 0, border: `1.5px solid ${color}`, boxSizing: 'border-box' }} />
-          return <span key={sg.tier} className={round} style={{ flexGrow: sg.n, flexBasis: 0, backgroundColor: color, opacity: TIER_OPACITY[sg.tier] }} />
+          return <span key={sg.tier} className={round} style={{ flexGrow: sg.n, flexBasis: 0, ...tierFill(sg.tier, color) }} />
         })}
       </span>
       {tooltip && <TierTooltip counts={counts} />}
@@ -131,7 +144,7 @@ export function TierLegend({ showTrivial, color = LEGEND_COLOR }: { showTrivial:
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-hextech-text">
       {TIERS.filter((x) => x !== 'trivial' || showTrivial).map((x) => (
         <li key={x} className="flex items-center gap-1.5">
-          <span aria-hidden className="h-2 w-5 rounded-sm" style={x === 'trivial' ? { border: `1.5px solid ${color}` } : { backgroundColor: color, opacity: TIER_OPACITY[x] }} />
+          <span aria-hidden className="h-3 w-6 rounded-sm" style={tierFill(x, color)} />
           <b className="font-semibold text-hextech-text-bright">{t(tierLabelKey(x))}</b> <span className="text-hextech-text-dim">{t(`mistakeLab.tier.rule.${x}`)}</span>
         </li>
       ))}

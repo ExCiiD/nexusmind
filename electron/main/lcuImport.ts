@@ -9,7 +9,7 @@ import { readMatch, saveMatch, saveTimeline } from './matchStore'
 import { extractPlayerStats } from './riotClient'
 import { getChampionIdToKey } from './dataDragon'
 import { isRoflMatch } from './roflCore'
-import { isLcuMatch, lcuGameToMatch, lcuTimelineToV5, matchIdOfLcuGame, riotIdKey } from './lcuCore'
+import { fillChampExperience, isLcuMatch, lcuGameToMatch, lcuTimelineToV5, matchIdOfLcuGame, riotIdKey } from './lcuCore'
 import { lcuGame, lcuRecentGames, lcuTimeline } from './lcuClient'
 import { provisionalStartMs } from './strandedGamesCore'
 
@@ -64,6 +64,7 @@ export async function importCustomFromLcu(localGameId: string, riotMatchId: stri
     match = lcuGameToMatch(raw, keys, appPuuids)
     const rawTimeline = await lcuTimeline(numericId)
     if (rawTimeline) timeline = lcuTimelineToV5(rawTimeline, match)
+    if (timeline) fillChampExperience(match, timeline)
   } catch {
     return { ok: false, reason: 'bad-data' }
   }

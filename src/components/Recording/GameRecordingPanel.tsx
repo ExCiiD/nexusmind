@@ -71,6 +71,9 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   const [ytUrl, setYtUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(shared)
+  // The Review's « Vidéo » tab (layout audit 02/12): the file, its actions and the clips fold under one line, so the video
+  // and its bar fit the screen; creating a clip opens it.
+  const [filesOpen, setFilesOpen] = useState(!shared)
   const seek = useReviewPlayerStore((s) => (shared ? s.seek : null))
   // The micro-review moment, only while the right panel shows the micro-review (or the panel is closed).
   const clip = useReviewPlayerStore((s) => (shared && (s.activeTab !== 'notes' || !s.panelOpen) ? s.clip : null))
@@ -414,7 +417,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   return (
     <div ref={rootRef} className="overflow-hidden rounded-md border border-rule bg-surface" data-testid="game-recording-panel">
       {/* Collapsible header (direction A, 29/11): the title, then the source and the moments as plain text. */}
-      <button
+      {!shared && <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -424,10 +427,10 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
         {recording && <span className="text-[12px] capitalize text-ink-low">{recording.source}</span>}
         {momentCount > 0 && <span className="text-[12px] tabular-nums text-ink">{t('recordPlayer.panelRecording.moments', { count: momentCount })}</span>}
         <ChevronDown className={cn('ml-auto h-4 w-4 text-ink-low transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
+      </button>}
 
-      {open && (
-        <div className="border-t border-rule">
+      {(shared || open) && (
+        <div className={cn(!shared && 'border-t border-rule')}>
           {/* Finalization overlay — shown while ffmpeg/remux is still writing
               the file. Without this, the user lands on a 0:00 player and
               thinks the recording is broken. */}
@@ -496,7 +499,8 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 onDeleteNote={onDeleteNote}
                 onFileNotFound={() => setFileNotFound(true)}
                 readonly={readonly}
-                videoMaxHeight="max-h-[62vh] min-h-[300px]"
+                // Review « Vidéo » tab (02/12): the video and its bar fit 900 px of height under the page header and tabs.
+                videoMaxHeight={shared ? 'max-h-[calc(100vh-32rem)] min-h-[300px]' : 'max-h-[62vh] min-h-[300px]'}
                 gameEvents={gameEvents}
                 gameMeta={gameMeta && recording.createdAt ? {
                   gameEndAt: gameMeta.gameEndAt,
@@ -518,6 +522,16 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 </div>
               ) : !readonly && (
                 <>
+                  {shared && (
+                    <button type="button" onClick={() => setFilesOpen((v) => !v)} aria-expanded={filesOpen || clipModeOn} data-testid="recording-files-toggle"
+                      className="flex h-7 w-full items-center gap-2 px-0.5 text-left text-[12px] text-ink-low hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                      <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', (filesOpen || clipModeOn) && 'rotate-180')} aria-hidden />
+                      <span>{t('recordPlayer.panelRecording.filesToggle')}</span>
+                      <span className="capitalize">· {recording.source}</span>
+                      {momentCount > 0 && <span className="tabular-nums">· {t('recordPlayer.panelRecording.moments', { count: momentCount })}</span>}
+                    </button>
+                  )}
+                  {(filesOpen || clipModeOn) && <>
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <span className="max-w-[55%] truncate text-[12px] text-ink-low" title={recording.filePath}>{recording.filePath}</span>
                     <div className="flex shrink-0 items-center gap-1" data-testid="recording-actions">
@@ -543,6 +557,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                     onNewClip={() => openClipMode()}
                     clipSaveKey={clipSaveKey}
                   />
+                  </>}
                 </>
               )}
             </div>

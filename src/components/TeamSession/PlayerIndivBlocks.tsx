@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { PlayerStatsSheet } from '@/lib/playerStatsSheetCore'
 import type { PlayerGameStats, PlayerSessionStats } from '@/pages/TeamSessions/historyContract'
-import { PlayerRadar } from './PlayerRadar'
 import { nf } from '@/lib/format'
+import { PlayerRadar } from './PlayerRadar'
 
-export const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
+/** Layout audit 02/12 (docs/audits/LAYOUT_ESPACE_02-12.md): a card is padded 12 × 14 and as tall as its content. */
+export const panel = 'min-w-0 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 px-3.5 py-3'
 export const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : nf(v, d))
 export const kfmt = (n: number | null | undefined) => (n == null ? '—' : Math.abs(n) >= 1000 ? `${nf((n / 1000), 1)}k` : String(Math.round(n)))
 export const signed = (v: number | null, f: (n: number) => string = kfmt, suffix = '') => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : '±'}${f(Math.abs(v))}${suffix}`)
@@ -16,24 +17,44 @@ export const tone = (v: number | null) => (v == null || v === 0 ? 'text-hextech-
 
 export type IndivState = 'loading' | 'ready' | 'unavailable' | 'error'
 
-export function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+/** A card: a 24 px header (condensed capitals, a detail on the same line, controls at the right), then its content. */
+export function Section({ title, detail, children, right, className }: { title: string; detail?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode; className?: string }) {
   return (
-    <section className={cn(panel, 'space-y-3')} aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-hextech-gold">{title}</h3>
-        {right}
+    <section className={cn(panel, 'space-y-2', className)} aria-label={title}>
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h3 className="font-condensed text-[13.5px] font-extrabold uppercase tracking-[0.06em] text-ink-hi">{title}</h3>
+        {detail != null && detail !== false && <span className="text-xs text-ink-low">{detail}</span>}
+        {right && <div className="ml-auto flex items-center gap-1.5">{typeof right === 'string' ? <span className="text-xs text-ink-low">{right}</span> : right}</div>}
       </div>
       {children}
     </section>
   )
 }
 
-export function Tile({ label, value, className }: { label: string; value: string; className?: string }) {
+/**
+ * Key-value rows (28 px) over 1 to 3 columns, in place of value boxes. A value that is unknown (null) gets no row: it goes in
+ * one « Sans donnée : … » line, and the rows listed in `zero` with a 0 go in « À zéro : … ».
+ */
+export function KeyValues({ items, cols = 3, zeroKeys }: { items: Array<{ key: string; label: string; value: string | null; tone?: string; zero?: boolean }>; cols?: 1 | 2 | 3; zeroKeys?: boolean }) {
+  const { t } = useTranslation()
+  const shown = items.filter((x) => x.value != null && !(zeroKeys && x.zero))
+  const none = items.filter((x) => x.value == null)
+  const zero = zeroKeys ? items.filter((x) => x.value != null && x.zero) : []
   return (
-    <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</p>
-      <p className={cn('mt-0.5 font-mono text-lg tabular-nums text-hextech-text-bright', className)}>{value}</p>
-    </div>
+    <>
+      {shown.length > 0 && (
+        <dl className={cn('grid gap-x-6', cols === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : cols === 2 ? 'sm:grid-cols-2' : '')}>
+          {shown.map((x) => (
+            <div key={x.key} className="flex min-h-7 items-center justify-between gap-3 border-b border-hextech-border-dim/60 py-1 text-[13px]">
+              <dt className="text-ink">{x.label}</dt>
+              <dd className={cn('shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-ink-hi', x.tone)}>{x.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {zero.length > 0 && <p className="text-xs text-ink-low">{t('playerSheet.atZero', { list: zero.map((x) => x.label).join(', ') })}</p>}
+      {none.length > 0 && <p className="text-xs text-ink-low">{t('playerSheet.noData', { list: none.map((x) => x.label).join(', ') })}</p>}
+    </>
   )
 }
 
@@ -88,6 +109,7 @@ export function useReason(ctx: IndivCtx) {
   }
 }
 
+/** The radar against the lane opponent: no longer on the player sheet (02/12, its axes are the duel's rows); « Bilan des sessions » keeps it. */
 export function RadarBlock(ctx: IndivCtx) {
   const { t } = useTranslation()
   const { single, g } = useIndivView(ctx)
@@ -102,22 +124,17 @@ export function RadarBlock(ctx: IndivCtx) {
   )
 }
 
-export function IsolationBlock(ctx: IndivCtx) {
+export function IsolationBlock(ctx: IndivCtx & { cols?: 1 | 2 }) {
   const { t } = useTranslation()
   const { single, g, tot } = useIndivView(ctx)
   const reason = useReason(ctx)
   const src = single ? g : tot
-  const v = (k: 'deathsBefore14' | 'isolatedDeathsAfter14' | 'isolatedKills' | 'plates') => (src && !reason ? num(src[k]) : '—')
+  const keys = ['deathsBefore14', 'isolatedDeathsAfter14', 'isolatedKills', 'plates'] as const
   return (
-    <Section title={t('teamSessions.detail.indiv.isolation')}>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile label={t('teamSessions.detail.indiv.deathsBefore14')} value={v('deathsBefore14')} />
-        <Tile label={t('teamSessions.detail.indiv.isolatedDeathsAfter14')} value={v('isolatedDeathsAfter14')} />
-        <Tile label={t('teamSessions.detail.indiv.isolatedKills')} value={v('isolatedKills')} />
-        <Tile label={t('teamSessions.detail.indiv.plates')} value={v('plates')} />
-      </div>
-      {reason && <WhyEmpty text={reason.text} action={reason.action} onAction={ctx.onExtract} busy={ctx.extracting} />}
-      {!reason && !single && <p className="text-[11px] text-hextech-text-dim">{t('teamSessions.detail.indiv.sumNote', { count: tot?.gamesWithTimeline ?? 0 })}</p>}
+    <Section title={t('teamSessions.detail.indiv.isolation')} detail={!reason && !single ? t('teamSessions.detail.indiv.sumNote', { count: tot?.gamesWithTimeline ?? 0 }) : undefined}>
+      {reason
+        ? <WhyEmpty text={reason.text} action={reason.action} onAction={ctx.onExtract} busy={ctx.extracting} />
+        : <KeyValues cols={ctx.cols ?? 2} items={keys.map((k) => ({ key: k, label: t(`teamSessions.detail.indiv.${k}`), value: src?.[k] == null ? null : num(src[k]) }))} />}
     </Section>
   )
 }
@@ -162,15 +179,22 @@ export function VsTeamBlock(ctx: IndivCtx) {
   const support = ctx.role === 'SUPPORT'
   const gold = single ? g?.goldVsTeamAvgPct ?? null : tot?.goldVsTeamAvgPct ?? null
   const xp = single ? g?.xpVsTeamAvgPct ?? null : tot?.xpVsTeamAvgPct ?? null
-  const show = (v: number | null) => (support || v == null ? '—' : signed(v, (n) => nf(n, 1), ' %'))
+  const show = (v: number | null) => (v == null ? null : signed(v, (n) => nf(n, 1), ' %'))
   return (
     <Section title={t('teamSessions.detail.indiv.vsTeam')}>
-      <div className="grid grid-cols-2 gap-2">
-        <Tile label={t('teamSessions.detail.indiv.goldVsTeam')} value={show(gold)} className={support ? undefined : tone(gold)} />
-        <Tile label={t('teamSessions.detail.indiv.xpVsTeam')} value={show(xp)} className={support ? undefined : tone(xp)} />
-      </div>
-      <p className="text-[11px] text-hextech-text-dim">{support ? t('teamSessions.detail.indiv.vsTeamSupport') : t('teamSessions.detail.indiv.vsTeamNote')}</p>
-      {!support && gold == null && reason && <WhyEmpty text={reason.text} />}
+      {support
+        ? <p className="text-xs text-ink-low">{t('teamSessions.detail.indiv.vsTeamSupport')}</p>
+        : gold == null && xp == null && reason
+          ? <WhyEmpty text={reason.text} />
+          : (
+            <>
+              <KeyValues cols={2} items={[
+                { key: 'gold', label: t('teamSessions.detail.indiv.goldVsTeam'), value: show(gold), tone: tone(gold) },
+                { key: 'xp', label: t('teamSessions.detail.indiv.xpVsTeam'), value: show(xp), tone: tone(xp) },
+              ]} />
+              <p className="text-xs text-ink-low">{t('teamSessions.detail.indiv.vsTeamNote')}</p>
+            </>
+          )}
     </Section>
   )
 }
