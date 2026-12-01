@@ -34,6 +34,17 @@ import type { GameReviewProgress, ReviewRateScope, ReviewRateSummary } from './r
 export type { AwardKind, AwardHolder, AwardRaceEntry, WeeklyAwards } from './weeklyAwardsCore'
 
 /** Recordings retention (rules: electron/main/videoRetentionCore.ts, which these mirror). */
+/** 02/12: state of the minimap reader (games read, failed with their reasons, waiting; older recordings for the backfill). */
+export interface MinimapReaderStatus {
+  read: number
+  failed: number
+  failures: Record<string, number>
+  pending: number
+  backfillable: number
+  backfillRequested: boolean
+  running: string | null
+}
+
 export interface VideoRetentionSettings {
   enabled: boolean
   maxAgeDays: number | null
@@ -631,6 +642,11 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** 21/11: the review's « Erreurs détectées »: the game's auto-detected mistakes. Desktop only. */
   listDetectedMistakes?: (gameId: string) => Promise<DetectedMistake[]>
   /** 29/11, refonte v2 (docs/contracts/refonte-v2-data.md § Or): moments, gold curve, gold lost / won; null = no timeline. Desktop only. */
+  /** 02/12: the rank reference of this user, built on the PC from their cached SoloQ lobbies (frozen table under 100 games). Desktop only. */
+  /** 02/12: minimap reading of the recordings (electron/main/minimap/minimapReader.ts). */
+  minimapStatus?: () => Promise<MinimapReaderStatus>
+  minimapBackfill?: () => Promise<MinimapReaderStatus>
+  rankReferenceGet?: () => Promise<{ table: import('./rankReferenceCore').RankReferenceTable | null; source: 'local' | 'frozen'; localGames: number; minGames: number; building: boolean }>
   getGameMoments?: (gameId: string) => Promise<import('./microReview/gameMoments').GameMomentsBlock | null>
   /** 30/11, « Moteur nuit » (refonte-v2-data.md § Moteur nuit): timeline figures of the last games, local cache only. Desktop only. */
   engineFiguresGet?: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | null; window?: number }) => Promise<import('./engineFiguresCore').EngineFigures>
@@ -744,6 +760,9 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   deleteCustomGame: (id: string) => Promise<{ ok: true }>
   computeCustomStats: (teamId: string, gameType: 'scrim' | 'tournament' | 'all') => Promise<TeamSynergyStats>
   computeCombinedStats: (teamId: string, opts?: { minTogether?: number }) => Promise<TeamSynergyStats>
+  /** Lot 13 (docs/contracts/lot13-stats-collectives.md): one source and one period, previous window, 8 weeks, references. */
+  computeCollectiveStats?: (teamId: string, opts: import('./collectiveStatsCore').CollectiveStatsOptions) => Promise<import('./collectiveStatsCore').CollectiveStats>
+  onCollectiveStatsProgress?: (callback: (p: { teamId: string; done: number; total: number }) => void) => () => void
   listChampionPool: (memberId: string) => Promise<ChampionPoolEntry[]>
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Partial<{ tier: string; notes: string | null; playRate: number | null; winRate: number | null; masteryPoints: number | null; kda: number | null }>) => Promise<ChampionPoolEntry>
   removeChampionPoolEntry: (entryId: string) => Promise<{ ok: true }>
@@ -772,6 +791,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   teamCardChampions?: (memberId: string) => Promise<{ upserted: number }>
   /** Solo/Duo and Flex rank of each roster member (Riot league-v4, cached 5 min; force skips the cache). Desktop only. */
   teamMemberRanks?: (teamId: string, opts?: { force?: boolean }) => Promise<import('./rankCore').MemberRankResult[]>
+  /** The active user's own Solo/Duo and Flex rank (same read and cache as the roster). Desktop only. */
+  myRank?: (opts?: { force?: boolean }) => Promise<import('./rankCore').MemberRankResult | null>
   /** MVP and Grinder holders of a local team, their streaks and totals, and this week's race. Reads Riot first
    *  (bounded wait) when the team's data is over 30 minutes old, else answers from the local database.
    *  Desktop only: the web app has no implementation. */

@@ -77,8 +77,47 @@ export interface WinDriver {
   coefficient: number
   /** Share of total |coefficient|, 0–1. */
   importance: number
-  /** 'higher' = more of it goes with winning, 'lower' = less of it. */
+  /**
+   * 'higher' = more of it goes with winning, 'lower' = less of it. Since 02/12 it comes from the player's own games
+   * split (`split`), never from the model's sign alone: with correlated features (goldDiff10 and laneScore are built
+   * from the same lane gaps) the multivariate sign can flip and read « gold gap at 10 → less → more wins ».
+   */
   direction: 'higher' | 'lower'
+  /**
+   * The player's games split in two: gold gaps at 0 (« in your favour » = above 0), other metrics at their median.
+   * `deltaPts` = win rate of the favourable side minus the other one, in points (≥ 0 by construction).
+   */
+  split?: DriverSplit
+  /** The model's sign disagrees with the split: correlated with another driver, shown with the split's direction. */
+  confounded?: boolean
+}
+
+export interface DriverSplit {
+  threshold: number
+  /** 'zero' for a gap (in your favour or not), 'median' otherwise. */
+  kind: 'zero' | 'median'
+  above: { n: number; winRate: number }
+  below: { n: number; winRate: number }
+  favourable: 'above' | 'below'
+  deltaPts: number
+}
+
+/** Gaps with the lane opponent: split at 0 (« in your favour »). */
+const GAP_METRICS: ReadonlySet<Metric> = new Set<Metric>(['goldDiff10', 'goldDiff14'])
+
+/** The player's games split at 0 (gaps) or the median; null when one side has fewer than 3 games. */
+export function driverSplit(games: GameFeatures[], metric: Metric): DriverSplit | null {
+  const rows = games.map((g) => ({ v: g.values[metric], w: g.values.win ?? 0 })).filter((r): r is { v: number; w: number } => r.v != null)
+  if (!rows.length) return null
+  const kind: DriverSplit['kind'] = GAP_METRICS.has(metric) ? 'zero' : 'median'
+  const sorted = rows.map((r) => r.v).sort((a, b) => a - b)
+  const threshold = kind === 'zero' ? 0 : sorted[Math.floor((sorted.length - 1) / 2)]
+  const hi = rows.filter((r) => r.v > threshold), lo = rows.filter((r) => r.v <= threshold)
+  if (hi.length < 3 || lo.length < 3) return null
+  const wr = (xs: Array<{ w: number }>) => Math.round((100 * xs.reduce((s, x) => s + x.w, 0)) / xs.length)
+  const above = { n: hi.length, winRate: wr(hi) }, below = { n: lo.length, winRate: wr(lo) }
+  const favourable = above.winRate >= below.winRate ? 'above' : 'below'
+  return { threshold: Math.round(threshold * 100) / 100, kind, above, below, favourable, deltaPts: Math.abs(above.winRate - below.winRate) }
 }
 
 export interface WinDrivers {
@@ -125,6 +164,12 @@ export function rankWinDrivers(games: GameFeatures[], opts: FitOptions = {}): Wi
       importance: Math.abs(model.weights[j]) / total,
       direction: (model.weights[j] >= 0 ? 'higher' : 'lower') as 'higher' | 'lower',
     }))
+    .map((d) => {
+      const split = driverSplit(games, d.metric)
+      if (!split) return d
+      const direction = (split.favourable === 'above' ? 'higher' : 'lower') as 'higher' | 'lower'
+      return { ...d, direction, split, ...(direction !== d.direction ? { confounded: true } : {}) }
+    })
     .sort((a, b) => Math.abs(b.coefficient) - Math.abs(a.coefficient))
   return { games: games.length, drivers }
 }

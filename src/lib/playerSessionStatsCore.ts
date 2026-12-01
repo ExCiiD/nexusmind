@@ -18,6 +18,7 @@ import { hasCurrentPlayers, hasObjectiveRules, isCurrentTimeline } from './teamT
 import { fail } from './supabaseErrors'
 import { mergePlayerStats } from './teamSessionHistoryCore'
 import { zoneOf, type Zone } from './microReview/geometry'
+import { sumWardFigures, type WardFigures } from './microReview/wardReads'
 import { OBJECTIVE_RULES_SPEC, type CrossVerdict, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type PrioProof, type PrioState } from './microReview/objectiveRules'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
 
@@ -79,6 +80,8 @@ export interface TimelinePlayers {
   wards?: TimelineWardEvent[]
   /** Prio / crossmap / duo reading of the game from our side (objectiveRules.ts). Absent in older summaries: read again from the local raw timeline, never from Riot. */
   objectiveRules?: ObjectiveRulesBlock
+  /** 02/12: the ward reads of our players (wardReads.ts), by participant id. Absent in older summaries (unknown, not zero). */
+  wardFigures?: Record<string, WardFigures>
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -371,6 +374,8 @@ export interface PlayerGameStats {
   objectives: ObjectiveParticipation | null
   /** Prio before objectives, crossmap on objectives given up, duo botlane (27/11/2026). Null without the block. */
   objectiveRules: RuleCounts | null
+  /** 02/12: the player's wards read (zone, offensive / defensive, deep, setup, bad). Null in an older summary. */
+  wards: WardFigures | null
   laneSummary: LaneSummary | null
   extras: PlayerExtras
   highlights: Highlights
@@ -411,6 +416,8 @@ export interface PlayerSessionTotals {
   gamesWithObjectives: number
   /** Sum of the games' figures; null when no game has the block. */
   objectiveRules: RuleCounts | null
+  /** 02/12: sum of the games' ward reads; null when no game has them. */
+  wards: WardFigures | null
   extras: SessionExtras
   deaths: EventSummary | null
   kills: EventSummary | null
@@ -752,6 +759,7 @@ function gameLines(g: PlayerGameInput, gameIndex: number, ctx: LineContext): { l
     let deathEvents: PlayerEvent[] | null = null, killEvents: PlayerEvent[] | null = null
     let objectives: ObjectiveParticipation | null = null
     let objectiveRules: RuleCounts | null = null
+    let wards: WardFigures | null = null
     if (tp && typeof part.participantId === 'number') {
       const pid = part.participantId
       const deaths = tp.kills.filter((k) => k.victim === pid)
@@ -768,7 +776,8 @@ function gameLines(g: PlayerGameInput, gameIndex: number, ctx: LineContext): { l
       deathEvents = deaths.map((k) => eventOf(k, 'death', evCtx))
       killEvents = killed.map((k) => eventOf(k, 'kill', evCtx))
       objectives = buildObjectiveParticipation(tp, pid, ourTeamId)
-      objectiveRules = ruleCountsOf(tp.objectiveRules, pid, contextOfQueue((g.matchJson as { info?: { queueId?: unknown } } | null)?.info?.queueId))
+      objectiveRules = ruleCountsOf(tp.objectiveRules, pid, contextOfQueue((g.matchJson as { info?: { queueId?: unknown } } | null)?.info?.queueId), g.id)
+      wards = tp.wardFigures?.[String(pid)] ?? null
     }
 
     const at = (m: number, a: TimelinePlayerSeries | undefined, b: TimelinePlayerSeries | undefined): DiffPoint => ({
@@ -792,7 +801,7 @@ function gameLines(g: PlayerGameInput, gameIndex: number, ctx: LineContext): { l
       radar: buildPlayerRadar(s, opp, durationSec),
       timelineStatus: status,
       diffSeries: opp ? buildDiffSeries(mine, theirsS) : null,
-      deathEvents, killEvents, objectives, objectiveRules, laneSummary,
+      deathEvents, killEvents, objectives, objectiveRules, wards, laneSummary,
       extras: extrasOf(part, durationSec),
       highlights: { strengths: [], weaknesses: [] },
     }
@@ -929,6 +938,7 @@ function assemble(rows: PlayerGameStats[], unavailable: UnavailableGame[], sourc
       objectives,
       gamesWithObjectives: list.filter((r) => r.objectives).length,
       objectiveRules: sumRuleCounts(list.map((r) => r.objectiveRules)),
+      wards: sumWardFigures(list.map((r) => r.wards)),
       extras: aggregateExtras(list.map((r) => r.extras)),
       deaths: summarizeEvents(deathEvents),
       kills: summarizeEvents(killEvents),

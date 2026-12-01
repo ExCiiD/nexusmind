@@ -80,7 +80,9 @@ export interface SetupItem { kind: 'dragon' | 'elder' | 'baron' | 'herald'; atSe
 export interface Setup { items: SetupItem[] }
 
 export interface DeathPhase { isolated: number; grouped: number; /** No position to judge. */ unknown: number }
-export interface DeathBreakdown { early: DeathPhase; mid: DeathPhase; late: DeathPhase; total: number }
+/** One of our deaths, to list behind each count: who, on which champion, in which game, at what second. */
+export interface DeathEvent { gameIndex: number; tSec: number; player: string; champion: string; phase: 'early' | 'mid' | 'late'; zone: 'isolated' | 'grouped' | 'unknown' }
+export interface DeathBreakdown { early: DeathPhase; mid: DeathPhase; late: DeathPhase; total: number; /** Every death behind the counts (absent on a figure built before this field). */ events?: DeathEvent[] }
 
 export interface PlayerKp { memberId: string; displayName: string; kpPct: number; gapPct: number }
 
@@ -254,16 +256,19 @@ export function buildSetup(tp: TimelinePlayers, us: 100 | 200): Setup | null {
 const emptyPhase = (): DeathPhase => ({ isolated: 0, grouped: 0, unknown: 0 })
 
 /** Our deaths by phase, isolated (same rule as the player sheets: isIsolated, ISOLATION_DISTANCE) or grouped. */
-export function buildDeathBreakdown(tp: TimelinePlayers, ourPids: number[]): DeathBreakdown {
-  const out: DeathBreakdown = { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: 0 }
+export function buildDeathBreakdown(tp: TimelinePlayers, ourPids: number[], who?: ReadonlyMap<number, { player: string; champion: string }>, gameIndex = 0): DeathBreakdown {
+  const out: DeathBreakdown = { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: 0, events: [] }
   for (const k of tp.kills) {
     if (!ourPids.includes(k.victim)) continue
-    const phase = k.t < EARLY_DEATH_LIMIT_MS ? out.early : k.t < MID_GAME_LIMIT_MS ? out.mid : out.late
+    const phaseKey = k.t < EARLY_DEATH_LIMIT_MS ? 'early' : k.t < MID_GAME_LIMIT_MS ? 'mid' : 'late'
+    const phase = out[phaseKey]
     const iso = k.x === null || k.y === null ? null : isIsolated(tp, ourPids, k.victim, k.t, k.x, k.y)
     if (iso === null) phase.unknown++
     else if (iso) phase.isolated++
     else phase.grouped++
     out.total++
+    const w = who?.get(k.victim)
+    out.events!.push({ gameIndex, tSec: Math.round(k.t / 1000), player: w?.player ?? '', champion: w?.champion ?? '', phase: phaseKey, zone: iso === null ? 'unknown' : iso ? 'isolated' : 'grouped' })
   }
   return out
 }
@@ -309,7 +314,7 @@ export function buildGameCollective(g: PlayerGameInput, gameIndex: number, membe
     goldLead: ready ? buildGoldLead(ready, us, win) : null,
     conversion: ready ? buildConversion(ready, us) : null,
     setup: ready ? buildSetup(ready, us) : null,
-    deaths: ready && ready.players.some((p) => p.x) ? buildDeathBreakdown(ready, ourPids) : null,
+    deaths: ready && ready.players.some((p) => p.x) ? buildDeathBreakdown(ready, ourPids, new Map(ours.map((p) => [p.participantId as number, { player: matchParticipantToMember(p, members)?.displayName ?? participantName(p), champion: String((p as { championName?: unknown }).championName ?? '') }])), gameIndex) : null,
     rules: ready ? ruleCountsOf(ready.objectiveRules, null, contextOfQueue((match as { info?: { queueId?: unknown } } | null)?.info?.queueId)) : null,
     kp,
   }
@@ -379,8 +384,9 @@ export function buildSessionCollective(inputs: PlayerGameInput[], members: RiotI
   const deaths: DeathBreakdown | null = deathGames.length === 0 ? null : deathGames.reduce((acc, d) => {
     for (const p of ['early', 'mid', 'late'] as const) { acc[p].isolated += d[p].isolated; acc[p].grouped += d[p].grouped; acc[p].unknown += d[p].unknown }
     acc.total += d.total
+    if (d.events) acc.events = [...(acc.events ?? []), ...d.events]
     return acc
-  }, { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: 0 } as DeathBreakdown)
+  }, { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: 0, events: [] } as DeathBreakdown)
 
   const kpById = new Map<string, { displayName: string; kp: number[]; gap: number[] }>()
   for (const g of counted) for (const k of g.kp) {

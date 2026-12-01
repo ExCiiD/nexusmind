@@ -97,6 +97,7 @@ import { deathTimerSec, respawnTimeFactor, seasonOf } from './gameClock'
 import { ROAM_THRESHOLDS, roamLedger, type RoamEntry } from './roamLedger'
 import { GANK_THRESHOLDS, gankLedger, type GankEntry } from './gankLedger'
 import { questGap, type QuestGap } from './roleQuest'
+import { buildTimelineState } from './timelineState'
 
 export type MomentTrigger = 'critical-death' | 'absent-objective' | 'early-deficit'
 
@@ -702,12 +703,14 @@ export function analyzeGame(match: any, timeline: any, selector: DetectorSelecto
   }
 
   // ── Lives: where every champion fell, and when it came back ───────────
+  const levelState = buildTimelineState(frames, clock, events, parts)
   const lives = new Map<number, Life[]>()
   for (const e of kills) {
     const id = e.victimId
     const pos = e.position as Point | undefined
     if (typeof id !== 'number' || !pos) continue
-    const level = Number(snapshotAt(id, e.timestamp)?.level) || 1
+    // 02/12: the level at the death itself (LEVEL_UP events), not the snapshot up to 60 s before it.
+    const level = levelState.levelAt(id, e.timestamp)
     const list = lives.get(id) ?? []
     list.push({ ts: e.timestamp, pos, respawn: e.timestamp + deathTimerSec(level, e.timestamp / 60000) * 1000 })
     lives.set(id, list)

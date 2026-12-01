@@ -130,7 +130,7 @@ export function VsOpponentBlock(ctx: IndivCtx) {
   const at = (w: 'at10' | 'at15' | 'end', f: 'goldDiff' | 'xpDiff') => (single ? opp?.[w][f] ?? null : tot?.[w][f] ?? null)
   // The end-of-game diffs come from the match itself (no timeline needed): shown whenever they exist.
   return (
-    <Section title={t('teamSessions.detail.indiv.vsOpponent')} right={single && opp ? <span className="font-mono text-[11px] text-hextech-text-dim">{opp.opponentName} · <ChampName id={opp.opponentChampion} /></span> : undefined}>
+    <Section title={t('teamSessions.detail.indiv.vsOpponent')} right={single && opp ? <span className="font-mono text-[11px] text-hextech-text-dim">{opp.opponentName} · <ChampName id={opp.opponentChampion} inline size={14} /></span> : undefined}>
       <div className="overflow-x-auto">
         <table className="w-full text-xs text-hextech-text">
           <thead className="text-xs uppercase tracking-wider text-hextech-text-dim">

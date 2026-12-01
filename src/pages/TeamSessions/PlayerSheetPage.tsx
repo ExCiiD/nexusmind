@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { historyApi, type PlayerSessionStats, type TeamSessionHistoryDetail } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
+import { ChampName } from '@/components/ChampName'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
@@ -141,7 +142,6 @@ export function PlayerSheetPage() {
   const at = roster.findIndex((p) => p.memberId === userId)
   const prev = at > 0 ? roster[at - 1] : null
   const next = at >= 0 && at < roster.length - 1 ? roster[at + 1] : null
-  const champs = (me?.byChampion ?? []).map((c) => `${c.championKey} ×${c.games}`).join(' · ')
   const playedGames = sheet.series.filter((p) => p.played)
   const wins = playedGames.filter((p) => p.win === true).length, losses = playedGames.filter((p) => p.win === false).length
   const seconds = playedGames.reduce((n, p) => n + (p.durationSec ?? 0), 0)
@@ -168,7 +168,7 @@ export function PlayerSheetPage() {
               <span className="rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider" style={{ color: accent, backgroundColor: kindTint(accent, 13) }}>{t(`teamSessions.type.${h.kind}`)}</span>
             </div>
             <p className="font-mono text-xs text-hextech-text-dim">
-              {[champs, t('teamSessions.detail.gamesCount', { count: playedGames.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, day].filter(Boolean).join(' · ')}
+              {(me?.byChampion ?? []).slice(0, 4).map((c) => <span key={c.championKey} className="mr-1 inline-flex items-center gap-0.5"><ChampName id={c.championKey} size={16} />×{c.games}</span>)}{(me?.byChampion.length ?? 0) > 4 && <span className="mr-1">+{(me?.byChampion.length ?? 0) - 4}</span>}{(me?.byChampion.length ?? 0) > 0 && ' · '}{[t('teamSessions.detail.gamesCount', { count: playedGames.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, day].filter(Boolean).join(' · ')}
             </p>
           </div>
         </div>

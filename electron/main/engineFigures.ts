@@ -3,7 +3,7 @@ import { readMatch, readTimeline } from './matchStore'
 import { seasonOf } from '../../src/lib/microReview/gameClock'
 import { timelineFigures, type TimelineFigures } from '../../src/lib/microReview/timelineFigures'
 import { ENGINE_FIGURES_WINDOW, buildEngineFigures, type EngineFigures, type FigureGame } from '../../src/lib/engineFiguresCore'
-import { currentReference } from '../../src/lib/rankReference'
+import { rankReferenceTable } from './localRankReference'
 
 /**
  * « Moteur nuit » (30/11, docs/contracts/refonte-v2-data.md § Moteur nuit): the timeline figures of the player's last
@@ -39,7 +39,7 @@ export async function engineFiguresGet(query: EngineFiguresQuery = {}): Promise<
     if (!g || !queues.includes(g.queueId) || (query.role && g.role !== query.role)) continue
     games.push(g)
   }
-  return buildEngineFigures(games, currentReference(), { role: query.role ?? null, withoutTimeline })
+  return buildEngineFigures(games, rankReferenceTable(), { role: query.role ?? null, withoutTimeline })
 }
 
 /** null = not a figure game (other season, not the player's); undefined = no cached timeline (retried next time). */

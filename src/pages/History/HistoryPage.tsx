@@ -26,6 +26,7 @@ import type { ReviewLevel } from '@/lib/reviewStatusCore'
 import { parseObjectives } from '@/lib/customObjectives'
 import { nf, fmtDate } from '@/lib/format'
 import { PartialBadge } from '@/components/ui/partial-badge'
+import { soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import { laneLabel } from '@/lib/laneLabel'
 
 const NO_HISTORY: any[] = []
@@ -159,11 +160,13 @@ function HistoryList() {
   const user = useUserStore((s) => s.user)
   // Cached (useCachedQuery): back on the page, the list shows at once and refreshes behind.
   const history = useCachedQuery<RiotGameEntry[]>(HISTORY_KEY, fetchHistory)
-  const games = history.data ?? NO_HISTORY
+  const riotGames = history.data ?? NO_HISTORY
   const loading = history.loading
   // The sessions (header summary, sheet, delete) come with their game ids: every game joins its session, the others form a day session of their own.
   const sessionsQ = useCachedQuery<SessionSummary[]>('games:history-sessions', () => window.api.listSessions() as Promise<SessionSummary[]>)
   const sessions = sessionsQ.data ?? NO_SESSIONS
+  // The Riot list is the last games only: the games of older sessions come from the sessions themselves, so no session (and no sheet) disappears.
+  const games = useMemo(() => mergeSessionGames(riotGames, sessions), [riotGames, sessions])
   const [collapsed, setCollapsed] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as string[]) } catch { return new Set() } })
   const toggleCollapsed = (key: string) => setCollapsed((prev) => {
     const next = new Set(prev)
@@ -354,7 +357,7 @@ function HistoryList() {
             <tbody key={g.key}>
               <SessionGroupHeader group={g} open={open} onToggle={() => toggleCollapsed(g.key)} selected={!!g.session && selectedIds.has(g.session.id)}
                 onSelect={g.session ? () => toggleSelected(g.session!.id) : undefined} onDelete={g.session ? () => deleteSessionById(g.session!.id) : undefined} />
-              {open && g.games.map((game) => <HistoryGameRow key={game.matchId} game={game} onReview={() => navigateToReview(game.gameId)} onDetails={() => navigate(`/stats/${game.matchId}`)} onDeleted={afterDelete} />)}
+              {open && g.games.map((game) => <HistoryGameRow key={game.matchId} game={game} sheetPath={sheetPathOf(g.session, game)} onReview={() => navigateToReview(game.gameId)} onDetails={() => navigate(`/stats/${game.matchId}`)} onDeleted={afterDelete} />)}
             </tbody>
           )
         })}
@@ -383,8 +386,9 @@ function HistoryList() {
 }
 
 /** One game of the table: result letter (no tinted row), the mini timeline of its moments, its worst moment, review state as a word. */
-function HistoryGameRow({ game, onReview, onDetails, onDeleted }: { game: RiotGameEntry; onReview: () => void; onDetails: () => void; onDeleted: () => void }) {
+function HistoryGameRow({ game, sheetPath, onReview, onDetails, onDeleted }: { game: RiotGameEntry; /** The game's own sheet (the solo session sheet on that game), when the game belongs to a session. */ sheetPath?: string; onReview: () => void; onDetails: () => void; onDeleted: () => void }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const removeGame = async () => {
     if (!game.gameId) return
@@ -408,12 +412,13 @@ function HistoryGameRow({ game, onReview, onDetails, onDeleted }: { game: RiotGa
       <Td numeric>{nf(cspm, 1)}</Td>
       <Td numeric>{formatGameTime(game.duration)}</Td>
       <Td className="whitespace-nowrap text-ink-low">{fmtDate(game.gameEndAt)}</Td>
-      <Td>{game.partialReplay ? <span className="text-xs text-ink-low">—</span> : <MiniTimeline width={112} durationSec={game.duration} curve={block?.goldCurve} moments={moments.map((r) => ({ t: r.tSec, level: r.level, label: r.label }))} />}</Td>
+      <Td>{game.partialReplay ? <span className="text-xs text-ink-low">—</span> : <MiniTimeline width={112} durationSec={game.duration} moments={moments.map((r) => ({ t: r.tSec, level: r.level, label: r.label }))} />}</Td>
       <Td className="max-w-[10.5rem] truncate">{game.partialReplay ? <span className="text-ink-low">—</span> : worst ? <span className="flex items-center gap-1.5"><SeverityGlyph level={worst.level} size={14} /><span className="truncate text-ink" title={worst.label}>{worst.label}</span>{worst.gold != null && worst.gold !== 0 && <span className="shrink-0 tabular-nums text-ink-hi">{formatGold(worst.gold)}</span>}</span> : <span className="text-ink-low">{block || rows.length === 0 ? t('history.col.noMistake') : '—'}</span>}</Td>
       <Td className="whitespace-nowrap"><button type="button" onClick={onReview} className={cn('whitespace-nowrap text-[13px] font-medium hover:underline', review.cls)} title={level === 'partial' ? t('history.gamesTab.partialReviewHint') : undefined}>{review.text}</button></Td>
       <Td className="whitespace-nowrap text-right">
         <button type="button" onClick={onReview} className="mr-3 text-[13px] font-semibold text-ink-hi hover:underline">{t('history.col.review')}</button>
         <button type="button" onClick={onDetails} className="mr-3 text-[13px] font-medium text-ink hover:underline">{t('history.gamesTab.details')}</button>
+        {sheetPath && <button type="button" onClick={() => navigate(sheetPath)} title={t('history.gamesTab.sheetTitle')} className="mr-3 text-[13px] font-medium text-ink hover:underline">{t('history.gamesTab.sheet')}</button>}
         {game.gameId && (confirming
           ? <><button type="button" onClick={() => void removeGame()} className="mr-2 text-[13px] font-semibold text-fatale hover:underline">{t('history.confirmDelete')}</button><button type="button" onClick={() => setConfirming(false)} className="text-[13px] text-ink-low hover:underline">{t('history.cancelDelete')}</button></>
           : <button type="button" onClick={() => setConfirming(true)} title={t('history.deleteGame')} aria-label={t('history.deleteGame')} className="align-middle text-ink-low hover:text-fatale"><Trash2 className="h-3.5 w-3.5" /></button>)}
@@ -423,6 +428,32 @@ function HistoryGameRow({ game, onReview, onDetails, onDeleted }: { game: RiotGa
 }
 
 /* ─── Sessions: the group a game belongs to ─── */
+
+/** The Riot list plus the games of the sessions it does not reach (older ones), as list entries. */
+export function mergeSessionGames(riot: readonly RiotGameEntry[], sessions: readonly SessionSummary[]): RiotGameEntry[] {
+  const known = new Set(riot.map((g) => g.gameId).filter((x): x is string => !!x))
+  const extra: RiotGameEntry[] = []
+  for (const s of sessions) {
+    for (const g of s.games) {
+      if (known.has(g.id)) continue
+      known.add(g.id)
+      extra.push({
+        gameId: g.id, matchId: g.matchId, champion: g.champion, opponentChampion: g.opponentChampion, role: g.role, kills: g.kills, deaths: g.deaths, assists: g.assists,
+        cs: g.cs, visionScore: g.visionScore, duration: g.duration, win: g.win, gameEndAt: g.gameEndAt, accountName: g.accountName ?? '', accountProfileIconId: g.accountProfileIconId,
+        imported: true, reviewed: g.reviewStatus === 'reviewed', reviewStatus: g.reviewStatus, reviewLevel: g.reviewLevel,
+      })
+    }
+  }
+  return extra.length === 0 ? [...riot] : [...riot, ...extra].sort((a, b) => Date.parse(b.gameEndAt) - Date.parse(a.gameEndAt))
+}
+
+/** The game's sheet: the session sheet opened on that game (?game = its rank in the session, as the solo sheet numbers them). */
+export function sheetPathOf(session: SessionSummary | null, game: RiotGameEntry): string | undefined {
+  if (!session || !game.gameId) return undefined
+  const rank = soloGameRank(session.games, game.gameId)
+  return rank > 0 ? `/history/session/${encodeURIComponent(session.id)}/stats?game=${rank}` : undefined
+}
+
 
 interface HistoryGroup {
   key: string

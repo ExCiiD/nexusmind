@@ -7,7 +7,7 @@
  * laid UNDER the cards: the fire stops just inside each frame's outline, so only what reaches past the frame shows,
  * behind the frame art, with the name and badges on top. Each burning card is one draw, scissored to its own ring.
  *  - Which cards: the award frames marked `data-flame-streak` (AwardFrame), their box and outline
- *    (awardFrameGeometry.ts) read from the page each frame, so the fire follows layout and scroll.
+ *    read from the page each frame, so the fire follows layout and scroll.
  *  - Growth: the longest active award streak → coverage of the outline (from the top middle down both sides, the whole
  *    loop from 12 weeks) and heat (tongue height, glow); colour: the streak tier (awardFlame.ts).
  *  - Cost: the canvas covers only the visible part of the Lobby (≤ the viewport) at ≤ 1.5 device pixels; nothing runs
@@ -17,7 +17,6 @@
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { FLAME_PALETTES, FLAME_RAMPS, FLAME_REACH, flameCoverage, flameHeat, flameTier } from '@/lib/awardFlame'
-import { AWARD_FRAME_GEOMETRY } from './awardFrameGeometry'
 
 // ── Fallback state, shared with the cards ─────────────────────────────────────────────────────────────────────────
 
@@ -190,14 +189,14 @@ function readCards(root: HTMLElement, canvasTop: number, canvasLeft: number): Bu
     if (!(streak >= 1)) continue
     const r = el.getBoundingClientRect()
     if (r.width < 4) continue
-    const o = AWARD_FRAME_GEOMETRY[el.dataset.awardFrame ?? '']?.outline ?? DEFAULT_OUTLINE
+    const o = DEFAULT_OUTLINE
     out.push({
       x0: r.left - canvasLeft + (r.width * o.x0) / 100,
       x1: r.left - canvasLeft + (r.width * o.x1) / 100,
       y0: r.top - canvasTop + (r.height * o.y0) / 100,
       y1: r.top - canvasTop + (r.height * o.y1) / 100,
-      // The frame box is the card + 6 % a side.
-      s: DESIGN_W / (r.width / 1.12),
+      // The frame box is the card + 10 % a side.
+      s: DESIGN_W / (r.width / 1.2),
       streak,
     })
   }

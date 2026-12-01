@@ -1,6 +1,6 @@
 /**
  * Shared base of the bilan ledgers (docs/moteur/PLAN_MOTEUR_BILANS.md § 2.1): a pure, self-contained reading of a Match-V5 +
- * Timeline-V5 pair. Position at any millisecond (interpolated between the 60 s snapshots along what the events prove),
+ * Timeline-V5 pair. Position at any millisecond (between the anchors the timeline proves, with a confidence radius),
  * lives and deaths, per-minute counters, the excursions of a champion out of its lane, and the single Δz scale that puts
  * gold, XP and objectives on the same footing (winProbability.winZ). Nothing here is shown to the player.
  *
@@ -10,6 +10,8 @@
 import { FOUNTAIN, type Point, type TeamId } from './geometry'
 import { deathTimerSec } from './gameClock'
 import { frameClock, winZ, type FrameClock } from './winProbability'
+import { buildAnchors, estimateFromAnchors, minimapPointsOf, type PositionEstimate } from './positionTrack'
+import { buildTimelineState, type TimelineState } from './timelineState'
 
 /** One death of a champion: where and when it fell, when it is back. */
 export interface LedgerLife { ts: number; pos: Point; respawn: number }
@@ -26,8 +28,12 @@ export interface LedgerTrack {
   roleOfId: (id: number) => string
   lives: Map<number, LedgerLife[]>
   deadAt: (id: number, ms: number) => boolean
-  /** Position at `ms` (snapshot, interpolated walk, or the place of the death while dead). */
+  /** Position at `ms`: between the anchors of the timeline around it (positionTrack.ts), or the place of the death while dead. */
   posAt: (id: number, ms: number) => Point | null
+  /** The same position with its confidence radius (positionTrack.ts); null when nothing places the champion. */
+  posInfoAt: (id: number, ms: number) => PositionEstimate | null
+  /** The old straight line between the two snapshots (calibration "before" runs only). */
+  posLinearAt: (id: number, ms: number) => Point | null
   pframe: (i: number, id: number) => any
   csOf: (i: number, id: number) => number
   xpOf: (i: number, id: number) => number
@@ -35,6 +41,8 @@ export interface LedgerTrack {
   /** Purchase times of a participant (the shop only sells in base). */
   shopsOf: (id: number) => number[]
   involves: (e: any, id: number) => boolean
+  /** 02/12: exact level, interpolated gold / XP and the team gold gap with its margin at any millisecond (timelineState.ts). */
+  state: TimelineState
 }
 
 export function buildLedgerTrack(match: any, timeline: any): LedgerTrack | null {
@@ -58,22 +66,23 @@ export function buildLedgerTrack(match: any, timeline: any): LedgerTrack | null 
   const xpOf = (i: number, id: number) => Number(pframe(i, id)?.xp) || 0
   const goldOf = (i: number, id: number) => Number(pframe(i, id)?.totalGold) || 0
 
+  const state = buildTimelineState(frames, clock, events, parts)
   const lives = new Map<number, LedgerLife[]>()
   for (const e of kills) {
     const id = e.victimId
     const pos = e.position as Point | undefined
     if (typeof id !== 'number' || !pos) continue
-    const level = Number(pframe(clock.indexAt(e.timestamp), id)?.level) || 1
+    // The level at the death itself (LEVEL_UP events), not the snapshot up to 60 s before it (02/12).
+    const level = state.levelAt(id, e.timestamp)
     const list = lives.get(id) ?? []
     list.push({ ts: e.timestamp, pos, respawn: e.timestamp + deathTimerSec(level, e.timestamp / 60000) * 1000 })
     lives.set(id, list)
   }
   const deadAt = (id: number, ms: number): boolean => !!lives.get(id)?.some((d) => d.ts <= ms && ms < d.respawn)
 
-  const posAt = (id: number, ms: number): Point | null => {
+  /** The old straight line between the two snapshots around `ms` (respawn and death as ends): the fallback. */
+  const linearAt = (id: number, ms: number): Point | null => {
     const own = lives.get(id)
-    const dead = own?.find((d) => d.ts <= ms && ms < d.respawn)
-    if (dead) return dead.pos
     const i = clock.indexAt(ms)
     let t0 = clock.ts(i)
     let p0: Point | null = pframe(i, id)?.position ?? null
@@ -91,6 +100,17 @@ export function buildLedgerTrack(match: any, timeline: any): LedgerTrack | null 
     const t = Math.max(0, Math.min(1, (ms - t0) / (t1 - t0)))
     return { x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t }
   }
+  // 02/12: the readings of the minimap of the user's recording of this game, when the desktop read one.
+  const anchors = buildAnchors(frames, clock.ts, events, lives, teamOf, { minimap: minimapPointsOf(match?.metadata?.matchId) })
+  const posInfoAt = (id: number, ms: number): PositionEstimate | null => {
+    const own = lives.get(id)
+    const dead = own?.find((d) => d.ts <= ms && ms < d.respawn)
+    if (dead) return { pos: dead.pos, radius: 0, bound: 0, kind: 'dead', gapSec: 0 }
+    let start = 0, end = Infinity
+    if (own) for (const d of own) { if (d.respawn <= ms && d.respawn > start) start = d.respawn; if (d.ts > ms && d.ts < end) end = d.ts }
+    return estimateFromAnchors(anchors.get(id), ms, start, end)
+  }
+  const posAt = (id: number, ms: number): Point | null => posInfoAt(id, ms)?.pos ?? linearAt(id, ms)
 
   const shops = new Map<number, number[]>()
   for (const e of events) {
@@ -98,8 +118,8 @@ export function buildLedgerTrack(match: any, timeline: any): LedgerTrack | null 
     shops.set(e.participantId, [...(shops.get(e.participantId) ?? []), e.timestamp])
   }
   return {
-    frames, clock, events, kills, parts, teamOf, positionOf, roleOfId, lives, deadAt, posAt, pframe, csOf, xpOf, goldOf,
-    shopsOf: (id) => shops.get(id) ?? [], involves,
+    frames, clock, events, kills, parts, teamOf, positionOf, roleOfId, lives, deadAt, posAt, posInfoAt, posLinearAt: (id, ms) => (deadAt(id, ms) ? lives.get(id)!.find((d) => d.ts <= ms && ms < d.respawn)!.pos : linearAt(id, ms)), pframe, csOf, xpOf, goldOf,
+    shopsOf: (id) => shops.get(id) ?? [], involves, state,
   }
 }
 

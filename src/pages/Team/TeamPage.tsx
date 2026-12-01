@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { BarChart3, LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
+import { LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
 import type { Team } from '@/lib/ipc'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
-import { StatsTab } from './StatsTab'
-import { DashboardTab } from './DashboardTab'
+import { CollectiveStatsTab } from './CollectiveStatsTab'
 import { CustomGamesStatsTab } from './CustomGamesStatsTab'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { TeamObjectivesTab } from '@/components/analyst/TeamObjectivesTab'
@@ -15,7 +14,8 @@ import { NoTeamPage } from '@/components/team/NoTeamPage'
  * team of the group picked in the header — the same pick as Coaching &
  * Management, whose Espace d'équipe, Champion Pool, Draft Sim and Scouting
  * tabs took over the roster and the preparation. Dashboard = flex + scrim +
- * tournament together; the three other tabs one source each.
+ * tournament together. Lot 13 (v2/38): one page for every source (CollectiveStatsTab, whose source filter replaced
+ * the Dashboard and Stats Flex tabs); the Scrim and Tournoi tabs keep the imports and their games.
  * The team is the group's players (GroupTeamGate builds it from the members
  * who joined with their Riot account); without a group there is nothing to
  * show but how to get one.
@@ -27,10 +27,9 @@ export function TeamPage() {
   const groupMode = available && !!group
 
   const tabs = [
-    { id: 'dashboard' as const, label: t('team.tabs.dashboard', { defaultValue: 'Dashboard' }), icon: LayoutDashboard },
-    { id: 'stats' as const, label: t('team.tabs.statsFlex', { defaultValue: 'Stats Flex' }), icon: BarChart3 },
-    { id: 'scrim' as const, label: t('team.tabs.statsScrim', { defaultValue: 'Stats Scrim' }), icon: Sword },
-    { id: 'tournament' as const, label: t('team.tabs.statsTournament', { defaultValue: 'Stats Tournoi' }), icon: Trophy },
+    { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
+    { id: 'scrim' as const, label: t('team.tabs.importsScrim'), icon: Sword },
+    { id: 'tournament' as const, label: t('team.tabs.importsTournament'), icon: Trophy },
     // #40 · 1/3: the group's games, not the local team (no GroupTeamGate needed).
     { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
   ]
@@ -41,8 +40,7 @@ export function TeamPage() {
 
   const content = (team: Team) => (
     <PanelErrorBoundary key={`${tab}-${team.id}`} label={tab}>
-      {tab === 'dashboard' && <DashboardTab team={team} />}
-      {tab === 'stats' && <StatsTab team={team} />}
+      {tab === 'dashboard' && <CollectiveStatsTab team={team} onOpenImports={setTab} />}
       {tab === 'scrim' && <CustomGamesStatsTab team={team} gameType="scrim" />}
       {tab === 'tournament' && <CustomGamesStatsTab team={team} gameType="tournament" />}
     </PanelErrorBoundary>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { championDisplayName } from '@/lib/championDisplay'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {ChevronDown, ChevronUp } from 'lucide-react'
@@ -18,6 +17,7 @@ import { cn } from '@/lib/utils'
 import type { AssistantInsight, AssistantReport, CoachExperimentState } from '@/components/Assistant/types'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
+import { ChampName } from '@/components/ChampName'
 
 interface RelatedGame {
   id: string
@@ -207,7 +207,7 @@ function InsightBlock({
               onClick={() => navigate(g.reviewed ? `/history` : `/review?gameId=${g.id}`)}
             >
               <span className={g.win ? 'text-hextech-green' : 'text-[#E24C3A]'}>{g.win ? 'W' : 'L'}</span>
-              {championDisplayName(g.champion)} · {fmtDate(g.endedAt)}
+              <ChampName id={g.champion} size={16} /> · {fmtDate(g.endedAt)}
             </button>
           ))}
         </div>

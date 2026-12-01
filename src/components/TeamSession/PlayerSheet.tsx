@@ -13,6 +13,7 @@ import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlo
 import type { Baseline30d, LaneSummary } from '@/lib/playerSessionStatsCore'
 import type { PlayerSessionStats } from '@/pages/TeamSessions/historyContract'
 import { nf } from '@/lib/format'
+import { ChampName } from '@/components/ChampName'
 
 type Averages = SynergyPlayerStats['averages']
 type Missing = PlayerStatsSheet['missing'][number]
@@ -267,8 +268,8 @@ function ThisGamePanel({ sheet, indiv }: { sheet: PlayerStatsSheet; indiv: Playe
   const g = indiv?.games.find((x) => x.gameIndex === sheet.gameIndex) ?? null
   const int = (v: number | null | undefined) => (v == null ? '—' : String(v))
   const pct = (v: number | null | undefined) => (v == null ? '—' : `${signedNum(v, 1)} %`)
-  const rows: Array<[string, string]> = [
-    [t('playerSheet.champion'), p?.championKey ?? '—'],
+  const rows: Array<[string, React.ReactNode]> = [
+    [t('playerSheet.champion'), p?.championKey ? <ChampName id={p.championKey} size={20} /> : '—'],
     [t('playerSheet.result'), p?.win == null ? '—' : t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')],
     [t('playerSheet.duration'), p?.durationSec ? formatClock(p.durationSec) ?? '—' : '—'],
     // Timeline figures: a field without timeline stays « — », never 0.

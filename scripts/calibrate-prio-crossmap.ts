@@ -7,6 +7,7 @@
 import { cachedCurrentGames } from './lib/cacheReadOnly'
 import { OBJECTIVE_RULES_SPEC, objectiveRules, type ObjectiveRuleEntry, type ObjectiveRulesBlock } from '../src/lib/microReview/objectiveRules'
 import { buildLedgerTrack } from '../src/lib/microReview/ledgerCore'
+import { OLD, useOldPositions } from './lib/oldPositions'
 
 const path = process.argv[2]
 if (!path) throw new Error('usage: calibrate-prio-crossmap.ts <db copy> [--list] [--limit=N]')
@@ -24,7 +25,8 @@ let games = 0
 let ms = 0
 for (const g of cachedCurrentGames(path, limit)) {
   games++
-  const tr = buildLedgerTrack(g.match, g.timeline)
+  const built = buildLedgerTrack(g.match, g.timeline)
+  const tr = built && OLD ? useOldPositions(built) : built
   if (!tr) continue
   for (const team of [100, 200] as const) {
     const t0 = performance.now()
@@ -97,8 +99,10 @@ console.log(`canPlayObjective: ${show(bl)}`)
 // 4. Crossmap.
 console.log('\n===== 4. Objectives taken by them: contested, crossmap =====')
 const theirs = all.filter(({ o }) => !o.ours)
-const unc = theirs.filter(({ o }) => o.contested === false)
-console.log(`theirs ${theirs.length}, not contested ${unc.length} (${pct(unc.length, theirs.length)})`)
+const unc = theirs.filter(({ o }) => !!o.crossmap)
+console.log(`theirs ${theirs.length}, contested ${theirs.filter(({ o }) => o.contested === true).length}, not contested ${unc.length} (${pct(unc.length, theirs.length)}), positions cannot tell ${theirs.filter(({ o }) => o.contested == null).length} (then probably contested ${theirs.filter(({ o }) => o.contested == null && o.contestedProbable).length}); verdicts sure ${unc.filter(({ o }) => o.crossmap?.sure !== false).length}, probable ${unc.filter(({ o }) => o.crossmap?.sure === false).length}`)
+const posSum = all.reduce((s, { o }) => ({ reads: s.reads + (o.positions?.reads ?? 0), spot: s.spot + (o.positions?.spot ?? 0), zone: s.zone + (o.positions?.zone ?? 0) }), { reads: 0, spot: 0, zone: 0 })
+console.log(`position readings behind the objectives: ${posSum.reads}, spot-precise ${pct(posSum.spot, posSum.reads)}, zone-precise ${pct(posSum.zone, posSum.reads)}`)
 const verdicts = new Map<string, number>()
 for (const { o } of unc) count(verdicts, o.crossmap?.verdict ?? '?')
 console.log(`verdicts: ${show(verdicts)}`)

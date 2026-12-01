@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
+import { ChampName } from '@/components/ChampName'
 import { cn } from '@/lib/utils'
 import { wrText } from '@/lib/winrate'
 import { mmss } from '@/lib/playerSheetView'
@@ -494,10 +495,15 @@ function SetupSection({ setup, t, rec }: { setup: ReturnType<typeof setupOf>; t:
 }
 
 function DeathsSection({ deaths, t }: { deaths: NonNullable<ReturnType<typeof deathsOf>>; t: Tr }) {
+  // Every number is a button: it opens the deaths behind it (who, on which champion, when).
+  const [pick, setPick] = useState<{ phase: 'early' | 'mid' | 'late' | 'all'; zone: 'isolated' | 'grouped' | 'unknown' } | null>(null)
   const phases = [['early', '0 – 14′'], ['mid', '14 – 25′'], ['late', '25′ +']] as const
   const rows = [['isolated', t('teamCollective.isolated')], ['grouped', t('teamCollective.grouped')], ['unknown', t('teamCollective.unknownPos')]] as const
   const max = Math.max(1, ...phases.flatMap(([p]) => rows.map(([r]) => deaths[p][r])))
   const weight = (n: number) => (n === 0 ? '' : n / max > 0.66 ? 'bg-hextech-red/30' : n / max > 0.33 ? 'bg-hextech-red/20' : 'bg-hextech-red/10')
+  const picked = pick ? (deaths.events ?? []).filter((e) => e.zone === pick.zone && (pick.phase === 'all' || e.phase === pick.phase)).sort((a, b) => a.gameIndex - b.gameIndex || a.tSec - b.tSec) : []
+  const pickLabel = pick ? `${rows.find(([r]) => r === pick.zone)?.[1] ?? ''} · ${pick.phase === 'all' ? t('teamCollective.total') : phases.find(([p]) => p === pick.phase)?.[1] ?? ''}` : ''
+  const canList = (deaths.events?.length ?? 0) > 0
   return (
     <div role="table" aria-label={t('teamCollective.sec.deaths')} className="text-xs">
       <div role="row" className="grid grid-cols-[5.5rem_repeat(3,1fr)_2.5rem] items-center gap-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-hextech-text-dim sm:grid-cols-[8rem_repeat(3,1fr)_3rem]">
@@ -507,11 +513,37 @@ function DeathsSection({ deaths, t }: { deaths: NonNullable<ReturnType<typeof de
         <div role="row" key={r} className="grid grid-cols-[5.5rem_repeat(3,1fr)_2.5rem] items-center gap-2 py-0.5 sm:grid-cols-[8rem_repeat(3,1fr)_3rem]">
           <span role="rowheader" className={cn(r === 'unknown' ? 'text-hextech-text-dim' : 'text-hextech-text')}>{label}</span>
           {phases.map(([p]) => (
-            <span key={p} role="cell" className={cn('flex h-9 min-w-[3rem] items-center justify-center rounded border font-mono text-sm font-bold tabular-nums', r === 'unknown' ? 'border-hextech-border-dim text-hextech-text-dim' : cn('border-hextech-red/30 text-hextech-text-bright', weight(deaths[p][r])))}>{deaths[p][r]}</span>
+            <span key={p} role="cell">
+              <button type="button" disabled={!canList || deaths[p][r] === 0} aria-pressed={pick?.phase === p && pick.zone === r}
+                onClick={() => setPick(pick?.phase === p && pick.zone === r ? null : { phase: p, zone: r })}
+                title={t('teamCollective.deathsListTip')}
+                className={cn('flex h-9 w-full min-w-[3rem] items-center justify-center rounded border font-mono text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', canList && deaths[p][r] > 0 && 'cursor-pointer hover:brightness-125', pick?.phase === p && pick.zone === r && 'ring-2 ring-link', r === 'unknown' ? 'border-hextech-border-dim text-hextech-text-dim' : cn('border-hextech-red/30 text-hextech-text-bright', weight(deaths[p][r])))}>{deaths[p][r]}</button>
+            </span>
           ))}
-          <span role="cell" className="text-right font-mono tabular-nums text-hextech-text-bright">{phases.reduce((n, [p]) => n + deaths[p][r], 0)}</span>
+          <span role="cell" className="text-right">
+            <button type="button" disabled={!canList || phases.reduce((n, [p]) => n + deaths[p][r], 0) === 0} onClick={() => setPick(pick?.phase === 'all' && pick.zone === r ? null : { phase: 'all', zone: r })} title={t('teamCollective.deathsListTip')}
+              className="font-mono tabular-nums text-hextech-text-bright underline decoration-dotted underline-offset-2 enabled:hover:text-ink-hi disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{phases.reduce((n, [p]) => n + deaths[p][r], 0)}</button>
+          </span>
         </div>
       ))}
+      {pick && (
+        <div className="mt-3 rounded-md border border-rule bg-surface p-3" role="region" aria-label={pickLabel}>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-ink-hi">{pickLabel} · {t('teamCollective.deathsCount', { count: picked.length })}</p>
+            <button type="button" onClick={() => setPick(null)} className="text-xs text-ink-low hover:text-ink-hi">{t('common.close')}</button>
+          </div>
+          <ul className="divide-y divide-rule/60">
+            {picked.map((e, i) => (
+              <li key={i} className="flex items-center gap-3 py-1.5 text-xs">
+                <span className="w-8 shrink-0 font-mono text-ink-low">G{e.gameIndex}</span>
+                <span className="w-12 shrink-0 font-mono tabular-nums text-ink-hi">{mmss(e.tSec)}</span>
+                {e.champion ? <ChampName id={e.champion} size={22} /> : null}
+                <span className="min-w-0 truncate text-ink">{e.player}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

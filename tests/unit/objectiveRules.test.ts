@@ -149,8 +149,13 @@ describe('figures per player and per team', () => {
 
   it('crossmap v4 (30/11): traded only when what was taken across is worth the objective conceded', () => {
     let n = 0
-    for (const o of blue.objectives) {
+    // Both sides: since 02/12 the blue side of this game contests its two lost objectives (the anchored positions put a
+    // player at the pit); the red side gives up several, read on « probable » positions.
+    const red = objectiveRules(match, timeline, 200) as ObjectiveRulesBlock
+    for (const o of [...blue.objectives, ...red.objectives]) {
       if (!o.crossmap) continue
+      expect(o.contested === false || (o.contested === null && o.contestedProbable === false)).toBe(true)
+      expect(o.crossmap.sure).toBe(o.contested === false)
       n++
       expect(o.crossmap.objectiveValue).toBeGreaterThan(0)
       const worth = (o.crossmap.value ?? 0) > 0 && (o.crossmap.value ?? 0) >= OBJECTIVE_RULES_SPEC.crossmap.tradeMinShare * o.crossmap.objectiveValue!

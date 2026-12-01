@@ -2,7 +2,10 @@ import * as riot from './riotWeb'
 import { sb, currentUserId } from './supabase'
 import { listTeamGuests } from '@/lib/guestDetectData'
 import { guestsMissingFromTeam } from '@/lib/tryoutsLogic'
-import { guestKey } from '@/lib/sessionRosterCore'
+import { guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
+import { loadCollectiveStats, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import type { CollectiveStats, CollectiveStatsOptions } from '@/lib/collectiveStatsCore'
+import { currentReference } from '@/lib/rankReference'
 import * as teamCore from '@/lib/teamCore'
 import { listGroupCustomGames, fromGroupRow, type CustomGameType } from '@/lib/teamCustomGamesCore'
 import {
@@ -158,6 +161,34 @@ export async function computeCombinedStatsWeb(groupId: string, teamId: string, o
   const flex = matches.filter((m) => m.participants.length > 0 && m.durationSec > 0)
   const sources = combinedSources(flex.length, customs)
   return { ...aggregateMatchLike(team, [...flex, ...customs.map(matchLikeFromCustom)], minTogether), sources } as TeamSynergyStats
+}
+
+/** Lot 13: one source and period (docs/contracts/lot13-stats-collectives.md), the shared loader with the web's access. */
+export async function computeCollectiveStatsWeb(groupId: string, teamId: string, opts: CollectiveStatsOptions): Promise<CollectiveStats> {
+  return loadCollectiveStats(`${groupId}|${teamId}`, opts, {
+    roster: async () => (await rosterOf(groupId, teamId)).members.map((m) => ({ ...m, guestId: guestIdOfKey(m.id) })),
+    listFlexIds: async (puuid, region, sinceSec) => {
+      const out: string[] = []
+      for (let page = 0; page < COLLECTIVE_LIST_PAGES; page++) {
+        const ids = await riot.getQueueIdsSince(puuid, region, 440, page * 100, 100, sinceSec, riot.BACKGROUND)
+        out.push(...ids)
+        if (ids.length < 100) break
+      }
+      return out
+    },
+    bodies: (byRegion) => matchBodies(byRegion),
+    customs: () => customGamesOf(groupId, teamId),
+    reference: () => currentReference(),
+    sessions: (fromMs) => readSessionSheetGames(sb, groupId, fromMs),
+    onProgress: (done, total) => { for (const cb of collectiveListeners) cb({ teamId, done, total }) },
+  })
+}
+/** Id list pages per account (100 ids each), as on the desktop. */
+const COLLECTIVE_LIST_PAGES = 10
+const collectiveListeners = new Set<(p: { teamId: string; done: number; total: number }) => void>()
+export function onCollectiveStatsProgressWeb(cb: (p: { teamId: string; done: number; total: number }) => void): () => void {
+  collectiveListeners.add(cb)
+  return () => { collectiveListeners.delete(cb) }
 }
 
 /** The group's scrim / tournament games (read only on the web: the import reads a Replaybook CSV on the desktop). */

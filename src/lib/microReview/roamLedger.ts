@@ -23,6 +23,7 @@ import {
   buildLedgerTrack, deltaZ, excursionsOf, killChains, killGold, mergeExcursions, plateGold, round2,
   type Excursion, type LedgerTrack,
 } from './ledgerCore'
+import { stretchConfidence, type ConfidenceFlag } from './positionTrack'
 
 export type RoamVerdict = 'profitable' | 'neutral' | 'losing'
 
@@ -166,6 +167,8 @@ export interface RoamEntry {
   gain: { kills: number; assists: number; killGold: number; objectives: ObjectiveKind[]; platesTaken: number; laneGold: number; laneXp: number; fightGold: number; z: number }
   followUp: { kills: number; killGold: number; objectives: ObjectiveKind[]; plates: number; towerLost: boolean; extraCs: number; extraXp: number; z: number }
   freezeLikely: boolean
+  /** 02/12: how sure the roam is (positionTrack.stretchConfidence): a takedown away from the lane proves it. */
+  confidence?: ConfidenceFlag
   /** Δz of the whole ledger (positive = the roam paid). */
   net: number
   verdict: RoamVerdict
@@ -459,6 +462,7 @@ export function roamLedger(match: any, timeline: any, pid: number, spec: RoamThr
       ...(tpLikely != null ? { tpLikely } : {}), ...(role === 'UTILITY' ? { wards } : {}),
     })
   }
+  for (const e of entries) e.confidence = stretchConfidence(track.posInfoAt, pid, e.fromSec * 1000, e.backSec * 1000, e.shortProof)
   return { role, tier: patch.tier, entries }
 }
 

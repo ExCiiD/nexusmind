@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Révélation de carte · prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ground:#0D0A06; --panel:#1C140C; --bronze:#6B5330; --line:#3D2F1F; --text:#D9CDB8; --low:#A8987D; --hi:#F5E3BE; --gold:#D4A24C; --goldB:#F0C873; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--ground); color: var(--text); font: 14px/1.45 "Sofia Sans", system-ui, sans-serif; min-height: 100vh; display: flex; gap: 40px; padding: 28px 40px; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgba(13,10,6,.7), rgba(13,10,6,.7)), url(../../../../src/assets/ascend-bg-swirl-1.jpg) center/cover; }
+  .panel { width: 330px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font: 800 30px/1 "Big Shoulders Display"; text-transform: uppercase; color: var(--hi); letter-spacing: .02em; }
+  p { color: var(--low); font-size: 13px; }
+  label { font-size: 12px; color: var(--low); display: block; margin-bottom: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, select { font: inherit; font-size: 13px; color: var(--text); background: rgba(28,20,12,.9); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button.main { background: linear-gradient(180deg, var(--goldB), var(--gold)); color: #1a1006; border: 0; font-weight: 700; }
+  button[aria-pressed="true"] { border-color: var(--gold); color: var(--goldB); }
+  .cues { font: 12px/1.6 Consolas, monospace; color: var(--low); background: rgba(13,10,6,.7); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 150px; }
+  .cues b { color: var(--goldB); font-weight: 600; }
+  .stage { position: relative; width: 760px; height: 880px; flex: none; cursor: pointer; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Player name above the card: composite-only (opacity + transform). */
+  .who { position: absolute; left: 0; right: 0; top: 26px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity .45s cubic-bezier(.2,.7,.2,1), transform .45s cubic-bezier(.2,.7,.2,1); }
+  .who.on { opacity: 1; transform: none; }
+  .who b { display: block; font: 900 34px/1 "Big Shoulders Display"; letter-spacing: .04em; text-transform: uppercase; color: var(--hi); text-shadow: 0 2px 18px rgba(212,162,76,.35); }
+  .who span { font-size: 14px; color: var(--goldB); }
+  .skip { position: absolute; right: 16px; bottom: 14px; font-size: 12px; color: var(--low); pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .who { transition: opacity .2s linear; transform: none; } }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Révélation de carte</h1>
+  <p>Prototype du Lot 15. Clique la carte pour passer l’animation. Dos de carte : les deux illustrations fournies (or orné, acier cristal) ; le bouton « Dos » montre les dos provisoires.</p>
+  <div><label>Séquence</label><div class="row"><button class="main" id="s1">1 · Nouveau cadre</button><button class="main" id="s2">2 · Cadre A → cadre B</button></div></div>
+  <div><label>Cadre A (actuel)</label><select id="fa"></select></div>
+  <div><label>Cadre B (nouveau)</label><select id="fb"></select></div>
+  <div><label>Mouvement</label><div class="row"><button id="rm" aria-pressed="false">Mouvement réduit</button><button id="slow" aria-pressed="false">Ralenti ×4</button></div></div>
+  <div><label>Dos de carte</label><div class="row"><button id="real" aria-pressed="true">Vrais dos (fournis)</button></div></div>
+  <div><label>Repères de son (événements émis)</label><div class="cues" id="cues"></div></div>
+  <p id="fps"></p>
+</div>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="who" id="who"><b id="whoSub">Nouveau cadre · MVP</b></div>
+  <span class="skip">Clic : passer</span>
+</div>
+<script>
+// ---------------------------------------------------------------- assets
+const FR = '../../../../src/assets/frames/', NEW = '../cadres-v3/', HD = '../cadres-v3/hd/', BK = '../../../../src/assets/cards-backs/';
+// One back per frame (02/12), rebuilt from the user's two backs: docs/design/refonte-ui/cadres-v3/dos-par-cadre.mjs.
+const REAL_BACK = Object.fromEntries(['mvp', 'grinder', 'addicted', 'mvp-grinder', 'mvp-addicted', 'grinder-addicted', 'triple'].map((k) => [k, BK + 'dos-' + k + '.webp']));
+const FRAMES = {
+  mvp:               { label: 'MVP',                src: HD + 'mvp.webp',              tint: ['#2a1c0a', '#120c05'], gem: ['#ffd37a', '#b4741c'], accent: '#F0C873' },
+  grinder:           { label: 'Grinder',            src: HD + 'grinder.webp',          tint: ['#0d1a2e', '#060b14'], gem: ['#9fd0ff', '#1d4f9c'], accent: '#8EC5FF' },
+  addicted:          { label: 'Addicted',           src: HD + 'addicted.webp',          tint: ['#2a0c0c', '#120505'], gem: ['#ff8a7a', '#9c1d1d'], accent: '#FF8A7A' },
+  'mvp-grinder':     { label: 'MVP + Grinder',      src: HD + 'mvp-grinder.webp',       tint: ['#14182a', '#080a12'], gem: ['#8fd6ff', '#1b3f8c'], accent: '#F0C873' },
+  'mvp-addicted':    { label: 'MVP + Addicted',     src: HD + 'mvp-addicted.webp',      tint: ['#2a140a', '#120805'], gem: ['#ff9a6a', '#9c3a1d'], accent: '#F0C873' },
+  'grinder-addicted':{ label: 'Grinder + Addicted', src: HD + 'grinder-addicted.webp',  tint: ['#1a1230', '#0a0714'], gem: ['#c7a0ff', '#4a2a9c'], accent: '#C7A0FF' },
+  triple:            { label: 'Les trois',          src: HD + 'triple.webp',            tint: ['#0f1530', '#070914'], gem: ['#7fb4ff', '#152a7a'], accent: '#F0C873' },
+};
+const SPLASH = 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Ahri_0.jpg';
+const load = (src) => new Promise((ok) => { const i = new Image(); i.crossOrigin = src.startsWith('http') ? 'anonymous' : null; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+
+// ---------------------------------------------------------------- geometry (CSS px)
+const W = 760, H = 880, CX = 380, CY = 485;           // stage and card centre
+const CW = 300, CH = 525, R = 14;                     // card
+const BW = CW * 1.2, BH = CH * 1.2;                   // frame box = card + 10 % per side (Lot 14 rev. 3)
+const BX = CX - BW / 2, BY = CY - BH / 2;
+const GEM = { x: CX, y: CY - 10 };                    // the crack origin: the back's central gem
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+
+const cv = document.getElementById('cv'); cv.width = W * DPR; cv.height = H * DPR;
+const ctx = cv.getContext('2d');
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * DPR); c.height = Math.ceil(h * DPR); const x = c.getContext('2d'); x.scale(DPR, DPR); return [c, x]; };
+const rr = (x, c, y, w, h, r) => { x.beginPath(); x.roundRect(c, y, w, h, r); };
+
+// ---------------------------------------------------------------- card faces (pre-rendered once)
+// Placeholder backs until the user's art lands in src/assets/card-backs/<frame>.webp. Two families, after the user's
+// examples: « orné » (gold ornament, rays, filigree rings, gems) and « cristal » (steel paved with faceted crystals).
+// The whole card surface is covered: nothing of the card shows before the crack.
+const BACKS = {
+  mvp:               { kind: 'orne', metal: ['#F6DC94', '#B98A36', '#5A3E14'], ground: ['#3A2408', '#140C03'], gems: ['#FFC35A', '#FF9A2E'], core: ['#FFE3A0', '#C8741A', '#2A1404'] },
+  addicted:          { kind: 'orne', metal: ['#E9C08A', '#9A5A2E', '#4A2410'], ground: ['#3A0E0C', '#140404'], gems: ['#FF5A4E', '#FFB07A'], core: ['#FF9A8A', '#A01A1A', '#1A0404'] },
+  'mvp-grinder':     { kind: 'orne', metal: ['#F6DC94', '#B98A36', '#5A3E14'], ground: ['#0E1C3A', '#060A18'], gems: ['#5FB8FF', '#9FE3FF'], core: ['#9FD8FF', '#1B4FA8', '#040A1E'] },
+  'mvp-addicted':    { kind: 'orne', metal: ['#F6DC94', '#B98A36', '#5A3E14'], ground: ['#2E0E10', '#120406'], gems: ['#FF5A6E', '#FFC35A'], core: ['#FF9AA8', '#A0142E', '#1A0408'] },
+  triple:            { kind: 'orne', metal: ['#F6DC94', '#B98A36', '#5A3E14'], ground: ['#0E1A40', '#05091C'], gems: ['#5FB8FF', '#FF7EC8'], core: ['#7FA8FF', '#14246E', '#03061A'] },
+  grinder:           { kind: 'cristal', metal: ['#E4EBF3', '#8C99AA', '#3C4656'], crystals: [['#BFE6FF', '#2F7BE0', '#0A2A6A'], ['#9FD0FF', '#1D5FC0', '#08204E']], core: ['#CFF0FF', '#2A6FE0', '#061A4A'] },
+  'grinder-addicted':{ kind: 'cristal', metal: ['#E4EBF3', '#8C99AA', '#3C4656'], crystals: [['#BFE6FF', '#2F7BE0', '#0A2A6A'], ['#FFB0A8', '#D8283A', '#4A060E']], core: ['#FFC8C0', '#C01A2E', '#3A0408'] },
+};
+function gemCab(x, cx, cy, r, col) { // cabochon: domed gem with a highlight and a metal setting
+  x.beginPath(); x.arc(cx, cy, r + 2.5, 0, Math.PI * 2); x.fillStyle = '#2a1c08'; x.fill();
+  x.beginPath(); x.arc(cx, cy, r + 1.4, 0, Math.PI * 2); const m = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); m.addColorStop(0, '#F6DC94'); m.addColorStop(1, '#7A5420'); x.fillStyle = m; x.fill();
+  const g = x.createRadialGradient(cx - r * .35, cy - r * .4, r * .1, cx, cy, r); g.addColorStop(0, '#ffffff'); g.addColorStop(.25, col); g.addColorStop(1, '#05040a'); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = g; x.fill();
+}
+function gemCut(x, cx, cy, w, h, c) { // faceted diamond-cut gem
+  const P = [[cx, cy - h], [cx + w, cy], [cx, cy + h], [cx - w, cy]], T = [cx, cy - h * .15];
+  x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.closePath(); x.fillStyle = c[2]; x.fill();
+  for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; x.beginPath(); x.moveTo(...T); x.lineTo(...p); x.lineTo(...q); x.closePath();
+    const g = x.createLinearGradient(p[0], p[1], q[0], q[1]); g.addColorStop(0, i % 2 ? c[1] : c[0]); g.addColorStop(1, i % 2 ? c[2] : c[1]); x.fillStyle = g; x.fill(); }
+  x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.closePath(); x.strokeStyle = 'rgba(255,248,230,.85)'; x.lineWidth = 1.2; x.stroke();
+  x.beginPath(); x.moveTo(cx - w * .35, cy - h * .45); x.lineTo(cx - w * .1, cy - h * .7); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 1.6; x.stroke();
+}
+function cardBack(f, img, real) {
+  // A real back is a complete card artwork with its own border: it fills the frame box alone, no frame on top.
+  if (real) { const [c, x] = mk(BW, BH); x.drawImage(real, 0, 0, BW, BH); return c; }
+  const key = Object.keys(FRAMES).find((k) => FRAMES[k] === f), B = BACKS[key] || BACKS.mvp;
+  const [c, x] = mk(BW, BH); const ox = (BW - CW) / 2, oy = (BH - CH) / 2, mx = GEM.x - BX, my = GEM.y - BY, r = rnd(11 + key.length);
+  rr(x, ox, oy, CW, CH, R); x.save(); x.clip();
+  if (B.kind === 'orne') {
+    const g = x.createRadialGradient(mx, my, 20, mx, my, CH * .7); g.addColorStop(0, B.ground[0]); g.addColorStop(1, B.ground[1]); x.fillStyle = g; x.fillRect(ox, oy, CW, CH);
+    // damask: repeating quatrefoils over the whole surface
+    x.strokeStyle = B.metal[1] + '55'; x.lineWidth = 1;
+    for (let yy = oy - 20; yy < oy + CH + 20; yy += 34) for (let xx = ox - 20 + ((yy / 34) % 2 ? 17 : 0); xx < ox + CW + 20; xx += 34) {
+      x.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; x.moveTo(xx, yy); x.quadraticCurveTo(xx + Math.cos(a + .6) * 14, yy + Math.sin(a + .6) * 14, xx + Math.cos(a) * 13, yy + Math.sin(a) * 13); x.quadraticCurveTo(xx + Math.cos(a - .6) * 14, yy + Math.sin(a - .6) * 14, xx, yy); } x.stroke();
+      x.beginPath(); x.arc(xx, yy, 1.6, 0, Math.PI * 2); x.fillStyle = B.metal[0] + '88'; x.fill();
+    }
+    // sunburst rays from the central gem
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; x.beginPath(); x.moveTo(mx, my); x.lineTo(mx + Math.cos(a - .018) * 420, my + Math.sin(a - .018) * 420); x.lineTo(mx + Math.cos(a + .018) * 420, my + Math.sin(a + .018) * 420); x.closePath(); x.fillStyle = (i % 2 ? B.gems[0] : B.metal[0]) + (i % 2 ? '10' : '1c'); x.fill(); }
+    x.restore();
+    // filigree rings with scallops
+    const ring = (rad, w, col) => { x.beginPath(); x.ellipse(mx, my, rad, rad * 1.12, 0, 0, Math.PI * 2); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
+    ring(150, 6, B.metal[2]); ring(150, 3, B.metal[1]); ring(150, 1, B.metal[0]);
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, px = mx + Math.cos(a) * 150, py = my + Math.sin(a) * 168; x.beginPath(); x.arc(px, py, 7, a + Math.PI / 2, a + Math.PI * 1.5); x.strokeStyle = B.metal[0] + 'aa'; x.lineWidth = 1.2; x.stroke(); }
+    ring(96, 4, B.metal[2]); ring(96, 2, B.metal[0]); ring(62, 2.5, B.metal[1]);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; x.beginPath(); x.moveTo(mx + Math.cos(a) * 62, my + Math.sin(a) * 69); x.lineTo(mx + Math.cos(a) * 96, my + Math.sin(a) * 107); x.strokeStyle = B.metal[1] + 'cc'; x.lineWidth = 1.4; x.stroke(); }
+    // border band + corner rosettes
+    rr(x, ox + 7, oy + 7, CW - 14, CH - 14, 10); x.strokeStyle = B.metal[2]; x.lineWidth = 10; x.stroke();
+    rr(x, ox + 7, oy + 7, CW - 14, CH - 14, 10); const bg = x.createLinearGradient(ox, oy, ox + CW, oy + CH); bg.addColorStop(0, B.metal[0]); bg.addColorStop(.5, B.metal[1]); bg.addColorStop(1, B.metal[0]); x.strokeStyle = bg; x.lineWidth = 4; x.stroke();
+    rr(x, ox + 18, oy + 18, CW - 36, CH - 36, 6); x.strokeStyle = B.metal[0] + '99'; x.lineWidth = 1; x.stroke();
+    for (const [px, py] of [[ox + 26, oy + 26], [ox + CW - 26, oy + 26], [ox + 26, oy + CH - 26], [ox + CW - 26, oy + CH - 26]]) gemCab(x, px, py, 7, B.gems[1]);
+    // gems: four on the ring, two pairs on the vertical axis, small ones on the diagonals
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 2; gemCab(x, mx + Math.cos(a) * 150, my + Math.sin(a) * 168, 9, B.gems[0]); }
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 4; gemCab(x, mx + Math.cos(a) * 150, my + Math.sin(a) * 168, 5.5, B.gems[1]); }
+    for (const dy of [-215, 215]) gemCut(x, mx, my + dy, 12, 18, B.core);
+    gemCut(x, mx, my, 40, 52, B.core);
+    const h = x.createRadialGradient(mx, my, 30, mx, my, 110); h.addColorStop(0, B.gems[0] + '44'); h.addColorStop(1, 'transparent'); x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = h; x.fillRect(ox, oy, CW, CH); x.restore();
+  } else {
+    // steel paved with faceted crystal panels: jittered grid, each cell split into two facets
+    x.fillStyle = B.metal[2]; x.fillRect(ox, oy, CW, CH);
+    const nx = 6, ny = 10, gx = CW / nx, gy = CH / ny, Pt = [];
+    for (let j = 0; j <= ny; j++) { Pt[j] = []; for (let i = 0; i <= nx; i++) { const edge = i === 0 || j === 0 || i === nx || j === ny; Pt[j][i] = [ox + i * gx + (edge ? 0 : (r() - .5) * gx * .6), oy + j * gy + (edge ? 0 : (r() - .5) * gy * .6)]; } }
+    const tri = (p, q, w) => {
+      const cx = (p[0] + q[0] + w[0]) / 3, cy = (p[1] + q[1] + w[1]) / 3;
+      const side = (cx - ox) / CW + (cy - oy) / CH * .4 + (r() - .5) * .5; const C = B.crystals[side > .72 ? 1 : 0];
+      x.beginPath(); x.moveTo(...p); x.lineTo(...q); x.lineTo(...w); x.closePath();
+      const g = x.createLinearGradient(p[0], p[1], w[0], w[1]); g.addColorStop(0, C[0]); g.addColorStop(.45 + r() * .2, C[1]); g.addColorStop(1, C[2]); x.fillStyle = g; x.fill();
+      x.strokeStyle = 'rgba(230,240,255,.55)'; x.lineWidth = .8; x.stroke();
+      x.beginPath(); x.moveTo(cx, cy); x.lineTo(p[0] * .5 + q[0] * .5, p[1] * .5 + q[1] * .5); x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 1; x.stroke();
+    };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = Pt[j][i], b = Pt[j][i + 1], c2 = Pt[j + 1][i + 1], d = Pt[j + 1][i]; if ((i + j) % 2) { tri(a, b, c2); tri(a, c2, d); } else { tri(a, b, d); tri(b, c2, d); } }
+    // steel seams over the grid
+    x.strokeStyle = B.metal[2]; x.lineWidth = 2.2;
+    for (let j = 0; j <= ny; j += 2) { x.beginPath(); Pt[j].forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.stroke(); }
+    for (let i = 0; i <= nx; i += 2) { x.beginPath(); Pt.forEach((row, j) => (j ? x.lineTo(...row[i]) : x.moveTo(...row[i]))); x.stroke(); }
+    // steel band, rivets, central faceted gem in a steel mount
+    rr(x, ox + 7, oy + 7, CW - 14, CH - 14, 10); const sg = x.createLinearGradient(ox, oy, ox + CW, oy + CH); sg.addColorStop(0, B.metal[0]); sg.addColorStop(.5, B.metal[1]); sg.addColorStop(1, B.metal[0]); x.strokeStyle = sg; x.lineWidth = 8; x.stroke();
+    for (let i = 0; i < 12; i++) { const t = i / 12; const px = ox + 7 + (CW - 14) * (i % 2 ? 1 : 0), py = oy + 30 + (CH - 60) * Math.floor(i / 2) / 5; x.beginPath(); x.arc(px, py, 2.4, 0, Math.PI * 2); x.fillStyle = B.metal[0]; x.fill(); }
+    x.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; x.lineTo(mx + Math.cos(a) * 64, my + Math.sin(a) * 72); } x.closePath(); const mg = x.createLinearGradient(mx - 60, my - 70, mx + 60, my + 70); mg.addColorStop(0, B.metal[0]); mg.addColorStop(1, B.metal[2]); x.fillStyle = mg; x.fill(); x.strokeStyle = B.metal[2]; x.lineWidth = 2; x.stroke();
+    gemCut(x, mx, my, 40, 52, B.core);
+    for (const [dx, dy] of [[0, -190], [0, 190], [-96, -96], [96, -96], [-96, 96], [96, 96]]) gemCut(x, mx + dx, my + dy, 9, 13, B.crystals[(dx + dy) > 0 ? 1 : 0]);
+  }
+  x.restore();
+  if (img) x.drawImage(img, 0, 0, BW, BH);
+  return c;
+}
+// The frame's opening: flood-fill the transparent area from the centre of a small copy of the frame, then keep the
+// largest rectangle that stays transparent on its centre lines (in frame-box coordinates).
+function openingOf(img) {
+  const w = 120, h = 210, [c, x] = [document.createElement('canvas'), null]; c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, open = (i, j) => d[(j * w + i) * 4 + 3] < 60;
+  const cx = w >> 1, cy = (h * .48) | 0;
+  let l = cx, r = cx, t = cy, bt = cy;
+  // grow along the centre lines, then tighten with the quarter lines so ornaments reaching in are excluded
+  while (l > 0 && open(l - 1, cy)) l--; while (r < w - 1 && open(r + 1, cy)) r++;
+  while (t > 0 && open(cx, t - 1)) t--; while (bt < h - 1 && open(cx, bt + 1)) bt++;
+  for (const i of [l + ((r - l) * .2) | 0, l + ((r - l) * .8) | 0]) { let tt = cy, bb = cy; while (tt > 0 && open(i, tt - 1)) tt--; while (bb < h - 1 && open(i, bb + 1)) bb++; t = Math.max(t, tt); bt = Math.min(bt, bb); }
+  for (const j of [t + ((bt - t) * .15) | 0, t + ((bt - t) * .85) | 0]) { let ll = cx, rr2 = cx; while (ll > 0 && open(ll - 1, j)) ll--; while (rr2 < w - 1 && open(rr2 + 1, j)) rr2++; l = Math.max(l, ll); r = Math.min(r, rr2); }
+  return { x: l / w * BW, y: t / h * BH, w: (r - l + 1) / w * BW, h: (bt - t + 1) / h * BH };
+}
+const FRAME_T = .7, FP = 90;                           // FP: room above the frame box for crowns and wings                                   // border thickness kept (Lot 15 corr. 8: frames were too thick)
+// Draw a frame image (frame-box sized art) as a 9-slice: corners and edges shrink to t, the opening lands on the card.
+function drawFrame9(x, img, O) {
+  const sx = img.naturalWidth / BW, sy = img.naturalHeight / BH;      // source px per frame-box unit
+  const ox = (BW - CW) / 2, oy = (BH - CH) / 2, ins = 3;
+  const src = { l: O.x, t: O.y, r: BW - (O.x + O.w), b: BH - (O.y + O.h) };
+  const room = { l: ox + ins, t: oy + ins + FP, r: ox + ins, b: oy + ins };   // what the frame box allows outside the opening
+  const dst = {}; for (const k of ['l', 't', 'r', 'b']) dst[k] = Math.min(src[k] * FRAME_T, room[k]);
+  const X = [0, src.l, src.l + O.w, BW], Y = [0, src.t, src.t + O.h, BH];
+  const dX = [ox + ins - dst.l, ox + ins, ox + CW - ins, ox + CW - ins + dst.r], dY = [oy + ins - dst.t, oy + ins, oy + CH - ins, oy + CH - ins + dst.b];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if (i === 1 && j === 1) continue;
+    const w = X[i + 1] - X[i], h = Y[j + 1] - Y[j], dw = dX[i + 1] - dX[i], dh = dY[j + 1] - dY[j];
+    if (w <= 0 || h <= 0 || dw <= 0 || dh <= 0) continue;
+    x.drawImage(img, X[i] * sx, Y[j] * sy, w * sx, h * sy, dX[i], dY[j], dw + (i < 2 ? .5 : 0), dh + (j < 2 ? .5 : 0));
+  }
+}
+// The frame's opening (frame-box coords), measured on its transparency (see Lot 15 corr. 7).
+function openingOf(img) {
+  const w = 120, h = 210, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, open = (i, j) => d[(j * w + i) * 4 + 3] < 60;
+  const cx = w >> 1, cy = (h * .48) | 0;
+  let l = cx, r = cx, t = cy, bt = cy;
+  while (l > 0 && open(l - 1, cy)) l--; while (r < w - 1 && open(r + 1, cy)) r++;
+  while (t > 0 && open(cx, t - 1)) t--; while (bt < h - 1 && open(cx, bt + 1)) bt++;
+  for (const i of [l + ((r - l) * .2) | 0, l + ((r - l) * .8) | 0]) { let tt = cy, bb = cy; while (tt > 0 && open(i, tt - 1)) tt--; while (bb < h - 1 && open(i, bb + 1)) bb++; t = Math.max(t, tt); bt = Math.min(bt, bb); }
+  for (const j of [t + ((bt - t) * .15) | 0, t + ((bt - t) * .85) | 0]) { let ll = cx, rr2 = cx; while (ll > 0 && open(ll - 1, j)) ll--; while (rr2 < w - 1 && open(rr2 + 1, j)) rr2++; l = Math.max(l, ll); r = Math.min(r, rr2); }
+  return { x: l / w * BW, y: t / h * BH, w: (r - l + 1) / w * BW, h: (bt - t + 1) / h * BH };
+}
+const PLAYER = 'EXCIID';
+// Inside of a drawn frame: every pixel not reachable from the canvas border through transparent pixels.
+function insideMask(frameCanvas) {
+  const W = frameCanvas.width, H = frameCanvas.height, g = frameCanvas.getContext('2d', { willReadFrequently: true });
+  const id = g.getImageData(0, 0, W, H), d = id.data, out = new Uint8Array(W * H), q = new Int32Array(W * H); let n = 0;
+  const push = (p) => { if (!out[p] && d[p * 4 + 3] < 40) { out[p] = 1; q[n++] = p; } };
+  for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+  for (let k = 0; k < n; k++) { const p = q[k], x = p % W; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (p >= W) push(p - W); if (p < W * (H - 1)) push(p + W); }
+  const m = document.createElement('canvas'); m.width = W; m.height = H; const mg = m.getContext('2d'), mi = mg.createImageData(W, H);
+  for (let p = 0; p < W * H; p++) if (!out[p]) { mi.data[p * 4] = mi.data[p * 4 + 1] = mi.data[p * 4 + 2] = 255; mi.data[p * 4 + 3] = 255; }
+  mg.putImageData(mi, 0, 0); return m;
+}
+function cardFace(f, img, splash) {
+  const H2 = BH + FP, ox = (BW - CW) / 2, oy = (BH - CH) / 2;
+  // 1. the frame alone
+  const [fc, fx] = mk(BW, H2); fx.translate(0, FP); if (img) drawFrame9(fx, img, openingOf(img));
+  // 2. the art, over the whole frame area, then kept only inside the frame
+  const [ac, ax] = mk(BW, H2); ax.translate(0, FP);
+  const top = -FP, g = ax.createLinearGradient(0, oy, 0, oy + CH); g.addColorStop(0, f.tint[0]); g.addColorStop(1, '#0b0805'); ax.fillStyle = g; ax.fillRect(0, top, BW, H2);
+  if (splash) { const sc = Math.max((CW + 24) / splash.width, (CH + 24) / splash.height), w = splash.width * sc, h = splash.height * sc; ax.drawImage(splash, ox + (CW - w) / 2, oy - 12 + Math.min(0, (CH + 24 - h) * .12), w, h); }
+  const v = ax.createLinearGradient(0, oy + CH * .6, 0, oy + CH + 12); v.addColorStop(0, 'rgba(11,8,5,0)'); v.addColorStop(1, 'rgba(11,8,5,.95)'); ax.fillStyle = v; ax.fillRect(0, top, BW, H2);
+  // the player's name, as in the app (PlayerCard CardName): reading downward along the right edge, lower half
+  ax.save(); ax.translate(ox + CW - 22, oy + CH - 20); ax.rotate(Math.PI / 2);
+  ax.font = '800 44px "Big Shoulders Display"'; ax.textAlign = 'right'; ax.textBaseline = 'middle'; ax.lineJoin = 'round';
+  ax.shadowColor = 'rgba(0,0,0,.85)'; ax.shadowBlur = 8; ax.shadowOffsetY = 2; ax.strokeStyle = '#14091d'; ax.lineWidth = 6; ax.strokeText(PLAYER, 0, 0);
+  ax.shadowColor = 'transparent'; ax.fillStyle = '#F3DCA4'; ax.fillText(PLAYER, 0, 0); ax.restore();
+  ax.textAlign = 'left'; ax.font = '600 12.5px "Sofia Sans"'; ax.fillStyle = '#C9B896'; ax.fillText('Mid · Émeraude II', ox + 18, oy + CH - 22);
+  ax.setTransform(1, 0, 0, 1, 0, 0); ax.globalCompositeOperation = 'destination-in';
+  if (img) ax.drawImage(insideMask(fc), 0, 0); else { ax.globalCompositeOperation = 'source-over'; }
+  // 3. compose: art, then frame
+  const [c, x] = mk(BW, H2); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(ac, 0, 0); x.drawImage(fc, 0, 0);
+  if (!img) { x.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  return c;
+}
+
+// ---------------------------------------------------------------- shards: radial cracks led by the gem
+function rnd(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+function buildShards(face, seed = 7) {
+  const r = rnd(seed), RAYS = 17, RINGS = [0, 22, 58, 104, 160, 226, 300, 390];
+  const base = Array.from({ length: RAYS }, (_, j) => (j + r() * .55) / RAYS * Math.PI * 2);
+  const P = RINGS.map((rad, k) => base.map((a) => { const aj = a + (k ? (r() - .5) * .16 : 0), rj = rad * (k ? .9 + r() * .2 : 1); return [GEM.x + Math.cos(aj) * rj, GEM.y + Math.sin(aj) * rj * 1.12]; }));
+  const shards = [], cracks = [];
+  for (let j = 0; j < RAYS; j++) cracks.push({ pts: P.map((ring) => ring[j]), r0: 0 });
+  for (let k = 1; k < RINGS.length - 1; k++) for (let j = 0; j < RAYS; j++) if (r() < .3) cracks.push({ pts: [P[k][j], P[k][(j + 1) % RAYS]], r0: RINGS[k] });
+  // 1. polygons and their bounds
+  for (let k = 0; k < RINGS.length - 1; k++) for (let j = 0; j < RAYS; j++) {
+    const a = P[k][j], b = P[k][(j + 1) % RAYS], c = P[k + 1][(j + 1) % RAYS], d = P[k + 1][j];
+    const polys = k === 0 ? [[a, c, d]] : r() < .45 ? [[a, b, c], [a, c, d]] : [[a, b, c, d]];
+    for (const poly of polys) {
+      const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+      const x0 = Math.max(BX, Math.min(...xs)), y0 = Math.max(BY, Math.min(...ys)), x1 = Math.min(BX + BW, Math.max(...xs)), y1 = Math.min(BY + BH, Math.max(...ys));
+      if (x1 - x0 < 2 || y1 - y0 < 2) continue;
+      const pad = 2, bx = Math.floor(x0 - pad), by = Math.floor(y0 - pad), bw = Math.ceil(x1 - x0 + pad * 2), bh = Math.ceil(y1 - y0 + pad * 2);
+      const cx = xs.reduce((s, v) => s + v, 0) / xs.length, cy = ys.reduce((s, v) => s + v, 0) / ys.length;
+      const dx = cx - GEM.x, dy = cy - GEM.y, dist = Math.hypot(dx, dy) || 1;
+      shards.push({ poly, bx, by, bw, bh, cx, cy, ux: dx / dist, uy: dy / dist, dist,
+        sp: 340 + r() * 520 * (1 - Math.min(1, dist / 420) * .35), vz: .5 + r() * 1.4, rot: (r() - .5) * 7, flip: 2 + r() * 6, ph: r() * 6.28, delay: dist / 2600 + r() * .05 });
+    }
+  }
+  // 2. shelf-pack them into one atlas width, then paint art and lit copies once
+  const AW = 1100; let x = 0, y = 0, row = 0;
+  for (const sh of [...shards].sort((p, q) => q.bh - p.bh)) { if (x + sh.bw > AW) { x = 0; y += row + 2; row = 0; } sh.ax = x; sh.ay = y; x += sh.bw + 2; row = Math.max(row, sh.bh); }
+  const AH = y + row;
+  const [art, ax] = mk(AW, AH), [lit, lx] = mk(AW, AH);
+  for (const sh of shards) {
+    const path = (c) => { c.beginPath(); sh.poly.forEach((p, i) => (i ? c.lineTo(p[0] - sh.bx + sh.ax, p[1] - sh.by + sh.ay) : c.moveTo(p[0] - sh.bx + sh.ax, p[1] - sh.by + sh.ay))); c.closePath(); };
+    ax.save(); path(ax); ax.clip(); ax.drawImage(face, BX - sh.bx + sh.ax, BY - sh.by + sh.ay, BW, BH); ax.restore();
+    lx.save(); path(lx); lx.clip(); lx.drawImage(face, BX - sh.bx + sh.ax, BY - sh.by + sh.ay, BW, BH); lx.fillStyle = 'rgba(255,244,220,.45)'; lx.fillRect(sh.ax, sh.ay, sh.bw, sh.bh); lx.restore();
+    path(lx); lx.strokeStyle = 'rgba(255,248,230,.9)'; lx.lineWidth = 1.3; lx.stroke();
+  }
+  return { shards, cracks, art, lit };
+}
+
+// ---------------------------------------------------------------- state and timeline
+const ease = { out: (t) => 1 - Math.pow(1 - t, 3), inOut: (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), in: (t) => t * t * t, outBack: (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) };
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => cl((t - a) / (b - a));
+const S = { seq: 0, t0: 0, slow: 1, done: true, faceA: null, faceB: null, backB: null, geo: null, sparks: [], cues: [], lastT: 0, fired: {} };
+const T1 = { back: 0, zoom: .38, crack: 1.15, boom: 1.9, name: 2.15, sheen: 2.55, end: 3.3 };
+const T2pre = 2.0;                                     // A transmutes into back B before sequence 1's zoom
+const who = document.getElementById('who'), whoSub = document.getElementById('whoSub');
+const cueBox = document.getElementById('cues');
+function cue(name, t) { if (S.forceT != null) return; S.cues.push(`<b>${t.toFixed(2)} s</b> ${name}`); cueBox.innerHTML = S.cues.slice(-9).join('<br>'); }
+
+function spawnSparks(n) {
+  const r = Math.random;
+  for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, d = r() * 160, sp = 220 + r() * 620; S.sparks.push({ x: GEM.x + Math.cos(a) * d, y: GEM.y + Math.sin(a) * d * 1.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: .55 + r() * .8, age: 0, w: .8 + r() * 1.6, hot: r() < .4 }); }
+}
+
+async function start(seq) {
+  const a = FRAMES[fa.value], b = FRAMES[fb.value];
+  const [ia, ib, sp, rb] = await Promise.all([load(a.src), load(b.src), load(SPLASH), REAL_BACK[fb.value] && useReal ? load(REAL_BACK[fb.value]) : null]);
+  S.accent = b.accent; S.label = b.label;
+  S.faceA = cardFace(a, ia, sp); S.faceB = cardFace(b, ib, sp); S.backB = cardBack(b, ib, rb);
+  S.geo = buildShards(S.backB, 7 + Object.keys(FRAMES).indexOf(fb.value));
+  S.accentA = a.accent; S.tiles = seq === 2 ? buildTiles(S.faceA, S.backB) : null;
+  // Warm-up: draw every shard once, nearly invisible, so the GPU uploads them now and not on the impact frame.
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = .004; ctx.drawImage(S.geo.art, 0, 0, 2, 2); ctx.drawImage(S.geo.lit, 0, 0, 2, 2); ctx.drawImage(S.faceA, 0, 0, 2, 2); ctx.drawImage(S.faceB, 0, 0, 2, 2); ctx.restore();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  S.accent = b.accent; S.label = b.label;
+  // Pre-roll: play the key moments once on the hidden canvas, so the browser prepares every GPU program now
+  // (first use otherwise stalls a frame for 50-160 ms on Windows), then start for real.
+  cv.style.opacity = '0.004'; S.seq = seq; S.done = false;
+  // one frame per key moment (a full clearRect drops pending draws, so the moments cannot share a frame)
+  const keys = [...(seq === 2 ? [[2, .3], [2, .7], [2, .95], [2, 1.2], [2, 1.5], [2, 1.8], [2, 2.1]] : []), [1, .2], [1, .9], [1, 1.4], [1, 1.7], [1, 1.78], [1, 1.86], [1, 1.92], [1, 1.95], [1, 1.99], [1, 2.1], [1, 2.4], [1, 2.75], [1, 3.0]];
+  for (const [q, t] of keys) { S.seq = q; if (t <= 1.9) { S.fired = {}; S.sparks = []; } S.forceT = t; await new Promise((r) => requestAnimationFrame(r)); }
+  await new Promise((r) => requestAnimationFrame(r));
+  await new Promise((r) => requestAnimationFrame(r));
+  S.forceT = null; cv.style.opacity = '1';
+  S.seq = seq; S.t0 = performance.now(); S.done = false; S.sparks = []; S.cues = []; S.fired = {};
+  S.forceT = null; who.classList.toggle('on', seq === 2); whoSub.textContent = seq === 2 ? `Cadre actuel · ${a.label}` : `Nouveau cadre · ${b.label}`;
+  cueBox.innerHTML = '';
+}
+function skip() { if (!S.done) { S.t0 = performance.now() - 100 * 1000; } }
+
+// ---------------------------------------------------------------- drawing
+function drawImg(c, x, y, w, h, alpha = 1, scale = 1, cx = CX, cy = CY) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.translate(-cx, -cy); ctx.drawImage(c, x, y, w, h); ctx.restore();
+}
+function aura(alpha, color) {
+  const g = ctx.createRadialGradient(CX, CY, 60, CX, CY, 420); g.addColorStop(0, color + '55'); g.addColorStop(1, 'transparent');
+  ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtReal = Math.min(.05, (now - (S.lastT || now)) / 1000); S.lastT = now;
+  fpsTick(now);
+  if (!S.faceB) return;
+  render(S.forceT != null ? S.forceT : (now - S.t0) / 1000 / S.slow, dtReal / S.slow);
+}
+function render(tAll, dt) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+
+  const reduced = REDUCED.matches || rm.getAttribute('aria-pressed') === 'true';
+  // Reduced motion: a short crossfade from the back (or card A) to the revealed card.
+  if (reduced) {
+    const k = seg(tAll, 0, .3);
+    S.seq === 2 ? drawImg(S.faceA, BX, BY - FP, BW, BH + FP, 1 - k) : drawImg(S.backB, BX, BY, BW, BH, 1 - k);
+    drawImg(S.faceB, BX, BY - FP, BW, BH + FP, k);
+    if (k >= 1 && !S.done) { S.done = true; who.classList.add('on'); whoSub.textContent = `Nouveau cadre · ${S.label}`; cue('reveal (fondu)', tAll); }
+    return;
+  }
+
+  // Sequence 2: card A → shards of the new back fly in and lock → then sequence 1 from the zoom.
+  let t = tAll;
+  if (S.seq === 2) {
+    // Card A transmutes into back B, tessera by tessera, along a wave of light from the gem.
+    if (tAll < T2pre) {
+      const G = S.tiles, W0 = .55, WD = 1.05, FL = .34;            // wave start, wave travel, one tile's flip
+      // 0 → .55: A holds, its own light runs over the frame (in A's colour) and the gem of A starts to glow
+      if (tAll < W0) {
+        drawImg(S.faceA, BX, BY - FP, BW, BH + FP, 1, 1 + .02 * ease.out(seg(tAll, .1, W0)));
+        if (tAll > .12) { const keep = S.accent; S.accent = S.accentA; sheen(seg(tAll, .12, .5)); S.accent = keep; }
+        const g = ctx.createRadialGradient(GEM.x, GEM.y, 2, GEM.x, GEM.y, 70 * seg(tAll, .25, W0) + 1); g.addColorStop(0, S.accentA + 'cc'); g.addColorStop(1, 'transparent');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(BX, BY, BW, BH); ctx.restore();
+        if (tAll > .3 && !S.fired.out) { S.fired.out = 1; if (S.forceT == null) who.classList.remove('on'); cue('transmute · charge (bourdonnement qui monte)', tAll); }
+        return;
+      }
+      if (!S.fired.wave) { S.fired.wave = 1; cue('transmute · wave (cascade de tuiles qui claquent)', tAll); }
+      // wave: each tile flips when the front reaches it; edge tiles last
+      const front = (tAll - W0) / WD;                               // 0..1 of the max distance
+      for (const t of G.T) {
+        const start = W0 + (t.dist / G.maxD) * WD * .82 + t.jit;
+        const p = ease.inOut(seg(tAll, start, start + FL));
+        if (p > .02 && p < .98) continue;                            // in-flight tiles drawn on top, below
+        ctx.drawImage(p >= .98 ? G.aB : G.aA, t.ax * DPR, t.ay * DPR, G.S2 * DPR, G.S2 * DPR, t.cx - G.S2 / 2, t.cy - G.S2 / 2, G.S2, G.S2);
+      }
+      for (const t of G.T) {
+        const start = W0 + (t.dist / G.maxD) * WD * .82 + t.jit;
+        const p = ease.inOut(seg(tAll, start, start + FL));
+        if (p > .02 && p < .98) drawTile(t, p, G);
+      }
+      // the seam of light riding the wave, A's colour turning into B's, sparks thrown from it
+      const R0 = Math.max(0, front * .82) * G.maxD, col = mixHex(S.accentA, S.accent, seg(front, .1, .9));
+      if (front < 1.05) {
+        ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+        for (const [w, al] of [[26, .25], [8, .6]]) { ctx.beginPath(); ctx.ellipse(GEM.x, GEM.y, R0 + 8, (R0 + 8) * 1.12, 0, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.globalAlpha = al * (1 - seg(front, .85, 1.05)); ctx.lineWidth = w; ctx.stroke(); }
+        ctx.restore();
+        if (S.forceT == null && Math.random() < .9) for (let k = 0; k < 4; k++) { const an = Math.random() * Math.PI * 2; S.sparks.push({ x: GEM.x + Math.cos(an) * R0, y: GEM.y + Math.sin(an) * R0 * 1.12, vx: Math.cos(an) * 160, vy: Math.sin(an) * 160 - 140, life: .5 + Math.random() * .4, age: 0, w: 1 + Math.random(), hot: Math.random() < .5 }); }
+      }
+      // settle: B's gem lights up once, halo in B's colour
+      const settle = seg(tAll, 1.62, T2pre);
+      if (settle > 0) { aura(.55 * Math.sin(Math.PI * settle), S.accent); if (!S.fired.back) { S.fired.back = 1; cue('back B · lock (frappe sourde + tintement)', tAll); } }
+      drawSparks(.016 / S.slow);
+      return;
+    }
+    t = tAll - T2pre + T1.zoom;
+    if (!S.fired.go) { S.fired.go = 1; who.classList.remove('on'); }
+  }
+
+  // Sequence 1
+  const zoomIn = ease.inOut(seg(t, T1.zoom, T1.boom)), zoomOut = ease.out(seg(t, T1.boom, T1.boom + .9));
+  const cam = 1 + .16 * zoomIn - .16 * zoomOut;
+  const shakeAmp = 2.2 * ease.in(seg(t, T1.crack, T1.boom)) + 5 * Math.exp(-Math.max(0, t - T1.boom) * 9) * (t > T1.boom ? 1 : 0);
+  const sx = Math.sin(t * 91) * shakeAmp, sy = Math.cos(t * 77) * shakeAmp;
+  ctx.save(); ctx.translate(CX + sx, CY + sy); ctx.scale(cam, cam); ctx.translate(-CX, -CY);
+
+  if (t < T1.boom) {
+    if (S.seq === 1 && t >= 0 && !S.fired.in) { S.fired.in = 1; cue('back · appear (souffle grave)', t); }
+    const inK = S.seq === 1 ? ease.out(seg(t, 0, .38)) : 1;
+    drawImg(S.backB, BX, BY, BW, BH, inK, .94 + .06 * inK);
+    // the gem charges up: two pulses, then a steady glow while it cracks
+    const pulse = .5 + .5 * Math.sin((t - T1.zoom) * 9);
+    const charge = seg(t, T1.zoom, T1.crack) * pulse * .5 + seg(t, T1.crack, T1.boom);
+    const g = ctx.createRadialGradient(GEM.x, GEM.y, 4, GEM.x, GEM.y, 90 + 60 * charge); g.addColorStop(0, S.accent + 'cc'); g.addColorStop(1, 'transparent');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = charge * .9; ctx.fillStyle = g; ctx.fillRect(BX, BY, BW, BH); ctx.restore();
+    if (t >= T1.crack) { if (!S.fired.crack) { S.fired.crack = 1; cue('crack · start (verre qui craque, montée)', t); } drawCracks(ease.in(seg(t, T1.crack, T1.boom)), 1, S.accent); }
+    if (t >= T1.zoom && !S.fired.zoom) { S.fired.zoom = 1; cue('zoom · start (montée de tension)', t); }
+  } else {
+    if (!S.fired.boom) { S.fired.boom = 1; if (t < T1.boom + .3) spawnSparks(150); cue('shatter (impact + éclats de verre)', t); }
+    // the revealed card behind the shards
+    const rv = ease.out(seg(t, T1.boom, T1.boom + .7));
+    aura(.25 + .45 * rv, S.accent);
+    drawImg(S.faceB, BX, BY - FP, BW, BH + FP, 1, 1.07 - .07 * rv);
+    // white-hot reveal light fading
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - rv) * .55; ctx.fillStyle = '#fff4de'; rr(ctx, BX + 30, BY + 52, CW, CH, R); ctx.fill(); ctx.restore();
+    // shards
+    const te = t - T1.boom;
+    for (const s of S.geo.shards) { const u = Math.max(0, te - s.delay); if (u > 1.35) continue; drawShard(s, u, 1 - seg(u, .45, 1.3), u); }
+    // frame sheen (the MVP light band)
+    if (t > T1.sheen) { const k = seg(t, T1.sheen, T1.sheen + .75); if (k < 1) sheen(k); if (!S.fired.sheen) { S.fired.sheen = 1; cue('sheen (tintement léger)', t); } }
+    if (t > T1.name && !S.fired.name) { S.fired.name = 1; if (S.forceT == null) { who.classList.add('on'); whoSub.textContent = `Nouveau cadre · ${S.label}`; } cue('name · in', t); }
+    if (t > T1.end && !S.done) { S.done = true; cue('fin', t); }
+  }
+  ctx.restore();
+  // flash: one frame-group of light at impact, screen space
+  if (t >= T1.boom && t < T1.boom + .16) { const k = 1 - seg(t, T1.boom, T1.boom + .16); const g = ctx.createRadialGradient(GEM.x, GEM.y, 0, GEM.x, GEM.y, 520); g.addColorStop(0, `rgba(255,246,226,${.85 * k})`); g.addColorStop(1, 'rgba(255,246,226,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  drawSparks(dt);
+}
+
+// the card turning over: horizontal squash around its centre, darker as it turns edge-on
+// Diamond tesserae over the frame box, pre-cut into two atlases (piece of A, piece of B) and a glint mask.
+function buildTiles(fa, fb) {
+  const d = 18, cols = Math.ceil(BW / (2 * d)) + 1, rows = Math.ceil((BH + FP) / d) + 1, T = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const cx = BX + i * 2 * d + (j % 2 ? d : 0), cy = BY - FP + j * d;
+    if (cx < BX - d || cx > BX + BW + d) continue;
+    const dist = Math.hypot(cx - GEM.x, (cy - GEM.y) / 1.12);
+    T.push({ cx, cy, dist, jit: Math.random() * .09, spin: Math.random() < .5 ? 1 : -1 });
+  }
+  const S2 = 2 * d + 2, per = Math.ceil(Math.sqrt(T.length));
+  const [aA, xa] = mk(per * S2, per * S2), [aB, xb] = mk(per * S2, per * S2);
+  T.forEach((t, k) => {
+    t.ax = (k % per) * S2; t.ay = Math.floor(k / per) * S2;
+    for (const [x, img, top] of [[xa, fa, FP], [xb, fb, 0]]) {
+      x.save(); x.beginPath(); const ox = t.ax + S2 / 2, oy = t.ay + S2 / 2;
+      x.moveTo(ox, oy - d - .6); x.lineTo(ox + d + .6, oy); x.lineTo(ox, oy + d + .6); x.lineTo(ox - d - .6, oy); x.closePath(); x.clip();
+      x.drawImage(img, BX - t.cx + ox, BY - top - t.cy + oy, BW, BH + top); x.restore();
+    }
+  });
+  return { T, d, S2, aA, aB, maxD: Math.max(...T.map((t) => t.dist)) };
+}
+// One tile at flip phase p (0 = A, 1 = B): squash on its own axis, lift toward the camera, darker edge-on, glint at the turn.
+function drawTile(t, p, G) {
+  const s2 = G.S2;
+  const flip = Math.cos(Math.PI * p), sx = Math.max(.02, Math.abs(flip)), lift = 1 + .22 * Math.sin(Math.PI * p);
+  const src = p < .5 ? G.aA : G.aB;
+  ctx.save(); ctx.translate(t.cx, t.cy - 6 * Math.sin(Math.PI * p)); ctx.rotate(t.spin * .25 * Math.sin(Math.PI * p)); ctx.scale(sx * lift, lift);
+  ctx.drawImage(src, t.ax * DPR, t.ay * DPR, s2 * DPR, s2 * DPR, -s2 / 2, -s2 / 2, s2, s2);
+  const edge = 1 - sx;
+  if (edge > .05) { ctx.globalAlpha = edge * .6; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(0, -G.d); ctx.lineTo(G.d, 0); ctx.lineTo(0, G.d); ctx.lineTo(-G.d, 0); ctx.closePath(); ctx.fill(); }
+  const glint = Math.pow(Math.sin(Math.PI * p), 8);
+  if (glint > .05) { ctx.globalAlpha = glint; ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#fff6e4'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -G.d); ctx.lineTo(G.d, 0); ctx.lineTo(0, G.d); ctx.lineTo(-G.d, 0); ctx.closePath(); ctx.stroke(); }
+  ctx.restore();
+}
+const mixHex = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function drawFlip(c, sx, sy, shade) {
+  ctx.save(); ctx.translate(CX, CY); ctx.scale(sx, sy); ctx.translate(-CX, -CY); ctx.drawImage(c, BX, BY, BW, BH);
+  if (shade > .02) { ctx.globalAlpha = shade * .55; ctx.fillStyle = '#000'; rr(ctx, BX + (BW - CW) / 2, BY + (BH - CH) / 2, CW, CH, R); ctx.fill(); }
+  ctx.restore();
+}
+// a shard at explosion time u (seconds): flies outward, comes toward the camera (depth), spins and flips through the light
+function drawShard(s, u, alpha, uLight) {
+  if (alpha <= 0) return;
+  const x = s.ux * s.sp * u, y = s.uy * s.sp * u + 260 * u * u, z = s.vz * u, scl = 1 + z * .9;
+  const ang = s.rot * u, fl = Math.cos(s.ph + s.flip * u);
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.translate(s.cx + x, s.cy + y); ctx.rotate(ang); ctx.scale(scl * (.35 + .65 * Math.abs(fl)), scl);
+  const A = S.geo; ctx.drawImage(A.art, s.ax * DPR, s.ay * DPR, s.bw * DPR, s.bh * DPR, s.bx - s.cx, s.by - s.cy, s.bw, s.bh);
+  const light = Math.pow(Math.abs(Math.sin(s.ph + s.flip * u)), 6) * (u > 0 ? 1 : 0);
+  if (light > .02) { ctx.globalAlpha = alpha * light * .6; ctx.drawImage(A.lit, s.ax * DPR, s.ay * DPR, s.bw * DPR, s.bh * DPR, s.bx - s.cx, s.by - s.cy, s.bw, s.bh); }
+  ctx.restore();
+}
+function drawCracks(p, alpha, color) {
+  const R = p * 420;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.clip();
+  for (const pass of [[color, 4, .3], ['#fff6e4', 1.1, .85]]) {
+    ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.globalAlpha = alpha * pass[2];
+    for (const c of S.geo.cracks) {
+      if (c.r0 > R) continue;
+      ctx.beginPath(); let started = false;
+      for (let i = 0; i < c.pts.length; i++) {
+        const [px, py] = c.pts[i]; const d = Math.hypot(px - GEM.x, py - GEM.y);
+        if (c.r0 === 0 && d > R) { // partial last segment of a ray
+          const [qx, qy] = c.pts[i - 1]; const dq = Math.hypot(qx - GEM.x, qy - GEM.y); const k = (R - dq) / Math.max(1, d - dq);
+          ctx.lineTo(qx + (px - qx) * k, qy + (py - qy) * k); break;
+        }
+        started ? ctx.lineTo(px, py) : (ctx.moveTo(px, py), started = true);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function sheen(k) {
+  const x = BX - 200 + (BW + 400) * ease.inOut(k);
+  ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(x - 70, 0, x + 70, 0); g.addColorStop(0, 'rgba(255,246,214,0)'); g.addColorStop(.5, 'rgba(255,246,214,.28)'); g.addColorStop(1, 'rgba(255,246,214,0)');
+  ctx.fillStyle = g; ctx.translate(x, CY); ctx.rotate(.26); ctx.translate(-x, -CY); ctx.fillRect(x - 70, BY - 200, 140, BH + 400); ctx.restore();
+}
+function drawSparks(dt) {
+  if (!S.sparks.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const p of S.sparks) {
+    p.age += dt; if (p.age > p.life) continue;
+    p.vy += 420 * dt; p.vx *= 1 - 1.6 * dt; p.vy *= 1 - 1.6 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    const k = 1 - p.age / p.life; ctx.globalAlpha = k; ctx.strokeStyle = p.hot ? '#fff3d6' : S.accent; ctx.lineWidth = p.w;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .025, p.y - p.vy * .025); ctx.stroke();
+  }
+  ctx.restore(); S.sparks = S.sparks.filter((p) => p.age < p.life);
+}
+
+// Shader warm-up: on Windows (ANGLE / D3D) the first use of each blend + gradient + clip combination compiles a GPU
+// program and stalls a frame for 50-160 ms. Run every effect once, clipped to a corner and nearly invisible.
+function warmEffects(accent) {
+  const keep = S.accent; S.accent = accent;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.beginPath(); ctx.rect(0, 0, 3, 3); ctx.clip(); ctx.globalAlpha = .01;
+  aura(.01, accent); drawCracks(1, .01, accent); sheen(.5);
+  const g = ctx.createRadialGradient(GEM.x, GEM.y, 0, GEM.x, GEM.y, 520); g.addColorStop(0, 'rgba(255,246,226,.01)'); g.addColorStop(1, 'rgba(255,246,226,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const gg = ctx.createRadialGradient(GEM.x, GEM.y, 4, GEM.x, GEM.y, 150); gg.addColorStop(0, accent + 'cc'); gg.addColorStop(1, 'transparent'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(BX, BY, BW, BH); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff4de'; rr(ctx, BX + 30, BY + 52, CW, CH, R); ctx.fill(); ctx.restore();
+  for (const sh of S.geo.shards.slice(0, 6)) drawShard(sh, .4, .01, .4);
+  drawImg(S.backB, BX, BY, BW, BH, .01, .97); drawImg(S.faceB, BX, BY - FP, BW, BH + FP, .01, 1.03);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(2, 2); ctx.stroke(); ctx.restore();
+  ctx.restore(); S.accent = keep;
+}
+
+// ---------------------------------------------------------------- fps
+let fN = 0, fT = 0; const fpsEl = document.getElementById('fps');
+function fpsTick(now) { fN++; if (now - fT > 1000) { fpsEl.textContent = `${fN} images/s · canvas ${cv.width} × ${cv.height}`; fN = 0; fT = now; } }
+
+// ---------------------------------------------------------------- controls
+let useReal = true; document.getElementById('real').onclick = (e) => { useReal = !useReal; e.target.setAttribute('aria-pressed', useReal); e.target.textContent = useReal ? 'Vrais dos (fournis)' : 'Dos provisoires'; };
+const fa = document.getElementById('fa'), fb = document.getElementById('fb'), rm = document.getElementById('rm');
+for (const [k, f] of Object.entries(FRAMES)) { fa.add(new Option(f.label, k)); fb.add(new Option(f.label, k)); }
+fa.value = 'mvp'; fb.value = 'mvp-grinder';
+document.getElementById('s1').onclick = () => start(1);
+document.getElementById('s2').onclick = () => start(2);
+document.getElementById('stage').onclick = skip;
+rm.onclick = () => rm.setAttribute('aria-pressed', rm.getAttribute('aria-pressed') !== 'true');
+document.getElementById('slow').onclick = (e) => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); S.slow = on ? 4 : 1; };
+// For recordings: draw one exact moment.
+window.__seek = (seq, t) => { S.seq = seq; S.t0 = performance.now() - t * 1000 * S.slow; S.fired = S.fired || {}; };
+document.fonts.ready.then(() => start(1));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

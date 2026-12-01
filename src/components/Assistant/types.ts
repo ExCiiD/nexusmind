@@ -102,6 +102,16 @@ export interface AssistantWinDriver {
   coefficient: number
   importance: number
   direction: 'higher' | 'lower'
+  /** 02/12: the player's games split (gaps at 0, other metrics at their median); the label reads from it. */
+  split?: {
+    threshold: number
+    kind: 'zero' | 'median'
+    above: { n: number; winRate: number }
+    below: { n: number; winRate: number }
+    favourable: 'above' | 'below'
+    deltaPts: number
+  }
+  confounded?: boolean
 }
 
 export interface AssistantProfileIndicator {

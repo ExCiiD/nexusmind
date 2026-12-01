@@ -193,6 +193,21 @@
     border-color: theme('colors.hextech.border-dim');
   }
 
+  /* Native <select> lists (01/12, user report: white text on a white list). The OS draws the open list itself and
+     can ignore color-scheme, so every option takes the theme's own ground and text, light or dark theme alike. */
+  select option,
+  select optgroup {
+    background-color: var(--surface);
+    color: var(--text-hi);
+  }
+  select option:checked {
+    background-color: var(--raised);
+    color: var(--text-hi);
+  }
+  select option:disabled {
+    color: var(--text-low);
+  }
+
   body {
     /* tnum on every figure, Sofia Sans stylistic defaults (V3). */
     font-feature-settings: 'rlig' 1, 'calt' 1, 'tnum' 1;

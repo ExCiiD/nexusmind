@@ -4,6 +4,8 @@ import type { RuleCounts } from '@/lib/objectiveRuleFigures'
 import { duoDeaths, heroOf, nothingToRead, ownSplitOf, pctOf, ruleRoleOf, splitTotals, type RuleRole } from '@/lib/ruleView'
 import { Section, WhyEmpty, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
 import { DuoTable, PartlyEstimated, PrioBar, PrioLegend, ResourceChips, Row } from './RuleParts'
+import { mmss } from '@/lib/playerSheetView'
+import { JUSTIFIED_REASONS } from '@/lib/objectiveRuleFigures'
 
 /**
  * « Prio, crossmap & duo » card of the player sheet, under « Objective participation » (docs/design/STATS_COLLECTIVES_EQUIPE.md A.2).
@@ -55,7 +57,9 @@ export function PlayerRulesCard(ctx: IndivCtx) {
   const duoRole: RuleRole | null = role === 'ADC' || role === 'SUPPORT' ? role : null
 
   return (
-    <Section title={t(`${PREFIX}.title`)} right={headerOf(empty ? 'nothing' : without.length > 0 ? 'partial' : null)}>
+    <>
+    {/* 1. Prio */}
+    <Section title={t(`${PREFIX}.sectionPrio`)} right={headerOf(empty ? 'nothing' : without.length > 0 ? 'partial' : null)}>
       {/* Figure put forward */}
       <div className="rounded-md border border-hextech-border-dim bg-hextech-black/40 px-3 py-2.5">
         <p className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{t(`${PREFIX}.hero.${hero.id}`)}</p>
@@ -95,10 +99,41 @@ export function PlayerRulesCard(ctx: IndivCtx) {
         </>
       )}
 
-      {/* Duo botlane */}
+      {without.length > 0 && (
+        <p className="rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[11px] text-hextech-gold">
+          {t(`${PREFIX}.partial`, { ready: withTl, games: withTl + without.length, list: without.map((n) => `G${n}`).join(', ') })}
+        </p>
+      )}
+      <p className={cn('text-[11px] text-hextech-text-dim')}>{t(`${PREFIX}.footnote`, { count: rules.games })}</p>
+    </Section>
+
+    {/* 2. Crossmap */}
+    {!empty && (
+      <Section title={t(`${PREFIX}.sectionCrossmap`)} right={judgedRole ? t(`${PREFIX}.beforeAfter`) : t(`${PREFIX}.notJudged`, { role: roleLabel })}>
+        <p className="text-[11px] text-hextech-text-dim">{t(`${PREFIX}.crossExplain`)}</p>
+        <CrossmapDetail cross={rules.crossmap} />
+        {judgedRole
+          ? (
+            showCrossmap
+              ? (
+                <>
+                  <Row label={t(`${PREFIX}.youCrossed`)} value={<>{rules.crossmap.before14.crossed} / {rules.crossmap.before14.judged}<span className="mx-2 text-hextech-text-dim">·</span>{rules.crossmap.after14.crossed} / {rules.crossmap.after14.judged}</>} />
+                  {role !== 'MID' && <Row label={t(`${PREFIX}.justified`)} value={cm.justified} />}
+                  <ResourceChips resources={rules.crossmap.resources} />
+                  <p className="text-[11px] text-hextech-text-dim">{t(`${PREFIX}.resourcesNote`)}</p>
+                </>
+              )
+              : <Row label={t(`${PREFIX}.youCrossed`)} value={dash} note={t(`${PREFIX}.noGivenUp`)} />
+          )
+          : <Row label={t(`${PREFIX}.uncontestedTraded`)} value={showCrossmap ? `${cm.traded} / ${cm.uncontested}` : dash} />}
+      </Section>
+    )}
+
+    {/* 3. Duo: only for an ADC or a Support */}
+    {duoRole && rules.duoApplies !== false && (
+      <Section title={t(`${PREFIX}.sectionDuo`)} right={duoRole === 'ADC' ? t(`${PREFIX}.duoAway`) : undefined}>
       {!empty && duoRole === 'ADC' && (
         <>
-          <SectionTitle text={t(`${PREFIX}.duoAdc`)} right={t(`${PREFIX}.duoAway`)} />
           <DuoTable caption={t(`${PREFIX}.duoAdc`)} rows={[
             { label: t(`${PREFIX}.before14`), split: rules.duo.before14.adcDeaths, red: 'adc' },
             { label: t(`${PREFIX}.after14`), split: rules.duo.after14.adcDeaths, red: 'adc' },
@@ -108,7 +143,6 @@ export function PlayerRulesCard(ctx: IndivCtx) {
       )}
       {!empty && duoRole === 'SUPPORT' && (
         <>
-          <SectionTitle text={t(`${PREFIX}.duoSup`)} />
           <DuoTable caption={t(`${PREFIX}.duoSup`)} rows={[
             { label: `${t(`${PREFIX}.yourAdc`)} · ${t(`${PREFIX}.before14`)}`, split: rules.duo.before14.adcDeaths, red: 'support' },
             { label: `${t(`${PREFIX}.yourAdc`)} · ${t(`${PREFIX}.after14`)}`, split: rules.duo.after14.adcDeaths, red: 'support' },
@@ -118,46 +152,39 @@ export function PlayerRulesCard(ctx: IndivCtx) {
         </>
       )}
 
-      {/* Crossmap */}
-      {!empty && judgedRole && (
-        <>
-          <SectionTitle text={t(`${PREFIX}.crossTitle`)} right={t(`${PREFIX}.beforeAfter`)} />
-          {showCrossmap
-            ? (
-              <>
-                <Row label={t(`${PREFIX}.youCrossed`)} value={<>{rules.crossmap.before14.crossed} / {rules.crossmap.before14.judged}<span className="mx-2 text-hextech-text-dim">·</span>{rules.crossmap.after14.crossed} / {rules.crossmap.after14.judged}</>} />
-                {role !== 'MID' && <Row label={t(`${PREFIX}.justified`)} value={cm.justified} />}
-                <ResourceChips resources={rules.crossmap.resources} />
-                <p className="text-[11px] text-hextech-text-dim">{t(`${PREFIX}.resourcesNote`)}</p>
-              </>
-            )
-            : <Row label={t(`${PREFIX}.youCrossed`)} value={dash} note={t(`${PREFIX}.noGivenUp`)} />}
-        </>
-      )}
-      {!empty && !judgedRole && (
-        <>
-          <SectionTitle text={t(`${PREFIX}.teamCross`)} right={t(`${PREFIX}.notJudged`, { role: roleLabel })} />
-          <Row label={t(`${PREFIX}.uncontestedTraded`)} value={showCrossmap ? `${cm.traded} / ${cm.uncontested}` : dash} />
-        </>
-      )}
-
       {/* Nothing to read at all, or a note on the games without timeline */}
       {empty && duoRole && <Row label={t(`${PREFIX}.duoShort`)} value={t(`${PREFIX}.duoNone`, { count: duoDeaths(rules, 'adcDeaths') + (duoRole === 'SUPPORT' ? duoDeaths(rules, 'supDeaths') : 0) })} />}
-      {without.length > 0 && (
-        <p className="rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[11px] text-hextech-gold">
-          {t(`${PREFIX}.partial`, { ready: withTl, games: withTl + without.length, list: without.map((n) => `G${n}`).join(', ') })}
-        </p>
-      )}
-      <p className={cn('text-[11px] text-hextech-text-dim')}>{t(`${PREFIX}.footnote`, { count: rules.games })}</p>
-    </Section>
+      </Section>
+    )}
+    </>
   )
 }
 
-function SectionTitle({ text, right }: { text: string; right?: string }) {
+/** The crossmap's reasons and examples (docs/contracts/refonte-v2-data.md « Moteur 02/12 »): why a given-up objective was justified, and up to two timed examples per verdict. */
+function CrossmapDetail({ cross }: { cross: RuleCounts['crossmap'] }) {
+  const { t } = useTranslation()
+  const reasons = JUSTIFIED_REASONS.filter((r) => (cross.justifiedBy?.[r] ?? 0) > 0)
+  const examples = cross.examples ?? []
+  if (reasons.length === 0 && examples.length === 0) return null
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-      <h4 className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-text-dim">{text}</h4>
-      {right && <span className="font-mono text-xs text-hextech-text-dim">{right}</span>}
+    <div className="space-y-2">
+      {reasons.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink" aria-label={t(`${PREFIX}.justifiedByTitle`)}>
+          {reasons.map((r) => <li key={r}><b className="tabular-nums text-ink-hi">{cross.justifiedBy![r]}</b> {t(`${PREFIX}.reason.${r}`)}</li>)}
+        </ul>
+      )}
+      {examples.length > 0 && (
+        <ul className="divide-y divide-rule/60" aria-label={t(`${PREFIX}.examplesTitle`)}>
+          {examples.map((e, i) => (
+            <li key={i} className="py-1 text-xs text-ink">
+              <span className="mr-2 font-mono tabular-nums text-ink-hi">{mmss(e.atSec)}</span>
+              {t(`${PREFIX}.exampleLine`, { kind: t(`${PREFIX}.kindOne.${e.kind}`), verdict: t(`${PREFIX}.verdict.${e.verdict}`) })}
+              {e.verdict === 'justified' && e.reason ? <span className="text-ink-low">, {t(`${PREFIX}.reason.${e.reason}`)}</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[11px] text-hextech-text-dim">{t(`${PREFIX}.verdictHelp`)}</p>
     </div>
   )
 }

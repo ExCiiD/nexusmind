@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
+import { LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
 import { ErrorState } from '@/components/ui/data-state'
-import { DashboardTab } from '@/pages/Team/DashboardTab'
-import { StatsTab } from '@/pages/Team/StatsTab'
+import { CollectiveStatsTab } from '@/pages/Team/CollectiveStatsTab'
 import { CustomGamesStatsTab } from '@/pages/Team/CustomGamesStatsTab'
 import { TeamObjectivesTab } from '@/components/analyst/TeamObjectivesTab'
 import type { Team } from '@/lib/ipc'
 
 /**
- * Stats collectives on the web (#41b): the desktop's four tabs (src/pages/Team/TeamPage.tsx), fed by the web
+ * Stats collectives on the web (#41b; Lot 13: one page for every source, CollectiveStatsTab): the desktop's tabs (src/pages/Team/TeamPage.tsx), fed by the web
  * adapters (computeCombinedStats, computeTeamSynergyStats, computeCustomStats, listCustomGames in web/src/api.ts,
  * same Core as the desktop). The web team is the group's published roster (listTeams), so no local team to build
  * (no GroupTeamGate). Scrim and Tournament are read only: the staff imports the games from the desktop.
@@ -24,10 +23,9 @@ export function TeamStatsPage() {
   const [attempt, setAttempt] = useState(0)
 
   const tabs = [
-    { id: 'dashboard' as const, label: t('team.tabs.dashboard', { defaultValue: 'Dashboard' }), icon: LayoutDashboard },
-    { id: 'stats' as const, label: t('team.tabs.statsFlex', { defaultValue: 'Stats Flex' }), icon: BarChart3 },
-    { id: 'scrim' as const, label: t('team.tabs.statsScrim', { defaultValue: 'Stats Scrim' }), icon: Sword },
-    { id: 'tournament' as const, label: t('team.tabs.statsTournament', { defaultValue: 'Stats Tournoi' }), icon: Trophy },
+    { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
+    { id: 'scrim' as const, label: t('team.tabs.importsScrim'), icon: Sword },
+    { id: 'tournament' as const, label: t('team.tabs.importsTournament'), icon: Trophy },
     { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
@@ -63,8 +61,7 @@ export function TeamStatsPage() {
         <ErrorState title={t('web.teamStats.loadFailed')} cause={t('web.teamStats.loadFailedCause')} onRetry={() => setAttempt((n) => n + 1)} />
       ) : (
         <>
-          {tab === 'dashboard' && <DashboardTab key={team.id} team={team} />}
-          {tab === 'stats' && <StatsTab key={team.id} team={team} />}
+          {tab === 'dashboard' && <CollectiveStatsTab key={team.id} team={team} onOpenImports={setTab} />}
           {tab === 'scrim' && <CustomGamesStatsTab key={team.id} team={team} gameType="scrim" readOnly />}
           {tab === 'tournament' && <CustomGamesStatsTab key={team.id} team={team} gameType="tournament" readOnly />}
         </>

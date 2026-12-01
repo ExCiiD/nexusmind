@@ -193,6 +193,7 @@ const api = {
   calendarListReminders: (eventIds: string[]) => ipcRenderer.invoke('organisation:reminders', eventIds),
   opponentDossierListPublished: (groupId: string) => ipcRenderer.invoke('organisation:published-dossiers', groupId),
   lftMySolo: (opts?: { force?: boolean }) => ipcRenderer.invoke('lft:my-solo', opts),
+  myRank: (opts?: { force?: boolean }) => ipcRenderer.invoke('rank:mine', opts),
   myOpenTasks: () => ipcRenderer.invoke('my-team:open-tasks'),
   mySessionObjectives: () => ipcRenderer.invoke('my-team:session-objectives'),
   myVodActionItems: (all?: boolean) => ipcRenderer.invoke('my-team:vod-action-items', all),
@@ -541,6 +542,10 @@ const api = {
   listDetectedMistakes: (gameId: string) => ipcRenderer.invoke('mistake:list-detected', gameId),
   // 29/11/2026, refonte v2: the game's moments (mistakes with gold, good moments, missed objectives) and gold curve.
   getGameMoments: (gameId: string) => ipcRenderer.invoke('mistake:game-moments', gameId),
+  // 02/12: the user's own rank reference (local lobbies), or the frozen one with its source.
+  rankReferenceGet: () => ipcRenderer.invoke('engine:rank-reference'),
+  minimapStatus: () => ipcRenderer.invoke('minimap:status'),
+  minimapBackfill: () => ipcRenderer.invoke('minimap:backfill'),
   // 30/11, « Moteur nuit »: timeline figures of the last games (lane @10/@15, recalls, vision before objectives).
   engineFiguresGet: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: string | null; window?: number }) => ipcRenderer.invoke('engine:figures', query),
   dismissDetectedMistake: (mistakeId: string, opts?: { reason?: string | null; note?: string | null }) => ipcRenderer.invoke('mistake:dismiss-detected', mistakeId, opts),
@@ -603,6 +608,14 @@ const api = {
     ipcRenderer.invoke('team:compute-custom-stats', teamId, gameType),
   computeCombinedStats: (teamId: string, opts?: { minTogether?: number }) =>
     ipcRenderer.invoke('team:compute-combined-stats', teamId, opts),
+  // Lot 13 (docs/contracts/lot13-stats-collectives.md): one source and period, progress on 'team:collective-progress'.
+  computeCollectiveStats: (teamId: string, opts: import('../../src/lib/collectiveStatsCore').CollectiveStatsOptions) =>
+    ipcRenderer.invoke('team:compute-collective-stats', teamId, opts),
+  onCollectiveStatsProgress: (callback: (p: { teamId: string; done: number; total: number }) => void) => {
+    const handler = (_e: unknown, p: { teamId: string; done: number; total: number }) => callback(p)
+    ipcRenderer.on('team:collective-progress', handler)
+    return () => { ipcRenderer.removeListener('team:collective-progress', handler) }
+  },
   listChampionPool: (memberId: string) => ipcRenderer.invoke('team:pool-list', memberId),
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Record<string, unknown>) =>
     ipcRenderer.invoke('team:pool-upsert', memberId, championKey, role, data),

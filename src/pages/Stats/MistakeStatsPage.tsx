@@ -21,10 +21,9 @@ import { Play, FlaskConical, Check, Loader2, Search, Crosshair, Tags, ChevronDow
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
-import { SeverityGlyph } from '@/components/ui/severity-glyph'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Segmented } from '@/components/analyst/shared'
 import { formatIndicator } from '@/lib/progressView'
-import { levelOfTier, type SeverityLevel } from '@/lib/severity'
 import { CodexCard } from '@/components/MicroReview/CodexCard'
 import { usePrepareSession } from '@/components/MicroReview/usePrepareSession'
 import { useTeamCodex } from '@/components/MicroReview/useTeamCodex'
@@ -99,6 +98,8 @@ export function MistakeStatsPage() {
   const ranking = useMemo(() => rankMistakes(occ ?? [], activeTier).map((r) => ({ ...r, color: 'var(--text-hi)', label: t(`microReview.tag.${r.slug}`, { defaultValue: r.label }) })), [occ, activeTier, t])
   const costKnown = useMemo(() => ranking.some((r) => r.avgGold != null), [ranking])
   const visible = useMemo(() => sortRanking(family === 'all' ? ranking : ranking.filter((r) => r.family === family), costKnown ? sort : sort === 'cost' ? (tiersKnown ? 'severity' : 'frequency') : (tiersKnown ? sort : 'frequency')), [ranking, family, sort, tiersKnown, costKnown])
+  /** The longest bar of the ranking: the other rows' bars are drawn against it. */
+  const maxCount = useMemo(() => Math.max(1, ...visible.map((r) => r.count)), [visible])
   const scopedOcc = useMemo(() => (occ ?? []).filter((o) => inTierScope(o, activeTier)), [occ, activeTier])
   const chipCounts = useMemo(() => tierCounts((occ ?? []).filter((o) => family === 'all' || tagFamily(o.tag.slug, o.tag.category) === family)), [occ, family])
   const fatalTotal = useMemo(() => (occ ?? []).filter((o) => o.tier === 'fatal').length, [occ])
@@ -213,21 +214,23 @@ export function MistakeStatsPage() {
                     </div>
                   ) : <p className="py-6 text-center text-xs text-hextech-text-dim">{t('mistakeLab.ranking.none')}</p>
                 ) : (
+                  <TooltipProvider delayDuration={150}>
                   <DataTable>
                     <caption className="sr-only">{t('mistakeLab.ranking.title')}</caption>
                     <thead><tr>
                       <Th>{t('mistakeLab.verdict.colError')}</Th>
-                      <Th align="right">{t('mistakeLab.verdict.colN')}</Th>
+                      <Th>{t('mistakeLab.verdict.colN')}</Th>
                       <Th align="right">{t('mistakeLab.verdict.colPerGame')}</Th>
-                      {costKnown && <Th align="right">{t('mistakeLab.verdict.colGold')}</Th>}
-                      <Th align="right">{t('mistakeLab.verdict.colCost')}</Th>
+                      {costKnown && <Th align="right"><ColHelp label={t('mistakeLab.verdict.colGold')} text={t('mistakeLab.verdict.goldHelp')} /></Th>}
+                      <Th align="right"><ColHelp label={t('mistakeLab.verdict.colCost')} text={t('mistakeLab.verdict.costHelp')} /></Th>
                     </tr></thead>
                     <tbody>
-                      {visible.map((r) => <RankRow key={r.tagId} row={r} games={games} costKnown={costKnown} active={focused?.slug === r.slug} onClick={() => setFocus(r.slug)} />)}
+                      {visible.map((r) => <RankRow key={r.tagId} row={r} games={games} max={maxCount} tiers={tiersKnown} costKnown={costKnown} active={focused?.slug === r.slug} onClick={() => setFocus(r.slug)} />)}
                     </tbody>
                   </DataTable>
+                  </TooltipProvider>
                 )}
-                {tiersKnown && <div className="mt-3"><TierLegend showTrivial={chipCounts.trivial > 0 || activeTier === 'trivial'} /></div>}
+                {tiersKnown && <div className="mt-3"><TierLegend color="var(--text-hi)" showTrivial={chipCounts.trivial > 0 || activeTier === 'trivial'} /></div>}
                 {tiersKnown && activeTier !== 'all' && (
                   <p className="mt-2 text-[11px] text-hextech-text-dim">{t('mistakeLab.tier.footPicked', { tier: ((x) => x.charAt(0).toUpperCase() + x.slice(1))(t(`mistakeLab.tier.plural.${activeTier}`, { count: 2 })), n: scopedOcc.length, total: occ.length, lower: t(`mistakeLab.tier.plural.${activeTier}`, { count: 2 }) })}</p>
                 )}
@@ -297,33 +300,75 @@ export function MistakeStatsPage() {
   )
 }
 
-/** The worst tier present decides the glyph of the row (fatale > grave > moyenne > anodine); no tier known: the stored default. */
-function dominantLevel(tiers: RankedMistake['tiers']): SeverityLevel {
-  const t = (['fatal', 'critical', 'medium', 'trivial'] as const).find((k) => tiers[k] > 0)
-  return t ? levelOfTier(t) : 'moyenne'
-}
-
 const SELECT_CLS = 'h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi'
 
-function RankRow({ row, games, costKnown, active, onClick }: { row: RankedMistake; games: number; costKnown: boolean; active: boolean; onClick: () => void }) {
+/**
+ * One row of the ranking. « n » is the frequency bar of before the v2 (01/12): its length against the most frequent
+ * mistake, its colour the family, its shades the tiers (the legend under the table), the count beside it and the tiers
+ * on hover. « Effet sur tes victoires » is the win-rate gap in points, with the two rates and their games on hover.
+ */
+function RankRow({ row, games, max, tiers, costKnown, active, onClick }: { row: RankedMistake; games: number; max: number; tiers: boolean; costKnown: boolean; active: boolean; onClick: () => void }) {
   const { t } = useTranslation()
   const cost = hasComparison(row) ? row.winrateWith! - row.winrateWithout! : null
-  const level = dominantLevel(row.tiers)
   return (
     <Tr selected={active} className="cursor-pointer" onClick={onClick}>
       <Td strong>
         <button type="button" onClick={onClick} aria-pressed={active} className="flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-          <SeverityGlyph level={level} size={15} />
           <span className="truncate" title={row.label}>{row.label}</span>
         </button>
       </Td>
-      <Td numeric strong>{row.count}</Td>
+      <Td>
+        <span className="flex items-center gap-2">
+          <span className="flex w-28 shrink-0 items-center">
+            {tiers
+              ? <TierBar counts={row.tiers} color={row.color} width={row.count / max} tooltip label={barLabel(row.count, row.tiers, t)} />
+              : <span role="img" aria-label={t('mistakeLab.tier.barCount', { count: row.count })} className="h-3 rounded-sm" style={{ width: `${Math.max(4, (row.count / max) * 100)}%`, backgroundColor: row.color }} />}
+          </span>
+          <span aria-hidden className="w-6 shrink-0 text-right font-semibold tabular-nums text-ink-hi">{row.count}</span>
+        </span>
+      </Td>
       <Td numeric>{nf((row.count / Math.max(games, 1)), 1)}</Td>
-      {costKnown && <Td numeric strong title={t('mistakeLab.verdict.goldTip', { n: row.goldKnown, count: row.count })}>{formatIndicator('goldDiff15', row.avgGold == null ? null : -row.avgGold)}</Td>}
+      {costKnown && <Td numeric strong title={row.avgGold == null ? undefined : t('mistakeLab.verdict.goldTip', { count: row.goldKnown, total: row.count })}>{formatIndicator('goldDiff15', row.avgGold == null ? null : -row.avgGold)}</Td>}
       <Td numeric className={cost == null ? 'text-ink-low' : cost < 0 ? 'text-fatale' : 'text-win'}>
-        <span title={t('mistakeLab.ranking.costTitle')}>{cost == null ? '—' : `${cost > 0 ? '+' : ''}${cost}\u00a0pts`}</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* A button, so the explanation reaches the keyboard too (the row's own control is the name). */}
+            <button type="button" className="rounded-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+              {cost == null ? '—' : `${cost > 0 ? '+' : cost < 0 ? '−' : ''}${Math.abs(cost)}\u00a0%`}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left" className="max-w-xs text-xs leading-relaxed">
+            {cost == null
+              ? t('mistakeLab.verdict.costNone')
+              : t('mistakeLab.verdict.costTip', { with: row.winrateWith, without: row.winrateWithout, withGames: row.gamesWith, withoutGames: row.gamesWithout })}
+          </TooltipContent>
+        </Tooltip>
       </Td>
     </Tr>
+  )
+}
+
+/** A column name with a « ? » bubble: how the column is computed, on hover and on keyboard focus. */
+function ColHelp({ label, text }: { label: string; text: string }) {
+  const { t } = useTranslation()
+  return (
+    <span className="inline-flex items-center justify-end gap-1">
+      {label}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            data-col-help
+            aria-label={t('mistakeLab.verdict.helpLabel', { col: label })}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-rule-strong text-[11px] font-bold leading-none text-ink-low hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
+          >
+            ?
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="end" className="max-w-xs text-left text-xs font-normal normal-case leading-relaxed tracking-normal">{text}</TooltipContent>
+      </Tooltip>
+    </span>
   )
 }
 

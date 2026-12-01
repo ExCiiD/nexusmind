@@ -28,6 +28,8 @@ import { ensureGameTiers, ensureTiersForGames, tierFields } from '../mistakeTier
 import { nextTuning } from '../mistakeTuning'
 import { loadGameMoments } from '../gameMoments'
 import { engineFiguresGet } from '../engineFigures'
+import { rankReferenceGet } from '../localRankReference'
+import { minimapBackfill, minimapStatus } from '../minimap/minimapReader'
 import { noteReviewAction } from '../reviewProgress'
 import { ensureGameAnalysis } from './microReview.ipc'
 import { isGarbageTime, winProbAt } from '../../../src/lib/microReview/winProbability'
@@ -120,6 +122,11 @@ export function registerMistakeHandlers() {
     return rows.map((m) => ({ id: m.id, tagSlug: m.tag.slug, tagLabel: m.tag.label, gameTimeSec: m.gameTimeSec, severity: m.severity, note: m.note, ...tierFields(tiers.get(m.id)) }))
   })
   // Refonte v2 (29/11, docs/contracts/refonte-v2-data.md § Or): the game's moments, gold curve and gold lost / won.
+  // 02/12: the rank reference of this user (their own cached SoloQ lobbies; the frozen table under 100 games).
+  validatedHandle('engine:rank-reference', z.tuple([]), async () => rankReferenceGet())
+  // 02/12: minimap reading of the recordings (status, and the user's backfill of older recordings).
+  validatedHandle('minimap:status', z.tuple([]), async () => minimapStatus())
+  validatedHandle('minimap:backfill', z.tuple([]), async () => minimapBackfill())
   validatedHandle('mistake:game-moments', z.tuple([id]), async (_e, gameId) => loadGameMoments(gameId))
   // « Moteur nuit » (30/11, § Moteur nuit): lane @10/@15, recalls, vision before objectives of the last games (local cache).
   validatedHandle('engine:figures', z.tuple([z.object({

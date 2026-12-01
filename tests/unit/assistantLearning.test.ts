@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   MAX_MULTIPLIER, MIN_MULTIPLIER, posteriorMean, ruleMultiplier, sampleBeta, seededRng, tallyVotes,
 } from '../../electron/main/assistant/weights'
-import { fitLogistic, predict, rankWinDrivers, sigmoid } from '../../electron/main/assistant/regression'
+import { driverSplit, fitLogistic, predict, rankWinDrivers, sigmoid } from '../../electron/main/assistant/regression'
 import { buildPlayerContext, computeGameFeatures } from '../../electron/main/assistant/features'
 import { buildInsights } from '../../electron/main/assistant/report'
 import { NOW, game, games, session } from './assistantFixtures'
@@ -113,5 +113,18 @@ describe('feedback is monotone in the report', () => {
     expect(score(1, 0)).toBeGreaterThan(neutral)
     expect(score(0, 1)).toBeLessThan(neutral)
     expect(score(5, 0)).toBeGreaterThan(score(1, 0))
+  })
+})
+
+describe('win drivers read from the player games split (02/12)', () => {
+  // Gold gap at 10 in your favour wins 8 of 10, against 3 of 10 otherwise.
+  const gs = Array.from({ length: 20 }, (_, i) => ({ values: { goldDiff10: i < 10 ? 300 + i * 10 : -300 - i * 10, win: (i < 10 ? i < 8 : i < 13) ? 1 : 0 } })) as any[]
+  it('a gold gap splits at 0: in your favour or not, the win rates and the gap in points', () => {
+    expect(driverSplit(gs, 'goldDiff10')).toEqual({ threshold: 0, kind: 'zero', above: { n: 10, winRate: 80 }, below: { n: 10, winRate: 30 }, favourable: 'above', deltaPts: 50 })
+  })
+  it('other metrics split at the median; too few games on a side: none', () => {
+    const d = driverSplit(gs.map((g, i) => ({ values: { deaths: i, win: i < 10 ? 1 : 0 } })) as any[], 'deaths')!
+    expect(d).toMatchObject({ kind: 'median', threshold: 9, favourable: 'below', deltaPts: 100 })
+    expect(driverSplit(gs.slice(0, 4) as any[], 'goldDiff10')).toBeNull()
   })
 })

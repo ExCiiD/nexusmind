@@ -18,12 +18,14 @@ import { isTank } from './championClasses'
 import { WINCON_SPEC, winconBlock, winconsAt, type WinconBlock } from './winCondition'
 import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveGoldEq, winProbAt, winProbabilityCurve } from './winProbability'
 import { ROAM_THRESHOLDS, roamLedger, type RoamEntry, type RoamThresholds } from './roamLedger'
+import { POSITION_SPEC, type PositionEstimate } from './positionTrack'
 
 // ── Spec ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const OBJECTIVE_RULES_SPEC = {
-  /** Bump when the output changes: stored blocks with an older version are computed again. */
-  version: 4,
+  /** Bump when the output changes: stored blocks with an older version are computed again. v5 (02/12): positions read
+   *  with their confidence radius (positionTrack.ts), an uncertain one proves nothing. */
+  version: 5,
   /** The Mistake Lab tags stay off until the video review (phase 3). The figures are always computed. */
   tagsEnabled: { prio: false, crossmap: false, duo: false, lateGame: false, wincon: false },
   prio: {
@@ -131,6 +133,8 @@ export interface CrossmapRead {
   /** v4 (30/11): gold of what was taken across, and the gold equivalent of the objective conceded. */
   value?: number
   objectiveValue?: number
+  /** 02/12: false when « not contested » is only probable (an uncertain position could have been at the objective). */
+  sure?: boolean
 }
 
 export interface ObjectiveRuleEntry {
@@ -153,8 +157,15 @@ export interface ObjectiveRuleEntry {
   engaged: boolean
   /** Our supports that were on the side lane or the mid in the 90 s before the objective. */
   helped: number[]
-  /** Only for an objective taken by THEM: nobody of ours was around (null for ours). */
+  /** Only for an objective taken by THEM: someone of ours was around (null for ours, and when the positions cannot tell). */
   contested: boolean | null
+  /** 02/12, when `contested` is null: what the best estimates say (labelled « probable »). */
+  contestedProbable?: boolean
+  /**
+   * v5 (02/12): the position readings this objective was read from (prio, contest, crossmap), and how many were precise:
+   * `spot` = confidence radius ≤ 1 470 (a ward spot), `zone` = ≤ 3 700. An uncertain reading never decides anything.
+   */
+  positions?: { reads: number; spot: number; zone: number }
   /** Only for an objective taken by THEM and not contested. */
   crossmap: CrossmapRead | null
   /** The late-game organisation (reference from 20:00, out of garbage time); null otherwise. */
@@ -249,6 +260,9 @@ interface Ctx {
   towers: Array<{ t: number; lane: Lane | null; by: TeamId; killer: number; assists: number[]; pos: Point | null }>
   curve: number[]
   wincon: WinconBlock
+  /** Position with its confidence radius (counted in `reads`). */
+  est: (id: number, ms: number) => PositionEstimate | null
+  reads: { reads: number; spot: number; zone: number }
 }
 
 function buildCtx(match: any, timeline: any, us: TeamId, trIn?: LedgerTrack | null): Ctx | null {
@@ -285,7 +299,13 @@ function buildCtx(match: any, timeline: any, us: TeamId, trIn?: LedgerTrack | nu
     }
   }
   const curve = winProbabilityCurve(tr.frames, (pid) => tr.teamOf(pid), us)
-  return { tr, us, them, pidOf, idsOf, fell, plates, towers, curve, wincon: winconBlock(tr, us) }
+  const reads = { reads: 0, spot: 0, zone: 0 }
+  const est = (id: number, ms: number): PositionEstimate | null => {
+    const e = tr.posInfoAt(id, ms)
+    if (e && e.kind !== 'dead') { reads.reads++; if (e.radius <= POSITION_SPEC.spotRadius) reads.spot++; if (e.radius <= POSITION_SPEC.zoneRadius) reads.zone++ }
+    return e
+  }
+  return { tr, us, them, pidOf, idsOf, fell, plates, towers, curve, wincon: winconBlock(tr, us), est, reads }
 }
 
 /** The turret still standing in a lane (outer, then inner, then the inhibitor one), or null. */
@@ -298,6 +318,45 @@ function standingTower(c: Ctx, team: TeamId, lane: Lane, ms: number): Point | nu
 }
 
 const alive = (c: Ctx, pid: number, ms: number) => !c.tr.deadAt(pid, ms)
+const ZONE = POSITION_SPEC.zoneRadius
+
+/**
+ * Within `radius` of `target` at `ms`, read with the confidence radius (02/12): true when the estimate is inside and
+ * precise enough for that size (radius ≤ max(radius, 1 470)), false when even its confidence radius keeps it outside,
+ * undefined when the position cannot tell. Dead: where it fell.
+ */
+function nearAt(c: Ctx, id: number, ms: number, target: Point, radius: number): boolean | undefined {
+  const e = c.est(id, ms)
+  if (!e) return undefined
+  const d = dist(e.pos, target)
+  if (e.kind === 'dead') return d <= radius
+  if (d <= radius && e.radius <= Math.max(radius, POSITION_SPEC.spotRadius)) return true
+  if (d - e.radius > radius) return false
+  return undefined
+}
+
+/** The position at `ms` when it is precise enough to read a zone (a lane, a half, the base): undefined otherwise. */
+function zoneAt(c: Ctx, id: number, ms: number): Point | undefined {
+  const e = c.est(id, ms)
+  return e && (e.kind === 'dead' || e.radius <= ZONE) ? e.pos : undefined
+}
+
+/** Alive and out of base, at zone precision: the point; dead or in base: null; uncertain: undefined. */
+function activeZone(c: Ctx, pid: number, ms: number): Point | null | undefined {
+  if (!alive(c, pid, ms)) return null
+  const p = zoneAt(c, pid, ms)
+  if (!p) return undefined
+  const team = asTeam(c.tr.teamOf(pid))
+  return team && inBaseBox(p, team) ? null : p
+}
+
+/** Alive, out of base, and within `radius` of `target` (nearAt): true / false / undefined. */
+function activeNear(c: Ctx, pid: number, ms: number, target: Point, radius: number): boolean | undefined {
+  if (!alive(c, pid, ms)) return false
+  const z = activeZone(c, pid, ms)
+  if (z === null) return false
+  return nearAt(c, pid, ms, target, radius)
+}
 /** Alive and outside the base box. */
 function active(c: Ctx, pid: number, ms: number): Point | null {
   if (!alive(c, pid, ms)) return null
@@ -356,8 +415,8 @@ function teamSignal(c: Ctx, lane: Lane, team: TeamId, fromSec: number, toSec: nu
   if (theirs.length) {
     let awayMs = 0
     for (const t of pts) {
-      const away = theirs.every((id) => !active(c, id, t))
-      if (away && mine.some((id) => active(c, id, t))) awayMs += step
+      const away = theirs.every((id) => activeZone(c, id, t) === null)
+      if (away && mine.some((id) => !!activeZone(c, id, t))) awayMs += step
     }
     if (awayMs >= P.oppAwayMinSec * 1000) raise('P2')
   }
@@ -365,15 +424,15 @@ function teamSignal(c: Ctx, lane: Lane, team: TeamId, fromSec: number, toSec: nu
   const oppTower = standingTower(c, foe, lane, toMs)
   if (oppTower) {
     for (const t of pts) {
-      if (mine.some((id) => { const p = active(c, id, t); return p ? dist(p, oppTower) <= P.crashRadius : false })) { raise('P3'); break }
+      if (mine.some((id) => activeNear(c, id, t, oppTower, P.crashRadius) === true)) { raise('P3'); break }
     }
   }
   // P4: ours beyond the middle of the lane, the opponent behind it (at the middle of W).
   const ownTower = standingTower(c, team, lane, toMs)
   if (oppTower && ownTower) {
     const mid = (fromMs + toMs) / 2
-    const front = mine.some((id) => { const p = active(c, id, mid); return p ? dist(p, oppTower) < dist(p, ownTower) - P.frontMargin : false })
-    const oppBack = theirs.length === 0 || theirs.every((id) => { const p = c.tr.posAt(id, mid); return !p || dist(p, oppTower) >= dist(p, ownTower) })
+    const front = mine.some((id) => { const p = activeZone(c, id, mid); return p ? dist(p, oppTower) < dist(p, ownTower) - P.frontMargin : false })
+    const oppBack = theirs.length === 0 || theirs.every((id) => { const p = zoneAt(c, id, mid); return !!p && dist(p, oppTower) >= dist(p, ownTower) })
     if (front && oppBack) raise('P4')
   }
   // P5: CS of the wave of the climax between the two snapshots around W (a tie-break).
@@ -398,7 +457,7 @@ export function laneStateAt(c: Ctx, lane: Lane, team: TeamId, fromSec: number, t
     const stand = (t: TeamId) => ROLE_OF_LANE[lane].some((r) => {
       const id = c.pidOf(t, r)
       if (id == null) return false
-      return [fromSec, toSec].some((s) => { const p = active(c, id, s * 1000); return p != null && laneOf(p) === lane })
+      return [fromSec, toSec].some((s) => { const p = activeZone(c, id, s * 1000); return p != null && laneOf(p) === lane })
     })
     return stand(team) || stand(enemyOf(team)) ? { state: 'even', proof: null, signal: null } : { state: 'unknown', proof: null, signal: null }
   }
@@ -452,24 +511,25 @@ function referenceSec(c: Ctx, o: RawObjective, P: ObjectiveRulesSpec['prio']): n
   const fights = c.tr.kills.filter((k) => k.position && dist(k.position, pit) <= PIT_FIGHT_RADIUS).map((k) => k.timestamp)
   for (let s = o.spawnSec; s <= o.atSec; s += P.sampleSec) {
     const ms = s * 1000
-    const inPit = c.tr.parts.some((p) => { const pos = active(c, p.participantId, ms); return pos != null && dist(pos, pit) <= PIT_INSIDE_RADIUS })
+    const inPit = c.tr.parts.some((p) => activeNear(c, p.participantId, ms, pit, PIT_INSIDE_RADIUS) === true)
     if (inPit || fights.some((t) => Math.abs(t - ms) <= 5000)) return Math.max(s, o.spawnSec)
   }
   return o.atSec
 }
 
 function sideEdgeOf(c: Ctx, side: 'top' | 'bot', atSec: number, read: LaneRead, win: { from: number; to: number } | null, P: ObjectiveRulesSpec['prio']): number {
-  const i = Math.max(0, Math.min(c.tr.frames.length - 1, Math.floor(atSec / 60)))
   const roles = side === 'top' ? ['TOP'] : ['BOTTOM', 'UTILITY']
-  const sum = (team: TeamId) => roles.reduce((s, r) => { const id = c.pidOf(team, r); return id == null ? s : s + c.tr.goldOf(i, id) + c.tr.xpOf(i, id) }, 0)
+  // 02/12: gold and XP at the time itself (timelineState: line between the snapshots + kill bounties), not up to 60 s old.
+  const ms = atSec * 1000
+  const sum = (team: TeamId) => roles.reduce((s, r) => { const id = c.pidOf(team, r); return id == null ? s : s + c.tr.state.goldAt(id, ms) + c.tr.state.xpAt(id, ms) }, 0)
   let edge = sum(c.us) - sum(c.them)
   if (win) {
     const mid = ((win.from + win.to) / 2) * 1000
     for (const r of roles) {
       const id = c.pidOf(c.them, r)
-      if (id != null && !active(c, id, mid)) edge += P.sideAbsentBonus
+      if (id != null && activeZone(c, id, mid) === null) edge += P.sideAbsentBonus
       const mine = c.pidOf(c.us, r)
-      if (mine != null && !active(c, mine, mid)) edge -= P.sideAbsentBonus
+      if (mine != null && activeZone(c, mine, mid) === null) edge -= P.sideAbsentBonus
     }
   }
   if (read.proof && read.proof !== 'suggested') edge += read.state === 'ours' ? P.sidePrioBonus : read.state === 'theirs' ? -P.sidePrioBonus : 0
@@ -480,13 +540,14 @@ function blockedReason(c: Ctx, o: RawObjective, refSec: number): BlockedReason |
   const ms = refSec * 1000
   const winP = winProbAt(c.curve, ms)
   if (winP != null && (winP < OBJECTIVE_RULES_SPEC.garbage.low || winP > OBJECTIVE_RULES_SPEC.garbage.high)) return 'garbage'
-  const ours = c.idsOf(c.us).filter((id) => active(c, id, ms)).length
-  const theirs = c.idsOf(c.them).filter((id) => active(c, id, ms)).length
+  // Out of base unless surely in it (alive is exact, the base box needs a zone-precise position).
+  const ours = c.idsOf(c.us).filter((id) => activeZone(c, id, ms) !== null).length
+  const theirs = c.idsOf(c.them).filter((id) => activeZone(c, id, ms) !== null).length
   if (ours < theirs) return 'outnumbered'
   const jg = c.pidOf(c.us, 'JUNGLE')
   if (jg == null) return null
-  if (!active(c, jg, ms)) return 'jungle-out'
-  const p = c.tr.posAt(jg, ms - 30_000)
+  if (activeZone(c, jg, ms) === null) return 'jungle-out'
+  const p = zoneAt(c, jg, ms - 30_000)
   if (p) {
     const here = pitOf(o.kind), other = here === DRAGON_PIT ? BARON_PIT : DRAGON_PIT
     if (dist(p, other) < dist(p, here)) return 'jungle-away'
@@ -502,8 +563,7 @@ function junglerEngaged(c: Ctx, o: RawObjective, refSec: number, P: ObjectiveRul
   const pit = pitOf(o.kind)
   const to = Math.min(o.atSec, refSec + P.engageSec)
   for (let s = refSec; s <= to; s += P.sampleSec) {
-    const p = active(c, jg, s * 1000)
-    if (p && dist(p, pit) <= PIT_INSIDE_RADIUS) return true
+    if (activeNear(c, jg, s * 1000, pit, PIT_INSIDE_RADIUS) === true) return true
   }
   return c.tr.kills.some((k) => k.position && k.timestamp >= refSec * 1000 && k.timestamp <= to * 1000 && dist(k.position, pit) <= PIT_FIGHT_RADIUS
     && (c.tr.teamOf(k.killerId) === c.us || (k.assistingParticipantIds ?? []).some((a: number) => c.tr.teamOf(a) === c.us)))
@@ -514,7 +574,7 @@ function supportsWhoHelped(c: Ctx, o: RawObjective, refSec: number, P: Objective
   if (sup == null) return []
   const sideLane: Lane = sideOf(o.kind) === 'top' ? 'TOP' : 'BOT'
   for (let s = Math.max(0, refSec - P.supportHelpSec); s <= refSec; s += P.sampleSec) {
-    const p = active(c, sup, s * 1000)
+    const p = activeZone(c, sup, s * 1000)
     if (!p) continue
     const l = laneOf(p)
     if (l === sideLane || l === 'MID') return [sup]
@@ -524,20 +584,42 @@ function supportsWhoHelped(c: Ctx, o: RawObjective, refSec: number, P: Objective
 
 // ── Crossmap ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function wasContested(c: Ctx, o: RawObjective, X: ObjectiveRulesSpec['crossmap']): boolean {
+/** Someone of ours was around the take: true / false, or null when an uncertain position could have been there (02/12). */
+function wasContested(c: Ctx, o: RawObjective, X: ObjectiveRulesSpec['crossmap']): boolean | null {
   const pit = pitOf(o.kind)
   const tk = o.atSec * 1000
   const ours = c.idsOf(c.us)
+  let unsure = false
   for (const id of ours) {
-    const near = active(c, id, tk)
-    if (near && dist(near, pit) <= PIT_FIGHT_RADIUS) return true
+    const near = activeNear(c, id, tk, pit, PIT_FIGHT_RADIUS)
+    if (near === true) return true
+    if (near === undefined) unsure = true
   }
   const inFight = c.tr.kills.some((k) => k.position && k.timestamp >= tk - X.contestBeforeSec * 1000 && k.timestamp <= tk + X.contestAfterSec * 1000
     && dist(k.position, pit) <= PIT_FIGHT_RADIUS
     && (c.tr.teamOf(k.killerId) === c.us || c.tr.teamOf(k.victimId) === c.us || (k.assistingParticipantIds ?? []).some((a: number) => c.tr.teamOf(a) === c.us)))
   if (inFight) return true
   for (let s = o.atSec - X.contestPitSec; s <= o.atSec; s += X.sampleSec) {
-    if (ours.some((id) => { const p = active(c, id, s * 1000); return p != null && dist(p, pit) <= PIT_INSIDE_RADIUS })) return true
+    for (const id of ours) {
+      const inPit = activeNear(c, id, s * 1000, pit, PIT_INSIDE_RADIUS)
+      if (inPit === true) return true
+      if (inPit === undefined) unsure = true
+    }
+  }
+  return unsure ? null : false
+}
+
+/**
+ * The same question on the best estimate of each position, trusted whatever its radius (the reading before 02/12): what
+ * PROBABLY happened. Only used, and labelled « probable », when the sure reading cannot tell.
+ */
+function probablyContested(c: Ctx, o: RawObjective, X: ObjectiveRulesSpec['crossmap']): boolean {
+  const pit = pitOf(o.kind)
+  const tk = o.atSec * 1000
+  const ours = c.idsOf(c.us)
+  if (ours.some((id) => { const p = active(c, id, tk); return !!p && dist(p, pit) <= PIT_FIGHT_RADIUS })) return true
+  for (let s = o.atSec - X.contestPitSec; s <= o.atSec; s += X.sampleSec) {
+    if (ours.some((id) => { const p = active(c, id, s * 1000); return !!p && dist(p, pit) <= PIT_INSIDE_RADIUS })) return true
   }
   return false
 }
@@ -554,7 +636,7 @@ function crossmapRead(c: Ctx, o: RawObjective, blocked: BlockedReason | null, X:
     if (x.team === c.us && sideOf(x.kind) === opp && x.atSec * 1000 >= from && x.atSec * 1000 <= to) { res.objective = true; add(x.killer, ...x.assists) }
   }
   // Plates and towers of the other side (and the mid plates, which count for the mid).
-  const near = (id: number, p: Point | null, t: number) => { const q = active(c, id, t); return !!q && !!p && dist(q, p) <= X.plateRadius }
+  const near = (id: number, p: Point | null, t: number) => !!p && activeNear(c, id, t, p, X.plateRadius) === true
   for (const pl of c.plates) {
     if (pl.by !== c.us || pl.t < from || pl.t > to || (pl.lane !== oppLane && pl.lane !== 'MID')) continue
     res.plates++
@@ -578,14 +660,14 @@ function crossmapRead(c: Ctx, o: RawObjective, blocked: BlockedReason | null, X:
   if (jg != null) {
     const i0 = Math.max(0, Math.floor(from / 60000)), i1 = Math.min(c.tr.frames.length - 1, Math.ceil(to / 60000))
     const cs = (i: number) => Number(c.tr.pframe(i, jg)?.jungleMinionsKilled) || 0
-    const inEnemyJungle = pts.filter((t) => { const p = active(c, jg, t); return p != null && onSide(p, opp) && laneOf(p) === 'JUNGLE' && (c.us === 100 ? p.x + p.y > 15000 : p.x + p.y < 15000) }).length
+    const inEnemyJungle = pts.filter((t) => { const p = activeZone(c, jg, t); return p != null && onSide(p, opp) && laneOf(p) === 'JUNGLE' && (c.us === 100 ? p.x + p.y > 15000 : p.x + p.y < 15000) }).length
     if (cs(i1) - cs(i0) >= X.invadeMinCs && inEnemyJungle >= 2) { res.invade = true; add(jg) }
   }
   // A numbers advantage on the other half: at least two of ours around a point where fewer of theirs stand (and one of them).
   let streak = 0
   for (const t of pts) {
-    const mine = c.idsOf(c.us).map((id) => ({ id, p: active(c, id, t) })).filter((x): x is { id: number; p: Point } => !!x.p && onSide(x.p, opp) && territoryOf(x.p, c.us) === 'enemy')
-    const foes = c.idsOf(c.them).map((id) => active(c, id, t)).filter((p): p is Point => !!p)
+    const mine = c.idsOf(c.us).map((id) => ({ id, p: activeZone(c, id, t) })).filter((x): x is { id: number; p: Point } => !!x.p && onSide(x.p, opp) && territoryOf(x.p, c.us) === 'enemy')
+    const foes = c.idsOf(c.them).map((id) => activeZone(c, id, t)).filter((p): p is Point => !!p)
     let hit = false
     for (const m of mine) {
       const around = mine.filter((x) => dist(x.p, m.p) <= X.numbersRadius)
@@ -600,7 +682,7 @@ function crossmapRead(c: Ctx, o: RawObjective, blocked: BlockedReason | null, X:
   for (const role of X.roles) {
     const id = c.pidOf(c.us, role)
     if (id == null) continue
-    const there = pts.filter((t) => { const p = active(c, id, t); return p != null && onSide(p, opp) && laneOf(p) !== HOME_LANE[role] && dist(p, pitOf(o.kind)) > PIT_FIGHT_RADIUS }).length
+    const there = pts.filter((t) => { const p = activeZone(c, id, t); return p != null && onSide(p, opp) && laneOf(p) !== HOME_LANE[role] && dist(p, pitOf(o.kind)) > PIT_FIGHT_RADIUS }).length
     if (there / span >= (X.presenceShare[role] ?? 0.5)) crossed.add(id)
   }
   // The team verdict reads proven resources only, worth at least tradeMinShare of the objective (30/11); time spent on
@@ -711,6 +793,7 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
   const out: ObjectiveRuleEntry[] = []
   const unread: LaneRead = { state: 'unknown', proof: null, signal: null }
   for (const o of raws) {
+    c.reads.reads = 0; c.reads.spot = 0; c.reads.zone = 0
     const refSec = o.atSec >= spec.late.fromSec ? Math.max(referenceSec(c, o, P), o.atSec - spec.late.refBeforeTakeSec) : referenceSec(c, o, P)
     const win = climaxWindow(refSec, o.atSec, P)
     const side = sideOf(o.kind)
@@ -728,19 +811,23 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
     const favoured = winconSide ?? (bot - top >= P.sideGap && bot >= P.sideMinEdge ? 'bot' : top - bot >= P.sideGap && top >= P.sideMinEdge ? 'top' : null)
     const otherSide = side === 'top' ? 'bot' : 'top'
     const otherSideAvailable = raws.some((x) => x !== o && sideOf(x.kind) === otherSide && x.spawnSec <= refSec + P.otherSideAvailSec && x.atSec > refSec)
-    const ji = Math.max(0, Math.min(c.tr.frames.length - 1, Math.floor(atEdge / 60)))
+    const edgeMs = atEdge * 1000
     const jg = c.pidOf(c.us, 'JUNGLE'), ejg = c.pidOf(c.them, 'JUNGLE')
-    const lvl = (id: number) => Number(c.tr.pframe(ji, id)?.level) || 1
-    const junglerEdge = jg != null && ejg != null && c.tr.goldOf(ji, jg) - c.tr.goldOf(ji, ejg) >= P.junglerEdgeGold && lvl(jg) - lvl(ejg) >= P.junglerEdgeLevels
+    const lvl = (id: number) => c.tr.state.levelAt(id, edgeMs)
+    const junglerEdge = jg != null && ejg != null && c.tr.state.goldAt(jg, edgeMs) - c.tr.state.goldAt(ejg, edgeMs) >= P.junglerEdgeGold && lvl(jg) - lvl(ejg) >= P.junglerEdgeLevels
     const blocked = blockedReason(c, o, refSec)
     const theirs = o.team !== c.us
     const contested = theirs ? wasContested(c, o, spec.crossmap) : null
+    const engaged = junglerEngaged(c, o, refSec, P), helped = supportsWhoHelped(c, o, refSec, P)
+    const contestedProbable = theirs && contested == null ? probablyContested(c, o, spec.crossmap) : undefined
+    const crossmap = theirs && (contested === false || contestedProbable === false)
+      ? { ...crossmapRead(c, o, blocked, spec.crossmap), sure: contested === false } : null
+    const positions = { ...c.reads }
     out.push({
       kind: o.kind, atSec: o.atSec, spawnSec: o.spawnSec, refSec, ours: !theirs, side,
       window: win ? [win.fromSec, win.toSec] : null, sideLane, mid,
       edge: { top: Math.round(top), bot: Math.round(bot), favoured, otherSideAvailable, junglerEdge, winconSide },
-      blocked, engaged: junglerEngaged(c, o, refSec, P), helped: supportsWhoHelped(c, o, refSec, P),
-      contested, crossmap: theirs && contested === false ? crossmapRead(c, o, blocked, spec.crossmap) : null,
+      blocked, engaged, helped, contested, ...(contestedProbable !== undefined ? { contestedProbable } : {}), crossmap, positions,
       late: refSec >= spec.late.fromSec && blocked !== 'garbage' ? lateRead(c, o, refSec, spec.late) : null,
     })
   }

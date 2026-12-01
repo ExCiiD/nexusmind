@@ -20,7 +20,8 @@ export const RANK_REFERENCE_VERSION = 1
 /** Percentiles stored for each metric (the ends are p2 / p98 so one outlier never sets the scale). */
 export const REFERENCE_PERCENTILES = [2, 10, 20, 30, 40, 50, 60, 70, 80, 90, 98] as const
 
-export type ReferenceSource = 'lobbies' | 'emerald2'
+/** `local` (02/12): built on the user's own PC from their cached SoloQ lobbies (electron/main/localRankReference.ts). */
+export type ReferenceSource = 'lobbies' | 'emerald2' | 'local'
 export type ReferenceRole = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY'
 export const REFERENCE_ROLES: readonly ReferenceRole[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
@@ -126,3 +127,40 @@ const normRole = (role: string | null | undefined): ReferenceRole | null => {
   return (REFERENCE_ROLES as readonly string[]).includes(r) ? (r as ReferenceRole) : null
 }
 export const isLowerBetter = (m: ReferenceMetric): boolean => !!REFERENCE_META[m].lowerIsBetter
+
+// ── Confidence (02/12, docs/moteur/RAPPORT_02-12_precision_positions.md § 7) ────────────────────────────────────────
+
+import type { ConfidenceFlag } from './microReview/positionTrack'
+export type { ConfidenceFlag }
+
+export const REFERENCE_CONFIDENCE = {
+  /** Standard error of a percentile read in a sample of n, at the median (the widest): 50 / √n points. */
+  precisePts: 2.5,
+  estimatedPts: 5,
+} as const
+
+/**
+ * How sure a percentile read in this reference is, from its sample size: precise when the error is ≤ 2.5 points
+ * (n ≥ 400), estimated when ≤ 5 points (n ≥ 100), uncertain below (the percentile is then not worth a ranking).
+ */
+export function referenceConfidence(ref: MetricReference | null | undefined): { flag: ConfidenceFlag; n: number; errorPts: number | null } {
+  const n = ref?.n ?? 0
+  if (n <= 0) return { flag: 'uncertain', n: 0, errorPts: null }
+  const errorPts = Math.round((50 / Math.sqrt(n)) * 10) / 10
+  return { flag: errorPts <= REFERENCE_CONFIDENCE.precisePts ? 'precise' : errorPts <= REFERENCE_CONFIDENCE.estimatedPts ? 'estimated' : 'uncertain', n, errorPts }
+}
+
+/** The confidence of a role's metric in a table (null table or role: uncertain). */
+export function referenceConfidenceOf(table: RankReferenceTable | null, role: string | null | undefined, metric: ReferenceMetric): ReturnType<typeof referenceConfidence> {
+  const k = normRole(role)
+  return referenceConfidence(k ? table?.roles?.[k]?.[metric] : null)
+}
+
+/**
+ * The player's own figure: a mean over `games` games. With fewer than 5 it is uncertain, fewer than 15 estimated (the
+ * spread of one game's figure is about the width of the reference's middle half: the mean moves by a quarter of it
+ * at 15 games).
+ */
+export function sampleConfidence(games: number): ConfidenceFlag {
+  return games >= 15 ? 'precise' : games >= 5 ? 'estimated' : 'uncertain'
+}

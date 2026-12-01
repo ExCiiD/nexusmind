@@ -123,13 +123,15 @@ export function TierChips({ value, onChange, counts, showTrivial }: { value: Tie
 }
 
 /** Legend line above the colour explanation: four swatches in neutral gold with pips and names. */
-export function TierLegend({ showTrivial }: { showTrivial: boolean }) {
+/** `color`: the colour of the bars it explains (the Labo's ranking draws them in the text colour since the v2), so the
+ *  swatches look exactly like the bars; the neutral gold otherwise. */
+export function TierLegend({ showTrivial, color = LEGEND_COLOR }: { showTrivial: boolean; color?: string }) {
   const { t } = useTranslation()
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-hextech-text">
       {TIERS.filter((x) => x !== 'trivial' || showTrivial).map((x) => (
         <li key={x} className="flex items-center gap-1.5">
-          <span aria-hidden className="h-2 w-5 rounded-sm" style={x === 'trivial' ? { border: `1.5px solid ${LEGEND_COLOR}` } : { backgroundColor: LEGEND_COLOR, opacity: TIER_OPACITY[x] }} />
+          <span aria-hidden className="h-2 w-5 rounded-sm" style={x === 'trivial' ? { border: `1.5px solid ${color}` } : { backgroundColor: color, opacity: TIER_OPACITY[x] }} />
           <b className="font-semibold text-hextech-text-bright">{t(tierLabelKey(x))}</b> <span className="text-hextech-text-dim">{t(`mistakeLab.tier.rule.${x}`)}</span>
         </li>
       ))}

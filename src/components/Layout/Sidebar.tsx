@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   UserCircle,
+  UserSearch,
   LayoutDashboard,
   Swords,
   TrendingUp,
@@ -187,7 +188,7 @@ export function Sidebar() {
         { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
-        ...(canTryouts ? [{ to: '/management?tab=trials', icon: Users, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
+        ...(canTryouts ? [{ to: '/management?tab=trials', icon: UserSearch, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
       ],
     },
     {
@@ -234,23 +235,23 @@ export function Sidebar() {
       </div>
 
       {/* Scrolls on its own: on a short window the link list used to push the whole layout past 100vh. */}
-      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2 py-3" aria-label={t('nav.label')}>
-        {groupsShown.map((group) => (
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2" aria-label={t('nav.label')}>
+        {/* my-auto: the groups sit in the middle of the free height (and scroll when the window is short). */}
+        <div className="my-auto space-y-5 py-4">
+        {[...groupsShown, { id: 'account' as const, items: accountItems.filter((i) => i.to !== '/profile') }].map((group) => (
           <div key={group.id}>
-            <p className="mb-1 px-3 text-xs font-medium text-ink-low">{t(`nav.groups.${group.id}`)}</p>
-            <ul className="space-y-px">
+            {group.id !== 'account' && <p className="mb-1.5 px-3 text-xs font-medium text-ink-low">{t(`nav.groups.${group.id}`)}</p>}
+            <ul className="space-y-1">
               {group.items.map((item) => (
                 <li key={item.to}><SidebarLink item={item} /></li>
               ))}
             </ul>
           </div>
         ))}
+        </div>
       </nav>
 
       <div className="shrink-0 space-y-3 border-t border-divider px-2 py-3">
-        <ul className="space-y-px">
-          {accountItems.filter((i) => i.to !== '/profile').map((item) => <li key={item.to}><SidebarLink item={item} /></li>)}
-        </ul>
         {user && (
           <div className="space-y-2.5 px-3">
             <SyncIndicator />
@@ -311,11 +312,12 @@ function SidebarLink({ item }: { item: NavItem }) {
       className={({ isActive }) => {
         const on = item.active ?? isActive
         return cn(
-          'relative flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+          'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
           on ? 'bg-sidebar-active font-semibold text-sidebar-active-text before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-brand' : 'font-medium text-ink hover:bg-sidebar-hover hover:text-ink-hi',
         )
       }}
     >
+      <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {item.dot === 'live' && <span className="h-2 w-2 rounded-full bg-win" aria-label={t('nav.sessionLive')} />}
       {item.status === 'rec' && <span className="rec-pulse text-xs font-semibold text-fatale">REC</span>}

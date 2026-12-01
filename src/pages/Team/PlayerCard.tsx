@@ -123,7 +123,7 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, frame, onFlip
       {frame && <CardFrame frame={frame} />}
 
       {/* Crest, role, role icon. */}
-      <div className="absolute inset-x-0 top-[8cqw] flex flex-col items-center" style={{ transform: parallax(-4) }}>
+      <div className="absolute inset-x-0 top-[max(16px,8cqw)] flex flex-col items-center" style={{ transform: parallax(-4) }}>
         <TeamCrest team={team} />
         <span className={cn('mt-[3cqw] font-display text-[10.5cqw] uppercase leading-none tracking-[0.1em] text-[#E4C285]', OUTLINED)}>
           {roleLabel}
@@ -386,7 +386,7 @@ const AWARD_LINE: Record<string, string> = {
  */
 function CardName({ name }: { name: string }) {
   return (
-    <div aria-hidden data-card-name className="absolute bottom-[8cqw] right-[6.5cqw] top-[55cqw] flex flex-col justify-end" style={{ transform: parallax(-11) }}>
+    <div aria-hidden data-card-name className="absolute bottom-[max(16px,8cqw)] right-[max(16px,6.5cqw)] top-[55cqw] flex flex-col justify-end" style={{ transform: parallax(-11) }}>
       <span
         className={cn('whitespace-nowrap font-display uppercase leading-[0.86] tracking-[0.02em] text-[#F3DCA4] [writing-mode:vertical-rl] [filter:drop-shadow(0_0_3px_rgba(0,0,0,0.9))_drop-shadow(0_3px_6px_rgba(0,0,0,0.75))]', OUTLINED)}
         style={{ fontSize: `${verticalNameSize(name)}cqw`, ['--stroke' as string]: '0.09em' }}
@@ -411,7 +411,7 @@ function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { m
   ].filter((b) => b.count > 0 || b.held)
   if (badges.length === 0) return null
   return (
-    <div aria-hidden className="absolute bottom-[16cqw] left-[8cqw] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
+    <div aria-hidden className="absolute bottom-[max(16px,16cqw)] left-[max(16px,8cqw)] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
       {badges.map((b) => (
         <span
           key={b.kind}

@@ -1,12 +1,10 @@
 /**
- * The award frame of a Lobby player card (DECISIONS 30/11 « Cadres et flamme »): the v1 art is back, gold MVP frame
- * with a light band sweeping it, sapphire Grinder frame, plus the Addicted frame and one special frame per combination
- * (cardAwardCore.awardFrameOf: never two frames stacked). The frame box is the card + 6 % on every side; MVP and
- * Grinder fill it, the user's Addicted and combo art (30/11) sits in it by its body, its crown or wings overflowing
- * (awardFrameGeometry.ts).
+ * The award frame of a Lobby player card (DECISIONS 30/11 « Cadres et flamme », Lot 14 rev 3): the painted art, gold-topaz MVP
+ * frame with a light band sweeping it, silver-sapphire Grinder frame, the Addicted frame (red gems are its mark) and one special
+ * frame per combination (cardAwardCore.awardFrameOf: never two frames stacked). Every frame is drawn in the same box, the card
+ * + 10 % on every side, the art stretched to fill it.
  *
- * New art: the PNG on black goes to docs/design/refonte-ui/frames-src/<name>.png, then
- * `node scripts/dev/process-award-frames.mjs <name>` writes the transparent WebP and its geometry.
+ * New art: docs/design/refonte-ui/cadres-v3/<name>.webp goes to src/assets/frames/<name>.webp; nothing else to set.
  */
 import mvpFrame from '@/assets/frames/mvp.webp'
 import grinderFrame from '@/assets/frames/grinder.webp'
@@ -16,7 +14,6 @@ import mvpAddictedFrame from '@/assets/frames/mvp-addicted.webp'
 import grinderAddictedFrame from '@/assets/frames/grinder-addicted.webp'
 import tripleFrame from '@/assets/frames/triple.webp'
 import type { AwardFrameId } from '@/lib/cardAwardCore'
-import { AWARD_FRAME_GEOMETRY } from './awardFrameGeometry'
 import { FLAME_REACH } from '@/lib/awardFlame'
 
 export const AWARD_FRAME_URLS: Record<AwardFrameId, string> = {
@@ -30,12 +27,18 @@ export const AWARD_FRAME_URLS: Record<AwardFrameId, string> = {
 }
 
 /** `streak`: the longest active award streak; marks the frame for the Lobby's shared fire (LobbyFlames). */
+/**
+ * Lot 14 rev 3 (02/12): every award frame is drawn in the SAME box, the card plus 10 % a side; the art is stretched to fill
+ * it (under 7 % distortion between formats), so no frame overflows by its own amount any more (the triple used to reach 14
+ * to 20 %). The card keeps a 16 px safe area so crowns and wings never hide the name or the figures.
+ */
+export const FRAME_BOX = 0.1
+
 export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?: number }) {
   const url = AWARD_FRAME_URLS[frame]
-  const g = AWARD_FRAME_GEOMETRY[frame] ?? { left: 0, top: 0, width: 100, height: 100 }
   return (
-    <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} className="pointer-events-none absolute inset-[-6%]">
-      <div className="absolute" style={{ left: `${g.left}%`, top: `${g.top}%`, width: `${g.width}%`, height: `${g.height}%` }}>
+    <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} className="pointer-events-none absolute inset-[-10%]">
+      <div className="absolute inset-0">
         <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]" />
         {/* The MVP's sweeping light, on every frame that includes the MVP. */}
         {frame.startsWith('mvp') || frame === 'triple' ? (
@@ -66,26 +69,13 @@ export interface FrameReach {
 }
 
 /**
- * How far a card's award frame reaches past the card: the frame box is 6 % outside it, and the frame overflows that box
- * by its geometry (awardFrameGeometry.ts); with a streak, the fire past the frame's outline too (FLAME_REACH). No award frame: 0 (the status frames are drawn inside the card). The Lobby
+ * How far a card's award frame reaches past the card: the frame box, 10 % outside it, the same for every frame; with a streak,
+ * the fire past the frame's outline too (FLAME_REACH). No award frame: 0 (the status frames are drawn inside the card). The Lobby
  * gives each card this much room, so two frames never touch (RosterTab).
  */
 export function frameReach(frame: AwardFrameId | null, streak = 0): FrameReach {
   if (!frame) return { x: 0, top: 0, bottom: 0 }
-  const g = AWARD_FRAME_GEOMETRY[frame] ?? { left: 0, top: 0, width: 100, height: 100 }
-  const o = g.outline ?? { x0: 1, y0: 1, x1: 99, y1: 99 }
-  const out = (pct: number) => (Math.max(0, pct) / 100) * 1.12
-  const art = {
-    x: 0.06 + out(Math.max(-g.left, g.left + g.width - 100)),
-    top: 0.06 + out(-g.top),
-    bottom: 0.06 + out(g.top + g.height - 100),
-  }
-  if (streak < 1) return art
+  if (streak < 1) return { x: FRAME_BOX, top: FRAME_BOX, bottom: FRAME_BOX }
   // The streak fire licks the frame's outline (LobbyFlames): its reach past it, at the longest streak.
-  const fire = {
-    x: 0.06 + out(Math.max(-o.x0, o.x1 - 100)) + FLAME_REACH.x,
-    top: 0.06 + out(-o.y0) + FLAME_REACH.top / 1.75,
-    bottom: 0.06 + out(o.y1 - 100) + FLAME_REACH.bottom / 1.75,
-  }
-  return { x: Math.max(art.x, fire.x), top: Math.max(art.top, fire.top), bottom: Math.max(art.bottom, fire.bottom) }
+  return { x: FRAME_BOX + FLAME_REACH.x, top: FRAME_BOX + FLAME_REACH.top / 1.75, bottom: FRAME_BOX + FLAME_REACH.bottom / 1.75 }
 }

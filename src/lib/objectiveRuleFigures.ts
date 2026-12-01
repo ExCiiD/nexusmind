@@ -6,7 +6,7 @@
  * null when a game has none (the figure is then unknown, never 0).
  */
 import {
-  OBJECTIVE_RULES_SPEC, type BotlaneLate, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind, type TopLate,
+  OBJECTIVE_RULES_SPEC, type BlockedReason, type BotlaneLate, type CrossVerdict, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind, type TopLate,
 } from './microReview/objectiveRules'
 import type { WinconDeathKind, WinconTag } from './microReview/winCondition'
 
@@ -62,7 +62,7 @@ export interface WinconFigures {
   /** The enemy win condition: its fights, died in them, died 1st or 2nd (the focus); our takedowns on it; our deaths and those it caused. */
   enemy: { fights: number; died: number; diedEarly: number; takedowns: number; ourDeaths: number; caused: number }
 }
-export const WINCON_DEATH_KINDS: readonly WinconDeathKind[] = ['far-alone', 'near-alone', 'not-alone', 'to-enemy-wincon-alone']
+export const WINCON_DEATH_KINDS: readonly WinconDeathKind[] = ['far-alone', 'near-alone', 'not-alone', 'to-enemy-wincon-alone', 'uncertain']
 export const WINCON_TAGS: readonly WinconTag[] = ['died-far-from-wincon', 'died-alone-to-enemy-wincon']
 
 export type GameContext = 'soloQ' | 'team'
@@ -75,6 +75,22 @@ export interface ContextFigures {
   own: { n: number; tally: PrioTally }
   dropped: CrossmapSplit & { objectivesTheirs: number; contested: number }
 }
+
+/**
+ * Fiche de session (02/12, DECISIONS): one uncontested enemy objective with its verdict, to show « why » with a timer.
+ * `reason` = what excused it (justified only); `value` / `objectiveValue` = gold taken across / gold of the objective.
+ */
+export interface CrossmapExample {
+  gameId: string | null
+  atSec: number
+  kind: RuleKind
+  verdict: CrossVerdict
+  reason: BlockedReason | null
+  value: number | null
+  objectiveValue: number | null
+}
+export const CROSSMAP_EXAMPLES_PER_VERDICT = 2
+export const JUSTIFIED_REASONS: readonly BlockedReason[] = ['outnumbered', 'jungle-out', 'jungle-away', 'garbage']
 
 export interface RuleCounts {
   /** Games added into these counts. */
@@ -92,13 +108,28 @@ export interface RuleCounts {
     /** The support was on the side lane or the mid in the 90 s before the objective. */
     support: { total: number; helped: number }
   }
+  /**
+   * 02/12: the position readings behind these figures (prio, contest, crossmap): how many, and how many precise enough
+   * for a spot (confidence radius ≤ 1 470) or a zone (≤ 3 700). « N positions sur M sont précises ».
+   */
+  positions?: { reads: number; spot: number; zone: number }
   crossmap: {
     objectivesTheirs: number
     contested: number
+    /** 02/12: objectives taken by them whose contest the positions cannot prove either way. */
+    uncertain?: number
+    /** 02/12: among the verdicts of the splits, those read on « probable » positions (not contested by the best estimate only). */
+    probable?: number
     resources: { objective: number; plates: number; towers: number; kills: number; invade: number; numbers: number }
     before14: CrossmapSplit
     after14: CrossmapSplit
+    /** 02/12: the « justified » ones by excuse (outnumbered, our jungler dead, our jungler on the other side, garbage time). */
+    justifiedBy?: Record<BlockedReason, number>
+    /** 02/12: up to CROSSMAP_EXAMPLES_PER_VERDICT per verdict, the earliest first. */
+    examples?: CrossmapExample[]
   }
+  /** 02/12: the duo section only applies to a bot-lane player (ADC / support) or a team figure. */
+  duoApplies?: boolean
   duo: {
     before14: DuoSplit
     after14: DuoSplit
@@ -124,6 +155,11 @@ const emptyWincon = (): WinconFigures => ({
   enemy: { fights: 0, died: 0, diedEarly: 0, takedowns: 0, ourDeaths: 0, caused: 0 },
 })
 
+/** Keeps up to CROSSMAP_EXAMPLES_PER_VERDICT examples per verdict. */
+function addExample(list: CrossmapExample[], e: CrossmapExample): void {
+  if (list.filter((x) => x.verdict === e.verdict).length < CROSSMAP_EXAMPLES_PER_VERDICT) list.push(e)
+}
+
 const emptyContext = (): ContextFigures => ({ games: 0, own: { n: 0, tally: tally() }, dropped: { ...split(), objectivesTheirs: 0, contested: 0 } })
 
 export function emptyRuleCounts(): RuleCounts {
@@ -137,7 +173,9 @@ export function emptyRuleCounts(): RuleCounts {
       jungle: { engaged: 0, sidePrio: 0, midPrioOnly: 0, noPrio: 0, noPrioTaken: 0, wrongSide: 0, wrongSideLost: 0 },
       support: { total: 0, helped: 0 },
     },
-    crossmap: { objectivesTheirs: 0, contested: 0, resources: { objective: 0, plates: 0, towers: 0, kills: 0, invade: 0, numbers: 0 }, before14: split(), after14: split() },
+    positions: { reads: 0, spot: 0, zone: 0 },
+    crossmap: { objectivesTheirs: 0, contested: 0, uncertain: 0, probable: 0, resources: { objective: 0, plates: 0, towers: 0, kills: 0, invade: 0, numbers: 0 }, before14: split(), after14: split(), justifiedBy: zeros(JUSTIFIED_REASONS), examples: [] },
+    duoApplies: false,
     duo: { before14: duoSplit(), after14: duoSplit(), advances: 0, advancesDied: 0 },
     late: emptyLate(),
     wincon: emptyWincon(),
@@ -154,7 +192,7 @@ const OWN_LANE: Record<string, 'TOP' | 'MID' | 'BOT'> = { TOP: 'TOP', MIDDLE: 'M
  * The counts of one game. `pid` = the player (their own lane, their crossmap verdict), or null for the whole team.
  * Null when the game has no block (or one of an older version).
  */
-export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid: number | null, context: GameContext = 'team'): RuleCounts | null {
+export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid: number | null, context: GameContext = 'team', gameId: string | null = null): RuleCounts | null {
   if (!block || block.v !== OBJECTIVE_RULES_SPEC.version) return null
   const P = OBJECTIVE_RULES_SPEC.prio
   const role = pid == null ? null : block.roles.find((r) => r.pid === pid)?.role ?? null
@@ -165,8 +203,10 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
   cx.games = 1
   const ownLane = role ? OWN_LANE[role] ?? null : null
   c.prio.own.lane = ownLane
+  c.duoApplies = role == null || role === 'BOTTOM' || role === 'UTILITY'
 
   for (const o of block.objectives) {
+    if (o.positions) { c.positions!.reads += o.positions.reads; c.positions!.spot += o.positions.spot; c.positions!.zone += o.positions.zone }
     // ── Prio (read at the climax, until 20:00) ──
     if (o.window && o.refSec <= P.untilSec) {
       c.prio.objectives++
@@ -213,13 +253,16 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
     if (!o.ours) {
       c.crossmap.objectivesTheirs++
       cx.dropped.objectivesTheirs++
-      if (o.contested) { c.crossmap.contested++; cx.dropped.contested++ }
-      else if (o.contested === false && o.crossmap) {
+      if (o.contested == null) c.crossmap.uncertain!++
+      if (o.contested || (o.contested == null && o.contestedProbable)) { c.crossmap.contested++; cx.dropped.contested++ }
+      else if (o.crossmap) {
+        if (o.crossmap.sure === false) c.crossmap.probable!++
         const s = o.atSec < OBJECTIVE_RULES_SPEC.duo.after14Sec ? c.crossmap.before14 : c.crossmap.after14
         s.uncontested++; cx.dropped.uncontested++
         if (o.crossmap.verdict === 'traded') { s.traded++; cx.dropped.traded++ }
         else if (o.crossmap.verdict === 'no-trade') { s.noTrade++; cx.dropped.noTrade++ }
-        else { s.justified++; cx.dropped.justified++ }
+        else { s.justified++; cx.dropped.justified++; if (o.blocked) c.crossmap.justifiedBy![o.blocked]++ }
+        addExample(c.crossmap.examples!, { gameId, atSec: Math.round(o.atSec), kind: o.kind, verdict: o.crossmap.verdict, reason: o.crossmap.verdict === 'justified' ? o.blocked : null, value: o.crossmap.value ?? null, objectiveValue: o.crossmap.objectiveValue ?? null })
         const r = o.crossmap.resources
         if (r.objective) c.crossmap.resources.objective++
         if (r.plates) c.crossmap.resources.plates++
@@ -296,10 +339,17 @@ export function sumRuleCounts(list: Array<RuleCounts | null | undefined>): RuleC
     for (const k of Object.keys(t.prio.jungle) as Array<keyof RuleCounts['prio']['jungle']>) t.prio.jungle[k] += r.prio.jungle[k]
     t.prio.support.total += r.prio.support.total; t.prio.support.helped += r.prio.support.helped
     t.crossmap.objectivesTheirs += r.crossmap.objectivesTheirs; t.crossmap.contested += r.crossmap.contested
+    t.crossmap.uncertain! += r.crossmap.uncertain ?? 0
+    t.crossmap.probable! += r.crossmap.probable ?? 0
+    if (r.positions) { t.positions!.reads += r.positions.reads; t.positions!.spot += r.positions.spot; t.positions!.zone += r.positions.zone }
     for (const k of Object.keys(t.crossmap.resources) as Array<keyof RuleCounts['crossmap']['resources']>) t.crossmap.resources[k] += r.crossmap.resources[k]
     addSplit(t.crossmap.before14, r.crossmap.before14); addSplit(t.crossmap.after14, r.crossmap.after14)
     for (const s of ['before14', 'after14'] as const) { addFaults(t.duo[s].adcDeaths, r.duo[s].adcDeaths); addFaults(t.duo[s].supDeaths, r.duo[s].supDeaths) }
     t.duo.advances += r.duo.advances; t.duo.advancesDied += r.duo.advancesDied
+    // 02/12 fields; counts built before them add nothing.
+    if (r.crossmap.justifiedBy) for (const k of JUSTIFIED_REASONS) t.crossmap.justifiedBy![k] += r.crossmap.justifiedBy[k] ?? 0
+    for (const e of r.crossmap.examples ?? []) addExample(t.crossmap.examples!, e)
+    if (r.duoApplies) t.duoApplies = true
     // Counts built before the late-game figures existed have no `late`: they add nothing to it.
     if (r.late) {
       t.late.objectives += r.late.objectives
@@ -308,7 +358,7 @@ export function sumRuleCounts(list: Array<RuleCounts | null | undefined>): RuleC
     if (r.wincon) {
       const a = t.wincon, b = r.wincon
       a.games += b.games; a.leaderGames += b.leaderGames
-      for (const k of WINCON_DEATH_KINDS) a.deaths[k] += b.deaths[k]
+      for (const k of WINCON_DEATH_KINDS) a.deaths[k] += b.deaths[k] ?? 0
       for (const k of WINCON_TAGS) a.tagged[k] += b.tagged[k]
       for (const k of Object.keys(a.fights) as Array<keyof WinconFigures['fights']>) a.fights[k] += b.fights[k]
       for (const k of Object.keys(a.enemy) as Array<keyof WinconFigures['enemy']>) a.enemy[k] += b.enemy[k]

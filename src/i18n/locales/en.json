@@ -972,6 +972,100 @@
     }
   },
   "dashboard": {
+    "v3": {
+      "hello": "Welcome back,",
+      "minutesAgo_one": "{{count}} min ago",
+      "minutesAgo_other": "{{count}} min ago",
+      "subtitle": {
+        "session_one": "Session in progress: {{count}} game",
+        "session_other": "Session in progress: {{count}} games",
+        "form_one": "{{winrate}}% wins over your last game.",
+        "form_other": "{{winrate}}% wins over your last {{count}}."
+      },
+      "analyseLink": "Analysis ›",
+      "last": {
+        "title": "Last game",
+        "none": "No game yet. Play a ranked game: it shows up here as soon as it ends.",
+        "takeawayWorst": "Your costliest moment: {{label}} at {{time}} ({{gold}}). That’s the one to rewatch.",
+        "takeawayWorstNoGold": "Your costliest moment: {{label}} at {{time}}. That’s the one to rewatch.",
+        "takeawayBest": "Your best moment: {{label}} at {{time}}. Keep that habit.",
+        "noMoments": "Key moments show up once the game is analysed.",
+        "loadingMoments": "Reading the key moments…",
+        "noClip": "No recording of this moment: opens the review.",
+        "rewatch": "Review the game",
+        "details": "Game details ›",
+        "allGames": "All your games ›"
+      },
+      "rank": {
+        "title": "SoloQ rank",
+        "today": "{{delta}} today",
+        "toNext": "{{lp}} LP to {{next}}",
+        "unranked": "Not ranked in SoloQ yet this season.",
+        "unavailable": "Rank unavailable right now (link your Riot account, or Riot is not answering).",
+        "form_one": "Form: {{wins}} win over your last game",
+        "form_other": "Form: {{wins}} wins over your last {{count}} games"
+      },
+      "print": {
+        "title": "Footprint",
+        "detail": "Details ›",
+        "none": "The footprint shows up after a few ranked games.",
+        "weakestLead": "Your weakest point:",
+        "hintHover": "Hover an axis for its value.",
+        "hintTap": "Tap an axis for its value.",
+        "value": "{{axis}}: {{score}} / 100",
+        "tip": "{{axis}}: {{score}}",
+        "aria": "Performance footprint out of 100: {{list}}"
+      },
+      "goal": {
+        "title": "Your goal",
+        "plan": "My plan ›",
+        "none": "No session running.",
+        "choose": "Pick your session’s goal.",
+        "continue": "Continue the session",
+        "start": "Start a session",
+        "counter": "{{done}} successful games out of {{target}}",
+        "box": {
+          "ok": "Game {{n}}: goal met",
+          "ko": "Game {{n}}: goal missed",
+          "review": "Game {{n}}: review it to know",
+          "todo": "Game {{n}}: to play"
+        }
+      },
+      "next": {
+        "scrim": "Next scrim",
+        "event": "Next event",
+        "planning": "Schedule ›",
+        "vs": "vs {{name}}",
+        "available": "{{available}} of {{total}} players available",
+        "none": "No scrim planned.",
+        "noTeam": "No team yet.",
+        "findTeam": "Join a team ›"
+      },
+      "week": {
+        "title": "Weekly review",
+        "games_one": "{{count}} game",
+        "games_other": "{{count}} games",
+        "summary": ", {{wins}} wins ({{winrate}}%), {{reviewed}} reviewed.",
+        "previous": "The week before: {{winrate}}%.",
+        "noGames": "No game this week yet.",
+        "changes": "Biggest changes",
+        "noChanges": "Changes show up after two stat snapshots.",
+        "focus": "Focus:",
+        "coachFocus": "your coach has you working on {{axis}}",
+        "support_one": "backed by {{count}} other signal",
+        "support_other": "backed by {{count}} other signals",
+        "makeGoal": "Make it my goal ›"
+      },
+      "links": {
+        "label": "Go further",
+        "analyse": "All your stats → Analysis",
+        "collective": "Team stats → Team stats page",
+        "lab": "Recurring mistakes → Mistake lab"
+      },
+      "analyse": {
+        "title": "Your week and footprint, in detail"
+      }
+    },
     "firstRun": {
       "welcome": "Welcome, {{name}}. Here is your work after every game, in three steps.",
       "honest": "Nothing shows here until you have played: no invented figures.",
@@ -1596,6 +1690,8 @@
       "sessions": "Sessions"
     },
     "gamesTab": {
+      "sheet": "Sheet",
+      "sheetTitle": "This game’s sheet",
       "empty": "No recent games found. Play some games to see your history.",
       "reviewed": "Reviewed",
       "unreviewed": "Unreviewed",
@@ -1701,8 +1797,8 @@
     }
   },
   "statsAvg": {
-    "avgOf_one": "average of {{count}} game",
-    "avgOf_other": "average of {{count}} games",
+    "avgOf_one": "avg of {{count}} game",
+    "avgOf_other": "avg of {{count}} games",
     "subtitle": "What makes you win, your averages and your progression over time",
     "empty": "No snapshots yet. Click \"Compute & Save\" to generate your first 20-game average.",
     "progression": "Progression Over Time",
@@ -1737,8 +1833,6 @@
     "mainAccount": "{{name}} (main)",
     "allAccounts": "All accounts",
     "computing": "Computing stats…",
-    "avgOf_one": "avg of {{count}} game",
-    "avgOf_other": "avg of {{count}} games",
     "chart": {
       "tooltipNote": "Value in brackets = index (base 0)",
       "axisNote": "Y axis = % change since the first snapshot · raw values in the tooltip"
@@ -2200,8 +2294,184 @@
     "gamesProgress": "{{done}} / {{total}} games"
   },
   "team": {
+    "collective": {
+      "noFlex": "Exclude flex",
+      "sheets": {
+        "title": "Session sheet averages",
+        "meta": "{{sessions}} sessions · {{games}} games · {{timeline}} with the timeline",
+        "hint": "What the team session sheets show, averaged per game over the chosen period and source.",
+        "objectives": "Objectives per game",
+        "usThem": "us – them",
+        "obj": {
+          "dragons": "Dragons",
+          "elder": "Elder",
+          "grubs": "Grubs",
+          "herald": "Herald",
+          "baron": "Baron",
+          "towers": "Towers"
+        },
+        "firsts": "Firsts",
+        "firstsNote": "share of the games where we got it",
+        "first": {
+          "blood": "First blood",
+          "tower": "First tower",
+          "dragon": "First dragon",
+          "herald": "First Herald"
+        },
+        "gold": "Gold lead",
+        "goldNote": "average, at the same time",
+        "ahead15": "Ahead at 15:00",
+        "lostAhead": "Lost while ahead",
+        "fights": "Fights and setup",
+        "conversion": "Won fights converted",
+        "setup": "Setup before objective",
+        "setupOf": "{{kind}} setup",
+        "setupValue": "{{taken}} taken · {{lost}} lost · {{contested}} contested",
+        "deaths": "Deaths by phase",
+        "deathsNote": "per game with timeline",
+        "deathsValue": "{{isolated}} isolated · {{grouped}} grouped",
+        "phase": {
+          "early": "Early",
+          "mid": "Mid game",
+          "late": "Late game"
+        },
+        "sides": "Side and length",
+        "short": "Short games",
+        "medium": "Medium games",
+        "long": "Long games",
+        "playerTitle_one": "Session sheets: {{count}} game",
+        "playerTitle_other": "Session sheets: {{count}} games",
+        "playerTimeline": "Per game",
+        "perGameTimeline_one": "over {{count}} game with timeline",
+        "perGameTimeline_other": "over {{count}} games with timeline",
+        "deathsBefore14": "Deaths before 14:00",
+        "isolatedDeaths": "Isolated deaths after 14:00",
+        "isolatedKills": "Isolated kills",
+        "plates": "Plates",
+        "vsOpponent": "Against the lane opponent",
+        "meanNote": "averages",
+        "end": "End of game",
+        "goldVsTeam": "Gold vs team average",
+        "xpVsTeam": "XP vs team average",
+        "playerObjectives": "Objectives",
+        "participated": "involved / taken by the team",
+        "kind": {
+          "dragon": "Dragons",
+          "elder": "Elder",
+          "grubs": "Grubs",
+          "herald": "Herald",
+          "baron": "Baron",
+          "tower": "Towers"
+        },
+        "extras": "Extras",
+        "soloKills": "Solo kills per game",
+        "firstBlood": "Involved in first blood",
+        "timeDead": "Time dead",
+        "deathsSummary": "Deaths",
+        "killsSummary": "Kills",
+        "events": "{{total}} / game · {{early}} early · {{isolated}} isolated of {{judged}}"
+      },
+      "source": "Source",
+      "sources": {
+        "all": "All sources",
+        "flex": "Flex",
+        "scrim": "Scrim",
+        "tournament": "Tournament"
+      },
+      "period": "Period",
+      "periods": {
+        "7d": "7 d",
+        "30d": "30 d",
+        "split": "Split"
+      },
+      "minTogether": "Min. together",
+      "manageImports": "Manage imports",
+      "updated": "Updated {{when}}",
+      "progress": "Computing… {{done}} / {{total}}",
+      "progressKeep": "Computing… {{done}} games of {{total}}: the known figures stay shown.",
+      "computing": "Computing…",
+      "compute": "Compute the stats",
+      "computingLong": "Computing the stats…",
+      "computingKeep": "Computing… the figures shown stay those of the last run.",
+      "emptyTitle": "No stats for this filter yet",
+      "emptyHint": "Click “Compute the stats”. The result is kept for next time.",
+      "noneTitle": {
+        "all": "No team game",
+        "flex": "No flex game together",
+        "scrim": "No scrim imported",
+        "tournament": "No tournament imported"
+      },
+      "noneImported": "The stats show as soon as a game is imported.",
+      "noneFlex": "No recent flex game where at least {{n}} roster players play together.",
+      "import": "Import games",
+      "players": "Players",
+      "playersHint": "per-game average · click a header to sort, a row for the detail",
+      "above": "above the role reference",
+      "below": "below",
+      "refShort": "reference: {{label}}, same role · lighter columns",
+      "refLegend": "Reference: {{label}}, same role.",
+      "gapAbove": "{{pct}} % above the role reference ({{ref}}, SoloQ reference)",
+      "gapBelow": "{{pct}} % below the role reference ({{ref}}, SoloQ reference)",
+      "col": {
+        "games": "Games",
+        "trend": "8 wk"
+      },
+      "trendSoon": "curve from 4 weeks",
+      "trendLabel": "{{from}} % → {{to}} % over 8 weeks",
+      "fewGames": "few games",
+      "fewGamesLong": "Fewer than {{min}} games: no reference and no curve, the figures stay as they are.",
+      "teamRow": "Team",
+      "teamRowHint": "total or average",
+      "gamesCount_one": "{{count}} game",
+      "gamesCount_other": "{{count}} games",
+      "noReference": "No role reference for this season.",
+      "kpi": {
+        "wr": "Team winrate",
+        "record": "{{wins}} W · {{losses}} L",
+        "wrPooled": "players’ results pooled",
+        "vsBefore": "vs the 30 d before",
+        "vsBefore7": "vs the 7 d before",
+        "games": "Games",
+        "sources": "{{flex}} flex · {{scrim}} scrim · {{tournament}} tournament",
+        "kda": "Team KDA",
+        "kdaSub": "{{k}} / {{d}} / {{a}} per game",
+        "gm": "Team gold / min",
+        "dmgm": "Team dmg / min {{v}}",
+        "vs": "Vision / game",
+        "wards": "{{wp}} wards placed · {{wk}} killed"
+      },
+      "carry": {
+        "title": "Who carries the team",
+        "hint": "Each player’s share of the team total, per game, on common scales.",
+        "goldToDmg": "Gold → Damage",
+        "rowLabel": "{{gold}} % of the gold, {{dmg}} % of the damage",
+        "givers_one": "{{names}} deals more damage than the gold they take (green line).",
+        "givers_other": "{{names}} deal more damage than the gold they take (green line).",
+        "takers_one": "{{names}} deals less: the Eff. column says it in one figure, normal for some roles.",
+        "takers_other": "{{names}} deal less: the Eff. column says it in one figure, normal for some roles."
+      },
+      "detail": {
+        "record": "{{wins}} W · {{losses}} L",
+        "played": "{{n}}/{{total}} games",
+        "vsRef": "{{pct}} % vs reference",
+        "perGame": "{{v}} per game",
+        "dmgPerMin": "Damage/min",
+        "taken": "Taken",
+        "teamShare": "{{pct}} % of the team",
+        "cc": "CC score",
+        "wards": "{{wp}} placed · {{wk}} killed · {{pink}} pinks",
+        "byChampion": "By champion",
+        "weekly": "Winrate per week"
+      },
+      "backToCards": "Back to the cards",
+      "fullTable": "Full table (23 columns)",
+      "fullTableHint": "The name stays pinned on the left while you scroll the columns."
+    },
     "activeTeam": "Active team",
     "tabs": {
+      "collective": "Stats",
+      "importsScrim": "Scrim imports",
+      "importsTournament": "Tournament imports",
       "roster": "Roster",
       "pool": "Champion Pool",
       "draft": "Draft Sim",
@@ -3776,6 +4046,9 @@
       "title": "What matters for you",
       "higher": "more → more wins",
       "lower": "less → more wins",
+      "favourable": "in your favour: {{fav}} % wins, otherwise {{other}} %",
+      "above": "above {{value}}: {{fav}} % wins, otherwise {{other}} %",
+      "below": "up to {{value}}: {{fav}} % wins, above it {{other}} %",
       "explain": "Local logistic regression on your last {{n}} games: a correlation, not a guarantee. Top lever: {{objective}}."
     },
     "metrics": {
@@ -5495,8 +5768,7 @@
     "ranking": {
       "title": "Ranked by frequency",
       "none": "No mistakes from this family in the period.",
-      "legend": "Red: mistakes that cost fights or objectives · Amber: vision and tempo · Blue: micro. The last column compares your win rate with and without the mistake.",
-      "costTitle": "Win-rate gap: games with this mistake minus analysed games without it (at least 3 games without)"
+      "legend": "Bar length: how often, against the most frequent mistake. Its shades: the severity (above); hover a bar for the detail. « Effect on your wins » compares your win rate with and without the mistake."
     },
     "trend": {
       "title": "Trend",
@@ -5622,10 +5894,16 @@
       "colError": "Mistake",
       "colN": "n",
       "colPerGame": "Per game",
-      "colCost": "Win-rate gap",
+      "colCost": "Effect on your wins",
       "thresholds": "Glyph thresholds",
       "colGold": "Mean cost",
-      "goldTip": "Mean over {{n}} occurrence(s) with a known cost, out of {{count}}."
+      "helpLabel": "How it’s computed: {{col}}",
+      "goldHelp": "The gold your team loses right after this mistake: your death’s bounty and the farm lost until 30 s after you respawn (or in the next minute if you don’t die), plus what the enemy takes meanwhile (plates, towers, objectives, kills), minus what your team takes back elsewhere. Averaged over the times it can be measured.",
+      "goldTip_one": "Mean over {{count}} measurable out of {{total}}.",
+      "goldTip_other": "Mean over {{count}} measurable out of {{total}}.",
+      "costHelp": "Your win rate in games where this mistake happens, minus your win rate in analysed games where it doesn’t. Trivial mistakes and garbage time don’t count. It needs at least 2 games with it and 3 without. It isn’t an LP amount.",
+      "costTip": "You win {{with}}% of the games where this mistake happens, against {{without}}% without it ({{withGames}} games / {{withoutGames}} games). It isn’t an LP amount.",
+      "costNone": "Not enough games to compare: it needs at least 2 with this mistake and 3 without."
     }
   },
   "record": {
@@ -7137,6 +7415,9 @@
     "toFix": "to correct"
   },
   "teamCollective": {
+    "deathsListTip": "See these deaths: who, which champion, when",
+    "deathsCount_one": "{{count}} death",
+    "deathsCount_other": "{{count}} deaths",
     "title": "Team stats",
     "reading": "Reading the timelines…",
     "sideBlue": "Blue",
@@ -7251,6 +7532,17 @@
     "netKills_other": "+{{count}} kills"
   },
   "prioRules": {
+    "justifiedByTitle": "Justified objectives, by reason",
+    "examplesTitle": "Timed examples",
+    "reason": {"outnumbered":"we were outnumbered","jungle-out":"our jungler was dead","jungle-away":"our jungler was on the other side of the map","garbage":"game already decided"},
+    "verdict": {"traded":"traded","no-trade":"no trade","justified":"justified"},
+    "kindOne": {"dragon":"Dragon","elder":"Elder","grubs":"Grubs","herald":"Herald","baron":"Baron"},
+    "exampleLine": "{{kind}} given up: {{verdict}}",
+    "verdictHelp": "Traded: what you took on the other side is worth at least the objective given up. No trade: nothing equivalent taken elsewhere. Justified: one of the reasons above.",
+    "sectionPrio": "Prio",
+    "sectionCrossmap": "Crossmap",
+    "sectionDuo": "Botlane duo",
+    "crossExplain": "What you take on the other side of the map when the enemy team takes an objective: you contest it, trade it or let it go.",
     "title": "Prio, crossmap & duo",
     "partlyEstimated": "Partly estimated",
     "sure_one": "{{count}} sure",
@@ -8118,6 +8410,8 @@
     "reference": {
       "lobbies": "players at your level",
       "emerald2": "Emerald mid",
+      "local": "players at your level",
+      "frozen": "Ascend sample (Emerald-Diamond)",
       "help": "Where your average stands among games of players at your level."
     }
   },

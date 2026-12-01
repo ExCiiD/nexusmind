@@ -763,7 +763,7 @@ function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, review
       <div className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="min-w-0">
           <div className="flex items-baseline gap-3">
-            <h1 className="font-display normal-case text-[30px] font-bold leading-[36px] text-ink-hi"><ChampName id={recording.champion} /></h1>
+            <h1 className="font-display normal-case text-[30px] font-bold leading-[36px] text-ink-hi"><ChampName id={recording.champion} size={32} /></h1>
             {recording.opponentChampion && <span className="text-[15px] text-ink">{t('recordPlayer.vs', { champion: recording.opponentChampion })}</span>}
           </div>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-[13px] text-ink">

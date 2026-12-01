@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Segmented } from '@/components/analyst/shared'
-import { Sparkline } from '@/components/ui/sparkline'
 import { RangeBar } from '@/components/ui/range-bar'
 import { useProgress } from '@/hooks/useProgress'
 import { formatIndicator, trendWord } from '@/lib/progressView'
 import { currentReference, referenceMedian, type ReferenceMetric } from '@/lib/rankReference'
 import { useUserStore } from '@/store/useUserStore'
-import type { ProgressQueue, ProgressData } from '@/lib/playerProgressCore'
+import type { ProgressQueue, ProgressData, IndicatorKey, Trend } from '@/lib/playerProgressCore'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -81,7 +80,7 @@ export function StatsInsightsTab() {
   ]
   const missing = <span className="text-ink-low" title={t('statsInsights.v2.missingTip')}>—</span>
   const verdict = lever ? t(`statsInsights.takeaway.lever.${lever.key}`, { wins: dec(lever.wins), losses: dec(lever.losses) }) : t('statsInsights.v2.noLever', { winrate })
-  const small = pool.filter((r) => r.games < MIN_SAMPLE).map((r) => <ChampName key={r.champion} id={r.champion} />)
+  const small = pool.filter((r) => r.games < MIN_SAMPLE).map((r) => <ChampName key={r.champion} id={r.champion} inline size={16} />)
 
   return (
     <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -119,7 +118,6 @@ export function StatsInsightsTab() {
                 </tr></thead>
                 <tbody>
                   {progress.indicators.map((i) => {
-                    const w = trendWord(i.trend)
                     return (
                       <Tr key={i.key}>
                         <Td strong>{t(`statsInsights.v2.ind.${i.key}`)}{i.n < 20 && <span className="ml-1.5 text-xs font-normal text-ink-low">n = {i.n}</span>}</Td>
@@ -127,10 +125,9 @@ export function StatsInsightsTab() {
                         <Td>{i.key === 'winrate' ? <span className="text-ink-low">—</span> : <RangeBar stat={i} width={180} />}</Td>
                         <Td numeric>{refOf(i.key) != null ? formatIndicator(i.key, refOf(i.key)) : missing}</Td>
                         <Td>
-                          <span className="flex items-center gap-3">
-                            <Sparkline series={i.series} />
-                            {w ? <span className={cn('text-[13px] font-medium', w.tone === 'win' ? 'text-win' : w.tone === 'grave' ? 'text-grave' : 'text-ink')}>{t(`statsInsights.v2.trendWord.${w.key}`)}</span> : <span className="text-xs text-ink-low" title={t('statsInsights.v2.trendUnknownTip')}>—</span>}
-                          </span>
+                          {/* 02/12 (rév. 3): « avant → après ▲ écart » instead of a sparkline with no landmark; the
+                              word (en hausse, stable…) stays as its tooltip. */}
+                          <BeforeAfter k={i.key} trend={i.trend} />
                         </Td>
                       </Tr>
                     )
@@ -270,5 +267,29 @@ function LeadScatter({ points }: { points: ProgressData['stats']['points'] }) {
         <text x={W} y="76" fontSize="10" textAnchor="end" fill="var(--text-low)">+{nf(max)} g</text>
       </svg>
     </div>
+  )
+}
+
+/**
+ * The trend as « avant → après ▲ écart » (DIRECTION Lot 14 rév. 3, curves audit): the mean of the window before,
+ * struck through, the recent mean, then the gap coloured by whether it is better. Replaces the sparkline.
+ */
+function BeforeAfter({ k, trend }: { k: IndicatorKey; trend: Trend }) {
+  const { t } = useTranslation()
+  const w = trendWord(trend)
+  if (trend.previous == null || trend.recent == null || !w) return <span className="text-xs text-ink-low" title={t('statsInsights.v2.trendUnknownTip')}>—</span>
+  const gap = trend.recent - trend.previous
+  const sign = gap >= 0 ? '+' : '−'
+  const gapText = k === 'winrate' ? `${sign}${nf(Math.abs(gap * 100), 1)} pts`
+    : k === 'goldDiff15' ? formatIndicator(k, gap)
+      : `${sign}${nf(Math.abs(gap), k === 'kda' || k === 'deathsBefore15' ? 1 : 2)}`
+  const tone = w.tone === 'win' ? 'text-win' : w.tone === 'grave' ? 'text-grave' : 'text-ink'
+  return (
+    <span className="flex items-baseline gap-2 whitespace-nowrap text-[13px] tabular-nums" title={t(`statsInsights.v2.trendWord.${w.key}`)}>
+      <s className="text-ink-low">{formatIndicator(k, trend.previous)}</s>
+      <span className="text-ink-low" aria-hidden>→</span>
+      <span className="font-semibold text-ink-hi">{formatIndicator(k, trend.recent)}</span>
+      <span className={cn('font-semibold', tone)}>{w.key === 'up' ? '▲' : w.key === 'down' ? '▼' : '='} {gapText}</span>
+    </span>
   )
 }

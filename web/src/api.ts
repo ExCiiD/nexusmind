@@ -3,7 +3,7 @@ import * as notifications from '@/lib/notificationsCore'
 import * as team from '@/lib/teamCore'
 import { assertScoutMemberCount } from '@/lib/scoutEngine'
 import { scoutMemberWeb, autoFillPoolWeb, scoutTeamWeb, scoutCancelWeb, onScoutProgressWeb } from './scoutingWeb'
-import { computeCombinedStatsWeb, computeCustomStatsWeb, computeTeamSynergyStatsWeb, listCustomGamesWeb } from './teamStatsWeb'
+import { computeCollectiveStatsWeb, computeCombinedStatsWeb, computeCustomStatsWeb, computeTeamSynergyStatsWeb, listCustomGamesWeb, onCollectiveStatsProgressWeb } from './teamStatsWeb'
 import { analystWebApi } from './analystWeb'
 import { cardChampionWebApi } from './cardChampionWeb'
 import { teamSessionHistoryWebApi } from './teamSessionHistoryWeb'
@@ -513,6 +513,10 @@ export const webApi = {
     computeTeamSynergyStatsWeb(requireActiveGroup(), teamId, opts),
   computeCombinedStats: (teamId: string, opts?: { minTogether?: number }) =>
     computeCombinedStatsWeb(requireActiveGroup(), teamId, opts),
+  // Lot 13 (docs/contracts/lot13-stats-collectives.md): same shared loader as the desktop.
+  computeCollectiveStats: (teamId: string, opts: import('@/lib/collectiveStatsCore').CollectiveStatsOptions) =>
+    computeCollectiveStatsWeb(requireActiveGroup(), teamId, opts),
+  onCollectiveStatsProgress: onCollectiveStatsProgressWeb,
   computeCustomStats: (teamId: string, gameType: 'scrim' | 'tournament' | 'all') =>
     computeCustomStatsWeb(requireActiveGroup(), teamId, gameType),
   listCustomGames: (teamId: string, gameType?: 'scrim' | 'tournament') =>

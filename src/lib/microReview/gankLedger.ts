@@ -16,6 +16,7 @@ import {
   buildLedgerTrack, deltaZ, excursionsOf, killChains, killGold, mergeExcursions, plateGold, round2,
   type Excursion, type LedgerTrack,
 } from './ledgerCore'
+import { stretchConfidence, type ConfidenceFlag } from './positionTrack'
 
 export type GankVerdict = 'profitable' | 'neutral' | 'losing'
 export type GankTimer = 'camps-taken' | 'window' | 'laner-low' | 'enemy-far' | 'camps-up' | 'enemy-close' | 'none'
@@ -76,6 +77,8 @@ export interface GankEntry {
   at: { x: number; y: number } | null
   /** How the presence was proven. */
   proof: { position: boolean; takedown: boolean; minions: boolean }
+  /** 02/12: how sure the presence is (a takedown proves it; else the precision of the position samples). */
+  confidence?: ConfidenceFlag
   died: boolean
   costMeasured: boolean
   /** Jungle camps lost against the enemy jungler (their gain minus the player's, over the cost window), camps they took in our jungle. */
@@ -260,5 +263,6 @@ export function gankLedger(match: any, timeline: any, pid: number, spec: GankThr
     }
   }
   entries.sort((x, y) => x.fromSec - y.fromSec)
+  for (const e of entries) e.confidence = stretchConfidence(track.posInfoAt, pid, e.fromSec * 1000, e.backSec * 1000, e.proof.takedown)
   return { entries }
 }

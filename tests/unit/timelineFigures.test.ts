@@ -91,7 +91,7 @@ describe('aggregate for the Stats screen', () => {
   it('means per metric with the reference median and score of the role', () => {
     const ref = currentReference(new Date(Date.UTC(2026, 10, 30)))
     const out = buildEngineFigures(games, ref, { withoutTimeline: 2 })
-    expect(out).toMatchObject({ games: 3, withoutTimeline: 2, role: 'MIDDLE', referenceLabelKey: 'refonte.reference.lobbies' })
+    expect(out).toMatchObject({ games: 3, withoutTimeline: 2, role: 'MIDDLE', referenceLabelKey: 'refonte.reference.frozen' })
     const gold10 = out.metrics.find((m) => m.metric === 'goldDiff10')!
     expect(gold10).toMatchObject({ value: 600, n: 3 })
     expect(gold10.referenceMedian).toBe(0)

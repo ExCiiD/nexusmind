@@ -16,8 +16,8 @@ import { buildLedgerTrack, killChains, killGold, plateGold, type LedgerTrack } f
 import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveGoldEq, objectiveKindOf, winProbAt, winProbabilityCurve } from './winProbability'
 import { objectiveRules, type ObjectiveRulesBlock } from './objectiveRules'
 
-/** 3 = refonte v2 gold severity (29/11): every stored tier is recomputed. */
-export const TIER_VERSION = 3
+/** 3 = refonte v2 gold severity (29/11); 4 = exact levels, gold at the time, anchored positions (02/12): every stored tier is recomputed. */
+export const TIER_VERSION = 4
 
 export type MistakeTier = 'fatal' | 'critical' | 'medium' | 'trivial'
 /** The v2 words of a tier (DIRECTION.md « Système de design v2 » § V1). */
@@ -193,9 +193,10 @@ function objectiveCost(c: Ctx, e: any): number {
     const r = entry.crossmap.resources
     offset = r.plates * plateGold(minutesOf(sec)) + r.towers * c.spec.towerGold + r.kills * 300 + (r.objective ? eq / 2 : 0)
   }
-  const i0 = Math.max(0, Math.min(c.teamGap.length - 1, Math.floor(sec / 60)))
-  const i3 = Math.min(c.teamGap.length - 1, i0 + c.spec.snowball.steps)
-  const drop = Math.max(0, c.teamGap[i0] - c.teamGap[i3])
+  // 02/12: from the take itself (timelineState), not from the snapshot up to 60 s before it.
+  const end = c.tr.clock.endMs
+  const gapAt = (ms: number) => { const g = c.tr.state.teamGapAt(c.us, Math.min(ms, end)).gap; return g }
+  const drop = Math.max(0, gapAt(sec * 1000) - gapAt((sec + c.spec.snowball.steps * 60) * 1000))
   return Math.max(0, Math.min(eq - offset, drop))
 }
 

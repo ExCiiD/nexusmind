@@ -33,3 +33,8 @@ docs/audits/**/*.gif
 docs/audits/**/*.webp
 docs/audits/**/*.webm
 docs/audits/**/*.jpg
+
+# Raw HD art (Upscayl inputs/outputs, card-back originals): kept local, only the processed webp ship (02/12)
+assets/hd-a-faire/
+assets/hd-fait/
+src/assets/cards-backs/*.png

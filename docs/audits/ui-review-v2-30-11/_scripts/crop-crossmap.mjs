@@ -1,0 +1,13 @@
+import { chromium } from 'playwright'
+const b = await chromium.launch({ channel: 'msedge' })
+const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage()
+await p.addInitScript(() => { localStorage.setItem('nexusmind_lang', 'fr'); localStorage.setItem('i18nextLng', 'fr') })
+await p.goto('http://localhost:5199/#/history/session/s1/stats')
+await p.waitForTimeout(4000)
+await p.addStyleTag({ content: '[data-testid="auto-session-bubble"],[data-testid="auto-session-pill"]{display:none!important}' })
+const h = p.locator('h3', { hasText: /^Crossmap$/ }).first()
+await h.scrollIntoViewIfNeeded()
+await h.evaluate((e) => e.scrollIntoView({ block: 'start' }))
+await p.waitForTimeout(400)
+await p.screenshot({ path: 'D:/DEV/NexusMind/NexusMind/docs/audits/ui-review-v2-30-11/shots/fiche-crossmap.png' })
+await b.close()

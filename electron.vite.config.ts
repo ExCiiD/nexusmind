@@ -60,7 +60,9 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'electron/main/index.ts')
+          index: resolve(__dirname, 'electron/main/index.ts'),
+          // 02/12: the minimap reader runs in a worker thread (electron/main/minimap/minimapReader.ts).
+          minimapWorker: resolve(__dirname, 'electron/main/minimap/minimapWorker.ts')
         }
       }
     }

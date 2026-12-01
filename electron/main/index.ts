@@ -82,6 +82,7 @@ import { isCloudConfigured, getSupabase, retryPendingSecretDeletes } from './clo
 import { listMyLiveSessions, reportSessionGame } from '../../src/lib/teamSessionsCore'
 import { uploadTeamMatchJson } from './teamMatchUpload'
 import { startSessionAutoClose } from './sessionAutoClose'
+import { minimapGameStarted, startMinimapReader, stopMinimapReader } from './minimap/minimapReader'
 import { startMatchCachePurge } from './matchCachePurge'
 import { registerVideoRetentionHandlers, startVideoRetention, scheduleVideoPurgeSoon } from './videoRetention'
 import { removeObsoleteFiles } from './storageCleanup'
@@ -90,6 +91,7 @@ import { registerAssistantHandlers } from './assistant/assistant.ipc'
 import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
+import { registerCollectiveStatsHandlers } from './ipc/collectiveStats.ipc'
 import { registerRefonteDataHandlers } from './ipc/refonte.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
 import { registerTeamSessionReviewHandlers } from './ipc/teamSessionReview.ipc'
@@ -660,6 +662,7 @@ async function bootstrap() {
   registerYoutubeAutoUpload()
   registerBackupHandlers()
   registerTeamHandlers()
+  registerCollectiveStatsHandlers()
   registerWeeklyAwardsHandlers()
   registerLaunchAtLoginHandlers()
   registerMistakeHandlers()
@@ -689,6 +692,8 @@ async function bootstrap() {
   }
   // S3: closes a session with no game for 45 min, local-only, no cloud needed.
   startSessionAutoClose(() => gameDetector?.isInGame() ?? false)
+  // 02/12: minimap of the recordings, read in the background after the games, never during one.
+  startMinimapReader({ isInGame: () => gameDetector?.isInGame() ?? false })
   // Decision M: old timelines of matches no game refers to (deferred, then daily). Health check 28/11: plus
   // compression of plain timelines and a VACUUM when worth it, never while a game is recorded.
   startMatchCachePurge(() => getActiveRecorder().getStatus().isRecording)
@@ -842,6 +847,8 @@ async function bootstrap() {
 
     // onGameStart: fires when live client responds for the first time
     async () => {
+      // 02/12 (Cyber S1): a minimap read in progress stops now, its ffmpeg killed, before anything else.
+      minimapGameStarted()
       // 27/11/2026: a game starts with no active session -> one is started for it (no objective), whether the
       // recording is on or not. Back-to-back games find it active and share it.
       void startAutoSession().then((r) => { if (r?.created) mainWindow?.webContents.send('session:auto-started', { id: r.id }) })
@@ -1018,6 +1025,8 @@ app.whenReady().then(bootstrap).catch((err) => {
 // (also retried at the next launch, see cloud/supabase.ts).
 app.on('before-quit', () => {
   try { retryPendingSecretDeletes() } catch { /* retried at next launch */ }
+  // 02/12 (Cyber S1): no ffmpeg of the minimap reader survives the app.
+  try { stopMinimapReader() } catch { /* best effort */ }
 })
 
 app.on('window-all-closed', () => {
@@ -1025,6 +1034,7 @@ app.on('window-all-closed', () => {
   wgcRecorder.stopRecording()
   wgcRecorder.dispose()
   gameDetector?.stop()
+  stopMinimapReader()
   if (process.platform !== 'darwin') {
     app.quit()
   }

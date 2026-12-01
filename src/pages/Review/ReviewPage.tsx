@@ -718,7 +718,7 @@ export function ReviewPage() {
         <div className="flex flex-col gap-1">
           {latestGame.opponentChampion && (
             <span className="text-xs text-hextech-text-dim">
-              <ChampName id={latestGame.champion} /> <span className="text-hextech-text-dim">vs</span> <ChampName id={latestGame.opponentChampion} />
+              <ChampName id={latestGame.champion} size={22} /> <span className="text-hextech-text-dim">vs</span> <ChampName id={latestGame.opponentChampion} size={22} />
             </span>
           )}
           {latestGame.accountName && (

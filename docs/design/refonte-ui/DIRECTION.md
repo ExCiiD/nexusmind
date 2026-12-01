@@ -888,3 +888,559 @@ Ces joueurs n'ont **ni disponibilité ni réponse** : le staff décide pour eux.
    - dans la carte de partie, la ligne d'un essai reconnu par son puuid porte l'étiquette, et le nom mène à sa fiche ;
    - dans « Personnes et présence », un joueur sans compte a un sélecteur « Présent / Absent » que le staff remplit (« marqué par ExCiiD à 21:40 ») ;
    - il est présent d'office s'il a joué une partie de la session.
+
+## Lot 13 · Stats collectives : affichage amélioré (01/12, maquette à valider)
+
+Maquette : `v2/38-stats-collectives.png` (thème Or, avec états et mobile) et `v2/38-stats-collectives-craie.png` (Craie) ; pages `.html`, source `.mjs`. Les chiffres viennent de la capture du harness (63 parties). **Aucune donnée retirée.**
+
+### Constat (captures Or et Craie, FR, 1440 px ; compétences dataviz, critique-information-density, critique-visual-hierarchy, tufte)
+
+- **Point d'entrée** (problème majeur) :
+  - la page s'ouvre sur un encadré de filtres sur deux lignes, puis un tableau de 25 colonnes ;
+  - aucun chiffre d'équipe en tête : rien ne dit si l'équipe va bien ;
+  - les trois donuts pèsent plus lourd que le tableau.
+- **Chiffres sans contexte** (problème majeur) :
+  - ni repère par rôle, ni comparaison avec la période d'avant, ni évolution ;
+  - « 744 Dmg/M » ne dit pas si c'est bien pour un top.
+- **Couleur** (problème majeur) : %Tank bleu, KP vert, %Gold jaune, %Dmg rose et WR jaune ou rouge colorent du **texte** sans signification (anti-motif dataviz « text wears series color »). En Craie, le jaune sur crème est à peine lisible.
+- **Forme** (problème majeur) :
+  - trois donuts pour comparer des parts proches (anti-motif « donut for close values ») ;
+  - leurs 15 chiffres sont déjà dans le tableau (%Dmg, %Tank, %Gold) : encre redondante ;
+  - les légendes se trient différemment de donut en donut.
+- **Densité et lecture** (problème mineur) : 25 colonnes sans tri, sans colonne collée, sans regroupement visuel fort. Sur téléphone, il ne reste qu'un défilement horizontal.
+- **Cohérence** (problème mineur) : Stats Flex montre une autre mise en page (cartes de 9 tuiles par joueur, barres colorées par stat) que le Dashboard ; Scrim et Tournoi encore une autre.
+
+### Proposition
+
+1. **Une barre de filtres** sur une ligne :
+   - source (Toutes · Flex · Scrim · Tournoi), qui remplace les onglets : la même page pour toutes les sources ;
+   - période (7 j · 30 j · Split) ;
+   - joueurs affichés, min. ensemble, date de mise à jour, Actualiser.
+2. **5 KPI d'équipe** : WR ensemble en grand (39 V · 24 D), parties par source (barre fine), KDA, gold/min, vision par partie. Chacun a son écart avec les 30 jours d'avant et une courbe sur 8 semaines.
+3. **Tableau Joueurs** : les 23 colonnes et leurs groupes sont gardés.
+   - Texte neutre, chiffres tabulaires.
+   - Tri par n'importe quel en-tête (WR par défaut, en-tête actif en `accent`).
+   - Une colonne « 8 sem. » : courbe WR avec ▲▼ et l'écart.
+   - Les 6 colonnes clés (KDA, CS/M, G/M, Dmg/M, KP, VS) ont un en-tête plus clair. Leur cellule est teintée `win` ou `grave` selon l'écart au repère Emerald du rôle (rien sous ± 5 %, opacité plafonnée), avec l'écart exact au survol.
+   - Les essais et invités sont sous un filet (Lot 12), puis la ligne Équipe.
+   - Nom collé à gauche quand on fait défiler.
+4. **« Qui porte l'équipe »** remplace les 3 donuts et les barres de KP. C'est une liste triée par % Dmg, sur des échelles communes :
+   - haltère % Gold → % Dmg (trait vert si le joueur rend plus qu'il ne prend) ;
+   - Eff. ;
+   - barre % Tank ;
+   - barre KP ;
+   - une phrase de lecture.
+5. **Détail d'un joueur** (clic sur sa ligne) : la carte Stats Flex d'aujourd'hui (9 moyennes) avec l'écart au repère, ses champions (V · D, barre WR) et son WR par semaine.
+6. **États** :
+   - moins de 5 parties : ligne en retrait, sans teinte ni courbe, avec « peu de parties » ;
+   - source vide : encadré pointillé et « Importer des parties › » ;
+   - calcul en cours : les chiffres connus restent, « Calcul… 46 parties sur 63 ».
+7. **Mobile** : les 5 KPI en 2 × 2, une carte par joueur (WR, KDA, Dmg/M, courbe), puis « Tableau complet › » avec le nom collé.
+
+### Avant → après
+
+| Avant | Après |
+|---|---|
+| Aucun résumé d'équipe | 5 KPI avec écart aux 30 j précédents et courbe sur 8 semaines |
+| Chiffres sans repère | 6 colonnes clés teintées selon le repère du rôle, écart au survol |
+| Texte coloré par colonne | Texte neutre ; couleur = mieux / moins bien seulement |
+| Pas de tri | Tri sur chaque en-tête |
+| Pas d'évolution | Courbe WR sur 8 semaines par joueur, avec ▲▼ |
+| 3 donuts et barres KP | « Qui porte l'équipe » : haltère gold → dégâts, Eff., % Tank, KP |
+| Onglets Flex / Scrim / Tournoi aux mises en page différentes | Sélecteur de source, une seule page ; carte Stats Flex = détail d'une ligne |
+| Filtres sur 2 lignes dans un encadré | Une barre de filtres |
+| Mobile = défilement horizontal | KPI et cartes joueur, tableau à part avec le nom collé |
+
+**À fournir par Back** :
+- repères Emerald par rôle (déjà utilisés par les objectifs) ;
+- stats de la période d'avant, pour les écarts des KPI ;
+- WR et KDA par semaine, par joueur et pour l'équipe (8 semaines).
+
+**État au 01/12 (pause demandée par l'utilisateur, reprise le 02/12)** :
+- **Fait** : maquette complète (v2/38 Or avec états et mobile, v2/38-craie pour le haut de page), constat, avant → après, liste des besoins Back. Envoyé au Chief.
+- **Pas fait** :
+  - validation par l'utilisateur ;
+  - version Craie des états et du mobile ;
+  - passage au validateur de palette dataviz : la maquette n'emploie que les tokens du thème, sans palette catégorielle ;
+  - vue Scrim et vue Tournoi montrées séparément : seule « Toutes les sources » est maquettée.
+
+## Lot 14 · Recentrage : tableau de bord essentiel et identité gamer (02/12, maquettes à choisir)
+
+Décision « Recentrage produit » (DECISIONS 02/12). Maquettes à taille réelle (1440 × 900, tout tient sans défiler) :
+- `v2/39-dashboard-a-cendre-or.png`
+- `v2/39-dashboard-b-broadcast.png`
+- `v2/39-dashboard-c-encre.png`
+
+Les pages `.html` animent l'entrée ; la source est `39-dashboard.mjs`. Avant : capture du harness (≈ 12 blocs, radar à 9 stats, courbe d'or, tableau d'erreurs, graphique d'objectifs, 4 KPI, assistant).
+
+### Le nouveau tableau de bord : 5 blocs, partout les mêmes
+
+1. **Dernière partie** (le bloc principal, 2/3 de largeur) :
+   - illustration du champion en fond, estompée ;
+   - résultat, champion, rôle, durée ;
+   - K/D/A en grand, les morts dans la couleur `fatale` ;
+   - **une seule phrase à retenir** ;
+   - **3 moments clés** avec glyphe, coût en or et bouton « ▶ Clip » ;
+   - « Revoir la partie » et « Toutes tes parties › ».
+
+   La courbe d'or disparaît.
+2. **Rang SoloQ** : emblème, palier, LP et écart du jour, barre jusqu'au palier suivant, meilleur rang du split, 5 derniers résultats. Lien « Analyse › ».
+3. **Ton objectif** : l'objectif en cours, une case par partie (réussie, ratée, à jouer), compteur 3 / 5, étape du plan. Bouton « Continuer la session ».
+4. **Prochain scrim** (ou prochaine session) : jour et heure, adversaire, disponibilités, réponse en un clic.
+5. **Conseil du coach** : une phrase (coach humain d'abord, sinon l'assistant), « En faire mon objectif ».
+
+Une ligne de liens ferme la page : Analyse, Stats collectives, Labo d'erreurs.
+
+**Ce qui quitte le tableau de bord** :
+
+| Bloc | Destination |
+|---|---|
+| Courbe d'or | supprimée (le détail de la partie la garde) |
+| Erreurs récurrentes (tableau) | Labo d'erreurs ; le moment le plus coûteux reste dans le bloc 1 |
+| Dernières parties | Historique |
+| Calibration flash | Revue, après une partie |
+| Progression des objectifs (graphique) et 4 KPI | Mon plan |
+| Mon équipe (5 lignes) | Bloc 4 ; le reste au Lobby |
+| Progrès | Bloc 3 |
+| Empreinte de performance (radar et 9 percentiles) | Analyse |
+| Assistant, bilan de la semaine | Bloc 5 ; le bilan complet dans Analyse |
+
+**Mouvement**, un seul moment orchestré à l'arrivée :
+- l'illustration se rapproche doucement (14 s, une fois) ;
+- les 3 moments clés entrent l'un après l'autre (70 ms d'écart, 400 ms) ;
+- la barre de LP se remplit (900 ms) ;
+- tout le reste est instantané, et figé sous `prefers-reduced-motion`.
+
+### Trois directions d'identité
+
+Points communs :
+- aucune imitation du client Hextech (filigrane, cadres ornés, icônes ressemblantes) : c'est interdit par les règles développeurs de Riot [93] ;
+- le vocabulaire de gravité (`??` `?` `?!` `!`) ne bouge pas ;
+- une seule audace par écran.
+
+**A · Cendre et or** (premium sobre, dans le ton des cadres du Lobby et de la flamme « Mix »)
+- **Références** :
+  - l'identité LoL Esports de The New Company (palette réduite menée par une couleur, typo condensée) [86] ;
+  - la doctrine de clarté de Riot : la saturation pour ce qui compte [62] ;
+  - les cadres de récompense et la flamme Mix déjà validés.
+- **Typo** : Sofia Sans, et Sofia Sans Condensed en gras sur les chiffres et les titres (la direction A décidée).
+- **Couleur** :
+  - fond cendre chaud `#0E0B08` ;
+  - or plat `#D9B45C` en filets et sur un seul bouton ;
+  - le texte reste ivoire ;
+  - la gravité garde ses couleurs.
+- **Matière et lumière** :
+  - grain de film très léger (5 %) ;
+  - illustration du champion désaturée, teintée chaude, fondue à gauche ;
+  - deux coins en équerre or sur le bloc principal (rappel des cadres, sans ornement) ;
+  - lueur chaude derrière l'emblème ;
+  - la flamme Mix sur le bloc principal pendant une série MVP.
+- **Mouvement** : rapproché lent de l'illustration, entrée en cascade des moments clés.
+- **Risque** : la plus proche de l'actuel. Il faut qu'elle soit assez « gamer » ; l'illustration et la flamme portent cette part.
+
+**B · Broadcast** (habillage de diffusion esport)
+- **Références** :
+  - l'habillage LoL Esports et LEC (deux typos qui se répondent comme une affiche de boxe) [86][87] ;
+  - MSI 24 de Studio Dumbar (un élément signature autour duquel tourne le mouvement) [88] ;
+  - la refonte de Valorant au patch 5.08 (moins d'encombrement, du mouvement au service du jeu) [V1].
+- **Typo** : Big Shoulders Display (condensée, très grasse) pour les scores, les titres et le résultat ; Sofia Sans pour le texte.
+- **Couleur** :
+  - graphite neutre `#0B0C0E` ;
+  - blanc comme accent ;
+  - la couleur du résultat (rouge défaite, vert victoire) en bande verticale sur le bloc et dans le « score bug ».
+- **Matière et lumière** :
+  - coins coupés en biais (tous les blocs ont un angle tranché) ;
+  - un « score bug » D / 26:44 comme en diffusion ;
+  - moments clés en bandeaux ;
+  - illustration contrastée ;
+  - pas de grain.
+- **Mouvement** :
+  - le mot « Défaite » entre en volet (450 ms) ;
+  - les bandeaux glissent de gauche ;
+  - un bandeau « Partie classée · il y a 12 min » en haut à droite.
+- **Risque** : peut sembler froid ou « télé ». À garder sobre : un seul biais par bloc, pas de néon.
+
+**C · Encre** (bord manga et jeu de combat)
+- **Références** :
+  - les menus de Persona 5 (noir, blanc, une couleur de frappe, des lignes qui guident l'œil vers le centre ; Atlus les a retravaillés jusqu'à ce qu'ils soient lisibles) [P1][P2] ;
+  - l'identité graffiti et street de Street Fighter 6 [S1] ;
+  - la trame et les lignes de vitesse du manga ;
+  - la flamme Mix.
+- **Typo** : Dela Gothic One (très épaisse, esprit affiche japonaise) pour le résultat, les chiffres et les titres ; Sofia Sans pour le texte.
+- **Couleur** :
+  - encre `#0A0A0A` et papier `#ECE5D8` ;
+  - la seule couleur de frappe est le rouge `fatale` (défaite, `??`), en ombre portée décalée ;
+  - le bloc conseil passe en papier.
+- **Matière et lumière** :
+  - illustration en noir et blanc contrasté avec trame de points ;
+  - lignes de vitesse derrière le résultat ;
+  - bloc principal en case de manga (bord 2 px, angle coupé) ;
+  - la phrase à retenir sur un bandeau papier légèrement incliné.
+- **Mouvement** : le mot « Défaite » s'écrase (320 ms, léger rebond, comme un K.O.) ; le reste entre sans fioriture.
+- **Risque** :
+  - la plus marquée, à doser pour rester lisible : Atlus le dit de ses propres menus [P2] ;
+  - Dela Gothic One ne sert qu'aux titres et aux chiffres, jamais au texte courant ;
+  - « noir et une couleur vive » est un réflexe connu des interfaces générées : ici le rouge reste réservé au sens (défaite, `??`).
+
+**Recherche** : les produits Blitz, Mobalytics et op.gg n'ont rien donné d'exploitable sur leur direction visuelle. Ils servent de contre-exemples : des tableaux denses, plus proches de ce que l'utilisateur rejette.
+
+### Audit « trop de stats » : garder, déplacer, retirer
+
+| Écran | Garder | Déplacer vers Analyse ou Stats collectives | Retirer |
+|---|---|---|---|
+| Tableau de bord | les 5 blocs ci-dessus | radar et percentiles, KPI de volume, graphique d'objectifs, erreurs récurrentes, dernières parties | courbe d'or, calibration flash (elle va dans Revue) |
+| Session | objectif de session, parties de la session avec leurs 3 moments, verdict | moyennes de la session par stat | répétition du rang et du KDA global |
+| Revue (une partie) | verdict, timeline annotée, moments, clips | tableau des 10 joueurs complet (repliable) | — |
+| Historique | une ligne par partie : résultat, champion, K/D/A, bande de glyphes | filtres avancés par stat | colonnes de stats en ligne |
+| Analyse / Statistiques | tout le détail : c'est sa place | — | — |
+| Labo d'erreurs | erreurs classées par coût, exemples en clips | tendances chiffrées détaillées | — |
+| Lobby d'équipe | cartes joueurs (rang, rôle, cadres, flamme), prochain événement | stats par joueur | chiffres sur les cartes au-delà du rang et du rôle |
+| Stats collectives | Lot 13 (validé) | — | — |
+| Coaching | plan, objectifs assignés, notes, prochaine échéance | — | — |
+| Fiche d'essai | Lot 10 (5 chiffres et familles) | — | — |
+
+### Sources
+
+- [62] [86] [87] [88] [93] : voir `docs/design/RECHERCHE_UIUX.md` § 7.
+- [V1] Riot, aperçu de la future interface de Valorant : https://playvalorant.com/en-us/news/game-updates/preview-the-future-of-valorant-s-interface/
+- [P1] Siliconera, ce qui rend les menus Persona si bons : https://www.siliconera.com/what-makes-the-ui-and-menus-in-persona-games-so-good/
+- [P2] GamesRadar, Hashino sur des menus « illisibles au départ » : https://www.gamesradar.com/games/jrpg/persona-director-and-jrpg-veteran-says-the-amazing-menus-in-metaphor-refantazio-were-really-annoying-to-make-just-as-persona-5s-were-impossible-to-read-at-first
+- [S1] Rolling Stone, 9 choses apprises sur Street Fighter 6 : https://www.rollingstone.com/culture/rs-gaming/street-fighter-6-what-we-learned-1234746230/ ; Creative Bloq sur le logo : https://creativebloq.com/news/new-street-fighter-6-logo
+
+### Lot 14, révision 2 (02/12) : les identités sont des mélanges v1 × v2
+
+L'utilisateur : « l'ancienne version de ascend avait un peu plus d'âme. il faudrait faire un mélange des deux, pas l'opposé complet de l'un ou de l'autre. » **La direction C · Encre est abandonnée** (trop loin des deux versions) et ses fichiers retirés. A et B sont refaites en mélanges.
+
+Fichiers :
+- `v2/39-dashboard-a-cendre-or.png` et `v2/39-dashboard-b-broadcast.png` (avec leur `.html`, source `39-dashboard-melange.mjs`) ;
+- `v2/39-dashboard-v1-v2-melange.png` : v1 du 26/11, v2 d'aujourd'hui et le mélange A côte à côte, sur le même écran.
+
+Source v1 : la capture du 26/11 (`docs/prod/riot-application/riot-1-dashboard.png`, d'avant `06300d5`) et le CSS v1 (`git show 06300d5~1:src/index.css`).
+
+**Ce que v1 avait comme âme** :
+- capitales condensées Big Shoulders sur les titres, le pseudo en or (« BON RETOUR, NOVA ») ;
+- fond texturé en volutes (`src/assets/ascend-bg-swirl-*.jpg`, toujours dans le dépôt) ;
+- panneaux brun chaud (`#1C140C` / `#2A1D11`) à bord bronze `#6B5330` ;
+- or `#D4A24C` → `#F5E3BE` en dégradé sur les boutons, avec icône ;
+- navigation avec icônes ;
+- niveau, XP et série en bas de la barre latérale ;
+- empreinte radar remplie d'or avec une lueur ;
+- barre de forme V/D.
+
+**Ce que v1 avait en trop**, et qui ne revient pas :
+- 12 blocs ;
+- étiquettes mono en capitales (« 01 // PRATIQUE », « ENTRAÎNEMENT DÉLIBÉRÉ ») ;
+- chiffres en JetBrains Mono partout ;
+- graphique d'objectifs ;
+- 4 KPI de volume.
+
+**Ce que v2 garde** :
+- Sofia Sans pour tout le texte, en casse de phrase ;
+- hiérarchie et espace ;
+- glyphes de gravité ;
+- thèmes (les tokens v1 étaient déjà par thème : Or, Abysse, Écarlate…) ;
+- contraste APCA ;
+- les blocs essentiels du Lot 14.
+
+**Le tableau de bord passe à 6 blocs** : l'empreinte revient, simplifiée à la demande de l'utilisateur.
+- Plus de liste de 9 chiffres ni de légende « Récent / Snapshot » : une seule forme.
+- L'axe le plus faible est nommé (« Ton point le plus faible : Gold@15 », en couleur `grave`).
+- La valeur d'un axe s'affiche au survol ou au tap (« Gold@15 : 20 / 100 »).
+
+Disposition :
+- dernière partie à gauche ;
+- rang et empreinte à droite ;
+- une rangée objectif, prochain scrim et conseil du coach ;
+- les liens vers Analyse, Stats collectives et Labo d'erreurs.
+
+**A × v1 · Cendre et or** (la plus proche de v1)
+
+| Vient de v1 | Vient de v2 |
+|---|---|
+| Fond en volutes (luminosité 42 %, voile cendre) | Sofia Sans, casse de phrase dans le texte |
+| H1 en capitales Big Shoulders, pseudo en or | 6 blocs au lieu de 12 |
+| Titres de bloc en capitales condensées avec icône or | Glyphes `??` `?` `!` et coût en or des moments |
+| Panneaux bruns translucides, bord bronze, reflet clair en haut | Espace et alignements, tout tient à l'écran |
+| Bouton principal en dégradé or avec icône | Liens « › » vers le détail, un seul niveau |
+| Navigation avec icônes, niveau, XP et série | Couleurs de thème et contraste APCA |
+| Radar doré avec lueur | Point faible nommé, valeur au survol |
+| Barre de forme sur 10 parties | Mouvement d'entrée unique, figé en mouvement réduit |
+
+S'y ajoutent l'illustration du champion et la pastille de série MVP (flamme), qui n'existaient dans aucune des deux versions.
+
+**B × v1 · Broadcast doré** : la même base que A × v1, avec l'habillage de diffusion de B.
+- « Score bug » D / 26:44.
+- Bande rouge de défaite.
+- Coins coupés en biais.
+- Moments clés en bandeaux.
+- « DERNIÈRE PARTIE · DÉFAITE » en capitales condensées, qui entre en volet.
+
+Les capitales condensées de v1 et de B sont la même famille (Big Shoulders), ce qui fait le lien naturel entre les deux. Les biais restent peu nombreux pour ne pas basculer dans le « télé ».
+
+**Ma recommandation : A × v1.** Elle rend l'âme de v1 sans perdre la lisibilité de v2. B × v1 si l'utilisateur veut plus d'énergie esport.
+
+### Lot 14, révision 3 (02/12) : A « Cendre et or » retenue
+
+Choix de l'utilisateur : **A × v1 · Cendre et or** (DECISIONS 02/12).
+
+Fichiers :
+- `v2/39-dashboard-a-cendre-or.png` et `.html` (révision 3) ;
+- avant / après : `v2/39-dashboard-rev3-avant-apres.png` ;
+- Lobby : `v2/40-lobby-cadres.png` et `.html` ;
+- nouveaux cadres : `docs/design/refonte-ui/cadres-v3/mvp.webp`, `grinder.webp`, avec leurs scripts `recolor.mjs` et `lobby.mjs`.
+
+La direction B × v1 reste en archive.
+
+1. **Barre latérale complète**, aucune page retirée :
+   - Entraînement : Tableau de bord, Mon plan, Session, Enregistrements ;
+   - Analyse : Revue, Historique, Statistiques, Labo d'erreurs ;
+   - Équipe : Lobby d'équipe, Management, Coaching, Stats collectives, Sessions d'équipe, Essais ;
+   - puis Paramètres et Aide.
+   La liste est **centrée verticalement** entre le logo et le bloc niveau/XP/série, avec des lignes de 36 px (au lieu de 32), une icône par page et 12 px entre l'icône et le texte. À 900 px de haut, tout tient. Plus bas, la liste défile, et le logo et le bloc niveau restent en place.
+2. **Bilan de la semaine** (l'assistant) gardé, à la place du conseil du coach :
+   - le résumé (12 parties, 7 V, 58 %, 5 revues, semaine d'avant 44 %) ;
+   - **les 3 plus grandes évolutions**, en « avant barré → après » avec l'écart ▲, sans courbe ;
+   - une ligne Focus qui reprend le conseil (« Mort avant un objectif », 6 parties sur 15, « En faire mon objectif › »).
+3. **Empreinte simplifiée** gardée : une seule forme, le point faible nommé, la valeur au survol.
+4. **Aucune courbe décorative** sur le tableau de bord. Les seuls graphiques restants sont le radar (qui montre un point faible nommé) et la barre de forme sur 10 parties (des résultats, pas une courbe).
+
+**Lobby, cadres de récompense** :
+- **Même taille pour tous** : chaque cadre est dessiné dans la même boîte, la carte plus 10 % de chaque côté. Le dessin est étiré pour remplir la boîte, avec moins de 7 % de déformation entre formats. Fin des débordements par cadre : le triple dépassait de 14 à 20 %.
+- La carte garde une **marge de sécurité de 16 px** (contenu en retrait) : les couronnes et les ailes ne cachent ni le nom ni les chiffres.
+- **Nouveaux MVP et Grinder**, au style peint des combos :
+  - le MVP est tiré de MVP + Addicted : même métal doré et mêmes feuillages, les gemmes rouges deviennent des topazes ambrées ;
+  - le Grinder est tiré de Grinder + Addicted : même métal argenté et mêmes cristaux bleus, les gemmes rouges deviennent des saphirs.
+  Les gemmes rouges deviennent ainsi la marque d'Addicted dans chaque combo.
+- **Pour Front** :
+  - remplacer `src/assets/frames/mvp.webp` et `grinder.webp` par les fichiers `cadres-v3` ;
+  - dessiner tous les cadres dans la même boîte (`inset -10%`), en ignorant `AWARD_FRAME_GEOMETRY` ;
+  - passer la marge du contenu de la carte à 16 px ;
+  - mettre `frameReach` à jour : 10 % partout.
+  Le reflet MVP qui balaie le cadre reste.
+
+**Courbes de la v2** : une courbe reste seulement si elle **démontre** quelque chose, avec moments marqués, ligne de repère et phrase d'explication. Le bon exemple est l'analyse de la phase de laning.
+
+| Écran (fichier) | Courbe | Verdict |
+|---|---|---|
+| Tableau de bord, Dernières parties (`DashboardPage`, `MiniTimeline`) | courbe d'or par ligne | **retirée** avec le bloc |
+| Tableau de bord, Erreurs récurrentes (`DashboardPage`, `Sparkline`) | tendance sans repère | **retirée** avec le bloc |
+| Historique (`HistoryPage`, `MiniTimeline`) | courbe d'or par partie, sans axe | **retirer la courbe**, garder la bande de glyphes des moments |
+| Statistiques, aperçus (`StatsInsightsTab`, `Sparkline`) | monte ou descend, sans repère | **remplacer** par « avant → après ▲ écart », comme dans le bilan de la semaine |
+| Statistiques, accueil (`StatsLandingPage`, `ProgressionLineChart`) | moyennes au fil des snapshots | **justifier ou retirer** : ligne de repère du rang, changements de palier marqués, une phrase. Sinon, retirer |
+| Analytics / progression des objectifs (`ProgressChart`) | 2 séries d'objectifs | **justifier** : ligne de cible nommée, sessions validées en points pleins, une phrase « 3 sessions sur 5 au-dessus de la cible ». Sinon, compteur « X / Y sessions validées » |
+| Labo d'erreurs (`MistakeStatsPage`, `LineChart`) | nombre d'erreurs par semaine | **justifier** : ligne « ta base », marque du jour où l'objectif a commencé, une phrase. Sinon, retirer |
+| Stats collectives (`CollectiveStatsParts`, Lot 13) | courbes des 5 KPI et WR sur 8 semaines par joueur | **à trancher** (Lot 13 déjà validé) : retirer les courbes des KPI (l'écart est déjà écrit) et la colonne « 8 sem. » (garder ▲▼ et l'écart). Garder la courbe WR du détail joueur, avec une ligne 50 % et la meilleure et la pire semaine marquées |
+| Fiche d'essai (`TrialStatsView`, Lot 10) | Dmg/min par partie | **garder** : ligne de référence, V/D marquées, sélecteur |
+| Revue, une partie | courbe d'or avec glyphes aux minutes des moments | **garder** : moments marqués, ligne zéro |
+| Session d'équipe (`PlayerTimelineBlocks`) | courbe par joueur, moments marqués | **garder**, c'est le modèle de la phase de laning |
+
+## Lot 15 · Lobby : révélation de carte à chaque nouveau cadre (02/12, prototype)
+
+Demande de l'utilisateur : quand un joueur obtient un nouveau cadre, la carte apparaît d'abord pleine (dos de carte), la caméra zoome, la carte se fissure puis explose en éclats et révèle le champion (ou le skin), le fond de carte, le cadre et le pseudo. D'un cadre à un autre, la carte se reconstruit d'abord en dos plein, puis la même explosion révèle le nouveau cadre.
+
+Prototype : `v2/41-lobby-reveal.html`. Il se lance de lui-même ; on peut choisir la séquence 1 ou 2, les cadres A et B, le mouvement réduit et un ralenti ×4. Un clic sur la carte passe l'animation. Une liste à gauche montre les repères de son émis.
+
+**Séquence 1 · nouveau cadre** (3,3 s). Rôles : l'acteur principal est la carte, puis les éclats ; le soutien est le pseudo ; le décor est le halo et les étincelles.
+
+| Temps | Ce qui se passe |
+|---|---|
+| 0 → 0,38 s | Le dos de carte apparaît (opacité et échelle 0,94 → 1, sortie amortie) |
+| 0,38 → 1,9 s | La caméra s'approche (×1,16, accélération puis décélération). La gemme centrale bat deux fois, puis reste allumée |
+| 1,15 → 1,9 s | Les fissures partent de la gemme. 17 rayons qui ondulent et des segments d'anneaux, en lumière blanche chaude avec un liseré dans la couleur du cadre. Le front accélère et la caméra tremble de plus en plus (2 px au plus) |
+| 1,9 s | **Éclatement** : un flash de 160 ms et environ 150 éclats (le dos découpé selon les fissures). Ils partent de la gemme et viennent vers la caméra en profondeur (×1,9 au plus) en tournant. Ils passent dans la lumière, avec un reflet et une arête claire, retombent sous la gravité et s'éteignent en 1,3 s. 150 étincelles avec traînée, un coup de caméra de 5 px qui s'amortit |
+| 1,9 → 2,6 s | Derrière : la carte révélée (illustration du champion, fond, nom du champion, cadre) passe de 1,07 à 1, sa lumière blanche s'éteint, le halo de la couleur du cadre monte. La caméra revient à ×1 |
+| 2,15 s | Le pseudo apparaît au-dessus (opacité et 10 px de translation, 450 ms), avec « Nouveau cadre · … » |
+| 2,55 → 3,3 s | La bande de lumière passe une fois sur le cadre (le reflet MVP actuel) |
+
+**Séquence 2 · cadre A → cadre B** (≈ 4,7 s) :
+- 0 → 0,35 s : la carte A est montrée avec « Cadre actuel · … » ;
+- 0,35 → 1,4 s : les éclats du dos B arrivent de leur position d'explosion, l'explosion jouée à l'envers. Ceux de l'extérieur arrivent d'abord, la gemme se referme en dernier. Pendant ce temps, la carte A recule (×0,97) et s'efface ;
+- 1,4 → 1,85 s : verrouillage. Les fissures brillent une dernière fois puis se referment, avec une pulsation du halo ;
+- ensuite, la séquence 1 reprend au zoom, avec le cadre B.
+
+**Mouvement réduit** (`prefers-reduced-motion`, ou le bouton du prototype) : un fondu de 300 ms du dos (ou de la carte A) vers la carte révélée, et le pseudo en fondu de 200 ms. Pas de zoom, de tremblement, d'éclats ni de flash.
+
+**Interruption** : un clic amène à l'état final (carte révélée et pseudo). Relancer pendant une séquence repart proprement de zéro.
+
+**Technique** :
+- Un seul `<canvas>` 2D pour la carte, les fissures, les éclats et les étincelles.
+- Le pseudo est un élément HTML animé seulement en `opacity` et `transform`.
+- Les éclats sont découpés une fois dans un **atlas** : une texture pour le dessin, une pour la version éclairée, au lieu d'environ 300 canvas.
+- **Pré-tournage** : sous Windows, la première utilisation de chaque effet (fondu additif, dégradés, découpe) arrête une image de 50 à 160 ms, le temps que le navigateur prépare la carte graphique. La préparation joue donc 13 instants clés sur le canvas quasi invisible, à raison d'une image par instant : un `clearRect` complet efface les dessins en attente, donc les instants ne peuvent pas partager une image. Cela prend 85 à 100 ms, avant que le dos n'apparaisse.
+- Mesuré dans une vraie fenêtre (Edge, écran 240 Hz), en densité 1× et 2× : **aucune image au-dessus de 4,3 ms** pendant les deux séquences, contre des arrêts de 150 ms sans le pré-tournage. À re-mesurer sur une machine modeste avant de livrer.
+- Pour Front : le geste est rare (une fois par nouveau cadre), c'est le seul endroit du Lobby avec un budget « plaisir ». Rien d'autre ne bouge pendant la séquence. Le canvas est détruit à la fin et la carte normale reprend sa place.
+
+**Quand ça se déclenche** : une fois par nouveau cadre et par joueur, **à la prochaine ouverture du Lobby** par le joueur concerné, sur sa propre carte, qui est mise en avant au centre avant de reprendre sa place.
+- La séquence 1 se joue quand on passe d'aucun cadre à un cadre. La séquence 2 quand on passe d'un cadre à un autre (par exemple MVP → MVP + Grinder).
+- Le dernier cadre vu se mémorise par joueur et par cadre (côté compte, pour ne pas rejouer sur un autre appareil).
+- Les coéquipiers voient seulement la carte à jour, sans la séquence, sauf s'ils ouvrent la carte : une version courte, l'éclatement seul, 1,4 s.
+- Plusieurs cadres débloqués d'un coup : un seul passage, vers le cadre final.
+
+**Où vivent les dos de carte** :
+- `src/assets/card-backs/<cadre>.webp`, un par cadre (`mvp`, `grinder`, `addicted`, les combos, `triple`), au format du cadre (boîte carte + 10 %) ;
+- l'origine des fissures est la gemme centrale du dos, déclarée par fichier (`{ gem: [x %, y %] }` à côté de l'image) ;
+- un dos par défaut sert pour un cadre sans dos.
+
+Les deux dos envoyés par l'utilisateur (cadre doré, gemmes bleues et roses, ailes, saphir sombre central ; cadre acier, grands cristaux rouges et bleus) vont dans `assets/` dès réception. En attendant, le prototype dessine un dos provisoire (panneau sombre, treillis, médaillon et gemme) sous le vrai cadre peint.
+
+**Repères de son** (facultatifs, aucun fichier fourni). Le prototype émet ces événements :
+
+| Instant | Son suggéré |
+|---|---|
+| back · appear | souffle grave |
+| zoom · start | montée de tension |
+| crack · start | verre qui craque, en montée |
+| shatter | impact et pluie d'éclats de verre |
+| sheen | tintement léger |
+| reassemble · start | souffle inversé |
+| reassemble · lock | clac métallique |
+
+Le volume suit le réglage de l'app, et rien ne se joue en mouvement réduit.
+
+### Lot 15, correction 1 (02/12)
+
+Prototype à voir sur `http://localhost:5261/docs/design/refonte-ui/v2/41-lobby-reveal.html` (serveur `proto-root`).
+
+1. **Le dos de carte est plein et opaque.** Avant la fissure, rien de la carte n'est visible : ni fond, ni champion, ni nom. En attendant les illustrations de l'utilisateur (`src/assets/card-backs/<cadre>.webp`), chaque cadre a un dos provisoire peint dans ses couleurs, en deux familles inspirées de ses deux exemples :
+   - **orné** (MVP, Addicted, MVP + Grinder, MVP + Addicted, le triple) : toute la surface en damas de quatre-feuilles, rayons partant de la gemme, anneaux de filigrane festonnés, bande dorée, rosettes d'angle, cabochons sur l'anneau et les diagonales, deux gemmes taillées sur l'axe et une grande gemme taillée au centre (saphir sombre pour le triple, comme l'exemple a) ;
+   - **cristal** (Grinder, Grinder + Addicted) : acier entièrement pavé de cristaux facettés (bleus, ou bleus et rouges comme l'exemple b), joints d'acier, bande et rivets, une grande gemme taillée sur une monture octogonale.
+   Les fissures partent toujours de la gemme centrale.
+2. **Cadre A → cadre B : la reconstruction est supprimée.** La carte A (champion, fond, nom) **se retourne** :
+   - 0,35 → 0,6 s : A se referme jusqu'à la tranche, en s'assombrissant, soulevée de 4 % ;
+   - 0,6 → 0,92 s : le dos B s'ouvre ;
+   - 0,7 → 1,15 s : un reflet traverse B et le halo bat une fois.
+   Le pseudo disparaît au début du retournement. Ensuite, la séquence 1 reprend au zoom (fissure, éclatement, révélation de B). Durée totale : environ 3,9 s.
+   Repères de son : « flip » (carte qui pivote) et « back B · shown » (frappe sourde) remplacent « reassemble ».
+3. Toujours **aucune image au-dessus de 4,3 ms** dans les deux séquences, mesuré dans une vraie fenêtre, avec 100 ms de préparation.
+
+### Lot 15, correction 2 (02/12) : les vrais dos de carte
+
+Les deux dos fournis par l'utilisateur sont dans `src/assets/cards-backs/` (PNG d'origine, 832 × 1456, opaques, intacts).
+
+Copies compressées pour l'app et le prototype, recadrées sur la carte (marge noire retirée), à 720 × 1260 avec des coins arrondis :
+- `dos-or-orne.webp` (264 Ko, tiré de `…legendary_ornate…c707abdf…png`) : or orné, gemmes bleues et roses, ailes, saphir au centre ;
+- `dos-acier-cristal.webp` (168 Ko, tiré de `…ornate…empty_cente…d540e426…png`) : acier pavé de grands cristaux rouges et bleus, gemme rouge au centre.
+
+**Attribution** :
+
+| Dos | Cadres |
+|---|---|
+| Or orné | MVP, MVP + Grinder, MVP + Addicted, le triple |
+| Acier cristal | Grinder, Grinder + Addicted, Addicted |
+
+Un vrai dos est une carte complète avec sa propre bordure : il remplit seul la boîte du cadre (carte + 10 %), sans cadre posé dessus. Les fissures partent de sa gemme centrale, à 50 % / 48 % de la boîte, ce qui tombe juste sur les deux dos.
+
+Le prototype utilise les vrais dos par défaut. Un bouton « Dos » permet de revoir les dos provisoires.
+
+**Encore à faire** : avec deux dos pour sept cadres, la révélation n'annonce pas quel cadre arrive, puisque MVP et MVP + Grinder ont le même dos. Pour que chaque passage soit unique, il faudrait au moins un dos propre au triple (le rang légendaire) et un pour Addicted (rouge, braises). Sinon, le dos peut indiquer la famille et le cadre se découvre à l'explosion, ce qui fonctionne aussi.
+
+### Lot 15, correction 3 (02/12) : un dos par cadre
+
+L'utilisateur veut un dos différent pour chaque cadre. Les 7 dos sont reconstruits à partir de ses deux illustrations, en recolorant les pierres, les cristaux, le fond (et le métal) selon les pierres du cadre. Les PNG d'origine ne sont pas modifiés.
+
+- Script : `docs/design/refonte-ui/cadres-v3/dos-par-cadre.mjs`.
+- Sortie : `src/assets/cards-backs/dos-<cadre>.webp`, 720 × 1260 px, coins arrondis, 160 à 270 Ko chacun.
+
+| Cadre | Base | Recoloration |
+|---|---|---|
+| MVP | or orné | gemmes en topaze et ambre, fond bleu-vert passé en brun chaud |
+| MVP + Grinder | or orné | gemmes roses en saphir, l'or tourne à l'argent (comme le cadre argent et or) |
+| MVP + Addicted | or orné | toutes les gemmes en rubis, fond bordeaux |
+| Les trois | or orné | l'original (saphir central, gemmes roses et bleues) |
+| Grinder | acier cristal | tous les cristaux en saphir |
+| Addicted | acier cristal | tous les cristaux en rubis |
+| Grinder + Addicted | acier cristal | l'original (bleu en haut, rouge en bas) |
+
+Le prototype prend le dos du cadre B. Le bouton « Dos » montre encore les dos provisoires. Toujours aucune image au-dessus de 4,3 ms.
+
+**Limite** : ce sont des variantes de couleur de deux dessins, pas sept dessins. Pour que chaque cadre ait aussi sa propre forme, il faudra de nouvelles illustrations (Midjourney, même format 832 × 1456). Elles passeront par le même script ou le remplaceront.
+
+### Lot 15, correction 4 (02/12) : des motifs différents, pas seulement des couleurs
+
+L'utilisateur : « tu m'as juste changé les couleurs, je veux aussi des motifs différents ». Chaque dos est maintenant composé de deux couches.
+- **La bordure peinte de son propre cadre** : les 7 cadres sont différents (ailes, couronne, cristaux, braises, feuillages).
+- **Au centre, un motif symétrique propre à ce cadre**, découpé dans ses dos recolorés.
+
+| Cadre | Motif du centre |
+|---|---|
+| MVP | grand médallion doré en miroir 4 côtés (ailes et gemmes ambrées) |
+| Grinder | damier de losanges de saphir, 2 × 3 |
+| Addicted | losanges de rubis en écailles, 2 × 4 |
+| MVP + Grinder | médaillon argent ovale avec un œil de saphir |
+| MVP + Addicted | bandes dorées en miroir avec des rubis taillés |
+| Grinder + Addicted | grand cristal bleu en losange, éclats rouges |
+| Les trois | brocart or et rubis, 2 × 3, sous la couronne du cadre |
+
+- Script : `docs/design/refonte-ui/cadres-v3/dos-motifs.mjs`, à lancer après `dos-par-cadre.mjs`.
+- Sortie : `src/assets/cards-backs/dos-<cadre>.webp`. Les versions où seule la couleur change sont gardées en `dos-couleur-<cadre>.webp`, et les PNG d'origine restent intacts.
+- Le prototype les utilise et reste à 4,3 ms par image au plus.
+
+**Limite** : ce sont des compositions en miroir des deux illustrations fournies. Certains centres ont l'aspect symétrique d'un kaléidoscope, en particulier MVP + Grinder et Grinder + Addicted. Pour un rendu au niveau des originaux, la solution reste 7 illustrations dédiées, au format 832 × 1456. Graphic peut fournir les 7 descriptions Midjourney, une par cadre.
+
+### Lot 15, correction 5 (02/12) : la transition A → B devient une transmutation
+
+L'utilisateur trouvait le retournement trop générique (« transition PowerPoint »). La carte A **se transforme maintenant morceau par morceau** en dos B. Durée 2,0 s, puis le zoom, la fissure et l'explosion habituels.
+
+| Temps | Ce qui se passe |
+|---|---|
+| 0 → 0,55 s | A tient. Un reflet dans la couleur de A passe sur son cadre, la gemme de A s'allume, le pseudo s'efface |
+| 0,55 → 1,8 s | A est découpée en environ 380 tesselles en losange (18 px). Une onde partie de la gemme les retourne une à une, de l'intérieur vers les bords, en 0,34 s chacune et avec un léger décalage aléatoire. Chaque tesselle porte le morceau exact de A (portrait du champion, métal et gemmes du cadre A) puis le morceau correspondant du dos B. En basculant, elle se soulève (×1,22 au plus), pivote un peu, s'assombrit quand elle est de tranche, et son arête s'allume au moment du retournement |
+| même temps | Un anneau de lumière suit le front de l'onde ; sa couleur passe de celle de A à celle de B, et il projette des étincelles |
+| 1,62 → 2,0 s | B est en place, son halo bat une fois |
+
+- Repères de son : « transmute · charge » (bourdonnement qui monte), « transmute · wave » (cascade de tuiles qui claquent), « back B · lock » (frappe sourde et tintement).
+- Technique : les tesselles sont pré-découpées dans deux atlas (morceaux de A, morceaux de B), et une tesselle en vol coûte un `drawImage`. Mesuré : aucune image au-dessus de 4,3 ms, pour environ 215 ms de préparation.
+
+### Lot 15, correction 6 (02/12) : les dos Gemini de l'utilisateur
+
+Planche de 8 dos générée par l'utilisateur avec Gemini (1376 × 768), copiée dans `src/assets/cards-backs/gemini/`. Script : `docs/design/refonte-ui/cadres-v3/dos-gemini.mjs` (mode `hybrid`).
+
+Traitement de chaque dos :
+- découpe et détourage du fond blanc ;
+- agrandissement ×1,9 (Lanczos et léger renfort de netteté) ;
+- **allongement** de ≈ 0,9 au format 4:7 de la carte. Il combine un étirement vertical global ×1,2 et deux larges bandes étirées (15-37 % et 63-85 % du corps), ce qui laisse intacts les coins et la gemme centrale. Une répétition en miroir et un étirement de bandes fines ont été essayés et rejetés : zigzags et bavures.
+
+Sortie : `dos-<cadre>.webp` (720 × 1260), avec les ailes et la couronne gardées dans la marge.
+
+| Dos Gemini | Cadre |
+|---|---|
+| Or, topaze ambrée, laurier | MVP |
+| Or, rubis, laurier | MVP + Addicted |
+| Acier, ailes dorées, engrenages, saphir | MVP + Grinder |
+| Or, couronne de cristal, ailes, rubis | Les trois |
+| Acier bleu, saphir en losange | Grinder |
+| Bronze noirci, braises, rubis | Addicted |
+| Acier, cristaux bleus, rubis central | Grinder + Addicted |
+| Améthyste et ronces | aucun pour l'instant (`dos-extra-amethyste.webp`, gardé pour un futur cadre) |
+
+Ce n'est **pas de la vraie HD** : l'agrandissement ne crée pas de détail, et un agrandisseur IA (Real-ESRGAN ou équivalent) ferait mieux. Il reste un léger liseré blanc sur certains bords (le bas de MVP + Grinder). Le prototype est toujours à 4,3 ms par image au plus.
+
+Prompts d'animation vidéo pour comparer avec Gemini : `cadres-v3/PROMPTS_ANIMATION.md`.
+
+### Lot 15, correction 7 (02/12) : cadres et dos en HD, animation maison conservée
+
+L'utilisateur a passé les dos et les cadres en HD avec Upscayl (×8 ; `assets/hd-a-faire` → `assets/hd-fait`).
+
+Il a essayé les vidéos Gemini de transition (« fonte et reforge ») et **les abandonne** : le rendu n'est pas assez beau, et la taille du cadre change d'une vidéo à l'autre. **On garde la transmutation en tesselles** (correction 5). Les paires préparées dans `assets/hd-fait/paires/` ne servent plus.
+
+- **Dos HD** : script `cadres-v3/dos-hd.mjs`. Allongés au format 4:7 avec la méthode hybride, dans la boîte du cadre :
+  - `assets/hd-fait/dos-4-7/dos-<cadre>.png`, 1800 × 3150, la source ;
+  - `src/assets/cards-backs/dos-<cadre>.webp`, 720 × 1260, pour l'app et le prototype.
+- **Cadres HD** : `docs/design/refonte-ui/cadres-v3/hd/<cadre>.webp`, 1080 × 1890, chacun étiré à la même boîte (carte + 10 %, Lot 14 rév. 3), de 285 à 400 Ko. Le prototype les utilise.
+- **Pour Front** : remplacer `src/assets/frames/*.webp` par ces fichiers HD. La géométrie par cadre (`AWARD_FRAME_GEOMETRY`) devient inutile, comme prévu au Lot 14.
+- Performance : toujours 4 ms par image au plus, sur deux mesures.
+- **Cadrage du champion** (retour de l'utilisateur : un bout du cadre passait sur le champion). L'illustration ne couvre plus toute la carte, mais **l'ouverture réelle du cadre**. Elle est mesurée sur la transparence du cadre : remplissage depuis le centre, resserré sur les lignes du quart pour exclure les ornements qui débordent vers l'intérieur. L'illustration recouvre cette ouverture plus 6 px sous le bord intérieur, ancrée vers le haut pour garder le visage. Le nom du champion et le rang se calent sur le bas de l'ouverture.
+  Pour Front : calculer l'ouverture une fois par cadre (ou la déclarer à côté du fichier) et l'utiliser comme zone de l'illustration dans `PlayerCard`.
+
+### Lot 15, correction 8 (02/12) : cadres plus fins, pseudo vertical
+
+- **Cadres plus fins et moins encombrants.** Chaque cadre HD est dessiné en 9 morceaux autour de son ouverture mesurée :
+  - les coins et les bords sont réduits à 70 % de leur épaisseur ;
+  - les bords s'étirent seulement dans le sens de la longueur ;
+  - l'ouverture tombe 3 px à l'intérieur du bord de la carte.
+  Le champion occupe donc toute la carte et le cadre ne mord plus dessus. Les côtés et le bas tiennent dans la boîte carte + 10 %. Au-dessus, la carte a 90 px de marge pour que la couronne et les ailes dépassent sans être écrasées.
+  Pour Front : même découpe en 9 avec `border-image`, ou un rendu canvas. Les épaisseurs sont celles de l'ouverture mesurée × 0,7.
+- **Pseudo vertical**, comme dans l'app (`PlayerCard` › `CardName`) : écrit sur la carte, de haut en bas, le long du bord droit, dans la moitié basse. Big Shoulders 800, `#F3DCA4`, contour d'encre `#14091d` et ombre sombre. Il apparaît et se transforme avec la carte (tesselles, éclats). Au-dessus de la carte, il ne reste que la ligne « Nouveau cadre · … ». Le nom du champion en grand est retiré.
+- Mesuré : 4 ms par image au plus.
+- **Plus de vides entre le champion et le cadre** (retour de l'utilisateur). L'illustration ne s'arrête plus au rectangle d'ouverture : elle va jusqu'au vrai bord intérieur du cadre. Le cadre est rendu seul, puis on remplit son extérieur depuis les bords du canvas ; tout ce qui n'est pas extérieur reçoit l'illustration, sous le cadre.
+  Pour Front : même masque, calculé une fois par cadre et mis en cache, ou `mask-image` avec un masque PNG exporté par cadre.

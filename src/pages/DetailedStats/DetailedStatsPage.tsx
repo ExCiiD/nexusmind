@@ -90,7 +90,7 @@ export function DetailedStatsPage() {
             <GitCompare className="h-4 w-4" />
             Compare to opponent
             {compareOpponent && m.opponentChampion && (
-              <span className="font-normal opacity-80">(<ChampName id={m.opponentChampion} />)</span>
+              <span className="font-normal opacity-80">(<ChampName id={m.opponentChampion} inline size={16} />)</span>
             )}
           </Button>
         )}
@@ -107,7 +107,7 @@ export function DetailedStatsPage() {
           <Badge variant={m.win ? 'success' : 'destructive'} className="text-sm px-3 py-1">
             {m.win ? t('detailedStats.victory') : t('detailedStats.defeat')}
           </Badge>
-          <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} /></span>
+          <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} size={28} /></span>
           {m.opponentChampion && (
             <span className="text-sm text-hextech-text-dim">{t('history.matchup', { champion: m.opponentChampion })}</span>
           )}

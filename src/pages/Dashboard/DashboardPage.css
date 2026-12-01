@@ -1,0 +1,177 @@
+/*
+ * Tableau de bord, Lot 14 rév. 3, direction A « Cendre et or » (DIRECTION.md « Lot 14 », « révision 2 » and
+ * « révision 3 »; mock-up v2/39-dashboard-a-cendre-or). v1 × v2: v1's swirl ground, condensed capitals on the titles
+ * with the name in gold, bronze panels with a light top edge, a gold gradient button; v2's Sofia Sans in sentence
+ * case, spacing, severity glyphs, themes. Every colour is a theme token (or a mix of them), so the 14 themes and the
+ * custom one follow; « or plat » is --series-gold, the theme's gold that keeps APCA Lc 60 on its ground.
+ */
+.dash-v3 {
+  --dash-gold: var(--series-gold);
+  --dash-bronze: color-mix(in oklab, var(--series-gold) 42%, var(--rule));
+  --dash-panel: color-mix(in srgb, var(--surface) var(--app-panel-opacity, 90%), transparent);
+  --dash-well: color-mix(in srgb, var(--ground) 72%, transparent);
+  /* No stacking context of its own: the swirl (z-index -1, fixed) then sits in the app shell's, behind the sidebar
+     and the page like the app background it stands in for. */
+}
+
+/* v1's swirl, darkened and veiled by the ground (only when the app has no background of the user's own). */
+.dash-v3[data-swirl]::before,
+.dash-v3[data-swirl]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.dash-v3[data-swirl]::before {
+  background: var(--dash-swirl) center / cover;
+  filter: brightness(0.42) saturate(0.8);
+}
+.dash-v3[data-swirl]::after {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--ground) 93%, transparent) 0,
+    color-mix(in srgb, var(--ground) 60%, transparent) 40%,
+    color-mix(in srgb, var(--ground) 80%, transparent) 100%);
+}
+
+.dash-v3 .dash-panel {
+  background: var(--dash-panel);
+  border: 1px solid var(--dash-bronze);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--series-gold) 9%, transparent);
+}
+
+/* Titles: condensed capitals (v1), Big Shoulders as in the validated mock-up. */
+.dash-v3 .dash-h1,
+.dash-v3 .dash-bh .dash-title,
+.dash-v3 .dash-kicker,
+.dash-v3 .dash-num {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  letter-spacing: 0.04em;
+}
+.dash-v3 h1.dash-h1 {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+.dash-v3 .dash-h1 .dash-name { color: var(--dash-gold); }
+.dash-v3 .dash-bh h2.dash-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+.dash-v3 .dash-bh .dash-title svg { color: var(--dash-gold); }
+.dash-v3 .dash-kicker {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-low);
+}
+.dash-v3 .dash-num { letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+
+/* Primary button: gold gradient with its icon (v1). */
+.dash-v3 .dash-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: linear-gradient(180deg, var(--accent), color-mix(in oklab, var(--accent), black 16%));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent), black 40%), 0 4px 14px color-mix(in srgb, var(--accent) 20%, transparent);
+  transition: filter var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.dash-v3 .dash-primary:hover { filter: brightness(1.06); }
+.dash-v3 .dash-primary:active { transform: scale(0.98); }
+.dash-v3 .dash-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--dash-gold);
+  color: var(--dash-gold);
+  border-radius: 6px;
+  padding: 6px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.dash-v3 .dash-secondary:hover { background: color-mix(in srgb, var(--series-gold) 10%, transparent); }
+.dash-v3 .dash-clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--series-gold) 50%, transparent);
+  background: color-mix(in srgb, var(--series-gold) 8%, transparent);
+  color: var(--dash-gold);
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.dash-v3 .dash-clip:hover { background: color-mix(in srgb, var(--series-gold) 16%, transparent); }
+.dash-v3 .dash-link { font-size: 13px; color: var(--text-low); }
+.dash-v3 .dash-link:hover { color: var(--text-hi); text-decoration: underline; }
+
+/* The champion's art, faded to the left, warm and desaturated; it comes closer once (14 s). */
+.dash-v3 .dash-splash {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 72% 18%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 72%);
+  mask-image: linear-gradient(90deg, transparent 22%, #000 72%);
+  filter: saturate(0.85) brightness(0.6) sepia(0.15);
+  animation: dash-push 14s ease-out both;
+}
+.dash-v3 .dash-hero-veil {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 96%, transparent) 40%, transparent 80%);
+}
+/* Two square gold corners on the main block (the frames, without ornament). */
+.dash-v3 .dash-corners::before,
+.dash-v3 .dash-corners::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 2;
+}
+.dash-v3 .dash-corners::before { top: 6px; left: 6px; border-top: 2px solid var(--dash-gold); border-left: 2px solid var(--dash-gold); }
+.dash-v3 .dash-corners::after { bottom: 6px; right: 6px; border-bottom: 2px solid var(--dash-gold); border-right: 2px solid var(--dash-gold); }
+
+.dash-v3 .dash-moments { background: var(--dash-well); }
+.dash-v3 .dash-moments > li { animation: dash-in var(--dur-4) cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(350ms + var(--i, 0) * 70ms); }
+
+.dash-v3 .dash-lpbar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--series-gold), var(--accent));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--series-gold) 40%, transparent);
+  transform-origin: left;
+  animation: dash-grow 900ms 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.dash-v3 .dash-emblem-glow { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--series-gold) 35%, transparent)); }
+.dash-v3 .dash-radar-shape { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--series-gold) 40%, transparent)); }
+
+@keyframes dash-push { from { transform: scale(1.08); } to { transform: scale(1); } }
+@keyframes dash-in { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes dash-grow { from { transform: scaleX(0); } }
+
+/* Reduced motion (OS or Settings › Apparence): everything still, at its end state. */
+@media (prefers-reduced-motion: reduce) {
+  .dash-v3 .dash-splash, .dash-v3 .dash-moments > li, .dash-v3 .dash-lpbar > i { animation: none; }
+}
+:root[data-motion='reduced'] .dash-v3 .dash-splash,
+:root[data-motion='reduced'] .dash-v3 .dash-moments > li,
+:root[data-motion='reduced'] .dash-v3 .dash-lpbar > i { animation: none; }

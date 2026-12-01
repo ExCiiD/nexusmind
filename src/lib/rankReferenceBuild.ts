@@ -91,6 +91,32 @@ export function quantile(sorted: number[], p: number): number {
 const round = (x: number) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 100) / 100)
 
 /** Collects samples per role and metric, then freezes them into a table. */
+/** One game's metric rows, the unit the app stores per match (02/12) and the builder adds. */
+export interface GameSamples { patch: string; rows: Array<{ role: ReferenceRole; m: Partial<Record<ReferenceMetric, number>> }> }
+
+/** The samples of a ranked solo game of `season` (≥ 15 min), null when it does not count. */
+export function gameSamples(match: any, timeline: any | null, season: number): GameSamples | null {
+  const info = match?.info
+  if (info?.queueId !== 420 || !(Number(info.gameDuration) >= MIN_REFERENCE_DURATION_SEC)) return null
+  if (seasonYear(info) !== season) return null
+  const patch = String(info.gameVersion ?? '').split('.').slice(0, 2).join('.')
+  // One track and one objective read per team for the timeline figures.
+  const tr = timeline ? buildLedgerTrack(match, timeline) : null
+  const rules = new Map<number, ObjectiveRulesBlock | null>()
+  const rulesOf = (team: number) => {
+    if (!rules.has(team)) { try { rules.set(team, tr ? objectiveRules(match, timeline, team as 100 | 200, tr) : null) } catch { rules.set(team, null) } }
+    return rules.get(team) ?? null
+  }
+  const rows: GameSamples['rows'] = []
+  for (const p of info.participants ?? []) {
+    const role = p.teamPosition as ReferenceRole
+    if (!REFERENCE_ROLES.includes(role)) continue
+    const figures = tr ? timelineFigures(match, timeline, p.participantId, { track: tr, rules: rulesOf(p.teamId) }) : null
+    rows.push({ role, m: participantMetrics(match, timeline, p, figures) })
+  }
+  return { patch, rows }
+}
+
 export class ReferenceBuilder {
   private samples = new Map<ReferenceRole, Map<ReferenceMetric, number[]>>()
   private patches = new Set<string>()
@@ -98,29 +124,21 @@ export class ReferenceBuilder {
 
   /** Adds every participant of a ranked solo game of the current season (≥ 15 min); returns false when it is skipped. */
   addGame(match: any, timeline: any | null, season: number): boolean {
-    const info = match?.info
-    if (info?.queueId !== 420 || !(Number(info.gameDuration) >= MIN_REFERENCE_DURATION_SEC)) return false
-    if (seasonYear(info) !== season) return false
-    const ver = String(info.gameVersion ?? '').split('.').slice(0, 2).join('.')
-    this.patches.add(ver)
+    const s = gameSamples(match, timeline, season)
+    if (!s) return false
+    this.addSamples(s)
+    return true
+  }
+
+  /** Adds one game's samples (from gameSamples, possibly stored and read back: the app's local reference, 02/12). */
+  addSamples(s: GameSamples): void {
+    this.patches.add(s.patch)
     this.games++
-    // One track and one objective read per team for the timeline figures.
-    const tr = timeline ? buildLedgerTrack(match, timeline) : null
-    const rules = new Map<number, ObjectiveRulesBlock | null>()
-    const rulesOf = (team: number) => {
-      if (!rules.has(team)) { try { rules.set(team, tr ? objectiveRules(match, timeline, team as 100 | 200, tr) : null) } catch { rules.set(team, null) } }
-      return rules.get(team) ?? null
-    }
-    for (const p of info.participants ?? []) {
-      const role = p.teamPosition as ReferenceRole
-      if (!REFERENCE_ROLES.includes(role)) continue
-      const figures = tr ? timelineFigures(match, timeline, p.participantId, { track: tr, rules: rulesOf(p.teamId) }) : null
-      const m = participantMetrics(match, timeline, p, figures)
+    for (const { role, m } of s.rows) {
       const byRole = this.samples.get(role) ?? new Map<ReferenceMetric, number[]>()
       for (const [k, v] of Object.entries(m) as Array<[ReferenceMetric, number]>) if (Number.isFinite(v)) (byRole.get(k) ?? byRole.set(k, []).get(k)!).push(v)
       this.samples.set(role, byRole)
     }
-    return true
   }
 
   build(source: ReferenceSource, season: number, builtAt = new Date().toISOString()): RankReferenceTable {

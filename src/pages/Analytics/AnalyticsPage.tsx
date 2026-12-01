@@ -21,6 +21,7 @@ import { Calendar, ClipboardList, Info, Swords, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FundamentalFilter } from './FundamentalFilter'
 import { ProgressSummary } from './ProgressSummary'
+import { AnalyseFromDashboard } from './AnalyseFromDashboard'
 import { EmptyState, Skeleton, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { ANALYTICS_KEY, BADGES_KEY } from '@/lib/pageQueries'
@@ -302,6 +303,8 @@ export function AnalyticsPage() {
         </TabsList>
 
         <TabsContent value="analysis" className="space-y-6">
+          {/* Lot 14 (02/12): the weekly review, full footprint and coaching patterns that left the dashboard. */}
+          {activeTab === 'analysis' && <AnalyseFromDashboard />}
           {activeTab === 'analysis' && <StatsLandingPage view="analysis" />}
           {activeTab === 'analysis' && STATS_BLOCK}
         </TabsContent>

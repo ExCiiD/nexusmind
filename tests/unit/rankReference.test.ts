@@ -81,10 +81,10 @@ describe('building and reading a table', () => {
 })
 
 describe('the table shipped in the app', () => {
-  it('is the cache lobbies of 2026 today, labelled « joueurs de ton niveau », every role covered', () => {
+  it('is the cache lobbies of 2026, labelled as a sample (02/12), every role covered', () => {
     const t = currentReference(new Date(Date.UTC(2026, 10, 29)))!
     expect(t.source).toBe('lobbies')
-    expect(t.labelKey).toBe('refonte.reference.lobbies')
+    expect(t.labelKey).toBe('refonte.reference.frozen') // 02/12: the developer's lobbies are a sample, not « ton niveau »
     for (const r of roles) expect((t.roles as any)[r].kda.n).toBeGreaterThan(1000)
     expect(t.patches.every((p) => p.startsWith('16.'))).toBe(true)
     expect(currentReference(new Date(Date.UTC(2027, 0, 2)))).toBeNull()

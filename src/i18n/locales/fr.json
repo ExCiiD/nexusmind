@@ -972,6 +972,100 @@
     }
   },
   "dashboard": {
+    "v3": {
+      "hello": "Bon retour,",
+      "minutesAgo_one": "il y a {{count}} min",
+      "minutesAgo_other": "il y a {{count}} min",
+      "subtitle": {
+        "session_one": "Session en cours : {{count}} partie",
+        "session_other": "Session en cours : {{count}} parties",
+        "form_one": "{{winrate}} % de victoires sur ta dernière partie.",
+        "form_other": "{{winrate}} % de victoires sur tes {{count}} dernières."
+      },
+      "analyseLink": "Analyse ›",
+      "last": {
+        "title": "Dernière partie",
+        "none": "Pas encore de partie. Lance une classée : elle arrive ici dès la fin.",
+        "takeawayWorst": "Ton moment le plus coûteux : {{label}} à {{time}} ({{gold}}). C’est celui à revoir.",
+        "takeawayWorstNoGold": "Ton moment le plus coûteux : {{label}} à {{time}}. C’est celui à revoir.",
+        "takeawayBest": "Ton meilleur moment : {{label}} à {{time}}. Garde ce réflexe.",
+        "noMoments": "Les moments clés apparaissent une fois la partie analysée.",
+        "loadingMoments": "Lecture des moments clés…",
+        "noClip": "Pas d’enregistrement de ce moment : ouvre la revue.",
+        "rewatch": "Revoir la partie",
+        "details": "Détail de la partie ›",
+        "allGames": "Toutes tes parties ›"
+      },
+      "rank": {
+        "title": "Rang SoloQ",
+        "today": "{{delta}} aujourd’hui",
+        "toNext": "{{lp}} LP avant {{next}}",
+        "unranked": "Pas encore classé en SoloQ cette saison.",
+        "unavailable": "Rang indisponible pour l’instant (compte Riot à relier ou Riot ne répond pas).",
+        "form_one": "Forme : {{wins}} victoire sur ta dernière partie",
+        "form_other": "Forme : {{wins}} victoires sur tes {{count}} dernières parties"
+      },
+      "print": {
+        "title": "Empreinte",
+        "detail": "Détail ›",
+        "none": "L’empreinte apparaît après quelques parties classées.",
+        "weakestLead": "Ton point le plus faible :",
+        "hintHover": "Survole un axe pour sa valeur.",
+        "hintTap": "Touche un axe pour sa valeur.",
+        "value": "{{axis}} : {{score}} / 100",
+        "tip": "{{axis}} : {{score}}",
+        "aria": "Empreinte de performance sur 100 : {{list}}"
+      },
+      "goal": {
+        "title": "Ton objectif",
+        "plan": "Mon plan ›",
+        "none": "Pas de session en cours.",
+        "choose": "Choisis l’objectif de ta session.",
+        "continue": "Continuer la session",
+        "start": "Lancer une session",
+        "counter": "{{done}} parties réussies sur {{target}}",
+        "box": {
+          "ok": "Partie {{n}} : objectif tenu",
+          "ko": "Partie {{n}} : objectif raté",
+          "review": "Partie {{n}} : à revoir pour le savoir",
+          "todo": "Partie {{n}} : à jouer"
+        }
+      },
+      "next": {
+        "scrim": "Prochain scrim",
+        "event": "Prochain rendez-vous",
+        "planning": "Planning ›",
+        "vs": "vs {{name}}",
+        "available": "{{available}} joueurs sur {{total}} dispo",
+        "none": "Aucun scrim prévu.",
+        "noTeam": "Pas encore d’équipe.",
+        "findTeam": "Rejoindre une équipe ›"
+      },
+      "week": {
+        "title": "Bilan de la semaine",
+        "games_one": "{{count}} partie",
+        "games_other": "{{count}} parties",
+        "summary": ", {{wins}} victoires ({{winrate}} %), {{reviewed}} revues.",
+        "previous": "La semaine d’avant : {{winrate}} %.",
+        "noGames": "Pas encore de partie cette semaine.",
+        "changes": "Plus grandes évolutions",
+        "noChanges": "Les évolutions apparaissent après deux bilans de stats.",
+        "focus": "Focus :",
+        "coachFocus": "ton coach te fait travailler {{axis}}",
+        "support_one": "confirmé par {{count}} autre signal",
+        "support_other": "confirmé par {{count}} autres signaux",
+        "makeGoal": "En faire mon objectif ›"
+      },
+      "links": {
+        "label": "Aller plus loin",
+        "analyse": "Toutes tes stats → Analyse",
+        "collective": "Stats de l’équipe → Stats collectives",
+        "lab": "Erreurs qui reviennent → Labo d’erreurs"
+      },
+      "analyse": {
+        "title": "Ta semaine et ton empreinte, en détail"
+      }
+    },
     "firstRun": {
       "welcome": "Bienvenue, {{name}}. Voici ton travail après chaque partie, en trois étapes.",
       "honest": "Rien ne s’affiche ici tant que tu n’as pas joué : pas de chiffres inventés.",
@@ -1596,6 +1690,8 @@
       "sessions": "Sessions"
     },
     "gamesTab": {
+      "sheet": "Fiche",
+      "sheetTitle": "Fiche de cette partie",
       "empty": "Aucune partie récente. Joue quelques parties pour voir ton historique.",
       "reviewed": "Révisée",
       "unreviewed": "Non révisée",
@@ -1701,8 +1797,8 @@
     }
   },
   "statsAvg": {
-    "avgOf_one": "moyenne de {{count}} partie",
-    "avgOf_other": "moyenne de {{count}} parties",
+    "avgOf_one": "moy. de {{count}} partie",
+    "avgOf_other": "moy. de {{count}} parties",
     "subtitle": "Ce qui te fait gagner, tes moyennes et ta progression dans le temps",
     "empty": "Aucun snapshot. Clique sur « Calculer & Sauvegarder » pour générer ta première moyenne.",
     "progression": "Progression au fil du temps",
@@ -1737,8 +1833,6 @@
     "mainAccount": "{{name}} (principal)",
     "allAccounts": "Tous les comptes",
     "computing": "Calcul des statistiques…",
-    "avgOf_one": "moy. de {{count}} partie",
-    "avgOf_other": "moy. de {{count}} parties",
     "chart": {
       "tooltipNote": "Valeur entre parenthèses = indice (base 0)",
       "axisNote": "Axe Y = évolution en % depuis le premier snapshot · valeurs brutes visibles dans le tooltip"
@@ -2200,8 +2294,184 @@
     "gamesProgress": "{{done}} / {{total}} parties"
   },
   "team": {
+    "collective": {
+      "noFlex": "Exclure les flex",
+      "sheets": {
+        "title": "Moyennes des fiches de session",
+        "meta": "{{sessions}} sessions · {{games}} parties · {{timeline}} avec la timeline",
+        "hint": "Ce que montrent les fiches de session d’équipe, en moyenne par partie sur la période et la source choisies.",
+        "objectives": "Objectifs par partie",
+        "usThem": "nous – eux",
+        "obj": {
+          "dragons": "Dragons",
+          "elder": "Elder",
+          "grubs": "Grubs",
+          "herald": "Herald",
+          "baron": "Baron",
+          "towers": "Tours"
+        },
+        "firsts": "Premiers",
+        "firstsNote": "part des parties où on l’a eu",
+        "first": {
+          "blood": "First blood",
+          "tower": "Première tour",
+          "dragon": "Premier dragon",
+          "herald": "Premier Herald"
+        },
+        "gold": "Avance en gold",
+        "goldNote": "moyenne, au même instant",
+        "ahead15": "Devant à 15:00",
+        "lostAhead": "Perdues en menant",
+        "fights": "Combats et setup",
+        "conversion": "Combats gagnés convertis",
+        "setup": "Setup avant objectif",
+        "setupOf": "Setup {{kind}}",
+        "setupValue": "{{taken}} pris · {{lost}} perdus · {{contested}} contestés",
+        "deaths": "Morts par phase",
+        "deathsNote": "par partie avec timeline",
+        "deathsValue": "{{isolated}} isolées · {{grouped}} groupées",
+        "phase": {
+          "early": "Early",
+          "mid": "Mid game",
+          "late": "Late game"
+        },
+        "sides": "Côté et durée",
+        "short": "Parties courtes",
+        "medium": "Parties moyennes",
+        "long": "Parties longues",
+        "playerTitle_one": "Fiches de session : {{count}} partie",
+        "playerTitle_other": "Fiches de session : {{count}} parties",
+        "playerTimeline": "Par partie",
+        "perGameTimeline_one": "sur {{count}} partie avec timeline",
+        "perGameTimeline_other": "sur {{count}} parties avec timeline",
+        "deathsBefore14": "Morts avant 14:00",
+        "isolatedDeaths": "Morts isolées après 14:00",
+        "isolatedKills": "Kills isolés",
+        "plates": "Plates",
+        "vsOpponent": "Face au vis-à-vis",
+        "meanNote": "moyennes",
+        "end": "Fin de partie",
+        "goldVsTeam": "Gold vs moyenne de l’équipe",
+        "xpVsTeam": "XP vs moyenne de l’équipe",
+        "playerObjectives": "Objectifs",
+        "participated": "participations / pris par l’équipe",
+        "kind": {
+          "dragon": "Dragons",
+          "elder": "Elder",
+          "grubs": "Grubs",
+          "herald": "Herald",
+          "baron": "Baron",
+          "tower": "Tours"
+        },
+        "extras": "Extras",
+        "soloKills": "Solo kills par partie",
+        "firstBlood": "Impliqué dans le first blood",
+        "timeDead": "Temps mort",
+        "deathsSummary": "Morts",
+        "killsSummary": "Kills",
+        "events": "{{total}} / partie · {{early}} en early · {{isolated}} isolés sur {{judged}}"
+      },
+      "source": "Source",
+      "sources": {
+        "all": "Toutes les sources",
+        "flex": "Flex",
+        "scrim": "Scrim",
+        "tournament": "Tournoi"
+      },
+      "period": "Période",
+      "periods": {
+        "7d": "7 j",
+        "30d": "30 j",
+        "split": "Split"
+      },
+      "minTogether": "Min. ensemble",
+      "manageImports": "Gérer les imports",
+      "updated": "Mis à jour {{when}}",
+      "progress": "Calcul… {{done}} / {{total}}",
+      "progressKeep": "Calcul… {{done}} parties sur {{total}} : les chiffres connus restent affichés.",
+      "computing": "Calcul…",
+      "compute": "Calculer les stats",
+      "computingLong": "Calcul des stats en cours…",
+      "computingKeep": "Calcul… les chiffres affichés restent ceux du dernier calcul.",
+      "emptyTitle": "Pas encore de stats pour ce filtre",
+      "emptyHint": "Clique sur « Calculer les stats ». Le résultat reste en mémoire pour la prochaine fois.",
+      "noneTitle": {
+        "all": "Aucune partie d’équipe",
+        "flex": "Aucune partie flex ensemble",
+        "scrim": "Aucun scrim importé",
+        "tournament": "Aucun tournoi importé"
+      },
+      "noneImported": "Les stats apparaissent dès qu’une partie est importée.",
+      "noneFlex": "Aucune partie flex récente où au moins {{n}} joueurs du roster jouent ensemble.",
+      "import": "Importer des parties",
+      "players": "Joueurs",
+      "playersHint": "moyenne par partie · clique un en-tête pour trier, une ligne pour le détail",
+      "above": "au-dessus du repère du rôle",
+      "below": "en dessous",
+      "refShort": "repère : {{label}}, même rôle · colonnes en clair",
+      "refLegend": "Repère : {{label}}, même rôle.",
+      "gapAbove": "{{pct}} % au-dessus du repère du rôle ({{ref}}, repère SoloQ)",
+      "gapBelow": "{{pct}} % en dessous du repère du rôle ({{ref}}, repère SoloQ)",
+      "col": {
+        "games": "Parties",
+        "trend": "8 sem."
+      },
+      "trendSoon": "courbe dès 4 semaines",
+      "trendLabel": "{{from}} % → {{to}} % sur 8 semaines",
+      "fewGames": "peu de parties",
+      "fewGamesLong": "Moins de {{min}} parties : pas de repère ni de courbe, les chiffres restent tels quels.",
+      "teamRow": "Équipe",
+      "teamRowHint": "total ou moyenne",
+      "gamesCount_one": "{{count}} partie",
+      "gamesCount_other": "{{count}} parties",
+      "noReference": "Pas de repère de rôle pour cette saison.",
+      "kpi": {
+        "wr": "Winrate ensemble",
+        "record": "{{wins}} V · {{losses}} D",
+        "wrPooled": "résultats des joueurs mis en commun",
+        "vsBefore": "vs les 30 j d’avant",
+        "vsBefore7": "vs les 7 j d’avant",
+        "games": "Parties",
+        "sources": "{{flex}} flex · {{scrim}} scrim · {{tournament}} tournoi",
+        "kda": "KDA équipe",
+        "kdaSub": "{{k}} / {{d}} / {{a}} par partie",
+        "gm": "Gold / min équipe",
+        "dmgm": "Dmg / min équipe {{v}}",
+        "vs": "Vision / partie",
+        "wards": "{{wp}} wards posées · {{wk}} détruites"
+      },
+      "carry": {
+        "title": "Qui porte l’équipe",
+        "hint": "Part de chaque joueur dans le total de l’équipe, par partie, sur des échelles communes.",
+        "goldToDmg": "Gold → Dégâts",
+        "rowLabel": "{{gold}} % du gold, {{dmg}} % des dégâts",
+        "givers_one": "{{names}} rend plus de dégâts que le gold qu’il prend (trait vert).",
+        "givers_other": "{{names}} rendent plus de dégâts que le gold qu’ils prennent (trait vert).",
+        "takers_one": "{{names}} en rend moins : la colonne Eff. le dit en un chiffre, normal pour certains rôles.",
+        "takers_other": "{{names}} en rendent moins : la colonne Eff. le dit en un chiffre, normal pour certains rôles."
+      },
+      "detail": {
+        "record": "{{wins}} V · {{losses}} D",
+        "played": "{{n}}/{{total}} parties",
+        "vsRef": "{{pct}} % vs repère",
+        "perGame": "{{v}} par partie",
+        "dmgPerMin": "Dégâts/min",
+        "taken": "Encaissés",
+        "teamShare": "{{pct}} % de l’équipe",
+        "cc": "Score CC",
+        "wards": "{{wp}} posées · {{wk}} détruites · {{pink}} pinks",
+        "byChampion": "Par champion",
+        "weekly": "Winrate par semaine"
+      },
+      "backToCards": "Retour aux cartes",
+      "fullTable": "Tableau complet (23 colonnes)",
+      "fullTableHint": "Le nom reste collé à gauche quand tu fais défiler les colonnes."
+    },
     "activeTeam": "Équipe active",
     "tabs": {
+      "collective": "Stats",
+      "importsScrim": "Imports scrim",
+      "importsTournament": "Imports tournoi",
       "roster": "Roster",
       "pool": "Champion Pool",
       "draft": "Draft Sim",
@@ -3776,6 +4046,9 @@
       "title": "Ce qui compte pour toi",
       "higher": "plus → plus de victoires",
       "lower": "moins → plus de victoires",
+      "favourable": "en ta faveur : {{fav}} % de victoires, sinon {{other}} %",
+      "above": "au-dessus de {{value}} : {{fav}} % de victoires, sinon {{other}} %",
+      "below": "jusqu’à {{value}} : {{fav}} % de victoires, au-delà {{other}} %",
       "explain": "Régression logistique locale sur tes {{n}} dernières parties : une corrélation, pas une garantie. Levier principal : {{objective}}."
     },
     "metrics": {
@@ -5495,8 +5768,7 @@
     "ranking": {
       "title": "Classement par fréquence",
       "none": "Aucune erreur de cette famille sur la période.",
-      "legend": "Rouge : erreurs qui coûtent des combats ou des objectifs · Ambre : vision et tempo · Bleu : micro. La dernière colonne compare ton taux de victoire avec et sans cette erreur.",
-      "costTitle": "Écart de taux de victoire : parties avec cette erreur moins parties analysées sans cette erreur (au moins 3 parties sans)"
+      "legend": "Longueur de la barre : combien de fois, par rapport à l’erreur la plus fréquente. Ses teintes : la gravité (ci-dessus) ; survole une barre pour le détail. « Effet sur tes victoires » compare ton taux de victoire avec et sans cette erreur."
     },
     "trend": {
       "title": "Évolution",
@@ -5622,10 +5894,16 @@
       "colError": "Erreur",
       "colN": "n",
       "colPerGame": "Par partie",
-      "colCost": "Écart de victoires",
+      "colCost": "Effet sur tes victoires",
       "thresholds": "Seuils des glyphes",
       "colGold": "Coût moyen",
-      "goldTip": "Moyenne sur {{n}} occurrence(s) dont le coût est connu, sur {{count}}."
+      "helpLabel": "Comment c’est calculé : {{col}}",
+      "goldHelp": "L’or que ton équipe perd dans la foulée de cette erreur : la prime de ta mort et le farm perdu jusqu’à 30 s après ta réapparition (ou pendant la minute qui suit si tu ne meurs pas), plus ce que l’adversaire prend pendant ce temps (plaques, tours, objectifs, kills), moins ce que ton équipe reprend ailleurs. C’est la moyenne des fois où on peut le mesurer.",
+      "goldTip_one": "Moyenne sur {{count}} mesurable sur {{total}}.",
+      "goldTip_other": "Moyenne sur {{count}} mesurables sur {{total}}.",
+      "costHelp": "Ton taux de victoire dans les parties où cette erreur arrive, moins celui des parties analysées où elle n’arrive pas. Les erreurs anodines et le temps mort ne comptent pas. Il faut au moins 2 parties avec et 3 sans. Ce n’est pas un nombre de LP.",
+      "costTip": "Tu gagnes {{with}} % des parties où cette erreur arrive, contre {{without}} % sans ({{withGames}} parties / {{withoutGames}} parties). Ce n’est pas un nombre de LP.",
+      "costNone": "Pas assez de parties pour comparer : il en faut au moins 2 avec cette erreur et 3 sans."
     }
   },
   "record": {
@@ -7137,6 +7415,9 @@
     "toFix": "à corriger"
   },
   "teamCollective": {
+    "deathsListTip": "Voir ces morts : qui, quel champion, quand",
+    "deathsCount_one": "{{count}} mort",
+    "deathsCount_other": "{{count}} morts",
     "title": "Stats collectives",
     "reading": "Lecture des timelines…",
     "sideBlue": "Bleu",
@@ -7251,6 +7532,17 @@
     "netKills_other": "+{{count}} kills"
   },
   "prioRules": {
+    "justifiedByTitle": "Objectifs justifiés, par raison",
+    "examplesTitle": "Exemples datés",
+    "reason": {"outnumbered":"nous étions moins nombreux","jungle-out":"notre jungler était mort","jungle-away":"notre jungler était de l’autre côté de la carte","garbage":"partie jouée d’avance"},
+    "verdict": {"traded":"échangé","no-trade":"sans échange","justified":"justifié"},
+    "kindOne": {"dragon":"Dragon","elder":"Elder","grubs":"Grubs","herald":"Herald","baron":"Baron"},
+    "exampleLine": "{{kind}} cédé : {{verdict}}",
+    "verdictHelp": "Échangé : ce que tu as pris de l’autre côté vaut au moins l’objectif cédé. Sans échange : rien d’équivalent pris ailleurs. Justifié : une des raisons ci-dessus.",
+    "sectionPrio": "Prio",
+    "sectionCrossmap": "Crossmap",
+    "sectionDuo": "Duo botlane",
+    "crossExplain": "Ce que tu prends de l’autre côté de la carte quand l’équipe adverse prend un objectif : tu le contestes, tu l’échanges ou tu le laisses.",
     "title": "Prio, crossmap & duo",
     "partlyEstimated": "En partie estimé",
     "sure_one": "{{count}} sûre",
@@ -8118,6 +8410,8 @@
     "reference": {
       "lobbies": "joueurs de ton niveau",
       "emerald2": "Émeraude mid",
+      "local": "joueurs de ton niveau",
+      "frozen": "échantillon Ascend (Émeraude-Diamant)",
       "help": "Où se place ta moyenne parmi les parties de joueurs de ton niveau."
     }
   },

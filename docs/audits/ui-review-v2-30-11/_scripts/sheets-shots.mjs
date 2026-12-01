@@ -1,0 +1,26 @@
+// Historique rows (session sheet + game sheet buttons), the solo sheet sections, and the team deaths list: node sheets-shots.mjs [port]
+import { chromium } from 'playwright'
+const port = process.argv[2] ?? '5199'
+const out = 'D:/DEV/NexusMind/NexusMind/docs/audits/ui-review-v2-30-11/shots/'
+const b = await chromium.launch({ channel: 'msedge' })
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })
+const p = await ctx.newPage()
+await p.addInitScript(() => { localStorage.setItem('nexusmind_lang', 'fr'); localStorage.setItem('i18nextLng', 'fr') })
+await p.goto(`http://localhost:${port}/#/history`)
+await p.waitForTimeout(3500)
+await p.addStyleTag({ content: '[data-testid="auto-session-bubble"],[data-testid="auto-session-pill"]{display:none!important}' })
+console.log('session sheet buttons:', await p.getByRole('button', { name: /Fiche de session/ }).count(), '| game sheet buttons:', await p.getByRole('button', { name: /^Fiche$/ }).count())
+await p.screenshot({ path: out + 'history-sheets.png' })
+await p.getByRole('button', { name: /^Fiche$/ }).first().click()
+await p.waitForTimeout(3500)
+console.log('after game-sheet click:', await p.evaluate(() => location.hash))
+await p.screenshot({ path: out + 'solo-game-sheet.png' })
+await p.goto(`http://localhost:${port}/#/history`)
+await p.waitForTimeout(3000)
+await p.getByRole('button', { name: /Fiche de session/ }).first().click()
+await p.waitForTimeout(3500)
+console.log('after session-sheet click:', await p.evaluate(() => location.hash))
+const prio = await p.locator('h3', { hasText: /^(Prio|Crossmap|Duo botlane)$/i }).allTextContents()
+console.log('sections:', prio.join(' | '))
+await p.screenshot({ path: out + 'solo-session-sheet.png', fullPage: true })
+await b.close()

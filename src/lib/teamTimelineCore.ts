@@ -11,6 +11,7 @@ import type {
   ObjectiveKind, TeamGameSource, TeamGameTimeline, TeamObjectivesFilters, TeamObjectivesSummary, TeamSide, TeamTimelineEvent,
 } from './analyst'
 import { objectiveRules, hasCurrentObjectiveRules } from './microReview/objectiveRules'
+import { wardFigures, wardReads } from './microReview/wardReads'
 import type { TimelineKillEvent, TimelineObjectiveEvent, TimelinePlayerSeries, TimelinePlayers, TimelineWardEvent } from './playerSessionStatsCore'
 
 /** Bump when the extraction changes: summaries cached with an older version are extracted again. */
@@ -125,7 +126,15 @@ export function extractTeamTimeline(match: any, timeline: any, meta: ExtractMeta
   const playersBlock = extractTimelinePlayers(frames, (pid) => teamOf(pid), us)
   if (playersBlock) {
     // Prio / crossmap / duo (27/11/2026): read from the raw timeline now, since the summary keeps no enemy positions. Never blocks the summary.
-    try { const rules = objectiveRules(match, timeline, us); if (rules) playersBlock.objectiveRules = rules } catch { /* the figures stay unknown */ }
+    let rules: ReturnType<typeof objectiveRules> = null
+    try { rules = objectiveRules(match, timeline, us); if (rules) playersBlock.objectiveRules = rules } catch { /* the figures stay unknown */ }
+    // Wards read (02/12): small per-player figures, never the ward list (the summary is shared).
+    try {
+      const reads = wardReads(match, timeline, { rules: { [us]: rules } as Partial<Record<100 | 200, typeof rules>> })
+      if (reads) {
+        playersBlock.wardFigures = Object.fromEntries((info.participants ?? []).filter((p: any) => p.teamId === us).map((p: any) => [String(p.participantId), wardFigures(reads, { pid: p.participantId })]))
+      }
+    } catch { /* the ward figures stay unknown */ }
   }
   const ourTeam = (info.teams ?? []).find((t: any) => t.teamId === us)
   const start = info.gameStartTimestamp ?? info.gameCreation
@@ -239,7 +248,8 @@ export function hasWardEvents(v: TeamGameTimeline): boolean {
 
 /** The summary has the prio / crossmap / duo reading of the current version (older summaries get it from the local raw timeline, never from Riot). */
 export function hasObjectiveRules(v: TeamGameTimeline): boolean {
-  return hasCurrentObjectiveRules(v.players?.objectiveRules)
+  // 02/12: a summary without the ward reads is read again too (from the local raw timeline, never Riot).
+  return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures
 }
 
 /** A cached summary still valid for this code (else it is extracted again). */

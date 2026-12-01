@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { formatGameTime, formatKDA } from '@/lib/utils'
 import { ObjectiveKpiPicker } from './ObjectiveKpiPicker'
 import type { WizardState } from '../ExternalReviewWizard'
+import { ChampName } from '@/components/ChampName'
 
 interface Props {
   state: WizardState
@@ -59,7 +60,7 @@ export function ExternalReviewGamesStep({ state, onChange, creating, onCreate, o
             <div className={cn('w-1 h-8 rounded-full shrink-0', g.win ? 'bg-green-500' : 'bg-red-500')} aria-hidden />
             <span className="sr-only">{g.win ? t('externalReview.win') : t('externalReview.loss')}</span>
             <div className="flex-1 min-w-0">
-              <span className="font-semibold text-hextech-text-bright">{g.champion}</span>
+              <span className="font-semibold text-hextech-text-bright"><ChampName id={g.champion} size={24} /></span>
               {g.opponentChampion && (
                 <span className="text-hextech-text-dim text-xs ml-1">{t('externalReview.vs', { champion: g.opponentChampion })}</span>
               )}

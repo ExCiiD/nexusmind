@@ -216,6 +216,9 @@ describe('deaths: isolated vs grouped by phase', () => {
     expect(d.mid).toEqual({ isolated: 1, grouped: 0, unknown: 0 })
     expect(d.late).toEqual({ isolated: 0, grouped: 1, unknown: 1 })
     expect(d.total).toBe(5)
+    // Every count lists its deaths (who, when, zone), so a number can be opened.
+    expect(d.events).toHaveLength(5)
+    expect(d.events!.filter((e) => e.phase === 'early' && e.zone === 'isolated')).toHaveLength(1)
   })
 
   it('no positions in the summary: the game has no death breakdown (null, not zero)', () => {

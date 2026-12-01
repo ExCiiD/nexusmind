@@ -246,7 +246,16 @@ export function AssistantCard({ moment, gameId, refreshKey, className, footer }:
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate text-xs text-hextech-text">{t(`assistant.metrics.${d.metric}`)}</span>
                   <span className="shrink-0 text-[11px] text-hextech-text-dim">
-                    {t(d.direction === 'higher' ? 'assistant.drivers.higher' : 'assistant.drivers.lower')}
+                    {/* 02/12: the player's own games split, never the model's sign alone (« moins → plus de victoires » read as nonsense). */}
+                    {d.split
+                      ? d.split.kind === 'zero'
+                        ? t('assistant.drivers.favourable', { fav: d.split[d.split.favourable].winRate, other: d.split[d.split.favourable === 'above' ? 'below' : 'above'].winRate })
+                        : t(d.split.favourable === 'above' ? 'assistant.drivers.above' : 'assistant.drivers.below', {
+                          value: Math.round(d.split.threshold * 10) / 10,
+                          fav: d.split[d.split.favourable].winRate,
+                          other: d.split[d.split.favourable === 'above' ? 'below' : 'above'].winRate,
+                        })
+                      : t(d.direction === 'higher' ? 'assistant.drivers.higher' : 'assistant.drivers.lower')}
                   </span>
                 </div>
                 <div className="h-1.5 rounded bg-hextech-elevated overflow-hidden">
@@ -316,7 +325,7 @@ function ActionRow({
               onClick={() => navigate(c.recordingId ? `/record/${c.recordingId}?at=${c.gameTimeSec}` : `/lane-phase/${c.gameId}`)}
             >
               <PlayCircle className="h-3 w-3 text-hextech-cyan" />
-              <ChampName id={c.champion} /> {formatTime(c.gameTimeSec)}
+              <ChampName id={c.champion} inline size={16} /> {formatTime(c.gameTimeSec)}
             </button>
           ))}
         </div>

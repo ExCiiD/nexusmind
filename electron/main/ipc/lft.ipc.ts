@@ -138,8 +138,25 @@ export async function readMySoloLft(force: boolean): Promise<{ member: SoloLftMe
   }
 }
 
+/**
+ * The active user's own Solo/Duo and Flex rank (dashboard « Rang SoloQ », Lot 14): the same league-v4 read and
+ * 5-minute cache as the roster, without the solo-pool scan of `lft:my-solo`.
+ */
+export async function readMyRank(force: boolean): Promise<MemberRankResult | null> {
+  const user = await getPrisma().user.findFirst({ where: { isActive: true } })
+  if (!user) return null
+  if (!user.puuid || !user.region) return { memberId: 'me', status: 'no-riot-id' }
+  try {
+    const { ranks, at } = await ranksOf(user.puuid, user.region, force)
+    return { memberId: 'me', status: 'ok', ranks, fetchedAt: at }
+  } catch (err) {
+    return errorResult('me', err)
+  }
+}
+
 export function registerLftHandlers(): void {
   validatedHandle('lft:my-solo', z.tuple([z.object({ force: z.boolean().optional() }).optional()]), (_e, opts) => readMySoloLft(!!opts?.force))
+  validatedHandle('rank:mine', z.tuple([z.object({ force: z.boolean().optional() }).optional()]), (_e, opts) => readMyRank(!!opts?.force))
 
   validatedHandle(
     'team:member-ranks',

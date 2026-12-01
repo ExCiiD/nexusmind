@@ -21,6 +21,8 @@ import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { historyApi, type HistoryGame, type HistoryObjective, type SideTotals, type TeamSessionHistoryDetail, type TeamTotals } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { nf } from '@/lib/format'
+import { ChampName } from '@/components/ChampName'
+import { championDisplayName } from '@/lib/championDisplay'
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-md border border-rule bg-surface p-4'
@@ -321,7 +323,7 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
             {rows.map((p) => {
               const duel = duels.find((d) => d.role === p.role)
               const isOpen = open === p.memberId
-              const champ = p.byChampion.map((c) => c.championKey).join(', ')
+              const champ = p.byChampion.map((c) => championDisplayName(c.championKey)).join(', ')
               const a = p.averages
               return (
                 <Fragment key={p.memberId}>
@@ -334,7 +336,7 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
                       {whole && <span className="ml-1 font-normal text-ink-low">({t('teamSessions.detail.gamesCount', { count: p.gamesPlayed })})</span>}
                     </td>
                     <td className="px-2 py-2 text-[11px] font-medium text-ink-low">{p.role === 'MID' ? 'Mid' : p.role === 'JUNGLE' ? 'Jungle' : p.role === 'TOP' ? 'Top' : p.role === 'SUPPORT' ? 'Support' : p.role}</td>
-                    <td className="max-w-[140px] truncate px-2 py-1.5 text-ink" title={champ}>{champ || '—'}</td>
+                    <td className="max-w-[140px] truncate px-2 py-1.5 text-ink" title={champ}>{p.byChampion.length === 0 ? '—' : <span className="flex items-center gap-1">{p.byChampion.slice(0, 5).map((c) => <ChampName key={c.championKey} id={c.championKey} size={20} />)}{p.byChampion.length > 5 && <span className="text-xs text-ink-low">+{p.byChampion.length - 5}</span>}</span>}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{nf(a.kda, 2)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{nf(a.csPerMin, 1)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums tabular-nums">{Math.round(a.goldPerMin)}</td>

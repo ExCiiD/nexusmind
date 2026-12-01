@@ -73,6 +73,15 @@ vérification d'objectif et assistant.
 
 ## 4. Points ouverts connus (à garder en tête)
 
+- **Positions (02/12)** : `positionTrack.ts` place chaque joueur entre les ancres de la timeline (relevés, kills, monstres,
+  bâtiments, plaques, achats, réapparitions), avec un rayon de confiance. `ledgerCore.posInfoAt` le donne à tous les ledgers.
+  Une lecture dont le rayon dépasse la taille de la zone ne prouve rien. Au milieu d'une minute calme, l'erreur reste
+  de 3 500 à 4 500 unités : seule la minimap des enregistrements fera mieux (rapport `RAPPORT_02-12_precision_positions.md`
+  § 5). `anomalyDetector.posAt` garde l'ancienne droite (chantier à part).
+- **Niveau, or, XP, état d'équipe (02/12)** : `timelineState.ts` (`tr.state`) donne le niveau exact (événements `LEVEL_UP`, aussi pour les
+  timers de réapparition), l'or et l'XP à l'instant (droite + primes de kill) et `teamCall` avec une marge (« incertain »).
+  Ne plus lire `goldOf(floor(t))` pour un instant : audit complet dans `RAPPORT_02-12_precision_positions.md` § 7.
+
 - M8 `solo-baron-died` compte encore toute mort à la fosse du haut dès 8:00 (Larves, Héraut) — D1 de `DONNEES_JEU_2026.md`.
 - Respawn des niveaux 19-20 (quête top) lu comme niveau 18, faute de source.
 - Krugs et Gromp à 1:07 en 2026 (texte des fondamentaux).

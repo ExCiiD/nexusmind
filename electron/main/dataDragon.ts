@@ -68,3 +68,8 @@ export async function getChampionIdToKey(): Promise<Record<number, string>> {
   })()
   return inflightIdToKey
 }
+
+/** The latest Data Dragon version (cached 24 h; the fallback version on a network failure). */
+export function getDataDragonVersion(): Promise<string> {
+  return fetchLatestVersion()
+}

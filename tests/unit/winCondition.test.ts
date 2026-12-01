@@ -97,21 +97,24 @@ describe('leader weight (W2)', () => {
     expect(res.get('a')!.weightReason?.kind).toBe('leader')
     expect(res.get('b')!.weight).toBeUndefined()
     expect(res.get('c')!.weight).toBeUndefined()
-    expect(TIER_VERSION).toBe(3)
+    expect(TIER_VERSION).toBe(4)
   })
 })
 
 describe('deaths and fights around the win conditions (from 14:00)', () => {
   const far = { x: 12000, y: 1500 }
   it('alone far from our win condition: tagged; near it: not', () => {
-    const g = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: (m) => (m >= 16 ? far : { x: 6500, y: 6500 }) }, events: { 16: [kill(16 * 60000 + 30000, 3, 8, far)] } })
+    const g = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: (m) => (m >= 16 ? far : { x: 6500, y: 6500 }) }, events: { 16: [kill(16 * 60000 + 2000, 3, 8, far)] } })
     const b = winconBlock(track(g), 100)
-    expect(b.deaths).toEqual([{ pid: 3, tSec: 990, kind: 'far-alone', tag: 'died-far-from-wincon', severity: 2 }])
-    const near = game({ gold: fedFrom(1, 10), pos: { 1: { x: 9000, y: 3000 }, 3: (m) => (m >= 16 ? far : { x: 6500, y: 6500 }) }, events: { 16: [kill(16 * 60000 + 30000, 3, 8, far)] } })
+    expect(b.deaths).toEqual([{ pid: 3, tSec: 962, kind: 'far-alone', tag: 'died-far-from-wincon', severity: 2 }])
+    const near = game({ gold: fedFrom(1, 10), pos: { 1: { x: 9000, y: 3000 }, 3: (m) => (m >= 16 ? far : { x: 6500, y: 6500 }) }, events: { 16: [kill(16 * 60000 + 2000, 3, 8, far)] } })
     expect(winconBlock(track(near), 100).deaths[0]).toMatchObject({ kind: 'near-alone', tag: null })
+    // 02/12: mid-minute, the allies' positions are too loose to say whether one was near: nothing is claimed.
+    expect(winconBlock(track(game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: (m) => (m >= 16 ? far : { x: 6500, y: 6500 }) }, events: { 16: [kill(16 * 60000 + 30000, 3, 8, far)] } })), 100).deaths)
+      .toEqual([{ pid: 3, tSec: 990, kind: 'uncertain', tag: null, severity: 2 }])
   })
   it('a death with an ally close is not alone; a death right after the victim\'s own kill is a trade', () => {
-    const withAlly = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far, 4: { x: 12200, y: 1700 } }, events: { 16: [kill(990000, 3, 8, far)] } })
+    const withAlly = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far, 4: { x: 12200, y: 1700 } }, events: { 16: [kill(962000, 3, 8, far)] } })
     expect(winconBlock(track(withAlly), 100).deaths[0]).toMatchObject({ kind: 'not-alone', tag: null })
     const trade = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far }, events: { 16: [kill(980000, 9, 3, far), kill(990000, 3, 8, far)] } })
     expect(winconBlock(track(trade), 100).deaths).toEqual([])
@@ -122,10 +125,10 @@ describe('deaths and fights around the win conditions (from 14:00)', () => {
   })
   it('alone, killed by the enemy win condition: tagged, heavier when a tower falls in the minute', () => {
     const tower = { type: 'BUILDING_KILL', buildingType: 'TOWER_BUILDING', timestamp: 1020000, teamId: 100, killerId: 6, position: { x: 10504, y: 1029 } }
-    const g = game({ gold: fedFrom(6, 10), pos: { 2: far }, events: { 16: [kill(990000, 2, 6, far)], 17: [tower] } })
+    const g = game({ gold: fedFrom(6, 10), pos: { 2: far }, events: { 16: [kill(962000, 2, 6, far)], 17: [tower] } })
     const b = winconBlock(track(g), 100)
     expect(b.theirs.map((s) => s.pid)).toEqual([6])
-    expect(b.deaths).toEqual([{ pid: 2, tSec: 990, kind: 'to-enemy-wincon-alone', tag: 'died-alone-to-enemy-wincon', severity: 3 }])
+    expect(b.deaths).toEqual([{ pid: 2, tSec: 962, kind: 'to-enemy-wincon-alone', tag: 'died-alone-to-enemy-wincon', severity: 3 }])
     expect(b.enemy).toMatchObject({ ourDeaths: 1, caused: [{ pid: 2, n: 1 }] })
   })
   it('a fight of our win condition: the ally who could join and did not is missing', () => {
@@ -151,9 +154,9 @@ describe('deaths and fights around the win conditions (from 14:00)', () => {
 describe('plugged into the objective rules (phase 3)', () => {
   it('the block carries the win conditions, and the figures count them', () => {
     const far = { x: 12000, y: 1500 }
-    const g = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far }, events: { 16: [kill(990000, 3, 8, far)] } })
+    const g = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far }, events: { 16: [kill(962000, 3, 8, far)] } })
     const block = objectiveRules(g.match, g.timeline, 100)!
-    expect(block.v).toBe(4)
+    expect(block.v).toBe(5)
     expect(block.wincon.ours.map((s) => s.pid)).toEqual([1])
     const mid = ruleCountsOf(block, 3)!
     expect(mid.wincon).toMatchObject({ games: 1, leaderGames: 0 })

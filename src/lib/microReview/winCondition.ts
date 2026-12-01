@@ -13,6 +13,7 @@
  */
 import { ALLY_RADIUS, PIT_FIGHT_RADIUS, dist, inBaseBox, type Point, type TeamId } from './geometry'
 import type { LedgerTrack } from './ledgerCore'
+import { nearOf } from './positionTrack'
 import { isDamageSupport } from './championClasses'
 import { GARBAGE_HIGH, GARBAGE_LOW, winProbAt, winProbabilityCurve } from './winProbability'
 
@@ -47,7 +48,8 @@ export type WinconSpec = Widen<typeof WINCON_SPEC>
 export interface WinconStint { pid: number; fromSec: number; untilSec: number | null }
 export interface FedRead { score: number; goldGap: number; xpGap: number }
 
-export type WinconDeathKind = 'far-alone' | 'near-alone' | 'not-alone' | 'to-enemy-wincon-alone'
+/** 'uncertain' (02/12): the positions cannot tell whether an ally (or our win condition) was near: no reading, no tag. */
+export type WinconDeathKind = 'far-alone' | 'near-alone' | 'not-alone' | 'to-enemy-wincon-alone' | 'uncertain'
 export type WinconTag = 'died-far-from-wincon' | 'died-alone-to-enemy-wincon'
 /** A death of ours from 14:00 while a win condition exists (ours, or theirs for the killer). `tag` null = no tag. */
 export interface WinconDeath { pid: number; tSec: number; kind: WinconDeathKind; tag: WinconTag | null; severity: 2 | 3 }
@@ -211,9 +213,14 @@ export function winconBlock(tr: LedgerTrack, us: TeamId, spec: WinconSpec = WINC
       || tr.events.some((e) => e.type === 'TURRET_PLATE_DESTROYED' && e.killerId === v && e.timestamp >= t - spec.tradeLookbackSec * 1000 && e.timestamp <= t)
     if (traded) continue
     const pos = k.position as Point
-    const allies = ourIds.filter((x) => x !== v && alive(tr, x, t - 1000) && (() => { const q = tr.posAt(x, t); return !!q && dist(q, pos) <= spec.allyRadius })()).length
+    // 02/12: an ally is near or not only when its position says so with its confidence radius; else nothing is claimed.
+    const near = ourIds.filter((x) => x !== v && alive(tr, x, t - 1000)).map((x) => nearOf(tr.posInfoAt(x, t), pos, spec.allyRadius))
+    const allies = near.filter((x) => x === true).length
     const tSec = Math.round(sec)
+    const unsure = allies === 0 && near.some((x) => x === undefined)
+    const uncertain = () => deaths.push({ pid: v, tSec, kind: 'uncertain', tag: null, severity: 2 })
     if (allies === 0 && enemyWc.includes(k.killerId)) {
+      if (unsure) { uncertain(); continue }
       const lost = tr.events.some((e) => e.timestamp > t && e.timestamp <= t + spec.objectiveLostSec * 1000
         && ((e.type === 'ELITE_MONSTER_KILL' && (e.killerTeamId === them || tr.teamOf(e.killerId) === them)) || (e.type === 'BUILDING_KILL' && e.teamId === us)))
       deaths.push({ pid: v, tSec, kind: 'to-enemy-wincon-alone', tag: 'died-alone-to-enemy-wincon', severity: lost ? 3 : 2 })
@@ -222,7 +229,10 @@ export function winconBlock(tr: LedgerTrack, us: TeamId, spec: WinconSpec = WINC
     const living = mine.filter((w) => alive(tr, w, t - 1000))
     if (!living.length) continue
     if (allies > 0) { deaths.push({ pid: v, tSec, kind: 'not-alone', tag: null, severity: 2 }); continue }
-    const far = living.every((w) => { const q = tr.posAt(w, t); return !!q && dist(q, pos) > spec.farRadius })
+    if (unsure) { uncertain(); continue }
+    const farness = living.map((w) => nearOf(tr.posInfoAt(w, t), pos, spec.farRadius))
+    if (farness.some((x) => x === undefined) && !farness.some((x) => x === true)) { uncertain(); continue }
+    const far = farness.every((x) => x === false)
     deaths.push({ pid: v, tSec, kind: far ? 'far-alone' : 'near-alone', tag: far ? 'died-far-from-wincon' : null, severity: 2 })
   }
 
@@ -231,7 +241,7 @@ export function winconBlock(tr: LedgerTrack, us: TeamId, spec: WinconSpec = WINC
   const enemy: EnemyWinconFigures = { fights: 0, died: 0, diedEarly: 0, takedowns: [], ourDeaths: 0, caused: [] }
   const takedowns = new Map<number, number>(), caused = new Map<number, number>()
   const involved = (cl: any[], id: number) => cl.some((k) => k.victimId === id || tr.involves(k, id))
-    || cl.some((k) => alive(tr, id, k.timestamp) && (() => { const q = tr.posAt(id, k.timestamp); return !!q && dist(q, k.position) <= spec.presentRadius })())
+    || cl.some((k) => alive(tr, id, k.timestamp) && nearOf(tr.posInfoAt(id, k.timestamp), k.position, spec.presentRadius) === true)
   for (const cl of fightsOf(tr, spec)) {
     const t0 = cl[0].timestamp as number
     if (t0 < fromMs) continue

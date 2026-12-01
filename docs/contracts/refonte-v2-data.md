@@ -517,3 +517,100 @@ Source : `docs/moteur/engine-reports/2026-11-30-croisement-antigravity.md`. Douz
 - L'aide doit le dire : les chiffres d'invasion (Carapateurs, camps adverses) suivent aussi l'avance de l'équipe ; ce
   ne sont pas des causes de victoire.
 - `baronPowerPlay` est un chiffre d'équipe. Le même nombre vaut pour les 5 joueurs.
+
+## Moteur 02/12 : wards, crossmap, duo, drivers, référence par joueur
+
+Rapport : `docs/moteur/RAPPORT_02-12_wards_crossmap.md`. Ce sont des chiffres seulement, aucun tag.
+
+### Wards (fiche de session et de partie)
+
+`PlayerGameStats.wards` (par partie) et `wards` de la session (somme). Le type est `WardFigures`
+(`src/lib/microReview/wardReads.ts`), et vaut `null` pour un résumé plus ancien :
+
+| Champ | Sens |
+|---|---|
+| `wards`, `precise` | wards posées ; celles lisibles à l'emplacement près (rayon de confiance ≤ 1 470, mis à jour le 02/12) |
+| `byPrecision.spot / zone / uncertain` | 02/12 : wards lisibles à l'emplacement (≤ 1 470), à la zone (≤ 3 700), ou incertaines. Une ward incertaine n'a ni zone, ni côté, ni setup, ni « mauvaise ward » |
+| `byZone.dragon / baron / other / uncertain` | sur un emplacement de ward de la carte de l'utilisateur côté Dragon, côté Baron / Herald / Grubs, ailleurs, ou incertaine (02/12). Pas d'Atakhan en 2026 |
+| `bySpot.pit / entrance` | sur un emplacement « fosse et bushes » ou « entrée de jungle » |
+| `stance.offensive / defensive / neutral / uncertain` | moitié adverse ou sa moitié ; dans la rivière, selon l'or d'équipe (devant à ≥ 1 000 g, ou ≥ 500 g avec ≥ 3 kills d'avance) |
+| `deep.offensive / defensive` | dans la jungle adverse ou dans la sienne |
+| `setup`, `setupObjectives { n, taken }` | wards posées dans la minute avant un objectif joué, dans son périmètre ; objectifs préparés, et combien ont été pris (cache : 57,5 % avec, contre 38,5 % sans) |
+| `bad`, `badExamples[] { tSec, play, playAtSec }` | ward sur l'autre moitié du play suivant (objectif, tour, fight), alors que le poseur n'y est pas resté. **Repère seulement** : aucun signal sur le cache |
+
+Une ligne d'aide : « Riot ne donne pas la position des wards : on prend celle du joueur qui la pose. »
+
+### Crossmap et duo (`RuleCounts`)
+
+- `crossmap.justifiedBy` : `{ outnumbered, 'jungle-out', 'jungle-away', garbage }`.
+- `crossmap.examples[]` : `{ gameId, atSec, kind, verdict, reason, value, objectiveValue }`, jusqu'à 2 par verdict.
+- `duoApplies` : afficher la section Duo seulement s'il vaut `true` (ADC, support ou chiffre d'équipe).
+- 02/12, précision des positions (`docs/moteur/RAPPORT_02-12_precision_positions.md`) :
+  - `positions { reads, spot, zone }` : lectures de position derrière la prio, la contestation et la crossmap, et combien
+    sont précises à l'emplacement (≤ 1 470) ou à la zone (≤ 3 700). Texte : « {spot} positions sur {reads} précises » ;
+  - `crossmap.uncertain` : objectifs cédés que les positions ne tranchent pas ;
+  - `crossmap.probable` : parmi les verdicts, ceux lus sur des positions probables. À afficher « dont {probable}
+    probables » ; un verdict probable n'est jamais présenté comme sûr ;
+  - par objectif (`ObjectiveRuleEntry`) : `contested` peut valoir `null` (les positions ne tranchent pas),
+    `contestedProbable` donne alors la meilleure estimation, et `crossmap.sure` vaut `false` pour un verdict probable.
+
+### Drapeau de confiance « précis / estimé / incertain » (02/12)
+
+Type `ConfidenceFlag = 'precise' | 'estimated' | 'uncertain'` (`src/lib/microReview/positionTrack.ts`), libellés
+« précis », « estimé », « incertain ». Rapport : `docs/moteur/RAPPORT_02-12_precision_positions.md` § 7.
+
+| Où | Champ |
+|---|---|
+| Ward | `WardRead.precision` (spot / zone / uncertain) → `confidenceOfPrecision()` ; `stance: 'uncertain'` aussi quand l'état d'équipe est dans la marge |
+| Roam, gank | `RoamEntry.confidence`, `GankEntry.confidence` |
+| Morts autour des win conditions | `WinconDeath.kind: 'uncertain'` (aucun tag) ; `RuleCounts.wincon.deaths.uncertain` |
+| Référence (percentiles) | `referenceConfidenceOf(table, role, metric)` → `{ flag, n, errorPts }` ; moyenne du joueur : `sampleConfidence(games)` (`src/lib/rankReferenceCore.ts`) |
+
+Une lecture incertaine s'affiche comme telle, sans classement : « incertain : trop loin de tout repère de la partie ».
+
+### Lecture de la minimap des enregistrements (02/12)
+
+Rapport : `RAPPORT_02-12_precision_positions.md` § 8. Les chiffres existants deviennent plus précis d'eux-mêmes (aucun
+champ à changer). À ajouter côté Front :
+
+| Appel | Usage |
+|---|---|
+| `window.api.minimapStatus()` → `MinimapReaderStatus` (`src/lib/ipc.ts`) | « 12 parties lues, 1 en cours » ; les échecs par raison |
+| `window.api.minimapBackfill()` | Bouton « Lire la minimap de mes anciens enregistrements » quand `backfillable > 0`. Texte : « Lu sur ton PC, en arrière-plan, jamais pendant une partie. La vidéo ne quitte pas ton PC. » |
+
+Raisons d'échec (`failures`) : `no-minimap` (minimap cachée ou déplacée), `no-match` (icônes non reconnues), `not-aligned`, `no-video`, `no-icons`, `ffmpeg-error`.
+
+Définitions en une ligne pour l'aide :
+
+| Verdict ou raison | Texte |
+|---|---|
+| Échangé | ce qu'on a pris de l'autre côté vaut au moins l'objectif cédé |
+| Sans échange | rien d'équivalent pris ailleurs |
+| Justifié, `outnumbered` | nous étions moins nombreux |
+| Justifié, `jungle-out` | notre jungler était mort |
+| Justifié, `jungle-away` | notre jungler était de l'autre côté de la carte |
+| Justifié, `garbage` | partie jouée d'avance |
+
+Exemple de timer : « 12:40, Dragon cédé : justifié, notre jungler était mort ».
+
+### Drivers de l'assistant
+
+`WinDriver.split = { threshold, kind: 'zero' | 'median', above { n, winRate }, below { n, winRate }, favourable, deltaPts }`
+et `confounded?`. Les libellés sont déjà branchés dans `AssistantCard` (`assistant.drivers.favourable`, `above`,
+`below`). « Plus grandes évolutions » : 3 éléments.
+
+### Référence par joueur
+
+- `window.api.rankReferenceGet()` (desktop) renvoie `{ table, source: 'local' | 'frozen', localGames, minGames: 100, building }`.
+- Dans les écrans, remplacer `currentReference()` par `await loadRankReference()` (`src/lib/rankReference.ts`).
+  C'est le cas aujourd'hui de `DashboardPage`, `StatsInsightsTab` et `CollectiveStatsTab`. La fonction renvoie la table
+  du joueur dès qu'il a 100 parties classées solo de la saison en cache, sinon la table figée.
+- Libellés `table.labelKey` :
+
+  | Clé | Texte |
+  |---|---|
+  | `refonte.reference.local` | « joueurs de ton niveau » |
+  | `refonte.reference.frozen` | « échantillon Ascend (Émeraude-Diamant) » |
+  | `refonte.reference.emerald2` | « Émeraude mid » |
+
+  Les clés sont ajoutées en FR et en EN.

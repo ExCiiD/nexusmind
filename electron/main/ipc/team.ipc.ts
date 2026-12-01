@@ -470,7 +470,7 @@ async function backfillCustomGames(teamId: string, groupId: string, local: custo
 }
 
 /** The team's custom games: local ones, plus the group's (without the copies of this PC's own imports). */
-async function customGamesOf(team: { id: string; groupId: string | null; isOpponent: boolean }, gameType?: 'scrim' | 'tournament') {
+export async function customGamesOf(team: { id: string; groupId: string | null; isOpponent: boolean }, gameType?: 'scrim' | 'tournament') {
   const local = await getPrisma().customGame.findMany({
     where: { teamId: team.id, ...(gameType ? { gameType } : {}) },
     orderBy: { importedAt: 'desc' },

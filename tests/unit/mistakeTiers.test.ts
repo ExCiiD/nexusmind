@@ -19,7 +19,7 @@ describe('thresholds (report § 2, decision 2)', () => {
     expect(severityThresholds(2100)).toEqual({ fatale: 3000, grave: 1350, moyenne: 600 })
     expect([2000, 900, 400, 100].map((g) => tierOfGold(g, 1500))).toEqual(['fatal', 'critical', 'medium', 'trivial'])
     expect(SEVERITY_OF_TIER).toEqual({ fatal: 'fatale', critical: 'grave', medium: 'moyenne', trivial: 'anodine' })
-    expect(TIER_VERSION).toBe(3)
+    expect(TIER_VERSION).toBe(4)
   })
   it('objectives are valued on the winZ scale (Dragon 10:00 ≈ 370, Baron 25:00 ≈ 1 870)', () => {
     expect(objectiveGoldEq(1, 10)).toBeGreaterThan(360); expect(objectiveGoldEq(1, 10)).toBeLessThan(385)

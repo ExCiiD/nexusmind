@@ -1,58 +1,51 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { ScoreBand } from '@/components/ui/score-band'
-import { AnnotatedLine } from '@/components/ui/annotated-line'
-import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
-import { MiniTimeline } from '@/components/ui/mini-timeline'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { CalendarDays, Check, Crosshair, Play, Sparkles, Target, X } from 'lucide-react'
+import swirl from '@/assets/ascend-bg-swirl-1.jpg'
 import { ChampName } from '@/components/ChampName'
-import { SEVERITY_ORDER } from '@/lib/severity'
-import { rankMistakes } from '@/lib/mistakeInsights'
-import { currentReference } from '@/lib/rankReference'
-import { GoldCurve } from '@/components/ui/gold-curve'
-import { useMomentRows } from '@/hooks/useGameMoments'
-import { formatGold, topMoments } from '@/lib/momentView'
-import { Sparkline } from '@/components/ui/sparkline'
+import { PartialBadge } from '@/components/ui/partial-badge'
+import { RankEmblem } from '@/components/lft/parts'
 import { FirstRunDashboard } from './FirstRunDashboard'
-import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
-import { useProgress } from '@/hooks/useProgress'
-import { formatIndicator, trendWord } from '@/lib/progressView'
 import { useUserStore } from '@/store/useUserStore'
 import { useSessionStore } from '@/store/useSessionStore'
 import { useGameStore } from '@/store/useGameStore'
-import { CoachingPatternCard } from '@/components/Coaching/CoachingPatternCard'
-import { ReassessmentBanner } from '@/components/Coaching/ReassessmentBanner'
-import { AssistantCard } from '@/components/Assistant/AssistantCard'
-import { WeeklyCodex } from '@/components/MicroReview/WeeklyCodex'
-import { ProgressChart } from '@/components/Charts/ProgressChart'
-import { FundamentalsRadarChart } from '@/components/Charts/FundamentalsRadarChart'
-import { buildFundamentalsRadar, overallRadarScore, radarAxesForRole } from '@/lib/fundamentalsRadarCore'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import {
-  ChevronRight,
-  TrendingUp,
-  Loader2,
-} from 'lucide-react'
-import type { MistakeTopTagEntry } from '@/lib/ipc'
-import { useLocalizedFundamentalList } from '@/lib/constants/useFundamentals'
-import { findFundamentalLabel } from '@/lib/fundamentals'
-import { useTranslation } from 'react-i18next'
-import { MyTeamCard } from '@/components/team/MyTeamCard'
-import { formatGameTime, cn } from '@/lib/utils'
-import { wrText } from '@/lib/winrate'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { useMomentRows, type MomentRow } from '@/hooks/useGameMoments'
+import { useCollab } from '@/hooks/useCollab'
+import { useLocalizedFundamentalList, useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
+import { findFundamentalLabel } from '@/lib/fundamentals'
 import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
-import { nf, appLocale } from '@/lib/format'
+import { formatGold, topMoments } from '@/lib/momentView'
+import { SEVERITY, SEVERITY_ORDER } from '@/lib/severity'
+import { currentReference } from '@/lib/rankReference'
+import { buildFundamentalsRadar, radarAxesForRole, type RadarAxisPoint } from '@/lib/fundamentalsRadarCore'
+import { APEX_TIERS, DIVISIONS, TIERS, ladderScore, type MemberRankResult, type QueueRank } from '@/lib/rankCore'
+import { DDRAGON_BASE } from '@/lib/ddragon'
+import { championDisplayName } from '@/lib/championDisplay'
+import { laneLabel } from '@/lib/laneLabel'
+import { getStoredAppearance } from '@/lib/appearance'
+import { nf } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { AssistantInsight, AssistantReport } from '@/components/Assistant/types'
+import type { MyNextEvent } from '@/lib/myTeam'
+import type { NextScrimAvailability } from '@/lib/dashboardExtrasCore'
+import type { DevPlan } from '@/lib/devPlan'
+import './DashboardPage.css'
 
 const NO_GAMES: RecentGame[] = []
 const NO_ROWS: any[] = []
+/** Boxes of the session goal (« une case par partie »): at least this many, more if the session is longer. */
+const GOAL_TARGET = 5
+/** The form bar: the last N results. */
+const FORM_GAMES = 10
 
 /** « Dernière partie » comes from the Riot list, which knows nothing of sessions: the local history flags the games
  * played outside one (offSession, contract account-region.md), matched by matchId. */
 async function loadDashboardRecentGames(): Promise<RecentGame[]> {
   const [games, local] = await Promise.all([
-    window.api.getMatchHistoryWithStatus(10),
-    window.api.getGameHistory(10).catch(() => [] as any[]),
+    window.api.getMatchHistoryWithStatus(FORM_GAMES),
+    window.api.getGameHistory(FORM_GAMES).catch(() => [] as any[]),
   ])
   const off = new Set(((local ?? []) as any[]).filter((g) => g?.offSession).map((g) => g.matchId))
   const localId = new Map(((local ?? []) as any[]).map((g) => [g.matchId, g.id ?? g.gameId]))
@@ -60,10 +53,11 @@ async function loadDashboardRecentGames(): Promise<RecentGame[]> {
 }
 
 interface RecentGame {
-  /** The local game row (for its mistakes), when the history knows it. */
+  /** The local game row (for its moments), when the history knows it. */
   localId?: string
   /** Played outside a session (decision of 20/11/2026): from getGameHistory's `offSession`, matched by matchId. */
   offSession?: boolean
+  partialReplay?: boolean
   matchId: string
   champion: string
   opponentChampion: string | null
@@ -79,67 +73,12 @@ interface RecentGame {
   reviewStatus?: 'pending' | 'to_be_reviewed' | 'reviewed'
 }
 
-/** Shared panel chrome — translucent so the user's background (Settings →
- *  Appearance) shows through, with the theme's own border token. */
-export const panelClass = 'rounded-lg bg-surface'
-
-/** `space-y-6` between the cards of a column. */
-const COLUMN_GAP_PX = 24
-/** Any of these means the user is reading: the balanced card stops moving. */
-const READING_EVENTS = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const
-
 /**
- * Column for the card that reads well on either side (the coaching patterns).
- * The two stacks' heights depend on the data: a running session adds a chart
- * on the left, the weekly Assistant card on the right is long or absent. The
- * card goes where the two columns end closest to each other, so neither side
- * ends on a large void while the other one needs a scroll.
- *
- * Measured while the dashboard's cards arrive (each loads on its own, the page
- * is moving anyway), then fixed for good at the user's first scroll, click or
- * key press, or 4 s after the last change: the card never moves under the
- * user's eyes. Stacked columns (narrow window) keep the default.
+ * Tableau de bord, Lot 14 rév. 3, direction A « Cendre et or » (DIRECTION.md; DECISIONS 02/12): the essentials only,
+ * on one 1440 × 900 screen. Last game (2/3 width) with rank and the simplified footprint beside it, then the session
+ * goal, the next scrim and the weekly review, then the links to the detail. What left the page lives in Analyse
+ * (AnalyseFromDashboard), Historique, Labo d'erreurs, Mon plan and the Lobby: nothing was deleted.
  */
-function useBalancedSide(
-  left: RefObject<HTMLElement>,
-  right: RefObject<HTMLElement>,
-  card: RefObject<HTMLElement>,
-  ready: boolean,
-): 'left' | 'right' {
-  const [side, setSide] = useState<'left' | 'right'>('left')
-  useEffect(() => {
-    const l = left.current
-    const r = right.current
-    if (!ready || !l || !r || typeof ResizeObserver === 'undefined') return
-    let done = false
-    let settle: ReturnType<typeof setTimeout> | undefined
-    const measure = () => {
-      if (l.offsetTop !== r.offsetTop) return // one column under the other
-      const c = card.current
-      const cardSpace = c && c.offsetHeight > 0 ? c.offsetHeight + COLUMN_GAP_PX : 0
-      const inLeft = !!c && l.contains(c)
-      const leftBase = l.offsetHeight - (inLeft ? cardSpace : 0)
-      const rightBase = r.offsetHeight - (inLeft ? 0 : cardSpace)
-      setSide(leftBase <= rightBase ? 'left' : 'right')
-      clearTimeout(settle)
-      settle = setTimeout(stop, 4000)
-    }
-    const observer = new ResizeObserver(measure)
-    const stop = () => {
-      if (done) return
-      done = true
-      observer.disconnect()
-      clearTimeout(settle)
-      for (const e of READING_EVENTS) window.removeEventListener(e, stop, true)
-    }
-    observer.observe(l)
-    observer.observe(r)
-    for (const e of READING_EVENTS) window.addEventListener(e, stop, true)
-    return stop
-  }, [left, right, card, ready])
-  return side
-}
-
 export function DashboardPage() {
   const { t } = useTranslation()
   const user = useUserStore((s) => s.user)
@@ -147,614 +86,596 @@ export function DashboardPage() {
   const loadActiveSession = useSessionStore((s) => s.loadActiveSession)
   const stats = useGameStore((s) => s.stats)
   const loadStats = useGameStore((s) => s.loadStats)
-  const progressData = useGameStore((s) => s.progressData)
-  const loadProgressData = useGameStore((s) => s.loadProgressData)
-  const navigate = useNavigate()
-  const allFundamentals = useLocalizedFundamentalList()
   // Cached (useCachedQuery): back on the dashboard, the last data shows at once and refreshes behind.
   const recentQuery = useCachedQuery<RecentGame[]>('games:dashboard-recent', loadDashboardRecentGames)
   const recentGames = recentQuery.data ?? NO_GAMES
-  const { data: snapshots = NO_ROWS } = useCachedQuery<any[]>(SNAPSHOTS_KEY, fetchSnapshots)
-  const leftColumn = useRef<HTMLDivElement>(null)
-  const rightColumn = useRef<HTMLDivElement>(null)
-  const patternsBox = useRef<HTMLDivElement>(null)
-  const patternsSide = useBalancedSide(leftColumn, rightColumn, patternsBox, !!user)
+  // The app's own background (Settings › Apparence) wins over the dashboard's swirl.
+  const ownBackground = useMemo(() => getStoredAppearance().imageOn, [])
 
   useEffect(() => {
     loadActiveSession()
     loadStats()
-    loadProgressData()
-  }, [loadActiveSession, loadStats, loadProgressData])
+  }, [loadActiveSession, loadStats])
 
   if (!user) return null
   // Before the first game (Lot 8, mock-up 32): the three-step frame, until a game exists.
   if (recentQuery.data !== undefined && recentQuery.data.length === 0 && stats !== null && stats.totalGames === 0 && !activeSession) return <FirstRunDashboard name={user.displayName || user.summonerName} />
 
-  const sessionObjectiveIds: string[] = (() => {
-    if (!activeSession) return []
-    try { return JSON.parse(activeSession.objectiveIds) } catch { return [activeSession.objectiveId] }
-  })()
-  const objectiveName = sessionObjectiveIds
-    .map((id: string) => findFundamentalLabel(id, allFundamentals))
-    .join(', ')
-  const sessionProgressData = progressData.filter((d) => sessionObjectiveIds.includes(d.fundamentalId))
-
-  const statDiffs = computeStatDiffs(snapshots)
+  const name = user.displayName || user.summonerName
   const lastGame = recentGames[0] ?? null
-  const form = summarizeForm(recentGames)
-  const winrate = stats && stats.totalGames > 0 ? Math.round((stats.wins / stats.totalGames) * 100) : null
-  const formDelta = winrate !== null && form ? form.winrate - winrate : null
+  const formWins = recentGames.filter((g) => g.win).length
+  const formWr = recentGames.length ? Math.round((formWins / recentGames.length) * 100) : null
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* ── Header ── */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="t-page">{t('dashboard.title')}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink">
-            <span>{t('dashboard.welcome')} <strong className="font-semibold text-ink-hi">{user.displayName || user.summonerName}</strong></span>
-            {user.streakDays > 0 && <span className="text-ink-low">· {t('dashboard.header.streak', { count: user.streakDays })}</span>}
-            {form && (
-              <span className="text-ink-low">
-                · {t('dashboard.header.formLine', { count: form.games })}{' '}
-                <span className={cn('font-semibold tabular-nums', wrText(form.winrate, form.games))}>{form.winrate}% {t('dashboard.header.winrateShort')}</span>
-                {formDelta !== null && formDelta !== 0 && <> ({formDelta > 0 ? '+' : ''}{formDelta} {t('dashboard.header.vsOverall')})</>}
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {form && <FormStrip games={recentGames} />}
-          {user.mainRole && <span className="text-sm text-ink">{t('dashboard.header.mainRole')} <strong className="font-semibold text-ink-hi">{user.mainRole}</strong></span>}
-        </div>
+    <div
+      className="dash-v3 flex flex-col gap-3.5 pt-2 xl:h-full xl:min-h-[760px]"
+      data-swirl={ownBackground ? undefined : ''}
+      style={{ '--dash-swirl': `url("${swirl}")` } as React.CSSProperties}
+    >
+      <header>
+        <h1 className="dash-h1">{t('dashboard.v3.hello')} <span className="dash-name">{name}</span></h1>
+        <p className="mt-1.5 text-sm text-ink-low">
+          {activeSession && <>{t('dashboard.v3.subtitle.session', { count: activeSession.games.length })}{formWr !== null && ' · '}</>}
+          {formWr !== null && t('dashboard.v3.subtitle.form', { winrate: formWr, count: recentGames.length })}
+        </p>
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,0.74fr)_minmax(0,1.26fr)] lg:gap-x-[18px]">
+        <LastGameBlock game={lastGame} loading={recentQuery.data === undefined} />
+        <RankBlock games={recentGames} />
+        <FootprintBlock role={user.mainRole} />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        {/* ── Left column ── */}
-        <div ref={leftColumn} className="space-y-6 xl:col-span-8">
-          <SessionHero
-            active={!!activeSession}
-            objectiveName={objectiveName}
-            gamesCount={activeSession?.games.length ?? 0}
-            onStart={() => navigate('/session')}
-            onContinue={() => navigate('/review')}
-            onProgress={() => navigate('/analytics')}
-          />
-
-          {lastGame && <LastGameCard game={lastGame} onViewDetails={() => navigate(`/stats/${lastGame.matchId}`)} onReview={() => navigate('/review')} />}
-
-          {/* In the left column (not full-width below the grid): the right
-              column is usually the taller one, and this card fills the gap. */}
-          <MistakeFrequencyCard onViewAll={() => navigate('/stats/mistakes')} />
-          <RecentGames games={recentGames} onOpen={(g) => navigate(`/stats/${g.matchId}`)} />
-
-          <ReassessmentBanner />
-
-          {sessionObjectiveIds.length > 0 && (
-            <section aria-label={t('dashboard.sessionProgress.title')}>
-              <h2 className="t-section mb-2">{t('dashboard.sessionProgress.title')}</h2>
-              {sessionProgressData.length > 0 ? (
-                <ProgressChart data={sessionProgressData} fundamentalIds={sessionObjectiveIds} />
-              ) : (
-                <p className="py-6 text-center text-sm text-hextech-text-dim">{t('dashboard.sessionProgress.noData')}</p>
-              )}
-            </section>
-          )}
-
-          {stats && stats.totalGames > 0 && (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-rule pb-4 lg:grid-cols-4">
-              <Figure label={t('dashboard.kpi.volume')} value={stats.totalGames.toString()} foot={<><span className="text-win">{stats.wins} {t('dashboard.kpi.winShort')}</span> · <span className="text-fatale">{stats.losses} {t('dashboard.kpi.lossShort')}</span></>} />
-              <Figure label={t('dashboard.stats.winRate')} value={`${winrate}%`} foot={form ? t('dashboard.kpi.lastN', { count: form.games, wr: form.winrate }) : undefined} />
-              <Figure label={t('dashboard.stats.avgKda')} value={nf(stats.avgKDA, 2)} foot={form ? `${nf(form.k, 1)} / ${nf(form.d, 1)} / ${nf(form.a, 1)}` : undefined} />
-              <Figure label={t('dashboard.stats.objSuccess')} value={`${stats.objectiveSuccessRate}%`} foot={t('dashboard.kpi.objHint')} />
-            </dl>
-          )}
-
-          {statDiffs.length >= 2 && <StatDiffsCard diffs={statDiffs} onViewAll={() => navigate('/stats')} />}
-
-          {/* The patterns go to whichever column ends first (useBalancedSide):
-              stuck under the Assistant card, they took a scroll past an empty
-              left column. `empty:hidden`: no gap while the card has nothing. */}
-          {patternsSide === 'left' && <div ref={patternsBox} className="empty:hidden"><CoachingPatternCard /></div>}
-        </div>
-
-        {/* ── Right column ── (level and XP live in the sidebar: no card here) */}
-        <div ref={rightColumn} className="space-y-6 xl:col-span-4">
-          {/* § 18.5: what the team gives me (next event, coach's plan, goals, verdicts, tasks). */}
-          <MyTeamCard />
-          <ProgressBlock />
-          <FundamentalsRadarCard role={user.mainRole} />
-          <AssistantCard moment="weekly" footer={<WeeklyCodex role={user.mainRole} />} />
-          {patternsSide === 'right' && <div ref={patternsBox} className="empty:hidden"><CoachingPatternCard /></div>}
-        </div>
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] lg:gap-[18px]">
+        <GoalBlock />
+        <NextEventBlock />
+        <WeekBlock />
       </div>
 
+      <nav aria-label={t('dashboard.v3.links.label')} className="flex flex-wrap gap-x-7 gap-y-1.5 pb-1 text-[13.5px] text-ink-low">
+        <Link to="/stats" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.analyse')}</Link>
+        <Link to="/team" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.collective')}</Link>
+        <Link to="/stats/mistakes" className="hover:text-ink-hi hover:underline">{t('dashboard.v3.links.lab')}</Link>
+      </nav>
     </div>
   )
 }
 
-/** « Dernières parties »: result, champion, K/D/A, length, age, and the game's moments on the mini timeline. */
-function RecentGames({ games, onOpen }: { games: RecentGame[]; onOpen: (g: RecentGame) => void }) {
-  const { t } = useTranslation()
-  const list = games.slice(1, 6)
-  if (list.length === 0) return null
+/* ─── Shared pieces ─── */
+
+function Block({ title, icon, link, className, children, label }: { title: string; icon?: ReactNode; link?: { to: string; text: string }; className?: string; children: ReactNode; label?: string }) {
   return (
-    <section aria-label={t('dashboard.recent.title')}>
-      <h2 className="t-section mb-2">{t('dashboard.recent.title')}</h2>
-      <DataTable>
-        <tbody>
-          {list.map((g) => <RecentRow key={g.matchId} g={g} onOpen={() => onOpen(g)} />)}
-        </tbody>
-      </DataTable>
+    <section aria-label={label ?? title} className={cn('dash-panel flex min-h-0 flex-col gap-2.5 px-[18px] py-3.5', className)}>
+      <div className="dash-bh flex items-center gap-2">
+        <h2 className="dash-title">{icon}{title}</h2>
+        {link && <Link to={link.to} className="dash-link ml-auto">{link.text}</Link>}
+      </div>
+      {children}
     </section>
   )
 }
-
-function RecentRow({ g, onOpen }: { g: RecentGame; onOpen: () => void }) {
-  const { t } = useTranslation()
-  const { rows, block } = useMomentRows(g.localId, t)
-  return (
-    <Tr className="cursor-pointer" onClick={onOpen}>
-      <Td className="w-8"><span className={cn('text-sm font-bold', g.win ? 'text-win' : 'text-fatale')} title={g.win ? t('scoreBand.win') : t('scoreBand.loss')}>{g.win ? t('teamSessions.winShort') : t('teamSessions.lossShort')}</span></Td>
-      <Td strong><ChampName id={g.champion} /></Td>
-      <Td numeric>{g.kills}/{g.deaths}/{g.assists}</Td>
-      <Td numeric>{formatGameTime(g.duration)}</Td>
-      <Td className="text-ink-low">{timeAgo(g.gameEndAt, t)}</Td>
-      <Td><MiniTimeline durationSec={g.duration} curve={block?.goldCurve} moments={rows.map((r) => ({ t: r.tSec, level: r.level, label: r.label }))} /></Td>
-    </Tr>
-  )
-}
-
-/* ─── Header pieces ─── */
-
-function summarizeForm(games: RecentGame[]) {
-  if (games.length === 0) return null
-  const n = games.length
-  const wins = games.filter((g) => g.win).length
-  return {
-    games: n,
-    winrate: Math.round((wins / n) * 100),
-    k: games.reduce((s, g) => s + g.kills, 0) / n,
-    d: games.reduce((s, g) => s + g.deaths, 0) / n,
-    a: games.reduce((s, g) => s + g.assists, 0) / n,
-  }
-}
-
-/** Last-N results, oldest → newest, as small V / D letters (the letter doubles the colour). */
-function FormStrip({ games }: { games: RecentGame[] }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex items-center gap-2 text-xs text-ink-low" title={t('dashboard.header.formTitle')}>
-      <span>{t('dashboard.header.form')}</span>
-      <div className="flex gap-0.5">
-        {[...games].reverse().map((g) => (
-          <span key={g.matchId} className={cn('w-3 text-center text-xs font-bold', g.win ? 'text-win' : 'text-fatale')}>{g.win ? t('teamSessions.winShort') : t('teamSessions.lossShort')}</span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/* ─── Session hero ─── */
-
-function SessionHero({ active, objectiveName, gamesCount, onStart, onContinue, onProgress }: {
-  active: boolean
-  objectiveName: string
-  gamesCount: number
-  onStart: () => void
-  onContinue: () => void
-  onProgress: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <section className="flex flex-col justify-between gap-3 border-b border-rule pb-5 md:flex-row md:items-center" aria-label={t('dashboard.hero.badge')}>
-      <div className="min-w-0">
-        <h2 className="t-section">{active ? objectiveName : t('dashboard.noSession.title')}</h2>
-        <p className="mt-0.5 text-sm text-ink">{active ? t('dashboard.activeSession.game', { count: gamesCount }) : t('dashboard.hero.desc')}</p>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        {active ? (
-          <>
-            <Button onClick={onContinue}>{t('dashboard.activeSession.continueButton')}</Button>
-            <Button variant="outline" onClick={onProgress}>{t('dashboard.viewProgress')}</Button>
-          </>
-        ) : (
-          <Button onClick={onStart}>{t('dashboard.noSession.button')}</Button>
-        )}
-      </div>
-    </section>
-  )
-}
-
-const severityRank = (l: (typeof SEVERITY_ORDER)[number] | string) => 4 - SEVERITY_ORDER.indexOf(l as (typeof SEVERITY_ORDER)[number])
-
-/** One key figure: a label, the number in Condensed, a foot line. */
-function Figure({ label, value, foot }: { label: string; value: string; foot?: ReactNode }) {
-  return (
-    <div>
-      <dt className="t-meta">{label}</dt>
-      <dd className="t-key tabular-nums">{value}</dd>
-      {foot && <p className="text-xs text-ink-low">{foot}</p>}
-    </div>
-  )
-}
-
-/* ─── KPI card ─── */
-
-/**
- * "Empreinte des fondamentaux" — compares the user's recent form (avg of
- * the last 15 games) against their longer snapshot (avg of the last 40
- * games), across the 9 KPIs of the reference design. Desktop-only (needs
- * the local Riot fetch pipeline), loads on its own so a slow Riot API
- * round-trip never blocks the rest of the dashboard.
- */
-function FundamentalsRadarCard({ role }: { role: string | null }) {
-  const { t } = useTranslation()
-  const radar = useCachedQuery<{ recent: any; recentGameCount: number; snapshot: any; snapshotGameCount: number } | null>(
-    'games:radar', () => window.api.getFundamentalsRadar(),
-  )
-  const data = radar.error ? null : radar.data
-  const [showModal, setShowModal] = useState(false)
-
-
-  if (data === undefined) {
-    return (
-      // About the loaded card's height: the column below does not jump when
-      // the Riot round-trip ends.
-      <section className="flex min-h-[22rem] items-center gap-2 border-t border-rule p-2 text-sm text-ink-low">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        {t('dashboard.radar.loading')}
-      </section>
-    )
-  }
-  if (!data) return null
-
-  const reference = currentReference()
-  const points = buildFundamentalsRadar(data.recent, data.snapshot, radarAxesForRole(role), reference ? { table: reference, role } : null)
-    .map((p) => ({ ...p, label: t(`dashboard.radar.axis.${p.key}`, { defaultValue: p.label }) }))
-  const score = overallRadarScore(points)
-
-  const ranked = points.filter((p) => p.recentScore != null).sort((x, y) => (x.recentScore ?? 0) - (y.recentScore ?? 0))
-  const weakest = ranked[0] ?? null
-
-  return (
-    <>
-      <section className="space-y-3 border-t border-rule pt-4" aria-label={t('dashboard.radar.title')}>
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="t-section">{t('dashboard.radar.title')}</h2>
-          {score !== null && <span className="text-xs text-ink-low">{t('dashboard.radar.score', { score })}</span>}
-        </div>
-        {reference && points.some((p) => p.scale === 'percentile') && <p className="text-xs text-ink-low" title={t('refonte.reference.help')}>{t('dashboard.radar.percentileOf', { label: t(`refonte.reference.${reference.source}`) })}</p>}
-        <FundamentalsRadarChart points={points} />
-        {/* The exact values, not just the shape. */}
-        <ul className="text-[13px] font-medium">
-          {points.map((p) => (
-            <li key={p.key} className="flex items-baseline justify-between gap-3 py-0.5">
-              <span className="text-ink">{p.label}</span>
-              <span className={cn('tabular-nums', weakest && p.key === weakest.key ? 'text-grave' : 'text-ink-hi')}>{p.recentScore ?? '—'}</span>
-            </li>
-          ))}
-        </ul>
-        {weakest && <p className="text-xs text-ink-low">{t('dashboard.radar.weakest', { axis: weakest.label, score: weakest.recentScore })}</p>}
-        <div className="flex items-center gap-4 text-xs text-ink-low">
-          <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-4 bg-ink-hi" />{t('dashboard.radar.recentLabel', { count: data.recentGameCount })}</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block h-0 w-4 border-t border-dashed border-field" />{t('dashboard.radar.snapshotLabel', { count: data.snapshotGameCount })}</span>
-        </div>
-        <button type="button" onClick={() => setShowModal(true)} className="text-sm font-medium text-ink hover:text-ink-hi hover:underline">{t('dashboard.radar.fullBreakdown')}</button>
-      </section>
-
-      <Dialog open={showModal} onOpenChange={setShowModal}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t('dashboard.radar.modalTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
-            {points.map((p) => {
-              const diff = p.recentScore != null && p.snapshotScore != null ? p.recentScore - p.snapshotScore : null
-              return (
-                <div key={p.key} className="rounded-lg border border-hextech-border-dim bg-hextech-elevated p-3">
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-bold text-hextech-text-bright">{p.label}</span>
-                    <div className="flex items-center gap-2 font-mono">
-                      <span className="text-hextech-text-dim">
-                        {fmtNum(p.snapshotRaw)}{p.unit} → <span className="text-hextech-text-bright">{fmtNum(p.recentRaw)}{p.unit}</span>
-                      </span>
-                      {diff !== null && (
-                        <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-bold', diff >= 0 ? 'bg-hextech-green/15 text-hextech-green' : 'bg-hextech-red/15 text-hextech-red')}>
-                          {diff >= 0 ? `+${diff}` : diff} pts
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-hextech-elevated">
-                    <div className="absolute inset-y-0 left-0 rounded-full bg-slate-500/40" style={{ width: `${p.snapshotScore ?? 0}%` }} />
-                    <div
-                      className={cn('absolute inset-y-0 left-0 rounded-full', (p.recentScore ?? 0) >= 75 ? 'bg-hextech-green' : (p.recentScore ?? 0) >= 50 ? 'bg-hextech-gold' : 'bg-hextech-red')}
-                      style={{ width: `${p.recentScore ?? 0}%`, opacity: 0.9 }}
-                    />
-                  </div>
-                  {p.recentParts && (
-                    <p className="mt-1.5 font-mono text-[10px] text-hextech-text-dim">
-                      {p.recentParts
-                        .map((part) => `${t(`dashboard.radar.parts.${part.key}`)} ${fmtNum(Math.round(part.value))}${part.weight === 1 ? '' : ` × ${nf(part.weight)}`}`)
-                        .join(' + ')}
-                    </p>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setShowModal(false)}>{t('common.close')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  )
-}
-
-function fmtNum(v: number | null): string {
-  // Large values (gold, XP) read better as whole numbers: 6 277 g, not 6 277.4.
-  return v != null ? v.toLocaleString(appLocale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 }) : '—'
-}
-
-function MistakeFrequencyCard({ onViewAll }: { onViewAll: () => void }) {
-  const { t } = useTranslation()
-  const { data: rows } = useCachedQuery<MistakeTopTagEntry[]>('games:mistake-top-7d', () => window.api.getMistakeTopTags({ days: 7 }))
-  const progress = useProgress({}).data ?? null
-  const tracked = progress?.mistakes.filter((m) => m.games > 0).slice(0, 5) ?? []
-  // Mean gold cost per mistake (Engine's contract): from the Lab's occurrences, by tag.
-  const occ = useCachedQuery<Awaited<ReturnType<typeof window.api.getMistakeOccurrences>>>('games:occ-30', () => window.api.getMistakeOccurrences({ days: 30 })).data
-  const costBySlug = new Map((occ ? rankMistakes(occ, 'all') : []).map((r) => [r.slug, r.avgGold]))
-  const costKnown = tracked.some((m) => costBySlug.get(m.tagSlug) != null)
-  const top = (rows ?? []).slice(0, 5)
-  if (tracked.length === 0 && top.length === 0) return null
-
-  return (
-    <section aria-label={t('dashboard.mistakes.title')}>
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="t-section">{tracked.length > 0 ? t('dashboard.mistakes.recurring') : t('dashboard.mistakes.title')}
-          {progress && tracked.length > 0 && <span className="ml-3 text-sm font-normal text-ink-low">{t('dashboard.mistakes.lastN', { count: progress.window })}</span>}</h2>
-        <button type="button" onClick={onViewAll} className="text-sm font-medium text-ink hover:text-ink-hi hover:underline">{t('dashboard.mistakes.viewAll')}</button>
-      </div>
-      <DataTable>
-        {tracked.length > 0 ? (
-          <>
-            <thead><tr><Th>{t('dashboard.mistakes.error')}</Th><Th align="right">{t('dashboard.mistakes.games')}</Th><Th align="right">{t('dashboard.mistakes.perGame')}</Th><Th align="right">{t('dashboard.mistakes.base')}</Th>{costKnown && <Th align="right">{t('dashboard.mistakes.cost')}</Th>}<Th>{t('dashboard.mistakes.trend')}</Th></tr></thead>
-            <tbody>
-              {tracked.map((m) => {
-                const w = trendWord(m.trend)
-                return (
-                  <Tr key={m.tagSlug}>
-                    <Td strong>{m.label}</Td>
-                    <Td numeric>{m.gamesWith} / {m.games}</Td>
-                    <Td numeric strong>{m.perGame != null ? nf(m.perGame, 1) : '—'}</Td>
-                    <Td numeric>{m.trend.previous != null ? nf(m.trend.previous, 1) : '—'}</Td>
-                    {costKnown && <Td numeric strong>{costBySlug.get(m.tagSlug) != null ? formatGold(-(costBySlug.get(m.tagSlug) as number)) : '—'}</Td>}
-                    <Td><span className="flex items-center gap-3"><Sparkline series={m.series} />{w ? <span className={cn('text-[13px] font-medium', w.tone === 'win' ? 'text-win' : w.tone === 'grave' ? 'text-grave' : 'text-ink')}>{t(`dashboard.mistakes.trendWord.${w.key}`)}</span> : <span className="text-xs text-ink-low">—</span>}</span></Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </>
-        ) : (
-          <>
-            <thead><tr><Th>{t('dashboard.mistakes.error')}</Th><Th align="right">{t('dashboard.mistakes.count')}</Th></tr></thead>
-            <tbody>
-              {top.map((entry) => (<Tr key={entry.tag.id}><Td strong>{entry.tag.label}</Td><Td numeric strong>{entry.count}</Td></Tr>))}
-            </tbody>
-          </>
-        )}
-      </DataTable>
-    </section>
-  )
-}
-
-/** « Progrès » (right column): the best mistake going down, and the weekly review streak. */
-function ProgressBlock() {
-  const { t } = useTranslation()
-  const progress = useProgress({}).data ?? null
-  const streak = useCachedQuery<{ weeks: number; minPerWeek: number; thisWeek: number } | null>('games:review-streak', async () => (window.api.reviewStreakGet ? await window.api.reviewStreakGet() : null)).data ?? null
-  const better = (progress?.mistakes ?? []).filter((m) => m.trend.better && m.trend.previous != null && m.trend.recent != null).sort((a, b) => (b.trend.previous! - b.trend.recent!) - (a.trend.previous! - a.trend.recent!))[0]
-  if (!better && !(streak && streak.weeks > 0)) return null
-  return (
-    <section className="space-y-2 border-t border-rule pt-4" aria-label={t('dashboard.progress.title')}>
-      <h2 className="t-section">{t('dashboard.progress.title')}</h2>
-      {better && (
-        <div>
-          <p className="text-sm text-ink">{better.label}</p>
-          <p className="t-key tabular-nums text-win">{nf(better.trend.previous!, 1)} {'\u2192'} {nf(better.trend.recent!, 1)} <span className="text-sm font-normal text-ink-low">{t('dashboard.progress.perGame', { count: progress!.window })}</span></p>
-        </div>
-      )}
-      {streak && streak.weeks > 0 && <p className="text-sm text-ink-low">{t('dashboard.progress.streak', { count: streak.weeks, min: streak.minPerWeek })}</p>}
-    </section>
-  )
-}
-
-/* ─── Stat helpers ─── */
-
-interface StatDiffItem {
-  label: string
-  prev: number
-  curr: number
-  diff: number
-  higherIsBetter: boolean
-  format: (v: number) => string
-}
-
-const KEY_STATS: Array<{ label: string; path: (s: any) => number | null; higherIsBetter?: boolean; format?: (v: number) => string }> = [
-  { label: 'CS/min', path: (s) => s.economy.csPerMin, higherIsBetter: true },
-  { label: 'Gold/min', path: (s) => s.economy.goldPerMin, higherIsBetter: true },
-  { label: 'Win Rate', path: (s) => s.meta.winRate, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'Kill Part.', path: (s) => s.combat.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'DMG/min', path: (s) => s.combat.damagePerMin, higherIsBetter: true },
-  { label: 'Vision/min', path: (s) => s.vision.visionScorePerMin, higherIsBetter: true },
-  { label: 'Gold Diff @15', path: (s) => s.laning.goldDiff15, higherIsBetter: true },
-  { label: 'CS Diff @15', path: (s) => s.laning.csDiff15, higherIsBetter: true },
-  { label: 'Solo Kills', path: (s) => s.combat.soloKills, higherIsBetter: true },
-  { label: 'Wards Destroyed', path: (s) => s.vision.wardsDestroyed, higherIsBetter: true },
-]
-
-function computeStatDiffs(snapshots: any[]): StatDiffItem[] {
-  if (snapshots.length < 2) return []
-  const prev = snapshots[snapshots.length - 2].stats
-  const curr = snapshots[snapshots.length - 1].stats
-
-  const diffs: StatDiffItem[] = []
-  for (const stat of KEY_STATS) {
-    const pv = stat.path(prev)
-    const cv = stat.path(curr)
-    if (pv == null || cv == null) continue
-    diffs.push({
-      label: stat.label,
-      prev: pv,
-      curr: cv,
-      diff: cv - pv,
-      higherIsBetter: stat.higherIsBetter ?? true,
-      format: stat.format ?? ((v) => (typeof v === 'number' ? nf(v) : String(v))),
-    })
-  }
-  // Rank by relative change so a +40 gold/min doesn't always beat a +1.0 CS/min.
-  const rel = (d: StatDiffItem) => Math.abs(d.diff) / Math.max(Math.abs(d.prev), 1)
-  return diffs.sort((a, b) => rel(b) - rel(a)).slice(0, 5)
-}
-
-/** Bar fills for the before/after gauge: both values on one shared scale
- *  that also covers 0, so negative stats (gold diff) still read correctly. */
-export function comparisonFills(prev: number, curr: number): { prevFill: number; currFill: number } {
-  const lo = Math.min(0, prev, curr)
-  const hi = Math.max(0, prev, curr)
-  const span = hi - lo || 1
-  const pad = span * 0.15
-  const toPct = (v: number) => Math.round(((v - lo + pad) / (span + pad * 2)) * 100)
-  return { prevFill: toPct(prev), currFill: toPct(curr) }
-}
-
-/* ─── Sub-components ─── */
 
 function timeAgo(iso: string, t: (k: string, o?: any) => string): string {
   const ms = Date.now() - new Date(iso).getTime()
   if (!Number.isFinite(ms) || ms < 0) return ''
-  const h = Math.floor(ms / 3_600_000)
-  if (h < 1) return t('dashboard.lastGame.justNow')
+  const min = Math.floor(ms / 60_000)
+  if (min < 60) return min < 2 ? t('dashboard.lastGame.justNow') : t('dashboard.v3.minutesAgo', { count: min })
+  const h = Math.floor(min / 60)
   if (h < 24) return t('dashboard.lastGame.hoursAgo', { count: h })
   return t('dashboard.lastGame.daysAgo', { count: Math.floor(h / 24) })
 }
 
-function LastGameCard({ game, onViewDetails, onReview }: { game: RecentGame; onViewDetails: () => void; onReview: () => void }) {
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const severityRank = (l: string) => 4 - SEVERITY_ORDER.indexOf(l as (typeof SEVERITY_ORDER)[number])
+
+/* ─── 1. Dernière partie ─── */
+
+function LastGameBlock({ game, loading }: { game: RecentGame | null; loading: boolean }) {
+  const { t } = useTranslation()
+  if (!game) {
+    return (
+      <section aria-label={t('dashboard.v3.last.title')} className="dash-panel flex min-h-[220px] flex-col justify-center gap-2 p-6 lg:row-span-2">
+        <p className="dash-kicker">{t('dashboard.v3.last.title')}</p>
+        <p className="text-sm text-ink-low">{loading ? '…' : t('dashboard.v3.last.none')}</p>
+      </section>
+    )
+  }
+  return <LastGameCard game={game} />
+}
+
+function LastGameCard({ game }: { game: RecentGame }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { rows, block, loading } = useMomentRows(game.localId, t)
+  // The moments the engine ranks first (gold swing, clip), else the three worst mistakes in order of time.
+  const shown: MomentRow[] = useMemo(() => {
+    if (block) {
+      const keys = new Set(topMoments(block.moments ?? [], block.top).map((m) => m.key))
+      return rows.filter((r) => keys.has(r.key))
+    }
+    return rows.slice().sort((x, y) => severityRank(y.level) - severityRank(x.level) || x.tSec - y.tSec).slice(0, 3).sort((x, y) => x.tSec - y.tSec)
+  }, [rows, block])
   const minutes = game.duration / 60
   const cspm = minutes > 0 ? game.cs / minutes : 0
-  const needsReview = game.reviewStatus && game.reviewStatus !== 'reviewed'
-  // The moments with their gold swing, the gold curve and the clip (Engine's contract), else the plain mistake list.
-  const { rows, block, loading } = useMomentRows(game.localId, t)
-  const topKeys = new Set(topMoments(block?.moments ?? [], block?.top).map((m) => m.key))
-  const shown = (block ? rows.filter((r) => topKeys.has(r.key)) : rows.slice().sort((x, y) => severityRank(y.level) - severityRank(x.level) || x.tSec - y.tSec).slice(0, 3).sort((x, y) => x.tSec - y.tSec))
-  const progress = useProgress({}).data ?? null
-  const ind = (k: string) => progress?.indicators.find((i) => i.key === k)
-  const figures = progress ? [
-    { label: t('dashboard.fig.csPerMin'), value: nf(cspm, 1), base: formatIndicator('csPerMin', ind('csPerMin')?.base?.median) },
-    ...(ind('goldDiff15')?.last != null ? [{ label: t('dashboard.fig.gold15'), value: formatIndicator('goldDiff15', ind('goldDiff15')!.last), base: formatIndicator('goldDiff15', ind('goldDiff15')?.base?.median) }] : []),
-    ...(ind('score')?.last != null ? [{ label: t('dashboard.fig.score'), value: formatIndicator('score', ind('score')!.last), base: formatIndicator('score', ind('score')?.base?.median) }] : []),
-  ].map((f) => ({ ...f, base: f.base === '—' ? null : f.base })) : undefined
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+  const kda = (game.kills + game.assists) / Math.max(1, game.deaths)
+  const takeaway = takeawayOf(rows, t)
+  const reviewHref = game.localId ? `/review?gameId=${game.localId}` : '/review'
+  const lane = laneLabel(game.role)
+
   return (
-    <ScoreBand
-      win={game.win}
-      champion={<><ChampName id={game.champion} />{game.opponentChampion && <span className="font-normal text-ink-low"> {t('dashboard.lastGame.vs')} <ChampName id={game.opponentChampion} /></span>}</>}
-      kills={game.kills} deaths={game.deaths} assists={game.assists}
-      csPerMin={cspm} duration={formatGameTime(game.duration)} figures={figures}
-    >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-low">
-        <span>{t('dashboard.lastGame.title')} · {timeAgo(game.gameEndAt, t)}{game.offSession && ` · ${t('history.offSession.badge')}`}</span>
-        <span className="flex items-center gap-3">
-          {needsReview && <Button size="sm" onClick={onReview}>{t('dashboard.lastGame.toReview')}</Button>}
-          <Button size="sm" variant="outline" onClick={onViewDetails}>{t('dashboard.lastGame.viewDetails')}</Button>
-        </span>
-      </div>
-      {(game as { partialReplay?: boolean }).partialReplay
-        ? <div className="mb-2 space-y-1"><PartialBadge /><PartialNote /></div>
-        : block
-        ? <GoldCurve curve={block.goldCurve} markers={rows.map((r) => ({ tSec: r.tSec, level: r.level, label: r.label }))} className="mb-2" />
-        : (
-          // No timeline (yet): the curve's place stays, with a plain word on why (V-12), never a silent gap.
-          <div className="mb-2 rounded-md border border-dashed border-rule px-3 py-4" role="status">
-            <svg viewBox="0 0 520 28" className="h-7 w-full" aria-hidden><line x1="0" x2="520" y1="14" y2="14" stroke="var(--rule-strong)" strokeWidth="1" strokeDasharray="4 4" /></svg>
-            <p className="mt-1 text-center text-xs text-ink-low">{game.localId && loading ? t('dashboard.lastGame.curveLoading') : t('dashboard.lastGame.curveNone')}</p>
+    <section aria-label={t('dashboard.v3.last.title')} className="dash-panel dash-corners relative min-h-[420px] overflow-hidden lg:row-span-2 lg:min-h-0">
+      <div className="dash-splash" aria-hidden style={{ backgroundImage: `url("${DDRAGON_BASE}/cdn/img/champion/splash/${game.champion}_0.jpg")` }} />
+      <div className="dash-hero-veil relative flex h-full flex-col gap-2 px-5 py-4 sm:px-[26px] sm:py-[22px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={cn('rounded border px-2.5 py-0.5 text-[13.5px] font-bold', game.win ? 'border-win text-win' : 'border-fatale text-fatale')}>
+            {game.win ? t('scoreBand.win') : t('scoreBand.loss')}
+          </span>
+          <span className="flex items-center gap-2 text-sm text-ink">
+            <ChampName id={game.champion} size={26} className="rounded-full" />
+            <span>{[championDisplayName(game.champion), lane, timeAgo(game.gameEndAt, t)].filter(Boolean).join(' · ')}</span>
+            {game.offSession && <span className="text-ink-low">· {t('history.offSession.badge')}</span>}
+          </span>
+        </div>
+        <p className="dash-kicker">{t('dashboard.v3.last.title')}</p>
+        <div className="flex items-baseline gap-1.5 text-ink-hi" aria-label={`${game.kills} / ${game.deaths} / ${game.assists}`}>
+          <b className="dash-num text-[56px] font-extrabold leading-[0.85] sm:text-[68px]">{game.kills}</b>
+          <i className="dash-num text-[34px] not-italic text-ink-low sm:text-[40px]" aria-hidden>/</i>
+          <b className="dash-num text-[56px] font-extrabold leading-[0.85] text-fatale sm:text-[68px]">{game.deaths}</b>
+          <i className="dash-num text-[34px] not-italic text-ink-low sm:text-[40px]" aria-hidden>/</i>
+          <b className="dash-num text-[56px] font-extrabold leading-[0.85] sm:text-[68px]">{game.assists}</b>
+          <span className="ml-3.5 text-[13.5px] font-medium leading-snug text-ink-low">KDA {nf(kda, 1)}<br />{nf(cspm, 1)} CS/min</span>
+        </div>
+        {takeaway && <p className="max-w-[470px] text-[15.5px] text-ink-hi">{takeaway}</p>}
+
+        <div className="mt-auto space-y-3">
+          {game.partialReplay
+            ? <p className="flex flex-wrap items-center gap-2 text-sm text-ink-low"><PartialBadge />{t('partialReplay.lastGame')}</p>
+            : shown.length > 0 ? (
+              <ul className="dash-moments -ml-3 max-w-[580px] rounded-md px-3 py-0.5">
+                {shown.map((m, i) => {
+                  const sev = SEVERITY[m.level]
+                  return (
+                    <li key={m.key} style={{ '--i': i } as React.CSSProperties} className="grid grid-cols-[40px_24px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-rule py-2 first:border-t-0 sm:grid-cols-[44px_26px_minmax(0,1fr)_auto_auto]">
+                      <span className="text-sm tabular-nums text-ink-low">{clock(m.tSec)}</span>
+                      <span className="dash-num text-[17px] font-extrabold" style={{ color: sev.color }} aria-label={t(`severity.${m.level}`, { defaultValue: m.level })}>{sev.glyph}</span>
+                      <span className="truncate text-[14.5px] text-ink-hi" title={m.label}>{m.label}</span>
+                      <span className={cn('hidden text-sm tabular-nums sm:inline', m.gold != null && m.gold > 0 ? 'text-win' : 'text-ink')}>{m.gold != null ? formatGold(m.gold) : ''}</span>
+                      <button type="button" className="dash-clip" onClick={() => navigate(m.clip ?? reviewHref)} title={m.clip ? undefined : t('dashboard.v3.last.noClip')}>
+                        <Play className="h-2.5 w-2.5 fill-current" aria-hidden />{t('moments.clip')}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-ink-low" role="status">{game.localId && loading ? t('dashboard.v3.last.loadingMoments') : t('dashboard.v3.last.noMoments')}</p>
+            )}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button type="button" className="dash-primary" onClick={() => navigate(reviewHref)}>
+              <Play className="h-3.5 w-3.5 fill-current" aria-hidden />{t('dashboard.v3.last.rewatch')}
+            </button>
+            <Link to={`/stats/${game.matchId}`} className="dash-link">{t('dashboard.v3.last.details')}</Link>
+            <Link to="/history" className="dash-link">{t('dashboard.v3.last.allGames')}</Link>
           </div>
-        )}
-      {shown.length > 0 && (
-        <ul>{shown.map((m) => (
-          <li key={m.key}>
-            <AnnotatedLine time={clock(m.tSec)} level={m.level} fact={m.label}
-              consequence={<span className="flex items-center gap-4">{m.gold != null && <span>{formatGold(m.gold)}</span>}<span className="text-ink">{t('moments.clip')}</span></span>}
-              onOpen={() => navigate(m.clip ?? '/review')} />
-          </li>
-        ))}</ul>
-      )}
-    </ScoreBand>
+        </div>
+      </div>
+    </section>
   )
 }
 
-function StatDiffsCard({ diffs, onViewAll }: { diffs: StatDiffItem[]; onViewAll: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <section className={cn(panelClass, 'p-5 lg:p-6')}>
-      <div className="flex flex-col justify-between gap-2 border-b border-hextech-border-dim/50 pb-4 sm:flex-row sm:items-center">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-hextech-text-bright">
-            <TrendingUp className="h-4 w-4 text-hextech-green" />
-            {t('dashboard.statDiffs.title')}
-          </h3>
-          <p className="mt-0.5 text-xs text-hextech-text">{t('dashboard.statDiffs.vsSnap')}</p>
-        </div>
-        <button onClick={onViewAll} className="flex items-center gap-1 self-start text-xs font-semibold text-hextech-gold hover:text-hextech-gold-bright sm:self-center">
-          {t('statsAvg.tabs.progression')}
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
+/** The one sentence to keep: the costliest mistake, else the best moment. */
+function takeawayOf(rows: readonly MomentRow[], t: (k: string, o?: any) => string): string | null {
+  const worst = rows.filter((r) => r.kind === 'mistake').sort((a, b) => (a.gold ?? 0) - (b.gold ?? 0) || severityRank(b.level) - severityRank(a.level))[0]
+  if (worst) return worst.gold != null && worst.gold < 0
+    ? t('dashboard.v3.last.takeawayWorst', { label: worst.label, time: clock(worst.tSec), gold: formatGold(worst.gold) })
+    : t('dashboard.v3.last.takeawayWorstNoGold', { label: worst.label, time: clock(worst.tSec) })
+  const best = rows.filter((r) => r.kind === 'good').sort((a, b) => (b.gold ?? 0) - (a.gold ?? 0))[0]
+  return best ? t('dashboard.v3.last.takeawayBest', { label: best.label, time: clock(best.tSec) }) : null
+}
 
-      <div className="mt-4 space-y-2.5">
-        {diffs.map((item) => {
-          const good = item.higherIsBetter ? item.diff > 0 : item.diff < 0
-          const bad = item.higherIsBetter ? item.diff < 0 : item.diff > 0
-          const { prevFill, currFill } = comparisonFills(item.prev, item.curr)
-          return (
-            <div key={item.label} className={cn('rounded-xl border p-3.5', good ? 'border-hextech-green/20 bg-hextech-green/[0.04]' : 'border-hextech-border-dim/50 bg-hextech-black/40')}>
-              <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-12">
-                <div className="text-xs font-bold text-hextech-text-bright md:col-span-3">{item.label}</div>
-                <div className="md:col-span-5">
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-hextech-elevated">
-                    <div
-                      className={cn('absolute inset-y-0 left-0 rounded-full transition-all duration-500', good ? 'bg-gradient-to-r from-hextech-green/50 to-hextech-green' : bad ? 'bg-gradient-to-r from-hextech-red/50 to-hextech-red' : 'bg-hextech-text-dim')}
-                      style={{ width: `${currFill}%`, opacity: 0.9 }}
-                    />
-                    {/* The previous snapshot on top, see-through (it dims what it covers), with a mark at its end: the
-                        gain shows bright past the mark, a drop shows as a grey stretch past the current bar. */}
-                    <div className="absolute inset-y-0 left-0 rounded-l-full border-r-2 border-hextech-text-bright bg-slate-400/25" style={{ width: `${prevFill}%`, boxShadow: 'inset 0 0 0 999px rgb(0 0 0 / 0.35)' }} />
-                  </div>
-                  <div className="mt-1 flex justify-between font-mono text-[10px] text-hextech-text-dim">
-                    <span>{t('dashboard.statDiffs.prev')}</span>
-                    <span className="text-hextech-text">{t('dashboard.statDiffs.now')}</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 font-mono tabular-nums md:col-span-4 md:justify-end">
-                  <span className="text-xs text-hextech-text-dim line-through">{item.format(item.prev)}</span>
-                  <span className="text-hextech-text-dim">→</span>
-                  <span className="text-sm font-bold text-hextech-text-bright">{item.format(item.curr)}</span>
-                  <span className={cn(
-                    'min-w-[68px] rounded-md border px-2 py-1 text-right text-xs font-bold',
-                    good ? 'border-hextech-green/30 bg-hextech-green/15 text-hextech-green' : bad ? 'border-hextech-red/30 bg-hextech-red/15 text-hextech-red' : 'border-hextech-border-dim text-hextech-text-dim',
-                  )}>
-                    {item.diff > 0 ? '▲ +' : item.diff < 0 ? '▼ ' : ''}{nf(item.diff, 1)}
-                  </span>
-                </div>
+/* ─── 2. Rang SoloQ ─── */
+
+const LP_DAY_KEY = 'ascend:dashboard-lp-day'
+
+/** LP won or lost today: the first reading of the day is kept on this device (a convenience, never synced). */
+function lpToday(rank: QueueRank | null): number | null {
+  if (!rank) return null
+  const score = ladderScore(rank)
+  const day = new Date().toDateString()
+  try {
+    const raw = JSON.parse(localStorage.getItem(LP_DAY_KEY) ?? 'null') as { day: string; score: number } | null
+    if (!raw || raw.day !== day || typeof raw.score !== 'number') {
+      localStorage.setItem(LP_DAY_KEY, JSON.stringify({ day, score }))
+      return null
+    }
+    return score - raw.score || null
+  } catch {
+    return null
+  }
+}
+
+/** The next step up: the division above, the tier above from division I, null from Master up. */
+function nextStep(rank: QueueRank): { tier: (typeof TIERS)[number]; division: string | null } | null {
+  if (APEX_TIERS.has(rank.tier) || !rank.division) return null
+  const d = DIVISIONS.indexOf(rank.division)
+  if (d < DIVISIONS.length - 1) return { tier: rank.tier, division: DIVISIONS[d + 1] }
+  const next = TIERS[TIERS.indexOf(rank.tier) + 1]
+  return next ? { tier: next, division: APEX_TIERS.has(next) ? null : 'IV' } : null
+}
+
+function RankBlock({ games }: { games: RecentGame[] }) {
+  const { t } = useTranslation()
+  const query = useCachedQuery<MemberRankResult | null>('rank:mine', async () => (window.api.myRank ? await window.api.myRank() : null))
+  const result = query.data
+  const solo = result?.status === 'ok' ? result.ranks.solo : null
+  const delta = useMemo(() => lpToday(solo), [solo])
+  const tierName = (tier: string) => t(`team.lft.tiers.${tier}`)
+  const next = solo ? nextStep(solo) : null
+  const form = [...games].slice(0, FORM_GAMES).reverse()
+
+  return (
+    <Block title={t('dashboard.v3.rank.title')} link={{ to: '/stats', text: t('dashboard.v3.analyseLink') }}>
+      {result === undefined ? <p className="text-sm text-ink-low">…</p>
+        : solo ? (
+          <>
+            <div className="flex items-center gap-3">
+              <div className="dash-emblem-glow"><RankEmblem tier={solo.tier} width={58} /></div>
+              <div>
+                <p className="dash-num text-2xl font-extrabold text-ink-hi">{tierName(solo.tier)}{solo.division ? ` ${solo.division}` : ''}</p>
+                <p className="text-sm text-ink-low">
+                  <b className="dash-num text-lg font-extrabold text-ink-hi">{solo.lp}</b> LP
+                  {delta != null && <em className={cn('ml-1.5 font-semibold not-italic', delta > 0 ? 'text-win' : 'text-fatale')}>{t('dashboard.v3.rank.today', { delta: `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` })}</em>}
+                </p>
               </div>
+            </div>
+            {next && <div className="dash-lpbar h-1.5 shrink-0 rounded-[3px] bg-raised" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={solo.lp}><i style={{ width: `${Math.min(100, Math.max(2, solo.lp))}%` }} /></div>}
+          </>
+        ) : (
+          <p className="text-sm text-ink-low">{result?.status === 'ok' ? t('dashboard.v3.rank.unranked') : t('dashboard.v3.rank.unavailable')}</p>
+        )}
+      <div className="mt-auto flex items-center justify-between gap-3 text-[12.5px] text-ink-low">
+        <span>{solo && next ? t('dashboard.v3.rank.toNext', { lp: Math.max(0, 100 - solo.lp), next: `${tierName(next.tier)}${next.division ? ` ${next.division}` : ''}` }) : ''}</span>
+        {form.length > 0 && (
+          <span className="flex gap-[3px]" role="img" aria-label={t('dashboard.v3.rank.form', { count: form.length, wins: form.filter((g) => g.win).length })}>
+            {form.map((g) => <i key={g.matchId} className={cn('h-3.5 w-[9px] rounded-sm', g.win ? 'bg-win' : 'bg-fatale')} title={g.win ? t('scoreBand.win') : t('scoreBand.loss')} />)}
+          </span>
+        )}
+      </div>
+    </Block>
+  )
+}
+
+/* ─── 3. Empreinte (simplified: one shape, the weakest axis named, the value on hover or tap) ─── */
+
+function FootprintBlock({ role }: { role: string | null }) {
+  const { t } = useTranslation()
+  const radar = useCachedQuery<{ recent: any; snapshot: any } | null>('games:radar', () => window.api.getFundamentalsRadar())
+  const data = radar.error ? null : radar.data
+  const points = useMemo(() => {
+    if (!data) return []
+    const reference = currentReference()
+    return buildFundamentalsRadar(data.recent, data.snapshot, radarAxesForRole(role), reference ? { table: reference, role } : null)
+      .map((p) => ({ ...p, label: t(`dashboard.radar.axis.${p.key}`, { defaultValue: p.label }) }))
+  }, [data, role, t])
+  const weakest = points.filter((p) => p.recentScore != null).sort((x, y) => (x.recentScore ?? 0) - (y.recentScore ?? 0))[0] ?? null
+  const [active, setActive] = useState<string | null>(null)
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches
+
+  return (
+    <Block title={t('dashboard.v3.print.title')} link={{ to: '/stats', text: t('dashboard.v3.print.detail') }} className="min-h-[300px] lg:min-h-0">
+      {data === undefined ? <p className="text-sm text-ink-low">{t('dashboard.radar.loading')}</p>
+        : points.length < 3 ? <p className="text-sm text-ink-low">{t('dashboard.v3.print.none')}</p>
+          : (
+            <>
+              <div className="flex min-h-0 flex-1 justify-center">
+                <RadarShape points={points} weakest={weakest?.key ?? null} active={active} onActive={setActive} />
+              </div>
+              {weakest && (
+                <p className="text-[13.5px] text-ink-low">
+                  {t('dashboard.v3.print.weakestLead')} <b className="font-semibold text-grave">{weakest.label}</b>. {touch ? t('dashboard.v3.print.hintTap') : t('dashboard.v3.print.hintHover')}
+                </p>
+              )}
+            </>
+          )}
+    </Block>
+  )
+}
+
+const RW = 300
+const RH = 214
+const CX = 150
+const CY = 112
+const R = 76
+
+function RadarShape({ points, weakest, active, onActive }: { points: Array<RadarAxisPoint & { label: string }>; weakest: string | null; active: string | null; onActive: (k: string | null) => void }) {
+  const { t } = useTranslation()
+  const n = points.length
+  const at = (i: number, r: number) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n
+    return [CX + Math.cos(a) * r, CY + Math.sin(a) * r] as const
+  }
+  const ring = (f: number) => points.map((_, i) => at(i, R * f).map((v) => v.toFixed(1)).join(',')).join(' ')
+  const shape = points.map((p, i) => at(i, R * Math.max(0.04, (p.recentScore ?? 0) / 100)).map((v) => v.toFixed(1)).join(',')).join(' ')
+  const shown = points.find((p) => p.key === (active ?? '')) ?? null
+  const shownIdx = shown ? points.indexOf(shown) : -1
+
+  return (
+    <svg viewBox={`0 0 ${RW} ${RH}`} className="h-full max-h-[236px] w-full max-w-[330px] overflow-visible" role="img" aria-label={t('dashboard.v3.print.aria', { list: points.map((p) => `${p.label} ${p.recentScore ?? '—'}`).join(', ') })} onMouseLeave={() => onActive(null)}>
+      {[1, 0.66, 0.33].map((f) => <polygon key={f} points={ring(f)} fill="none" stroke="var(--rule)" />)}
+      {points.map((p, i) => { const [x, y] = at(i, R); return <line key={p.key} x1={CX} y1={CY} x2={x} y2={y} stroke="var(--rule)" /> })}
+      <polygon className="dash-radar-shape" points={shape} fill="var(--series-gold)" fillOpacity={0.22} stroke="var(--series-gold)" strokeWidth={1.6} />
+      {points.map((p, i) => {
+        const [lx, ly] = at(i, R + 16)
+        const [dx, dy] = at(i, R * Math.max(0.04, (p.recentScore ?? 0) / 100))
+        const weak = p.key === weakest
+        const on = p.key === active
+        return (
+          <g
+            key={p.key}
+            tabIndex={0}
+            role="button"
+            aria-label={t('dashboard.v3.print.value', { axis: p.label, score: p.recentScore ?? '—' })}
+            className="cursor-pointer outline-none"
+            onMouseEnter={() => onActive(p.key)}
+            onFocus={() => onActive(p.key)}
+            onBlur={() => onActive(null)}
+            onClick={() => onActive(on ? null : p.key)}
+          >
+            {/* A wide invisible spoke: the axis is easy to hover or tap. */}
+            <line x1={CX} y1={CY} x2={lx} y2={ly} stroke="transparent" strokeWidth={22} />
+            <text x={lx} y={ly + 3.5} textAnchor="middle" fontSize={10.5} fontWeight={weak || on ? 700 : 400} fill={weak ? 'var(--grave)' : on ? 'var(--text-hi)' : 'var(--text-low)'}>{p.label}</text>
+            {(weak || on) && <circle cx={dx} cy={dy} r={4} fill={weak ? 'var(--grave)' : 'var(--series-gold)'} />}
+          </g>
+        )
+      })}
+      {shown && (() => {
+        const [dx, dy] = at(shownIdx, R * Math.max(0.04, (shown.recentScore ?? 0) / 100))
+        const label = t('dashboard.v3.print.tip', { axis: shown.label, score: shown.recentScore ?? '—' })
+        const w = Math.max(84, label.length * 6.2 + 44)
+        const x = Math.min(RW - w, Math.max(0, dx - w / 2))
+        const y = dy > CY ? dy - 38 : dy + 10
+        return (
+          <g pointerEvents="none">
+            <rect x={x} y={y} width={w} height={26} rx={4} fill="var(--raised)" stroke="var(--dash-bronze)" />
+            <text x={x + 9} y={y + 17} fontSize={11.5} fill="var(--text-hi)">{label}<tspan fill="var(--text-low)"> / 100</tspan></text>
+          </g>
+        )
+      })()}
+    </svg>
+  )
+}
+
+/* ─── 4. Ton objectif (one box per game) ─── */
+
+function GoalBlock() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const session = useSessionStore((s) => s.activeSession)
+  const all = useLocalizedFundamentalList()
+  const ids: string[] = (() => {
+    if (!session) return []
+    try { return JSON.parse(session.objectiveIds) } catch { return session.objectiveId ? [session.objectiveId] : [] }
+  })()
+  const goal = ids.map((id) => findFundamentalLabel(id, all)).join(', ')
+  const games = session ? [...session.games].sort((a, b) => new Date(a.gameEndAt).getTime() - new Date(b.gameEndAt).getTime()) : []
+  const target = Math.max(GOAL_TARGET, games.length)
+  const done = games.filter((g) => g.review?.objectiveRespected === true).length
+
+  return (
+    <Block title={t('dashboard.v3.goal.title')} icon={<Crosshair className="h-4 w-4" aria-hidden />} link={{ to: '/plan', text: t('dashboard.v3.goal.plan') }}>
+      {!session ? <p className="text-sm text-ink-low">{t('dashboard.v3.goal.none')}</p>
+        : goal ? <p className="text-[16.5px] font-bold leading-snug text-ink-hi">{goal}</p>
+          : <p className="text-sm text-ink-low">{t('dashboard.v3.goal.choose')}</p>}
+      {session && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {Array.from({ length: target }, (_, i) => {
+            const g = games[i]
+            const state = !g ? 'todo' : g.review == null ? 'review' : g.review.objectiveRespected ? 'ok' : 'ko'
+            return (
+              <span
+                key={i}
+                title={t(`dashboard.v3.goal.box.${state}`, { n: i + 1 })}
+                aria-label={t(`dashboard.v3.goal.box.${state}`, { n: i + 1 })}
+                role="img"
+                className={cn('grid h-7 w-7 place-items-center rounded-md text-[13px] font-bold',
+                  state === 'ok' && 'bg-win text-ground',
+                  state === 'ko' && 'border border-fatale text-fatale',
+                  state === 'review' && 'border border-field text-ink-low',
+                  state === 'todo' && 'border border-dashed border-[var(--dash-bronze)]')}
+              >
+                {state === 'ok' ? <Check className="h-3.5 w-3.5" aria-hidden /> : state === 'ko' ? <X className="h-3.5 w-3.5" aria-hidden /> : state === 'review' ? '?' : ''}
+              </span>
+            )
+          })}
+          <b className="dash-num ml-2 text-lg font-extrabold text-ink-hi" aria-label={t('dashboard.v3.goal.counter', { done, target })}>{done} / {target}</b>
+        </div>
+      )}
+      <button type="button" className="dash-secondary mt-auto self-start" onClick={() => navigate('/session')}>
+        <Play className="h-3 w-3 fill-current" aria-hidden />{session ? t('dashboard.v3.goal.continue') : t('dashboard.v3.goal.start')}
+      </button>
+    </Block>
+  )
+}
+
+/* ─── 5. Prochain scrim (RSVP in one click) ─── */
+
+function NextEventBlock() {
+  const { t, i18n } = useTranslation()
+  const { groups } = useCollab()
+  const firstGroup = groups[0]?.id ?? null
+  const [next, setNext] = useState<MyNextEvent | null | undefined>(undefined)
+  const [scrim, setScrim] = useState<NextScrimAvailability | null>(null)
+
+  const load = useCallback(async () => {
+    if (!firstGroup) return
+    const api = window.api
+    const [n, s] = await Promise.all([
+      api.myNextEvent?.().catch(() => null) ?? null,
+      api.dashboardNextScrim?.(firstGroup).catch(() => null) ?? null,
+    ])
+    setNext(n)
+    setScrim(s)
+  }, [firstGroup])
+  useEffect(() => { void load() }, [load])
+
+  // The next scrim first (its opponent and the roster's availability), else the next team event of any kind.
+  const shown = scrim
+    ? { id: scrim.event.id, kind: 'scrim', startsAt: scrim.event.startsAt, title: scrim.event.title, opponent: scrim.event.opponentName, avail: scrim, myResponse: next?.eventId === scrim.event.id ? next.myResponse : null }
+    : next ? { id: next.eventId, kind: next.kind === 'scrim' ? 'scrim' : 'event', startsAt: next.startsAt, title: next.title, opponent: null, avail: null, myResponse: next.myResponse } : null
+  const [answer, setAnswer] = useState<{ id: string; status: 'confirmed' | 'declined' } | null>(null)
+  const mine = answer && shown && answer.id === shown.id ? answer.status : shown?.myResponse ?? null
+  const respond = async (status: 'confirmed' | 'declined') => {
+    if (!shown) return
+    setAnswer({ id: shown.id, status })
+    await window.api.calendarRespond(shown.id, status).catch(() => { setAnswer(null); void load() })
+  }
+  const when = shown ? new Date(shown.startsAt) : null
+
+  return (
+    <Block title={t(`dashboard.v3.next.${shown?.kind ?? 'scrim'}`)} icon={<CalendarDays className="h-4 w-4" aria-hidden />} link={{ to: '/team-space', text: t('dashboard.v3.next.planning') }}>
+      {!firstGroup ? (
+        <p className="text-sm text-ink-low">{t('dashboard.v3.next.noTeam')} <Link to="/team" className="dash-link">{t('dashboard.v3.next.findTeam')}</Link></p>
+      ) : !shown || !when ? (
+        <p className="text-sm text-ink-low">{next === undefined ? '…' : t('dashboard.v3.next.none')}</p>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <div className="flex flex-col items-center rounded-md border border-[var(--dash-bronze)] bg-raised px-3 py-1">
+              <b className="text-xs font-bold text-ink-low">{when.toLocaleDateString(i18n.language, { weekday: 'short' })}</b>
+              <span className="dash-num text-[22px] font-extrabold leading-tight text-ink-hi">{when.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+            <div className="min-w-0">
+              <b className="dash-num block truncate text-[19px] font-extrabold text-ink-hi">{shown.opponent ? t('dashboard.v3.next.vs', { name: shown.opponent }) : shown.title}</b>
+              {shown.avail && <small className="text-[13px] text-ink-low">{t('dashboard.v3.next.available', { available: shown.avail.available, total: shown.avail.total })}</small>}
+            </div>
+          </div>
+          <div className="mt-auto flex flex-wrap gap-2">
+            <button type="button" onClick={() => { void respond('confirmed') }} aria-pressed={mine === 'confirmed'}
+              className={cn('rounded-md border px-3 py-1.5 text-[13.5px]', mine === 'confirmed' ? 'border-win bg-win/10 font-semibold text-win' : 'border-win/70 font-semibold text-win hover:bg-win/10')}>
+              {mine === 'confirmed' && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />}{t('planning.match.iWillBeThere')}
+            </button>
+            <button type="button" onClick={() => { void respond('declined') }} aria-pressed={mine === 'declined'}
+              className={cn('rounded-md border px-3 py-1.5 text-[13.5px]', mine === 'declined' ? 'border-fatale bg-fatale/10 font-semibold text-fatale' : 'border-rule text-ink hover:bg-raised')}>
+              {mine === 'declined' && <X className="mr-1 inline h-3.5 w-3.5" aria-hidden />}{t('planning.match.iCannot')}
+            </button>
+          </div>
+        </>
+      )}
+    </Block>
+  )
+}
+
+/* ─── 6. Bilan de la semaine (the assistant): summary, 3 biggest changes, Focus = the coach's tip ─── */
+
+interface StatDiffItem { label: string; prev: number; curr: number; diff: number; higherIsBetter: boolean; pct: boolean }
+
+const KEY_STATS: Array<{ label: string; path: (s: any) => number | null; higherIsBetter?: boolean; pct?: boolean }> = [
+  { label: 'CS/min', path: (s) => s.economy.csPerMin },
+  { label: 'Gold/min', path: (s) => s.economy.goldPerMin },
+  { label: 'Winrate', path: (s) => s.meta.winRate, pct: true },
+  { label: 'Kill participation', path: (s) => s.combat.killParticipation, pct: true },
+  { label: 'DMG/min', path: (s) => s.combat.damagePerMin },
+  { label: 'Vision / min', path: (s) => s.vision.visionScorePerMin },
+  { label: 'Gold diff @15', path: (s) => s.laning.goldDiff15 },
+  { label: 'CS diff @15', path: (s) => s.laning.csDiff15 },
+  { label: 'Solo kills', path: (s) => s.combat.soloKills },
+  { label: 'Wards destroyed', path: (s) => s.vision.wardsDestroyed },
+]
+
+/** The 3 biggest changes between the last two stat snapshots (DECISIONS 02/12: 3, not 5), by relative change. */
+function computeStatDiffs(snapshots: any[]): StatDiffItem[] {
+  if (snapshots.length < 2) return []
+  const prev = snapshots[snapshots.length - 2].stats
+  const curr = snapshots[snapshots.length - 1].stats
+  const diffs: StatDiffItem[] = []
+  for (const stat of KEY_STATS) {
+    let pv: number | null = null
+    let cv: number | null = null
+    try { pv = stat.path(prev); cv = stat.path(curr) } catch { continue }
+    if (pv == null || cv == null) continue
+    diffs.push({ label: stat.label, prev: pv, curr: cv, diff: cv - pv, higherIsBetter: stat.higherIsBetter ?? true, pct: !!stat.pct })
+  }
+  // Relative change, so a +40 gold/min doesn't always beat a +1.0 CS/min.
+  const rel = (d: StatDiffItem) => Math.abs(d.diff) / Math.max(Math.abs(d.prev), 1)
+  return diffs.filter((d) => d.diff !== 0).sort((a, b) => rel(b) - rel(a)).slice(0, 3)
+}
+
+const fmtStat = (v: number, pct: boolean) => (pct ? `${nf(v, 1)} %` : nf(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2))
+
+function WeekBlock() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const fundamentals = useLocalizedFundamentals()
+  const objectiveLabel = useCallback((id: string) => fundamentals.flatMap((c) => c.fundamentals).find((f) => f.id === id)?.label ?? id, [fundamentals])
+  const report = useCachedQuery<AssistantReport | null>('assistant:weekly', () => window.api.getAssistantReport('weekly', null).catch(() => null)).data
+  const { data: snapshots = NO_ROWS } = useCachedQuery<any[]>(SNAPSHOTS_KEY, fetchSnapshots)
+  const diffs = computeStatDiffs(snapshots)
+  const coach = useCoachAxis()
+  const focus: AssistantInsight | null = report?.insights.find((i) => i.focus) ?? report?.insights[0] ?? null
+  const focusText = focus ? (() => {
+    const params: Record<string, string | number> = { ...focus.params }
+    for (const [k, kind] of Object.entries(focus.paramKinds ?? {})) if (kind === 'objective' && typeof params[k] === 'string') params[k] = objectiveLabel(params[k] as string)
+    return t(focus.messageKey, params)
+  })() : null
+  const s = report?.summary
+
+  return (
+    <Block title={t('dashboard.v3.week.title')} icon={<Sparkles className="h-4 w-4" aria-hidden />} link={{ to: '/stats', text: t('dashboard.v3.analyseLink') }} className="md:col-span-2 lg:col-span-1">
+      <p className="text-sm text-ink">
+        {s && s.games > 0 ? (
+          <>
+            <b className="font-semibold text-ink-hi">{t('dashboard.v3.week.games', { count: s.games })}</b>
+            {t('dashboard.v3.week.summary', { wins: s.wins, winrate: s.winrate ?? 0, reviewed: s.reviewed })}
+            {s.previousGames > 0 && s.previousWinrate != null && <> {t('dashboard.v3.week.previous', { winrate: s.previousWinrate })}</>}
+          </>
+        ) : report === undefined ? '…' : t('dashboard.v3.week.noGames')}
+      </p>
+      <div className="flex flex-col gap-[3px]">
+        <p className="mb-px text-xs text-ink-low">{t('dashboard.v3.week.changes')}</p>
+        {diffs.length === 0 ? <p className="text-[13px] text-ink-low">{t('dashboard.v3.week.noChanges')}</p> : diffs.map((d) => {
+          const good = d.higherIsBetter ? d.diff > 0 : d.diff < 0
+          const gap = d.pct ? `${nf(Math.abs(d.diff), 1)} pts` : fmtStat(Math.abs(d.diff), false)
+          return (
+            <div key={d.label} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_74px] items-baseline gap-2 text-[13.5px] tabular-nums sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_82px]">
+              <span className="truncate text-ink">{d.label}</span>
+              <s className="text-ink-low">{fmtStat(d.prev, d.pct)}</s>
+              <span className="text-ink-low" aria-hidden>→</span>
+              <b className="font-semibold text-ink-hi">{fmtStat(d.curr, d.pct)}</b>
+              <em className={cn('text-right font-semibold not-italic', good ? 'text-win' : 'text-fatale')}>{d.diff > 0 ? '▲ +' : '▼ −'}{gap}</em>
             </div>
           )
         })}
       </div>
-    </section>
+      {(coach || focusText) && (
+        <p className="mt-auto flex items-center gap-1.5 text-[13px] text-ink-low">
+          <Target className="h-3.5 w-3.5 shrink-0 text-[var(--dash-gold)]" aria-hidden />
+          <span className="min-w-0 truncate" title={coach ? undefined : focusText ?? undefined}>
+            {t('dashboard.v3.week.focus')} {coach ? t('dashboard.v3.week.coachFocus', { axis: objectiveLabel(coach) }) : `« ${focusText} »`}
+            {!coach && focus && focus.support > 0 && <>, {t('dashboard.v3.week.support', { count: focus.support })}</>}
+          </span>
+          <button type="button" className="ml-auto shrink-0 whitespace-nowrap text-[var(--dash-gold)] hover:underline" onClick={() => navigate(coach ? '/plan' : '/session')}>
+            {coach ? t('dashboard.v3.goal.plan') : t('dashboard.v3.week.makeGoal')}
+          </button>
+        </p>
+      )}
+    </Block>
   )
+}
+
+/** The coach's active plan axis (« coach humain d'abord »), from the player's first group that has a plan. */
+function useCoachAxis(): string | null {
+  const { groups } = useCollab()
+  const ids = groups.map((g) => g.id).join(',')
+  const [axis, setAxis] = useState<string | null>(null)
+  useEffect(() => {
+    if (!ids || !window.api.devPlanGetMine) { setAxis(null); return }
+    let alive = true
+    Promise.all(ids.split(',').map((id) => window.api.devPlanGetMine!(id).catch(() => null)))
+      .then((plans) => {
+        const plan = plans.find((p): p is DevPlan => !!p)
+        if (alive) setAxis(plan?.axes.find((a) => a.status === 'active')?.fundamentalId ?? null)
+      })
+    return () => { alive = false }
+  }, [ids])
+  return axis
 }
