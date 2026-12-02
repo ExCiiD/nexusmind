@@ -16,7 +16,7 @@ import { createScoutLive, incompleteMemberIds, reduceScoutEvent, totalGames, tot
  * one store. The discriminator lets the global indicator label the pill
  * appropriately ("Auto-filling…" vs "Scouting…").
  */
-export type BackgroundJobKind = 'autoFill' | 'scoutAll' | 'scoutOne' | 'synergy'
+export type BackgroundJobKind = 'autoFill' | 'scoutAll' | 'scoutOne' | 'synergy' | 'stats'
 
 export interface BackgroundJob {
   /** Stable id so multiple jobs can be tracked even if they start within
@@ -48,10 +48,30 @@ export interface SynergyLive {
 }
 export const synergyKey = (teamId: string, minTogether: number) => `${teamId}:${minTogether}`
 
+/**
+ * A team stats computation (Stats collectives, 02/12), kept in the store so leaving the page neither loses nor cancels
+ * it; the result stays until the next run of the same key (the page's cache key: team, source, min together, period).
+ */
+export interface StatsLive {
+  status: 'running' | 'done' | 'error'
+  startedAt: number
+  finishedAt?: number
+  result?: unknown
+  error?: unknown
+}
+
 interface BackgroundJobsState {
   jobs: BackgroundJob[]
   /** Opponent synergy runs by `synergyKey`; the result stays until the next run, so coming back shows it. */
   synergyLive: Record<string, SynergyLive>
+  /** Team stats runs by key (Stats collectives); the last result stays, so coming back shows it. */
+  statsLive: Record<string, StatsLive>
+  /**
+   * Runs a team stats computation in the background, once per key at a time (a second request while one runs only
+   * returns its job id). `run` does the calls and saves the result; it may report progress. `onDone` runs at the end,
+   * even if the page was left meanwhile.
+   */
+  runStats: (args: { key: string; label: string; run: (progress: (done: number, total: number) => void) => Promise<unknown>; onDone?: (r: { result?: unknown; error?: unknown; cancelled: boolean }) => void }) => Promise<string>
   /**
    * Computes an opponent team's synergy in the background (one call per team and threshold at a time: a second request
    * while one runs only returns its job id). `onDone` runs when it ends, even if the tab was left meanwhile.
@@ -205,6 +225,37 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
     jobs: [],
     scoutLive: {},
     synergyLive: {},
+    statsLive: {},
+    runStats: async ({ key, label, run, onDone }) => {
+      const running = get().jobs.find((j) => j.kind === 'stats' && j.scoutId === key)
+      if (running && get().statsLive[key]?.status === 'running') return running.id // dedup: already on its way
+      const id = nextId('stats')
+      const startedAt = Date.now()
+      set((st) => ({
+        jobs: [...st.jobs, { id, kind: 'stats', label, currentName: label, done: 0, total: 0, startedAt, cancelled: false, scoutId: key, unit: 'games' as const }],
+        statsLive: { ...st.statsLive, [key]: { ...st.statsLive[key], status: 'running', startedAt } },
+      }))
+      let result: unknown
+      let error: unknown
+      try {
+        result = await run((done, total) => updateJob(id, { done, total }))
+      } catch (err) {
+        error = err
+      }
+      // Cancelled meanwhile: the call itself cannot be aborted, its answer is dropped (the last result stays).
+      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled
+      removeJob(id)
+      const finishedAt = Date.now()
+      set((st) => {
+        const prev = st.statsLive[key]
+        const next: StatsLive = cancelled ? { ...prev, status: 'done', startedAt, finishedAt: prev?.finishedAt }
+          : error ? { ...prev, status: 'error', startedAt, finishedAt, error }
+          : { status: 'done', startedAt, finishedAt, result }
+        return { statsLive: { ...st.statsLive, [key]: next } }
+      })
+      onDone?.({ result: cancelled ? undefined : result, error: cancelled ? undefined : error, cancelled })
+      return id
+    },
     runSynergy: async ({ teamId, minTogether, label, onDone }) => {
       const key = synergyKey(teamId, minTogether)
       const running = get().jobs.find((j) => j.kind === 'synergy' && j.scoutId === key)

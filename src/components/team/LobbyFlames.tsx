@@ -189,7 +189,8 @@ function readCards(root: HTMLElement, canvasTop: number, canvasLeft: number): Bu
     if (!(streak >= 1)) continue
     const r = el.getBoundingClientRect()
     if (r.width < 4) continue
-    const o = DEFAULT_OUTLINE
+    const od = el.dataset.outline?.split(',').map(Number)
+    const o = od && od.length === 4 && od.every(Number.isFinite) ? { x0: od[0], y0: od[1], x1: od[2], y1: od[3] } : DEFAULT_OUTLINE
     out.push({
       x0: r.left - canvasLeft + (r.width * o.x0) / 100,
       x1: r.left - canvasLeft + (r.width * o.x1) / 100,

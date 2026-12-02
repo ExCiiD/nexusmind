@@ -1,4 +1,9 @@
 {
+  "playerStatus": {
+    "starter": "Starter",
+    "sub": "Sub",
+    "trial": "Trial"
+  },
   "sessionsReview": {
     "sessionsN_one": "{{count}} session",
     "sessionsN_other": "{{count}} sessions",
@@ -654,7 +659,10 @@
       "notAvailable": "Deletion is not available on the server yet.",
       "forbidden": "Sign in to delete sessions.",
       "failed": "Could not delete right now. Try again."
-    }
+    },
+    "meetingNoReview": "Meetings have no games: the Team / Individual review covers the game sessions. The list on the right keeps the meetings.",
+    "reviewNo": "The session’s number in the review (« S3·G2 » = session 3, game 2)",
+    "liveBanner": "Session in progress"
   },
   "settings": {
     "recParts": {
@@ -2553,8 +2561,48 @@
   },
   "team": {
     "collective": {
+      "jobLabel": "Team stats · {{name}}",
+      "imports": {
+        "sessionGame": "Session game",
+        "captured": "captured automatically",
+        "confirmSession": "Delete this game from its session too?",
+        "confirmSessionHint": "A team session captured it: its sheet, reviews and objective results go with it.",
+        "staffOnly": "Only the staff (owner, coach, manager) can delete a game.",
+        "button": "Import",
+        "hint": "CSV or .rofl, several at once: « scrim » or « tournoi » in the filename gives the type.",
+        "untyped_one": "{{count}} file without a type in its name:",
+        "untyped_other": "{{count}} files without a type in their name:",
+        "asScrim_one": "Import as scrim",
+        "asScrim_other": "Import the {{count}} as scrim",
+        "asTournament_one": "Import as tournament",
+        "asTournament_other": "Import the {{count}} as tournament",
+        "list_one": "Imported games ({{count}})",
+        "list_other": "Imported games ({{count}})",
+        "title": "Imported games",
+        "drawerHint": "Scrims and tournaments imported (CSV or .rofl) or captured by the team sessions, newest first. Deleting a game removes it from the stats.",
+        "empty": "No imported game yet.",
+        "noFile": "Game without a file"
+      },
+      "detailedStats": "Detailed stats",
+      "why": {
+        "noChampions": "No games per champion with this filter.",
+        "noWeekly": "No weekly curve for this source.",
+        "fewGames": "Fewer than {{min}} games: no curve.",
+        "fewWeeks_one": "Fewer than 2 weeks with games ({{count}} week): no curve.",
+        "fewWeeks_other": "Fewer than 2 weeks with games ({{count}} weeks): no curve.",
+        "noSheets": "No team session sheet for this period and source.",
+        "notInSheets": "No session sheet tied to {{name}}: their session games are not linked to their account (Riot ID not verified?).",
+        "noTimeline": "No timeline for these games.",
+        "noValue": "no data",
+        "notForSupport": "not computed for the support",
+        "noObjectives": "No objective taken by the team in these games.",
+        "noRules": "No prio or crossmap read in these games (summaries saved before these figures)."
+      },
       "noFlex": "Exclude flex",
       "sheets": {
+        "objectiveShare": "Share of the team’s objectives",
+        "vsJungler": "Against the enemy jungler",
+        "vsSupport": "Against the enemy support",
         "title": "Session sheet averages",
         "meta": "{{sessions}} sessions · {{games}} games · {{timeline}} with the timeline",
         "hint": "What the team session sheets show, averaged per game over the chosen period and source.",
@@ -2834,6 +2882,12 @@
       "partialFailure": "Some imports failed"
     },
     "pool": {
+      "slots": {
+        "empty": "Nobody on this lane.",
+        "add": "Add a trial player",
+        "change": "Change",
+        "pickerTitle": "Who plays {{role}} here"
+      },
       "noTeam": "Create a team and add members first.",
       "noMembers": "Add at least one member to manage their pool.",
       "player": "Player",
@@ -3005,6 +3059,8 @@
     },
     "draft": {
       "savedDrafts": "Saved drafts",
+      "lineupPick": "{{lane}} player",
+      "lineupNobody": "— Nobody —",
       "saved": "Draft saved",
       "duplicated": "Draft duplicated",
       "confirmDelete": "Delete this draft?",
@@ -3537,6 +3593,13 @@
       "emptyDesc": "The team builds itself from the group members with the player role. Invite your players from Coaching & Management → Groups: each one joins with their Riot account."
     },
     "cardLook": {
+      "defaultFrame": {
+        "title": "Default frame",
+        "hint": "For cards without an award frame: a thin line inside the card.",
+        "ancien": "Classic line",
+        "asiatique": "Asian",
+        "hextech": "Hextech"
+      },
       "button": "Card look",
       "title": "Player card look",
       "desc": "The pattern behind the cards and the same filters as Settings → Appearance. Saved on this device.",
@@ -3757,6 +3820,7 @@
     "ownerFixed": "fixed",
     "exclusive": "Starter and Sub exclude each other; the other roles stack.",
     "staffOwnerOnly": "Only the owner gives the coach, manager and analyst roles.",
+    "ownerLabels": "On your own line, coach, manager and analyst are a display label: your owner rights do not change.",
     "playsOwnerOnly": "Only the owner moves a member with a staff role in or out of the roster (access to shared wellbeing).",
     "errors": {
       "INVALID": "That combination of roles is not possible.",
@@ -4764,8 +4828,8 @@
       "todayAvail": "Starters free {{free}}/{{total}}:",
       "hours": "Time range",
       "mode": {
-        "esport": "Esport hours (opens at {{from}}h)",
-        "day": "Full day (opens at {{from}}h)"
+        "evening": "Evening (6 pm–6 am)",
+        "morning": "Morning (6 am–6 pm)"
       },
       "hoverAdd": "+ Add ({{h}}h)",
       "hoverFree": "+ Book",
@@ -5076,7 +5140,9 @@
       "feedbackPlaceholder": "Optional — how did this session go for you?",
       "feedbackSend": "Send feedback",
       "feedbackSent": "Feedback sent",
-      "transcribing": "Transcribing… The first time, the app downloads the transcription model (about 145 MB, a few minutes).",
+      "transcribing": "Transcribing… It runs on your PC, never during a game.",
+      "downloadingModel": "Downloading the transcription model (first time only): {{loaded}} / {{total}} MB",
+      "transcribingProgress": "Transcribing… {{pct}}%",
       "retryTranscribe": "Retry transcription"
     },
     "endOfGame": {

@@ -45,10 +45,25 @@ describe('checkRosterRoles (the server checks it again)', () => {
     expect(checkRosterRoles([], member, true)).toMatchObject({ code: 'NO_ROLE' })
     expect(checkRosterRoles(['owner'], member, true)).toMatchObject({ code: 'OWNER_FIXED' })
     expect(checkRosterRoles(['sub'], { kind: 'member', currentRoles: ['owner'] }, true)).toMatchObject({ code: 'OWNER_FIXED' })
-    expect(checkRosterRoles(['owner', 'coach'], { kind: 'member', currentRoles: ['owner'] }, true)).toMatchObject({ code: 'INVALID' })
     expect(checkRosterRoles(['sub', 'coach'], member, false)).toMatchObject({ code: 'FORBIDDEN' })
     expect(checkRosterRoles(['analyst'], { kind: 'guest', currentRoles: [] }, true)).toMatchObject({ code: 'INVALID' })
     expect(checkRosterRoles([], { kind: 'guest', currentRoles: ['sub'] }, false)).toEqual({ ok: true, roles: [] })
+  })
+})
+
+describe('02/12: the owner\'s display labels (migration 20261202130000)', () => {
+  const ownerRow = { kind: 'member' as const, currentRoles: ['owner', 'sub'] }
+  it('the owner ticks coach / analyst on their own line', () => {
+    expect(checkRosterRoles(['owner', 'sub', 'coach', 'analyst'], ownerRow, true)).toEqual({ ok: true, roles: ['owner', 'coach', 'analyst', 'sub'] })
+  })
+  it('a coach cannot add or remove the owner\'s labels, but may move the owner with the labels sent back unchanged', () => {
+    expect(checkRosterRoles(['owner', 'sub', 'coach'], ownerRow, false)).toMatchObject({ code: 'INVALID' })
+    const labelled = { kind: 'member' as const, currentRoles: ['owner', 'coach', 'sub'] }
+    expect(checkRosterRoles(['owner', 'sub'], labelled, false)).toMatchObject({ code: 'INVALID' })
+    expect(checkRosterRoles(['owner', 'coach', 'starter'], labelled, false)).toEqual({ ok: true, roles: ['owner', 'coach', 'starter'] })
+  })
+  it('owner is still never given or taken', () => {
+    expect(checkRosterRoles(['coach', 'sub'], { kind: 'member', currentRoles: ['owner', 'coach', 'sub'] }, true)).toMatchObject({ code: 'OWNER_FIXED' })
   })
 })
 
@@ -70,5 +85,38 @@ describe('group roster reads and writes', () => {
     expect(rpc).toHaveBeenCalledWith('set_roster_roles', { p_group: 'g1', p_user: null, p_guest: 'gu1', p_roles: ['sub'] })
     await expect(setRosterRoles(sb, 'g1', { userId: 'u1' }, ['owner'])).rejects.toThrow('OWNER_FIXED')
     await expect(setRosterRoles(sb, 'g1', { userId: 'u1' }, ['sub'])).rejects.toThrow('NOT_AVAILABLE')
+  })
+})
+
+describe('02/12: one player status (docs/contracts/player-status.md)', () => {
+  it('starter, sub or trial from the roles; an open trial wins; staff who do not play have none', async () => {
+    const { rosterStatusOf } = await import('../../src/lib/tryoutsLogic')
+    expect(rosterStatusOf(['owner', 'starter'])).toBe('starter')
+    expect(rosterStatusOf(['analyst', 'sub'])).toBe('sub')
+    expect(rosterStatusOf(['sub', 'tryout'])).toBe('trial')
+    expect(rosterStatusOf(['coach'])).toBeNull()
+  })
+
+  it('two trials on Support and no starter anywhere: both stay trials on Support, nothing is filled', () => {
+    const list = fromGroupRosterRows([
+      row({ kind: 'guest', user_id: null, guest_id: 'gu1', riot_id: 'Gridouu#BAKA', roles: ['tryout'], lane: 'SUPPORT' }),
+      row({ kind: 'guest', user_id: null, guest_id: 'gu2', riot_id: 'Sxynix#King', roles: ['tryout'], lane: 'SUPPORT' }),
+      row({ user_id: 'u9', riot_id: 'Owner#EUW', roles: ['owner', 'sub'] }),
+    ])
+    expect(list.map((e) => [e.riotId, e.status, e.lane])).toEqual([
+      ['Owner#EUW', 'sub', null], ['Gridouu#BAKA', 'trial', 'SUPPORT'], ['Sxynix#King', 'trial', 'SUPPORT'],
+    ])
+    expect(list.some((e) => e.status === 'starter')).toBe(false)
+  })
+
+  it('a published player takes their roster status, never the starter default', async () => {
+    const { publishedStatusOf, rosterEntryOf } = await import('../../src/lib/tryoutsLogic')
+    const list = fromGroupRosterRows([
+      row({ kind: 'guest', user_id: null, guest_id: 'gu1', riot_id: 'Gridouu#BAKA', puuid: P('g'), roles: ['tryout'], lane: 'SUPPORT' }),
+      row({ user_id: 'u1', riot_id: 'Top#EUW', puuid: P('t'), roles: ['starter'] }),
+    ])
+    expect(publishedStatusOf(rosterEntryOf(list, { ign: 'gridouu', tagLine: 'baka' })?.status)).toBe('trial')
+    expect(publishedStatusOf(rosterEntryOf(list, { userId: 'u1' })?.status)).toBe('starter')
+    expect(publishedStatusOf(rosterEntryOf(list, { ign: 'Unknown', tagLine: 'X' })?.status)).toBe('substitute')
   })
 })

@@ -251,7 +251,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
         }
       }
       const footer = cardFooter?.(member)
-      return { key: member.id, reach: reachOf(member), node: footer ? <div className="flex flex-col gap-2">{card(member, role)}{/* the frame reaches 0.175 card widths below the card: the footer starts under it */}<div className="pt-[calc(0.18*var(--card-w))]">{footer}</div></div> : card(member, role) }
+      return { key: member.id, reach: reachOf(member), node: footer ? <div className="flex flex-col gap-2">{card(member, role)}{footer}</div> : card(member, role) }
     }),
     ...others.map((m) => ({ key: m.id, reach: reachOf(m), node: card(m, (ROLES.includes(m.role as Role) ? m.role : 'TOP') as Role) })),
   ]

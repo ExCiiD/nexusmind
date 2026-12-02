@@ -36,7 +36,13 @@ export const CARD_PATTERN_OPACITY: Record<CardBackgroundId, number> = {
   towers: 0.18,
 }
 
+/** Lot 18 (02/12): the default frame of a card without an award frame, three thin liserés inside the card. Ancien is the default. */
+export const DEFAULT_FRAMES = ['ancien', 'asiatique', 'hextech'] as const
+export type DefaultFrameId = (typeof DEFAULT_FRAMES)[number]
+
 export interface CardLook {
+  /** The frame of the cards that wear no award frame. */
+  defaultFrame: DefaultFrameId
   background: CardBackgroundId
   /** Colour filter over the background (colour blend), `#rrggbb`. */
   tintColor: string
@@ -48,7 +54,7 @@ export interface CardLook {
   light: number
 }
 
-export const DEFAULT_CARD_LOOK: CardLook = { background: 'topo', tintColor: '#3EC2D4', tintStrength: 0, blur: 0, light: 0 }
+export const DEFAULT_CARD_LOOK: CardLook = { defaultFrame: 'ancien', background: 'topo', tintColor: '#3EC2D4', tintStrength: 0, blur: 0, light: 0 }
 
 export const CARD_LOOK_LIMITS = { blur: 12, light: 100 } as const
 
@@ -61,6 +67,7 @@ export function sanitizeCardLook(raw: unknown): CardLook {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof CardLook, unknown>>
   const d = DEFAULT_CARD_LOOK
   return {
+    defaultFrame: (DEFAULT_FRAMES as readonly unknown[]).includes(r.defaultFrame) ? (r.defaultFrame as DefaultFrameId) : d.defaultFrame,
     background: (CARD_BACKGROUNDS as readonly unknown[]).includes(r.background) ? (r.background as CardBackgroundId) : d.background,
     tintColor: typeof r.tintColor === 'string' && HEX.test(r.tintColor) ? r.tintColor.toUpperCase() : d.tintColor,
     tintStrength: num(r.tintStrength, 0, 100, d.tintStrength),

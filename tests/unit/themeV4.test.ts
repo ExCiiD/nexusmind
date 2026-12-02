@@ -77,3 +77,18 @@ describe('themes v4: one ground', () => {
     expect(applyAppearanceVarsForTest('#000000')).toContain('var(--ground)')
   })
 })
+
+describe('themes v4: player status colours', () => {
+  it('reads at Lc 60 on ground, surface and raised, and is distinct, on every palette', () => {
+    for (const p of PALETTES) {
+      const t = p.tokens
+      const three = [t.statusStarter, t.statusSub, t.statusTrial]
+      for (const c of three) for (const bg of [t.ground, t.surface, t.raised]) expect(apcaLc(c, bg), `${p.id} ${c}/${bg}`).toBeGreaterThanOrEqual(59.9)
+      expect(new Set(three).size, p.id).toBe(3)
+    }
+  })
+  it('is written as CSS variables', () => {
+    const css = tokensToCss(PALETTES[0].tokens)
+    for (const k of ['--status-starter', '--status-sub', '--status-trial']) expect(css[k], k).toMatch(/^#[0-9A-F]{6}$/)
+  })
+})

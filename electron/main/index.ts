@@ -25,6 +25,7 @@ app.commandLine.appendSwitch(
 
 import { join } from 'path'
 import { createReadStream, statSync, readFileSync, existsSync } from 'fs'
+import { setTranscriptionGameCheck } from './transcription'
 import { resumeMinimizedAfterUpdate, setupAutoUpdater, traceStartup } from './autoUpdate'
 import { initDatabase, getPrisma, compressOldBackups } from './database'
 import { invalidateMatchIds, initMatchIdsPersistence } from './matchIdsCache'
@@ -703,6 +704,8 @@ async function bootstrap() {
   startSessionAutoClose(() => gameDetector?.isInGame() ?? false)
   // 02/12: minimap of the recordings, read in the background after the games, never during one.
   startMinimapReader({ isInGame: () => gameDetector?.isInGame() ?? false })
+  // 02/12/2026: a transcription never runs during a game (it waits for its end).
+  setTranscriptionGameCheck(() => gameDetector?.isInGame() ?? false)
   // Decision M: old timelines of matches no game refers to (deferred, then daily). Health check 28/11: plus
   // compression of plain timelines and a VACUUM when worth it, never while a game is recorded.
   startMatchCachePurge(() => getActiveRecorder().getStatus().isRecording)

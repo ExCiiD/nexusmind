@@ -4,7 +4,7 @@ import type {
   TrialCandidatePatch, TrialEvaluation, TrialRole, TrialStatus,
 } from './trials'
 import { fail } from './supabaseErrors'
-import { addGuest, listGuestGames, listGuests } from './tryoutsCore'
+import { addGuest, listGuestGames, listGuests, updateGuest } from './tryoutsCore'
 import { gamesByGuest } from './tryoutsLogic'
 
 /**
@@ -109,6 +109,12 @@ export async function updateCandidate(sb: SupabaseClient, id: string, patch: Tri
   const { error } = await sb.from('trial_candidates').update(row).eq('id', id)
   if (error?.code === '23505') throw new Error('DUPLICATE')
   if (error) fail(error, 'update candidate')
+  // 02/12: the trial's target role is the guest's lane everywhere (Lobby, Champion Pool, stats, Planning, Bilan).
+  if (patch.role !== undefined) {
+    const { data } = await sb.from('trial_candidates').select('guest_id').eq('id', id).maybeSingle()
+    const guestId = (data as { guest_id?: string | null } | null)?.guest_id
+    if (guestId) await updateGuest(sb, guestId, { lane: patch.role })
+  }
 }
 
 export async function deleteCandidate(sb: SupabaseClient, id: string): Promise<void> {

@@ -3,7 +3,7 @@
  * player cards (kept on this device, shared live by every card on screen).
  */
 import { useEffect, useState } from 'react'
-import { DEFAULT_CARD_LOOK, sanitizeCardLook, type CardBackgroundId, type CardLook } from '@/lib/cardLookCore'
+import { DEFAULT_CARD_LOOK, sanitizeCardLook, type CardBackgroundId, type CardLook, type DefaultFrameId } from '@/lib/cardLookCore'
 import { sanitizeFrameChoice, type CardFrameId } from '@/lib/cardFrameCore'
 import frameStarter from '@/assets/cards/frames/starter.svg'
 import frameSub from '@/assets/cards/frames/sub.svg'
@@ -30,12 +30,18 @@ import grid from '@/assets/cards/grid.svg'
 import fault from '@/assets/cards/fault.svg'
 import waves from '@/assets/cards/waves.svg'
 import towers from '@/assets/cards/towers.svg'
+import defaultAncien from '@/assets/cards/default-frames/ancien.svg'
+import defaultAsiatique from '@/assets/cards/default-frames/asiatique.svg'
+import defaultHextech from '@/assets/cards/default-frames/hextech.svg'
 export { default as scratchesUrl } from '@/assets/cards/scratches.svg'
 
 export const CARD_PATTERN_URLS: Record<CardBackgroundId, string> = {
   topo, hextech, ripples, currents, shards, constellation, circuit,
   river, 'jungle-paths': junglePaths, pit, 'lane-top': laneTop, 'lane-mid': laneMid, 'lane-bot': laneBot, contours, strata, grid, fault, waves, towers,
 }
+
+/** Lot 18: the default frames (viewBox 100 x 175 = the card, stretched to it). */
+export const DEFAULT_FRAME_URLS: Record<DefaultFrameId, string> = { ancien: defaultAncien, asiatique: defaultAsiatique, hextech: defaultHextech }
 
 const KEY = 'ascend_card_look'
 const EVENT = 'ascend-card-look'

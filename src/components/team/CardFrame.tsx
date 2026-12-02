@@ -5,7 +5,8 @@
  */
 import type { CSSProperties } from 'react'
 import { FRAME_TOKEN, type CardFrameId } from '@/lib/cardFrameCore'
-import { CARD_FRAME_URLS } from './cardBackgrounds'
+import type { DefaultFrameId } from '@/lib/cardLookCore'
+import { CARD_FRAME_URLS, DEFAULT_FRAME_URLS } from './cardBackgrounds'
 
 const mask = (url: string): CSSProperties => ({
   WebkitMaskImage: `url("${url}")`,
@@ -23,4 +24,13 @@ export function CardFrame({ frame }: { frame: CardFrameId }) {
       <div className="absolute inset-0" style={{ ...mask(url), backgroundColor: `var(${FRAME_TOKEN[frame]})` }} />
     </div>
   )
+}
+
+/**
+ * Lot 18 (02/12): the default frame of a card without an award frame: thin liserés inside the card (Graphic's SVGs,
+ * viewBox 100 x 175 stretched to the card). Never changes the card's size or the art; it reads below the award frames
+ * (it is only drawn when there is none) and under the vertical name and the role.
+ */
+export function DefaultFrame({ frame }: { frame: DefaultFrameId }) {
+  return <img aria-hidden alt="" draggable={false} src={DEFAULT_FRAME_URLS[frame]} data-default-frame={frame} className="pointer-events-none absolute inset-0 h-full w-full select-none" />
 }

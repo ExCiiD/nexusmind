@@ -240,7 +240,7 @@ export function SettingsPage() {
   const setRecPart = (id: RecPart) => setParams((p) => { const n = new URLSearchParams(p); n.set('rec', id); return n }, { replace: true })
 
   return (
-    <div className="max-w-[1280px] animate-fade-in">
+    <div className="mx-auto max-w-[1280px] animate-fade-in">
       {/* Layout audit 02/12: the header on one line, the 5 sections as tabs on top (the side menu was stretched over
           the whole page), the content on the full width. */}
       <div className="flex min-h-10 items-baseline gap-3">
@@ -272,7 +272,9 @@ export function SettingsPage() {
             </ul>
           )}
         </nav>
-        <div className={cn('min-w-0', section === 'apparence' ? 'space-y-3' : 'gap-3 xl:columns-2')}>
+        {/* Chief 02/12 (1920 / 2000 px checks): CSS columns where the cards can balance (Comptes, Enregistrement); Vidéos
+            stacks its 2 cards; Confidentialité puts its 2 short cards side by side, the danger zone under them. */}
+        <div className={cn('min-w-0', section === 'apparence' || section === 'videos' ? 'space-y-3' : section === 'confidentialite' ? 'gap-x-3 xl:grid xl:grid-cols-2' : 'gap-3 xl:columns-2')}>
       <Sec id="apparence" active={section}>
       {/* Appearance */}
       <AppearanceCard />
@@ -409,8 +411,9 @@ export function SettingsPage() {
       <Rp part="quality" active={recPart}>
       {!user?.autoRecord && <p className="rounded-lg border border-rule px-4 py-3 text-sm text-ink-low">{t('settings.recParts.needsAuto')}</p>}
       {user?.autoRecord && (
-      <Card>
+      <Card className="[column-span:all]">
         <CardHeader><CardTitle>{t('settings.rec.qualityCard')}</CardTitle></CardHeader>
+        {/* Chief 02/12 (1920 px check): full-width sections, the 4 encoders on one row, the scopes on one line. */}
         <CardContent className="space-y-4">
 
           {/* ── Quality ──────────────────────────────────────────────── */}
@@ -476,7 +479,7 @@ export function SettingsPage() {
           {/* ── Encoder ──────────────────────────────────────────────── */}
           <div className="space-y-2">
             <p id="rec-encoder" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.encoder')}</p>
-            <div role="group" aria-labelledby="rec-encoder" className="grid grid-cols-2 gap-1.5">
+            <div role="group" aria-labelledby="rec-encoder" className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
               {([
                 { value: 'nvenc', label: 'NVIDIA GPU', sub: 'NVENC',  desc: 'GTX 950+', recommended: true },
                 { value: 'amf',   label: 'AMD GPU',    sub: 'AMF',    desc: 'RX 400+',  recommended: true },
@@ -518,7 +521,7 @@ export function SettingsPage() {
           {/* ── Record scope ─────────────────────────────────────────── */}
           <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
             <p id="rec-scope" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.scope')}</p>
-            <div role="radiogroup" aria-labelledby="rec-scope" className="space-y-1.5">
+            <div role="radiogroup" aria-labelledby="rec-scope" className="flex flex-col gap-1.5 lg:flex-row lg:flex-wrap lg:gap-x-8">
               {([
                 { value: 'ranked_only', label: t('settings.rec.scopeRanked'), desc: t('settings.rec.scopeRankedDesc') },
                 { value: 'all', label: t('settings.rec.scopeAll'), desc: t('settings.rec.scopeAllDesc') },
@@ -590,9 +593,9 @@ export function SettingsPage() {
       </Rp>
 
       <Rp part="files" active={recPart}>
-      <Card>
+      <Card className="[column-span:all]">
         <CardHeader><CardTitle>{t('settings.rec.filesCard')}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 xl:block xl:columns-2 xl:gap-8 xl:space-y-0 [&>*]:break-inside-avoid xl:[&>*]:mb-4">
           {user?.autoRecord && <div className="space-y-4">
 
           {/* ── Recordings folder ─────────────────────────────────────── */}
@@ -885,75 +888,67 @@ export function SettingsPage() {
 
           {/* ── Video retention (desktop only; also when auto-record is off: the videos exist anyway) ── */}
           <VideoRetentionBlock />
-        </CardContent>
-      </Card>
 
-      </Rp>
-
-      {/* ── External recordings folder ──────────────────────────────────────── */}
-      <Rp part="general" active={recPart}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FolderOpen className="h-5 w-5 text-hextech-gold" aria-hidden />
-            {t('settings.rec.externalFolder')}
-          </CardTitle>
-          <CardDescription>
-            {t('settings.rec.externalFolderDesc')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2 text-xs text-hextech-text truncate min-w-0">
-              {user?.externalRecordingPath || <span className="text-hextech-text-dim/60">{t('settings.rec.externalNotSet')}</span>}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0 gap-1.5"
-              onClick={async () => {
-                const picked = await window.api.pickRecordingFolder()
-                if (picked) {
-                  await window.api.updateUser({ externalRecordingPath: picked })
-                  await loadUser()
-                  window.api.scanRecordings().catch(() => {})
-                  toast({ title: t('recording.folderChanged') })
-                }
-              }}
-            >
-              <FolderOpen className="h-3.5 w-3.5" aria-hidden />
-              {t('settings.rec.browse')}
-            </Button>
-            {user?.externalRecordingPath && (
+          {/* ── External recordings folder (Chief 02/12: a section of « Fichiers et son », the 2 columns balanced) ── */}
+          <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
+            <p className="flex items-center gap-2 text-sm font-medium text-hextech-text-bright">
+              <FolderOpen className="h-4 w-4 text-hextech-gold" aria-hidden />
+              {t('settings.rec.externalFolder')}
+            </p>
+            <p className="text-xs text-hextech-text-dim">{t('settings.rec.externalFolderDesc')}</p>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 rounded-md border border-hextech-border-dim bg-hextech-elevated px-3 py-2 text-xs text-hextech-text truncate min-w-0">
+                {user?.externalRecordingPath || <span className="text-hextech-text-dim/60">{t('settings.rec.externalNotSet')}</span>}
+              </div>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                className="shrink-0 text-hextech-text-dim hover:text-[#E24C3A]"
-                title={t('settings.rec.clearFolder')}
-                aria-label={t('settings.rec.clearFolder')}
+                className="shrink-0 gap-1.5"
                 onClick={async () => {
-                  await window.api.updateUser({ externalRecordingPath: null })
-                  await loadUser()
+                  const picked = await window.api.pickRecordingFolder()
+                  if (picked) {
+                    await window.api.updateUser({ externalRecordingPath: picked })
+                    await loadUser()
+                    window.api.scanRecordings().catch(() => {})
+                    toast({ title: t('recording.folderChanged') })
+                  }
                 }}
               >
-                <X className="h-3.5 w-3.5" />
+                <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+                {t('settings.rec.browse')}
               </Button>
-            )}
+              {user?.externalRecordingPath && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-hextech-text-dim hover:text-[#E24C3A]"
+                  title={t('settings.rec.clearFolder')}
+                  aria-label={t('settings.rec.clearFolder')}
+                  onClick={async () => {
+                    await window.api.updateUser({ externalRecordingPath: null })
+                    await loadUser()
+                  }}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+            <Button
+              variant="link"
+              size="sm"
+              className="mt-2 h-auto p-0 text-xs text-hextech-text-dim hover:text-hextech-gold"
+              onClick={async () => {
+                await window.api.resetDismissedRecordings()
+                toast({ title: t('recording.resetDismissedDone') })
+              }}
+            >
+              {t('recording.resetDismissed')}
+            </Button>
           </div>
-          <Button
-            variant="link"
-            size="sm"
-            className="mt-2 h-auto p-0 text-xs text-hextech-text-dim hover:text-hextech-gold"
-            onClick={async () => {
-              await window.api.resetDismissedRecordings()
-              toast({ title: t('recording.resetDismissedDone') })
-            }}
-          >
-            {t('recording.resetDismissed')}
-          </Button>
         </CardContent>
       </Card>
       </Rp>
+
       </Sec>
 
       <Sec id="videos" active={section}>
@@ -1124,21 +1119,21 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* ── Backup & Sync (manual multi-PC). Before the Ascend account card so the 2 CSS columns balance (Chief 02/12:
+          « Comptes liés » + « Sauvegarde & Sync » | « Compte Ascend » + « Inviter sur Ascend »). ──────────────────── */}
+      <BackupCard />
+
       {/* ── Ascend account: cloud backups, sign-out, account deletion ──────── */}
       <CloudAccountCard />
       <AccessInvitesCard webUrl={DEFAULT_WEB_URL} />
-      </Sec>
-
-      <Sec id="comptes" active={section}>
-      {/* ── Backup & Sync (manual multi-PC) ──────────────────────────────────── */}
-      <BackupCard />
       </Sec>
 
       <Sec id="confidentialite" active={section}>
       {/* ── Danger Zone — destructive bulk cleanups ──────────────────────────── */}
       <SelfJudgementCard />
 
-      <DangerZoneCard />      </Sec>
+      <div className="xl:col-span-2"><DangerZoneCard /></div>
+      </Sec>
 
 
         </div>
@@ -1292,7 +1287,7 @@ function DangerZoneCard() {
           {t('settings.danger.desc')}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="grid gap-3 xl:grid-cols-2">
         {/* Clear stats & mistakes */}
         <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5">
           <div className="min-w-0 flex-1">

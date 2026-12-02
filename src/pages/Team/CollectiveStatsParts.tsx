@@ -12,6 +12,8 @@ import { ChampName } from '@/components/ChampName'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
 import type { GuestMark } from '@/lib/guestMarkCore'
 import { GuestTag, trialFileHref } from '@/components/team/GuestMark'
+import { STATUS_COLOR } from '@/components/team/PlayerStatusBadge'
+import type { PlayerStatus } from '@/lib/laneSlotsCore'
 import {
   FEW_GAMES, carryRows, carryScale, weeklyWinRates, weeklyTrend,
   type Extreme, type KeyColumn, type PlayerExtremes, type SortKey, type StatsWeek, type TeamTotals,
@@ -137,17 +139,23 @@ function TrendCell({ weeks }: { weeks: StatsWeek[] | undefined }) {
   )
 }
 
+/** The « Équipe » total row: the raised surface with the accent mixed in, opaque on every palette. */
+const TEAM_ROW_BG = 'bg-[color-mix(in_srgb,var(--accent)_16%,var(--raised))]'
+
 /** The highlight of a team best / worst cell (decision 02/12: inside the team only). */
 export const extremeTint = (e: Extreme) => `color-mix(in srgb, var(--${e === 'best' ? 'win' : 'grave'}) 24%, transparent)`
 
-export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, weeklyOf, extremes, selectedId, onSelect }: {
+export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, statusOf, weeklyOf, extremes, selectedId, onSelect }: {
   rows: SynergyPlayerStats[]
   guests: SynergyPlayerStats[]
   totals: TeamTotals | null
-  sortKey: SortKey
+  /** Null = nothing clicked: the lane order, no column marked. */
+  sortKey: SortKey | null
   sortDir: 'asc' | 'desc'
   onSort: (k: SortKey) => void
   markOf: (p: SynergyPlayerStats) => GuestMark | null
+  /** Titulaire / sub / essai (DECISIONS 02/12): a bar of the status colour on the name cell; null = unknown. */
+  statusOf?: (p: SynergyPlayerStats) => PlayerStatus | null
   /** The player's weeks when the backend sends them; the « 8 sem. » column shows only then. */
   weeklyOf: ((p: SynergyPlayerStats) => StatsWeek[] | undefined) | null
   /** Who is the team's best / worst in each key column (teamExtremes), by member id. */
@@ -185,10 +193,12 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
     const few = p.gamesPlayed < FEW_GAMES
     const href = trialFileHref(mark)
     const on = selectedId === p.memberId
+    const status = statusOf?.(p) ?? null
     return (
-      <tr key={p.memberId} onClick={() => onSelect(p.memberId)} aria-selected={on} data-guest-row={mark ? mark.kind : undefined}
+      <tr key={p.memberId} onClick={() => onSelect(p.memberId)} aria-selected={on} data-guest-row={mark ? mark.kind : undefined} data-status={status ?? undefined}
         className={cn('cursor-pointer border-t border-rule transition-colors hover:bg-ink/[0.04]', few && 'opacity-60', on && 'bg-brand/[0.07]', firstGuest && idx > 0 && 'border-t-2 border-t-rule-strong')}>
-        <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1 pl-2 pr-2', on ? 'bg-raised' : 'bg-surface')}>
+        <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1 pl-2.5 pr-2', on ? 'bg-raised' : 'bg-surface')}
+          style={status ? { boxShadow: `inset 3px 0 0 ${STATUS_COLOR[status]}` } : undefined} title={status ? t(`playerStatus.${status}`) : undefined}>
           <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(p.memberId) }} className="block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
             <span className="flex items-baseline gap-1.5">
               {href
@@ -222,12 +232,15 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
           {rows.map((p, i) => row(p, i, false))}
           {guests.map((p, i) => row(p, rows.length + i, i === 0))}
           {totals && (
-            <tr className="border-t-2 border-rule-strong font-semibold" data-team-row>
-              <td className="sticky left-0 z-10 whitespace-nowrap bg-surface py-1 pl-2 pr-2" title={t('team.collective.teamRowHint')}>
+            // The team total reads apart from the players (02/12): a raised surface tinted with the accent (opaque, so the
+            // sticky first cell stays covered), a strong accent rule above, everything bold. Theme tokens only.
+            <tr className={cn('border-t-2 border-t-brand font-bold', TEAM_ROW_BG)} data-team-row>
+              <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1.5 pl-2 pr-2', TEAM_ROW_BG)} title={t('team.collective.teamRowHint')}>
+                {/* The text colour, not the accent: on the tinted row the accent falls under 3:1 on light palettes. */}
                 <span className="text-ink-hi">{t('team.collective.teamRow')}</span>
               </td>
               {weeklyOf && <td />}
-              {cols.map((c) => <td key={c.key} className="whitespace-nowrap px-1 py-1 text-right tabular-nums text-ink-hi">{c.team ? c.team(totals) : '—'}</td>)}
+              {cols.map((c) => <td key={c.key} className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-ink-hi">{c.team ? c.team(totals) : '—'}</td>)}
             </tr>
           )}
         </tbody>
@@ -244,6 +257,10 @@ export function ExtremesLegend() {
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-low" data-legend>
       <span className="flex items-center gap-1.5">{chip('best')}{t('team.collective.bestInTeam')}</span>
       <span className="flex items-center gap-1.5">{chip('worst')}{t('team.collective.worstInTeam')}</span>
+      {/* The status bar of the name cell (DECISIONS 02/12). */}
+      {(['starter', 'sub', 'trial'] as const).map((s) => (
+        <span key={s} className="flex items-center gap-1.5"><span className="inline-block h-3 w-[3px] rounded-sm" style={{ backgroundColor: STATUS_COLOR[s] }} />{t(`playerStatus.${s}`)}</span>
+      ))}
     </span>
   )
 }
@@ -351,6 +368,8 @@ export function PlayerDetail({ p, extremes, weeks, totals, extra, bare }: { bare
   ]
   const wr = weeklyWinRates(weeks)
   const first = wr.find((v) => v != null), last = [...wr].reverse().find((v) => v != null)
+  const weeksWithGames = wr.filter((v) => v != null).length
+  const weeklyWhy = !weeks ? t('team.collective.why.noWeekly') : few ? t('team.collective.why.fewGames', { min: FEW_GAMES }) : weeksWithGames < 2 ? t('team.collective.why.fewWeeks', { count: weeksWithGames }) : null
   return (
     <section className={cn('space-y-3', !bare && 'rounded-lg border border-rule bg-surface p-4')} data-player-detail>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -373,17 +392,20 @@ export function PlayerDetail({ p, extremes, weeks, totals, extra, bare }: { bare
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <p className="text-xs text-ink-low">{t('team.collective.detail.byChampion')}</p>
-          {p.byChampion.length === 0 ? <p className="text-xs text-ink-low">—</p> : (
+          {p.byChampion.length === 0 ? <p className="mt-1 text-xs text-ink-low">{t('team.collective.why.noChampions')}</p> : (
             <ul>{[...p.byChampion].sort((x, y) => y.games - x.games).slice(0, 6).map((c) => <ChampRow key={c.championKey} c={c} />)}</ul>
           )}
         </div>
-        {!few && wr.filter((v) => v != null).length >= 2 && (
-          <div>
-            <p className="text-xs text-ink-low">{t('team.collective.detail.weekly')}</p>
-            <Sparkline values={wr} width={220} height={40} className="mt-2" label={t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })} />
-            <p className="mt-1 text-[11px] text-ink-low">{t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })}</p>
-          </div>
-        )}
+        {/* Always there (02/12: the same sections for every player); without a curve, one line says why. */}
+        <div>
+          <p className="text-xs text-ink-low">{t('team.collective.detail.weekly')}</p>
+          {weeklyWhy ? <p className="mt-1 text-xs text-ink-low">{weeklyWhy}</p> : (
+            <>
+              <Sparkline values={wr} width={220} height={40} className="mt-2" label={t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })} />
+              <p className="mt-1 text-[11px] text-ink-low">{t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })}</p>
+            </>
+          )}
+        </div>
       </div>
       {extra}
     </section>

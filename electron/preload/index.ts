@@ -746,6 +746,12 @@ const api = {
   youtubeUpload: (opts: { filePath: string; title: string; description?: string; visibility?: string }) =>
     ipcRenderer.invoke('youtube:upload', opts),
   transcriptionRun: (filePath: string, language: string) => ipcRenderer.invoke('transcription:run', filePath, language),
+  /** 02/12/2026: the model download (first use), then the speech segments done. */
+  onTranscriptionProgress: (cb: (p: { phase: 'download'; loadedMb: number; totalMb: number } | { phase: 'transcribe'; done: number; total: number }) => void) => {
+    const handler = (_: Electron.IpcRendererEvent, p: any) => cb(p)
+    ipcRenderer.on('transcription:progress', handler)
+    return () => { ipcRenderer.removeListener('transcription:progress', handler) }
+  },
   teamSessionReviewsListForSession: (sessionId: string) => ipcRenderer.invoke('team-session-review:list-for-session', sessionId),
   teamSessionReviewGetForGame: (gameId: string) => ipcRenderer.invoke('team-session-review:get-for-game', gameId),
   teamSessionReviewGetForScope: (sessionId: string, scope: 'session' | 'meeting') => ipcRenderer.invoke('team-session-review:get-for-scope', sessionId, scope),

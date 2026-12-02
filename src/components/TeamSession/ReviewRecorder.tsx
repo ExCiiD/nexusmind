@@ -40,6 +40,9 @@ export function ReviewRecorder({ title, review, onCreate, onUpdate, onSkip, auto
   const { toast } = useToast()
   const [busy, setBusy] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
+  // 02/12/2026: what the transcription is doing: the model download (first use, size shown), then its progress.
+  const [progress, setProgress] = useState<{ phase: 'download'; loadedMb: number; totalMb: number } | { phase: 'transcribe'; done: number; total: number } | null>(null)
+  useEffect(() => window.api.onTranscriptionProgress?.((p) => setProgress(p)), [])
   const [recording, setRecording] = useState(false)
   const [transcriptDraft, setTranscriptDraft] = useState(review?.transcript ?? '')
   const [summaryDraft, setSummaryDraft] = useState(review?.summary ?? '')
@@ -182,7 +185,12 @@ export function ReviewRecorder({ title, review, onCreate, onUpdate, onSkip, auto
 
         {transcribing && (
           <p className="flex items-center gap-2 text-xs text-hextech-text-dim">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-hextech-gold" />{t('teamSession.review.transcribing')}
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-hextech-gold" />
+            {progress?.phase === 'download'
+              ? t('teamSession.review.downloadingModel', { loaded: progress.loadedMb, total: progress.totalMb, defaultValue: 'Downloading the transcription model (first time only): {{loaded}} / {{total}} MB' })
+              : progress?.phase === 'transcribe'
+                ? t('teamSession.review.transcribingProgress', { pct: Math.round((progress.done / Math.max(1, progress.total)) * 100), defaultValue: 'Transcribing… {{pct}}%' })
+                : t('teamSession.review.transcribing')}
           </p>
         )}
 

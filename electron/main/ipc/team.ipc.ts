@@ -13,6 +13,8 @@ import { basename, extname } from 'node:path'
 import { RoflParseError, buildMatchFromRofl, findRoflPlayer, matchIdFromRoflName, ownPuuidFor, type RoflHeader, type RoflMetadata } from '../roflCore'
 import { readRoflFile } from '../roflImport'
 import { findDuplicateCustomGame, gameEndFromFileTime, parseRoflSlices, participantsFromRofl, roflDurationSec } from '../customGameImportCore'
+import { mergeSessionGames } from '../../../src/lib/sessionCustomGames'
+import { forgetSessionGameRows, readSessionGameRows } from '../../../src/lib/collectiveStatsData'
 import { riotIdKey } from '../lcuCore'
 import { uploadTeamMatchJson } from '../teamMatchUpload'
 import { getPrisma } from '../database'
@@ -478,12 +480,14 @@ export async function customGamesOf(team: { id: string; groupId: string | null; 
   const groupId = await customGamesGroupOf(team)
   if (!groupId) return local
   void backfillCustomGames(team.id, groupId, local)
+  // 02/12: the group's team session games join the imported ones (« capté automatiquement »), deduplicated.
+  const sessions = await readSessionGameRows(getSupabase(), groupId).catch(() => [])
   try {
     const rows = await customGamesCore.listGroupCustomGames(getSupabase(), groupId, gameType)
-    return customGamesCore.mergeWithGroupGames(local, rows.map((r) => customGamesCore.fromGroupRow(r, team.id)))
+    return mergeSessionGames(customGamesCore.mergeWithGroupGames(local, rows.map((r) => customGamesCore.fromGroupRow(r, team.id))), sessions, team.id, gameType)
   } catch (err) {
     console.warn('[team] could not read the group custom games:', (err as Error)?.message)
-    return local
+    return mergeSessionGames(local, sessions, team.id, gameType)
   }
 }
 
@@ -1522,7 +1526,9 @@ export function registerTeamHandlers() {
       data: {
         teamId,
         gameType,
-        gameDate: null, // ROFL doesn't always expose creation date; null OK
+        // 02/12: a replay's file time is the game's end (as for the team session copies); a CSV has no date (the stats then
+        // use its team session game's date, else the import date: sessionCustomGames.mergeSessionGames).
+        gameDate: roflParsed ? gameEndFromFileTime(roflModifiedMs, Date.now()) : null,
         durationSec,
         win,
         participantsJson: JSON.stringify(participants),
@@ -1563,8 +1569,14 @@ export function registerTeamHandlers() {
 
   // A local game is deleted here and from the group; a group game (`group:<id>`) from the group only (staff).
   // A local id, or `group:<uuid>` for a game shared with the group (teamCustomGamesCore).
-  validatedHandle('team:delete-custom-game', z.tuple([z.union([idSchema, z.string().regex(/^group:[0-9a-f-]{36}$/i, 'invalid group game id')])]), async (_e, id) => {
+  validatedHandle('team:delete-custom-game', z.tuple([z.union([idSchema, z.string().regex(/^(group|session):[0-9a-f-]{36}$/i, 'invalid group game id')])]), async (_e, id) => {
     const prisma = getPrisma()
+    if (id.startsWith('session:')) {
+      // 02/12: an auto-captured game: removed from its team session too (rights: RLS, the session's staff or reporter).
+      await customGamesCore.deleteSessionGame(getSupabase(), id)
+      forgetSessionGameRows()
+      return { ok: true as const }
+    }
     if (id.startsWith('group:')) {
       await customGamesCore.deleteGroupCustomGame(getSupabase(), id)
       return { ok: true as const }

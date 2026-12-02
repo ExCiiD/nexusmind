@@ -1,10 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
+import { LayoutDashboard, Loader2, Target } from 'lucide-react'
 import type { Team } from '@/lib/ipc'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
 import { CollectiveStatsTab } from './CollectiveStatsTab'
-import { CustomGamesStatsTab } from './CustomGamesStatsTab'
+import { ImportSlotContext } from './CollectiveImports'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { TeamObjectivesTab } from '@/components/analyst/TeamObjectivesTab'
 import { NoTeamPage } from '@/components/team/NoTeamPage'
@@ -28,28 +29,31 @@ export function TeamPage() {
 
   const tabs = [
     { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
-    { id: 'scrim' as const, label: t('team.tabs.importsScrim'), icon: Sword },
-    { id: 'tournament' as const, label: t('team.tabs.importsTournament'), icon: Trophy },
     // #40 · 1/3: the group's games, not the local team (no GroupTeamGate needed).
     { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
+  const [importSlot, setImportSlot] = useState<HTMLElement | null>(null)
 
-  // § 18.2: without any group, /team is « Rejoins une équipe ».
+    // § 18.2: without any group, /team is « Rejoins une équipe ».
   if (!loading && available && section.groups.length === 0) return <NoTeamPage />
 
   const content = (team: Team) => (
     <PanelErrorBoundary key={`${tab}-${team.id}`} label={tab}>
-      {tab === 'dashboard' && <CollectiveStatsTab team={team} onOpenImports={setTab} />}
-      {tab === 'scrim' && <CustomGamesStatsTab team={team} gameType="scrim" />}
-      {tab === 'tournament' && <CustomGamesStatsTab team={team} gameType="tournament" />}
+      {tab === 'dashboard' && <CollectiveStatsTab team={team} />}
     </PanelErrorBoundary>
   )
 
   return (
-    <div className="w-full space-y-4 py-4">
+    // A column at least the window's height: the Stats tab's lower panel fills what is left (02/12).
+    <ImportSlotContext.Provider value={importSlot}>
+    <div className="flex min-h-full w-full flex-col gap-4 py-4">
       <TeamSectionHeader title={t('team.statsTitle')} subtitle={t('team.statsSubtitle')} section={section} />
-      <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
+      {/* The Stats tab's import controls sit at the right end of this row (ImportSlotContext, 02/12). */}
+      <div className="relative">
+        <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
+        <div ref={setImportSlot} className="absolute bottom-1.5 right-0 flex items-center" />
+      </div>
 
       {loading ? (
         <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
@@ -63,5 +67,6 @@ export function TeamPage() {
         <p className="text-sm text-hextech-text-dim">{t('team.signedOut')}</p>
       )}
     </div>
+    </ImportSlotContext.Provider>
   )
 }

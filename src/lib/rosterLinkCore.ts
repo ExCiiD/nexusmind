@@ -21,7 +21,7 @@ export function riotIdKey(name: string | null | undefined, tag?: string | null):
   const t = fold(tag ?? '')
   return t ? `${n}#${t}` : n
 }
-function riotIdKeyOf(riotId: string | null | undefined): string | null {
+export function riotIdKeyOf(riotId: string | null | undefined): string | null {
   if (!riotId) return null
   const i = riotId.lastIndexOf('#')
   return i < 0 ? riotIdKey(riotId) : riotIdKey(riotId.slice(0, i), riotId.slice(i + 1))

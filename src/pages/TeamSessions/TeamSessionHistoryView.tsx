@@ -23,8 +23,8 @@ import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { nf } from '@/lib/format'
 import { ChampName } from '@/components/ChampName'
 import { championDisplayName } from '@/lib/championDisplay'
+import { sortByRole } from '@/lib/roleOrder'
 
-const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const panel = 'rounded-md border border-rule bg-surface p-4'
 
 /**
@@ -204,7 +204,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
           <div role="tablist" aria-label={t('teamSessions.detail.indiv.tabsLabel')} className="flex gap-1 border-b border-rule">
             {([['team', 'tabTeam'], ['indiv', 'tabIndiv']] as const).map(([id, key]) => (
               <button key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={id === 'team'} aria-controls="team-panel" disabled={id === 'indiv' && sel.players.length === 0}
-                onClick={() => { if (id === 'indiv') navigate(sheetPath([...sel.players].sort((x, y) => ROLE_ORDER.indexOf(x.role) - ROLE_ORDER.indexOf(y.role))[0].memberId)) }}
+                onClick={() => { if (id === 'indiv') navigate(sheetPath(sortByRole(sel.players, { isGuest: (x) => x.memberId.startsWith('guest:') })[0].memberId)) }}
                 className={cn('-mb-px rounded-t px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
                   id === 'team' ? 'border-b-2 border-brand text-ink-hi' : 'text-ink-low hover:text-ink')}>
                 {t(`teamSessions.detail.indiv.${key}`)}
@@ -313,7 +313,7 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [open, setOpen] = useState<string | null>(null)
-  const rows = [...players].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+  const rows = sortByRole(players, { isGuest: (x) => x.memberId.startsWith('guest:') })
   const cols = ['KDA', 'CS/min', 'Gold/min', 'DMG/min', 'Vision', t('teamSessions.detail.dmgShare'), 'KP']
   return (
     <Block title={t('teamSessions.detail.playerStats')}>

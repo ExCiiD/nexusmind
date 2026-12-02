@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CalendarDays, Check, ChevronRight, Filter, Hourglass, Loader2, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, Filter, Hourglass, Loader2, Radio, RefreshCw, Trash2, X } from 'lucide-react'
+import type { TeamSession } from '@/lib/teamSessions'
 import { NoGroupNotice, TeamSectionHeader, useTeamSection } from '@/components/team/TeamSection'
 import { Segmented } from '@/components/analyst/shared'
 import { EmptyState, ErrorState } from '@/components/ui/data-state'
@@ -15,30 +16,44 @@ import { historyApi, type HistoryPeriod, type TeamSessionHistoryPage, type TeamS
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupSessions } from '@/lib/groupQueries'
 import { DeleteSessionsDialog, deleteInChunks, type DeleteTarget } from '@/components/TeamSession/DeleteSessionsDialog'
+import { MIN_GAMES, ReviewCentre, useSessionsReview, type ReviewTab } from './SessionsReviewPage'
+import { numberReview, sessionsNewestFirst } from '@/lib/sessionsReviewView'
+import type { ReviewPeriod, ReviewSource } from '@/lib/sessionsReviewCore'
 
 export const SESSION_TYPES = ['all', 'flex', 'scrim', 'tournament', 'meeting'] as const
 export type SessionTypeFilter = (typeof SESSION_TYPES)[number]
 export const SESSION_PERIODS = ['30d', 'season', 'all'] as const satisfies readonly HistoryPeriod[]
 
-/** The list's filters, kept in the URL (`?type=scrim&period=season`). */
-function useHistoryFilters(): [{ type: SessionTypeFilter; period: HistoryPeriod }, (patch: Partial<{ type: SessionTypeFilter; period: HistoryPeriod }>) => void] {
+interface PageFilters { type: SessionTypeFilter; period: HistoryPeriod; tab: ReviewTab; player: string | null; min: number }
+type FilterPatch = Partial<{ type: SessionTypeFilter; period: HistoryPeriod; tab: ReviewTab; player: string | null; min: number }>
+const DEFAULTS: Record<string, string> = { type: 'all', period: '30d', tab: 'team', min: '1' }
+
+/** The page's filters, kept in the URL (`?type=scrim&period=season&tab=player&player=…&min=3`). */
+function useHistoryFilters(): [PageFilters, (patch: FilterPatch) => void] {
   const [params, setParams] = useSearchParams()
   const rawType = params.get('type') as SessionTypeFilter | null
   const rawPeriod = params.get('period') as HistoryPeriod | null
   const type = rawType && SESSION_TYPES.includes(rawType) ? rawType : 'all'
   const period = rawPeriod && (SESSION_PERIODS as readonly string[]).includes(rawPeriod) ? rawPeriod : '30d'
-  const set = useCallback((patch: Partial<{ type: SessionTypeFilter; period: HistoryPeriod }>) => {
+  const tab: ReviewTab = params.get('tab') === 'player' ? 'player' : 'team'
+  const minRaw = Number(params.get('min'))
+  const min = (MIN_GAMES as readonly number[]).includes(minRaw) ? minRaw : 1
+  const set = useCallback((patch: FilterPatch) => {
     setParams((p) => {
       const n = new URLSearchParams(p)
       for (const [k, v] of Object.entries(patch)) {
-        if (!v || (k === 'type' && v === 'all') || (k === 'period' && v === '30d')) n.delete(k)
-        else n.set(k, v)
+        if (v == null || v === '' || String(v) === DEFAULTS[k]) n.delete(k)
+        else n.set(k, String(v))
       }
       return n
     }, { replace: true })
   }, [setParams])
-  return [{ type, period }, set]
+  return [{ type, period, tab, player: params.get('player'), min }, set]
 }
+
+/** The list's filters in the review's words (« Saison » is the split there; meetings have no game figures). */
+const reviewSourceOf = (type: SessionTypeFilter): ReviewSource => (type === 'scrim' || type === 'tournament' || type === 'flex' ? type : 'all')
+const reviewPeriodOf = (period: HistoryPeriod): ReviewPeriod => (period === 'season' ? 'split' : period === '30d' ? '30d' : 'all')
 
 /** A row's page: by its slot, or by its id when the slot was deleted after the session started. */
 export const sessionHref = (row: Pick<TeamSessionHistoryRow, 'sessionId' | 'calendarEventId' | 'eventDeleted'>): string =>
@@ -60,9 +75,11 @@ interface Selection { checked: boolean; onToggle: () => void }
 
 
 /**
- * Team sessions history (docs/DESIGN_STATE.md § 15.1), desktop and web: the group's finished team sessions, filtered
- * by type and period, a 4-tile summary, the sessions grouped by week; each row opens the session's page
- * (/team-session/:calendarEventId, § 15.2). Data: teamSessionHistoryList (docs/contracts/team-session-history.md).
+ * « Sessions d'équipe » (02/12, user decision: one page with « Bilan des sessions »). Header and the shared filters (type,
+ * period, min games, refresh), the 64 px summary band, the review's tabs Collectif / Individuel in the centre (scrolling
+ * inside) and the sessions list in a sticky right column: grouped by week, each row with its games, score, win rate and
+ * review, a checkbox for the staff's bulk deletion; a row opens the session's page as before (/team-session/:eventId).
+ * Data: teamSessionHistoryList (docs/contracts/team-session-history.md) and computeSessionsReview (bilan-sessions.md).
  */
 export function TeamSessionsPage() {
   const { t, i18n } = useTranslation()
@@ -87,6 +104,15 @@ export function TeamSessionsPage() {
     : pageQ.failed ? (isServerNotReadyError(pageQ.error) ? 'unavailable' : 'error')
     : 'loading'
   const retry = () => { setMoreFailed(false); void pageQ.load() }
+  const meetings = filters.type === 'meeting'
+  const review = useSessionsReview(meetings ? null : groupId, reviewSourceOf(filters.type), reviewPeriodOf(filters.period))
+  // « S3 » of the review's game labels (« S3·G2 ») on the list's rows.
+  const reviewNo = useMemo(() => {
+    if (!review.data) return new Map<string, number>()
+    return new Map(sessionsNewestFirst(review.data, numberReview(review.data)).map((x) => [x.id, x.no]))
+  }, [review.data])
+  const refreshing = review.status === 'loading' || pageQ.loading
+  const refresh = () => { setMoreFailed(false); void pageQ.load(); if (!meetings) void review.reload(true) }
 
   const loadMore = async () => {
     const list = historyApi().teamSessionHistoryList
@@ -125,13 +151,61 @@ export function TeamSessionsPage() {
     setSelected((cur) => new Set([...cur].filter((id) => !gone.has(id))))
     if (groupId) invalidateGroupSessions(groupId)
     void pageQ.load()
+    if (!meetings) void review.reload(true)
   }
 
   const weeks = useMemo(() => (page ? groupByWeek(page.sessions, new Date()) : []), [page])
+  // A live session of this group: a « Session en cours › » banner to its host page (/team-session/:calendarEventId).
+  const [live, setLive] = useState<TeamSession[]>([])
+  useEffect(() => {
+    if (!available) { setLive([]); return undefined }
+    let alive = true
+    window.api.teamSessionLiveCached?.().then((x) => { if (alive) setLive(x ?? []) }).catch(() => {})
+    const off = window.api.onTeamSessionLive?.((x) => setLive(x ?? []))
+    return () => { alive = false; off?.() }
+  }, [available])
+  const liveHere = live.filter((x) => x.groupId === groupId)
   const s = page?.summary
+  // The centre and the list take what is left of the page (each scrolls inside, the page does not).
+  const fill = useViewportFill([page, filters.tab, state, review.status, liveHere.length])
+  const counted = review.data?.team?.n.counted ?? null
+
+  const listColumn = state === 'unavailable' ? (
+    <EmptyState icon={Hourglass} title={t('analyst.common.notDeployedTitle')} description={t('teamSessions.notDeployed')} />
+  ) : state === 'error' ? (
+    <ErrorState title={t('teamSessions.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={retry} />
+  ) : state === 'loading' || !page || !s ? (
+    <ListSkeleton />
+  ) : s.sessions === 0 ? (
+    filters.type !== 'all' ? (
+      <EmptyState icon={Filter} title={t('teamSessions.emptyType.title')}
+        action={{ label: t('teamSessions.emptyType.showAll'), onClick: () => setFilters({ type: 'all' }) }} />
+    ) : (
+      <div className="p-6 text-center">
+        <CalendarDays className="mx-auto mb-2 h-6 w-6 text-hextech-gold" aria-hidden />
+        <p className="text-sm text-hextech-text-bright">{t('teamSessions.empty.title')}</p>
+        <p className="mt-1 text-xs text-hextech-text-dim">{t('teamSessions.empty.hint')}</p>
+        <Link to="/management?tab=planning" className="mt-3 inline-block text-sm font-medium text-hextech-gold hover:text-hextech-gold-bright">
+          {t('teamSessions.empty.openPlanning')}
+        </Link>
+      </div>
+    )
+  ) : (
+    <>
+      {weeks.map((w) => <WeekBlock key={w.start.toISOString()} week={w} selectionOf={selectionOf} reviewNo={reviewNo} />)}
+      {page.hasMore && (
+        <div className="flex justify-center py-2">
+          <Button variant="outline" size="sm" disabled={more} onClick={() => { void loadMore() }}>
+            {more && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+            {t('teamSessions.showOlder')}
+          </Button>
+        </div>
+      )}
+    </>
+  )
 
   return (
-    <div className="w-full space-y-4 py-4">
+    <div className="w-full max-w-[1600px] space-y-3 py-3">
       <TeamSectionHeader title={t('teamSessions.title')} subtitle={t('teamSessions.subtitle')} section={section} />
 
       {loading ? (
@@ -140,68 +214,51 @@ export function TeamSessionsPage() {
         <NoGroupNotice />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented
-              label={t('teamSessions.filters.type')}
-              value={filters.type}
-              onChange={(type) => setFilters({ type })}
-              options={SESSION_TYPES.map((id) => ({ id, label: t(`teamSessions.type.${id}`) }))}
-            />
-            <Segmented
-              label={t('teamSessions.filters.period')}
-              value={filters.period}
-              onChange={(period) => setFilters({ period })}
-              options={SESSION_PERIODS.map((id) => ({ id, label: t(`teamSessions.period.${id}`) }))}
-            />
-            {state === 'ready' && canDelete && rows.length > 0 && (
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-hextech-text">
-                <RowCheckbox checked={allPicked} indeterminate={picked.length > 0} onChange={toggleAll} label={t('teamSessions.delete.selectAll')} />
-                {t('teamSessions.delete.selectAll')}
+          {liveHere.map((x) => (
+            <Link key={x.id} to={`/team-session/${encodeURIComponent(x.calendarEventId)}`} data-live-session
+              className="flex h-10 items-center gap-2 rounded-lg border border-fatale/40 bg-fatale/10 px-3.5 text-sm font-semibold text-ink-hi hover:bg-fatale/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+              <Radio className="h-4 w-4 text-fatale" aria-hidden />{t('teamSessions.liveBanner')}<ChevronRight className="h-4 w-4 text-ink-low" aria-hidden />
+            </Link>
+          ))}
+          <div className="flex flex-wrap items-center gap-2" data-review-filters>
+            <Segmented label={t('teamSessions.filters.type')} value={filters.type} onChange={(type) => setFilters({ type })}
+              options={SESSION_TYPES.map((id) => ({ id, label: t(`teamSessions.type.${id}`) }))} />
+            <Segmented label={t('teamSessions.filters.period')} value={filters.period} onChange={(period) => setFilters({ period })}
+              options={SESSION_PERIODS.map((id) => ({ id, label: t(`teamSessions.period.${id}`) }))} />
+            {!meetings && (
+              <label className="flex items-center gap-1.5 rounded-md border border-rule-strong px-2 py-1 text-xs text-ink">
+                {t('sessionsReview.minGames')}
+                <select value={filters.min} onChange={(e) => setFilters({ min: Number(e.target.value) })} className="bg-transparent text-xs text-ink-hi">
+                  {MIN_GAMES.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
               </label>
             )}
-            {state === 'ready' && s && s.sessions > 0 && (
-              <span className="ml-auto font-mono text-xs text-hextech-text-dim">
-                {t('teamSessions.totals', { sessions: s.sessions, games: s.games, wins: s.wins, losses: s.losses })}
-              </span>
-            )}
+            <span className="ml-auto flex items-center gap-3">
+              {counted && counted.games > 0 && <span className="text-xs text-ink-low" data-review-coverage>{t('sessionsReview.counted', { what: `${t('sessionsReview.sessionsN', { count: counted.sessions })} · ${t('sessionsReview.gamesN', { count: counted.games })}` })}</span>}
+              <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing}>
+                {refreshing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                {review.status === 'loading' && review.progress ? t('sessionsReview.progress', { done: review.progress.done, total: review.progress.total }) : t('sessionsReview.refresh')}
+              </Button>
+            </span>
           </div>
 
-          {state === 'unavailable' ? (
-            <EmptyState icon={Hourglass} title={t('analyst.common.notDeployedTitle')} description={t('teamSessions.notDeployed')} />
-          ) : state === 'error' ? (
-            <ErrorState title={t('teamSessions.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={retry} />
-          ) : state === 'loading' || !page || !s ? (
-            <ListSkeleton />
-          ) : s.sessions === 0 ? (
-            filters.type !== 'all' ? (
-              <EmptyState icon={Filter} title={t('teamSessions.emptyType.title')}
-                action={{ label: t('teamSessions.emptyType.showAll'), onClick: () => setFilters({ type: 'all' }) }} />
-            ) : (
-              <div className="rounded-lg border border-hextech-border-dim bg-hextech-dark/40 p-8 text-center">
-                <CalendarDays className="mx-auto mb-2 h-6 w-6 text-hextech-gold" aria-hidden />
-                <p className="text-sm text-hextech-text-bright">{t('teamSessions.empty.title')}</p>
-                <p className="mt-1 text-xs text-hextech-text-dim">{t('teamSessions.empty.hint')}</p>
-                <Link to="/management?tab=planning" className="mt-3 inline-block text-sm font-medium text-hextech-gold hover:text-hextech-gold-bright">
-                  {t('teamSessions.empty.openPlanning')}
-                </Link>
+          {state === 'ready' && s && s.sessions > 0 && (meetings ? <MeetingTiles summary={s} /> : <SummaryTiles summary={s} />)}
+
+          <div ref={fill.ref} style={fill.style} className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] min-[1700px]:grid-cols-[minmax(0,1fr)_26rem]">
+            <ReviewCentre groupId={group.id} review={review} tab={filters.tab} playerId={filters.player} min={filters.min}
+              onTab={(tab) => setFilters({ tab })} onPlayer={(player) => setFilters({ player })}
+              empty={meetings ? <p className="rounded-lg border border-rule bg-surface px-3.5 py-3 text-sm text-ink-low">{t('teamSessions.meetingNoReview')}</p> : undefined} />
+            <aside className="flex min-h-0 flex-col rounded-lg border border-rule bg-surface lg:sticky lg:top-0 lg:h-full" aria-label={t('sessionsReview.sessionsTitle')} data-review-sessions>
+              <div className="flex h-10 shrink-0 items-center gap-2 border-b border-rule px-3">
+                {state === 'ready' && canDelete && rows.length > 0 && (
+                  <RowCheckbox checked={allPicked} indeterminate={picked.length > 0} onChange={toggleAll} label={t('teamSessions.delete.selectAll')} />
+                )}
+                <p className="text-xs font-semibold text-ink-hi">{t('sessionsReview.sessionsTitle')} <span className="font-normal text-ink-low">· {rows.length}{page?.hasMore ? '+' : ''}</span></p>
+                {state === 'ready' && canDelete && rows.length > 0 && <span className="ml-auto text-[11px] text-ink-low">{t('teamSessions.delete.selectAll')}</span>}
               </div>
-            )
-          ) : (
-            <>
-              {filters.type === 'meeting' ? <MeetingTiles summary={s} /> : <SummaryTiles summary={s} />}
-              <div className="space-y-5">
-                {weeks.map((w) => <WeekBlock key={w.start.toISOString()} week={w} selectionOf={selectionOf} />)}
-              </div>
-              {page.hasMore && (
-                <div className="flex justify-center">
-                  <Button variant="outline" size="sm" disabled={more} onClick={() => { void loadMore() }}>
-                    {more && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                    {t('teamSessions.showOlder')}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+              <div className="min-h-0 flex-1 overflow-y-auto">{listColumn}</div>
+            </aside>
+          </div>
         </>
       )}
 
@@ -210,7 +267,7 @@ export function TeamSessionsPage() {
           <span className="text-sm font-medium text-hextech-text-bright">{t('teamSessions.delete.selected', { count: picked.length })}</span>
           <div className="h-4 w-px bg-hextech-border-dim" />
           <button onClick={openDelete}
-            className="flex items-center gap-1.5 rounded border border-[#E24C3A]/40 bg-[#E24C3A]/10 px-2.5 py-1.5 text-xs font-medium text-[#E24C3A] transition-colors hover:bg-[#E24C3A]/20">
+            className="flex items-center gap-1.5 rounded border border-fatale/40 bg-fatale/10 px-2.5 py-1.5 text-xs font-medium text-fatale transition-colors hover:bg-fatale/20">
             <Trash2 className="h-3.5 w-3.5" aria-hidden />{t('teamSessions.delete.button', { count: picked.length })}
           </button>
           <button onClick={() => setSelected(new Set())} aria-label={t('teamSessions.delete.clear')} className="ml-1 text-hextech-text-dim/60 transition-colors hover:text-hextech-text-dim"><X className="h-4 w-4" /></button>
@@ -221,6 +278,25 @@ export function TeamSessionsPage() {
   )
 }
 
+/**
+ * The element runs from where it starts down to the window's bottom (the page's 12 px and the layout's 16 px of padding), so the page does not scroll:
+ * the centre and the list scroll inside. Under 1024 px the page flows (one long column scrolls better).
+ */
+function useViewportFill(deps: unknown[], min = 360) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const fit = () => setHeight(window.innerWidth < 1024 ? null : Math.max(min, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 28)))
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-measured when the content above changes
+  }, deps)
+  return { ref, style: height ? { height } : undefined }
+}
+
 function ListSkeleton() {
   return (
     <div className="space-y-2" aria-busy>
@@ -229,15 +305,17 @@ function ListSkeleton() {
   )
 }
 
+/** A cell of the 64 px summary band (layout audit 02/12). */
 function Tile({ label, value, foot, valueClass }: { label: string; value: string; foot?: string; valueClass?: string }) {
   return (
-    <div className="rounded-lg border border-hextech-border-dim bg-hextech-dark/50 px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{label}</p>
-      <p className={cn('mt-1 font-display text-2xl text-hextech-text-bright tabular-nums', valueClass)}>{value}</p>
-      {foot && <p className="mt-0.5 text-xs text-hextech-text-dim">{foot}</p>}
+    <div className="h-16 min-w-0 border-r border-rule px-3 py-1.5 last:border-r-0">
+      <p className="truncate text-xs text-ink-low">{label}</p>
+      <p className={cn('font-condensed text-[22px] font-bold leading-6 tabular-nums text-ink-hi', valueClass)}>{value}</p>
+      {foot && <p className="truncate text-[11px] text-ink-low">{foot}</p>}
     </div>
   )
 }
+const band = 'grid overflow-hidden rounded-lg border border-rule bg-surface grid-cols-2 lg:grid-cols-4'
 
 function SummaryTiles({ summary: s }: { summary: TeamSessionHistoryPage['summary'] }) {
   const { t } = useTranslation()
@@ -246,7 +324,7 @@ function SummaryTiles({ summary: s }: { summary: TeamSessionHistoryPage['summary
     s.byKind.tournament ? t('teamSessions.tiles.tournaments', { count: s.byKind.tournament }) : null,
   ].filter(Boolean).join(', ')
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className={band} role="group">
       <Tile label={t('teamSessions.tiles.sessions')} value={String(s.sessions)} foot={kinds ? t('teamSessions.tiles.including', { list: kinds }) : undefined} />
       <Tile
         label={t('teamSessions.tiles.winRate')}
@@ -269,7 +347,7 @@ function SummaryTiles({ summary: s }: { summary: TeamSessionHistoryPage['summary
   )
 }
 
-function WeekBlock({ week, selectionOf }: { week: WeekGroup<TeamSessionHistoryRow>; selectionOf: (id: string) => Selection | undefined }) {
+function WeekBlock({ week, selectionOf, reviewNo }: { week: WeekGroup<TeamSessionHistoryRow>; selectionOf: (id: string) => Selection | undefined; reviewNo: Map<string, number> }) {
   const { t, i18n } = useTranslation()
   // « 17 – 23 nov. » / « Nov 17 – 23 », the month once when both days share it.
   // formatRange is in every Chromium the app runs on, not yet in this TypeScript lib.
@@ -278,69 +356,56 @@ function WeekBlock({ week, selectionOf }: { week: WeekGroup<TeamSessionHistoryRo
   const title = week.weeksAgo === 0 ? t('teamSessions.week.this') : week.weeksAgo === 1 ? t('teamSessions.week.last') : t('teamSessions.week.of')
   return (
     <section aria-label={`${title} · ${range}`}>
-      <h2 className="mb-1 text-sm font-medium text-ink-low">{title} · {range}</h2>
-      <ul>{week.rows.map((r) => (r.kind === 'meeting' && r.meeting ? <MeetingRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} /> : <SessionRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} />))}</ul>
+      <h2 className="sticky top-0 z-[1] border-b border-rule bg-surface px-3 py-1 text-[11px] font-medium text-ink-low">{title} · {range}</h2>
+      <ul className="divide-y divide-rule/70">{week.rows.map((r) => (r.kind === 'meeting' && r.meeting ? <MeetingRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} /> : <SessionRow key={r.sessionId} row={r} select={selectionOf(r.sessionId)} no={reviewNo.get(r.sessionId) ?? null} />))}</ul>
     </section>
   )
 }
 
-function SessionRow({ row, select }: { row: TeamSessionHistoryRow; select?: Selection }) {
+const badge = 'rounded px-1.5 py-0.5 text-[10px] font-semibold'
+
+function SessionRow({ row, select, no }: { row: TeamSessionHistoryRow; select?: Selection; no: number | null }) {
   const { t, i18n } = useTranslation()
   const start = new Date(row.startsAt)
   const time = (d: Date) => d.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
   const day = start.toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
   const played = formatPlayed(row.playedSec)
-  const o = row.objectives
-  const href = sessionHref(row)
+  const decided = row.wins + row.losses
+  const wr = decided > 0 ? (row.wins / decided) * 100 : null
   return (
-    <li className={select ? 'flex items-center gap-2' : undefined}>
-      {select && <RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} />}
-      <Link
-        to={href}
-        className="group flex min-w-0 flex-1 items-center gap-4 border-b border-rule py-3 pl-2 pr-2 transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
-      >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate">
-            <span className="text-xs font-semibold text-ink-low">
-              {t(`teamSessions.type.${row.kind}`)}
-            </span>
-            <span className="truncate text-sm font-semibold text-hextech-text-bright">{row.title}</span>
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-hextech-text-dim">
-            {day} · {time(start)} – {time(new Date(row.endsAt))}{row.format && ` · ${row.format.toUpperCase()}`}
-          </p>
-        </div>
-
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <span className="flex gap-1">
-            {row.games.map((g, i) => (
-              <span key={g.gameId}
-                title={t('teamSessions.gameN', { n: i + 1 })}
-                className={cn('flex h-5 w-5 items-center justify-center rounded font-mono text-[10px] font-bold',
-                  g.win === true ? 'bg-hextech-green/20 text-hextech-green' : g.win === false ? 'bg-hextech-red/20 text-hextech-red' : 'bg-hextech-elevated text-hextech-text-dim')}>
-                {g.win === true ? t('teamSessions.winShort') : g.win === false ? t('teamSessions.lossShort') : '?'}
+    <li className="flex items-start gap-2 px-3 py-2 hover:bg-raised/60">
+      {select && <span className="pt-0.5"><RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} /></span>}
+      <Link to={sessionHref(row)} className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+        <p className="flex items-baseline gap-1.5">
+          <span className="shrink-0 text-[11px] font-semibold text-ink-low">{t(`teamSessions.type.${row.kind}`)}</span>
+          <span className="min-w-0 truncate text-[13px] font-semibold text-ink-hi">{row.title}</span>
+          {no != null && <span className="ml-auto shrink-0 font-mono text-[10px] text-brand" title={t('teamSessions.reviewNo')}>S{no}</span>}
+        </p>
+        <p className="text-[11px] text-ink-low">{day} · {time(start)} – {time(new Date(row.endsAt))}{row.format && ` · ${row.format.toUpperCase()}`}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {row.games.length > 0 ? (
+            <>
+              <span className="flex gap-0.5">
+                {row.games.map((g, i) => (
+                  <span key={g.gameId} title={t('teamSessions.gameN', { n: i + 1 })}
+                    className={cn('flex h-[18px] w-[18px] items-center justify-center rounded text-[10px] font-bold',
+                      g.win === true ? 'bg-win/20 text-win' : g.win === false ? 'bg-fatale/20 text-fatale' : 'bg-raised text-ink-low')}>
+                    {g.win === true ? t('teamSessions.winShort') : g.win === false ? t('teamSessions.lossShort') : '?'}
+                  </span>
+                ))}
               </span>
-            ))}
-          </span>
-          <span className="font-mono text-xs text-hextech-text tabular-nums">
-            {row.games.length ? `${row.wins} – ${row.losses}` : t('teamSessions.noGames')}
-            {played && <span className="text-hextech-text-dim"> · {t('teamSessions.played', { time: played })}</span>}
+              <span className="text-xs tabular-nums text-ink">{row.wins} – {row.losses}</span>
+              {wr != null && <span className={cn('text-xs font-semibold tabular-nums', wrText(wr, decided))}>{Math.round(wr)} %</span>}
+              {played && <span className="text-[11px] text-ink-low">{t('teamSessions.played', { time: played })}</span>}
+            </>
+          ) : <span className="text-[11px] text-ink-low">{t('teamSessions.noGames')}</span>}
+          <span className="ml-auto flex shrink-0 gap-1">
+            {row.hasNotes && <span className={cn(badge, 'border border-rule text-ink-low')}>{t('teamSessions.badge.notes')}</span>}
+            {row.review === 'done'
+              ? <span className={cn(badge, 'bg-win/15 text-win')}>{t('teamSessions.badge.reviewDone')}</span>
+              : <span className={cn(badge, 'bg-brand/15 text-brand')}>{t('teamSessions.badge.reviewPending')}</span>}
           </span>
         </div>
-
-        <span className={cn('hidden w-24 shrink-0 text-right font-mono text-xs md:block',
-          o.total === 0 || o.judged === 0 ? 'text-hextech-text-dim' : wrText((o.held / o.total) * 100, o.total))}>
-          {o.total === 0 ? '—' : o.judged === 0 ? t('teamSessions.objectivesNotJudged', { count: o.total }) : t('teamSessions.objectivesHeld', { held: o.held, total: o.total })}
-        </span>
-
-        <span className="hidden shrink-0 gap-1.5 lg:flex">
-          {row.hasNotes && <span className="rounded border border-hextech-border-dim px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-hextech-text-dim">{t('teamSessions.badge.notes')}</span>}
-          {row.review === 'done'
-            ? <span className="rounded bg-hextech-green/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-hextech-green">{t('teamSessions.badge.reviewDone')}</span>
-            : <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-hextech-gold">{t('teamSessions.badge.reviewPending')}</span>}
-        </span>
-
-        <ChevronRight className="h-4 w-4 shrink-0 text-hextech-text-dim transition-colors group-hover:text-hextech-gold" aria-hidden />
       </Link>
     </li>
   )
@@ -353,7 +418,7 @@ function MeetingTiles({ summary }: { summary: TeamSessionHistoryPage['summary'] 
   const m = summary.meetings
   const recorded = m.recordedSec != null ? formatPlayed(m.recordedSec) : null
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className={band} role="group">
       <Tile label={t('teamSessions.meeting.tiles.count')} value={String(m.count)} />
       <Tile label={t('teamSessions.meeting.tiles.attendance')} value={m.averageAttendancePct == null ? '—' : `${Math.round(m.averageAttendancePct)} %`} />
       <Tile label={t('teamSessions.meeting.tiles.summaries')} value={`${m.summariesDone} / ${m.count}`} />
@@ -362,7 +427,6 @@ function MeetingTiles({ summary }: { summary: TeamSessionHistoryPage['summary'] 
   )
 }
 
-const badge = 'rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider'
 
 /** A meeting in the list: the same row, attendance instead of the result, the people concerned instead of the objectives. */
 function MeetingRow({ row, select }: { row: TeamSessionHistoryRow; select?: Selection }) {
@@ -373,47 +437,37 @@ function MeetingRow({ row, select }: { row: TeamSessionHistoryRow; select?: Sele
   const day = start.toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
   const who = m.scope === 'custom' ? t('teamSessions.meeting.people', { count: m.concerned }) : t(`teamSessions.meeting.scope.${m.scope}`)
   return (
-    <li className={select ? 'flex items-center gap-2' : undefined}>
-      {select && <RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} />}
-      <Link
-        to={sessionHref(row)}
-        className="group flex min-w-0 flex-1 items-center gap-4 border-b border-rule py-3 pl-2 pr-2 transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
-      >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate">
-            <span className="text-xs font-semibold text-ink-low">{t('teamSessions.type.meeting')}</span>
-            <span className="truncate text-sm font-semibold text-hextech-text-bright">{row.title}</span>
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-hextech-text-dim">
-            {day} · {time(start)} – {time(new Date(row.endsAt))}{formatPlayed(m.durationSec) && ` · ${formatPlayed(m.durationSec)}`}
-          </p>
-        </div>
-        <span className="hidden shrink-0 items-center gap-2 sm:flex">
+    <li className="flex items-start gap-2 px-3 py-2 hover:bg-raised/60">
+      {select && <span className="pt-0.5"><RowCheckbox checked={select.checked} onChange={select.onToggle} label={t('teamSessions.delete.selectRow', { title: row.title })} /></span>}
+      <Link to={sessionHref(row)} className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+        <p className="flex items-baseline gap-1.5">
+          <span className="shrink-0 text-[11px] font-semibold text-ink-low">{t('teamSessions.type.meeting')}</span>
+          <span className="min-w-0 truncate text-[13px] font-semibold text-ink-hi">{row.title}</span>
+        </p>
+        <p className="text-[11px] text-ink-low">{day} · {time(start)} – {time(new Date(row.endsAt))}{formatPlayed(m.durationSec) && ` · ${formatPlayed(m.durationSec)}`} · {who}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           {(m.people ?? []).length > 0 && (
             <span className="flex -space-x-1" aria-hidden>
               {m.people.slice(0, 6).map((p) => (
                 <span key={p.userId} title={`${p.name ?? '—'} · ${t(`teamSessions.meeting.status.${p.status}`)}`}
-                  className={cn('flex h-5 w-5 items-center justify-center rounded-full border border-hextech-black font-mono text-[8px] font-bold',
-                    p.status === 'present' ? 'bg-hextech-green/30 text-hextech-green' : p.status === 'absent' ? 'bg-hextech-red/30 text-hextech-red' : 'bg-hextech-elevated text-hextech-text-dim')}>
+                  className={cn('flex h-[18px] w-[18px] items-center justify-center rounded-full border border-ground text-[8px] font-bold',
+                    p.status === 'present' ? 'bg-win/30 text-win' : p.status === 'absent' ? 'bg-fatale/30 text-fatale' : 'bg-raised text-ink-low')}>
                   {initialsOf(p.name ?? '?')}
                 </span>
               ))}
-              {m.people.length > 6 && <span className="flex h-5 items-center pl-1.5 font-mono text-[9px] text-hextech-text-dim">+{m.people.length - 6}</span>}
             </span>
           )}
-          <span className={cn('font-mono text-xs', m.concerned && m.present === m.concerned ? 'text-hextech-green' : 'text-hextech-text')}>
+          <span className={cn('text-xs', m.concerned && m.present === m.concerned ? 'text-win' : 'text-ink')}>
             {m.concerned ? t('teamSessions.meeting.present', { present: m.present, concerned: m.concerned }) : '—'}
           </span>
-        </span>
-        <span className="hidden w-28 shrink-0 text-right text-xs text-hextech-text-dim md:block">{who}</span>
-        <span className="hidden shrink-0 gap-1.5 lg:flex">
-          {m.recorded && <span className={cn(badge, 'border border-hextech-border-dim text-hextech-text-dim')}>{t('teamSessions.meeting.badge.recorded')}</span>}
-          {m.transcript && <span className={cn(badge, 'border border-hextech-border-dim text-hextech-text-dim')}>{t('teamSessions.meeting.badge.transcript')}</span>}
-          {m.summary === 'done'
-            ? <span className={cn(badge, 'bg-hextech-green/15 text-hextech-green')}>{t('teamSessions.meeting.badge.summaryDone')}</span>
-            : <span className={cn(badge, 'bg-hextech-gold/15 text-hextech-gold')}>{t('teamSessions.meeting.badge.summaryPending')}</span>}
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-hextech-text-dim transition-colors group-hover:text-hextech-gold" aria-hidden />
+          <span className="ml-auto flex shrink-0 gap-1">
+            {m.recorded && <span className={cn(badge, 'border border-rule text-ink-low')}>{t('teamSessions.meeting.badge.recorded')}</span>}
+            {m.transcript && <span className={cn(badge, 'border border-rule text-ink-low')}>{t('teamSessions.meeting.badge.transcript')}</span>}
+            {m.summary === 'done'
+              ? <span className={cn(badge, 'bg-win/15 text-win')}>{t('teamSessions.meeting.badge.summaryDone')}</span>
+              : <span className={cn(badge, 'bg-brand/15 text-brand')}>{t('teamSessions.meeting.badge.summaryPending')}</span>}
+          </span>
+        </div>
       </Link>
     </li>
   )

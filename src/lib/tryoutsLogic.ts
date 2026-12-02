@@ -3,10 +3,10 @@
  * Pure and tested (tests/unit/tryoutsLogic.test.ts), shared by the main process, the renderer and the web: no I/O,
  * no Riot call, no screen import.
  */
-import { riotIdKey } from './rosterLinkCore'
+import { riotIdKey, riotIdKeyOf } from './rosterLinkCore'
 import { normalizePlatform, type Platform } from './riotRegionCore'
 import { playsInGroup } from './permissions'
-import { PLAYER_ROLES, ROSTER_ROLES, STAFF_ROLES, type GuestGame, type GuestPlayer, type Lineup, type RosterEntry, type RosterRole, type StatsSelection, type TrialRole } from './trials'
+import { PLAYER_ROLES, ROSTER_ROLES, STAFF_ROLES, type GuestGame, type GuestPlayer, type Lineup, type RosterEntry, type RosterRole, type RosterStatus, type StatsSelection, type TrialRole } from './trials'
 
 // ── Riot ID or op.gg link ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -196,7 +196,7 @@ export function buildRoster(members: readonly RosterMemberRow[], guests: readonl
       kind: 'member', userId: m.userId, guestId: null,
       displayName: m.displayName || m.riotId || '—', riotId: m.riotId, puuid,
       lineup: m.lineup ?? null, lane: null, puuidStatus: null, mergeCandidateUserId: null,
-      roles: rolesFromLegacy(m), plays: true, isCaptain: !!m.isCaptain, trialId: null,
+      roles: rolesFromLegacy(m), plays: true, isCaptain: !!m.isCaptain, trialId: null, status: rosterStatusOf(rolesFromLegacy(m)),
     })
   }
   for (const g of guests) {
@@ -210,6 +210,7 @@ export function buildRoster(members: readonly RosterMemberRow[], guests: readonl
       lineup: g.lineup, lane: g.lane, puuidStatus: g.puuidStatus,
       mergeCandidateUserId: candidate,
       roles: (g.roles && g.roles.length ? g.roles : g.lineup ? [g.lineup] : []) as RosterRole[], plays: true, isCaptain: false, trialId: null,
+      status: rosterStatusOf(g.roles && g.roles.length ? g.roles : g.lineup ? [g.lineup] : []),
     })
   }
   return sortRoster(out)
@@ -243,9 +244,35 @@ export function rolesFromLegacy(m: { role: string; staffRoles?: readonly string[
 
 export const playsFromRoles = (roles: readonly string[]): boolean => roles.some((r) => (PLAYER_ROLES as readonly string[]).includes(r))
 
+/** 02/12: the one player status from the roles: an open trial (tryout) wins, then starter, then sub; null otherwise. */
+export function rosterStatusOf(roles: readonly string[]): RosterStatus | null {
+  return roles.includes('tryout') ? 'trial' : roles.includes('starter') ? 'starter' : roles.includes('sub') ? 'sub' : null
+}
+
+/** 02/12: team_rosters.status of a published player (column values: starter, substitute, trial). */
+export function publishedStatusOf(status: RosterStatus | null | undefined): 'starter' | 'substitute' | 'trial' {
+  // A published player the roster does not know is never a starter by default (« Gridouu · starter » bug).
+  return status === 'starter' ? 'starter' : status === 'trial' ? 'trial' : 'substitute'
+}
+
+/**
+ * 02/12: the roster entry a published team member is (same identities as the publish link: the account, else the
+ * verified puuid, else the Riot ID), for its status. Null when none.
+ */
+export function rosterEntryOf(
+  roster: readonly RosterEntry[], who: { userId?: string | null; puuid?: string | null; ign?: string | null; tagLine?: string | null },
+): RosterEntry | null {
+  if (who.userId) { const e = roster.find((x) => x.userId === who.userId); if (e) return e }
+  if (who.puuid) { const e = roster.find((x) => x.puuid === who.puuid); if (e) return e }
+  const key = riotIdKey(who.ign, who.tagLine)
+  return key ? roster.find((x) => riotIdKeyOf(x.riotId) === key) ?? null : null
+}
+
 /**
  * What set_roster_roles accepts (the server checks it again): known roles, not starter and sub together, no owner
- * given or taken, the owner without staff roles, a member with one role at least, a guest with roster roles only.
+ * given or taken, a member with one role at least, a guest with roster roles only. 02/12 (migration 20261202130000):
+ * the owner's coach / manager / analyst are display labels that only the owner changes, on their own row (one owner per
+ * group, so « the caller is the owner » means it is their row); labels sent back unchanged are fine for the staff.
  * Returns the canonical list, or the error code the server would answer.
  */
 export function checkRosterRoles(
@@ -260,9 +287,9 @@ export function checkRosterRoles(
     return next.every((r) => (PLAYER_ROLES as readonly string[]).includes(r)) ? { ok: true, roles: next } : { ok: false, code: 'INVALID' }
   }
   if (next.includes('owner') !== target.currentRoles.includes('owner')) return { ok: false, code: 'OWNER_FIXED' }
-  if (next.includes('owner') && next.some((r) => (STAFF_ROLES as readonly string[]).includes(r))) return { ok: false, code: 'INVALID' }
   if (next.length === 0) return { ok: false, code: 'NO_ROLE' }
   const staff = (l: readonly string[]) => l.filter((r) => (STAFF_ROLES as readonly string[]).includes(r)).sort().join(',')
+  if (next.includes('owner') && staff(next) !== staff(target.currentRoles) && !callerIsOwner) return { ok: false, code: 'INVALID' }
   if (staff(next) !== staff(target.currentRoles) && !callerIsOwner) return { ok: false, code: 'FORBIDDEN' }
   return { ok: true, roles: next }
 }
@@ -287,7 +314,7 @@ export function fromGroupRosterRows(rows: readonly GroupRosterRow[]): RosterEntr
       lane: (r.lane as TrialRole | null) ?? null,
       puuidStatus: r.kind === 'guest' ? (r.puuid_status as RosterEntry['puuidStatus']) ?? null : null,
       mergeCandidateUserId: r.merge_candidate_user_id ?? null,
-      roles, plays: playsFromRoles(roles), isCaptain: !!r.is_captain, trialId: r.trial_id ?? null,
+      roles, plays: playsFromRoles(roles), isCaptain: !!r.is_captain, trialId: r.trial_id ?? null, status: rosterStatusOf(roles),
     }
   }))
 }

@@ -70,14 +70,23 @@ async function doSync(group: Group): Promise<Team> {
   // 30/11 (decision 1): only the guests that count as players of the team (starter, sub, trial in progress).
   const guests = await teamGuestsOf(group.id)
   const g = guestSyncInputs(guests)
-  const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => lanes.get(k) ?? g.lanes.get(k), { adoptPublishedLanes: true })
+  // 02/12: a guest's lane (a trial's target role) wins over the published roster, which an older sync could have
+  // filled with another lane (« Gridouu · Top » while trying Support).
+  const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => g.lanes.get(k) ?? lanes.get(k), { adoptPublishedLanes: true })
   for (const id of plan.remove) await window.api.removeTeamMember(id)
   for (const m of plan.add) await window.api.addTeamMember(team.id, { ...m, region: g.platforms.get(riotIdKey(m.ign, m.tagLine) ?? '') ?? region })
   // #38: a player who renamed their Riot account (same puuid) keeps their team
   // member (history, pool, stats) — updated in place, not removed and re-added.
   for (const { id, ...change } of plan.update) await window.api.updateTeamMember(id, change)
-  // A lane taken from the published roster is already published: no publish back for it alone.
-  const ownChange = plan.add.length || plan.remove.length || plan.update.some(({ id: _id, role: _role, ...rest }) => Object.keys(rest).length > 0)
+  // A lane taken from the published roster is already published: no publish back for it alone. A guest's lane that
+  // corrects the published one is published back, so the web and the other devices show it too.
+  const keyOfMember = new Map(current.map((m) => [m.id, riotIdKey(m.ign, m.tagLine)]))
+  const correctsPublished = plan.update.some((u) => {
+    const k = keyOfMember.get(u.id)
+    return !!u.role && !!k && g.lanes.has(k) && lanes.get(k) !== u.role
+  })
+  const ownChange = plan.add.length || plan.remove.length || correctsPublished
+    || plan.update.some(({ id: _id, role: _role, ...rest }) => Object.keys(rest).length > 0)
   if (ownChange && isLegacyStaff(group.myRole, group.myStaffRoles)) {
     window.api.teamPublishToGroup?.(group.id, team.id).catch(() => { /* retried on the next change */ })
   }

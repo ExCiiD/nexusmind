@@ -15,6 +15,8 @@
  *     `getChampionRoles` so new releases are never invisible — just rough.
  */
 
+import { compareRoles } from './roleOrder'
+
 export type Role = 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUPPORT'
 
 /**
@@ -29,11 +31,8 @@ export const ROLE_ORDER: Role[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
  * sink to the end so the main 5-stack stays at the top.
  */
 export function compareByRole<T extends { role?: string | null }>(a: T, b: T): number {
-  const ai = ROLE_ORDER.indexOf((a.role ?? '') as Role)
-  const bi = ROLE_ORDER.indexOf((b.role ?? '') as Role)
-  // -1 (not found) means "unknown role" — push to the bottom rather than top.
-  const norm = (i: number) => (i === -1 ? Number.MAX_SAFE_INTEGER : i)
-  return norm(ai) - norm(bi)
+  // The shared lane order (src/lib/roleOrder.ts): Riot spellings too, a missing role after Support.
+  return compareRoles(a.role, b.role)
 }
 
 // championKey (Data Dragon `id`) → array of roles where the champion is

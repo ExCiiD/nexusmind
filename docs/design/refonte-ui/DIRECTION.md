@@ -1589,3 +1589,40 @@ Deux colonnes de hauteurs proches (règle du Lot 16).
 - À droite, collé au défilement : l'aperçu en direct (barre, chiffres, tableau V/D avec glyphes, bouton, lien, donnée bleue) et la liste des contrastes mesurés.
 
 Les sous-sections des Paramètres passent en onglets horizontaux (audit layout du 02/12).
+
+## Lot 18 · Cadre par défaut du Lobby (02/12, maquette à valider)
+
+Demande : remettre l'ancien cadre par défaut (cartes sans cadre de récompense) et en proposer deux versions embellies, l'une à ornements asiatiques, l'autre à ornements hextech. Les cadres de récompense sont validés tels quels (même taille de carte, illustration jusqu'au cadre).
+
+Fichiers :
+- page `v2/44-cadre-defaut.html` (à ouvrir via `localhost:5261` : la page lit l'ouverture des cadres de récompense, ce qu'un navigateur refuse en `file://`) ;
+- capture `v2/44-cadre-defaut.png` : rangée du Lobby à 1440, en thème Or puis Craie, avec les 3 options à côté des cadres MVP et Grinder (découpés comme au Lot 15), plus un gros plan du haut de carte ;
+- les SVG pour Front : `docs/design/refonte-ui/cadres-v3/defaut/{ancien,asiatique,hextech}.svg` (viewBox 100 × 175 = la carte, `preserveAspectRatio="none"`) ;
+- source : `44-cadre-defaut.mjs`.
+
+**1. L'ancien cadre, restauré à l'identique.** Vérifié dans l'historique : de la première carte (19/11, `dee94ad`) jusqu'à la refonte v2 (`06300d5~1`), `PlayerCard` dessinait deux filets dorés.
+- `inset 3.5cqw`, bord 1 px `#E4C285` à 55 % ;
+- `inset 5.5cqw`, bord 1 px `#E4C285` à 20 %.
+
+Depuis le 30/11, il est remplacé par le masque « Titulaire » du Lot 9 (`CardFrame`). Le SVG `ancien.svg` reproduit exactement ces deux traits.
+
+**2. Ornements asiatiques.**
+- Les deux filets sont gardés ; l'intérieur passe en laque rouge `#B3332A` à 55 %.
+- Une équerre en grecque (motif 回) dans chaque coin, avec un petit losange de laque.
+- Un nuage ruyi doré, de 18 % de la largeur, en haut et en bas au centre.
+
+**3. Ornements hextech** (création originale, sans reprise d'un motif ni d'une ressource Riot).
+- Filet extérieur en laiton `#C9A45E` aux coins chanfreinés ; filet intérieur bleu cristal `#6FD3F0` à 28 %.
+- Équerres géométriques avec un rivet dans chaque coin.
+- Un petit cristal taillé en losange, tenu par deux barres de laiton, en haut et en bas au centre.
+- Deux éclats de cristal sur chaque côté.
+
+**Règles communes aux trois** :
+- Tout reste dans la bande des 6 % du bord : la carte et l'illustration gardent leur taille.
+- Traits de 0,3 à 0,55 unité (environ 0,6 à 1,1 px sur une carte de 200 px).
+- Rien ne dépasse de la carte : ni ailes, ni couronne, ni volume. C'est ce qui place ces cadres nettement en dessous des cadres de récompense en prestige ; le côte-à-côte le montre.
+- Le fond de la carte reste sombre dans tous les thèmes.
+
+**Pour Front** :
+- remplacer `CardFrame` (masque Titulaire) par le SVG choisi pour les cartes sans cadre de récompense ;
+- le SVG se pose sur toute la carte (`absolute inset-0`), sous le pseudo vertical et le rôle.

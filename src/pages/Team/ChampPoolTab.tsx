@@ -30,7 +30,6 @@ import { riotErrorText } from '@/lib/riotErrors'
 import {
   AddChampionDialog,
   LearningLane,
-  PlayerSelector,
   PoolHeader,
   GamesDistribution,
   TierLane,
@@ -38,7 +37,12 @@ import {
   isPoolRole,
   useMemberLooks,
 } from './ChampionPoolBoard'
-import { TrialPoolBoard, TrialSlotsRow, starterFor, useTrialPools } from './TrialPoolSection'
+import { TrialPoolBoard, slotCounts, starterFor, trialMeta, useTrialPools } from './TrialPoolSection'
+import { LaneSlotsRow } from './LaneSlotsRow'
+import { useRosterEntries } from '@/components/team/PlayerStatusBadge'
+import { laneSlots, type LaneOption } from '@/lib/laneSlotsCore'
+import { laneOf, type Lane } from '@/lib/roleOrder'
+import { iconUrl } from '@/lib/profile'
 
 
 /** Lanes shown open, in display order; "learning" is folded below them. */
@@ -54,15 +58,23 @@ interface Props {
 
 const hasRiotId = (m: TeamMember) => !!(m.ign && m.tagLine && m.region)
 const roleOf = (m: TeamMember | undefined): Role => {
-  const r = (m?.role || '').toUpperCase()
+  const r = laneOf(m?.role) ?? ''
   return isPoolRole(r) ? r : 'MID'
 }
 
+/** The slot chosen per lane, remembered per team (DECISIONS 02/12: « pouvoir changer le joueur de chacun des 5 slots »). */
+const slotKey = (teamId: string, lane: Lane) => `ascend:pool-slot:${teamId}:${lane}`
+function readChosen(teamId: string | undefined): Partial<Record<Lane, string>> {
+  const out: Partial<Record<Lane, string>> = {}
+  if (!teamId) return out
+  try { for (const l of ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'] as const) { const v = localStorage.getItem(slotKey(teamId, l)); if (v) out[l] = v } } catch { /* private window */ }
+  return out
+}
+
 export function ChampPoolTab({ team, onChange, groupId }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const { champions, loading: champsLoading } = useAllChampions()
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [pool, setPool] = useState<ChampionPoolEntry[]>([])
   const [poolLoading, setPoolLoading] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
@@ -79,16 +91,33 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
 
   // Natural lane order (TOP → JGL → MID → ADC → SUP).
   const members = useMemo(() => [...(team?.members ?? [])].sort(compareByRole), [team?.members])
-  const selectedMember = members.find((m) => m.id === selectedMemberId) ?? members[0]
-  const effectiveMemberId = selectedMember?.id ?? null
-  const role = roleOf(selectedMember)
   const eligibleMembers = useMemo(() => members.filter(hasRiotId), [members])
 
-  // Lot 11: a trial slot picked shows that trial player's pool instead of a roster member's.
+  // One slot per lane (DECISIONS 02/12): the starter by default, a sub or a trial player swapped in, remembered per lane.
   const trials = useTrialPools(groupId)
-  const [trialRole, setTrialRole] = useState<Role | null>(null)
+  const allTrials = useMemo(() => Object.values(trials.byRole).flat(), [trials.byRole])
+  const [chosen, setChosen] = useState<Partial<Record<Lane, string>>>(() => readChosen(team?.id))
+  useEffect(() => { setChosen(readChosen(team?.id)) }, [team?.id])
+  const rosterEntries = useRosterEntries(groupId)
+  const slots = useMemo(() => laneSlots(members, rosterEntries, allTrials, chosen), [members, rosterEntries, allTrials, chosen])
+  const [selectedLane, setSelectedLane] = useState<Lane | null>(null)
+  const lane = (selectedLane && slots.find((s) => s.lane === selectedLane)?.shown ? selectedLane : null) ?? slots.find((s) => s.shown)?.lane ?? null
+  const current: LaneOption | null = slots.find((s) => s.lane === lane)?.shown ?? null
+  const choose = (l: Lane, key: string) => {
+    setChosen((cur) => ({ ...cur, [l]: key }))
+    if (team?.id) { try { localStorage.setItem(slotKey(team.id, l), key) } catch { /* no memory */ } }
+  }
+  // A member with no lane is in no slot: the board still opens on the first member then.
+  const selectedMember = current ? (current.kind === 'member' ? current.member : undefined) : members[0]
+  const effectiveMemberId = selectedMember?.id ?? null
+  const role = roleOf(selectedMember)
+
+  // Lot 11: a trial player in the slot shows their pool (and the comparison with the starter).
+  const trialShown = current?.kind === 'trial' ? current.candidate : null
+  const trialRole: Role | null = trialShown && lane ? lane : null
   const [compareOn, setCompareOn] = useState(false)
-  const trialShown = trialRole ? trials.shown[trialRole] : null
+  // The trial pools load for the candidate each lane shows: keep it the one in the slot.
+  useEffect(() => { if (trialShown && trialRole && trials.shown[trialRole]?.id !== trialShown.id) trials.choose(trialRole, trialShown.id) }, [trialShown, trialRole, trials])
   const trialStarter = useMemo(() => (trialRole ? starterFor(trialRole, trials.roster, members) : null), [trialRole, trials.roster, members])
   const [starterPool, setStarterPool] = useState<ChampionPoolEntry[] | null>(null)
   useEffect(() => {
@@ -142,10 +171,6 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
     return dupes
   }, [members])
   const [dedupeRunning, setDedupeRunning] = useState(false)
-
-  useEffect(() => {
-    if (members.length > 0 && !selectedMemberId) setSelectedMemberId(members[0].id)
-  }, [members, selectedMemberId])
 
   const reloadPool = useCallback((memberId: string) => {
     setPoolLoading(true)
@@ -330,21 +355,15 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
   return (
     <TooltipProvider delayDuration={150}>
       <div className="space-y-3">
-        <PlayerSelector
-          members={members}
-          selectedId={trialShown ? null : effectiveMemberId}
-          onSelect={(id) => { setTrialRole(null); setSelectedMemberId(id) }}
-          lookOf={(m) => lookForMember(m, lookSources)}
-          countsOf={countsOf}
+        <LaneSlotsRow
+          slots={slots}
+          selectedLane={lane}
+          onSelect={setSelectedLane}
+          onChoose={choose}
+          iconOf={(o) => { if (o.kind !== 'member') return null; const id = lookForMember(o.member, lookSources)?.iconId; return id ? iconUrl(id) : null }}
+          countsOf={(o) => (o.kind === 'member' ? countsOf(o.member) ?? t('team.pool.board.notFetched') : slotCounts(o.candidate, trials, t))}
+          metaOf={(o) => (o.kind === 'trial' ? trialMeta(o.candidate, t, i18n.language) : null)}
         />
-        {groupId && (
-          <TrialSlotsRow
-            pools={trials}
-            selectedRole={trialShown ? trialRole : null}
-            onSelect={setTrialRole}
-            starterNameOf={(r) => starterFor(r, trials.roster, members)?.displayName ?? null}
-          />
-        )}
         {trialShown ? (
           <TrialPoolBoard
             key={trialShown.id}

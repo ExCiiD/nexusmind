@@ -1,4 +1,7 @@
 /**
+ * 02/12 (user): « Bilan des sessions » is now the centre of the « Sessions d'équipe » page (TeamSessionsPage): its filters
+ * are the page's, the sessions list is the page's right column. /sessions-review redirects there (SessionsReviewPage).
+ *
  * « Bilan des sessions » (decision 02/12, the user: « une moyenne de TOUTES les fiches de sessions d'équipe, que ce
  * soit les stats collectives ou individuelles »). Desktop and web. Two tabs over the group's team sessions:
  * - Collectif: the team session sheet (CollectiveStatsBlock, same sections and lists) summed over every session,
@@ -11,13 +14,13 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Loader2, RefreshCw } from 'lucide-react'
-import { NoGroupNotice, TeamSectionHeader, useTeamSection } from '@/components/team/TeamSection'
-import { Segmented } from '@/components/analyst/shared'
-import { Button } from '@/components/ui/button'
+import { Navigate, useLocation } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
 import { EmptyState, ErrorState } from '@/components/ui/data-state'
 import { GuestTag, useGuestMarks } from '@/components/team/GuestMark'
+import { PlayerStatusBadge, useRosterEntries } from '@/components/team/PlayerStatusBadge'
+import { statusOfStatsRow } from '@/lib/laneSlotsCore'
+import type { RosterEntry } from '@/lib/trials'
 import { CollectiveStatsBlock } from '@/components/TeamSession/CollectiveStats'
 import { CrossmapDetail } from '@/components/TeamSession/PlayerRulesCard'
 import { GameLabelProvider, type GameLabels } from '@/components/TeamSession/gameLabel'
@@ -26,15 +29,14 @@ import { PlayerRulesCard } from '@/components/TeamSession/PlayerRulesCard'
 import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlock } from '@/components/TeamSession/PlayerTimelineBlocks'
 import type { PlayerStatsSheet } from '@/lib/playerStatsSheetCore'
 import type { Coverage, ReviewPeriod, ReviewPlayer, ReviewSource, SessionsReview } from '@/lib/sessionsReviewCore'
-import { numberReview, perGameOf, reviewCollective, reviewCrossmapExamples, reviewIndiv, reviewPlayers, sessionsNewestFirst } from '@/lib/sessionsReviewView'
+import { numberReview, perGameOf, reviewCollective, reviewCrossmapExamples, reviewIndiv, reviewPlayers } from '@/lib/sessionsReviewView'
 import { mmss } from '@/lib/playerSheetView'
+import { sortByRole } from '@/lib/roleOrder'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-const SOURCES: ReviewSource[] = ['all', 'scrim', 'tournament', 'flex']
-const PERIODS: ReviewPeriod[] = ['all', '30d', 'split']
-const MIN_GAMES = [1, 2, 3, 5, 10] as const
-type Tab = 'team' | 'player'
+export const MIN_GAMES = [1, 2, 3, 5, 10] as const
+export type ReviewTab = 'team' | 'player'
 
 type ReviewApi = {
   computeSessionsReview?: (groupId: string, o: { source: ReviewSource; period: ReviewPeriod; refresh?: boolean }) => Promise<SessionsReview>
@@ -43,34 +45,8 @@ type ReviewApi = {
 }
 const api = () => window.api as unknown as ReviewApi
 
-/** The filters and the tab, kept in the URL (`?tab=player&player=…&source=scrim&period=30d&min=3`). */
-function useReviewParams() {
-  const [params, setParams] = useSearchParams()
-  const pick = <T extends string>(k: string, list: readonly T[], d: T): T => { const v = params.get(k) as T | null; return v && list.includes(v) ? v : d }
-  const minRaw = Number(params.get('min'))
-  const state = {
-    tab: pick<Tab>('tab', ['team', 'player'], 'team'),
-    source: pick('source', SOURCES, 'all'),
-    period: pick('period', PERIODS, 'all'),
-    min: (MIN_GAMES as readonly number[]).includes(minRaw) ? minRaw : 1,
-    player: params.get('player'),
-  }
-  const set = useCallback((patch: Partial<Record<'tab' | 'source' | 'period' | 'min' | 'player', string | number | null>>) => {
-    setParams((p) => {
-      const n = new URLSearchParams(p)
-      for (const [k, v] of Object.entries(patch)) {
-        const dflt = { tab: 'team', source: 'all', period: 'all', min: '1' }[k]
-        if (v == null || String(v) === dflt) n.delete(k)
-        else n.set(k, String(v))
-      }
-      return n
-    }, { replace: true })
-  }, [setParams])
-  return [state, set] as const
-}
-
 /** The review of the group for the filters; the figures shown stay until the new result (contract § 1). */
-function useSessionsReview(groupId: string | null, source: ReviewSource, period: ReviewPeriod) {
+export function useSessionsReview(groupId: string | null, source: ReviewSource, period: ReviewPeriod) {
   const [data, setData] = useState<SessionsReview | null>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error' | 'unavailable'>('idle')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -100,7 +76,7 @@ function useSessionsReview(groupId: string | null, source: ReviewSource, period:
 }
 
 /** The element takes what is left of its scrolling page, so the page itself does not scroll (no lower than `min`). */
-function useFillHeight(deps: unknown[], min = 320) {
+export function useFillHeight(deps: unknown[], min = 320) {
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -127,26 +103,49 @@ function useFillHeight(deps: unknown[], min = 320) {
   return { ref, style: height ? { height } : undefined }
 }
 
+/** The old address: the « Sessions d'équipe » page, its filters carried over (source → type, split → season). */
 export function SessionsReviewPage() {
-  const { t, i18n } = useTranslation()
-  const section = useTeamSection()
-  const { available, loading, group } = section
-  const groupId = group?.id ?? null
-  const [f, setF] = useReviewParams()
-  const { data, status, progress, reload } = useSessionsReview(groupId, f.source, f.period)
+  const { search } = useLocation()
+  const p = new URLSearchParams(search)
+  const n = new URLSearchParams()
+  const source = p.get('source'); if (source && source !== 'all') n.set('type', source)
+  const period = p.get('period'); n.set('period', period === 'split' ? 'season' : period === '30d' ? '30d' : 'all')
+  for (const k of ['tab', 'player', 'min']) { const v = p.get(k); if (v) n.set(k, v) }
+  if (n.get('period') === '30d') n.delete('period')
+  return <Navigate to={`/team-sessions?${n.toString()}`} replace />
+}
+
+/**
+ * The centre of « Sessions d'équipe » (02/12): the tabs Collectif / Individuel over the sessions of the filters, scrolling
+ * inside (the page does not scroll). `review` comes from useSessionsReview in the page (its counts and its refresh are
+ * the page's too).
+ */
+export function ReviewCentre({ groupId, review, tab, playerId, min, onTab, onPlayer, empty }: {
+  groupId: string
+  review: ReturnType<typeof useSessionsReview>
+  tab: ReviewTab
+  playerId: string | null
+  min: number
+  onTab: (t: ReviewTab) => void
+  onPlayer: (id: string) => void
+  /** What to show instead of the tabs (meetings: no game figures). */
+  empty?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const { data, status, progress, reload } = review
   const marks = useGuestMarks(groupId)
+  const rosterEntries = useRosterEntries(groupId)
   const [extracting, setExtracting] = useState(false)
 
   const nb = useMemo(() => (data ? numberReview(data) : null), [data])
   const labels = useMemo<GameLabels>(() => ({ of: (n) => nb?.label(n) ?? `G${n}`, ofId: (id) => nb?.labelOfId(id) ?? null }), [nb])
   const collective = useMemo(() => (data && nb ? reviewCollective(data, nb) : null), [data, nb])
-  const players = useMemo(() => (data ? reviewPlayers(data.players, f.min) : []), [data, f.min])
-  const player = players.find((p) => p.memberId === f.player) ?? players[0] ?? null
-  const sessions = useMemo(() => (data && nb ? sessionsNewestFirst(data, nb) : []), [data, nb])
-  const fill = useFillHeight([data, f.tab, status === 'loading'])
-  const counted = data?.team?.n.counted ?? null
+  const players = useMemo(() => (data ? reviewPlayers(data.players, min) : []), [data, min])
+  const player = players.find((p) => p.memberId === playerId) ?? players[0] ?? null
+  // The page gives the centre its height (one measure for the centre and the list); the panel scrolls inside.
+  const scrollRef = useRef<HTMLDivElement>(null)
   // A tab opens at its top (the panel keeps one scroll position otherwise).
-  useEffect(() => { if (fill.ref.current) fill.ref.current.scrollTop = 0 }, [f.tab, f.player, fill.ref])
+  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0 }, [tab, playerId])
 
   /** Extracts the timelines the sheets lack (one at a time), then reads again. */
   const extract = async (gameIds: string[]) => {
@@ -154,94 +153,32 @@ export function SessionsReviewPage() {
     try { for (const id of gameIds) await api().teamObjectivesGameTimeline?.(id).catch(() => null) } finally { setExtracting(false) }
     await reload(true)
   }
-
   const cov = (c: Coverage | null | undefined) => (c && c.games > 0 ? `${t('sessionsReview.sessionsN', { count: c.sessions })} · ${t('sessionsReview.gamesN', { count: c.games })}` : t('sessionsReview.overNone'))
-  const dateOf = (ms: number | null) => (ms == null ? '—' : new Date(ms).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }))
-
-  const filters = (
-    <div className="flex flex-wrap items-center gap-2" data-review-filters>
-      <Segmented label={t('sessionsReview.source')} value={f.source} onChange={(v) => setF({ source: v })} options={SOURCES.map((id) => ({ id, label: t(`sessionsReview.sources.${id}`) }))} />
-      <Segmented label={t('sessionsReview.period')} value={f.period} onChange={(v) => setF({ period: v })} options={PERIODS.map((id) => ({ id, label: t(`sessionsReview.periods.${id}`) }))} />
-      <label className="flex items-center gap-1.5 rounded-md border border-rule-strong px-2 py-1 text-xs text-ink">
-        {t('sessionsReview.minGames')}
-        <select value={f.min} onChange={(e) => setF({ min: Number(e.target.value) })} className="bg-transparent text-xs text-ink-hi">
-          {MIN_GAMES.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </label>
-      <span className="ml-auto flex items-center gap-3">
-        {counted && <span className="text-xs text-ink-low" data-review-coverage>{t('sessionsReview.counted', { what: cov(counted) })}</span>}
-        <Button size="sm" variant="outline" onClick={() => { void reload(true) }} disabled={status === 'loading'}>
-          {status === 'loading' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-          {status === 'loading' && progress ? t('sessionsReview.progress', { done: progress.done, total: progress.total }) : t('sessionsReview.refresh')}
-        </Button>
-      </span>
-    </div>
-  )
-
-  const tabs = (
-    <div role="tablist" aria-label={t('sessionsReview.title')} className="flex items-center gap-1 border-b border-rule">
-      {(['team', 'player'] as const).map((k) => (
-        <button key={k} type="button" role="tab" aria-selected={f.tab === k} onClick={() => setF({ tab: k })}
-          className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', f.tab === k ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
-          {t(`sessionsReview.tabs.${k}`)}
-        </button>
-      ))}
-    </div>
-  )
 
   let body: ReactNode
-  if (status === 'unavailable') body = <EmptyState title={t('sessionsReview.unavailableTitle')} description={t('sessionsReview.unavailable')} />
+  if (empty) body = empty
+  else if (status === 'unavailable') body = <EmptyState title={t('sessionsReview.unavailableTitle')} description={t('sessionsReview.unavailable')} />
   else if (status === 'error' && !data) body = <ErrorState title={t('sessionsReview.errorTitle')} cause={t('sessionsReview.errorCause')} onRetry={() => { void reload() }} />
   else if (!data) body = <p role="status" className="flex items-center gap-2 text-sm text-ink"><Loader2 className="h-4 w-4 animate-spin text-brand" />{progress ? t('sessionsReview.progressLong', { done: progress.done, total: progress.total }) : t('sessionsReview.loading')}</p>
   else if (data.sessions.length === 0) body = <EmptyState title={t('sessionsReview.emptyTitle')} description={t('sessionsReview.empty')} />
-  else {
-    body = (
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div ref={fill.ref} style={fill.style} className="relative min-w-0 space-y-3 overflow-y-auto pr-1 lg:min-h-0" data-review-main>
-          {f.tab === 'team'
-            ? <TeamTab review={data} collective={collective} cov={cov} onExtract={(ids) => { void extract(ids) }} extracting={extracting} />
-            : <PlayerTab players={players} player={player} nb={nb!} markOf={marks.markOf} onPick={(id) => setF({ player: id })} cov={cov} min={f.min} />}
-        </div>
-        <aside style={fill.style} className="flex min-h-0 flex-col rounded-lg border border-rule bg-surface" aria-label={t('sessionsReview.sessionsTitle')} data-review-sessions>
-          <p className="border-b border-rule px-3 py-2 text-xs font-semibold text-ink-hi">{t('sessionsReview.sessionsTitle')} <span className="font-normal text-ink-low">· {sessions.length}</span></p>
-          <ul className="min-h-0 flex-1 divide-y divide-rule overflow-y-auto">
-            {sessions.map((s) => (
-              <li key={s.id}>
-                <Link to={`/team-sessions/${encodeURIComponent(s.id)}`} className="group flex items-start gap-2 px-3 py-2 hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link">
-                  <span className="w-7 shrink-0 pt-0.5 font-mono text-[11px] text-brand">S{s.no}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold text-ink-hi">{s.title || t(`sessionsReview.kind.${s.eventKind ?? 'other'}`, { defaultValue: t('sessionsReview.untitled') })}</span>
-                    <span className="block text-[11px] text-ink-low">{dateOf(s.startsAt)} · {s.sources.map((x) => t(`sessionsReview.sources.${x}`)).join(', ')}</span>
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {s.results.map((g) => (
-                        <span key={g.gameId} title={`G${g.gameIndex} · ${mmss(g.durationSec)}${g.remake ? ` · ${t('sessionsReview.remake')}` : ''}`}
-                          className={cn('rounded px-1 font-mono text-[10px] font-semibold', g.remake ? 'bg-ink/10 text-ink-low' : g.win ? 'bg-win/15 text-win' : 'bg-grave/15 text-grave')}>
-                          G{g.gameIndex} {g.remake ? '—' : t(g.win ? 'sessionsReview.winShort' : 'sessionsReview.lossShort')}
-                        </span>
-                      ))}
-                    </span>
-                  </span>
-                  <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-low group-hover:text-ink-hi" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </div>
-    )
-  }
+  else body = tab === 'team'
+    ? <TeamTab review={data} collective={collective} cov={cov} onExtract={(ids) => { void extract(ids) }} extracting={extracting} />
+    : <PlayerTab players={players} player={player} nb={nb!} markOf={marks.markOf} roster={rosterEntries} onPick={onPlayer} cov={cov} min={min} />
 
   return (
     <GameLabelProvider labels={labels}>
-      <div className="w-full space-y-3 py-4" data-sessions-review>
-        <TeamSectionHeader title={t('sessionsReview.title')} subtitle={t('sessionsReview.subtitle')} section={section} />
-        {loading ? <Loader2 className="h-5 w-5 animate-spin text-brand" /> : !available || !group ? <NoGroupNotice /> : (
-          <>
-            {filters}
-            {tabs}
-            {body}
-          </>
+      <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:h-full" data-sessions-review>
+        {!empty && (
+          <div role="tablist" aria-label={t('sessionsReview.title')} className="flex h-9 shrink-0 items-end gap-1 border-b border-rule">
+            {(['team', 'player'] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => onTab(k)}
+                className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', tab === k ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+                {t(`sessionsReview.tabs.${k}`)}
+              </button>
+            ))}
+          </div>
         )}
+        <div ref={scrollRef} className="relative min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto pr-1" data-review-main>{body}</div>
       </div>
     </GameLabelProvider>
   )
@@ -284,14 +221,15 @@ function TeamTab({ review, collective, cov, onExtract, extracting }: {
   const sec = (k: keyof typeof n, label: string) => ({ label, text: cov(n[k]), empty: n[k].games === 0 })
   const rules = team.figures.rules
   const examples = reviewCrossmapExamples(review)
-  const wardsRows = review.players.filter((p) => p.total.wards && p.n.wards.games > 0)
+  const wardsRows = sortByRole(review.players.filter((p) => p.total.wards && p.n.wards.games > 0), { isGuest: (p) => p.guestId != null })
+  const roleOf = (id: string) => review.players.find((p) => p.memberId === id)?.role
   return (
     <>
       <CoverageStrip items={[
         sec('objectives', t('teamCollective.sec.objectives')), sec('goldLead', t('teamCollective.sec.gold')), sec('conversion', t('teamCollective.sec.conversion')),
         sec('setup', t('teamCollective.sec.setup')), sec('deaths', t('teamCollective.sec.deaths')), sec('kp', t('teamCollective.sec.kp')), sec('rules', t('prioRules.title')),
       ]} />
-      <CollectiveStatsBlock state={{ status: 'ready', data: collective }} gameIndex={null} onRetry={() => undefined} onExtract={onExtract} extracting={extracting} />
+      <CollectiveStatsBlock state={{ status: 'ready', data: collective }} gameIndex={null} roleOf={roleOf} onRetry={() => undefined} onExtract={onExtract} extracting={extracting} />
       {rules && (rules.crossmap || examples.length > 0) && (
         <Panel title={t('sessionsReview.crossmapTitle')} right={cov(n.rules)}>
           <CrossmapDetail cross={{ ...rules.crossmap, examples }} />
@@ -346,11 +284,13 @@ function WardsTable({ rows, cov }: { rows: ReviewPlayer[]; cov: (c: Coverage) =>
 
 // ── Individuel ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-function PlayerTab({ players, player, nb, markOf, onPick, cov, min }: {
+function PlayerTab({ players, player, nb, markOf, roster, onPick, cov, min }: {
   players: ReviewPlayer[]
   player: ReviewPlayer | null
   nb: ReturnType<typeof numberReview>
   markOf: ReturnType<typeof useGuestMarks>['markOf']
+  /** The group roster: titulaire / sub / essai of each player (docs/contracts/player-status.md). */
+  roster: RosterEntry[]
   onPick: (id: string) => void
   cov: (c: Coverage | null | undefined) => string
   min: number
@@ -378,7 +318,11 @@ function PlayerTab({ players, player, nb, markOf, onPick, cov, min }: {
               className={cn('flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', on ? 'border-brand bg-brand/10 text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
               <span className="font-semibold">{p.displayName}</span>
               <span className="text-[10px] text-ink-low">{t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })} · {p.n.counted.games}</span>
-              {(mark || p.guestId) && <GuestTag kind={mark?.kind ?? 'guest'} />}
+              {(() => {
+                // Titulaire / sub / essai in its colour; a guest who is not on trial keeps the guest tag.
+                const status = statusOfStatsRow({ memberId: p.memberId, displayName: p.displayName, guestId: p.guestId }, roster, mark?.kind === 'trial')
+                return status ? <PlayerStatusBadge status={status} /> : (mark || p.guestId) ? <GuestTag kind={mark?.kind ?? 'guest'} /> : null
+              })()}
             </button>
           )
         })}

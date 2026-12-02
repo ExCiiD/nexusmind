@@ -131,7 +131,7 @@ describe('objectives per week', () => {
 
 describe('team pairs (LobbyForm.pairs)', () => {
   it('each pair of followed players in the team games', () => {
-    const entry = (c: string): RosterEntry => ({ key: P(c), kind: 'member', userId: `u${c}`, guestId: null, displayName: c, riotId: null, puuid: P(c), lineup: null, lane: null, puuidStatus: null, mergeCandidateUserId: null, roles: ['sub'], plays: true, isCaptain: false, trialId: null })
+    const entry = (c: string): RosterEntry => ({ key: P(c), kind: 'member', userId: `u${c}`, guestId: null, displayName: c, riotId: null, puuid: P(c), lineup: null, lane: null, puuidStatus: null, mergeCandidateUserId: null, roles: ['sub'], plays: true, isCaptain: false, trialId: null, status: 'sub' })
     const game = (id: number, win: boolean, who: string[]) => ({
       metadata: { matchId: `EUW1_${id}` },
       info: { queueId: 440, gameDuration: 1800, gameEndTimestamp: NOW - id * 3600_000, participants: who.map((c) => ({ puuid: P(c), teamId: 100, win })) },

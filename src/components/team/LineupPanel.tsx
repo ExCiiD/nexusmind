@@ -7,14 +7,18 @@ import { tryoutsErrorKey } from '@/lib/tryoutsView'
 import { gamesInPeriod } from '@/lib/tryoutsLogic'
 import type { Group } from '@/lib/collab'
 import type { RosterEntry, TrialCandidate } from '@/lib/trials'
+import type { TeamMember } from '@/lib/ipc'
+import { sortByRole } from '@/lib/roleOrder'
 
 /**
  * Under the starters' cards (tryouts-4): the subs, the players with no role yet (members and guests), and the trials
  * in progress. The staff (owner, coach, manager) change a line's role on the spot; players see it without the control.
  */
-export function LineupPanel({ group, roster, trials, canEdit, onChanged }: {
+export function LineupPanel({ group, roster, trials, canEdit, onChanged, teamMembers }: {
   group: Group
   roster: RosterEntry[]
+  /** The published team roster: a member's lane, for the lane order (DECISIONS 02/12). */
+  teamMembers?: TeamMember[]
   /** Trials in progress; empty for someone who cannot read them. */
   trials: TrialCandidate[]
   canEdit: boolean
@@ -23,10 +27,13 @@ export function LineupPanel({ group, roster, trials, canEdit, onChanged }: {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [busy, setBusy] = useState<string | null>(null)
-  const subs = roster.filter((r) => r.lineup === 'sub')
+  // Every list in lane order, members before guests (DECISIONS 02/12). A member's lane is in the team roster.
+  const laneOf = (r: RosterEntry) => r.lane ?? teamMembers?.find((m) => (r.puuid && m.puuid === r.puuid) || (r.riotId && m.ign && `${m.ign}#${m.tagLine ?? ''}`.toLowerCase() === r.riotId.toLowerCase()))?.role ?? null
+  const ordered = (list: RosterEntry[]) => sortByRole(list, { roleOf: laneOf, isGuest: (r) => r.kind === 'guest' })
+  const subs = ordered(roster.filter((r) => r.lineup === 'sub'))
   // 30/11 (docs/contracts/roster.md): everyone shown holds a role. Besides the starters (the cards): subs, tryouts, then the staff who do not play.
-  const tryouts = roster.filter((r) => r.lineup !== 'sub' && r.roles.includes('tryout'))
-  const staff = roster.filter((r) => !r.plays)
+  const tryouts = ordered(roster.filter((r) => r.lineup !== 'sub' && r.roles.includes('tryout')))
+  const staff = ordered(roster.filter((r) => !r.plays))
   const nameOf = (userId: string | null) => group.members.find((m) => m.userId === userId)?.displayName ?? '—'
   const relaunch = async (r: RosterEntry) => {
     setBusy(r.guestId)
@@ -58,7 +65,7 @@ export function LineupPanel({ group, roster, trials, canEdit, onChanged }: {
       {trials.length > 0 && (
         <section aria-label={t('lineup.trials')}>
           <div className="flex items-baseline justify-between pb-1 text-xs text-ink-low"><h3>{t('lineup.trials')}</h3><Link to="/management?tab=trials" className="font-semibold text-brand hover:text-ink-hi">{t('lineup.trialsPage')} ›</Link></div>
-          <ul>{trials.map((c) => {
+          <ul>{sortByRole(trials).map((c) => {
             const n = gamesInPeriod(c.games, c.periodStart, c.periodEnd).length
             return <li key={c.id} className="flex items-center justify-between gap-3 border-t border-rule/50 py-1.5 text-sm"><span className="font-semibold text-ink-hi">{c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : c.displayName}</span><span className="text-xs text-ink-low">{t(`tryouts.roles.${c.role}`)} · {c.guest && !c.guest.puuid ? t('lineup.notVerifiedShort') : t('lineup.games', { count: n })}</span></li>
           })}</ul>

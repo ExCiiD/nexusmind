@@ -14,6 +14,7 @@ import { eventsToICS, type AvailabilityException, type AvailabilityRule, type Ca
 import { findCommonAvailability } from '@/lib/calendarCore'
 import type { ScrimSummary } from '@/lib/scrims'
 import { WeekGrid, GRID_MODES, type GridMode, type HourRange } from '@/components/Planning/WeekGrid'
+import { readGridMode } from '@/lib/planningWindow'
 import {
   KIND_STYLE, kindTint, availableAnyTime, canRespond, dayAvailability, localDateKey, planningPlayers, presenceOf, windowLabel, type Presence,
 } from '@/lib/planningView'
@@ -86,7 +87,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   const weekQ = useCachedResource<PlanningWeek>(groupId ? groupKey(groupId, `calendar:planning:${toDateKey(weekStart)}`) : null, async () => {
     const gid = groupId!
     const [ev, sc, r, ex, shared] = await Promise.all([
-      window.api.calendarListEvents(gid, weekStart.toISOString(), weekEnd.toISOString()),
+      // The Sunday evening runs until Monday 06:00 (« Soirée » view, 02/12).
+      window.api.calendarListEvents(gid, weekStart.toISOString(), new Date(weekEnd.getTime() + 6 * 3600_000).toISOString()),
       window.api.scrimsListForGroup(gid).catch(() => []),
       window.api.availabilityListRules(gid),
       window.api.availabilityListExceptions(gid, toDateKey(weekStart), toDateKey(weekEnd)),
@@ -141,7 +143,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
     })
     return () => { alive = false }
   }, [eventParam, setSearchParams])
-  const [mode, setModeState] = useState<GridMode>(() => { try { return localStorage.getItem(MODE_KEY) === 'day' ? 'day' : 'esport' } catch { return 'esport' } })
+  // « Soirée » (18h–6h) by default; the old stored « esport » / « day » map to « Soirée » / « Matinée » (02/12).
+  const [mode, setModeState] = useState<GridMode>(() => { try { return readGridMode(localStorage.getItem(MODE_KEY)) } catch { return 'evening' } })
   const setMode = (m: GridMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* per-device preference */ } }
 
   // A failed read: the toast it always had (the week shows empty).
@@ -201,9 +204,14 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
 
   const selectAvailabilityRange = async (range: HourRange) => {
     try {
+      // An availability is kept per date: a drag past midnight (« Soirée ») is two slots, the evening and the next morning.
       await window.api.availabilitySetException(groupId!, {
-        date: toDateKey(range.day), available: true, startTime: toTimeKey(range.startHour), endTime: toTimeKey(range.endHour),
+        date: toDateKey(range.day), available: true, startTime: toTimeKey(range.startHour), endTime: toTimeKey(Math.min(range.endHour, 24)),
       })
+      if (range.endHour > 24) {
+        const next = new Date(range.day.getFullYear(), range.day.getMonth(), range.day.getDate() + 1)
+        await window.api.availabilitySetException(groupId!, { date: toDateKey(next), available: true, startTime: toTimeKey(0), endTime: toTimeKey(range.endHour - 24) })
+      }
       load()
     } catch (err) {
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
@@ -708,7 +716,7 @@ function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, 
           {(Object.keys(GRID_MODES) as GridMode[]).map((m) => (
             <button key={m} onClick={() => onMode(m)} aria-pressed={mode === m}
               className={cn('rounded-md px-3 py-1.5 tabular-nums text-[11px] font-semibold ', mode === m ? 'bg-brand text-ground' : 'text-ink-hi hover:bg-raised')}>
-              {t(`planning.grid.mode.${m}`, { from: String(GRID_MODES[m].anchor).padStart(2, '0') })}
+              {t(`planning.grid.mode.${m}`)}
             </button>
           ))}
         </div>

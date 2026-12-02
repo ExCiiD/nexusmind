@@ -13,6 +13,7 @@ import type { Conversion, DeathBreakdown, GameCollective, SessionCollective, Set
 import type { PlayerGameStats, PlayerSessionStats } from './playerSessionStatsCore'
 import type { CrossmapExample } from './objectiveRuleFigures'
 import type { Coverage, ReviewPlayer, SessionsReview } from './sessionsReviewCore'
+import { sortByRole } from './roleOrder'
 
 // ── Numbering ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -137,14 +138,10 @@ export function reviewIndiv(p: ReviewPlayer, nb: ReviewNumbering): PlayerSession
 
 // ── Lists, filters, coverage ────────────────────────────────────────────────────────────────────────────────────
 
-const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'BOTTOM', 'SUPPORT', 'UTILITY']
-const roleRank = (r: string) => { const i = ROLE_ORDER.indexOf((r || '').toUpperCase()); return i < 0 ? 99 : i }
-
-/** Members first (by lane), then guests and trials; only players with at least `minGames` counted games. */
+/** Members first (by lane), then guests and trials (by lane); only players with at least `minGames` counted games. */
 export function reviewPlayers(players: readonly ReviewPlayer[], minGames: number): ReviewPlayer[] {
-  return players
-    .filter((p) => p.n.counted.games >= minGames)
-    .sort((a, b) => Number(a.guestId != null) - Number(b.guestId != null) || roleRank(a.role) - roleRank(b.role) || a.displayName.localeCompare(b.displayName))
+  const kept = players.filter((p) => p.n.counted.games >= minGames).sort((a, b) => a.displayName.localeCompare(b.displayName))
+  return sortByRole(kept, { isGuest: (p) => p.guestId != null })
 }
 
 /** A total per game of a section; null without a game in it (never 0 made up). */

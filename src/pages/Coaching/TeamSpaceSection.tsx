@@ -100,7 +100,7 @@ export function TeamSpaceSection({ group }: { group: Group }) {
           fill
           onChange={() => { void reload(); publishSoon(team.id) }}
           logoUrl={group.logoUrl}
-          lineup={rosterQ.data ? { roster: rosterQ.data.filter((r) => r.plays !== false), panel: <LineupPanel group={group} roster={rosterQ.data.filter((r) => r.lineup !== 'starter')} trials={(trialsQ.data ?? []).filter((c) => c.status === 'trialing')} canEdit={canWriteTryouts(group.myRole, group.myStaffRoles)} onChanged={reloadLineup} /> } : undefined}
+          lineup={rosterQ.data ? { roster: rosterQ.data.filter((r) => r.plays !== false), panel: <LineupPanel group={group} teamMembers={team.members ?? []} roster={rosterQ.data.filter((r) => r.lineup !== 'starter')} trials={(trialsQ.data ?? []).filter((c) => c.status === 'trialing')} canEdit={canWriteTryouts(group.myRole, group.myStaffRoles)} onChanged={reloadLineup} /> } : undefined}
           framesOf={framesOf}
           actions={<><LobbyCardLookButton team={team} me={myMemberOf(team)} framesOf={framesOf} /><RosterLinkButton group={group} /><LftExportButton team={team} /></>}
           // v2/27: champions, last 5 results and KDA under each card, once Back serves them (asked by the Chief, 29/11).

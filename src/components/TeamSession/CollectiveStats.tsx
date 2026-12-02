@@ -16,6 +16,7 @@ import { ReviewButton, useRecordings } from './PlayerTimelineBlocks'
 import { WhyEmpty } from './PlayerIndivBlocks'
 import { RulesSection, RulesSummary } from './CollectiveRules'
 import { useGameLabel } from './gameLabel'
+import { sortByRole } from '@/lib/roleOrder'
 
 /* ── Data ── */
 
@@ -555,8 +556,7 @@ function DeathsSection({ deaths, t }: { deaths: NonNullable<ReturnType<typeof de
 }
 
 function KpSection({ kp, roleOf, t, signed }: { kp: ReturnType<typeof kpOf>; roleOf?: (id: string) => string | undefined; t: Tr; signed: (n: number) => string }) {
-  const ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
-  const rows = [...kp].sort((a, c) => ORDER.indexOf(roleOf?.(a.memberId) ?? '') - ORDER.indexOf(roleOf?.(c.memberId) ?? ''))
+  const rows = sortByRole(kp, { roleOf: (p) => roleOf?.(p.memberId), isGuest: (p) => p.memberId.startsWith('guest:') })
   return (
     <ul className="space-y-1.5" aria-label={t('teamCollective.sec.kp')}>
       {rows.map((p) => (

@@ -1,4 +1,9 @@
 {
+  "playerStatus": {
+    "starter": "Titulaire",
+    "sub": "Sub",
+    "trial": "Essai"
+  },
   "sessionsReview": {
     "sessionsN_one": "{{count}} session",
     "sessionsN_other": "{{count}} sessions",
@@ -654,7 +659,10 @@
       "notAvailable": "La suppression n’est pas encore disponible sur le serveur.",
       "forbidden": "Connecte-toi pour supprimer des sessions.",
       "failed": "Suppression impossible pour le moment. Réessaie."
-    }
+    },
+    "meetingNoReview": "Les réunions n’ont pas de parties : le bilan Collectif / Individuel porte sur les sessions de jeu. La liste à droite garde les réunions.",
+    "reviewNo": "Numéro de la session dans le bilan (« S3·G2 » = session 3, partie 2)",
+    "liveBanner": "Session en cours"
   },
   "settings": {
     "recParts": {
@@ -2553,8 +2561,48 @@
   },
   "team": {
     "collective": {
+      "jobLabel": "Stats collectives · {{name}}",
+      "imports": {
+        "sessionGame": "Partie de session",
+        "captured": "capté automatiquement",
+        "confirmSession": "Supprimer aussi cette partie de la session ?",
+        "confirmSessionHint": "Elle a été captée par une session d’équipe : sa fiche, ses reviews et ses résultats d’objectifs partent avec elle.",
+        "staffOnly": "Seul le staff (propriétaire, coach, manager) peut supprimer une partie.",
+        "button": "Importer",
+        "hint": "CSV ou .rofl, plusieurs à la fois : « scrim » ou « tournoi » dans le nom du fichier donne le type.",
+        "untyped_one": "{{count}} fichier sans type dans son nom :",
+        "untyped_other": "{{count}} fichiers sans type dans leur nom :",
+        "asScrim_one": "Importer en scrim",
+        "asScrim_other": "Importer les {{count}} en scrim",
+        "asTournament_one": "Importer en tournoi",
+        "asTournament_other": "Importer les {{count}} en tournoi",
+        "list_one": "Parties importées ({{count}})",
+        "list_other": "Parties importées ({{count}})",
+        "title": "Parties importées",
+        "drawerHint": "Scrims et tournois importés (CSV ou .rofl) ou captés par les sessions d’équipe, du plus récent au plus ancien. Supprimer une partie la retire des stats.",
+        "empty": "Aucune partie importée pour l’instant.",
+        "noFile": "Partie sans fichier"
+      },
+      "detailedStats": "Stats détaillées",
+      "why": {
+        "noChampions": "Aucune partie par champion sur ce filtre.",
+        "noWeekly": "Pas de courbe par semaine pour cette source.",
+        "fewGames": "Moins de {{min}} parties : pas de courbe.",
+        "fewWeeks_one": "Moins de 2 semaines avec des parties ({{count}} semaine) : pas de courbe.",
+        "fewWeeks_other": "Moins de 2 semaines avec des parties ({{count}} semaines) : pas de courbe.",
+        "noSheets": "Pas de fiche de session d’équipe sur cette période et cette source.",
+        "notInSheets": "Aucune fiche de session rattachée à {{name}} : ses parties de session ne sont pas reliées à son compte (Riot ID non vérifié ?).",
+        "noTimeline": "Pas de timeline sur ces parties.",
+        "noValue": "pas de donnée",
+        "notForSupport": "non calculé pour le support",
+        "noObjectives": "Aucun objectif pris par l’équipe sur ces parties.",
+        "noRules": "Pas de prio ni de crossmap lus sur ces parties (résumés enregistrés avant ces chiffres)."
+      },
       "noFlex": "Exclure les flex",
       "sheets": {
+        "objectiveShare": "Part des objectifs de l’équipe",
+        "vsJungler": "Face au jungler adverse",
+        "vsSupport": "Face au support adverse",
         "title": "Moyennes des fiches de session",
         "meta": "{{sessions}} sessions · {{games}} parties · {{timeline}} avec la timeline",
         "hint": "Ce que montrent les fiches de session d’équipe, en moyenne par partie sur la période et la source choisies.",
@@ -2834,6 +2882,12 @@
       "partialFailure": "Certains imports ont échoué"
     },
     "pool": {
+      "slots": {
+        "empty": "Personne sur cette lane.",
+        "add": "Ajouter un joueur en essai",
+        "change": "Changer",
+        "pickerTitle": "Qui joue {{role}} ici"
+      },
       "noTeam": "Crée une équipe et ajoute des membres d'abord.",
       "noMembers": "Ajoute au moins un membre pour gérer son pool.",
       "player": "Joueur",
@@ -3005,6 +3059,8 @@
     },
     "draft": {
       "savedDrafts": "Drafts enregistrées",
+      "lineupPick": "Joueur en {{lane}}",
+      "lineupNobody": "— Personne —",
       "saved": "Draft sauvegardé",
       "duplicated": "Draft dupliqué",
       "confirmDelete": "Supprimer ce draft ?",
@@ -3537,6 +3593,13 @@
       "emptyDesc": "L’équipe se forme toute seule avec les membres du groupe qui ont le rôle joueur. Invite tes joueurs depuis Coaching & Management → Groupes : chacun rejoint avec son compte Riot."
     },
     "cardLook": {
+      "defaultFrame": {
+        "title": "Cadre par défaut",
+        "hint": "Pour les cartes sans cadre de récompense : un liseré fin, à l’intérieur de la carte.",
+        "ancien": "Ancien liseré",
+        "asiatique": "Asiatique",
+        "hextech": "Hextech"
+      },
       "button": "Apparence des cartes",
       "title": "Apparence des cartes joueurs",
       "desc": "Le motif derrière les cartes et les mêmes filtres que dans Paramètres → Apparence. Gardé sur cet appareil.",
@@ -3757,6 +3820,7 @@
     "ownerFixed": "non modifiable",
     "exclusive": "Titulaire et Sub s’excluent ; les autres rôles se cumulent.",
     "staffOwnerOnly": "Seul le propriétaire attribue les rôles coach, manager et analyste.",
+    "ownerLabels": "Sur ta ligne, coach, manager et analyste sont un libellé affiché : tes droits de propriétaire ne changent pas.",
     "playsOwnerOnly": "Seul le propriétaire fait entrer ou sortir du jeu un membre qui a un rôle de staff (accès au bien-être partagé).",
     "errors": {
       "INVALID": "Combinaison de rôles impossible.",
@@ -4764,8 +4828,8 @@
       "todayAvail": "Dispo {{free}}/{{total}} titulaires :",
       "hours": "Plage horaire",
       "mode": {
-        "esport": "Heures esport (ouvre à {{from}}h)",
-        "day": "Journée (ouvre à {{from}}h)"
+        "evening": "Soirée (18h–6h)",
+        "morning": "Matinée (6h–18h)"
       },
       "hoverAdd": "+ Ajouter ({{h}}h)",
       "hoverFree": "+ Poser",
@@ -5076,7 +5140,9 @@
       "feedbackPlaceholder": "Optionnel — comment s'est passée cette session pour toi ?",
       "feedbackSend": "Envoyer le retour",
       "feedbackSent": "Retour envoyé",
-      "transcribing": "Transcription en cours… La première fois, l’app télécharge le modèle de transcription (environ 145 Mo, quelques minutes).",
+      "transcribing": "Transcription en cours… Elle tourne sur ton PC, jamais pendant une partie.",
+      "downloadingModel": "Téléchargement du modèle de transcription (une seule fois) : {{loaded}} / {{total}} Mo",
+      "transcribingProgress": "Transcription en cours… {{pct}} %",
       "retryTranscribe": "Relancer la transcription"
     },
     "endOfGame": {

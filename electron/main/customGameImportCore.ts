@@ -86,33 +86,8 @@ export function participantsFromRofl(meta: RoflMetadata): CustomGameParticipant[
 /** The game length (s) of a replay. */
 export const roflDurationSec = (meta: RoflMetadata): number => Math.round(meta.gameLengthMs / 1000)
 
-type GameLike = { durationSec: number; participantsJson: string | unknown[] }
-
-/** What identifies one game whatever file it came from: each side's champions and their K/D/A. */
-function scoreboardKey(participants: unknown): string | null {
-  if (!Array.isArray(participants) || participants.length === 0) return null
-  const rows = participants.map((p: any) => {
-    const champ = String(p?.championName ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase()
-    return `${Number(p?.teamId) === 200 ? 200 : 100}:${champ}:${Number(p?.kills) || 0}/${Number(p?.deaths) || 0}/${Number(p?.assists) || 0}`
-  })
-  return rows.sort().join('|')
-}
-
-const parseParticipants = (g: GameLike): unknown => {
-  if (typeof g.participantsJson !== 'string') return g.participantsJson
-  try { return JSON.parse(g.participantsJson) } catch { return null }
-}
-
-/**
- * The already imported game this one repeats (same scoreboard, same length within 2 s), or null. A scrim game exported
- * twice (CSV then .rofl, or the same file again, or a teammate's copy shared to the group) is the same 10 champions
- * with the same K/D/A; the length is TIME_PLAYED (CSV, whole seconds) or gameLength (replay, ms), hence the slack.
- */
-export function findDuplicateCustomGame<T extends GameLike>(candidate: GameLike, existing: readonly T[]): T | null {
-  const key = scoreboardKey(parseParticipants(candidate))
-  if (!key) return null
-  return existing.find((g) => Math.abs((g.durationSec ?? 0) - candidate.durationSec) <= 2 && scoreboardKey(parseParticipants(g)) === key) ?? null
-}
+/** 02/12: the rule moved to src/lib/sessionCustomGames.ts, shared with the team session games (desktop and web). */
+export { findDuplicateCustomGame } from '../../src/lib/sessionCustomGames'
 
 /** A replay file's last-modified time as the game's end, when it is a plausible one (else now). */
 export function gameEndFromFileTime(lastModifiedMs: unknown, nowMs: number): Date {

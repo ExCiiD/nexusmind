@@ -1511,3 +1511,28 @@ Constats faibles :
 - **L2 (confiance, à noter).** Le corps lu dans le client local et envoyé à l'équipe n'a aucune garantie Riot. Un client local modifié pourrait fausser les stats d'une partie personnalisée de l'équipe. C'est le même niveau de confiance que les imports actuels, limité aux lignes encore vides et marqué `dataVersion: 'lcu'`.
 - **L3 (optionnel, `lcuClient.ts:43`).** Avec `rejectUnauthorized: false`, un processus local qui reprendrait le port après la fermeture du client recevrait un mot de passe déjà périmé, et ses réponses seraient de toute façon filtrées par `lcuCore`. Pour plus de sûreté, épingler l'AC publique du client (`riotgames.pem`) avec `ca` et un `checkServerIdentity` adapté.
 - **L4 (préexistant).** Les dossiers d'installation viennent de `C:/ProgramData/Riot Games/RiotClientInstalls.json` (même logique que `gameLogCore`). Un chemin UNC placé là déclencherait un accès SMB. Ce n'est pas propre à ce lot : on peut ignorer tout chemin qui commence par `\`.
+
+## 02/12/2026 — Étiquettes coach / manager / analyst du propriétaire (migration 20261202130000)
+
+Revue demandée par Back. Rien n'est appliqué ni commité.
+
+**Verdict : OK, aucun défaut.** L'écart avec la demande initiale est le bon choix : stocker les étiquettes dans `roles` seulement (et non dans `staff_roles`) n'oblige à toucher aucune fonction de droits.
+
+**Vérifié sur la production, en lecture seule.** Aucune politique RLS ne lit `roles`. Les seules fonctions qui le lisent sont `set_member_staff_roles`, `group_members_sync_roles`, `trial_candidates_give_tryout`, `set_roster_roles` et `list_group_roster`. Toutes les fonctions de droits lisent `role` et `staff_roles`. Dans le code client, les contrôles `roles.some(...)` portent sur le rôle principal et `staff_roles`, pas sur la colonne `roles`.
+
+**Testé sur la production dans un bloc annulé.** Contenu : la contrainte et le trigger de la migration, et `set_roster_roles` avec sa logique de contrôle, sans la partie notifications. Une lecture seule faite ensuite confirme que la production est inchangée : rôles des 4 membres et contrainte d'origine.
+- **Le propriétaire se donne `coach` et `analyst` :** sa ligne devient `role = owner`, `staff_roles = {}`, `roles = [owner, coach, analyst]`.
+- **Droits inchangés :** 9 fonctions de droits, calculées pour chacun des 4 membres avant et après, donnent exactement le même résultat (`group_role`, `is_group_staff`, `can_manage_roster`, `can_read_trials`, `can_edit_calendar`, `can_manage_session` et `has_group_role` × 3).
+- **Ce qu'un manager peut et ne peut pas faire :**
+  - changer les étiquettes du propriétaire donne `INVALID` ;
+  - lui renvoyer ses étiquettes à l'identique est accepté ;
+  - se donner `owner` donne `OWNER_FIXED` ;
+  - faire jouer le propriétaire donne `FORBIDDEN` (garde B1) ;
+  - écrire `roles` directement donne 42501.
+- **`set_my_also_plays(true)` par le propriétaire :** ses étiquettes sont gardées, et `sub` est ajouté.
+- **Transfert de propriété, sans utilisateur connecté, comme lors de la passation :**
+  - l'ancien propriétaire devient `player`, avec `roles = [sub]` : **les étiquettes ne le suivent pas**, il ne garde donc aucun droit ;
+  - le nouveau propriétaire n'a que `[owner]`.
+- **Début du rollback :** il retire les étiquettes et remet la contrainte d'origine. Le `set constraints all immediate` est indispensable avant l'`alter table`, sans quoi Postgres renvoie l'erreur 55006.
+
+Non testé sur la production : la fin du rollback, qui recopie les fonctions de 20261130120000 déjà testées le 30/11, et les tests PGlite de Back (24/24), que je n'ai pas relancés.

@@ -1,9 +1,9 @@
 /**
- * Lot 11 (DIRECTION « Lot 11 », maquette v2/36): the trial players in Coaching › Champion Pool.
- * A « Joueurs en essai » row of 5 role slots under the Roster row; a slot puts its trial player's pool in the usual
- * board (distribution, lanes, tiles, « équipe n » chip), read only since it is computed from their games. Several
- * candidates on a role: a picker, the choice remembered per role. The « Comparer avec le titulaire » switch (off by
- * default) adds what the draft keeps, gains and loses. Pure logic: src/lib/trialPoolCore.ts.
+ * Lot 11 (DIRECTION « Lot 11 », maquette v2/36): the trial players in Coaching › Champion Pool. Since 02/12 a trial
+ * player is swapped into a lane slot of the one player row (LaneSlotsRow.tsx); their pool then shows in the usual
+ * board (distribution, lanes, tiles, « équipe n » chip), read only since it is computed from their games. The
+ * « Comparer avec le titulaire » switch (off by default) adds what the draft keeps, gains and loses. Pure logic:
+ * src/lib/trialPoolCore.ts.
  *
  * Data, fetched in parallel and shown as it arrives: the trials list (same cache as the Essais page), each shown
  * candidate's SoloQ pages over the window (docs/contracts/tryouts.md, cached server side), their games with the team
@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Check, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { useCachedResource } from '@/hooks/useCachedResource'
@@ -22,7 +22,6 @@ import type { ChampionPoolEntry, TeamMember } from '@/lib/ipc'
 import type { SharedRosterMember } from '@/lib/team'
 import type { SoloqGameRow, TrialCandidate, TrialRole } from '@/lib/trials'
 import { ROLES, type Role } from '@/lib/championRoles'
-import { initialsOf } from '@/lib/playerCard'
 import { groupByTier, summarizePool, tierCounts } from '@/lib/poolView'
 import type { Tier } from '@/lib/threatCore'
 import {
@@ -162,119 +161,10 @@ export function starterFor(role: Role, roster: SharedRosterMember[], members: Te
 
 const riotIdOf = (c: TrialCandidate) => (c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : c.displayName)
 
-// ── The row of slots ──────────────────────────────────────────────────────────────────────────────────────────
-
-export function TrialSlotsRow({ pools, selectedRole, onSelect, starterNameOf }: {
-  pools: TrialPools
-  selectedRole: Role | null
-  onSelect: (role: Role) => void
-  starterNameOf: (role: Role) => string | null
-}) {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const [pickerFor, setPickerFor] = useState<Role | null>(null)
-  if (!pools.available) {
-    return pools.loading
-      ? <p className="flex items-center gap-2 text-xs text-hextech-text-dim"><Loader2 className="h-3.5 w-3.5 animate-spin" />{t('team.pool.trials.loading')}</p>
-      : null
-  }
-  return (
-    <section aria-label={t('team.pool.trials.title')} className="space-y-2">
-      <p className="text-xs text-hextech-text-dim">
-        <span className="font-semibold text-hextech-text">{t('team.pool.trials.title')}</span>
-        {' · '}{t('team.pool.trials.hint')}
-      </p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(172px,1fr))] gap-3">
-        {ROLES.map((role) => {
-          const c = pools.shown[role]
-          const count = pools.byRole[role].length
-          const roleLabel = t(`team.pool.board.role.${role}`)
-          if (!c) {
-            return (
-              <div key={role} className="flex min-h-[112px] flex-col rounded-lg border border-dashed border-hextech-border-dim p-3">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-hextech-text-dim">{roleLabel}</span>
-                <span className="mt-3 text-xs text-hextech-text-dim">{t('team.pool.trials.none')}</span>
-                <button
-                  type="button"
-                  onClick={() => navigate(TRIALS_PATH)}
-                  className="mt-auto w-fit pt-2 text-left text-xs font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
-                >
-                  {t('team.pool.trials.add')} ›
-                </button>
-              </div>
-            )
-          }
-          const on = selectedRole === role
-          return (
-            <div key={role} className="relative min-w-0">
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onSelect(role)}
-                className={cn(
-                  'flex h-full min-h-[112px] w-full min-w-0 flex-col rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-                  on ? 'border-hextech-gold bg-hextech-elevated' : 'panel-surface border-hextech-border-dim hover:border-hextech-border',
-                )}
-              >
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className={cn('font-mono text-[10px] font-semibold uppercase tracking-widest', on ? 'text-hextech-gold' : 'text-hextech-text-dim')}>{roleLabel}</span>
-                  {count > 1 && <span className="font-mono text-[10px] text-hextech-text">{t('team.pool.trials.many', { count })}</span>}
-                </span>
-                <span className="mt-2 flex min-w-0 items-center gap-2.5">
-                  <Initials name={c.displayName} on={on} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-hextech-text-bright">{riotIdOf(c)}</span>
-                    <span className="block truncate text-[11px] text-hextech-text-dim">{statusLine(c, t)}</span>
-                  </span>
-                </span>
-                <span className="mt-2 block truncate pr-16 font-mono text-[10px] text-hextech-text">{slotCounts(c, pools, t)}</span>
-              </button>
-              {count > 1 && (
-                <button
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={pickerFor === role}
-                  onClick={() => setPickerFor((cur) => (cur === role ? null : role))}
-                  className="absolute bottom-2.5 right-3 flex items-center gap-0.5 rounded text-[11px] font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
-                >
-                  {t('team.pool.trials.change')}<ChevronDown className="h-3 w-3" />
-                </button>
-              )}
-              {pickerFor === role && (
-                <TrialPicker
-                  role={role}
-                  candidates={pools.byRole[role]}
-                  currentId={c.id}
-                  starterName={starterNameOf(role)}
-                  onPick={(id) => { pools.choose(role, id); onSelect(role); setPickerFor(null) }}
-                  onClose={() => setPickerFor(null)}
-                />
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
-function Initials({ name, on }: { name: string; on: boolean }) {
-  return (
-    <span aria-hidden className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-hextech-elevated font-display text-sm text-hextech-text-bright ring-2', on ? 'ring-hextech-gold' : 'ring-hextech-border')}>
-      {initialsOf(name)}
-    </span>
-  )
-}
-
 type T = ReturnType<typeof useTranslation>['t']
 
-function statusLine(c: TrialCandidate, t: T): string {
-  const n = c.games.length
-  if (c.status === 'invited') return n > 0 ? t('team.pool.trials.invitedGames', { count: n }) : t('team.pool.trials.invitedNoGames')
-  return t('team.pool.trials.trialingGames', { count: n })
-}
-
-function slotCounts(c: TrialCandidate, pools: TrialPools, t: T): string {
+/** The pool counts line of a trial player (or why there is none yet). */
+export function slotCounts(c: TrialCandidate, pools: TrialPools, t: T): string {
   const s = pools.soloqOf(c.id)
   const pool = pools.poolOf(c)
   const counts = pool && pool.entries.length ? countsLabel(tierCounts(pool.entries)) || t('team.pool.board.champions', { count: pool.entries.length }) : null
@@ -287,60 +177,13 @@ function slotCounts(c: TrialCandidate, pools: TrialPools, t: T): string {
   return c.games.length === 0 ? t('team.pool.trials.soloqOnly', { counts }) : counts
 }
 
-function TrialPicker({ role, candidates, currentId, starterName, onPick, onClose }: {
-  role: Role
-  candidates: TrialCandidate[]
-  currentId: string
-  starterName: string | null
-  onPick: (id: string) => void
-  onClose: () => void
-}) {
-  const { t, i18n } = useTranslation()
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-  const date = (ms: number) => new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).format(ms)
-  return (
-    <>
-      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div className="absolute left-0 top-full z-40 mt-1.5 w-[300px] max-w-[calc(100vw-2rem)] rounded-lg border border-hextech-border bg-hextech-dark p-1.5 shadow-2xl">
-        <p className="px-2 pb-1.5 pt-1 text-[11px] text-hextech-text-dim">{t('team.pool.trials.pickerTitle', { role: t(`team.pool.board.role.${role}`) })}</p>
-        <ul role="listbox" aria-label={t('team.pool.trials.pickerTitle', { role: t(`team.pool.board.role.${role}`) })} className="space-y-0.5">
-          {candidates.map((c) => {
-            const on = c.id === currentId
-            const since = date(trialSince(c))
-            const games = c.games.length
-            const meta = c.status === 'invited'
-              ? games > 0 ? t('team.pool.trials.pickInvitedGames', { date: since, count: games }) : t('team.pool.trials.pickInvitedNoGames', { date: since })
-              : t('team.pool.trials.pickTrialing', { date: since, count: games })
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={on}
-                  onClick={() => onPick(c.id)}
-                  className={cn('flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', on && 'bg-hextech-elevated')}
-                >
-                  <Initials name={c.displayName} on={on} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-hextech-text-bright">{riotIdOf(c)}</span>
-                    <span className="block text-[11px] leading-snug text-hextech-text-dim">{meta}</span>
-                  </span>
-                  {on && <Check className="h-4 w-4 shrink-0 text-hextech-gold" />}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        {starterName && (
-          <p className="mt-1 border-t border-hextech-border-dim px-2 pb-1 pt-2 text-[11px] text-hextech-text-dim">{t('team.pool.trials.pickerStarter', { name: starterName })}</p>
-        )}
-      </div>
-    </>
-  )
+/** A trial player's line in the slot picker: since when, their games with the team. */
+export function trialMeta(c: TrialCandidate, t: T, lang: string): string {
+  const since = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(trialSince(c))
+  const games = c.games.length
+  return c.status === 'invited'
+    ? games > 0 ? t('team.pool.trials.pickInvitedGames', { date: since, count: games }) : t('team.pool.trials.pickInvitedNoGames', { date: since })
+    : t('team.pool.trials.pickTrialing', { date: since, count: games })
 }
 
 // ── The trial player's board ──────────────────────────────────────────────────────────────────────────────────

@@ -11,10 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
-import { CARD_BACKGROUNDS, CARD_LOOK_LIMITS, CARD_PATTERN_OPACITY, DEFAULT_CARD_LOOK, cardLookStyle, type CardBackgroundId, type CardLook } from '@/lib/cardLookCore'
-import { CARD_PATTERN_URLS, scratchesUrl, useCardFrameChoice, useCardLook } from './cardBackgrounds'
-import { RANK_TINTS, RANK_TINT_STRENGTH, shownFrame, type CardFrameId } from '@/lib/cardFrameCore'
-import { CardFrame } from './CardFrame'
+import { CARD_BACKGROUNDS, CARD_LOOK_LIMITS, DEFAULT_FRAMES, CARD_PATTERN_OPACITY, DEFAULT_CARD_LOOK, cardLookStyle, type CardBackgroundId, type CardLook } from '@/lib/cardLookCore'
+import { CARD_PATTERN_URLS, scratchesUrl, useCardLook } from './cardBackgrounds'
+import { RANK_TINTS, RANK_TINT_STRENGTH, type CardFrameId } from '@/lib/cardFrameCore'
+import { DefaultFrame } from './CardFrame'
 
 const TINTS = ['#3EC2D4', '#D4A24C', '#E0473A', '#4FBF8F', '#A97BF0', '#E07AA0']
 
@@ -47,12 +47,10 @@ function LabeledSlider({ label, value, min, max, suffix, onChange }: { label: st
 }
 
 /** `myFrames`: the frames I hold, highest first; `rankTier`: my Solo/Duo tier (IRON … CHALLENGER), for the proposed tint. */
-export function CardLookButton({ myFrames = [], rankTier = null }: { myFrames?: CardFrameId[]; rankTier?: string | null }) {
+export function CardLookButton({ rankTier = null }: { /** Kept for the callers: the status frames are no longer drawn (Lot 18). */ myFrames?: CardFrameId[]; rankTier?: string | null }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [look, update] = useCardLook()
-  const [frameChoice, setFrameChoice] = useCardFrameChoice()
-  const worn = shownFrame(myFrames, frameChoice)
   const rankTint = rankTier ? RANK_TINTS[rankTier.toUpperCase()] ?? null : null
   return (
     <>
@@ -91,28 +89,17 @@ export function CardLookButton({ myFrames = [], rankTier = null }: { myFrames?: 
           </section>
 
           <section>
-            <h4 className="mb-1 text-[13px] font-semibold text-ink-hi">{t('team.cardLook.frame')}</h4>
-            {myFrames.length === 0 ? (
-              <p className="text-xs text-ink-low">{t('team.cardLook.frameNone')}</p>
-            ) : (
-              <>
-                <p className="mb-2 text-xs text-ink-low">{t('team.cardLook.frameHint')}</p>
-                <div role="radiogroup" aria-label={t('team.cardLook.frame')} className="flex flex-wrap gap-2">
-                  {[null, ...myFrames].map((id) => {
-                    const checked = id === null ? !frameChoice || !myFrames.includes(frameChoice) : frameChoice === id
-                    const shown = id ?? myFrames[0]
-                    return (
-                      <button key={id ?? 'auto'} type="button" role="radio" aria-checked={checked} onClick={() => setFrameChoice(id)}
-                        className={cn('flex w-[4.5rem] flex-col items-center gap-1 rounded-lg border-2 p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', checked ? 'border-brand' : 'border-transparent hover:border-rule-strong')}>
-                        <span className="relative block aspect-[4/7] w-10 rounded-[3px] bg-raised"><CardFrame frame={shown} /></span>
-                        <span className="w-full truncate text-center text-xs text-ink">{id ? t(`team.cardLook.frames.${id}`) : t('team.cardLook.frameAuto')}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                {worn && <p className="mt-1.5 text-xs text-ink-low">{t('team.cardLook.frameWorn', { frame: t(`team.cardLook.frames.${worn}`) })}</p>}
-              </>
-            )}
+            <h4 className="mb-1 text-[13px] font-semibold text-ink-hi">{t('team.cardLook.defaultFrame.title')}</h4>
+            <p className="mb-2 text-xs text-ink-low">{t('team.cardLook.defaultFrame.hint')}</p>
+            <div role="radiogroup" aria-label={t('team.cardLook.defaultFrame.title')} className="flex flex-wrap gap-2">
+              {DEFAULT_FRAMES.map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={look.defaultFrame === id} onClick={() => update({ defaultFrame: id })}
+                  className={cn('flex w-[5.5rem] flex-col items-center gap-1 rounded-lg border-2 p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', look.defaultFrame === id ? 'border-brand' : 'border-transparent hover:border-rule-strong')}>
+                  <span className="relative block aspect-[4/7] w-14 overflow-hidden rounded-[3px] bg-[#120b19]"><DefaultFrame frame={id} /></span>
+                  <span className="w-full truncate text-center text-xs text-ink">{t(`team.cardLook.defaultFrame.${id}`)}</span>
+                </button>
+              ))}
+            </div>
           </section>
 
           <section className="space-y-2 rounded-lg border border-hextech-border-dim p-3">

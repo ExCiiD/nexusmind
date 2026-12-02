@@ -329,6 +329,13 @@ export interface CustomGame {
   sourceFile: string | null
   notes: string | null
   importedAt: string
+  /**
+   * 02/12: 'session' = a team session game with no imported copy, captured automatically (LCU / Riot): show it
+   * « capté automatiquement », with no delete (the id is `session:<team_session_games id>`). 'group' = a teammate's import.
+   */
+  source?: 'group' | 'session'
+  autoCaptured?: boolean
+  sessionId?: string
 }
 
 import type { SynergyPlayerStats } from './synergyStats'
@@ -889,6 +896,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** Local Whisper transcription (Phase 5, Planning rework). Desktop-only —
    *  the model (ONNX Runtime) runs in the Electron main process. */
   transcriptionRun: (filePath: string, language: string) => Promise<{ text: string }>
+  /** 02/12/2026: the model download (first use), then the speech segments done. Desktop only. */
+  onTranscriptionProgress?: (cb: (p: { phase: 'download'; loadedMb: number; totalMb: number } | { phase: 'transcribe'; done: number; total: number }) => void) => () => void
 
   getCoachingPatterns: () => Promise<CoachingPatterns | null>
 

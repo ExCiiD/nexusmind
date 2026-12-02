@@ -99,11 +99,12 @@ export function StatsTable({ players: rows, matchCount, basedOnLabel, markOf, ke
   /** Lot 12 (v2/37 § 3-4): players without an account come after the members, under a rule, with their tag; a trial's
    *  name leads to their file. */
   markOf?: (p: SynergyPlayerStats) => GuestMark | null
-  /** Keep the rows as given (a game card: one side in lane order), tags only. */
+  /** A game card: the side as given, already in lane order (no rule). Every other table is put in lane order. */
   keepOrder?: boolean
 }) {
   const { t } = useTranslation()
-  const players = markOf && !keepOrder ? membersThenGuests(rows, (p) => !!markOf(p)) : rows
+  // Lane order, members then trials and guests (DECISIONS 02/12: « les tableaux doivent toujours être dans l'ordre »).
+  const players = membersThenGuests(rows, (p) => !!markOf?.(p))
   const firstGuest = markOf && !keepOrder ? players.findIndex((p) => !!markOf(p)) : -1
   return (
     <Card className="p-0 overflow-hidden">

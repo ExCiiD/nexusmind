@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
@@ -10,6 +11,7 @@ import { tryoutsErrorKey } from '@/lib/tryoutsView'
 
 const PLAY_ROLES: RosterRole[] = ['starter', 'sub', 'tryout']
 const playsOf = (roles: readonly RosterRole[]) => roles.some((r) => PLAY_ROLES.includes(r))
+const PANEL_W = 288 // px, the popup's width (w-72)
 
 /** The roles of a person as words, « Sub · Analyste » (the cumulative list of docs/contracts/roster.md). */
 export function RoleBadges({ roles, skip = [], className }: { roles: readonly RosterRole[]; skip?: readonly RosterRole[]; className?: string }) {
@@ -23,7 +25,8 @@ export function RoleBadges({ roles, skip = [], className }: { roles: readonly Ro
  * The roles of one person, cumulative checkboxes (owner, coach, manager: docs/contracts/roster.md). Starter and Sub
  * exclude each other. « Owner » is shown, never editable. The staff roles (coach, manager, analyst) are the owner's
  * alone, and so is turning « plays » on or off for someone who has a staff role or is the owner (Cyber B1): those
- * controls are greyed out, with the reason written under them, never hidden.
+ * controls are greyed out, with the reason written under them, never hidden. 02/12: on their own line the owner may
+ * tick coach / manager / analyst too, as display labels (« Propriétaire · Coach »): no right comes with them.
  */
 export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: RosterEntry; onChanged: () => void }) {
   const { t } = useTranslation()
@@ -33,6 +36,42 @@ export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: 
   const isMember = entry.kind === 'member'
   const isStaffOrOwner = isMember && entry.roles.some((r) => r === 'owner' || (STAFF_ROLES as readonly string[]).includes(r))
   const label = (r: RosterRole) => t(`rosterRoles.${r}`)
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const place = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect()
+    if (!r) return
+    const h = panelRef.current?.offsetHeight ?? 320
+    const below = r.bottom + 4 + h <= window.innerHeight - 8
+    setPos({
+      top: below ? r.bottom + 4 : Math.max(8, r.top - 4 - h),
+      // Opens to the right of the button (over the table), never over the sidebar.
+      left: Math.min(Math.max(8, r.left), window.innerWidth - PANEL_W - 8),
+    })
+  }, [])
+  const toggleOpen = () => { if (!open) place(); setOpen((o) => !o) }
+  useLayoutEffect(() => { if (open) place() }, [open, place])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      const tgt = e.target as Node
+      if (!panelRef.current?.contains(tgt) && !btnRef.current?.contains(tgt)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() } }
+    const onMove = () => place()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
+    }
+  }, [open, place])
 
   const apply = async (roles: RosterRole[]) => {
     const check = checkRosterRoles(roles, { kind: entry.kind, currentRoles: entry.roles }, callerIsOwner)
@@ -63,11 +102,16 @@ export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: 
   if (!callerIsOwner && isStaffOrOwner) reasons.push(t('rosterRoles.playsOwnerOnly'))
 
   return (
-    <details className="relative inline-block">
-      <summary className="inline-flex h-7 cursor-pointer list-none items-center rounded-md border border-rule-strong px-2 text-xs font-medium text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" aria-label={t('rosterRoles.change', { name: entry.displayName })}>
+    <>
+      <button ref={btnRef} type="button" onClick={toggleOpen} aria-expanded={open} aria-haspopup="dialog"
+        className="inline-flex h-7 cursor-pointer items-center rounded-md border border-rule-strong px-2 text-xs font-medium text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" aria-label={t('rosterRoles.change', { name: entry.displayName })}>
         {t('rosterRoles.edit')}
-      </summary>
-      <div className="absolute right-0 z-30 mt-1 w-72 rounded-md border border-rule-strong bg-surface p-3 shadow-menu">
+      </button>
+      {open && pos && createPortal(
+      // Rendered on <body> (02/12, user report: the popup was clipped inside the staff table's scroll box).
+      <div ref={panelRef} role="dialog" aria-label={t('rosterRoles.change', { name: entry.displayName })}
+        style={{ position: 'fixed', top: pos.top, left: pos.left, width: PANEL_W }}
+        className="z-[60] rounded-md border border-rule-strong bg-surface p-3 shadow-menu">
         <p className="mb-2 text-xs font-semibold text-ink-hi">{entry.displayName}</p>
         <fieldset disabled={busy} className="space-y-1">
           <legend className="sr-only">{t('rosterRoles.change', { name: entry.displayName })}</legend>
@@ -86,14 +130,15 @@ export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: 
           {staffRoles.length > 0 && <div className="my-1.5 border-t border-rule" role="separator" />}
           {staffRoles.map((r) => (
             <label key={r} className={cn('flex items-center gap-2 text-sm', callerIsOwner ? 'cursor-pointer text-ink-hi' : 'text-ink-low')}>
-              <input type="checkbox" checked={entry.roles.includes(r)} disabled={!callerIsOwner || entry.roles.includes('owner')} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
+              <input type="checkbox" checked={entry.roles.includes(r)} disabled={!callerIsOwner} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
             </label>
           ))}
+          {callerIsOwner && entry.roles.includes('owner') && <p className="text-xs text-ink-low">{t('rosterRoles.ownerLabels')}</p>}
         </fieldset>
         {reasons.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink-low">{reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
         <p className="mt-2 text-xs text-ink-low">{t('rosterRoles.exclusive')}</p>
-        <Button size="sm" variant="ghost" className="mt-1 h-6 px-1 text-xs" onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open') }}>{t('rosterRoles.close')}</Button>
-      </div>
-    </details>
+        <Button size="sm" variant="ghost" className="mt-1 h-6 px-1 text-xs" onClick={() => { setOpen(false); btnRef.current?.focus() }}>{t('rosterRoles.close')}</Button>
+      </div>, document.body)}
+    </>
   )
 }

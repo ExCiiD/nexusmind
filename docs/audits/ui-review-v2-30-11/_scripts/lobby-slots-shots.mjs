@@ -15,7 +15,10 @@ for (const width of [1440, 1024]) {
     await p.waitForTimeout(500)
     // the slots' boxes, to check they are identical and equally spaced
     const geo = await p.evaluate(() => [...document.querySelectorAll('[data-slot]')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)] }))
-    console.log(width, n, JSON.stringify(geo))
+    const cards = await p.evaluate(() => [...document.querySelectorAll('[data-slot] [class*="group/card"]')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] }))
+    console.log(width, n, 'slots', JSON.stringify(geo.map((g) => g.slice(1))), 'cards', JSON.stringify([...new Set(cards.map((c) => c.join('x')))]))
+    const gaps = await p.evaluate(() => [...document.querySelectorAll('[data-award-frame]')].map((f) => { const card = f.closest('[class*="group/card"]'); const c = card.getBoundingClientRect(); const art = card.querySelector('button').getBoundingClientRect(); const bx = f.firstElementChild.firstElementChild; const cs = getComputedStyle(bx); const o = { l: c.left + parseFloat(cs.borderLeftWidth), r: c.right - parseFloat(cs.borderRightWidth), t: c.top + parseFloat(cs.borderTopWidth) - (c.top - bx.getBoundingClientRect().top) * 0, b: c.bottom - parseFloat(cs.borderBottomWidth) }; return [f.dataset.awardFrame, 'gap(px, <=0 = covered)', Math.round((art.left - o.l) * 10) / 10, Math.round((o.r - art.right) * 10) / 10, Math.round((art.top - o.t) * 10) / 10, Math.round((o.b - art.bottom) * 10) / 10] }))
+    if (n === 5 && width === 1440) console.log(JSON.stringify(gaps))
     await p.screenshot({ path: `${out}lobby-slots-${tag}-${n}-${width}.png` })
     await ctx.close()
   }

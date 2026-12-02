@@ -31,7 +31,12 @@ export interface CollectiveStatsOptions {
 }
 
 /** A team game with its date and source. `playedAt` ms, null for an imported game without date. */
-export interface DatedMatch extends MatchLike { playedAt: number | null; source: GameSource }
+export interface DatedMatch extends MatchLike {
+  /** The Riot match id when known (flex): a game listed twice counts once. */
+  matchId?: string
+  playedAt: number | null
+  source: GameSource
+}
 
 export interface Window { from: number; to: number }
 

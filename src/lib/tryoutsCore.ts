@@ -229,7 +229,7 @@ export async function listGroupRoster(sb: SupabaseClient, groupId: string): Prom
   const staff = members.filter((m) => !players.some((p) => p.userId === m.userId)).map((m): RosterEntry => ({
     key: null, kind: 'member', userId: m.userId, guestId: null, displayName: m.displayName || m.riotId || '—', riotId: m.riotId,
     puuid: null, lineup: null, lane: null, puuidStatus: null, mergeCandidateUserId: null,
-    roles: rolesFromLegacy(m), plays: false, isCaptain: !!m.isCaptain, trialId: null,
+    roles: rolesFromLegacy(m), plays: false, isCaptain: !!m.isCaptain, trialId: null, status: null,
   }))
   return sortRoster([...players, ...staff])
 }

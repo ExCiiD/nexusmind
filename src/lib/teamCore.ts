@@ -4,6 +4,9 @@ import { normalizeSlots, groupDuplicates } from './teamIdentity'
 import { fail } from './supabaseErrors'
 import { opponentKeyOf } from './analyst'
 import { linkRosterToMembers, type GroupMemberIdentity } from './rosterLinkCore'
+import { listGroupRoster } from './tryoutsCore'
+import { publishedStatusOf, rosterEntryOf } from './tryoutsLogic'
+import type { RosterEntry } from './trials'
 
 /**
  * Local mirrors of the desktop-facing Team/TeamMember/ChampionPoolEntry/
@@ -207,12 +210,15 @@ export async function publishTeam(sb: SupabaseClient, groupId: string, data: Pub
 
   let published = 0
   // #46: each player is linked to their group member (account, verified puuid, current Riot ID after a rename).
-  const links = linkRosterToMembers(data.roster, await readMemberIdentities(sb, groupId))
+  const [identities, groupRoster] = await Promise.all([readMemberIdentities(sb, groupId), listGroupRoster(sb, groupId).catch((): RosterEntry[] => [])])
+  const links = linkRosterToMembers(data.roster, identities)
   for (const [i, member] of data.roster.entries()) {
     const link = links[i]
+    // 02/12: the status is the player's roster status (starter, sub, trial), never the column's 'starter' default.
+    const entry = rosterEntryOf(groupRoster, { userId: link.userId, puuid: link.puuid ?? member.puuid, ign: link.ign ?? member.ign, tagLine: link.ign ? link.tagLine : member.tagLine })
     const { data: inserted, error } = await sb.from('team_rosters').insert({
       group_id: groupId, display_name: member.displayName, ign: link.ign ?? member.ign, tag_line: link.ign ? link.tagLine : member.tagLine,
-      region: member.region, role: member.role, puuid: link.puuid, user_id: link.userId,
+      region: member.region, role: member.role, puuid: link.puuid, user_id: link.userId, status: publishedStatusOf(entry?.status),
     }).select('id').single()
     if (error) fail(error, 'publish roster member')
     published++

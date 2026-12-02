@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import type { Team } from '@/lib/ipc'
 import { championLabel } from '@/lib/statsInsights'
 import { cn } from '@/lib/utils'
+import { sortByRole } from '@/lib/roleOrder'
 
-const LANE_ORDER = ['top', 'jungle', 'mid', 'adc', 'support']
 const LANE_LABEL: Record<string, string> = { top: 'Top', jungle: 'Jungle', mid: 'Mid', middle: 'Mid', adc: 'ADC', bottom: 'ADC', support: 'Support', utility: 'Support' }
 
 /** A member's champions over every role (games = the scouted pool's play count), most played first. */
@@ -27,10 +27,7 @@ function topChamps(pool: NonNullable<Team['members']>[number]['champPool']) {
  */
 export function PhoneScoutSummary({ team, className }: { team: Team; className?: string }) {
   const { t } = useTranslation()
-  const members = [...(team.members ?? [])].sort((a, b) => {
-    const ia = LANE_ORDER.indexOf(a.role?.toLowerCase()), ib = LANE_ORDER.indexOf(b.role?.toLowerCase())
-    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib)
-  })
+  const members = sortByRole(team.members ?? [])
   const rows = members.map((m) => ({ m, champs: topChamps(m.champPool) }))
   const ban = rows.flatMap(({ m, champs }) => champs.slice(0, 1).map((c) => ({ ...c, role: m.role })))
     .sort((a, b) => b.games - a.games || b.wins - a.wins)[0]

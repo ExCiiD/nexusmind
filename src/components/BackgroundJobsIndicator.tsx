@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Loader2, X, Database, Search, Wand2 } from 'lucide-react'
+import { BarChart3, Loader2, X, Database, Search, Wand2 } from 'lucide-react'
 import { useBackgroundJobsStore, type BackgroundJobKind } from '@/store/useBackgroundJobsStore'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +18,7 @@ const KIND_ICON: Record<BackgroundJobKind, typeof Database> = {
   scoutAll: Search,
   scoutOne: Search,
   synergy: Search,
+  stats: BarChart3,
 }
 
 const KIND_COLOR: Record<BackgroundJobKind, string> = {
@@ -25,6 +26,7 @@ const KIND_COLOR: Record<BackgroundJobKind, string> = {
   scoutAll: 'border-red-500/60 bg-hextech-dark/95',
   scoutOne: 'border-red-500/60 bg-hextech-dark/95',
   synergy: 'border-red-500/60 bg-hextech-dark/95',
+  stats: 'border-hextech-gold/60 bg-hextech-dark/95',
 }
 
 export function BackgroundJobsIndicator({ bottomClass = 'bottom-4' }: { bottomClass?: string } = {}) {

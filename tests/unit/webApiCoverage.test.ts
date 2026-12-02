@@ -79,7 +79,6 @@ const KNOWN_WEB_GAPS: Record<string, string> = {
   // Desktop only by decision (WSC-04, user decision V of 19/11/2026: these team tabs are hidden on the web).
   // #41b: the web Stats collectives renders CustomGamesStatsTab with readOnly, which hides the import and delete buttons.
   importCustomGameCsv: 'CustomGamesStatsTab: the CSV import stays on the desktop (readOnly on the web, button hidden)',
-  deleteCustomGame: 'CustomGamesStatsTab: deleting stays on the desktop (readOnly on the web, button hidden)',
   linkTeamToGroup: 'GroupTeamGate: the web has no local teams to link, desktop only (WSC-04, hidden on the web)',
 }
 

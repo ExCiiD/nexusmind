@@ -85,6 +85,18 @@ export async function listPublishedLocalIds(sb: SupabaseClient, groupId: string)
  * Deletes a group game: by its own id (`group:<uuid>`, as listed), or by the local id it was published under in
  * `groupId`. Staff only (RLS: a player's delete removes nothing).
  */
+/**
+ * 02/12: deletes an auto-captured game (id `session:<team_session_games id>`) — the game is taken out of its team
+ * session too (its sheet, reviews and objective results go with it: on delete cascade). RLS: whoever reported it or
+ * may run the session (owner, coach, manager). FORBIDDEN when nothing was deleted (not allowed, or already gone).
+ */
+export async function deleteSessionGame(sb: SupabaseClient, id: string): Promise<void> {
+  const gameId = id.startsWith('session:') ? id.slice('session:'.length) : id
+  const { data, error } = await sb.from('team_session_games').delete().eq('id', gameId).select('id')
+  if (error) fail(error, 'delete session game')
+  if (!data || data.length === 0) throw new Error('FORBIDDEN')
+}
+
 export async function deleteGroupCustomGame(sb: SupabaseClient, id: string, groupId?: string | null): Promise<void> {
   const q = sb.from('team_custom_games').delete()
   if (id.startsWith('group:')) {

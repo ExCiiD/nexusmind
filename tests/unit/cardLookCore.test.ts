@@ -9,8 +9,13 @@ describe('sanitizeCardLook', () => {
   })
 
   it('keeps valid values', () => {
-    expect(sanitizeCardLook({ background: 'circuit', tintColor: '#a97bf0', tintStrength: 55.4, blur: 3, light: -40 }))
-      .toEqual({ background: 'circuit', tintColor: '#A97BF0', tintStrength: 55, blur: 3, light: -40 })
+    expect(sanitizeCardLook({ background: 'circuit', tintColor: '#a97bf0', tintStrength: 55.4, blur: 3, light: -40, defaultFrame: 'hextech' }))
+      .toEqual({ defaultFrame: 'hextech', background: 'circuit', tintColor: '#A97BF0', tintStrength: 55, blur: 3, light: -40 })
+  })
+
+  it('defaults to the ancien liseré and ignores an unknown default frame', () => {
+    expect(sanitizeCardLook({}).defaultFrame).toBe('ancien')
+    expect(sanitizeCardLook({ defaultFrame: 'nope' }).defaultFrame).toBe('ancien')
   })
 
   it('has an opacity for every pattern', () => {

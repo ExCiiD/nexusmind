@@ -9,7 +9,7 @@ const NOW = Date.UTC(2026, 10, 30, 12)
 function entry(c: string, over: Partial<RosterEntry> = {}): RosterEntry {
   return {
     key: P(c), kind: 'member', userId: `u${c}`, guestId: null, displayName: c, riotId: `${c}#EUW`, puuid: P(c),
-    lineup: 'starter', lane: null, puuidStatus: null, mergeCandidateUserId: null, roles: ['starter'], plays: true, isCaptain: false, trialId: null, ...over,
+    lineup: 'starter', lane: null, puuidStatus: null, mergeCandidateUserId: null, roles: ['starter'], plays: true, isCaptain: false, trialId: null, status: 'starter', ...over,
   }
 }
 const roster = [entry('a'), entry('b'), entry('c'), entry('g', { kind: 'guest', userId: null, guestId: 'gu1', puuidStatus: 'verified' })]

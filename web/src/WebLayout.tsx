@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Briefcase, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon, ClipboardCheck } from 'lucide-react'
+import { BarChart3, Briefcase, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon } from 'lucide-react'
 import { useCollab } from '@/hooks/useCollab'
 import { cn } from '@/lib/utils'
 import { FeedbackButton } from '@/components/Feedback/FeedbackDialog'
@@ -24,7 +24,6 @@ const NAV: NavItem[] = [
   { to: '/reviews', icon: FileSearch, key: 'web.nav.reviews' },
   { to: '/team', icon: Swords, key: 'web.nav.team' },
   { to: '/team-sessions', icon: History, key: 'web.nav.teamSessions' },
-  { to: '/sessions-review', icon: ClipboardCheck, key: 'web.nav.sessionsReview' },
   { to: '/team-stats', icon: BarChart3, key: 'web.nav.teamStats' },
   { to: '/coaching', icon: GraduationCap, key: 'web.nav.coaching' },
   { to: '/management', icon: Briefcase, key: 'web.nav.management' },

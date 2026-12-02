@@ -10,7 +10,7 @@ import { assertClipRange, isInsideDirs, CLIP_NOTE_MAX, CLIP_TITLE_MAX } from '..
 import { probeDuration } from '../recorder'
 import { getActiveRecorder } from '../recorderBackend'
 import { isRecordingFinalizing } from '../recordingFinalizeState'
-import { enterRecordingBackground, leaveRecordingBackground } from '../windowFocus'
+import { leaveRecordingBackground } from '../windowFocus'
 import {
   recordingManager,
   isFfmpegAvailable,
@@ -874,7 +874,7 @@ export function registerRecordingHandlers() {
     return { ...status, ffmpegAvailable: isFfmpegAvailable() }
   })
 
-  ipcMain.handle('recording:start-capture', async (event) => {
+  ipcMain.handle('recording:start-capture', async () => {
     const prisma = getPrisma()
     const user = await prisma.user.findFirst({ where: { isActive: true } })
 
@@ -903,10 +903,8 @@ export function registerRecordingHandlers() {
       audioMicEnabled: micEnabled,
       audioMicDevice: micDeviceName,
     })
-    // Settings → Recording → "arrière-plan" (windowFocus.ts), undone on stop-capture.
-    if (path && (user?.recordInBackground ?? true)) {
-      enterRecordingBackground(BrowserWindow.fromWebContents(event.sender))
-    }
+    // 02/12/2026: a manual capture is a meeting / review recording (or the Settings test): Ascend stays on screen.
+    // Only a recorded game goes to the background (index.ts, Settings → Recording → "arrière-plan").
     return { started: !!path, filePath: path }
   })
 

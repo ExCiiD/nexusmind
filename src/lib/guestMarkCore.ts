@@ -6,6 +6,7 @@
 import type { GuestPlayer, RosterEntry, TrialCandidate } from './trials'
 import { guestIdOfKey } from './sessionRosterCore'
 import { statsPlayerKeys } from './tryoutsLogic'
+import { roleRank, sortByRole } from './roleOrder'
 
 export type GuestMarkKind = 'trial' | 'guest'
 export interface GuestMark { kind: GuestMarkKind; guestId: string; candidateId: string | null; name: string }
@@ -49,17 +50,17 @@ export function guestIdOfStatsRow(
   return hit?.guestId ?? null
 }
 
-/** Members first, then the players without an account, each group in its own order (the table draws a rule between). */
+/**
+ * Members first, then the players without an account, each group in lane order (DECISIONS 02/12; the table draws a
+ * rule between). Rows without a role keep their order, after the others.
+ */
 export function membersThenGuests<T>(rows: T[], isGuest: (row: T) => boolean): T[] {
-  return [...rows.filter((r) => !isGuest(r)), ...rows.filter(isGuest)]
+  return sortByRole(rows, { isGuest })
 }
 
 // ── Planning (v2/37 § 2) ──────────────────────────────────────────────────────────────────────────────────────
 
 export interface EventGuest { guestId: string; name: string; role: string | null; kind: GuestMarkKind }
-
-const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
-const roleRank = (r: string | null) => { const i = ROLE_ORDER.indexOf((r ?? '').toUpperCase()); return i < 0 ? ROLE_ORDER.length : i }
 
 /**
  * The guests an event lists under « Essais et invités » (decision 2: guestIsEventPlayer, a lane or a lineup, or a trial

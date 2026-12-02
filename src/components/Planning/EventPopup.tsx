@@ -25,6 +25,7 @@ import { invalidateGroupCalendar } from '@/lib/groupQueries'
 import { useGuestMarks, GuestTag, NoAccount } from '@/components/team/GuestMark'
 import { defaultEventGuestIds, placeGuestsInSlots } from '@/lib/guestMarkCore'
 import { canSetEventGuests, guestAttendanceApi } from '@/lib/guestAttendanceApi'
+import { laneOf, sortByRole } from '@/lib/roleOrder'
 
 /** The four big tiles (most frequent team activities), then the rest as chips. */
 const MAIN_KINDS: CalendarEventKind[] = ['scrim', 'team_review', 'tournament', 'warmup_draft']
@@ -165,15 +166,16 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
     || members.find((m) => m.userId === userId)?.displayName || members.find((m) => m.userId === userId)?.riotId || '—'
   /** Our five slots: the published starters by role, else the players of the roster with that role. */
   const starterSlots = (ids?: string[]): RosterSlot[] => OPPONENT_ROLES.map((role: OpponentRole) => {
-    const byRole = roster.filter((r) => r.role.toUpperCase() === role)
+    const byRole = roster.filter((r) => laneOf(r.role) === role)
     const pick = ids
-      ? byRole.find((r) => ids.includes(r.userId)) ?? (ids.map((id) => roster.find((r) => r.userId === id)).find((r) => r && r.role.toUpperCase() === role))
+      ? byRole.find((r) => ids.includes(r.userId)) ?? (ids.map((id) => roster.find((r) => r.userId === id)).find((r) => r && laneOf(r.role) === role))
       : byRole.find((r) => starterIds.includes(r.userId)) ?? byRole[0]
     return { role, userId: pick?.userId ?? null, name: pick?.displayName ?? null, available: pick ? freeOn(pick.userId) : null }
   })
   const slotMembers = useMemo(() => {
     const ids = new Set([...roster.map((r) => r.userId), ...members.filter((m) => m.role === 'player' || m.alsoPlays).map((m) => m.userId)])
-    return [...ids].map((userId) => ({ userId, name: nameOfMember(userId), available: freeOn(userId) }))
+    // Lane order (DECISIONS 02/12); a member without a lane in the roster comes after Support.
+    return sortByRole([...ids].map((userId) => ({ userId, name: nameOfMember(userId), available: freeOn(userId), role: roster.find((r) => r.userId === userId)?.role ?? null })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, members, rules, exceptions, dayKey, startMin, endMin])
 

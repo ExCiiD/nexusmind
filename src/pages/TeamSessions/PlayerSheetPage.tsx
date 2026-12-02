@@ -18,8 +18,8 @@ import { historyApi, type PlayerSessionStats, type TeamSessionHistoryDetail } fr
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
 import { championDisplayName } from '@/lib/championDisplay'
+import { sortByRole } from '@/lib/roleOrder'
 
-const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 
 /**
  * Player sheet of a finished team session (docs/DESIGN_STATE.md § 24.1): /team-session/:calendarEventId/player/:userId?game=N.
@@ -137,7 +137,7 @@ export function PlayerSheetPage() {
   const me = all.find((p) => p.memberId === userId) ?? sel.players.find((p) => p.memberId === userId) ?? null
   const name = me?.displayName ?? sheet.line?.displayName ?? t('playerSheet.player')
   const role = me?.role ?? sheet.line?.role ?? ''
-  const roster = [...(all.length ? all : sel.players)].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+  const roster = sortByRole(all.length ? all : sel.players, { isGuest: (x) => x.memberId.startsWith('guest:') })
   const at = roster.findIndex((p) => p.memberId === userId)
   const prev = at > 0 ? roster[at - 1] : null
   const next = at >= 0 && at < roster.length - 1 ? roster[at + 1] : null

@@ -65,7 +65,7 @@ export function splitRiotId(riotId: string): [string, string | undefined] {
  * picked or filled by hand — it mirrors the group's players (members with
  * the 'player' role, or an owner who also plays, and a Riot account). This works out what to change:
  * players missing from the team are added (lane from `preferredLane` — the
- * roster the group published — else the first free lane), and team members
+ * roster the group published, or a trial's target role — else the first free lane), and team members
  * who are not players of the group any more are removed. Lanes already set
  * on the team are left alone, so the staff's choices stick.
  *
@@ -134,7 +134,10 @@ export function planGroupTeamSync(
     if (kept.has(idx)) return
     const [ign, tagLine] = splitRiotId(m.riotId as string)
     const wanted = preferredLane(key)
-    const lane = (LANES as readonly string[]).includes(wanted ?? '') && !taken.has(wanted as string)
+    // 02/12 (user rule): a role can hold several players (two trials on Support, no starter anywhere else). A lane the
+    // player has is kept even when taken: nothing moves a player to fill an empty or duplicate slot. Only a player with
+    // no lane at all gets the first free one.
+    const lane = (LANES as readonly string[]).includes(wanted ?? '')
       ? wanted as Lane
       : LANES.find((l) => !taken.has(l)) ?? 'TOP'
     taken.add(lane)

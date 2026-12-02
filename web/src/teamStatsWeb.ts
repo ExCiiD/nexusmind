@@ -3,12 +3,13 @@ import { sb, currentUserId } from './supabase'
 import { listTeamGuests } from '@/lib/guestDetectData'
 import { guestsMissingFromTeam } from '@/lib/tryoutsLogic'
 import { guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
-import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import { forgetSessionGameRows, loadCollectiveStats, loadSessionsReview, readSessionGameRows, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import { mergeSessionGames } from '@/lib/sessionCustomGames'
 import type { SessionsReview, SessionsReviewOptions } from '@/lib/sessionsReviewCore'
 import type { CollectiveStats, CollectiveStatsOptions } from '@/lib/collectiveStatsCore'
 import { currentReference } from '@/lib/rankReference'
 import * as teamCore from '@/lib/teamCore'
-import { listGroupCustomGames, fromGroupRow, type CustomGameType } from '@/lib/teamCustomGamesCore'
+import { deleteGroupCustomGame, deleteSessionGame, listGroupCustomGames, fromGroupRow, type CustomGameType } from '@/lib/teamCustomGamesCore'
 import {
   aggregateMatchLike, combinedSources, indexMatchIds, matchIdsByRegion, matchLikeFromCustom, matchLikeFromRiot, sharedMatchIds,
   type MatchLike,
@@ -105,8 +106,11 @@ async function rosterOf(groupId: string, teamId: string): Promise<{ id: string; 
     teamCore.listGroupTeams(sb, groupId),
     currentUserId().then((uid) => listTeamGuests(sb, groupId, uid)).catch(() => []),
   ])
+  // 02/12: a guest's lane (a trial's target role) wins over the lane the published roster gives them.
+  const guestLane = new Map(guests.filter((g) => g.lane && !g.mergedUserId).map((g) => [`${g.gameName}#${g.tagLine}`.toLowerCase(), g.lane as string]))
   const members: StatsMember[] = await Promise.all((team?.members ?? []).map(async (m) => ({
-    id: m.id, displayName: m.displayName, ign: m.ign ?? null, role: m.role,
+    id: m.id, displayName: m.displayName, ign: m.ign ?? null,
+    role: guestLane.get(`${m.ign ?? ''}#${m.tagLine ?? ''}`.toLowerCase()) ?? m.role,
     puuid: await puuidOf(m), region: m.region ?? null,
   })))
   const known = members.map((m, i) => ({ puuid: m.puuid, ign: m.ign, tagLine: team?.members?.[i]?.tagLine ?? null }))
@@ -135,7 +139,9 @@ async function flexMatches(members: StatsMember[], minTogether: number, perMembe
 
 async function customGamesOf(groupId: string, teamId: string, gameType?: CustomGameType) {
   if (teamId !== groupId) return []
-  return (await listGroupCustomGames(sb, groupId, gameType)).map((r) => fromGroupRow(r, teamId))
+  // 02/12: the group's team session games join the imported ones (« capté automatiquement »), deduplicated.
+  const [rows, sessions] = await Promise.all([listGroupCustomGames(sb, groupId, gameType), readSessionGameRows(sb, groupId).catch(() => [])])
+  return mergeSessionGames(rows.map((r) => fromGroupRow(r, teamId)), sessions, teamId, gameType)
 }
 
 export async function computeTeamSynergyStatsWeb(groupId: string, teamId: string, opts: { matchesPerMember?: number; minTogether?: number } = {}): Promise<TeamSynergyStats> {
@@ -206,6 +212,17 @@ export function onSessionsReviewProgressWeb(cb: (p: { groupId: string; done: num
 }
 
 /** The group's scrim / tournament games (read only on the web: the import reads a Replaybook CSV on the desktop). */
+/**
+ * 02/12: delete on the web: a group game (`group:<id>`, RLS: the staff) or an auto-captured one (`session:<id>`, taken
+ * out of its team session too). A game only on a desktop (a local id) is deleted from that desktop.
+ */
+export async function deleteCustomGameWeb(id: string): Promise<{ ok: true }> {
+  if (id.startsWith('session:')) { await deleteSessionGame(sb, id); forgetSessionGameRows() }
+  else if (id.startsWith('group:')) await deleteGroupCustomGame(sb, id)
+  else throw new Error('NOT_AVAILABLE')
+  return { ok: true }
+}
+
 export async function listCustomGamesWeb(groupId: string, teamId: string, gameType?: CustomGameType): Promise<CustomGame[]> {
   return (await customGamesOf(groupId, teamId, gameType)) as CustomGame[]
 }

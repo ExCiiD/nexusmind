@@ -45,6 +45,10 @@
   --fatale: #FE9C8F;
   --grave: #FEB879;
   --win: #75D78D;
+  /* Player status (02/12), the defaults of Cendre et or; every theme sets its own (themeV4 statusColors). */
+  --status-starter: var(--accent);
+  --status-sub: var(--blue);
+  --status-trial: #C79BEF;
   --blue: #81BCEF;
   --behind: #DEAA93;
   /* Categorical series (chart series, calendar kinds), Or values; derived per theme like the data colours

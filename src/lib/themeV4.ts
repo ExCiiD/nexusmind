@@ -77,6 +77,8 @@ export interface ThemeTokens extends PaletteSource {
   sidebarText: string; sidebarHover: string; sidebarActive: string; sidebarActiveText: string
   accentFill: string; onAccent: string
   field: string; behind: string; link: string; sidebarTextHi: string; sidebarTextLow: string
+  /** Player status in the team tables and the pool row (02/12): titulaire, sub, essai. Lc 60 on ground, surface and raised, distinct from each other and from win / grave. */
+  statusStarter: string; statusSub: string; statusTrial: string
 }
 
 export const PALETTE_IDS = ['cendre-or', 'arene', 'mocha', 'latte', 'nord', 'dracula', 'gruvbox', 'rosepine', 'dawn', 'ayu-light', 'solar-dark', 'solar-light', 'everforest', 'kanagawa'] as const
@@ -103,7 +105,21 @@ const P: Array<[PaletteId, string, string, string, string, PaletteSource]> = [
 ]
 
 /** Tokens the stylesheet reads beyond the 23 of the design, derived the same way for a palette and a custom theme. */
-function extras(t: PaletteSource & Pick<ThemeTokens, 'sidebarText'>): Pick<ThemeTokens, 'field' | 'behind' | 'link' | 'sidebarTextHi' | 'sidebarTextLow'> {
+const okDist = (a: string, b: string) => { const [L1, C1, H1] = oklch(a), [L2, C2, H2] = oklch(b); const r = Math.PI / 180; return Math.hypot(L1 - L2, C1 * Math.cos(H1 * r) - C2 * Math.cos(H2 * r), C1 * Math.sin(H1 * r) - C2 * Math.sin(H2 * r)) }
+/** Status colours: starter = the accent, trial = a violet (H 310), sub = the blue; when the blue is too close to the accent or the trial violet
+ *  (Solarized: accent and blue are the same), sub takes the first of teal / amber-green that is. All brought to Lc 60 on the three grounds. */
+function statusColors(t: PaletteSource & { accent: string }, base: string[]): Pick<ThemeTokens, 'statusStarter' | 'statusSub' | 'statusTrial'> {
+  const dark = oklch(t.ground)[0] < 0.6
+  const at = (h: number) => reach(fromOklch(dark ? 0.76 : 0.5, 0.13, h), base, TH.data)
+  const starter = reach(t.accent, base, TH.data)
+  const trial = [310, 330, 290].map(at).find((c) => okDist(c, starter) >= 0.08) ?? at(310)
+  const others = [starter, trial, t.win, t.grave]
+  const cands = [reach(t.blue, base, TH.data), at(235), at(195), at(120)]
+  const sub = cands.find((c) => others.every((o) => okDist(c, o) >= 0.07)) ?? cands[0]
+  return { statusStarter: starter, statusSub: sub, statusTrial: trial }
+}
+
+function extras(t: PaletteSource & Pick<ThemeTokens, 'sidebarText'>): Pick<ThemeTokens, 'field' | 'behind' | 'link' | 'sidebarTextHi' | 'sidebarTextLow' | 'statusStarter' | 'statusSub' | 'statusTrial'> {
   const base = [t.ground, t.surface, t.raised]
   const field = reach(mixHex(t.surface, t.text, 0.4), base, TH.field)
   const [BL, , ] = oklch(t.ground)
@@ -111,6 +127,7 @@ function extras(t: PaletteSource & Pick<ThemeTokens, 'sidebarText'>): Pick<Theme
   return {
     field, behind,
     link: reach(t.blue, base, TH.data),
+    ...statusColors(t, base),
     sidebarTextHi: reach(t.textHi, [t.sidebar], TH.textHi),
     sidebarTextLow: reach(mixHex(t.sidebarText, t.sidebar, 0.25), [t.sidebar], TH.textLow),
   }
@@ -272,6 +289,7 @@ export function tokensToCss(t: ThemeTokens): Record<string, string> {
     '--text-low': t.textLow, '--text': t.text, '--text-hi': t.textHi,
     '--accent': t.accent, '--accent-fill': t.accentFill, '--on-accent': t.onAccent, '--link': t.link,
     '--fatale': t.fatale, '--grave': t.grave, '--win': t.win, '--blue': t.blue, '--behind': t.behind,
+    '--status-starter': t.statusStarter, '--status-sub': t.statusSub, '--status-trial': t.statusTrial,
     '--wr-high': t.win, '--wr-mid': t.behind, '--wr-low': t.grave, '--wr-bad': t.fatale,
   }
 }

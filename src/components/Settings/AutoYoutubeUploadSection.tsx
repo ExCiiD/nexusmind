@@ -76,10 +76,13 @@ export function AutoYoutubeUploadSection() {
         </div>
         <Switch id="auto-youtube" checked={value.enabled} onCheckedChange={(v) => change({ ...value, enabled: v })} aria-describedby="auto-youtube-desc" className="mt-0.5" />
       </div>
-      {choice('visibility', YOUTUBE_VISIBILITIES, t('settings.youtube.auto.visibility'), 'settings.youtube.auto.visibilities')}
-      {choice('audio', YOUTUBE_AUDIOS, t('settings.youtube.auto.audio'), 'settings.youtube.auto.audios')}
+      {/* Chief 02/12: visibility, sound and the « tous les PC » note on one row when the card is wide (Paramètres › Vidéos). */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {choice('visibility', YOUTUBE_VISIBILITIES, t('settings.youtube.auto.visibility'), 'settings.youtube.auto.visibilities')}
+        {choice('audio', YOUTUBE_AUDIOS, t('settings.youtube.auto.audio'), 'settings.youtube.auto.audios')}
+        <p className="text-[11px] text-hextech-text-dim" data-testid="auto-youtube-all-pcs">{t('settings.youtube.auto.allPcs')}</p>
+      </div>
       {value.audio === 'all' && <p className="text-[11px] text-hextech-gold" data-testid="auto-youtube-audio-warning">{t('settings.youtube.auto.audioWarning')}</p>}
-      <p className="text-[11px] text-hextech-text-dim" data-testid="auto-youtube-all-pcs">{t('settings.youtube.auto.allPcs')}</p>
       <p className="text-[11px] text-hextech-text-dim" data-testid="auto-youtube-terms">
         {t('settings.youtube.auto.terms.before')}
         <a href={YOUTUBE_TERMS_URL} target="_blank" rel="noreferrer" className="text-hextech-gold hover:underline">{t('recording.youtubeTerms.link')}</a>

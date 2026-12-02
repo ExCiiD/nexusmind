@@ -7,6 +7,7 @@
  */
 import type { SynergyPlayerStats } from './synergyStats'
 import type { SessionSheets } from './collectiveStatsCore'
+import { sortByRole } from './roleOrder'
 
 // ── Optional fields of the Lot 13 contract ────────────────────────────────────────────────────────────────────
 
@@ -110,8 +111,12 @@ export function sortValue(p: SynergyPlayerStats, key: SortKey, trend?: number | 
   }
 }
 
-/** Sorted rows; ties keep the incoming (lane) order. Names sort A→Z on « desc » too (one click = the natural order). */
-export function sortPlayers<T extends SynergyPlayerStats>(rows: T[], key: SortKey, dir: 'asc' | 'desc', trendOf?: (p: T) => number | null): T[] {
+/**
+ * Sorted rows; ties keep the incoming (lane) order. Names sort A→Z on « desc » too (one click = the natural order).
+ * No key (nothing clicked) = the lane order as it came in (DECISIONS 02/12: « les tableaux doivent toujours être dans l'ordre »).
+ */
+export function sortPlayers<T extends SynergyPlayerStats>(rows: T[], key: SortKey | null, dir: 'asc' | 'desc', trendOf?: (p: T) => number | null): T[] {
+  if (key == null) return [...rows]
   const sign = key === 'name' ? (dir === 'desc' ? 1 : -1) : dir === 'desc' ? -1 : 1
   return rows
     .map((p, i) => ({ p, i, v: sortValue(p, key, trendOf?.(p)) }))
@@ -193,16 +198,17 @@ export function weeklyTrend(weeks: StatsWeek[] | null | undefined): number | nul
 
 export interface CarryRow { memberId: string; name: string; role: string; goldPct: number; damagePct: number; damagePerGold: number; tankPct: number; kpPct: number; givesBack: boolean }
 
-/** Members sorted by share of damage; « gives back » when the damage share beats the gold share. */
+/** Members in lane order; « gives back » when the damage share beats the gold share. */
 export function carryRows(members: SynergyPlayerStats[]): CarryRow[] {
-  return members
+  const rows = members
     .filter((p) => p.gamesPlayed > 0)
     .map((p) => ({
       memberId: p.memberId, name: p.displayName, role: p.role,
       goldPct: p.shares.goldPct, damagePct: p.shares.damagePct, damagePerGold: p.averages.damagePerGold,
       tankPct: p.shares.damageTakenPct, kpPct: p.shares.kpPct, givesBack: p.shares.damagePct > p.shares.goldPct,
     }))
-    .sort((a, b) => b.damagePct - a.damagePct)
+  // Lane order like every team list (DECISIONS 02/12); the common scale shows who gives back more.
+  return sortByRole(rows)
 }
 
 /** The common scale of the gold → damage dumbbells: the largest share, rounded up to 5 points. */

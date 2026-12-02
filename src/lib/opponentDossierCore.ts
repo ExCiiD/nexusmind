@@ -5,12 +5,13 @@
  * copied for Discord. Storage and Riot reads are in analystCore.ts.
  */
 import { buildMemberThreatMap, type ChampionStat } from './threatCore'
-import type { SharedScoutingEntry, TeamRole } from './team'
+import type { SharedScoutingEntry } from './team'
 import type {
   DossierDuo, DossierPlayerCard, DossierSnapshot, DossierThreat, DraftLogEntry, OpponentDossier, OpponentDossierView,
   TeamObjectivesSummary,
 } from './analyst'
 import { opponentKeyOf } from './analyst'
+import { compareRoles } from './roleOrder'
 
 export const DOSSIER_SNAPSHOT_VERSION = 1
 /** Ranked games read per player: 20 with a personal Riot key (§ 12 "reduced mode"), 50 with the production key. */
@@ -22,7 +23,6 @@ export const DUO_MIN_GAMES = 3
 export const POOL_CHANGE_MIN_GAMES = 5
 export const POOL_CHANGE_DAYS = 7
 
-const ROLE_ORDER: TeamRole[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 
 /** The scouted team matching an opponent key, if any. */
 export function scoutingFor(scouting: SharedScoutingEntry[], opponentKey: string): SharedScoutingEntry | null {
@@ -42,7 +42,7 @@ export function playerCards(scouted: SharedScoutingEntry | null, snapshot: Dossi
   const roster = (scouted?.roster ?? []).filter((m) => m.status === 'starter' || !m.status)
   return roster
     .slice()
-    .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+    .sort((a, b) => compareRoles(a.role, b.role))
     .map((m) => {
       const stats: ChampionStat[] = m.pool.map((p) => ({
         championKey: p.championKey, role: p.role, games: p.playRate ?? 0, winRate: p.winRate, masteryPoints: p.masteryPoints, kda: p.kda, tier: p.tier,

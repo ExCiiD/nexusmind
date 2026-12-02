@@ -21,6 +21,7 @@ import type { DatedSessionGame, GameSource } from './collectiveStatsCore'
 import type { RiotIdMember } from './teamSessionStatsCore'
 import { loadSessionMembers } from './sessionRosterCore'
 import { buildSessionsReview, type ReviewSessionMeta, type SessionsReview, type SessionsReviewOptions } from './sessionsReviewCore'
+import type { SessionGameRow } from './sessionCustomGames'
 
 export interface CollectiveRosterMember extends CollectiveMember { region: string | null }
 export interface CollectiveCustomGame { gameType: string; durationSec: number; participantsJson: string; gameDate?: string | Date | null }
@@ -110,7 +111,7 @@ async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: 
         if (!body) continue
         const playedAt = riotPlayedAt(body)
         if (playedAt != null && playedAt < from) continue
-        games.push({ ...matchLikeFromRiot(body), playedAt, source: 'flex' })
+        games.push({ ...matchLikeFromRiot(body), playedAt, source: 'flex', matchId: id } as DatedMatch)
       }
       done += chunk.length
       deps.onProgress?.(done, wanted.length)
@@ -127,6 +128,17 @@ async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: 
   // keeps the Combined rule (minTogether for all), as the page did.
   const rule = opts.source === 'scrim' || opts.source === 'tournament' ? 1 : minTogether
   const sessions = await sessionsP
+  // 02/12: a flex game of a team session counts as flex even when the flex lists did not give it (same match id: once).
+  // The scrim / tournament session games come with the imported ones (deps.customs, mergeSessionGames).
+  if (wantsFlex && sessions) {
+    const have = new Set(games.filter((g) => g.source === 'flex').map((g) => (g as { matchId?: string }).matchId).filter(Boolean))
+    for (const sg of sessions.games) {
+      if (sg.source !== 'flex' || have.has(sg.input.matchId)) continue
+      if (sg.playedAt != null && sg.playedAt < from) continue
+      have.add(sg.input.matchId)
+      games.push({ ...matchLikeFromRiot(sg.input.matchJson), playedAt: sg.playedAt, source: 'flex', matchId: sg.input.matchId } as DatedMatch)
+    }
+  }
   return collectiveStats(roster, games, {
     source: opts.source, period: opts.period, minTogether: rule, now, reference: deps.reference(), sessions: sessions ?? undefined,
   })
@@ -141,6 +153,7 @@ export interface SessionSheetData { games: DatedSessionGame[]; members: RiotIdMe
 
 export async function readSessionSheetGames(
   sb: SupabaseClient, groupId: string, fromMs: number, onProgress?: (done: number, total: number) => void,
+  opts: { timeline?: boolean } = {},
 ): Promise<SessionSheetData> {
   const [sessionsRes, members] = await Promise.all([
     sb.from('team_sessions').select('id, calendar_event_id, event_kind, event_title, event_starts_at, started_at, created_at').eq('group_id', groupId),
@@ -167,25 +180,53 @@ export async function readSessionSheetGames(
   const ids = rows.map((s) => s.id)
   const pages: string[][] = []
   for (let i = 0; i < ids.length; i += 50) pages.push(ids.slice(i, i + 50))
+  // The timeline summary is left out when only the match is needed (the imports list, mergeSessionGames).
+  const columns: string = opts.timeline === false ? 'id, session_id, match_id, created_at, match_json, our_team_id' : 'id, session_id, match_id, created_at, match_json, our_team_id, timeline_summary'
   let done = 0
   onProgress?.(0, pages.length)
   await Promise.all(pages.map(async (page) => {
     const { data } = await sb.from('team_session_games')
-      .select('id, session_id, match_id, created_at, match_json, our_team_id, timeline_summary').in('session_id', page).eq('status', 'fetched')
-    for (const g of (data ?? []) as Array<{ id: string; session_id: string; match_id: string; created_at: string; match_json: any; our_team_id: 100 | 200 | null; timeline_summary: unknown }>) {
+      .select(columns)
+      .in('session_id', page).eq('status', 'fetched')
+    for (const g of (data ?? []) as unknown as Array<{ id: string; session_id: string; match_id: string; created_at: string; match_json: any; our_team_id: 100 | 200 | null; timeline_summary: unknown }>) {
       if (!g.match_json) continue
       const at = riotPlayedAt(g.match_json) ?? (Date.parse(g.created_at) || null)
       if (at != null && at < fromMs) continue
       const source: GameSource = g.match_json?.info?.queueId === 440 ? 'flex' : kindOf.get(g.session_id) === 'tournament' ? 'tournament' : 'scrim'
       games.push({
         playedAt: at, source, sessionId: g.session_id,
-        input: { id: g.id, matchId: g.match_id, matchJson: g.match_json, ourTeamId: g.our_team_id, timelineSummary: g.timeline_summary },
+        input: { id: g.id, matchId: g.match_id, matchJson: g.match_json, ourTeamId: g.our_team_id, timelineSummary: g.timeline_summary ?? null },
       })
     }
     onProgress?.(++done, pages.length)
   }))
   return { games, members, sessions }
 }
+
+// ── 02/12: team session games as custom games (« capté automatiquement ») ──────────────────────────────────────
+
+const sessionRows = new Map<string, { at: number; rows: Promise<SessionGameRow[]> }>()
+const SESSION_ROWS_TTL_MS = 60_000
+
+/**
+ * Every team session game of the group (no timeline: the match only), for mergeSessionGames. Kept 60 s per group: the
+ * imports list, the Scrim / Tournoi stats and an import's duplicate check read it in a row.
+ */
+export function readSessionGameRows(sb: SupabaseClient, groupId: string, now = Date.now()): Promise<SessionGameRow[]> {
+  const hit = sessionRows.get(groupId)
+  if (hit && now - hit.at < SESSION_ROWS_TTL_MS) return hit.rows
+  const rows = readSessionSheetGames(sb, groupId, 0, undefined, { timeline: false }).then((d) => d.games.map((g): SessionGameRow => ({
+    id: g.input.id, sessionId: g.sessionId, matchId: g.input.matchId, playedAt: g.playedAt, source: g.source,
+    matchJson: g.input.matchJson, ourTeamId: g.input.ourTeamId,
+  })))
+  const entry = { at: now, rows }
+  sessionRows.set(groupId, entry)
+  rows.catch(() => { if (sessionRows.get(groupId) === entry) sessionRows.delete(groupId) })
+  return rows
+}
+export function resetSessionGameRowsForTests(): void { sessionRows.clear() }
+/** After a session game is deleted: the next list reads the group again. */
+export function forgetSessionGameRows(groupId?: string): void { if (groupId) sessionRows.delete(groupId); else sessionRows.clear() }
 
 // ── « Bilan des sessions » (02/12): docs/contracts/bilan-sessions.md ─────────────────────────────────────────────
 

@@ -31,10 +31,31 @@ describe('planGroupTeamSync', () => {
     expect(plan.add).toEqual([{ displayName: 'New', ign: 'New', tagLine: 'EUW', role: 'JUNGLE' }])
   })
 
-  it('uses the published lane when it is free, else the first free one', () => {
+  it('02/12: two trials on the same role and no starter anywhere: both stay on their role, no lane is filled for them', () => {
     const lanes: Record<string, string> = { 'a#euw': 'SUPPORT', 'b#euw': 'SUPPORT' }
     const plan = planGroupTeamSync([player('A#EUW'), player('B#EUW')], [], (k) => lanes[k])
-    expect(plan.add.map((a) => a.role)).toEqual(['SUPPORT', 'TOP'])
+    expect(plan.add.map((a) => a.role)).toEqual(['SUPPORT', 'SUPPORT'])
+  })
+
+  it('02/12 (Gridouu): a full roster plus a second Support trial keeps Support, never the Top fallback', () => {
+    const team = [
+      { id: 't', ign: 'Topper', tagLine: 'EUW', role: 'TOP' }, { id: 'j', ign: 'Jgl', tagLine: 'EUW', role: 'JUNGLE' },
+      { id: 'm', ign: 'Mid', tagLine: 'EUW', role: 'MID' }, { id: 'a', ign: 'Adc', tagLine: 'EUW', role: 'ADC' },
+      { id: 's', ign: 'Sxynix', tagLine: 'King', role: 'SUPPORT' },
+    ]
+    const group = [player('Topper#EUW'), player('Jgl#EUW'), player('Mid#EUW'), player('Adc#EUW'), player('Sxynix#King'), player('Gridouu#BAKA')]
+    const guestLane: Record<string, string> = { 'sxynix#king': 'SUPPORT', 'gridouu#baka': 'SUPPORT' }
+    expect(planGroupTeamSync(group, team, (k) => guestLane[k]).add).toEqual([{ displayName: 'Gridouu', ign: 'Gridouu', tagLine: 'BAKA', role: 'SUPPORT' }])
+    // Already put on Top by an older sync (and published so): the trial's role takes it back to Support.
+    const placed = [...team, { id: 'g', ign: 'Gridouu', tagLine: 'BAKA', role: 'TOP' }]
+    const plan = planGroupTeamSync(group, placed, (k) => guestLane[k], { adoptPublishedLanes: true })
+    expect(plan.update).toEqual([{ id: 'g', role: 'SUPPORT' }])
+    expect(plan.add).toEqual([])
+  })
+
+  it('a player with no lane at all still gets the first free one', () => {
+    const plan = planGroupTeamSync([player('A#EUW'), player('B#EUW')], [], (k) => (k === 'a#euw' ? 'TOP' : null))
+    expect(plan.add.map((a) => a.role)).toEqual(['TOP', 'JUNGLE'])
   })
 
   it('removes a duplicate of the same player', () => {

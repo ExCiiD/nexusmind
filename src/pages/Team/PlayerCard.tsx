@@ -24,11 +24,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { Role } from '@/lib/championRoles'
 import { RoleGlyph } from '@/components/team/RoleGlyph'
 import { CardGlare, TiltCard, parallax } from '@/components/team/TiltCard'
-import { AwardFrame } from '@/components/team/AwardFrame'
+import { AwardFrame, frameArtInset } from '@/components/team/AwardFrame'
 import { FlameGlow, useFlameFallback } from '@/components/team/LobbyFlames'
 import { awardFrameOf, awardStreak } from '@/lib/cardAwardCore'
-import { CardFrame } from '@/components/team/CardFrame'
-import { shownFrame, type CardFrameId } from '@/lib/cardFrameCore'
+import { DefaultFrame } from '@/components/team/CardFrame'
+import type { CardFrameId } from '@/lib/cardFrameCore'
 import { RenamedNote } from '@/components/team/RenamedNote'
 import { CardChampionArt } from './CardChampionArt'
 import { useChampionIconUrl } from '@/hooks/useChampionIconUrl'
@@ -81,19 +81,21 @@ function TeamCrest({ team }: { team: CardTeam }) {
   )
 }
 
-function CardFront({ member, role, team, artChampion, artSkin = 0, frame, onFlip }: {
+function CardFront({ member, role, team, artChampion, artSkin = 0, plain, onFlip }: {
   member: TeamMember
   role: Role
   team: CardTeam
   artChampion: string | null
   artSkin?: number
-  frame: CardFrameId | null
+  /** No award frame: the card wears the default frame of the player's choice (Lot 18). */
+  plain: boolean
   /** Absent: the live preview, not clickable. */
   onFlip?: () => void
 }) {
   const { t } = useTranslation()
   const name = member.displayName.trim() || member.ign || '?'
   const roleLabel = t(`team.roster.roles.${role}`, { defaultValue: role })
+  const [look] = useCardLook()
   return (
     <button
       type="button"
@@ -119,8 +121,8 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, frame, onFlip
       )}
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-[#0c0812]/85 via-[#0c0812]/35 to-transparent" />
 
-      {/* Lot 9: the frame the player wears (none without data behind it). */}
-      {frame && <CardFrame frame={frame} />}
+      {/* Lot 18: the default frame, only on a card without an award frame. */}
+      {plain && <DefaultFrame frame={look.defaultFrame} />}
 
       {/* Crest, role, role icon. */}
       <div className="absolute inset-x-0 top-[max(16px,8cqw)] flex flex-col items-center" style={{ transform: parallax(-4) }}>
@@ -397,6 +399,12 @@ function CardName({ name }: { name: string }) {
   )
 }
 
+/** The box a framed card's art lives in: the frame's opening (inset in cqw of the card), a size container of its own so the art scales with it. No inset: the content as is. */
+function Inset({ inset, children }: { inset: { l: number; r: number; t: number; b: number } | null; children: ReactNode }) {
+  if (!inset) return <>{children}</>
+  return <div className="absolute [container-type:inline-size]" style={{ left: `${inset.l}cqw`, right: `${inset.r}cqw`, top: `${inset.t}cqw`, bottom: `${inset.b}cqw` }}>{children}</div>
+}
+
 /**
  * The weekly awards won, bottom left of the front. Drawn in the card's `around` layer, ABOVE the award frame and the
  * flame (30/11): the user's frame art reaches into the card (Addicted's embers, the triple's ornaments), and no art may
@@ -496,7 +504,7 @@ interface PlayerCardProps {
 }
 
 export function PlayerCard({
-  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, frames = [], frameChoice = null, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen,
+  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen,
 }: PlayerCardProps) {
   const { t } = useTranslation()
   const [turned, setTurned] = useState(false)
@@ -504,9 +512,10 @@ export function PlayerCard({
   const riotId = member.ign ? `${member.ign}${member.tagLine ? `#${member.tagLine}` : ''}` : null
   // One award frame for all the awards held; the status frame only on a card without one.
   const awardFrame = awardFrameOf(holders.map((h) => h.kind))
-  const frame = awardFrame ? null : shownFrame(frames, frameChoice)
   const streak = awardStreak(holders)
   const flameFallback = useFlameFallback()
+  // The art fills the whole card, under the thin frame (no empty band between them); only the name and the badges keep to the frame's opening.
+  const inset = awardFrame ? frameArtInset(awardFrame) : null
 
   return (
     <TiltCard
@@ -518,8 +527,10 @@ export function PlayerCard({
       around={(
         <>
           {awardFrame && <AwardFrame frame={awardFrame} streak={streak} />}
-          <CardName name={member.displayName.trim() || member.ign || '?'} />
-          <AwardBadges holders={holders} totals={totals} />
+          <Inset inset={inset}>
+            <CardName name={member.displayName.trim() || member.ign || '?'} />
+            <AwardBadges holders={holders} totals={totals} />
+          </Inset>
         </>
       )}
       front={(
@@ -529,7 +540,7 @@ export function PlayerCard({
           team={team}
           artChampion={artChampion}
           artSkin={artSkin}
-          frame={frame}
+          plain={!awardFrame}
           onFlip={preview ? undefined : () => setTurned(true)}
         />
       )}

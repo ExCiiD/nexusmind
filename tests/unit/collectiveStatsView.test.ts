@@ -78,7 +78,7 @@ describe('weekly', () => {
 })
 
 describe('carryRows', () => {
-  it('sorts by damage share, marks who gives back more than they take, common scale', () => {
+  it('lane order, marks who gives back more than they take, common scale', () => {
     const rows = carryRows([player('lumi', 'SUPPORT', { s: { damagePct: 5.5, goldPct: 13 } }), player('rook', 'ADC', { s: { damagePct: 29.4, goldPct: 24.4 } })])
     expect(rows.map((r) => [r.memberId, r.givesBack])).toEqual([['rook', true], ['lumi', false]])
     expect(carryScale(rows)).toBe(30)

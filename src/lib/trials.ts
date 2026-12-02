@@ -197,11 +197,20 @@ export interface RosterEntry {
   roles: RosterRole[]
   /** Holds starter, sub or tryout: counted as a player (team sync, stats, Lobby cards). */
   plays: boolean
+  /**
+   * 02/12 (docs/contracts/player-status.md): the ONE player status shown everywhere (Champion Pool, Draft Sim, Lobby):
+   * 'trial' when the person holds tryout (an open trial wins), else 'starter' or 'sub'; null for the staff who do not
+   * play. Several players may share a lane and a lane may have no starter: nothing here fills a slot.
+   */
+  status: RosterStatus | null
   /** A member only. */
   isCaptain: boolean
   /** The latest trial file, for those who read the trials (owner, coach, manager, analyst), else null. */
   trialId: string | null
 }
+
+/** 02/12: titulaire / sub / essai (docs/contracts/player-status.md). */
+export type RosterStatus = 'starter' | 'sub' | 'trial'
 
 /** 30/11: cumulative roles of a person in the group (docs/contracts/roster.md). */
 export type RosterRole = 'owner' | 'coach' | 'manager' | 'analyst' | 'starter' | 'sub' | 'tryout'

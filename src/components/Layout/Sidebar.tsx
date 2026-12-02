@@ -7,7 +7,6 @@ import {
   TrendingUp,
   LogOut,
   ClipboardList,
-  ClipboardCheck,
   Settings,
   Film,
   FileSearch,
@@ -189,7 +188,7 @@ export function Sidebar() {
         { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
-        { to: '/sessions-review', icon: ClipboardCheck, label: t('nav.sessionsReview') },
+        // 02/12: « Bilan des sessions » is inside « Sessions d'équipe » (/sessions-review redirects there).
         ...(canTryouts ? [{ to: '/management?tab=trials', icon: UserSearch, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
       ],
     },

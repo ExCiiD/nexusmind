@@ -7,6 +7,7 @@ import type { TeamMember } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/useToast'
 import { isServerNotReadyError } from '@/lib/matchEventView'
+import { sortByRole } from '@/lib/roleOrder'
 
 /**
  * « Relancer Nyx »: reminds the players who haven't answered for the next match (a notification, and a Discord DM when
@@ -104,7 +105,6 @@ export function NextScrimBand({ groupId, next: given, compact, canRemind }: { gr
   )
 }
 
-const LANE_ORDER = ['top', 'jungle', 'mid', 'adc', 'support']
 const LANE_LABEL: Record<string, string> = { top: 'Top', jungle: 'Jungle', mid: 'Mid', middle: 'Mid', adc: 'ADC', bottom: 'ADC', support: 'Support', utility: 'Support' }
 
 /**
@@ -115,10 +115,7 @@ export function PhoneRoster({ members, next, canRemind }: { members: TeamMember[
   const { t } = useTranslation()
   if (members.length === 0) return null
   const stateOf = (m: TeamMember) => next?.players.find((p) => p.displayName.toLowerCase() === m.displayName.toLowerCase())?.state ?? null
-  const sorted = [...members].sort((a, b) => {
-    const ia = LANE_ORDER.indexOf(a.role?.toLowerCase()), ib = LANE_ORDER.indexOf(b.role?.toLowerCase())
-    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib)
-  })
+  const sorted = sortByRole(members)
   return (
     <div className="space-y-4 md:hidden">
     <ul className="space-y-2" data-testid="phone-roster">

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Loader2, Sword, Target, Trophy } from 'lucide-react'
+import { LayoutDashboard, Loader2, Target } from 'lucide-react'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
 import { ErrorState } from '@/components/ui/data-state'
 import { CollectiveStatsTab } from '@/pages/Team/CollectiveStatsTab'
-import { CustomGamesStatsTab } from '@/pages/Team/CustomGamesStatsTab'
+import { ImportSlotContext } from '@/pages/Team/CollectiveImports'
 import { TeamObjectivesTab } from '@/components/analyst/TeamObjectivesTab'
 import type { Team } from '@/lib/ipc'
 
@@ -24,13 +24,12 @@ export function TeamStatsPage() {
 
   const tabs = [
     { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
-    { id: 'scrim' as const, label: t('team.tabs.importsScrim'), icon: Sword },
-    { id: 'tournament' as const, label: t('team.tabs.importsTournament'), icon: Trophy },
     { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
+  const [importSlot, setImportSlot] = useState<HTMLElement | null>(null)
 
-  // The web adapter scopes team calls to the active group.
+    // The web adapter scopes team calls to the active group.
   const groupId = group?.id ?? null
   useEffect(() => {
     if (!groupId) { setTeam(null); return }
@@ -44,9 +43,16 @@ export function TeamStatsPage() {
   }, [groupId, attempt])
 
   return (
-    <div className="w-full space-y-4">
+    // From 768 px, a column of the window's height (main: 2 rem padding top and bottom): the lower panel of the Stats
+    // tab fills what is left (02/12).
+    <ImportSlotContext.Provider value={importSlot}>
+    <div className="flex w-full flex-col gap-4 md:min-h-[calc(100dvh-4rem)]">
       <TeamSectionHeader title={t('team.statsTitle')} subtitle={t('team.statsSubtitle')} section={section} />
-      <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
+      {/* The Stats tab's import controls sit at the right end of this row (ImportSlotContext, 02/12). */}
+      <div className="relative">
+        <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
+        <div ref={setImportSlot} className="absolute bottom-1.5 right-0 flex items-center" />
+      </div>
 
       {loading || (group && teamState === 'loading') ? (
         <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" aria-label={t('common.loading')} />
@@ -61,11 +67,10 @@ export function TeamStatsPage() {
         <ErrorState title={t('web.teamStats.loadFailed')} cause={t('web.teamStats.loadFailedCause')} onRetry={() => setAttempt((n) => n + 1)} />
       ) : (
         <>
-          {tab === 'dashboard' && <CollectiveStatsTab key={team.id} team={team} onOpenImports={setTab} />}
-          {tab === 'scrim' && <CustomGamesStatsTab key={team.id} team={team} gameType="scrim" readOnly />}
-          {tab === 'tournament' && <CustomGamesStatsTab key={team.id} team={team} gameType="tournament" readOnly />}
+          {tab === 'dashboard' && <CollectiveStatsTab key={team.id} team={team} />}
         </>
       )}
     </div>
+    </ImportSlotContext.Provider>
   )
 }

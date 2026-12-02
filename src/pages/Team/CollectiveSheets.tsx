@@ -2,7 +2,8 @@
  * Stats collectives, decision 02/12 (contract docs/contracts/lot13-stats-collectives.md § 6): the averages of every team
  * session sheet in the period and source — the figures the page did not show yet. Counters arrive as totals: divided
  * here by the games counted (or the games with a timeline for a timeline figure); the diffs and `…Pct` are already
- * means. A figure without data reads « — », never 0. The rules block reuses the session sheet's (CollectiveRules).
+ * means. A figure without data reads « — » (team) or says why (player), never 0. The rules block reuses the session
+ * sheet's (CollectiveRules).
  */
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +12,7 @@ import { perGameOf, pctOf } from '@/lib/collectiveStatsView'
 import { RulesSection } from '@/components/TeamSession/CollectiveRules'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { laneOf } from '@/lib/roleOrder'
 
 const dash = '—'
 const num = (v: number | null, d = 1) => (v == null ? dash : nf(v, d))
@@ -101,46 +103,94 @@ export function SessionSheetsTeam({ sheets, bare }: { sheets: SessionSheets; /**
   )
 }
 
-/** One player's sheets, averaged (inside the player detail). */
-export function SessionSheetsPlayer({ sheets, memberId }: { sheets: SessionSheets | null | undefined; memberId: string }) {
+/** A block with nothing to show says why, in one line (02/12: never an empty box nor a row of « — »). */
+function Why({ text }: { text: string }) {
+  return <p className="text-xs text-ink-low" data-why>{text}</p>
+}
+
+const normName = (s: string | null | undefined) => (s ?? '').toLowerCase().trim()
+
+/**
+ * One player's sheets, averaged (inside the player detail). The same blocks for every player, in the same order
+ * (02/12): timeline counters, against the lane opponent, objectives, extras, rules. A block that does not apply is the
+ * role's own version (the jungle has no plates: its objective participation stands there), a block without data says
+ * why in one line.
+ *
+ * The sheet's player is tied to the table row by verified puuid (collectiveStatsCore.sessionSheets); when that link is
+ * missing (`memberId` null: an account without a verified puuid on one side), the row's name finds it.
+ */
+export function SessionSheetsPlayer({ sheets, memberId, name, role }: { sheets: SessionSheets | null | undefined; memberId: string; name?: string; role?: string }) {
   const { t } = useTranslation()
+  const lane = laneOf(role)
   const p = sheets?.players.find((x) => x.memberId === memberId)
-  if (!p || p.gamesCounted === 0) return null
+    ?? (name ? sheets?.players.find((x) => x.memberId == null && normName(x.displayName) === normName(name)) : undefined)
+    ?? null
+  const head = (
+    <p className="text-xs text-ink-low">{p ? t('team.collective.sheets.playerTitle', { count: p.gamesCounted }) : t('team.collective.sheets.playerTitle', { count: 0 })}</p>
+  )
+  if (!sheets || !p || p.gamesCounted === 0) {
+    return (
+      <div className="space-y-2 border-t border-rule pt-3" data-player-sheets>
+        {head}
+        <Why text={!sheets ? t('team.collective.why.noSheets') : t('team.collective.why.notInSheets', { name: name ?? '' })} />
+      </div>
+    )
+  }
   const s = p.total
   const tl = s.gamesWithTimeline
-  const diff = (k: 'at10' | 'at15' | 'end') => `${signed(s[k].goldDiff)} gold · ${signed(s[k].xpDiff)} XP`
-  const ev = (e: typeof s.deaths) => (e ? t('team.collective.sheets.events', { total: num(perGameOf(e.total, p.gamesCounted)), early: e.early, isolated: e.isolated, judged: e.judged }) : dash)
+  const noTimeline = t('team.collective.why.noTimeline')
+  const diff = (k: 'at10' | 'at15' | 'end') => (s[k].goldDiff == null && s[k].xpDiff == null ? t('team.collective.why.noValue') : `${signed(s[k].goldDiff)} gold · ${signed(s[k].xpDiff)} XP`)
+  const ev = (e: typeof s.deaths) => (e ? t('team.collective.sheets.events', { total: num(perGameOf(e.total, p.gamesCounted)), early: e.early, isolated: e.isolated, judged: e.judged }) : noTimeline)
+  const objectives = s.objectives ?? []
+  const took = objectives.reduce((n, o) => n + o.ours, 0)
+  const joined = objectives.reduce((n, o) => n + o.participated, 0)
+  // The jungle has no lane plates: its share of the team's objectives stands in their place.
+  const laneLine = lane === 'JUNGLE'
+    ? <Line label={t('team.collective.sheets.objectiveShare')} value={took ? `${Math.round((joined / took) * 100)} %` : t('team.collective.why.noValue')} />
+    : <Line label={t('team.collective.sheets.plates')} value={num(perGameOf(s.plates, tl))} />
+  const vsTitle = lane === 'JUNGLE' ? t('team.collective.sheets.vsJungler') : lane === 'SUPPORT' ? t('team.collective.sheets.vsSupport') : t('team.collective.sheets.vsOpponent')
+  const vsTeam = (v: number | null) => (v == null ? (lane === 'SUPPORT' ? t('team.collective.why.notForSupport') : t('team.collective.why.noValue')) : `${signed(v)} %`)
   return (
     <div className="space-y-2 border-t border-rule pt-3" data-player-sheets>
-      <p className="text-xs text-ink-low">{t('team.collective.sheets.playerTitle', { count: p.gamesCounted })}</p>
+      {head}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Block title={t('team.collective.sheets.playerTimeline')} note={t('team.collective.sheets.perGameTimeline', { count: tl })}>
-          <Line label={t('team.collective.sheets.deathsBefore14')} value={num(perGameOf(s.deathsBefore14, tl))} />
-          <Line label={t('team.collective.sheets.isolatedDeaths')} value={num(perGameOf(s.isolatedDeathsAfter14, tl))} />
-          <Line label={t('team.collective.sheets.isolatedKills')} value={num(perGameOf(s.isolatedKills, tl))} />
-          <Line label={t('team.collective.sheets.plates')} value={num(perGameOf(s.plates, tl))} />
+        <Block title={t('team.collective.sheets.playerTimeline')} note={tl ? t('team.collective.sheets.perGameTimeline', { count: tl }) : undefined}>
+          {tl === 0 ? <Why text={noTimeline} /> : (
+            <>
+              <Line label={t('team.collective.sheets.deathsBefore14')} value={num(perGameOf(s.deathsBefore14, tl))} />
+              <Line label={t('team.collective.sheets.isolatedDeaths')} value={num(perGameOf(s.isolatedDeathsAfter14, tl))} />
+              <Line label={t('team.collective.sheets.isolatedKills')} value={num(perGameOf(s.isolatedKills, tl))} />
+              {laneLine}
+            </>
+          )}
         </Block>
-        <Block title={t('team.collective.sheets.vsOpponent')} note={t('team.collective.sheets.meanNote')}>
-          <Line label="10:00" value={diff('at10')} />
-          <Line label="15:00" value={diff('at15')} />
-          <Line label={t('team.collective.sheets.end')} value={diff('end')} />
-          <Line label={t('team.collective.sheets.goldVsTeam')} value={s.goldVsTeamAvgPct == null ? dash : `${signed(s.goldVsTeamAvgPct)} %`} />
-          <Line label={t('team.collective.sheets.xpVsTeam')} value={s.xpVsTeamAvgPct == null ? dash : `${signed(s.xpVsTeamAvgPct)} %`} />
+        <Block title={vsTitle} note={tl ? t('team.collective.sheets.meanNote') : undefined}>
+          {tl === 0 ? <Why text={noTimeline} /> : (
+            <>
+              <Line label="10:00" value={diff('at10')} />
+              <Line label="15:00" value={diff('at15')} />
+              <Line label={t('team.collective.sheets.end')} value={diff('end')} />
+              <Line label={t('team.collective.sheets.goldVsTeam')} value={vsTeam(s.goldVsTeamAvgPct)} />
+              <Line label={t('team.collective.sheets.xpVsTeam')} value={vsTeam(s.xpVsTeamAvgPct)} />
+            </>
+          )}
         </Block>
-        <Block title={t('team.collective.sheets.playerObjectives')} note={t('team.collective.sheets.participated')}>
-          {s.objectives?.length ? s.objectives.map((o) => (
+        <Block title={t('team.collective.sheets.playerObjectives')} note={objectives.length ? t('team.collective.sheets.participated') : undefined}>
+          {objectives.length ? objectives.map((o) => (
             <Line key={o.kind} label={t(`team.collective.sheets.kind.${o.kind}`, { defaultValue: o.kind })} value={`${o.participated} / ${o.ours}`} />
-          )) : <Line label={t('team.collective.sheets.playerObjectives')} value={dash} />}
+          )) : <Why text={tl === 0 ? noTimeline : t('team.collective.why.noObjectives')} />}
         </Block>
         <Block title={t('team.collective.sheets.extras')}>
           <Line label={t('team.collective.sheets.soloKills')} value={num(perGameOf(s.extras.soloKills, p.gamesCounted))} />
-          <Line label={t('team.collective.sheets.firstBlood')} value={s.extras.firstBloodShare == null ? dash : pct(s.extras.firstBloodShare * 100)} />
-          <Line label={t('team.collective.sheets.timeDead')} value={s.extras.timeDeadPct == null ? dash : `${nf(s.extras.timeDeadPct, 1)} %`} />
+          <Line label={t('team.collective.sheets.firstBlood')} value={s.extras.firstBloodShare == null ? t('team.collective.why.noValue') : pct(s.extras.firstBloodShare * 100)} />
+          <Line label={t('team.collective.sheets.timeDead')} value={s.extras.timeDeadPct == null ? t('team.collective.why.noValue') : `${nf(s.extras.timeDeadPct, 1)} %`} />
           <Line label={t('team.collective.sheets.deathsSummary')} value={ev(s.deaths)} />
           <Line label={t('team.collective.sheets.killsSummary')} value={ev(s.kills)} />
         </Block>
       </div>
-      {s.objectiveRules && s.objectiveRules.games > 0 && <RulesSection rules={s.objectiveRules} noTimeline={[]} games={s.objectiveRules.games} />}
+      {s.objectiveRules && s.objectiveRules.games > 0
+        ? <RulesSection rules={s.objectiveRules} noTimeline={[]} games={s.objectiveRules.games} />
+        : <Block title={t('prioRules.title')}><Why text={tl === 0 ? noTimeline : t('team.collective.why.noRules')} /></Block>}
     </div>
   )
 }

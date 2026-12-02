@@ -18,14 +18,23 @@
  * the window is restored and held above the others for a moment.
  */
 import type { BrowserWindow } from 'electron'
+import { busyLabels } from './busyWork'
 
 /** How long the window stays above the others when it is brought to the front. */
 const ON_TOP_MS = 400
 
 let throttled: BrowserWindow | null = null
 
+/** Work that needs the window kept on screen: a transcription the user is waiting for (02/12/2026). */
+export const KEEP_IN_FRONT_WORK = 'transcription'
+
+/**
+ * For a recorded GAME only. 02/12/2026: a meeting or review recording (manual capture) never calls this, and while a
+ * transcription runs the window is left as it is (the user is watching its progress).
+ */
 export function enterRecordingBackground(win: BrowserWindow | null | undefined): void {
   if (!win || win.isDestroyed()) return
+  if (busyLabels().includes(KEEP_IN_FRONT_WORK)) return
   try { win.webContents.setBackgroundThrottling(true) } catch { /* older Electron: still minimized */ }
   throttled = win
   if (!win.isMinimized()) win.minimize()

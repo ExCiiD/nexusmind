@@ -12,6 +12,7 @@ import type {
 } from './analyst'
 import { opponentKeyOf } from './analyst'
 import { patchOf } from './teamTimelineCore'
+import { compareRoles } from './roleOrder'
 
 const ROLE_ORDER: TeamRole[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 const isTeamRole = (r: string): r is TeamRole => (ROLE_ORDER as string[]).includes(r)
@@ -41,7 +42,7 @@ export function draftFromMatch(
       const role = normalizeRole(p.teamPosition || p.individualPosition)
       return { champion: String(p.championName ?? championName(p.championId) ?? '?'), role: isTeamRole(role) ? role : null }
     })
-    .sort((a, b) => (a.role ? ROLE_ORDER.indexOf(a.role) : 9) - (b.role ? ROLE_ORDER.indexOf(b.role) : 9))
+    .sort((a, b) => compareRoles(a.role, b.role))
   const bansOf = (teamId: number): string[] | null => {
     const team = (info.teams ?? []).find((t: any) => t.teamId === teamId)
     const ids = ((team?.bans ?? []) as any[])

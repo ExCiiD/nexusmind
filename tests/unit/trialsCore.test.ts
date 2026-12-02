@@ -104,6 +104,16 @@ describe('tryouts (29/11)', () => {
     expect(update).toHaveBeenCalledTimes(1)
   })
 
+  it('02/12: a new target role on a trial with a guest moves the guest\'s lane too (one source of truth)', async () => {
+    const rpc = vi.fn(() => Promise.resolve({ error: null }))
+    const sb = {
+      from: vi.fn(() => ({ update: () => ({ eq: () => Promise.resolve({ error: null }) }), select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { guest_id: 'gu1' }, error: null }) }) }) })),
+      rpc,
+    } as never
+    await updateCandidate(sb, 'c1', { role: 'SUPPORT' })
+    expect(rpc).toHaveBeenCalledWith('update_group_guest', { p_guest: 'gu1', p_patch: { lane: 'SUPPORT' } })
+  })
+
   it('updateCandidate reports a second trial file for the same guest as DUPLICATE', async () => {
     const sb = { from: vi.fn(() => ({ update: () => ({ eq: () => Promise.resolve({ error: { message: 'dup', code: '23505' } }) }) })) } as never
     await expect(updateCandidate(sb, 'c1', { guestId: 'gu1' })).rejects.toThrow('DUPLICATE')

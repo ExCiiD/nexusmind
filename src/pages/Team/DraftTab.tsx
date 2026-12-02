@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { championDisplayName } from '@/lib/championDisplay'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
@@ -27,6 +27,12 @@ import {
 import { TIER_COLOR } from '@/lib/poolView'
 import type { NameOf } from '@/hooks/useCollab'
 import { nf, fmtDate } from '@/lib/format'
+import { roleRank } from '@/lib/roleOrder'
+import { useCachedResource } from '@/hooks/useCachedResource'
+import { groupKey } from '@/lib/groupQueries'
+import { useTrialPools } from '@/pages/Team/TrialPoolSection'
+import { PlayerStatusBadge } from '@/components/team/PlayerStatusBadge'
+import { buildLaneCandidates, DRAFT_LANES, lineupStorageKey, parseLineup, resolveLineup, type DraftLane, type LaneCandidate, type Lineup } from '@/lib/draftLineupCore'
 
 export type { ThreatLevel, ChampionThreat }
 
@@ -309,6 +315,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
         const created = await window.api.createDraft(payload)
         setActiveId(created.id)
         savedId = created.id
+        if (savedLineup) storeLineup(savedLineup, created.id)
       }
       await loadDrafts()
       if (forSession && savedId) {
@@ -333,6 +340,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
     if (!activeId) return
     try {
       const d = await window.api.duplicateDraft(activeId)
+      if (savedLineup) storeLineup(savedLineup, d.id)
       await loadDrafts()
       loadDraft(d)
       toast({ title: t('team.draft.duplicated', { defaultValue: 'Draft duplicated' }) })
@@ -443,7 +451,49 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   }, [champions, search, roleFilter])
 
   const vsTeam = opponentTeams.find((t) => t.id === vsTeamId) ?? null
-  const poolTeam = poolView === 'mine' ? myTeam : vsTeam
+
+  // ── Lineup (DECISIONS 02/12): one player per lane among the lane's starters, subs and trial players; the lane's
+  // starter by default. The pools, threats and role guesses below read the picked five. Remembered per draft.
+  const lineupGroup = opponentsGroupId ?? groupId ?? null
+  const rosterQ = useCachedResource(lineupGroup ? groupKey(lineupGroup, 'roster') : null, () => window.api.rosterList(lineupGroup!))
+  const trialPools = useTrialPools(lineupGroup)
+  const laneCandidates = useMemo(() => buildLaneCandidates(
+    myTeam?.members ?? [],
+    rosterQ.data ?? [],
+    trialPools.available ? DRAFT_LANES.flatMap((l) => trialPools.byRole[l] ?? []) : [],
+  ), [myTeam, rosterQ.data, trialPools.available, trialPools.byRole])
+  const [savedLineup, setSavedLineup] = useState<Lineup | null>(null)
+  useEffect(() => {
+    if (!myTeam) return
+    try { setSavedLineup(parseLineup(localStorage.getItem(lineupStorageKey(myTeam.id, activeId)))) } catch { setSavedLineup(null) }
+  }, [myTeam, activeId])
+  const lineup = useMemo(() => resolveLineup(laneCandidates, savedLineup), [laneCandidates, savedLineup])
+  const storeLineup = (next: Lineup, draftId: string | null) => {
+    if (!myTeam) return
+    try { localStorage.setItem(lineupStorageKey(myTeam.id, draftId), JSON.stringify(next)) } catch { /* no memory */ }
+  }
+  const pickForLane = (lane: DraftLane, key: string) => {
+    const next = { ...(savedLineup ?? {}), [lane]: key }
+    setSavedLineup(next)
+    storeLineup(next, activeId)
+  }
+  // The picked five as a team: members as they are, a trial player as a member whose pool is the trial's pool.
+  const lineupTeam = useMemo<Team | null>(() => {
+    if (!myTeam) return null
+    const members: TeamMember[] = []
+    for (const lane of DRAFT_LANES) {
+      const c = lineup[lane]
+      if (!c) continue
+      if (c.memberId) { const m = myTeam.members?.find((x) => x.id === c.memberId); if (m) members.push(m) }
+      else {
+        const cand = c.trialId ? DRAFT_LANES.flatMap((l) => trialPools.byRole[l] ?? []).find((x) => x.id === c.trialId) : undefined
+        const entries = cand ? trialPools.poolOf(cand)?.entries ?? [] : []
+        members.push({ id: lineupMemberId(c), teamId: myTeam.id, displayName: c.name, role: lane, champPool: entries } as TeamMember)
+      }
+    }
+    return { ...myTeam, members }
+  }, [myTeam, lineup, trialPools])
+  const poolTeam = poolView === 'mine' ? lineupTeam : vsTeam
 
   // Threat map for the OPPONENT team — used to highlight dangerous picks in
   // the main champion grid (and ONLY there — the champion-pool sidebar on
@@ -458,8 +508,8 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   // My own team's threats — needed only to cross-reference against the
   // opponent's for "prio pick" detection (a champion strong on both sides).
   const myTeamThreats = useMemo(
-    () => buildTeamThreatMap(myTeam),
-    [myTeam],
+    () => buildTeamThreatMap(lineupTeam),
+    [lineupTeam],
   )
   const prioPicks = useMemo(
     () => buildPrioPickMap(myTeamThreats, opponentThreats),
@@ -477,12 +527,12 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   // pool (if it's our side) or the opponent's pool (if scouted). When a pick
   // isn't in any pool we fall back to a tag-based heuristic, last resort "?".
   const blueRoles = useMemo(
-    () => computeRoleDistribution(draft.bluePicks.map((o) => o[0] ?? null), myTeamSide === 'blue' ? myTeam : vsTeam, champions),
-    [draft.bluePicks, myTeam, vsTeam, myTeamSide, champions],
+    () => computeRoleDistribution(draft.bluePicks.map((o) => o[0] ?? null), myTeamSide === 'blue' ? lineupTeam : vsTeam, champions),
+    [draft.bluePicks, lineupTeam, vsTeam, myTeamSide, champions],
   )
   const redRoles = useMemo(
-    () => computeRoleDistribution(draft.redPicks.map((o) => o[0] ?? null), myTeamSide === 'red' ? myTeam : vsTeam, champions),
-    [draft.redPicks, myTeam, vsTeam, myTeamSide, champions],
+    () => computeRoleDistribution(draft.redPicks.map((o) => o[0] ?? null), myTeamSide === 'red' ? lineupTeam : vsTeam, champions),
+    [draft.redPicks, lineupTeam, vsTeam, myTeamSide, champions],
   )
 
   const sessionBanner = forSession && (
@@ -699,6 +749,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
         myTeamName={myTeam?.name}
         opponentName={vsTeam?.name}
         usedChampions={usedAnywhere}
+        lineup={poolView === 'mine' && lineupTeam ? { candidates: laneCandidates, picked: lineup, onPick: pickForLane } : undefined}
       />
     </div>
     </>
@@ -1096,8 +1147,10 @@ function ThreatLegend() {
 // Right sidebar: champion pool, switchable between My team and Opponent
 // ──────────────────────────────────────────────────────────────────────────
 function PoolSidebar({
-  poolTeam, poolView, onSwitch, hasOpponent, myTeamName, opponentName, usedChampions,
+  poolTeam, poolView, onSwitch, hasOpponent, myTeamName, opponentName, usedChampions, lineup,
 }: {
+  /** « Mon équipe » view: the lane rows with the lineup picker (DECISIONS 02/12). */
+  lineup?: { candidates: Record<DraftLane, LaneCandidate[]>; picked: Record<DraftLane, LaneCandidate | null>; onPick: (lane: DraftLane, key: string) => void }
   poolTeam: Team | null
   poolView: 'mine' | 'opponent'
   onSwitch: (v: 'mine' | 'opponent') => void
@@ -1151,6 +1204,23 @@ function PoolSidebar({
             ? t('team.draft.noMyTeam', { defaultValue: 'No active team selected. Create or pick one above.' })
             : t('team.draft.noOpponentPool', { defaultValue: 'No opponent assigned to this draft. Pick one in the toolbar.' })}
         </p>
+      ) : lineup ? (
+        <div className="space-y-2">
+          {DRAFT_LANES.map((lane) => {
+            const picked = lineup.picked[lane]
+            const m = picked ? (poolTeam.members ?? []).find((x) => x.id === lineupMemberId(picked)) : undefined
+            if (!picked || !m) {
+              return (
+                <p key={lane} className="flex items-baseline gap-1.5 border-b border-rule pb-2 text-[13px] text-ink-low last:border-b-0">
+                  {t('team.draft.lineupNobody')}<span className="ml-auto shrink-0 text-[11.5px]">{lane}</span>
+                </p>
+              )
+            }
+            const header = <LanePicker lane={lane} candidates={lineup.candidates[lane]} picked={picked} onPick={(k) => lineup.onPick(lane, k)} />
+            return <MemberPoolBlock key={lane} member={m} usedChampions={usedChampions} entries={picked.memberId ? undefined : m.champPool ?? NO_ENTRIES} header={header} />
+          })}
+          <TierLegend />
+        </div>
       ) : (poolTeam.members ?? []).length === 0 ? (
         <p className="text-xs text-hextech-text-dim italic text-center py-4 px-2">
           {t('team.draft.noMembers', { defaultValue: 'No members on this team yet.' })}
@@ -1160,14 +1230,8 @@ function PoolSidebar({
           {(poolTeam.members ?? [])
             .slice() // avoid in-place sort of the original array reference
             .sort((a, b) => roleOrder(a.role) - roleOrder(b.role))
-            .map((m) => (
-              <MemberPoolBlock key={m.id} member={m} usedChampions={usedChampions} />
-            ))}
-          <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[11.5px] text-ink-low">
-            {(['main', 'comfort', 'flex', 'new'] as const).map((tier) => (
-              <span key={tier} className="flex items-center gap-1"><span aria-hidden className="h-2.5 w-2.5 rounded-sm border-2" style={{ borderColor: TIER_COLOR[tier] }} />{tier}</span>
-            ))}
-          </p>
+            .map((m) => <MemberPoolBlock key={m.id} member={m} usedChampions={usedChampions} />)}
+          <TierLegend />
         </div>
       )}
     </Card>
@@ -1175,12 +1239,53 @@ function PoolSidebar({
 }
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
+/** The shared lane order (src/lib/roleOrder.ts): Riot spellings too, a missing role last. */
 function roleOrder(r: string): number {
-  const i = ROLE_ORDER.indexOf(r.toUpperCase())
-  return i === -1 ? 99 : i
+  return roleRank(r)
 }
 
-function MemberPoolBlock({ member, usedChampions }: {
+const NO_ENTRIES: ChampionPoolEntry[] = []
+
+/** A lane's player: a menu when the lane has a sub or a trial player, the status badge beside. */
+function TierLegend() {
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[11.5px] text-ink-low">
+      {(['main', 'comfort', 'flex', 'new'] as const).map((tier) => (
+        <span key={tier} className="flex items-center gap-1"><span aria-hidden className="h-2.5 w-2.5 rounded-sm border-2" style={{ borderColor: TIER_COLOR[tier] }} />{tier}</span>
+      ))}
+    </p>
+  )
+}
+
+/** The pool team's member id of a lineup pick (a guest or trial player has no team member). */
+function lineupMemberId(c: LaneCandidate): string {
+  return c.memberId ?? `cand:${c.key}`
+}
+
+function LanePicker({ lane, candidates, picked, onPick }: { lane: DraftLane; candidates: LaneCandidate[]; picked: LaneCandidate; onPick: (key: string) => void }) {
+  const { t } = useTranslation()
+  return (
+    <p className="mb-1 flex items-center gap-1.5">
+      {candidates.length > 1 ? (
+        <select value={picked.key} onChange={(e) => onPick(e.target.value)}
+          aria-label={t('team.draft.lineupPick', { lane })} title={t('team.draft.lineupPick', { lane })}
+          className="min-w-0 max-w-[170px] truncate rounded border border-rule bg-ground px-1 py-0.5 text-[13px] font-bold text-ink-hi">
+          {candidates.map((c) => <option key={c.key} value={c.key}>{c.name} · {c.status === 'starter' ? t('playerStatus.starter') : c.status === 'sub' ? t('playerStatus.sub') : t('playerStatus.trial')}</option>)}
+        </select>
+      ) : (
+        <span className="truncate text-[13px] font-bold text-ink-hi">{picked.name}</span>
+      )}
+      <PlayerStatusBadge status={picked.status} />
+      <span className="ml-auto shrink-0 text-[11.5px] text-ink-low">{lane}</span>
+    </p>
+  )
+}
+
+function MemberPoolBlock({ member, usedChampions, entries, header }: {
+  /** A trial player's pool, given (not read from the team roster). */
+  entries?: ChampionPoolEntry[]
+  /** Replaces the name line (the lineup picker). */
+  header?: ReactNode
   member: TeamMember
   /** Champions already in the draft — greyed out in the displayed pool. */
   usedChampions: Set<string>
@@ -1189,12 +1294,13 @@ function MemberPoolBlock({ member, usedChampions }: {
   const [pool, setPool] = useState<ChampionPoolEntry[]>([])
 
   useEffect(() => {
+    if (entries) { setPool(entries); return }
     let cancelled = false
     window.api.listChampionPool(member.id)
       .then((p) => { if (!cancelled) setPool(p) })
       .catch(() => { /* keep empty */ })
     return () => { cancelled = true }
-  }, [member.id])
+  }, [member.id, entries])
 
   // Filter to the member's assigned role only — a TOP laner's draft pool
   // shouldn't show off-role flex picks (Braum on a TOP main, etc.).
@@ -1215,10 +1321,12 @@ function MemberPoolBlock({ member, usedChampions }: {
   const ordered = (['main', 'comfort', 'flex', 'new'] as const).flatMap((tier) => groups[tier])
   return (
     <div className="border-b border-rule pb-2 last:border-b-0">
-      <p className="mb-1 flex items-baseline gap-1.5">
-        <span className="truncate text-[13px] font-bold text-ink-hi">{member.displayName}</span>
-        <span className="ml-auto shrink-0 text-[11.5px] text-ink-low">{member.role}</span>
-      </p>
+      {header ?? (
+        <p className="mb-1 flex items-baseline gap-1.5">
+          <span className="truncate text-[13px] font-bold text-ink-hi">{member.displayName}</span>
+          <span className="ml-auto shrink-0 text-[11.5px] text-ink-low">{member.role}</span>
+        </p>
+      )}
       {pool.length === 0 || ordered.length === 0 ? (
         <p className="text-xs italic text-ink-low">{t('team.draft.poolEmpty')}</p>
       ) : (

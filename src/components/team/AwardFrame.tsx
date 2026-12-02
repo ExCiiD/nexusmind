@@ -29,16 +29,16 @@ export const AWARD_FRAME_URLS: Record<AwardFrameId, string> = {
 /**
  * Lot 15 corr. 8 (02/12): the HD frames (1080 x 1890 in docs/design/refonte-ui/cadres-v3/hd, 720 x 1260 here) are drawn as a
  * 9-slice around their measured opening (FRAME_OPENINGS, from scripts/dev/process-hd-frames.mjs, fractions of the frame box):
- * corners and edges at 70 % of their thickness (never more than the box allows: card + 10 % on the sides and below, a 0.3 card
- * width band above for crowns and wings), edges stretched along their length only, the opening 1 % of the card width (3 px at
- * 300) inside the card edge so the champion fills the card. Everything is in cqw (the card is a container; its height is 1.75
- * times its width), so the frame follows the card at any size. The frame never changes the slot of its card (RosterTab).
+ * corners and edges at 70 % of their thickness, edges stretched along their length only. Since 02/12 the OUTER edge of the frame is the
+ * card's edge (every card has the same outer size, framed or not); crowns and wings overflow above, into the band every slot
+ * reserves; the art shrinks to the opening (frameArtInset). Everything is in cqw (the card is a container; its height is 1.75
+ * times its width), so the frame follows the card at any size.
  */
 export const FRAME_BOX = 0.1
 /** The box above the card for crowns and wings, in card widths (the prototype's 90 px at 300). */
 export const CROWN_BAND = 0.3
-const THICKNESS = 0.7
-const INSET = 1 // cqw
+// 0.7 x 0.45: the user found the frames too thick and the cards too small (02/12): the art now fills the WHOLE card, under the frame.
+const THICKNESS = 0.43
 const SRC_W = 720
 const SRC_H = 1260
 // The frame box in cqw: 120 wide, 210 tall; the card sits at (10, 17.5), 100 x 175.
@@ -46,29 +46,47 @@ const FRAME_OPENINGS: Record<AwardFrameId, { l: number; t: number; r: number; b:
 
 function slice9(frame: AwardFrameId) {
   const o = FRAME_OPENINGS[frame]
-  // Border thickness in cqw: the opening's own margin x 0.7, capped by what the box allows around the card.
-  const cap = { l: 10 + INSET, r: 10 + INSET, b: 17.5 + INSET, t: 17.5 + INSET + CROWN_BAND * 100 }
+  // Border thickness in cqw: the opening's own margin x 0.7 (Lot 15 corr. 8).
   const own = { l: o.l * 120, r: o.r * 120, t: o.t * 210, b: o.b * 210 }
-  const dst = { l: Math.min(own.l * THICKNESS, cap.l), r: Math.min(own.r * THICKNESS, cap.r), t: Math.min(own.t * THICKNESS, cap.t), b: Math.min(own.b * THICKNESS, cap.b) }
+  const dst = { l: own.l * THICKNESS, r: own.r * THICKNESS, t: own.t * THICKNESS, b: own.b * THICKNESS }
+  // The top border is as thick as the sides inside the card; what is thicker (crown, wings) overflows ABOVE the card.
+  const over = Math.max(0, dst.t - dst.l)
   return {
     dst,
+    over,
     src: { l: Math.round(o.l * SRC_W), r: Math.round(o.r * SRC_W), t: Math.round(o.t * SRC_H), b: Math.round(o.b * SRC_H) },
   }
 }
 
+/**
+ * Lot 17 follow-up (02/12): the frame's OUTER edge is the card's edge, so a framed card is exactly as big as a bare one. The art
+ * (and the name, the badges) shrink to the frame's opening: this is its inset from the card, in cqw (card = 100 wide, 175 tall).
+ */
+export function frameArtInset(frame: AwardFrameId): { l: number; r: number; t: number; b: number } {
+  const { dst } = slice9(frame)
+  return { l: dst.l, r: dst.r, t: dst.l, b: dst.b }
+}
+
+/** The fire's outline of a framed card, in % of the frame box (LobbyFlames): the frame's outer edge, the card's edge. */
+export function frameOutline(frame: AwardFrameId): { x0: number; y0: number; x1: number; y1: number } {
+  const { over } = slice9(frame)
+  return { x0: (10 / 120) * 100, x1: (110 / 120) * 100, y0: ((17.5 - over) / 210) * 100, y1: ((17.5 + 175) / 210) * 100 }
+}
+
 export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?: number }) {
   const url = AWARD_FRAME_URLS[frame]
-  const { dst, src } = slice9(frame)
-  // The 9-slice box, relative to the frame box (which starts 10 / 17.5 cqw before the card).
-  const left = 10 + INSET - dst.l
-  const top = 17.5 + INSET - dst.t
+  const { dst, src, over } = slice9(frame)
+  const o = frameOutline(frame)
+  // The 9-slice box, relative to the frame box (which starts 10 / 17.5 cqw before the card): outer edge = the card's edge.
+  const left = 10
+  const top = 17.5 - over
   const box: CSSProperties = {
     position: 'absolute',
     boxSizing: 'border-box',
     left: `${left}cqw`,
     top: `${top}cqw`,
-    width: `${100 - 2 * INSET + dst.l + dst.r}cqw`,
-    height: `${175 - 2 * INSET + dst.t + dst.b}cqw`,
+    width: '100cqw',
+    height: `${175 + over}cqw`,
     borderStyle: 'solid',
     borderColor: 'transparent',
     borderWidth: `${dst.t}cqw ${dst.r}cqw ${dst.b}cqw ${dst.l}cqw`,
@@ -77,7 +95,7 @@ export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?
     borderImageRepeat: 'stretch',
   }
   return (
-    <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} className="pointer-events-none absolute inset-[-10%]">
+    <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} data-outline={`${o.x0},${o.y0},${o.x1},${o.y1}`} className="pointer-events-none absolute inset-[-10%]">
       <div className="absolute inset-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]">
         <div style={box} className="select-none" />
         {/* The MVP's sweeping light, on every frame that includes the MVP, masked by the same 9-slice. */}
@@ -102,7 +120,7 @@ export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?
 }
 
 /** What every Lobby slot reserves around its card, framed or not (so all slots are identical): the frame box on the sides and below, the crown band above (in card heights on top and below). */
-export const SLOT_RESERVE: { x: number; top: number; bottom: number } = { x: FRAME_BOX + 0.05, top: (FRAME_BOX * 1.75 + CROWN_BAND) / 1.75, bottom: FRAME_BOX + 0.05 }
+export const SLOT_RESERVE: { x: number; top: number; bottom: number } = { x: 0.03, top: CROWN_BAND / 1.75, bottom: 0.03 }
 
 export interface FrameReach {
   /** Past each side, in card widths. */
