@@ -61,12 +61,12 @@ export interface Kpi { id: string; label: string; value: string; big?: boolean; 
 
 export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) {
   return (
-    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-3 border-y border-rule py-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] lg:divide-x lg:divide-rule')} data-kpis>
+    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-3 border-y border-rule py-2.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] lg:divide-x lg:divide-rule xl:py-3')} data-kpis>
       {kpis.map((k) => (
         <div key={k.id} className={cn('min-w-0', compact ? 'bg-surface p-3' : 'lg:px-5 lg:first:pl-0')}>
           <p className="text-xs text-ink-low">{k.label}</p>
           <div className="mt-0.5 flex items-end gap-3">
-            <span className={cn('whitespace-nowrap font-display font-bold leading-none tabular-nums text-ink-hi', k.big && !compact ? 'text-3xl xl:text-4xl' : 'text-2xl')}>{k.value}</span>
+            <span className={cn('whitespace-nowrap font-display font-bold leading-none tabular-nums text-ink-hi', k.big && !compact ? 'text-2xl xl:text-4xl' : 'text-xl xl:text-2xl')}>{k.value}</span>
             {!compact && k.spark && <Sparkline values={k.spark} width={k.big ? 96 : 72} height={20} className="mb-0.5 hidden xl:block" />}
           </div>
           {k.bar && !compact && (
@@ -75,7 +75,7 @@ export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) 
             </div>
           )}
           {(k.sub || k.delta) && (
-            <p className="mt-1 text-[11px] leading-snug text-ink-low">
+            <p className="mt-1 text-[11px] leading-snug text-ink-low max-xl:truncate">
               {k.sub}{k.sub && k.delta ? ' · ' : ''}{k.delta}
             </p>
           )}
@@ -145,7 +145,13 @@ const TEAM_ROW_BG = 'bg-[color-mix(in_srgb,var(--accent)_16%,var(--raised))]'
 /** The highlight of a team best / worst cell (decision 02/12: inside the team only). */
 export const extremeTint = (e: Extreme) => `color-mix(in srgb, var(--${e === 'best' ? 'win' : 'grave'}) 24%, transparent)`
 
-export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, statusOf, weeklyOf, extremes, selectedId, onSelect }: {
+export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, markOf, statusOf, weeklyOf, extremes, selectedId, onSelect, outOf, nameOf, teamLabel }: {
+  /** Lot 20: a player the « Joueurs » menu leaves out of the averages: greyed, « hors moyenne ». */
+  outOf?: (p: SynergyPlayerStats) => boolean
+  /** Lot 20: « Toi » for the player's own row. */
+  nameOf?: (p: SynergyPlayerStats) => string
+  /** Lot 20: « Équipe · 5 cochés ». */
+  teamLabel?: string
   rows: SynergyPlayerStats[]
   guests: SynergyPlayerStats[]
   totals: TeamTotals | null
@@ -194,18 +200,20 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
     const href = trialFileHref(mark)
     const on = selectedId === p.memberId
     const status = statusOf?.(p) ?? null
+    const out = outOf?.(p) ?? false
     return (
-      <tr key={p.memberId} onClick={() => onSelect(p.memberId)} aria-selected={on} data-guest-row={mark ? mark.kind : undefined} data-status={status ?? undefined}
-        className={cn('cursor-pointer border-t border-rule transition-colors hover:bg-ink/[0.04]', few && 'opacity-60', on && 'bg-brand/[0.07]', firstGuest && idx > 0 && 'border-t-2 border-t-rule-strong')}>
+      <tr key={p.memberId} onClick={() => onSelect(p.memberId)} aria-selected={on} data-guest-row={mark ? mark.kind : undefined} data-status={status ?? undefined} data-out={out ? 'true' : undefined}
+        className={cn('cursor-pointer border-t border-rule transition-colors hover:bg-ink/[0.04]', (few || out) && 'opacity-55', on && 'bg-brand/[0.07]', firstGuest && idx > 0 && 'border-t-2 border-t-rule-strong')}>
         <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1 pl-2.5 pr-2', on ? 'bg-raised' : 'bg-surface')}
           style={status ? { boxShadow: `inset 3px 0 0 ${STATUS_COLOR[status]}` } : undefined} title={status ? t(`playerStatus.${status}`) : undefined}>
           <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(p.memberId) }} className="block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
             <span className="flex items-baseline gap-1.5">
               {href
-                ? <Link to={href} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink-hi hover:underline">{p.displayName}</Link>
-                : <span className="font-semibold text-ink-hi">{p.displayName}</span>}
+                ? <Link to={href} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink-hi hover:underline">{nameOf?.(p) ?? p.displayName}</Link>
+                : <span className="font-semibold text-ink-hi">{nameOf?.(p) ?? p.displayName}</span>}
               <span className="text-[10px] text-ink-low">{t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })}</span>
               {mark && <GuestTag kind={mark.kind} />}
+              {out && <span className="text-[10px] text-ink-low">· {t('team.lot20.outOfAverage')}</span>}
             </span>
           </button>
         </td>
@@ -237,7 +245,7 @@ export function PlayersTable({ rows, guests, totals, sortKey, sortDir, onSort, m
             <tr className={cn('border-t-2 border-t-brand font-bold', TEAM_ROW_BG)} data-team-row>
               <td className={cn('sticky left-0 z-10 whitespace-nowrap py-1.5 pl-2 pr-2', TEAM_ROW_BG)} title={t('team.collective.teamRowHint')}>
                 {/* The text colour, not the accent: on the tinted row the accent falls under 3:1 on light palettes. */}
-                <span className="text-ink-hi">{t('team.collective.teamRow')}</span>
+                <span className="text-ink-hi">{teamLabel ?? t('team.collective.teamRow')}</span>
               </td>
               {weeklyOf && <td />}
               {cols.map((c) => <td key={c.key} className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-ink-hi">{c.team ? c.team(totals) : '—'}</td>)}

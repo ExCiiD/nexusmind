@@ -11,7 +11,7 @@ import type { ClipRange } from '@/lib/clipEdit'
 import type { DiscordWebhook } from '@/lib/ipc'
 import { YoutubeTermsNote, markYoutubeTermsSeen } from './YoutubeTermsNote'
 import { DiscordLinkDialog } from './DiscordLinkDialog'
-import { YOUTUBE_VERIFY_URL, youtubeErrorCode } from '@/lib/youtubeQueue'
+import { YOUTUBE_VERIFY_URL, formatMbPerSec, youtubeErrorCode } from '@/lib/youtubeQueue'
 
 /** Discord takes a file up to 8 MB; above, the clip goes through a temporary link. */
 const MAX_DISCORD_BYTES = 8 * 1024 * 1024
@@ -31,7 +31,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
   /** The clip is in Mes clips (lists to refresh). */
   onSaved: (clip: { id: string; title: string }) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const navigate = useNavigate()
   const ytAvailable = useYoutubeUploadAvailable()
@@ -42,6 +42,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
   const [file, setFile] = useState<{ filePath: string; fileSize: number } | null>(null)
   const [ytConnected, setYtConnected] = useState<boolean | null>(null)
   const [ytProgress, setYtProgress] = useState<number | null>(null)
+  const [ytSpeed, setYtSpeed] = useState<number | null>(null)
   const [hooks, setHooks] = useState<DiscordWebhook[] | null>(null)
   const [hookId, setHookId] = useState('')
   const [result, setResult] = useState<{ kind: 'youtube' | 'link'; url: string } | null>(null)
@@ -58,7 +59,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
   }, [step, ytAvailable])
   useEffect(() => {
     if (busy !== 'youtube') return
-    return window.api.onYoutubeUploadProgress?.((d: { percent: number }) => setYtProgress(d.percent))
+    return window.api.onYoutubeUploadProgress?.((d: { percent: number; bytesPerSec?: number | null }) => { setYtProgress(d.percent); setYtSpeed(d.bytesPerSec ?? null) })
   }, [busy])
   useEffect(() => {
     if (step !== 'discord') return
@@ -98,7 +99,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
         if (code === 'YOUTUBE_CHANNEL_UNVERIFIED') setYtUnverified(true)
         toast({ title: t(`recording.clip.youtubeErrors.${code}`), variant: 'destructive' })
       } else toast({ title: t(kind === 'discord' ? 'recording.clip.discordFailed' : 'recording.clip.actionFailed'), variant: 'destructive' })
-    } finally { setBusy(null); setYtProgress(null) }
+    } finally { setBusy(null); setYtProgress(null); setYtSpeed(null) }
   }
 
   const save = () => run('save', async () => {
@@ -118,6 +119,12 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
     setResult({ kind: 'youtube', url: res.url })
     toast({ title: t('recording.clip.youtubeDone'), variant: 'gold' })
   })
+  /** « YouTube 45 % · 2,1 Mo/s » once the first piece is sent (03/12/2026). */
+  const ytProgressLabel = () => {
+    const speed = formatMbPerSec(ytSpeed, i18n.language)
+    const percent = Math.round(ytProgress ?? 0)
+    return speed ? t('recording.clip.youtubeProgressSpeed', { percent, speed }) : t('recording.clip.youtubeProgress', { percent })
+  }
   const hook = hooks?.find((h) => h.id === hookId) ?? null
   const bigFile = !!file && file.fileSize > MAX_DISCORD_BYTES
   const discord = () => run('discord', async () => {
@@ -178,7 +185,7 @@ export function ClipSaveDialog({ recordingId, range, onClose, onSaved }: {
             <div className="flex flex-wrap gap-2">
               {ytAvailable && (ytConnected === false
                 ? choice('youtube', Youtube, t('recording.clip.youtubeConnect'), () => navigate('/settings'))
-                : choice('youtube', Youtube, busy === 'youtube' && ytProgress != null ? t('recording.clip.youtubeProgress', { percent: Math.round(ytProgress) }) : t('recording.clip.youtube'), () => void youtube(), ytConnected === null))}
+                : choice('youtube', Youtube, busy === 'youtube' && ytProgress != null ? ytProgressLabel() : t('recording.clip.youtube'), () => void youtube(), ytConnected === null))}
               {choice('discord', Send, t('recording.clip.dialog.discord'), () => setStep('discord'))}
               {choice('link', Link2, t('recording.clip.dialog.tempLink'), () => setStep('link'))}
             </div>

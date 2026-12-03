@@ -8,8 +8,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { RoleGlyph } from '@/components/team/RoleGlyph'
 import { AscendMark } from '@/components/Brand/AscendMark'
-import { gamesOf, rankEmblemUrl, rankLabel, rankWinRate, type QueueRank, type Tier } from '@/lib/rankCore'
-import type { LftRole } from '@/lib/lftCore'
+import { APEX_TIERS, gamesOf, rankEmblemUrl, rankWinRate, type QueueRank, type Tier } from '@/lib/rankCore'
+import { lftRankLabel, type LftRole } from '@/lib/lftCore'
 import { initialsOf } from '@/lib/playerCard'
 import { alpha, FONT_BODY, FONT_DISPLAY, FONT_MONO, INK, TEXT_DIM, type LftAccent } from './theme'
 import type { LftRankState } from './types'
@@ -38,13 +38,15 @@ export function PosterRoot({ width, height, children }: { width: number; height:
   )
 }
 
-/** A picture filling its box. */
-export function Cover({ src, position = 'center', style }: { src: string; position?: string; style?: CSSProperties }) {
+/** A picture filling its box; `fallback` replaces it when it can't be loaded
+ *  (the export then sends the fallback: it reads the picture actually shown). */
+export function Cover({ src, fallback, position = 'center', style }: { src: string; fallback?: string | null; position?: string; style?: CSSProperties }) {
   return (
     <img
       src={src}
       alt=""
       draggable={false}
+      onError={fallback ? (e) => { if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback } : undefined}
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover', objectPosition: position, ...style }}
     />
   )
@@ -77,9 +79,9 @@ export function RoleIcon({ role, size, color }: { role: LftRole; size: number; c
 }
 
 /** Small capitals in the mono face: section labels. */
-export function Kicker({ children, accent, size, style }: { children: ReactNode; accent: LftAccent; size: number; style?: CSSProperties }) {
+export function Kicker({ children, accent, size, style, zone }: { children: ReactNode; accent: LftAccent; size: number; style?: CSSProperties; zone?: string }) {
   return (
-    <div style={{ fontFamily: FONT_MONO, fontSize: size, fontWeight: 700, letterSpacing: '0.26em', textTransform: 'uppercase', color: accent.main, lineHeight: 1.1, ...style }}>
+    <div data-lft-zone={zone} style={{ fontFamily: FONT_MONO, fontSize: size, fontWeight: 700, letterSpacing: '0.26em', textTransform: 'uppercase', color: accent.main, lineHeight: 1.1, ...style }}>
       {children}
     </div>
   )
@@ -116,22 +118,23 @@ export function tierName(t: TFunction) {
   return (tier: Tier) => t(`team.lft.tiers.${tier}`)
 }
 
-/** "Diamant II", "Non classé" when Riot says so, "…" while loading; null
+/** "Diamant II" ("Maître · 247 LP" from Master up), "Non classé" when Riot says so, "…" while loading; null
  *  when the rank is unknown (no Riot ID, Riot didn't answer): the
  *  announcement then shows no rank rather than a wrong one. */
 export function rankTitle(rank: QueueRank | null, state: LftRankState, t: TFunction): string | null {
-  if (rank) return rankLabel(rank, { tierName: tierName(t) })
+  if (rank) return lftRankLabel(rank, tierName(t))
   if (state === 'loading') return '…'
   if (state === 'ok') return t('team.lft.poster.unranked')
   return null
 }
 
-/** "Solo/Duo · 45 LP · 58 % WR · 120 parties"; each part can be left out. */
+/** "Solo/Duo · 45 LP · 58 % WR · 120 parties"; each part can be left out.
+ *  From Master up the LP are in the rank's title already, not repeated here. */
 export function rankDetails(rank: QueueRank | null, t: TFunction, opts: { queue?: boolean; lp?: boolean; winRate?: boolean } = {}): string {
   if (!rank) return ''
   const parts: string[] = []
   if (opts.queue !== false) parts.push(t(rank.queue === 'solo' ? 'team.lft.poster.queueSolo' : 'team.lft.poster.queueFlex'))
-  if (opts.lp !== false) parts.push(`${rank.lp} LP`)
+  if (opts.lp !== false && !APEX_TIERS.has(rank.tier)) parts.push(`${rank.lp} LP`)
   const wr = rankWinRate(rank)
   if (opts.winRate !== false && wr != null) parts.push(t('team.lft.poster.winRate', { winRate: wr, games: gamesOf(rank) }))
   return parts.join('  ·  ')
@@ -186,10 +189,10 @@ export function Avatar({ src, name, size, accent }: { src: string | null; name: 
   )
 }
 
-export function TagPills({ tags, accent, size, style }: { tags: string[]; accent: LftAccent; size: number; style?: CSSProperties }) {
+export function TagPills({ tags, accent, size, style, zone }: { tags: string[]; accent: LftAccent; size: number; style?: CSSProperties; zone?: string }) {
   if (tags.length === 0) return null
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: size * 0.55, ...style }}>
+    <div data-lft-zone={zone} style={{ display: 'flex', flexWrap: 'wrap', gap: size * 0.55, ...style }}>
       {tags.map((tag) => (
         <span
           key={tag}
@@ -212,10 +215,11 @@ export function TagPills({ tags, accent, size, style }: { tags: string[]; accent
   )
 }
 
-export function MessageBox({ text, accent, size, lines, style }: { text: string; accent: LftAccent; size: number; lines: number; style?: CSSProperties }) {
+export function MessageBox({ text, accent, size, lines, style, zone }: { text: string; accent: LftAccent; size: number; lines: number; style?: CSSProperties; zone?: string }) {
   if (!text) return null
   return (
     <div
+      data-lft-zone={zone}
       style={{
         border: `1px solid ${alpha(accent.main, 0.3)}`,
         borderLeft: `${Math.max(3, Math.round(size * 0.18))}px solid ${accent.main}`,
@@ -244,7 +248,8 @@ export function MessageBox({ text, accent, size, lines, style }: { text: string;
 }
 
 /** Label + value pair ("Je cherche" / "SLE ou équivalent"). */
-export function InfoPair({ label, value, accent, labelSize, valueSize, align = 'left', maxWidth }: {
+export function InfoPair({ label, value, accent, labelSize, valueSize, align = 'left', maxWidth, zone }: {
+  zone?: string
   label: string
   value: string
   accent: LftAccent
@@ -255,7 +260,7 @@ export function InfoPair({ label, value, accent, labelSize, valueSize, align = '
 }) {
   if (!value) return null
   return (
-    <div style={{ textAlign: align, maxWidth }}>
+    <div data-lft-zone={zone} style={{ textAlign: align, maxWidth }}>
       <div style={{ fontFamily: FONT_MONO, fontSize: labelSize, fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: TEXT_DIM }}>{label}</div>
       <div
         style={{
@@ -296,7 +301,8 @@ export function TraitList({ label, items, accent, size, weak }: { label: string;
 }
 
 /** One line: "LABEL  a · b · c", cut when too long. */
-export function TraitLine({ label, items, accent, size, weak, separator = ' · ', maxWidth }: {
+export function TraitLine({ label, items, accent, size, weak, separator = ' · ', maxWidth, zone }: {
+  zone?: string
   label: string
   items: string[]
   accent: LftAccent
@@ -307,7 +313,7 @@ export function TraitLine({ label, items, accent, size, weak, separator = ' · '
 }) {
   if (items.length === 0) return null
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: size * 0.55, maxWidth, minWidth: 0, whiteSpace: 'nowrap' }}>
+    <span data-lft-zone={zone} style={{ display: 'inline-flex', alignItems: 'baseline', gap: size * 0.55, maxWidth, minWidth: 0, whiteSpace: 'nowrap' }}>
       <span style={{ fontFamily: FONT_MONO, fontSize: size * 0.68, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: weak ? TEXT_DIM : accent.main, flexShrink: 0 }}>{label}</span>
       <span style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: size, color: weak ? '#B9AD95' : accent.soft, overflow: 'hidden', textOverflow: 'ellipsis' }}>{items.join(separator)}</span>
     </span>
@@ -315,10 +321,10 @@ export function TraitLine({ label, items, accent, size, weak, separator = ' · '
 }
 
 /** Discord handle line. */
-export function DiscordLine({ handle, accent, size, t }: { handle: string; accent: LftAccent; size: number; t: TFunction }) {
+export function DiscordLine({ handle, accent, size, t, zone }: { handle: string; accent: LftAccent; size: number; t: TFunction; zone?: string }) {
   if (!handle) return null
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: size * 0.7, whiteSpace: 'nowrap' }}>
+    <div data-lft-zone={zone} style={{ display: 'flex', alignItems: 'baseline', gap: size * 0.7, whiteSpace: 'nowrap' }}>
       <span style={{ fontFamily: FONT_MONO, fontSize: size * 0.62, fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: accent.main }}>
         {t('team.lft.poster.discord')}
       </span>

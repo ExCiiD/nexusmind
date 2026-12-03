@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TrialSessionsTab } from './TrialSessionsTab'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,7 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const [tab, setTab] = useState<'team' | 'soloq'>('team')
+  const [tab, setTab] = useState<'team' | 'soloq' | 'sessions'>('team')
   const [showAllGames, setShowAllGames] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -186,17 +187,17 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
       <div className="border-t border-rule pt-3">
         <div className="flex items-center justify-between">
           <div role="tablist" aria-label={t('tryouts.games')} className="flex gap-4">
-            {(['team', 'soloq'] as const).map((id) => (
+            {(['team', 'soloq', 'sessions'] as const).map((id) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={cn('border-b-2 pb-1 text-sm font-medium', tab === id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
-                {t(`tryouts.tabs.${id}`)}
+                {id === 'team' ? t('tryouts.tabs.team') : id === 'soloq' ? t('tryouts.tabs.soloq') : t('tryouts.tabs.sessions')}
               </button>
             ))}
           </div>
-          <span className="text-xs text-ink-low">{tab === 'team' ? `${t('tryouts.tabs.teamHint')}${teamStats && teamStats.games >= MIN_GAMES && refWords ? ` · ${refWords.header}` : ''}` : t('tryouts.tabs.soloqHint', { region: region ?? '' })}</span>
+          <span className="text-xs text-ink-low">{tab === 'sessions' ? t('tryouts.tabs.sessionsHint') : tab === 'team' ? `${t('tryouts.tabs.teamHint')}${teamStats && teamStats.games >= MIN_GAMES && refWords ? ` · ${refWords.header}` : ''}` : t('tryouts.tabs.soloqHint', { region: region ?? '' })}</span>
         </div>
         <div className="space-y-3 pt-3">
-          {tab === 'soloq' ? <SoloqTab key={c.id} candidate={c} locale={locale} canResolve={canWrite} onResolved={onChanged} /> : teamStats ? (
+          {tab === 'sessions' ? <TrialSessionsTab key={c.id} groupId={group.id} candidate={c} /> : tab === 'soloq' ? <SoloqTab key={c.id} candidate={c} locale={locale} canResolve={canWrite} onResolved={onChanged} /> : teamStats ? (
             <>
               <TrialStatsView
                 data={teamStats}

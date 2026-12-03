@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Loader2, Target } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, Loader2, Target } from 'lucide-react'
 import type { Team } from '@/lib/ipc'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
 import { CollectiveStatsTab } from './CollectiveStatsTab'
 import { ImportSlotContext } from './CollectiveImports'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
-import { TeamObjectivesTab } from '@/components/analyst/TeamObjectivesTab'
 import { NoTeamPage } from '@/components/team/NoTeamPage'
 
 /**
@@ -27,10 +26,11 @@ export function TeamPage() {
   const { available, loading, group } = section
   const groupMode = available && !!group
 
+  // Lot 20 (DIRECTION « Lot 20 » + rév. 2): Stats · Fiches de session · Objectifs, one filter bar for the three.
   const tabs = [
-    { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
-    // #40 · 1/3: the group's games, not the local team (no GroupTeamGate needed).
-    { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
+    { id: 'dashboard' as const, label: t('team.lot20.tabs.stats'), icon: LayoutDashboard },
+    { id: 'sheets' as const, label: t('team.lot20.tabs.sheets'), icon: ClipboardList },
+    { id: 'objectives' as const, label: t('team.lot20.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
   const [importSlot, setImportSlot] = useState<HTMLElement | null>(null)
@@ -39,26 +39,24 @@ export function TeamPage() {
   if (!loading && available && section.groups.length === 0) return <NoTeamPage />
 
   const content = (team: Team) => (
-    <PanelErrorBoundary key={`${tab}-${team.id}`} label={tab}>
-      {tab === 'dashboard' && <CollectiveStatsTab team={team} />}
+    <PanelErrorBoundary key={team.id} label={tab}>
+      <CollectiveStatsTab team={team} view={tab === 'sheets' ? 'sheets' : tab === 'objectives' ? 'objectives' : 'stats'} />
     </PanelErrorBoundary>
   )
 
   return (
-    // A column at least the window's height: the Stats tab's lower panel fills what is left (02/12).
+    // Lot 20: the page never scrolls (1024 / 1440 / 1920): a column the window's height, the content scrolls in its panels.
     <ImportSlotContext.Provider value={importSlot}>
-    <div className="flex min-h-full w-full flex-col gap-4 py-4">
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 py-4">
       <TeamSectionHeader title={t('team.statsTitle')} subtitle={t('team.statsSubtitle')} section={section} />
       {/* The Stats tab's import controls sit at the right end of this row (ImportSlotContext, 02/12). */}
-      <div className="relative">
+      <div className="relative shrink-0">
         <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
         <div ref={setImportSlot} className="absolute bottom-1.5 right-0 flex items-center" />
       </div>
 
       {loading ? (
         <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
-      ) : groupMode && group && tab === 'objectives' ? (
-        <PanelErrorBoundary key={`objectives-${group.id}`} label="objectives"><TeamObjectivesTab groupId={group.id} /></PanelErrorBoundary>
       ) : groupMode && group ? (
         <GroupTeamGate key={group.id} group={group}>{(team) => content(team)}</GroupTeamGate>
       ) : available ? (

@@ -621,8 +621,9 @@ export function RecordPlayerPage() {
           onClipSaved={() => { void reloadClips() }}
           onTakeNote={activeClip ? undefined : takeNote}
           onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec } }}
-          // Room left for the header (~6rem) and the bar (~11rem): the clips list may sit under the fold (R-4). Clip mode no longer grows the bar (R-7).
-          videoMaxHeight={activeClip ? 'max-h-[calc(100vh-25rem)] min-h-[240px]' : 'max-h-[calc(100vh-22rem)] min-h-[240px]'}
+          // 03/12 (no page scroll at 1024 / 1440 / 1920): room left for the header, the bar and the clips tab row; the clips
+          // list and the share tab open over the video (BottomPanel), not under the fold. Clip mode no longer grows the bar (R-7).
+          videoMaxHeight={activeClip ? 'max-h-[calc(100vh-28rem)] min-h-[220px]' : 'max-h-[calc(100vh-25rem)] min-h-[220px]'}
           // Don't pass events when playing a clip — the gameTimeMs values
           // would be misaligned against the trimmed file.
           gameEvents={activeClip ? [] : gameEvents}
@@ -900,29 +901,43 @@ interface BottomPanelProps {
 
 function BottomPanel({ recording, clips, activeTab, onTabChange, onNewClip, creatingClip, onDeleteClip, onPlayClip, activeClipId, canClip, ytState, ytProgress, ytUrl, ytError, ytConnected, onYtUpload }: BottomPanelProps) {
   const { t } = useTranslation()
+  // 03/12: the tab row stays one line under the player; a tab opens its content in a panel over the video (no page
+  // height). The same tab again, Échap or a click outside closes it.
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    document.addEventListener('mousedown', close)
+    window.addEventListener('keydown', onKey, true)
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', onKey, true) }
+  }, [open])
+  const pick = (tab: BottomTab) => { if (open && tab === activeTab) setOpen(false); else { onTabChange(tab); setOpen(true) } }
   return (
-    <section className="shrink-0" data-testid="record-bottom-panel">
+    <section ref={box} className="relative shrink-0" data-testid="record-bottom-panel">
       {/* R-2 (29/11): « + Nouveau clip » sits next to the tablist, not in it; ← → move between the tabs. */}
       <div className="flex items-end border-b border-rule">
       <div className="flex items-end" role="tablist" aria-label={t('recordPlayer.clips.tabsLabel')}>
         {BOTTOM_TABS.map((tab) => (
-          <button key={tab} id={`bottom-tab-${tab}`} type="button" role="tab" aria-selected={activeTab === tab} aria-controls="bottom-tabpanel" tabIndex={activeTab === tab ? 0 : -1}
-            onClick={() => onTabChange(tab)} onMouseDown={(e) => e.preventDefault()} onKeyDown={tabArrows(BOTTOM_TABS, activeTab, onTabChange, 'bottom-tab-')} data-testid={`bottom-tab-${tab}`}
+          <button key={tab} id={`bottom-tab-${tab}`} type="button" role="tab" aria-selected={open && activeTab === tab} aria-expanded={open && activeTab === tab} aria-controls="bottom-tabpanel" tabIndex={activeTab === tab ? 0 : -1}
+            onClick={() => pick(tab)} onMouseDown={(e) => e.preventDefault()} onKeyDown={tabArrows(BOTTOM_TABS, activeTab, (x) => { onTabChange(x); setOpen(true) }, 'bottom-tab-')} data-testid={`bottom-tab-${tab}`}
             className={cn('-mb-px mr-6 border-b-2 pb-2 text-[13px] transition-colors',
-              activeTab === tab ? 'border-brand font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
+              open && activeTab === tab ? 'border-brand font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
             {tab === 'clips' ? <>{t('recordPlayer.clips.tab')} <span className="tabular-nums">{clips.length}</span></> : t('record.share.tab')}
           </button>
         ))}
       </div>
-        {activeTab === 'clips' && canClip && (
-          <button type="button" onClick={onNewClip} disabled={creatingClip} data-testid="new-clip"
+        {canClip && (
+          <button type="button" onClick={() => { setOpen(false); onNewClip() }} disabled={creatingClip} data-testid="new-clip"
             className="mb-2 ml-auto text-[13px] font-semibold text-brand hover:text-ink-hi disabled:opacity-50">
             {creatingClip ? t('record.clips.clipping') : t('record.clips.new')}
           </button>
         )}
       </div>
 
-      <div role="tabpanel" id="bottom-tabpanel" aria-labelledby={`bottom-tab-${activeTab}`}>
+      <div role="tabpanel" id="bottom-tabpanel" aria-labelledby={`bottom-tab-${activeTab}`} hidden={!open}
+        className="absolute inset-x-0 bottom-full z-30 mb-1 max-h-[45vh] overflow-y-auto rounded-md border border-rule-strong bg-surface px-3 shadow-lg">
       {activeTab === 'clips' && (
         clips.length === 0
           ? <p className="py-3 text-[13px] text-ink-low">{t('record.clips.none')}</p>

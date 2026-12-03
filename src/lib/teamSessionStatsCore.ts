@@ -56,7 +56,11 @@ export { participantName, resolveOurTeamId } from './matchSide'
  * a guest without an Ascend account (sessionRosterCore.ts, docs/contracts/tryouts-guests-everywhere.md).
  * `puuid`: a verified one only (the server's), matched before the in-game name.
  */
-export interface RiotIdMember { userId: string; riotId: string | null; displayName: string | null; puuid?: string | null; guestId?: string | null }
+export interface RiotIdMember {
+  userId: string; riotId: string | null; displayName: string | null; puuid?: string | null; guestId?: string | null
+  /** 02/12: the member's VERIFIED linked accounts (linkedAccountsCore.ts): one player whatever account they play. */
+  accounts?: ReadonlyArray<{ puuid?: string | null; gameName?: string | null; tagLine?: string | null }> | null
+}
 
 /**
  * Matches one match participant to a player of the group: by verified puuid first. The Riot ID game name
@@ -67,11 +71,15 @@ export interface RiotIdMember { userId: string; riotId: string | null; displayNa
  */
 export function matchParticipantToMember(p: RiotMatchParticipant, members: RiotIdMember[]): RiotIdMember | undefined {
   if (p.puuid) {
-    const byPuuid = members.find((m) => m.puuid && m.puuid === p.puuid)
-    if (byPuuid) return byPuuid
+    const byPuuid = members.filter((m) => (m.puuid && m.puuid === p.puuid) || (m.accounts ?? []).some((a) => a.puuid && a.puuid === p.puuid))
+    // Cyber LA1 (02/12): a puuid two different members claim (a main and someone's linked account) matches nobody.
+    if (byPuuid.length > 1) return undefined
+    if (byPuuid.length === 1) return byPuuid[0]
   }
   const name = normName(participantName(p))
-  const byName = members.filter((m) => m.riotId && normName(m.riotId.split('#')[0]) === name)
+  // 02/12: a linked account's game name counts like the main one (only verified accounts are ever attached).
+  const byName = members.filter((m) => (m.riotId && normName(m.riotId.split('#')[0]) === name)
+    || (m.accounts ?? []).some((a) => a.gameName && normName(a.gameName) === name))
   const isGuest = (m: RiotIdMember) => !!m.guestId || (typeof m.userId === 'string' && m.userId.startsWith('guest:'))
   if (byName.some(isGuest) && byName.some((m) => !isGuest(m))) return undefined
   return byName[0]

@@ -1,0 +1,55 @@
+1
+00:00:00,500 --> 00:00:07,000
+Ascend is a League of Legends coaching app for Windows players and amateur teams.
+
+2
+00:00:07,000 --> 00:00:14,500
+On our homepage, players can publish their clips and scrim POVs to their own YouTube channel. The privacy policy is linked below.
+
+3
+00:00:15,000 --> 00:00:24,000
+Our privacy policy explains our only use of YouTube: uploading the player's own videos, with a single scope, youtube.upload.
+
+4
+00:00:24,000 --> 00:00:34,500
+It links to the Google Privacy Policy and the YouTube Terms of Service, and explains how to delete data and revoke access.
+
+5
+00:00:35,000 --> 00:00:44,500
+In the app settings, the player connects their own YouTube channel.
+
+6
+00:00:45,000 --> 00:01:04,500
+The consent screen shows our client ID and a single scope: youtube.upload.
+
+7
+00:01:05,000 --> 00:01:19,500
+The player allows it. Ascend is now connected.
+
+8
+00:01:20,000 --> 00:01:29,500
+Automatic upload is off by default. The player chooses the visibility: unlisted by default.
+
+9
+00:01:30,000 --> 00:01:44,500
+The player cuts a clip from a recorded game and shares it to YouTube.
+
+10
+00:01:45,000 --> 00:01:59,500
+The upload runs from the player's PC with the player's own token.
+
+11
+00:02:00,000 --> 00:02:14,500
+The video is live on the player's channel, unlisted.
+
+12
+00:02:15,000 --> 00:02:24,500
+The player can disconnect YouTube at any time in the app...
+
+13
+00:02:25,000 --> 00:02:34,500
+...and Ascend's access is revoked at Google.
+
+14
+00:02:35,000 --> 00:02:42,000
+Ascend only calls videos.insert. We read no YouTube data.

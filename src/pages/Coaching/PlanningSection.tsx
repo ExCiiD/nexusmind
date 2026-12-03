@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { planCopyLastWeek, type CopyPlan } from '@/lib/planningCopyCore'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslation } from 'react-i18next'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -16,7 +18,7 @@ import type { ScrimSummary } from '@/lib/scrims'
 import { WeekGrid, GRID_MODES, type GridMode, type HourRange } from '@/components/Planning/WeekGrid'
 import { readGridMode } from '@/lib/planningWindow'
 import {
-  KIND_STYLE, kindTint, availableAnyTime, canRespond, dayAvailability, localDateKey, planningPlayers, presenceOf, windowLabel, type Presence,
+  KIND_STYLE, kindTint, availableAnyTime, canRespond, dayAvailability, localDateKey, planningPlayers, planningStarterIds, presenceOf, windowLabel, type Presence,
 } from '@/lib/planningView'
 import type { CalendarEventKind } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
@@ -86,13 +88,15 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   // refreshes behind. A change here (or a Realtime `calendar` event) invalidates the group's calendar everywhere.
   const weekQ = useCachedResource<PlanningWeek>(groupId ? groupKey(groupId, `calendar:planning:${toDateKey(weekStart)}`) : null, async () => {
     const gid = groupId!
-    const [ev, sc, r, ex, shared] = await Promise.all([
+    const [ev, sc, r, ex, shared, groupRoster] = await Promise.all([
       // The Sunday evening runs until Monday 06:00 (« Soirée » view, 02/12).
       window.api.calendarListEvents(gid, weekStart.toISOString(), new Date(weekEnd.getTime() + 6 * 3600_000).toISOString()),
       window.api.scrimsListForGroup(gid).catch(() => []),
       window.api.availabilityListRules(gid),
       window.api.availabilityListExceptions(gid, toDateKey(weekStart), toDateKey(weekEnd)),
       window.api.teamGetShared(gid).catch(() => ({ roster: [] as { userId: string | null; status: string; displayName: string; role: string }[] })),
+      // 03/12: the starters come from the group's roles (the Lobby), the one source (planningStarterIds).
+      (window.api.groupRosterList ?? window.api.rosterList)(gid).catch(() => null),
     ])
     return {
       events: ev,
@@ -100,12 +104,19 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
       scrims: sc.filter((s) => !ev.some((e) => e.linkedScrimId === s.id)),
       rules: r,
       exceptions: ex,
-      rosterStarterIds: shared.roster.filter((m) => m.status === 'starter' && m.userId).map((m) => m.userId as string),
+      rosterStarterIds: planningStarterIds(groupRoster, shared.roster),
       roster: shared.roster.filter((m) => m.userId).map((m) => ({ userId: m.userId as string, displayName: m.displayName, role: m.role })),
     }
   })
   const week = weekQ.data ?? (weekQ.failed ? EMPTY_WEEK : null)
-  const events: CalendarEvent[] | null = week?.events ?? null
+  // 03/12: an event dragged in the grid shows at its new place at once; the override goes when the week reloads, or
+  // is dropped (the card goes back) when the save fails.
+  const [movedEvents, setMovedEvents] = useState<Record<string, { startsAt: string; endsAt: string }>>({})
+  const events: CalendarEvent[] | null = useMemo(() => {
+    const list = week?.events ?? null
+    if (!list || Object.keys(movedEvents).length === 0) return list
+    return list.map((e) => (movedEvents[e.id] ? { ...e, ...movedEvents[e.id] } : e))
+  }, [week, movedEvents])
   const scrims = week?.scrims ?? EMPTY_WEEK.scrims
   const rules = week?.rules ?? EMPTY_WEEK.rules
   const exceptions = week?.exceptions ?? EMPTY_WEEK.exceptions
@@ -146,6 +157,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   // « Soirée » (18h–6h) by default; the old stored « esport » / « day » map to « Soirée » / « Matinée » (02/12).
   const [mode, setModeState] = useState<GridMode>(() => { try { return readGridMode(localStorage.getItem(MODE_KEY)) } catch { return 'evening' } })
   const setMode = (m: GridMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* per-device preference */ } }
+  // 03/12 (no page scroll at 1024 × 768): under 1280 px the week and the side panels (windows, players) are two tabs.
+  const [narrowView, setNarrowView] = useState<'week' | 'side'>('week')
 
   // A failed read: the toast it always had (the week shows empty).
   const weekError = weekQ.failed ? weekQ.error : null
@@ -156,6 +169,61 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
     invalidateGroupCalendar(groupId)
     await reloadWeek()
   }, [groupId, reloadWeek])
+
+  // 03/12: drag-and-drop in the grid. Saved by the event popup's own update (same right, same call): the event's fields
+  // as they are, with the new start and end; the attendees are left as they are (no attendeeUserIds).
+  const moveEvent = async (e: CalendarEvent, to: { startsAt: string; endsAt: string }) => {
+    if (!groupId) return
+    setMovedEvents((m) => ({ ...m, [e.id]: to }))
+    const drop = () => setMovedEvents((m) => { const { [e.id]: _gone, ...rest } = m; return rest })
+    try {
+      await window.api.calendarUpdateEvent(e.id, {
+        kind: e.kind, title: e.title, startsAt: to.startsAt, endsAt: to.endsAt, notes: e.notes,
+        linkedScrimId: e.linkedScrimId, attendeeScope: e.attendeeScope,
+      })
+      await load()
+      drop()
+    } catch (err) {
+      drop()
+      toast({ title: t('planning.move.failed'), description: t(collabErrorKey(err)), variant: 'destructive' })
+    }
+  }
+
+  // « Reprendre la semaine dernière » (DECISIONS 03/12): last week's events recreated in the week shown, as blank cards
+  // (lib/planningCopyCore). Reads both weeks fresh, asks with the count, then creates them one by one.
+  const [copyPlan, setCopyPlan] = useState<CopyPlan | null>(null)
+  const [copying, setCopying] = useState(false)
+  const prepareCopy = async () => {
+    if (!groupId) return
+    setCopying(true)
+    try {
+      const prev = new Date(weekStart)
+      prev.setDate(prev.getDate() - 7)
+      const [last, current] = await Promise.all([
+        window.api.calendarListEvents(groupId, prev.toISOString(), weekStart.toISOString()),
+        window.api.calendarListEvents(groupId, weekStart.toISOString(), weekEnd.toISOString()),
+      ])
+      const plan = planCopyLastWeek(last, current, weekStart)
+      if (plan.toCreate.length === 0) toast({ title: plan.skipped > 0 ? t('planning.copyWeek.allThere') : t('planning.copyWeek.nothing') })
+      else setCopyPlan(plan)
+    } catch (err) {
+      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
+    } finally { setCopying(false) }
+  }
+  const runCopy = async (plan: CopyPlan) => {
+    if (!groupId) return
+    setCopying(true)
+    let made = 0
+    try {
+      for (const input of plan.toCreate) { await window.api.calendarCreateEvent(groupId, input); made++ }
+      toast({ title: t('planning.copyWeek.done', { count: made }), variant: 'gold' })
+    } catch (err) {
+      toast({ title: t('planning.copyWeek.partial', { done: made, total: plan.toCreate.length }), description: t(collabErrorKey(err)), variant: 'destructive' })
+    } finally {
+      setCopying(false)
+      await load()
+    }
+  }
   // Realtime: an event or an answer of this group reloads the week while the Planning stays open (it used to reload
   // only on opening); a 10 min backup poll while Realtime is not live.
   useRealtimeRefresh(['calendar'], load, 10 * 60_000, { enabled: !!groupId, groupId, immediate: false })
@@ -272,7 +340,7 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-xl:space-y-3">
       {/* Page header */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         {/* Layout audit 02/12: title, windows and hint on one line (the hint as the line's tooltip), actions on the right. */}
@@ -288,12 +356,12 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           {!canEdit && groupId && <RequestEventDialog groupId={groupId} onSent={load} />}
           {groupId && (
-            <Button size="sm" variant="outline" onClick={() => setMyAvailOpen(true)}>
-              <CalendarCheck className="mr-1 h-3.5 w-3.5" aria-hidden />{t('planning.myAvailability.button')}
+            <Button size="sm" variant="outline" onClick={() => setMyAvailOpen(true)} title={t('planning.myAvailability.button')}>
+              <CalendarCheck className="mr-1 h-3.5 w-3.5 max-xl:mr-0" aria-hidden /><span className="max-xl:sr-only">{t('planning.myAvailability.button')}</span>
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={downloadICS}>
-            <Download className="mr-1 h-3.5 w-3.5" aria-hidden />{t('planning.exportIcs', { defaultValue: 'Export .ics' })}
+            <Download className="mr-1 h-3.5 w-3.5 max-xl:mr-0" aria-hidden /><span className="max-xl:sr-only">{t('planning.exportIcs', { defaultValue: 'Export .ics' })}</span>
           </Button>
           {canEdit && groupId && (
             <Button size="sm" onClick={openNewEvent}>
@@ -306,8 +374,18 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
 
       {groupId && <AnnouncementsCard groupId={groupId} canEdit={canEdit} nameOf={nameOf} />}
 
+      <div role="tablist" aria-label={t('planning.tabs.label')} className="flex gap-1 border-b border-rule xl:hidden">
+        {(['week', 'side'] as const).map((v) => (
+          <button key={v} type="button" role="tab" aria-selected={narrowView === v} onClick={() => setNarrowView(v)}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              narrowView === v ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+            {v === 'week' ? t('planning.tabs.week') : t('planning.tabs.side')}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
-        <div className="min-w-0 space-y-3 xl:col-span-9">
+        <div className={cn('min-w-0 space-y-3 xl:col-span-9', narrowView === 'side' && 'max-xl:hidden')}>
           <WeekHeader
             weekStart={weekStart}
             lastDay={days[6]}
@@ -317,6 +395,19 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
             starters={starterIds.length}
             mode={mode}
             onMode={setMode}
+            onCopyLastWeek={canEdit && groupId ? () => { void prepareCopy() } : undefined}
+            copying={copying}
+          />
+          <ConfirmDialog
+            open={copyPlan !== null}
+            onOpenChange={(o) => { if (!o) setCopyPlan(null) }}
+            title={t('planning.copyWeek.title', { count: copyPlan?.toCreate.length ?? 0 })}
+            description={copyPlan && copyPlan.skipped > 0
+              ? `${t('planning.copyWeek.desc')} ${t('planning.copyWeek.skipped', { count: copyPlan.skipped })}`
+              : t('planning.copyWeek.desc')}
+            confirmLabel={t('planning.copyWeek.confirm')}
+            destructive={false}
+            onConfirm={() => { const p = copyPlan; setCopyPlan(null); if (p) void runCopy(p) }}
           />
 
           {canEdit && groupId && <EventRequestsQueue groupId={groupId} nameOf={nameOf} />}
@@ -345,6 +436,7 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
               onSelectAvailabilityRange={selectAvailabilityRange}
               onRemoveAvailabilityException={removeAvailabilityException}
               onEventClick={(e) => setSelectedId((cur) => (cur === e.id ? null : e.id))}
+              onEventMove={canEdit && groupId ? (e, to) => { void moveEvent(e, to) } : undefined}
               selectedEventId={selectedId}
             />
             </div>
@@ -352,8 +444,11 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           )}
         </div>
 
-        {/* Layout audit 02/12: the side panels stick and scroll inside the height of the week (no page scroll for them). */}
-        <aside className="space-y-3 xl:sticky xl:top-0 xl:col-span-3 xl:max-h-[calc(100dvh-24.5rem)] xl:overflow-y-auto xl:pr-1">
+        {/* Layout audit 02/12: the side panels scroll inside the height of the week (no page scroll for them). 03/12: the
+            week fills the window's height, so the panels take exactly its column's height (absolute in a stretched cell). */}
+        <div className={cn('relative xl:col-span-3 xl:self-stretch', narrowView === 'week' && 'max-xl:hidden')}>
+        {/* Under 1280 px (its own tab) the panels scroll inside the window's height too. */}
+        <aside className="space-y-3 max-xl:relative max-xl:max-h-[calc(100vh-26.5rem)] max-xl:overflow-y-auto xl:absolute xl:inset-0 xl:overflow-y-auto xl:pr-1">
           {/* Common windows */}
           <section className="panel-surface rounded-xl border border-rule p-4">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 border-b border-rule pb-2">
@@ -451,6 +546,7 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
             </ul>
           </section>
         </aside>
+        </div>
       </div>
 
       {groupId && (
@@ -683,7 +779,7 @@ export function PlayersAvailability({ ids, fromRoster, days, rules, exceptions, 
 }
 
 /** Week navigation + "today: are all starters available?" + hours mode. */
-function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, mode, onMode }: {
+function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, mode, onMode, onCopyLastWeek, copying = false }: {
   weekStart: Date
   lastDay: Date
   locale: string
@@ -692,6 +788,9 @@ function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, 
   starters: number
   mode: GridMode
   onMode: (m: GridMode) => void
+  /** Staff who can create events: « Reprendre la semaine dernière ». */
+  onCopyLastWeek?: () => void
+  copying?: boolean
 }) {
   const { t } = useTranslation()
   const fmt = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
@@ -705,6 +804,11 @@ function WeekHeader({ weekStart, lastDay, locale, onShift, todayFree, starters, 
           <p className="text-base font-semibold tabular-nums text-ink-hi md:font-condensed md:text-xl md:font-bold">{fmt(weekStart)} – {fmt(lastDay)}</p>
         </div>
         <Button size="icon" variant="outline" className="h-10 w-10 md:h-9 md:w-9" onClick={() => onShift(1)} aria-label={t('planning.grid.nextWeek')}><ChevronRight className="h-4 w-4" /></Button>
+        {onCopyLastWeek && (
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={onCopyLastWeek} disabled={copying} title={t('planning.copyWeek.hint')}>
+            {copying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}{/* 03/12: the icon alone under 1280 px (the week header on one line at 1024). */}<span className="max-xl:sr-only">{t('planning.copyWeek.button')}</span>
+          </Button>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {todayFree !== null && (
@@ -774,9 +878,9 @@ function LiveSyncButton({ groupId }: { groupId: string }) {
 
   if (!sub) {
     return (
-      <Button size="sm" variant="outline" onClick={enable} disabled={busy}>
+      <Button size="sm" variant="outline" onClick={enable} disabled={busy} title={t('planning.enableLiveSync', { defaultValue: 'Enable live sync' })}>
         {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1 h-3.5 w-3.5" />}
-        {t('planning.enableLiveSync', { defaultValue: 'Enable live sync' })}
+        <span className="max-xl:sr-only">{t('planning.enableLiveSync', { defaultValue: 'Enable live sync' })}</span>
       </Button>
     )
   }
@@ -784,7 +888,7 @@ function LiveSyncButton({ groupId }: { groupId: string }) {
   return (
     <div className="relative">
       <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)}>
-        <Link2 className="mr-1 h-3.5 w-3.5" />{t('planning.liveSync', { defaultValue: 'Live sync' })}
+        <Link2 className="mr-1 h-3.5 w-3.5 max-xl:mr-0" /><span className="max-xl:sr-only">{t('planning.liveSync', { defaultValue: 'Live sync' })}</span>
       </Button>
       {open && (
         <div className="absolute right-0 top-full z-20 mt-1 w-80 rounded-lg border border-rule bg-raised p-3 shadow-lg">

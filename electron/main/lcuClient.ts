@@ -1,7 +1,11 @@
 /**
- * Read-only access to the League client's local API (LCU), 01/12/2026 (lcuCore.ts has the why and the format).
- * GET only (no other method exists in this module), to 127.0.0.1 only, with the port and password of the client's own
- * lockfile (read each time: they change at every client start). Nothing is written to the client or the game.
+ * Access to the League client's local API (LCU), 01/12/2026 (lcuCore.ts has the why and the format): to 127.0.0.1
+ * only, with the port and password of the client's own lockfile (read each time: they change at every client start).
+ * GET on a whitelist of paths. 03/12/2026 (piste 3 of docs/prod/RAPPORT_REPLAYS_COACH_03-12.md, Cyber RP1-RP6):
+ * the ONLY write is one fixed POST, built here and never from a caller's path: watch one replay
+ * (/lol-replays/v1/rofls/<gameId>/watch, fixed body). One POST at a time, 10 s apart; the password and the paths never
+ * reach a log or the renderer. (Cyber also allowed POST /lol-replays/v1/rofls/scan, no body, right after a copy into
+ * the replay folder, IF a test on a real client shows the watch needs it: not added until then.)
  * The client's certificate is self-signed for localhost: the connection is local-only, never a remote host.
  */
 import https from 'node:https'
@@ -34,18 +38,27 @@ export function readLockfile(): Lockfile | null {
 const ALLOWED = [/^\/lol-match-history\/v1\/games\/\d{5,15}$/, /^\/lol-match-history\/v1\/game-timelines\/\d{5,15}$/, /^\/lol-match-history\/v1\/products\/lol\/current-summoner\/matches\?begIndex=0&endIndex=\d{1,2}$/,
   // 02/12/2026 (automatic updates): the client's phase (a single string: Lobby, ChampSelect, InProgress…), so the app
   // never restarts to update while a game is about to start.
-  /^\/lol-gameflow\/v1\/gameflow-phase$/]
+  /^\/lol-gameflow\/v1\/gameflow-phase$/,
+  // 03/12/2026 (launch a replay): the client's game version and whether it is patching, and one replay's state.
+  /^\/lol-replays\/v1\/configuration$/, /^\/lol-replays\/v1\/metadata\/\d{5,15}$/]
 
 /** GET a whitelisted path; null on 404, client closed, timeout or anything unexpected. Never throws. */
 export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Promise<any | null> {
   if (!lock || !ALLOWED.some((re) => re.test(path))) return Promise.resolve(null)
+  return send(lock, 'GET', path, null).then((r) => (r && r.status === 200 ? r.json : null))
+}
+
+/** The one transport (GET and the two fixed POSTs): 127.0.0.1, the lockfile's password, bounded body, timeout. */
+function send(lock: Lockfile, method: 'GET' | 'POST', path: string, body: string | null): Promise<{ status: number; json: any } | null> {
   return new Promise((resolve) => {
+    const headers: Record<string, string> = { Authorization: 'Basic ' + Buffer.from(`riot:${lock.password}`).toString('base64'), Accept: 'application/json' }
+    if (body !== null) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = String(Buffer.byteLength(body)) }
     const req = https.request({
-      host: '127.0.0.1', port: lock.port, path, method: 'GET',
-      headers: { Authorization: 'Basic ' + Buffer.from(`riot:${lock.password}`).toString('base64'), Accept: 'application/json' },
+      host: '127.0.0.1', port: lock.port, path, method, headers,
       rejectUnauthorized: false, timeout: TIMEOUT_MS,
     }, (res) => {
-      if (res.statusCode !== 200) { res.resume(); resolve(null); return }
+      const status = res.statusCode ?? 0
+      if (status < 200 || status >= 300) { res.resume(); resolve({ status, json: null }); return }
       let size = 0
       const chunks: Buffer[] = []
       res.on('data', (c: Buffer) => {
@@ -53,12 +66,55 @@ export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Pr
         if (size > MAX_BODY) { req.destroy(); resolve(null); return }
         chunks.push(c)
       })
-      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { resolve(null) } })
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8')
+        try { resolve({ status, json: text ? JSON.parse(text) : null }) } catch { resolve({ status, json: null }) }
+      })
     })
     req.on('error', () => resolve(null))
     req.on('timeout', () => { req.destroy(); resolve(null) })
-    req.end()
+    req.end(body ?? undefined)
   })
+}
+
+/** 10 s between two POSTs, one at a time (Cyber RP4). */
+export const LCU_POST_SPACING_MS = 10_000
+let lastPostAt = 0
+let posting = false
+
+export type LcuPostResult = 'ok' | 'client-closed' | 'busy' | 'too-soon' | 'refused'
+
+async function post(path: string, body: string | null, now: number): Promise<LcuPostResult> {
+  if (posting) return 'busy'
+  if (now - lastPostAt < LCU_POST_SPACING_MS) return 'too-soon'
+  const lock = readLockfile()
+  if (!lock) return 'client-closed'
+  posting = true
+  lastPostAt = now
+  try {
+    const r = await send(lock, 'POST', path, body)
+    if (!r) return 'client-closed'
+    return r.status >= 200 && r.status < 300 ? 'ok' : 'refused'
+  } finally {
+    posting = false
+  }
+}
+
+/** The client plays this replay (a file <PLATFORM>-<gameId>.rofl of its replay folder). gameId: a safe integer, 5-15 digits. */
+export function lcuWatchReplay(gameId: number, now: number = Date.now()): Promise<LcuPostResult> {
+  if (!Number.isSafeInteger(gameId) || gameId < 10_000 || gameId > 999_999_999_999_999) return Promise.resolve('refused')
+  return post(`/lol-replays/v1/rofls/${gameId}/watch`, JSON.stringify({ componentType: 'replay-button_match-history' }), now)
+}
+
+/** Tests only. */
+export function resetLcuPostStateForTests(): void { lastPostAt = 0; posting = false }
+
+/** The client's game version (« 16.23.735.1234 ») and whether it is patching; null when the client does not answer. */
+export async function lcuReplayConfiguration(): Promise<{ gameVersion: string | null; patching: boolean } | null> {
+  const c = await lcuGet('/lol-replays/v1/configuration')
+  if (!c || typeof c !== 'object') return null
+  const v = typeof c.gameVersion === 'string' && /^\d{1,3}\.\d{1,3}(\.\d{1,6}){0,2}$/.test(c.gameVersion) ? c.gameVersion : null
+  return { gameVersion: v, patching: c.isPatching === true }
 }
 
 export const lcuGame = (gameId: number | string) => lcuGet(`/lol-match-history/v1/games/${gameId}`)

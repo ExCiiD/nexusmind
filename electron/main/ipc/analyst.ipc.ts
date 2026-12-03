@@ -56,6 +56,9 @@ const dossierInput = z.object({
 export function registerAnalystHandlers() {
   validatedHandle('analyst:objectives-games', z.tuple([uuid, objectivesFilters]), (_e, groupId, filters) => analyst.teamObjectivesGames(groupId, filters))
   validatedHandle('analyst:objectives-game-timeline', z.tuple([uuid]), (_e, gameId) => analyst.teamObjectivesGameTimeline(gameId))
+  // 03/12 (Cyber, migration 20261203150000): who wrote each summary; the staff's « Relire » (rights: the RPC's).
+  validatedHandle('analyst:summary-authors', z.tuple([uuid]), (_e, sessionId) => analyst.teamSummaryAuthors(sessionId))
+  validatedHandle('analyst:summary-reread', z.tuple([uuid]), (_e, gameId) => analyst.teamSummaryReread(gameId))
 
   validatedHandle('analyst:draft-log-list', z.tuple([uuid]), (_e, groupId) => analyst.draftLogList(groupId))
   validatedHandle('analyst:draft-log-sync', z.tuple([uuid]), (_e, groupId) => analyst.draftLogSyncFromGames(groupId))

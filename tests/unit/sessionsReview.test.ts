@@ -79,7 +79,7 @@ describe('Bilan des sessions: shape', () => {
     ])
     expect(r.games.find((g) => g.gameId === 'c2')).toMatchObject({ remake: true, source: 'tournament' })
     // Per-game rows of the sheet's block: the gold lead and which blocks the stored summary has.
-    expect(r.games.find((g) => g.gameId === 'b2')).toMatchObject({ goldLead: { at10: 0, at15: 0, ahead15: false }, blocks: { conversion: true, setup: false, deaths: true } })
+    expect(r.games.find((g) => g.gameId === 'b2')).toMatchObject({ goldLead: { at10: 0, at15: 0, ahead15: false }, blocks: { conversion: true, setup: true, deaths: true } })
     expect(r.games.find((g) => g.gameId === 'a1')).toMatchObject({ goldLead: null, blocks: { conversion: false, setup: false, deaths: false } })
   })
 
@@ -90,8 +90,9 @@ describe('Bilan des sessions: shape', () => {
     expect(t.n.objectivesTimeline).toEqual({ sessions: 2, games: 2 })
     expect(t.figures.gamesCounted).toBe(5)
     expect(t.figures.remakes).toBe(1)
-    expect(t.n.setup.games).toBe(0)
-    expect(t.figures.setup).toBeNull() // no ward events in these summaries: unknown, not 0
+    // 03/12: « Préparation objectifs » exists without ward events (it carries the prio); the wards stay unknown, not 0.
+    expect(t.n.setup.games).toBe(2)
+    expect(t.figures.setup!.byKind.every((k) => k.wardsKnownItems === 0 && k.avgWardsTaken === null && k.avgWardsLost === null)).toBe(true)
     const scrimOnly = buildSessionsReview(all, members, meta, { source: 'scrim', period: 'all', now: NOW })
     expect(scrimOnly.team!.figures.deaths).toBeNull()
     expect(scrimOnly.team!.figures.objectives.dragonsByType).toBeNull()

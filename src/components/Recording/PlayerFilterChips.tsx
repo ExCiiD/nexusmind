@@ -47,7 +47,8 @@ export function PlayerFilterChips({ mode, onMode, chips }: { mode: EventFilterMo
             title={c.on ? t('record.player.hideX', { x: c.label }) : t('record.player.showX', { x: c.label })}
             className={cn('flex h-6 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[4px] border px-2 text-[12px] transition-colors',
               c.on ? 'border-rule text-ink-hi hover:border-rule-strong' : 'border-rule/60 text-ink-low line-through decoration-ink-low/60 hover:text-ink')}>
-            <span>{c.label}</span>
+            {/* 03/12: an event with its game icon shows the icon (the name in the tooltip and for screen readers). */}
+            {c.Icon ? <><c.Icon className="h-4 w-4" aria-hidden /><span className="sr-only">{c.label}</span></> : <span>{c.label}</span>}
             <span className="font-semibold tabular-nums" style={{ color: c.on ? c.tone : undefined }}>{c.count ?? '…'}</span>
           </button>
         ))}

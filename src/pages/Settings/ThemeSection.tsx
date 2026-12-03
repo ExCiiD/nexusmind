@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Check, Copy, Download } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { applyTheme, getCustomDraft, getStoredTheme, saveCustomDraft, PALETTES, type ColorTheme } from '@/lib/theme'
-import { PAIR_FIX_KEY, checkTokens, decodeShare, deriveCustom, encodeShare, fixCustom, isHex, type CustomInput, type CustomKey, type PairCheck, type ThemeTokens } from '@/lib/themeV4'
+import { applyTheme, customPage, getCustomDraft, getStoredTheme, saveCustomDraft, PALETTES, type ColorTheme } from '@/lib/theme'
+import { checkTokens, decodeShare, deriveCustom, encodeShare, fixCustom, fixKeyFor, isHex, type CustomInput, type CustomKey, type PairCheck, type ThemeTokens } from '@/lib/themeV4'
 
 /**
  * Settings › Apparence › theme (Lot 17, DIRECTION « Lot 17 »): the gallery of the 14 palettes with a mini preview of each, the
@@ -20,7 +20,7 @@ export function ThemeSection() {
   const [code, setCode] = useState('')
   const [codeMsg, setCodeMsg] = useState<'copied' | 'bad' | 'imported' | null>(null)
 
-  const draftTokens = useMemo(() => deriveCustom(draft), [draft])
+  const draftTokens = useMemo(() => deriveCustom(draft, customPage(draft)), [draft])
   const checks = useMemo(() => checkTokens(draftTokens), [draftTokens])
   const failing = checks.filter((c) => !c.ok)
   const readable = failing.length === 0
@@ -40,12 +40,12 @@ export function ThemeSection() {
     setDraft(next)
     saveCustomDraft(next)
     setEditing(true)
-    const ok = checkTokens(deriveCustom(next)).every((c) => c.ok)
+    const ok = checkTokens(deriveCustom(next, customPage(next))).every((c) => c.ok)
     // The app wears the draft only when it reads (or when the player chose to apply it anyway): otherwise it keeps the last readable theme.
     if (ok || forced) { applyTheme('custom', next); setTheme('custom') }
   }
   const applyAnyway = () => { setForced(true); applyTheme('custom', draft); setTheme('custom') }
-  const fix = (c: PairCheck) => edit(fixCustom(draft, PAIR_FIX_KEY[c.id]))
+  const fix = (c: PairCheck) => edit(fixCustom(draft, fixKeyFor(c.id, draft)))
   const setKey = (k: CustomKey, v: string) => edit({ ...draft, [k]: v })
 
   const copy = async () => {
@@ -94,7 +94,12 @@ export function ThemeSection() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <ColorField label={t('appearance.v4.sidebar')} value={draft.sidebar} onChange={(v) => setKey('sidebar', v)} />
               <ColorField label={t('appearance.v4.ground')} value={draft.ground} onChange={(v) => setKey('ground', v)} />
-              <ColorField label={t('appearance.v4.text')} value={draft.text} onChange={(v) => setKey('text', v)} />
+              {draft.textAuto
+                ? <AutoField label={t('appearance.v4.text')} hint={t('appearance.v4.textAutoHint')} swatch={draftTokens.text} pickLabel={t('appearance.v4.pick')} onPick={() => edit({ ...draft, text: draftTokens.text, textAuto: undefined })} />
+                : <ColorField label={t('appearance.v4.text')} value={draft.text} onChange={(v) => setKey('text', v)} onClear={() => edit({ ...draft, textAuto: true })} clearLabel={t('appearance.v4.auto')} />}
+              {draft.sidebarText
+                ? <ColorField label={t('appearance.v4.sidebarText')} value={draft.sidebarText} onChange={(v) => setKey('sidebarText', v)} onClear={() => edit({ ...draft, sidebarText: undefined })} clearLabel={t('appearance.v4.auto')} />
+                : <AutoField label={t('appearance.v4.sidebarText')} hint={t('appearance.v4.sidebarTextAutoHint')} swatch={draftTokens.sidebarText} pickLabel={t('appearance.v4.pick')} onPick={() => setKey('sidebarText', draftTokens.sidebarText)} />}
               <ColorField label={t('appearance.v4.surface')} value={draft.surface} onChange={(v) => setKey('surface', v)} />
               <ColorField label={t('appearance.v4.accent')} value={draft.accent} onChange={(v) => setKey('accent', v)} />
               {draft.border
@@ -214,6 +219,20 @@ function LivePreview({ k }: { k: ThemeTokens }) {
 }
 
 /** A free colour: the system picker and a hex field that takes what is typed or pasted. */
+/** A colour left to « Auto » (03/12): the colour it currently takes, and « Choisir » to set one by hand. */
+function AutoField({ label, hint, swatch, pickLabel, onPick }: { label: string; hint: string; swatch: string; pickLabel: string; onPick: () => void }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="text-sm font-semibold text-ink-hi">{label}</span>
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="h-9 w-12 rounded-md border border-rule-strong" style={{ backgroundColor: swatch }} />
+        <span className="flex h-9 items-center rounded-md border border-dashed border-rule-strong px-2.5 text-sm text-ink" title={hint}>Auto</span>
+        <button type="button" onClick={onPick} className="text-xs text-ink-low underline hover:text-ink-hi">{pickLabel}</button>
+      </div>
+    </div>
+  )
+}
+
 function ColorField({ label, value, onChange, onClear, clearLabel }: { label: string; value: string; onChange: (hex: string) => void; onClear?: () => void; clearLabel?: string }) {
   const [text, setText] = useState(value)
   const [prev, setPrev] = useState(value)

@@ -304,7 +304,7 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Opponent team selector + create */}
       <Card className="p-3 flex items-center gap-2 flex-wrap">
         <span className="text-xs uppercase tracking-wider text-hextech-text-dim font-semibold">{t('team.scouting.opponentsLabel')}</span>
@@ -489,8 +489,8 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
   }))
 
   return (
-    <div className="space-y-3">
-      <Card className="p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <Card className="shrink-0 p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-lg font-bold text-hextech-text-bright">{team.name}</h3>
           {addingMember ? (
@@ -649,10 +649,13 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
       />
 
       {/* The synergy fetch runs in the desktop app (Riot match history per player); the web adapter has no such call. */}
+      {/* 03/12 (the page never scrolls): the synergy (table, shares, KP) scrolls in its own area under the roster. */}
       {typeof window.api.computeTeamSynergyStats === 'function' ? (
-        <PanelErrorBoundary label="Opponent synergy">
-          <OpponentSynergyPanel team={team} />
-        </PanelErrorBoundary>
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <PanelErrorBoundary label="Opponent synergy">
+            <OpponentSynergyPanel team={team} />
+          </PanelErrorBoundary>
+        </div>
       ) : (
         <EmptyState
           icon={Monitor}

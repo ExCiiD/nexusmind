@@ -10,7 +10,7 @@ import { isLegacyStaff } from '@/lib/permissions'
 import type { Group } from '@/lib/collab'
 import { LineupPanel } from '@/components/team/LineupPanel'
 import { NextScrimBand } from '@/components/team/NextScrimBand'
-import { LobbyCardFooter, useLobbyForm } from '@/components/team/LobbyForm'
+import { LobbyCardFooter, LobbyCardUnverified, useLobbyForm } from '@/components/team/LobbyForm'
 import { statsPlayerKeys } from '@/lib/tryoutsLogic'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupTryouts } from '@/lib/groupQueries'
@@ -107,7 +107,13 @@ export function TeamSpaceSection({ group }: { group: Group }) {
           cardFooter={(m) => {
             const keys = statsPlayerKeys(m)
             const p = form?.players.find((x) => keys.includes(x.key))
-            return p ? <LobbyCardFooter player={p} /> : null
+            if (p) return <LobbyCardFooter player={p} />
+            // 03/12/2026: a member the server has not verified gets the reason, not an empty footer.
+            const entry = (rosterQ.data ?? []).find((r) => (r.key && keys.includes(r.key)) || statsPlayerKeys(r).some((k) => keys.includes(k)))
+            const gm = entry?.userId ? group.members.find((x) => x.userId === entry.userId) : undefined
+            if (!entry || entry.kind !== 'member' || !gm || gm.puuid === undefined || gm.puuid) return null
+            return <LobbyCardUnverified status={gm.puuidStatus === 'not_found' || gm.puuidStatus === 'conflict' ? gm.puuidStatus : null}
+              name={m.displayName || entry.riotId || ''} mine={!!myUserId && entry.userId === myUserId} onVerified={() => { void reload() }} />
           }}
         />
       )}

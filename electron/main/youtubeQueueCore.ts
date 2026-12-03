@@ -19,6 +19,54 @@ export interface AutoUploadItem {
   nextAt: number | null
   lastError: string | null
   addedAt: number
+  /**
+   * 03/12/2026: the POV of a team session game (sessionPovPublish.ts). Uploaded even when the automatic upload is off
+   * (the per-group consent asked for it), always unlisted, with this sound; its link is published to the session after.
+   */
+  session?: { audio: 'all' | 'none' }
+  /**
+   * 03/12/2026 (Cyber PV5): the automatic upload queued it too. Its own sound setting then still applies to a session
+   * POV (the stricter of the two), and turning the session consent off leaves it an ordinary automatic upload.
+   */
+  auto?: true
+}
+
+export type QueueAudio = 'all' | 'none'
+/** The stricter of two sound choices: without sound as soon as one asks for it. */
+export const stricterAudio = (a: QueueAudio, b: QueueAudio): QueueAudio => (a === 'none' || b === 'none' ? 'none' : 'all')
+
+/**
+ * The sound of a session POV at the moment it is uploaded (Cyber PV4 / PV5): the groups' choice read again now, and the
+ * automatic upload's own setting when that upload queued it too and is still on.
+ */
+export function sessionUploadAudio(item: AutoUploadItem, groupsAudio: QueueAudio, autoPref: { enabled: boolean; audio: QueueAudio } | null): QueueAudio {
+  return item.auto && autoPref?.enabled ? stricterAudio(groupsAudio, autoPref.audio) : groupsAudio
+}
+
+/**
+ * No group asks for this POV any more (consent turned off while it waited, Cyber PV4): an item the automatic upload
+ * also queued becomes an ordinary automatic item again, any other one leaves the queue.
+ */
+export function dropSessionMark(queue: readonly AutoUploadItem[], kind: AutoUploadKind, id: string): AutoUploadItem[] {
+  const out: AutoUploadItem[] = []
+  for (const q of queue) {
+    if (q.kind !== kind || q.id !== id) { out.push(q); continue }
+    if (!q.auto) continue
+    const { session: _session, ...rest } = q
+    out.push(rest)
+  }
+  return out
+}
+
+/**
+ * 03/12/2026 (Chief, a 13 s clip took over 3 minutes): the order of the queue. A clip goes before a whole game's
+ * recording (seconds against minutes of upload), then the oldest first.
+ */
+export function queueRank(item: Pick<AutoUploadItem, 'kind'>): number {
+  return item.kind === 'clip' ? 0 : 1
+}
+export function byPriority(a: AutoUploadItem, b: AutoUploadItem): number {
+  return queueRank(a) - queueRank(b) || a.addedAt - b.addedAt
 }
 
 /** After this many failed attempts (not counting quota and connection waits) the item is dropped. */
@@ -29,9 +77,25 @@ const BACKOFF_MAX_MS = 6 * 60 * 60 * 1000
 const QUOTA_RESET_MARGIN_MS = 5 * 60 * 1000
 
 /** Adds an item unless the same video is already queued. Returns the new queue (the old one is not changed). */
-export function enqueue(queue: readonly AutoUploadItem[], kind: AutoUploadKind, id: string, now: number, title: string | null = null): AutoUploadItem[] {
-  if (queue.some((q) => q.kind === kind && q.id === id)) return [...queue]
-  return [...queue, { kind, id, title, state: 'pending', attempts: 0, nextAt: null, lastError: null, addedAt: now }]
+export function enqueue(
+  queue: readonly AutoUploadItem[], kind: AutoUploadKind, id: string, now: number, title: string | null = null,
+  session?: { audio: 'all' | 'none' },
+): AutoUploadItem[] {
+  // Already queued: a session POV marks it (the stricter sound wins), an automatic upload marks it too; nothing else
+  // changes.
+  if (queue.some((q) => q.kind === kind && q.id === id)) {
+    return queue.map((q) => {
+      if (q.kind !== kind || q.id !== id) return q
+      if (session) return { ...q, session: { audio: stricterAudio(q.session?.audio ?? 'all', session.audio) } }
+      return q.auto ? q : { ...q, auto: true as const }
+    })
+  }
+  return [...queue, { kind, id, title, state: 'pending', attempts: 0, nextAt: null, lastError: null, addedAt: now, ...(session ? { session } : { auto: true as const }) }]
+}
+
+/** The items the queue may upload now: all of them with the automatic upload on, else only the session POV. */
+export function eligibleItems(queue: readonly AutoUploadItem[], autoUploadOn: boolean): AutoUploadItem[] {
+  return autoUploadOn ? [...queue] : queue.filter((q) => !!q.session)
 }
 
 /** Wait before attempt n+1 after n failures: 1 min, 2, 4… capped at 6 h. */
@@ -89,8 +153,17 @@ export function nextDue(queue: readonly AutoUploadItem[], now: number): AutoUplo
   if (quotaUntil > now) return null
   const due = queue
     .filter((q) => q.state !== 'paused_auth' && q.state !== 'uploading' && (q.nextAt === null || q.nextAt <= now))
-    .sort((a, b) => a.addedAt - b.addedAt)
+    .sort(byPriority)
   return due[0] ?? null
+}
+
+/**
+ * A clip due while a game's recording is uploading: the recording stops between two pieces and lets it go first
+ * (the resumable upload of the recording goes on after, nothing is sent twice).
+ */
+export function clipToSlipIn(queue: readonly AutoUploadItem[], now: number): AutoUploadItem | null {
+  const next = nextDue(queue.filter((q) => q.kind === 'clip'), now)
+  return next && queue.some((q) => q.state === 'uploading' && q.kind === 'recording') ? next : null
 }
 
 /** When the queue should wake up next (epoch ms), or null when nothing is waiting on time. */
@@ -115,6 +188,9 @@ export function parseQueue(raw: unknown): AutoUploadItem[] {
       nextAt: typeof o.nextAt === 'number' ? o.nextAt : null,
       lastError: typeof o.lastError === 'string' ? o.lastError.slice(0, 64) : null,
       addedAt: typeof o.addedAt === 'number' ? o.addedAt : 0,
+      ...(o.session && typeof o.session === 'object' ? { session: { audio: (o.session as { audio?: unknown }).audio === 'none' ? 'none' as const : 'all' as const } } : {}),
+      // Items stored before 03/12 without a session mark all came from the automatic upload.
+      ...(o.auto === true || !(o.session && typeof o.session === 'object') ? { auto: true as const } : {}),
     })
   }
   return out
@@ -178,6 +254,10 @@ export interface YoutubeQueueView {
   title: string | null
   status: 'queued' | 'uploading' | 'waiting_quota' | 'done' | 'error'
   percent: number | null
+  /** While uploading: the measured speed, bytes per second (null until the first piece is sent). */
+  bytesPerSec: number | null
+  /** While queued: the upload it waits behind (the one in progress), so the screen can say « En attente derrière… ». */
+  behind: { kind: AutoUploadKind; title: string | null } | null
   url: string | null
   error: string | null
   retryAt: string | null
@@ -187,18 +267,25 @@ export interface YoutubeQueueView {
  * The queue screen's rows: what is waiting or uploading (oldest first), then what finished (newest first). A queue paused
  * for the connection shows as an error with its code (NOT_AUTHENTICATED, AUTH_EXPIRED…): reconnecting or retrying resumes it.
  */
-export function queueView(queue: readonly AutoUploadItem[], finished: readonly FinishedUpload[], percentOf: (kind: AutoUploadKind, id: string) => number | null): YoutubeQueueView[] {
-  const live: YoutubeQueueView[] = [...queue].sort((a, b) => a.addedAt - b.addedAt).map((q) => ({
+export function queueView(
+  queue: readonly AutoUploadItem[], finished: readonly FinishedUpload[], percentOf: (kind: AutoUploadKind, id: string) => number | null,
+  speedOf: (kind: AutoUploadKind, id: string) => number | null = () => null,
+): YoutubeQueueView[] {
+  // Several items may say "uploading" while a clip slips in front of a recording: the one moving is the clip.
+  const moving = [...queue].filter((q) => q.state === 'uploading').sort(byPriority)[0] ?? null
+  const live: YoutubeQueueView[] = [...queue].sort(byPriority).map((q) => ({
     id: `${q.kind}:${q.id}`, kind: q.kind, targetId: q.id, title: q.title,
     status: q.state === 'uploading' ? 'uploading' : q.state === 'waiting_quota' ? 'waiting_quota' : q.state === 'paused_auth' ? 'error' : 'queued',
     percent: q.state === 'uploading' ? percentOf(q.kind, q.id) ?? 0 : null,
+    bytesPerSec: q.state === 'uploading' ? speedOf(q.kind, q.id) : null,
+    behind: q.state === 'pending' && moving ? { kind: moving.kind, title: moving.title } : null,
     url: null,
     error: q.lastError,
     retryAt: q.nextAt !== null && q.state !== 'uploading' ? new Date(q.nextAt).toISOString() : null,
   }))
   const done: YoutubeQueueView[] = finished.map((f) => ({
     id: `${f.kind}:${f.id}`, kind: f.kind, targetId: f.id, title: f.title, status: f.status,
-    percent: f.status === 'done' ? 100 : null, url: f.url, error: f.error, retryAt: null,
+    percent: f.status === 'done' ? 100 : null, bytesPerSec: null, behind: null, url: f.url, error: f.error, retryAt: null,
   }))
   return [...live, ...done.filter((d) => !live.some((l) => l.id === d.id))]
 }

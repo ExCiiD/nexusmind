@@ -7,8 +7,21 @@ import { z } from 'zod'
 import { validatedHandle, id } from './validate'
 import { ROFL_QUEUES, defaultReplayDir, importReplaybookCsvForGame, importRoflForGame, type RoflImportResult } from '../roflImport'
 import { invalidateMatchIds } from '../matchIdsCache'
+import { replayWatchStatus, watchReplay } from '../replayWatch'
+import { REPLAY_LAUNCH_ENABLED } from '../../../src/lib/featureFlags'
+
+/** An imported game's id as the imports list shows it: a local id, `group:<uuid>` or `session:<uuid>`. */
+const importedGameId = z.string().regex(/^(?:(?:group|session):)?[A-Za-z0-9_-]{1,64}$/)
 
 export function registerRoflHandlers(): void {
+  // 03/12/2026 (piste 3, Cyber RP1-RP6): « Lancer le replay » of an imported scrim / tournament game. The main process
+  // finds the game and its replay itself; only a code comes back (replayWatch.ts).
+  // Not shipped in beta.36 (src/lib/featureFlags.ts).
+  if (REPLAY_LAUNCH_ENABLED) {
+    validatedHandle('replay:watch-status', z.tuple([z.array(importedGameId).max(200)]), (_e, ids) => replayWatchStatus(ids))
+    validatedHandle('replay:watch', z.tuple([importedGameId]), (event, id) => watchReplay(id, BrowserWindow.fromWebContents(event.sender)))
+  }
+
   validatedHandle('replay:import-rofl', z.tuple([id, z.enum(ROFL_QUEUES)]), async (event, gameId, queueType): Promise<RoflImportResult | { ok: false; reason: 'canceled' }> => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? undefined
     const dir = defaultReplayDir()

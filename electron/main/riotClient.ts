@@ -18,6 +18,7 @@ import { currentRiotPriority, PRIORITY_RANK, type RiotPriority } from './riotPri
 import { RIOT_LIMITS } from '../../src/lib/riotLimits'
 import { mergeMatchIdsByRecency } from '../../src/lib/scoutingCore'
 import { ACTIVE_REGION_PATH, accountRoutingFor, createRegionResolver, platformFromActiveRegion, type Platform } from '../../src/lib/riotRegionCore'
+import { accountByRiotIdPath } from '../../src/lib/riotIdPathCore'
 
 try {
   // Lazy require — keeps any import-time errors inside the try/catch
@@ -484,7 +485,8 @@ export async function getAccountByRiotId(
   region: string,
 ): Promise<{ puuid: string; gameName: string; tagLine: string }> {
   const routing = REGION_TO_ROUTING[region] || 'europe'
-  const path = `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`
+  // 03/12: NFC before encoding (an NFD name, o + combining mark, is another string for Riot).
+  const path = accountByRiotIdPath(gameName, tagLine)
   return riotFetchWithRoutingFallback(path, routing)
 }
 

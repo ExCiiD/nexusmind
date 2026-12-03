@@ -57,7 +57,7 @@ export function CalibrationFlash({ initialStatus = null }: { initialStatus?: Cal
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FAMILIES.map((f) => (
               <button key={f} disabled={!!busy} onClick={() => submit(f)}
-                className="flex h-9 items-center justify-center gap-2 rounded-md border border-rule-strong bg-transparent px-3 text-sm font-semibold text-ink-hi transition-colors duration-1 hover:bg-raised disabled:text-field">
+                className="flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-rule-strong bg-transparent px-3 text-sm font-semibold max-xl:px-2 max-xl:text-[13px] text-ink-hi transition-colors duration-1 hover:bg-raised disabled:text-field">
                 {busy === f ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: FAMILY_COLOR[f] }} />}
                 {fam(f)}
               </button>

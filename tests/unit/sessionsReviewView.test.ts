@@ -24,7 +24,7 @@ function review(): SessionsReview {
         objectives: { dragons: { ours: 6, theirs: 2 }, dragonsByType: null, elder: null, grubs: { ours: 9, theirs: 3 }, herald: { ours: 2, theirs: 1 }, baron: { ours: 3, theirs: 1 }, towers: { ours: 30, theirs: 12 },
           firsts: { blood: { us: 3, them: 1, games: 4 }, tower: { us: 2, them: 2, games: 4 }, dragon: { us: 3, them: 1, games: 4 }, herald: { us: 2, them: 1, games: 3 } } },
         goldLead: { avgAt10: 300, avgAt15: 800, avgAt20: null, ahead15: 2, lostWhileAhead: 0, gamesJudged: 3 },
-        conversion: { fightsWon: 2, converted: 1, ratePct: 50 },
+        fightConversion: { fightsWon: 2, converted: 1, ratePct: 50, byObjective: 1, enemyCampsTaken: null, platesTaken: null },
         setup: null,
         deaths: { early: { isolated: 1, grouped: 0, unknown: 0 }, mid: { isolated: 0, grouped: 1, unknown: 0 }, late: phase(), total: 2 },
         rules: null, kp: [], bySide: { blue: { games: 3, wins: 3 }, red: { games: 1, wins: 0 } }, byDuration: { short: { games: 0, wins: 0 }, medium: { games: 4, wins: 3 }, long: { games: 0, wins: 0 } },
@@ -32,7 +32,7 @@ function review(): SessionsReview {
       n: { counted: cov(2, 4), objectives: cov(2, 4), objectivesTimeline: cov(2, 3), goldLead: cov(2, 3), conversion: cov(2, 3), setup: cov(0, 0), deaths: cov(2, 3), rules: cov(0, 0), kp: cov(2, 4) },
       events: {
         deaths: [{ ...ref('a', 1), tSec: 300, player: 'Kaito', champion: 'Ornn', phase: 'early', zone: 'isolated' }, { ...ref('b', 2), tSec: 1000, player: 'Nyra', champion: 'Azir', phase: 'mid', zone: 'grouped' }],
-        fights: [{ ...ref('b', 1), atSec: 600, kills: 3, deaths: 0, objective: 'dragon', delaySec: 30 }, { ...ref('b', 1), atSec: 900, kills: 2, deaths: 1, objective: null, delaySec: null }],
+        fights: [{ ...ref('b', 1), atSec: 600, kills: 3, deaths: 0, objective: 'dragon', delaySec: 30, objectives: ['dragon'], enemyCampsTaken: 1, platesTaken: null, converted: true }, { ...ref('b', 1), atSec: 900, kills: 2, deaths: 1, objective: null, delaySec: null, objectives: [], enemyCampsTaken: 0, platesTaken: null, converted: false }],
         setups: [], crossmap: [],
       },
     },
@@ -56,9 +56,9 @@ describe('reviewCollective', () => {
     const c = reviewCollective(r, numberReview(r))!
     expect(c.games.map((g) => g.gameIndex)).toEqual([1, 2, 3, 4])
     // S2·G1 had the two fights, one converted; a game without timeline has no conversion (not 0).
-    expect(c.games[2].conversion).toMatchObject({ fightsWon: 2, converted: 1 })
-    expect(c.games[1].conversion).toBeNull()
-    expect(c.games[0].conversion).toMatchObject({ fightsWon: 0, converted: 0 })
+    expect(c.games[2].fightConversion).toMatchObject({ fightsWon: 2, converted: 1, byObjective: 1, enemyCampsTaken: 1, platesTaken: null })
+    expect(c.games[1].fightConversion).toBeNull()
+    expect(c.games[0].fightConversion).toMatchObject({ fightsWon: 0, converted: 0 })
     // The deaths list: every death, numbered like the rest.
     expect(c.deaths?.events?.map((e) => e.gameIndex)).toEqual([1, 4])
     expect(c.games[3].deaths?.mid.grouped).toBe(1)
@@ -78,7 +78,7 @@ describe('reviewCollective', () => {
     r.games[0] = { ...r.games[0], goldLead: { at10: 100, at15: 900, at20: null, ahead15: false, lostWhileAhead: false }, blocks: { conversion: true, setup: true, deaths: true } }
     const c = reviewCollective(r, numberReview(r))!
     expect(c.games[0].goldLead?.at15).toBe(900)
-    expect(c.games[0].setup).toEqual({ items: [] })
+    expect(c.games[0].setup).toEqual({ items: [], wardsKnown: false, vision: null })
   })
 })
 

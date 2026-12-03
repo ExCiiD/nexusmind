@@ -80,13 +80,18 @@ describe('Realtime → page cache, shared team data', () => {
     setCached(groupKey('g1', 'trials'), [])
     setCached(groupKey('g2', 'tasks'), [])
     setCached(groupKey('g1', 'calendar:planning:2026-11-30'), [])
+    setCached(groupKey('g1', 'roster-all'), [])
+    setCached(groupKey('g2', 'calendar:planning:2026-11-30'), [])
   })
 
-  it('a members change reloads the group list and the cards\' looks, nothing else', () => {
+  it('a members change reloads the group list, the cards\' looks, and (03/12) that group\'s rosters and Planning starters', () => {
     expect(invalidateForRealtime({ topic: 'members', groupId: 'g1' }, ['g1', 'g2'], 'me')).toEqual({ reloadGroups: true })
     expect(fresh(userKey('me', 'member-looks'))).toBe(false)
     expect(fresh(groupKey('g1', 'tasks'))).toBe(true)
-    expect(fresh(groupKey('g1', 'calendar:planning:2026-11-30'))).toBe(true)
+    // 03/12: roles changed in the Lobby: the Planning's starters and the rosters of THAT group refetch.
+    expect(fresh(groupKey('g1', 'calendar:planning:2026-11-30'))).toBe(false)
+    expect(fresh(groupKey('g1', 'roster-all'))).toBe(false)
+    expect(fresh(groupKey('g2', 'calendar:planning:2026-11-30'))).toBe(true)
   })
 
   it('a coaching change of a group refreshes that group\'s tasks (both tabs) and trials only', () => {

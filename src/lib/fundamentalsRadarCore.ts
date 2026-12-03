@@ -2,8 +2,9 @@
  * "Empreinte des fondamentaux" radar (Dashboard). Pure — no I/O. Takes the
  * raw averages `computeAverages()` (electron/main/ipc/stats.ipc.ts) already
  * produces for two windows (recent: last 15 games, snapshot: last 40
- * games — the default comparison) and maps them onto 9 fixed axes with a
- * calibrated 0-100 scale for the radar's SVG polygon.
+ * games — the default comparison) and maps them onto 10 fixed axes in 3
+ * categories (DECISIONS 03/12) with a calibrated 0-100 scale for the radar's
+ * SVG polygon.
  *
  * Calibration bounds are a first pass, not derived from any rank dataset —
  * revisit once this has been used against real data. They exist purely so
@@ -22,9 +23,15 @@ export interface RadarAxisPart {
   weight: number
 }
 
+/** The Empreinte's 3 categories (DECISIONS 03/12), each drawn as a lightly tinted sector named after it. */
+export type RadarCategory = 'combat' | 'economy' | 'laning'
+export const RADAR_CATEGORIES: readonly RadarCategory[] = ['combat', 'economy', 'laning']
+
 export interface RadarAxisDef {
   key: string
   label: string
+  /** The Empreinte's sector (every axis of RADAR_AXES has one; the unused support set has none). */
+  category?: RadarCategory
   unit: string
   min: number
   max: number
@@ -34,25 +41,61 @@ export interface RadarAxisDef {
   parts?: (s: any) => RadarAxisPart[] | null
 }
 
-/** Order matches the reference design: KDA, CS/m, Gold/m, DMG/m, KP, FB,
- *  CS@15, XP@15, Gold@15 — clockwise from the top. */
+/**
+ * Efficiency: damage to champions per gold earned (damagePerMin / goldPerMin, the same as total damage / total gold).
+ * Scale 0.9 → 2.6 measured on 26,250 ranked performances of 2,625 cached games (03/12/2026, games of 15 min and more):
+ * 10th percentile 0.96, median 1.69, 90th percentile 2.53. By role the median runs from 1.18 (support) to 1.98 (mid);
+ * one scale for every role all the same (the axes are the same for all roles, DECISIONS 03/12). Top of the scale raised
+ * to 3 by the user (03/12): the best games (≥ 2.6) keep room to stand out.
+ */
+export function efficiencyOf(s: any): number | null {
+  const dmg = s?.combat?.damagePerMin, gold = s?.economy?.goldPerMin
+  return typeof dmg === 'number' && typeof gold === 'number' && gold > 0 ? dmg / gold : null
+}
+
+/**
+ * The Empreinte's 10 axes (DECISIONS 03/12), clockwise from the top in this order: Combat (KP, KDA, DMG/m, Eff),
+ * Économie (Gold/m, CS/m), Laning phase (Gold@15, CS@15, XP@15, FB). Drawn from RADAR_START_STEPS so the Combat block
+ * sits centred at the top, Économie bottom right and Laning phase bottom left.
+ */
 export const RADAR_AXES: RadarAxisDef[] = [
+  { key: 'kp', label: 'KP', category: 'combat', unit: '%', min: 0, max: 100, pick: (s) => s?.combat?.killParticipation ?? null },
   {
-    key: 'kda', label: 'KDA', unit: '', min: 0, max: 6,
+    key: 'kda', label: 'KDA', category: 'combat', unit: '', min: 0, max: 6,
     pick: (s) => (s?.meta?.avgDeaths > 0 ? (s.meta.avgKills + s.meta.avgAssists) / s.meta.avgDeaths : s?.meta ? s.meta.avgKills + s.meta.avgAssists : null),
   },
-  { key: 'csm', label: 'CS/m', unit: '', min: 3, max: 9, pick: (s) => s?.economy?.csPerMin ?? null },
-  { key: 'goldm', label: 'Gold/m', unit: ' g', min: 250, max: 550, pick: (s) => s?.economy?.goldPerMin ?? null },
-  { key: 'dmgm', label: 'DMG/m', unit: '', min: 300, max: 900, pick: (s) => s?.combat?.damagePerMin ?? null },
-  { key: 'kp', label: 'KP', unit: '%', min: 0, max: 100, pick: (s) => s?.combat?.killParticipation ?? null },
-  { key: 'fb', label: 'FB', unit: '%', min: 0, max: 100, pick: (s) => s?.laning?.firstBloodRate ?? null },
-  { key: 'cs15', label: 'CS@15', unit: '', min: 50, max: 140, pick: (s) => s?.laning?.cs15 ?? null },
+  { key: 'dmgm', label: 'DMG/m', category: 'combat', unit: '', min: 300, max: 900, pick: (s) => s?.combat?.damagePerMin ?? null },
+  { key: 'eff', label: 'Eff', category: 'combat', unit: '', min: 0.9, max: 3, pick: efficiencyOf },
+  { key: 'goldm', label: 'Gold/m', category: 'economy', unit: ' g', min: 250, max: 550, pick: (s) => s?.economy?.goldPerMin ?? null },
+  { key: 'csm', label: 'CS/m', category: 'economy', unit: '', min: 3, max: 9, pick: (s) => s?.economy?.csPerMin ?? null },
   // @15 ranges from real ranked timelines (17/11/2026 check): lobby average
   // ≈ 5,650 gold / 10.5 levels at 15:00, strong laners 7,000+ gold and
   // 8,500+ XP. Riot's totalGold includes the 500 starting gold.
-  { key: 'xp15', label: 'XP@15', unit: ' XP', min: 4500, max: 9500, pick: (s) => s?.laning?.xp15 ?? null },
-  { key: 'gold15', label: 'Gold@15', unit: ' g', min: 3500, max: 7500, pick: (s) => s?.laning?.gold15 ?? null },
+  { key: 'gold15', label: 'Gold@15', category: 'laning', unit: ' g', min: 3500, max: 7500, pick: (s) => s?.laning?.gold15 ?? null },
+  { key: 'cs15', label: 'CS@15', category: 'laning', unit: '', min: 50, max: 140, pick: (s) => s?.laning?.cs15 ?? null },
+  { key: 'xp15', label: 'XP@15', category: 'laning', unit: ' XP', min: 4500, max: 9500, pick: (s) => s?.laning?.xp15 ?? null },
+  { key: 'fb', label: 'FB', category: 'laning', unit: '%', min: 0, max: 100, pick: (s) => s?.laning?.firstBloodRate ?? null },
 ]
+
+/** The first axis is drawn this many axis steps left of the top: the 4 Combat axes sit centred on the top. */
+export const RADAR_START_STEPS = -1.5
+
+/** The angle (radians, 0 = right, clockwise) of axis `index` of `count`, the Empreinte's rotation applied. */
+export function radarAxisAngle(index: number, count: number, startSteps = RADAR_START_STEPS): number {
+  return -Math.PI / 2 + ((index + startSteps) * 2 * Math.PI) / count
+}
+
+/** The sectors of a list of axes: one per category, the indexes of its first and last axis (in a run, as drawn). */
+export function radarSectors(categories: ReadonlyArray<RadarCategory | undefined>): Array<{ category: RadarCategory; from: number; to: number }> {
+  const out: Array<{ category: RadarCategory; from: number; to: number }> = []
+  categories.forEach((c, i) => {
+    if (!c) return
+    const last = out[out.length - 1]
+    if (last && last.category === c && last.to === i - 1) last.to = i
+    else out.push({ category: c, from: i, to: i })
+  })
+  return out
+}
 
 /**
  * Share of the damage a support absorbs (Riot `damageSelfMitigated`: what its
@@ -126,9 +169,11 @@ export const SUPPORT_RADAR_AXES: RadarAxisDef[] = [
 ]
 
 /**
- * Axis set of the « Empreinte » — LOCKED by the user (02/12/2026, docs/DECISIONS.md): always the 9 KPIs of RADAR_AXES
- * (KDA, CS/m, Gold/m, DMG/m, KP, FB, CS@15, XP@15, Gold@15), every role, every screen. Never change, add or remove an
- * axis unless the user asks. SUPPORT_RADAR_AXES stays defined but unused by the Empreinte.
+ * Axis set of the « Empreinte » — LOCKED by the user (redefined 03/12/2026, docs/DECISIONS.md; replaces the 9 KPIs of
+ * 02/12): always the 10 axes of RADAR_AXES in 3 categories — Combat (KP, KDA, DMG/m, Eff), Économie (Gold/m, CS/m),
+ * Laning phase (Gold@15, CS@15, XP@15, FB) — every role, every screen (the session and game sheets' radar too:
+ * playerSessionStatsCore RADAR_AXES). Never change, add, remove or move an axis unless the user asks.
+ * SUPPORT_RADAR_AXES stays defined but unused by the Empreinte.
  */
 export function radarAxesForRole(_role?: string | null): RadarAxisDef[] {
   return RADAR_AXES
@@ -203,7 +248,7 @@ export function overallRadarScore(points: RadarAxisPoint[]): number | null {
  *  user units — same convention as the reference radar. */
 export function radarPolygonPoints(points: RadarAxisPoint[], series: 'recentScore' | 'snapshotScore', center: number, radius: number): string {
   return points.map((p, idx) => {
-    const angle = (Math.PI * 2 * idx) / points.length - Math.PI / 2
+    const angle = radarAxisAngle(idx, points.length)
     const val = (p[series] ?? 0) / 100
     const x = center + radius * val * Math.cos(angle)
     const y = center + radius * val * Math.sin(angle)

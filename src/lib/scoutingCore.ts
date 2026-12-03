@@ -1,3 +1,4 @@
+import { memberMatcher, type MemberAccount } from './memberMatch'
 import { normalizeRole } from './teamIdentity'
 
 /**
@@ -240,23 +241,12 @@ export function combinedSources(flexCount: number, customs: Array<{ gameType: st
  *   - case-insensitive `ign` / `displayName` for custom games (no puuid)
  */
 export function aggregateMatchLike(
-  team: { id: string; members: Array<{ id: string; displayName: string; ign: string | null; role: string; puuid: string | null }> },
+  team: { id: string; members: Array<{ id: string; displayName: string; ign: string | null; role: string; puuid: string | null; tagLine?: string | null; accounts?: readonly MemberAccount[] | null }> },
   matches: Array<{ durationSec: number; participants: any[] }>,
   minTogether: number = 1,
 ) {
-  const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
-  const memberByPuuid = new Map<string, typeof team.members[0]>()
-  const memberByName = new Map<string, typeof team.members[0]>()
-  for (const m of team.members) {
-    if (m.puuid) memberByPuuid.set(m.puuid, m)
-    if (m.ign) memberByName.set(norm(m.ign), m)
-    if (m.displayName) memberByName.set(norm(m.displayName), m)
-  }
-  const matchMember = (p: any) => {
-    if (p.puuid && memberByPuuid.has(p.puuid)) return memberByPuuid.get(p.puuid)
-    if (p.playerName && memberByName.has(norm(p.playerName))) return memberByName.get(norm(p.playerName))
-    return undefined
-  }
+  // 02/12: one rule for every source and every linked account (memberMatch.ts): puuid, Riot ID, then game name.
+  const matchMember = memberMatcher(team.members)
 
   // Accumulator mirroring the synergy handler's structure
   interface Accum {

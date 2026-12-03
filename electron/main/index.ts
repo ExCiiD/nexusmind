@@ -43,6 +43,7 @@ import { registerAnalyticsHandlers } from './ipc/analytics.ipc'
 import { registerStatsHandlers, prefetchGameAnalysis, backfillLanePhaseReports } from './ipc/stats.ipc'
 import { recoverStrandedGames } from './strandedGames'
 import { backfillReviewProgress } from './reviewProgress'
+import { repairLocalCustomPositions } from './customPositionsRepair'
 import { registerReviewProgressHandlers } from './ipc/reviewProgress.ipc'
 import { catchUpRecentGames } from './gameCatchUp'
 import { registerRealtimeHandlers } from './cloud/realtime'
@@ -58,7 +59,7 @@ import { registerExternalReviewHandlers } from './ipc/externalReview.ipc'
 import { registerShareHandlers } from './ipc/share.ipc'
 import { registerCoachingHandlers } from './ipc/coaching.ipc'
 import { registerYoutubeHandlers } from './ipc/youtube.ipc'
-import { queueAutoUpload, registerYoutubeAutoUpload } from './youtubeAutoUpload'
+import { queueAutoUpload, queueSessionPov, registerYoutubeAutoUpload } from './youtubeAutoUpload'
 import { registerBackupHandlers } from './ipc/backup.ipc'
 import { registerTeamHandlers, refreshAutoTiers } from './ipc/team.ipc'
 import { registerWeeklyAwardsHandlers } from './ipc/weeklyAwards.ipc'
@@ -95,6 +96,12 @@ import { registerAssistantHandlers } from './assistant/assistant.ipc'
 import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
+import { registerTeamFollowupHandlers } from './ipc/teamFollowup.ipc'
+import { registerSessionPovsHandlers } from './ipc/sessionPovs.ipc'
+import { registerExternalRoflHandlers } from './ipc/externalRofl.ipc'
+import { registerReplayKeepHandlers } from './ipc/replayKeep.ipc'
+import { resumeReplayKeep } from './replayKeep'
+import { REPLAY_KEEP_ENABLED } from '../../src/lib/featureFlags'
 import { registerCollectiveStatsHandlers } from './ipc/collectiveStats.ipc'
 import { registerRefonteDataHandlers } from './ipc/refonte.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
@@ -649,6 +656,9 @@ async function bootstrap() {
   backfillReviewProgress()
     .then((r) => { if (r.stamped || r.statusChanged) console.log(`[review-progress] ${r.stamped} stamped, ${r.statusChanged} out of pending`) })
     .catch((err) => console.warn('[review-progress] catch-up failed:', (err as Error)?.message))
+  // 03/12/2026: the custom games stored before the position inference get their positions and role again, once per PC,
+  // without network (customPositionsRepair.ts).
+  void repairLocalCustomPositions().catch((err) => console.warn('[repair] custom positions failed:', (err as Error)?.message))
   // The last Riot match lists, so the first screens after a restart do not wait for Riot (matchIdsCache.ts).
   initMatchIdsPersistence(join(app.getPath('userData'), 'match-ids-cache.json'))
 
@@ -683,6 +693,15 @@ async function bootstrap() {
   registerSyncHandlers()
   registerCollabHandlers()
   registerTryoutsHandlers()
+  registerTeamFollowupHandlers()
+  registerSessionPovsHandlers()
+  registerExternalRoflHandlers()
+  // 03/12: « Garder en vidéo »: a queue left with waiting replays goes on (one at a time, only with an idle client).
+  // Not shipped in beta.36 (src/lib/featureFlags.ts).
+  if (REPLAY_KEEP_ENABLED) {
+    registerReplayKeepHandlers()
+    setTimeout(() => resumeReplayKeep(), 60_000)
+  }
   registerRefonteDataHandlers()
   registerTeamSessionHandlers()
   registerTeamSessionReviewHandlers()
@@ -823,6 +842,8 @@ async function bootstrap() {
             console.log(`[main] Auto-linked recording to game ${matchData.game.id}`)
             // « Upload YouTube automatique » (21/11/2026): the finished game goes up if the player turned it on.
             void queueAutoUpload('recording', rec.id)
+            // 03/12: the POV of a team session game, for the groups where the player publishes it.
+            void queueSessionPov(rec.id)
             generateThumbnailForRecording(rec.id, pendingRecording).catch((err) =>
               console.warn('[main] Thumbnail generation failed:', err),
             )

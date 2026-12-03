@@ -10,12 +10,12 @@
  * Entry points: button on the RecordPlayerPage MetaBar.
  */
 import { useCallback, useMemo, useState } from 'react'
+import { GameIcon } from '@/components/GameIcon'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
-  ArrowLeft, RefreshCw, Loader2, Crown, Coins, Star, Swords, Shield,
-  Crosshair, Flame, Building2,
+  ArrowLeft, RefreshCw, Loader2, Star, Flame, Skull,
 } from 'lucide-react'
 import {
   ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, ReferenceLine,
@@ -207,16 +207,16 @@ function LanePhaseHeader({ report, playerIcon, oppIcon }: { report: LanePhaseRep
 
         {/* KPI tiles — first row: signed diffs, second row: player/opponent pairs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-          <KpiTile icon={<Crown className="h-3.5 w-3.5" />}  label="CS @14"     value={fmtSigned(sc.csAt14)}     positive={sc.csAt14 > 0} negative={sc.csAt14 < 0} />
-          <KpiTile icon={<Coins className="h-3.5 w-3.5" />}  label="Gold @14"   value={fmtSigned(sc.goldAt14)}   positive={sc.goldAt14 > 0} negative={sc.goldAt14 < 0} />
+          <KpiTile icon={<GameIcon kind="minions" size={14} label="" />}  label="CS @14"     value={fmtSigned(sc.csAt14)}     positive={sc.csAt14 > 0} negative={sc.csAt14 < 0} />
+          <KpiTile icon={<GameIcon kind="gold" size={14} label="" />}  label="Gold @14"   value={fmtSigned(sc.goldAt14)}   positive={sc.goldAt14 > 0} negative={sc.goldAt14 < 0} />
           <KpiTile icon={<Star className="h-3.5 w-3.5" />}   label="XP @14"     value={fmtSigned(sc.xpAt14)}     positive={sc.xpAt14 > 0} negative={sc.xpAt14 < 0} />
           <KpiTile icon={<Flame className="h-3.5 w-3.5" />}  label="DMG @14"    value={fmtSignedK(sc.dmgAt14?.diff ?? 0)} positive={(sc.dmgAt14?.diff ?? 0) > 0} negative={(sc.dmgAt14?.diff ?? 0) < 0}
             title={t('lanePhase.kpi.dmgHint', { you: fmtK(sc.dmgAt14?.player ?? 0), them: fmtK(sc.dmgAt14?.opponent ?? 0) })} />
-          <KpiTile icon={<Swords className="h-3.5 w-3.5" />} label="Solo K/D"   value={`${sc.soloKD.k} / ${sc.soloKD.d}`} positive={sc.soloKD.k > sc.soloKD.d} negative={sc.soloKD.d > sc.soloKD.k} />
-          <KpiTile icon={<Shield className="h-3.5 w-3.5" />} label="Plates"     value={`${sc.plates.taken} / ${sc.plates.lost}`} positive={sc.plates.taken > sc.plates.lost} negative={sc.plates.lost > sc.plates.taken} />
-          <KpiTile icon={<Crosshair className="h-3.5 w-3.5" />} label="KP @14"  value={`${pct(sc.kp?.player ?? 0)} / ${pct(sc.kp?.opponent ?? 0)}`} positive={(sc.kp?.player ?? 0) > (sc.kp?.opponent ?? 0)} negative={(sc.kp?.player ?? 0) < (sc.kp?.opponent ?? 0)}
+          <KpiTile icon={<GameIcon kind="kills" size={14} label="" />} label="Solo K/D"   value={`${sc.soloKD.k} / ${sc.soloKD.d}`} positive={sc.soloKD.k > sc.soloKD.d} negative={sc.soloKD.d > sc.soloKD.k} />
+          <KpiTile icon={<GameIcon kind="tower" size={14} label="" />} label="Plates"     value={`${sc.plates.taken} / ${sc.plates.lost}`} positive={sc.plates.taken > sc.plates.lost} negative={sc.plates.lost > sc.plates.taken} />
+          <KpiTile icon={<GameIcon kind="kills" size={14} label="" />} label="KP @14"  value={`${pct(sc.kp?.player ?? 0)} / ${pct(sc.kp?.opponent ?? 0)}`} positive={(sc.kp?.player ?? 0) > (sc.kp?.opponent ?? 0)} negative={(sc.kp?.player ?? 0) < (sc.kp?.opponent ?? 0)}
             title={t('lanePhase.kpi.kpHint')} />
-          <KpiTile icon={<Building2 className="h-3.5 w-3.5" />} label={t('lanePhase.kpi.objDmg')} value={`${fmtK(sc.objDmg?.player ?? 0)} / ${fmtK(sc.objDmg?.opponent ?? 0)}`} positive={(sc.objDmg?.player ?? 0) > (sc.objDmg?.opponent ?? 0)} negative={(sc.objDmg?.player ?? 0) < (sc.objDmg?.opponent ?? 0)}
+          <KpiTile icon={<GameIcon kind="tower" size={14} label="" />} label={t('lanePhase.kpi.objDmg')} value={`${fmtK(sc.objDmg?.player ?? 0)} / ${fmtK(sc.objDmg?.opponent ?? 0)}`} positive={(sc.objDmg?.player ?? 0) > (sc.objDmg?.opponent ?? 0)} negative={(sc.objDmg?.player ?? 0) < (sc.objDmg?.opponent ?? 0)}
             title={t('lanePhase.kpi.objDmgHint')} />
         </div>
       </CardContent>
@@ -382,7 +382,12 @@ function SoloAndPlatesStrip({ report, onSeek }: { report: LanePhaseReport; onSee
                     title={t('lanePhase.strip.markerHint', { event: t(props.title), m: it.minute })}
                     aria-label={t('lanePhase.strip.markerHint', { event: t(props.title), m: it.minute })}
                   >
-                    <span className="text-[9px] font-bold" aria-hidden>{props.label}</span>
+                    {/* 03/12: the game's icons (kill, the tower of the plate), the app's skull for a death. */}
+                    {it.kind === 'solo-kill' ? <GameIcon kind="kills" size={12} label="" />
+                      : it.kind === 'solo-death' ? <Skull className="h-3 w-3" aria-hidden />
+                      : it.kind === 'plate-taken' ? <GameIcon kind="tower" team="enemy" size={13} label="" />
+                      : it.kind === 'plate-lost' ? <GameIcon kind="tower" team="ally" size={13} label="" />
+                      : <span className="text-[9px] font-bold" aria-hidden>{props.label}</span>}
                   </button>
                 )
               })}

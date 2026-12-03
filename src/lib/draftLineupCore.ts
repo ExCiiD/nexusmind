@@ -6,6 +6,8 @@
  * group roster (statuses, guests' lanes) and the active trial candidates (trial pools).
  */
 
+import { fullerRiotId, samePerson, type PersonKeys } from './personMatch'
+
 export type DraftLane = 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUPPORT'
 export const DRAFT_LANES: readonly DraftLane[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 export type LaneStatus = 'starter' | 'sub' | 'trial'
@@ -68,7 +70,11 @@ function rosterEntryOf(m: LineupMemberInput, roster: readonly LineupRosterInput[
     ?? roster.find((r) => norm(r.displayName) === norm(m.displayName))
 }
 
-/** Every lane's players, starters first, then subs, then trial players; each player once. */
+/**
+ * Every lane's players, starters first, then subs, then trial players; each person once (02/12: a trial player is a
+ * team member, a roster line and a trial file at once): the member keeps the pool, the trial file joins it, the label
+ * is the fullest Riot ID.
+ */
 export function buildLaneCandidates(
   members: readonly LineupMemberInput[],
   roster: readonly LineupRosterInput[],
@@ -76,8 +82,10 @@ export function buildLaneCandidates(
 ): Record<DraftLane, LaneCandidate[]> {
   const out = Object.fromEntries(DRAFT_LANES.map((l) => [l, [] as LaneCandidate[]])) as Record<DraftLane, LaneCandidate[]>
   const used = new Set<LineupRosterInput>()
-  const names = new Set<string>()
   const trialIds = new Set<string>()
+  const seen: Array<{ c: LaneCandidate; keys: PersonKeys }> = []
+  const find = (keys: PersonKeys) => seen.find((x) => samePerson(x.keys, keys))
+  const add = (c: LaneCandidate, keys: PersonKeys) => { out[c.lane].push(c); seen.push({ c, keys }) }
   for (const m of members) {
     const lane = laneOf(m.role)
     if (!lane) continue
@@ -87,23 +95,30 @@ export function buildLaneCandidates(
     // roster does not know is a sub, never a starter by default.
     const status = entry ? statusOfEntry(entry) : roster.length === 0 ? 'starter' : 'sub'
     if (!status) continue
-    out[lane].push({ key: `m:${m.id}`, name: m.displayName, lane, status, memberId: m.id, trialId: null })
-    names.add(norm(m.displayName))
+    const keys: PersonKeys = { guestId: entry?.guestId ?? null, puuid: m.puuid ?? entry?.puuid ?? null, riotId: (m.ign && m.tagLine ? `${m.ign}#${m.tagLine}` : null) ?? entry?.riotId ?? null, name: m.displayName }
+    if (find(keys)) continue
+    add({ key: `m:${m.id}`, name: m.displayName, lane, status, memberId: m.id, trialId: entry?.trialId ?? null }, keys)
   }
   for (const e of roster) {
     if (used.has(e)) continue
     const lane = laneOf(e.lane)
     const status = statusOfEntry(e)
-    if (!lane || !status || names.has(norm(e.displayName))) continue
+    if (!lane || !status) continue
     const trial = trials.find((c) => (e.trialId && c.id === e.trialId) || (e.guestId && c.guestId === e.guestId))
     if (trial) trialIds.add(trial.id)
-    out[lane].push({ key: `g:${e.guestId ?? e.userId ?? norm(e.displayName)}`, name: e.displayName ?? e.riotId ?? '?', lane, status, memberId: null, trialId: trial?.id ?? e.trialId ?? null })
-    names.add(norm(e.displayName))
+    const keys: PersonKeys = { guestId: e.guestId ?? null, puuid: e.puuid, riotId: e.riotId, name: e.displayName }
+    const same = find(keys)
+    // The same person already listed (a member): the trial file joins them, the label takes the full Riot ID.
+    if (same) { same.c.trialId ??= trial?.id ?? e.trialId ?? null; same.c.name = fullerRiotId(e.riotId, same.c.name) ?? same.c.name; continue }
+    add({ key: `g:${e.guestId ?? e.userId ?? norm(e.displayName)}`, name: e.displayName ?? e.riotId ?? '?', lane, status, memberId: null, trialId: trial?.id ?? e.trialId ?? null }, keys)
   }
   for (const c of trials) {
     const lane = laneOf(c.role)
-    if (!lane || trialIds.has(c.id) || names.has(norm(c.displayName))) continue
-    out[lane].push({ key: `t:${c.id}`, name: c.displayName, lane, status: 'trial', memberId: null, trialId: c.id })
+    if (!lane || trialIds.has(c.id)) continue
+    const keys: PersonKeys = { guestId: c.guestId ?? null, name: c.displayName }
+    const same = find(keys)
+    if (same) { same.c.trialId ??= c.id; continue }
+    add({ key: `t:${c.id}`, name: c.displayName, lane, status: 'trial', memberId: null, trialId: c.id }, keys)
   }
   for (const lane of DRAFT_LANES) out[lane].sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.name.localeCompare(b.name))
   return out

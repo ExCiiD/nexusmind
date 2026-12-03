@@ -8,6 +8,7 @@ import type { Group } from '@/lib/collab'
 import { STAFF_ROLES, type RosterEntry, type RosterRole } from '@/lib/trials'
 import { checkRosterRoles } from '@/lib/tryoutsLogic'
 import { tryoutsErrorKey } from '@/lib/tryoutsView'
+import { invalidateGroupRoles } from '@/lib/groupQueries'
 
 const PLAY_ROLES: RosterRole[] = ['starter', 'sub', 'tryout']
 const playsOf = (roles: readonly RosterRole[]) => roles.some((r) => PLAY_ROLES.includes(r))
@@ -79,6 +80,8 @@ export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: 
     setBusy(true)
     try {
       await window.api.rosterSetRoles(group.id, isMember ? { userId: entry.userId! } : { guestId: entry.guestId! }, check.roles)
+      // 03/12: the Planning's starters and the rosters refetch at once (no restart).
+      invalidateGroupRoles(group.id)
       onChanged()
     } catch (err) { toast({ title: t(tryoutsErrorKey(err)), variant: 'destructive' }) }
     finally { setBusy(false) }

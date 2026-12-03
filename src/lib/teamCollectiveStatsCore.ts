@@ -9,14 +9,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fail } from './supabaseErrors'
 import { resolveOurTeamId } from './matchSide'
-import { isCurrentTimeline, hasCurrentPlayers, hasWardEvents, hasObjectiveRules } from './teamTimelineCore'
+import { isCurrentTimeline, hasCurrentPlayers, hasWardEvents, hasObjectiveRules, wantsMinimapReread } from './teamTimelineCore'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
 import { MIN_GAME_SECONDS } from './weeklyAwardsCore'
 import type { TeamGameTimeline } from './analyst'
 import {
-  EARLY_DEATH_LIMIT_MS, isIsolated,
-  type ObjectiveKind, type PlayerGameInput, type TimelineKillEvent, type TimelineObjectiveEvent, type TimelinePlayers,
+  EARLY_DEATH_LIMIT_MS, deathReadOf, ruleEntryOf,
+  type DeathReason, type ObjectiveKind, type PlayerGameInput, type TimelineKillEvent, type TimelineObjectiveEvent, type TimelinePlayers,
 } from './playerSessionStatsCore'
+import type { LaneRead, PrioContext, PrioProof, PrioState } from './microReview/objectiveRules'
+import type { PrioTally } from './objectiveRuleFigures'
+import { JUNGLE_CS_PER_CAMP, enemyJungleCsIn } from './microReview/sessionSheetRules'
 import { matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
 import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 
@@ -28,7 +31,7 @@ export const LEAD_AHEAD_GOLD = 1500
 export const FIGHT_GAP_MS = 20_000
 /** A fight is won with at least this many kills net (ours minus theirs). */
 export const FIGHT_WON_NET_KILLS = 2
-/** An objective taken within this delay after the fight's last kill converts the fight. */
+/** An objective, a plate or an enemy camp taken within this delay after the fight's last kill converts the fight (« Conversion fight », 03/12). */
 export const CONVERSION_WINDOW_MS = 90_000
 /** Wards of the team placed / cleared this long before an objective are its "setup". */
 export const SETUP_WINDOW_MS = 60_000
@@ -72,16 +75,69 @@ export interface GoldLead {
   ahead15: boolean | null
 }
 
-export interface FightItem { atSec: number; kills: number; deaths: number; objective: ObjectiveKind | null; delaySec: number | null }
-export interface Conversion { fightsWon: number; converted: number; items: FightItem[] }
+/**
+ * A fight won and what followed it in CONVERSION_WINDOW_MS (« Conversion fight », DECISIONS 03/12). `objective` /
+ * `delaySec`: the first objective (unchanged). `enemyCampsTaken`: enemy jungle camps (CS gained in the enemy jungle /
+ * 4, ±1 minute: the CS is known per minute), null in a summary without it. `platesTaken`: null when the source logs no
+ * plate (custom games read by the client). `converted`: an objective, a plate or an enemy camp.
+ */
+export interface FightItem {
+  atSec: number; kills: number; deaths: number; objective: ObjectiveKind | null; delaySec: number | null
+  objectives: ObjectiveKind[]
+  enemyCampsTaken: number | null
+  platesTaken: number | null
+  converted: boolean
+}
+/** `converted`: fights with an objective, a plate or an enemy camp after; `byObjective`: with an objective. Sums null when no fight has the figure. */
+export interface Conversion { fightsWon: number; converted: number; byObjective: number; enemyCampsTaken: number | null; platesTaken: number | null; items: FightItem[] }
 
 export type SetupOutcome = 'taken' | 'lost' | 'contested'
-export interface SetupItem { kind: 'dragon' | 'elder' | 'baron' | 'herald'; atSec: number; wardsPlaced: number; wardsCleared: number; outcome: SetupOutcome }
-export interface Setup { items: SetupItem[] }
+/** The prio of one lane in the minute before an objective (median line rule, 03/12): objectiveRules LaneRead with its lane and window. */
+export interface LanePrio {
+  lane: 'TOP' | 'MID' | 'BOT'
+  state: PrioState
+  /** proven = précis, probable = estimé, suggested = incertain (« ≈ »); null without a stretch. */
+  proof: PrioProof
+  holder: number | null
+  holdSec: number | null
+  window: [number, number]
+}
+export interface SetupPrio { side: LanePrio; mid: LanePrio }
+export type SetupKind = 'dragon' | 'elder' | 'grubs' | 'herald' | 'baron'
+export interface SetupItem {
+  kind: SetupKind
+  atSec: number
+  /** 0 when `wardsKnown` is false: then show « — », never 0. */
+  wardsPlaced: number
+  wardsCleared: number
+  /** 03/12: false when the source logs no ward (custom games read by the League client). */
+  wardsKnown: boolean
+  outcome: SetupOutcome
+  /** 03/12: the prio of the objective's side lane and the mid (« Préparation objectifs »); null without the rules block. */
+  prio: SetupPrio | null
+  /** 03/12: the numbers around it and whether the prio was needed (« 4v3, jungler adverse topside : prio non nécessaire »). */
+  context?: PrioContext | null
+}
+/** Our team's vision at the end of the game (match totals: known for every source, timing unknown). */
+export interface TeamVision { placed: number; cleared: number; controlBought: number; score: number }
+export interface Setup { items: SetupItem[]; wardsKnown: boolean; vision: TeamVision | null }
 
-export interface DeathPhase { isolated: number; grouped: number; /** No position to judge. */ unknown: number }
+export interface DeathPhase {
+  isolated: number; grouped: number; /** No position to judge, or uncertain. */ unknown: number
+  /** 03/12: deaths in a fight (an ally in a kill around it), counted in `grouped` too. Absent on older figures. */
+  fight?: number
+}
 /** One of our deaths, to list behind each count: who, on which champion, in which game, at what second. */
-export interface DeathEvent { gameIndex: number; tSec: number; player: string; champion: string; phase: 'early' | 'mid' | 'late'; zone: 'isolated' | 'grouped' | 'unknown' }
+export interface DeathEvent {
+  gameIndex: number; tSec: number; player: string; champion: string; phase: 'early' | 'mid' | 'late'; zone: 'isolated' | 'grouped' | 'unknown'
+  /** 03/12, « Revoir »: the session game row, the Riot match id (the recordings' key), the exact game time (ms), the victim. */
+  gameId?: string
+  matchId?: string
+  tMs?: number
+  pid?: number
+  /** alone → isolated; fight / ally-near → grouped; uncertain or no position → unknown. */
+  reason?: DeathReason | null
+}
 export interface DeathBreakdown { early: DeathPhase; mid: DeathPhase; late: DeathPhase; total: number; /** Every death behind the counts (absent on a figure built before this field). */ events?: DeathEvent[] }
 
 export interface PlayerKp { memberId: string; displayName: string; kpPct: number; gapPct: number }
@@ -97,8 +153,9 @@ export interface GameCollective {
   timeline: 'ready' | 'no-players' | 'no-timeline'
   objectives: CollectiveObjectives
   goldLead: GoldLead | null
-  conversion: Conversion | null
-  /** Null without ward events (summaries cached before they were kept) or without a timeline. */
+  /** « Conversion fight » (ex « conversion », renamed 03/12). */
+  fightConversion: Conversion | null
+  /** Null without a timeline. 03/12: built without ward events too (`wardsKnown` false), for the prio. */
   setup: Setup | null
   deaths: DeathBreakdown | null
   /** Prio / crossmap / duo of the whole team in this game (objectiveRuleFigures.ts). Null without the block. */
@@ -121,10 +178,14 @@ export interface SessionCollective {
     firsts: Record<'blood' | 'tower' | 'dragon' | 'herald', { us: number; them: number; games: number }>
   }
   goldLead: { avgAt10: number | null; avgAt15: number | null; avgAt20: number | null; ahead15: number; lostWhileAhead: number; gamesJudged: number }
-  conversion: { fightsWon: number; converted: number; ratePct: number | null }
+  /** « Conversion fight » (ex « conversion », renamed 03/12). */
+  fightConversion: { fightsWon: number; converted: number; ratePct: number | null; byObjective: number; enemyCampsTaken: number | null; platesTaken: number | null }
   setup: {
     games: number
-    byKind: Array<{ kind: SetupItem['kind']; taken: number; lost: number; contested: number; avgWardsTaken: number | null; avgWardsLost: number | null }>
+    /** avgWards*: over the items whose wards are known; null when none. prioSide / prioMid: the median line prio (03/12). */
+    byKind: Array<{ kind: SetupKind; taken: number; lost: number; contested: number; avgWardsTaken: number | null; avgWardsLost: number | null; wardsKnownItems: number; prioSide: PrioTally; prioMid: PrioTally }>
+    /** Sum of the games' end-of-game vision (null when no game has it). */
+    vision: TeamVision | null
   } | null
   deaths: DeathBreakdown | null
   /** Sum of the counted games' team figures; null when no game has the block. */
@@ -207,7 +268,10 @@ export function buildGoldLead(tp: TimelinePlayers, us: 100 | 200, win: boolean):
 
 const teamOfPid = (tp: TimelinePlayers, pid: number): number | null => tp.players.find((p) => p.pid === pid)?.teamId ?? null
 
-/** Fights won (>= FIGHT_WON_NET_KILLS net) and whether an objective of ours followed within CONVERSION_WINDOW_MS. */
+/**
+ * Fights won (>= FIGHT_WON_NET_KILLS net) and what our team took within CONVERSION_WINDOW_MS after: objectives, plates
+ * (when the source logs them) and enemy jungle camps (when the summary has the enemy jungle CS of our players).
+ */
 export function buildConversion(tp: TimelinePlayers, us: 100 | 200): Conversion {
   const kills = [...tp.kills].sort((a, b) => a.t - b.t)
   const fights: TimelineKillEvent[][] = []
@@ -217,58 +281,107 @@ export function buildConversion(tp: TimelinePlayers, us: 100 | 200): Conversion 
     else fights.push([k])
   }
   const ours = (tp.objectives ?? []).filter((o) => o.teamId === us)
+  const platesKnown = !!tp.sources?.plates && Array.isArray(tp.plates)
+  const ourSeries = tp.players.filter((p) => p.teamId === us)
+  const campSeries = ourSeries.length > 0 && ourSeries.every((p) => Array.isArray(p.ejcs)) ? ourSeries.map((p) => p.ejcs!) : null
   const items: FightItem[] = []
   for (const f of fights) {
     const ourKills = f.filter((k) => teamOfPid(tp, k.victim) !== us && teamOfPid(tp, k.victim) !== null).length
     const ourDeaths = f.filter((k) => teamOfPid(tp, k.victim) === us).length
     if (ourKills - ourDeaths < FIGHT_WON_NET_KILLS) continue
     const end = f[f.length - 1].t
-    const next = ours.find((o) => o.t > end - 1 && o.t <= end + CONVERSION_WINDOW_MS)
+    const inWindow = (t: number) => t > end - 1 && t <= end + CONVERSION_WINDOW_MS
+    const taken = ours.filter((o) => inWindow(o.t))
+    const next = taken[0]
+    const platesTaken = platesKnown ? (tp.plates ?? []).filter((p) => p.teamId === us && inWindow(p.t)).length : null
+    const enemyCampsTaken = campSeries ? Math.round(campSeries.reduce((n, s) => n + enemyJungleCsIn(s, end, end + CONVERSION_WINDOW_MS), 0) / JUNGLE_CS_PER_CAMP) : null
     items.push({
       atSec: Math.round(end / 1000), kills: ourKills, deaths: ourDeaths,
       objective: next?.kind ?? null, delaySec: next ? Math.round((next.t - end) / 1000) : null,
+      objectives: taken.map((o) => o.kind), enemyCampsTaken, platesTaken,
+      converted: taken.length > 0 || (platesTaken ?? 0) > 0 || (enemyCampsTaken ?? 0) > 0,
     })
   }
-  return { fightsWon: items.length, converted: items.filter((i) => i.objective).length, items }
+  const total = (pick: (i: FightItem) => number | null): number | null => (items.length && items.every((i) => pick(i) != null) ? items.reduce((n, i) => n + (pick(i) ?? 0), 0) : items.length ? null : 0)
+  return {
+    fightsWon: items.length, converted: items.filter((i) => i.converted).length, byObjective: items.filter((i) => i.objective).length,
+    enemyCampsTaken: campSeries ? total((i) => i.enemyCampsTaken) : null, platesTaken: platesKnown ? total((i) => i.platesTaken) : null, items,
+  }
 }
 
-/** The vision the team put down before each dragon / elder / baron / herald, and how it went. Null without ward events. */
-export function buildSetup(tp: TimelinePlayers, us: 100 | 200): Setup | null {
-  if (!tp.wards || !tp.objectives) return null
-  const wards = tp.wards
+const lanePrioOf = (r: LaneRead, lane: LanePrio['lane'], window: [number, number]): LanePrio =>
+  ({ lane, state: r.state, proof: r.proof, holder: r.holder ?? null, holdSec: r.holdSec ?? null, window })
+
+/** Our team's end-of-game vision, from the match (every source has it). */
+export function teamVisionOf(ours: Array<Record<string, unknown>>): TeamVision | null {
+  if (ours.length === 0 || !ours.some((p) => typeof p.wardsPlaced === 'number' || typeof p.visionScore === 'number')) return null
+  const sum = (k: string) => ours.reduce((n, p) => n + num(p[k]), 0)
+  return { placed: sum('wardsPlaced'), cleared: sum('wardsKilled'), controlBought: sum('visionWardsBoughtInGame'), score: sum('visionScore') }
+}
+
+/**
+ * « Préparation objectifs »: each dragon / elder / grubs camp / herald / baron, the wards the team put down and cleared
+ * in the minute before it (when the source logs wards), how it went, and the prio of its side lane and the mid in the
+ * minute before it (median line rule, read in objectiveRules). Null without objective events.
+ */
+export function buildSetup(tp: TimelinePlayers, us: 100 | 200, vision: TeamVision | null = null): Setup | null {
+  if (!tp.objectives) return null
+  const wards = tp.wards ?? []
+  // An older summary without `sources`: the wards are known when it kept some.
+  const wardsKnown = tp.sources ? tp.sources.wards : wards.length > 0
   const ourKillTimes = tp.kills.filter((k) => teamOfPid(tp, k.killer) === us).map((k) => k.t)
   const items: SetupItem[] = []
+  let lastGrubs: TimelineObjectiveEvent | null = null
   for (const o of tp.objectives as TimelineObjectiveEvent[]) {
-    if (o.kind !== 'dragon' && o.kind !== 'elder' && o.kind !== 'baron' && o.kind !== 'herald') continue
+    if (o.kind !== 'dragon' && o.kind !== 'elder' && o.kind !== 'baron' && o.kind !== 'herald' && o.kind !== 'grubs') continue
+    if (o.kind === 'grubs') {
+      // One line per take of the camp (one event per grub).
+      const same = lastGrubs && lastGrubs.teamId === o.teamId && o.t - lastGrubs.t <= 60_000
+      lastGrubs = o
+      if (same) continue
+    }
     const inWindow = (w: { t: number }) => w.t >= o.t - SETUP_WINDOW_MS && w.t < o.t
     const taken = o.teamId === us
     const fought = ourKillTimes.some((t) => Math.abs(t - o.t) <= CONTEST_WINDOW_MS)
+    const atSec = Math.round(o.t / 1000)
+    const rule = ruleEntryOf(tp.objectiveRules, o.kind, atSec)
+    const sideLane: LanePrio['lane'] = o.kind === 'dragon' || o.kind === 'elder' ? 'BOT' : 'TOP'
     items.push({
-      kind: o.kind, atSec: Math.round(o.t / 1000),
-      wardsPlaced: wards.filter((w) => w.kind === 'place' && inWindow(w)).length,
-      wardsCleared: wards.filter((w) => w.kind === 'clear' && inWindow(w)).length,
+      kind: o.kind, atSec,
+      wardsPlaced: wardsKnown ? wards.filter((w) => w.kind === 'place' && inWindow(w)).length : 0,
+      wardsCleared: wardsKnown ? wards.filter((w) => w.kind === 'clear' && inWindow(w)).length : 0,
+      wardsKnown,
       outcome: taken ? 'taken' : fought ? 'contested' : 'lost',
+      prio: rule?.window ? { side: lanePrioOf(rule.sideLane, sideLane, rule.window), mid: lanePrioOf(rule.mid, 'MID', rule.window) } : null,
+      context: rule?.context ?? null,
     })
   }
-  return { items }
+  return { items, wardsKnown, vision }
 }
 
-const emptyPhase = (): DeathPhase => ({ isolated: 0, grouped: 0, unknown: 0 })
+const emptyPhase = (): DeathPhase => ({ isolated: 0, grouped: 0, unknown: 0, fight: 0 })
 
-/** Our deaths by phase, isolated (same rule as the player sheets: isIsolated, ISOLATION_DISTANCE) or grouped. */
-export function buildDeathBreakdown(tp: TimelinePlayers, ourPids: number[], who?: ReadonlyMap<number, { player: string; champion: string }>, gameIndex = 0): DeathBreakdown {
+/**
+ * Our deaths by phase: isolated (03/12 rule, same as the player sheets: deathReadOf), grouped (a fight, or an ally near)
+ * or unknown (uncertain, no position). Each event carries what « Revoir » needs: game, match id, exact time.
+ */
+export function buildDeathBreakdown(tp: TimelinePlayers, ourPids: number[], who?: ReadonlyMap<number, { player: string; champion: string }>, gameIndex = 0, ids: { gameId?: string; matchId?: string } = {}): DeathBreakdown {
   const out: DeathBreakdown = { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: 0, events: [] }
   for (const k of tp.kills) {
     if (!ourPids.includes(k.victim)) continue
     const phaseKey = k.t < EARLY_DEATH_LIMIT_MS ? 'early' : k.t < MID_GAME_LIMIT_MS ? 'mid' : 'late'
     const phase = out[phaseKey]
-    const iso = k.x === null || k.y === null ? null : isIsolated(tp, ourPids, k.victim, k.t, k.x, k.y)
+    const { reason, isolated: iso } = deathReadOf(tp, ourPids, k)
     if (iso === null) phase.unknown++
     else if (iso) phase.isolated++
     else phase.grouped++
+    if (reason === 'fight') phase.fight = (phase.fight ?? 0) + 1
     out.total++
     const w = who?.get(k.victim)
-    out.events!.push({ gameIndex, tSec: Math.round(k.t / 1000), player: w?.player ?? '', champion: w?.champion ?? '', phase: phaseKey, zone: iso === null ? 'unknown' : iso ? 'isolated' : 'grouped' })
+    out.events!.push({
+      gameIndex, tSec: Math.round(k.t / 1000), player: w?.player ?? '', champion: w?.champion ?? '', phase: phaseKey, zone: iso === null ? 'unknown' : iso ? 'isolated' : 'grouped',
+      ...(ids.gameId ? { gameId: ids.gameId } : {}), ...(ids.matchId ? { matchId: ids.matchId } : {}), tMs: k.t, pid: k.victim, reason,
+    })
   }
   return out
 }
@@ -312,9 +425,9 @@ export function buildGameCollective(g: PlayerGameInput, gameIndex: number, membe
     gameId: g.id, gameIndex, win, remake, durationSec, side: us === 100 ? 'blue' : 'red', timeline,
     objectives: ready ? fromTimeline(ready, teams, us) : fromMatchTotals(teams, us),
     goldLead: ready ? buildGoldLead(ready, us, win) : null,
-    conversion: ready ? buildConversion(ready, us) : null,
-    setup: ready ? buildSetup(ready, us) : null,
-    deaths: ready && ready.players.some((p) => p.x) ? buildDeathBreakdown(ready, ourPids, new Map(ours.map((p) => [p.participantId as number, { player: matchParticipantToMember(p, members)?.displayName ?? participantName(p), champion: String((p as { championName?: unknown }).championName ?? '') }])), gameIndex) : null,
+    fightConversion: ready ? buildConversion(ready, us) : null,
+    setup: ready ? buildSetup(ready, us, teamVisionOf(ours as unknown as Array<Record<string, unknown>>)) : null,
+    deaths: ready && ready.players.some((p) => p.x) ? buildDeathBreakdown(ready, ourPids, new Map(ours.map((p) => [p.participantId as number, { player: matchParticipantToMember(p, members)?.displayName ?? participantName(p), champion: String((p as { championName?: unknown }).championName ?? '') }])), gameIndex, { gameId: g.id, matchId: g.matchId }) : null,
     rules: ready ? ruleCountsOf(ready.objectiveRules, null, contextOfQueue((match as { info?: { queueId?: unknown } } | null)?.info?.queueId)) : null,
     kp,
   }
@@ -363,26 +476,38 @@ export function buildSessionCollective(inputs: PlayerGameInput[], members: RiotI
     ahead15: judged.filter((l) => l.ahead15).length, lostWhileAhead: judged.filter((l) => l.lostWhileAhead).length, gamesJudged: judged.length,
   }
 
-  const conv = counted.map((g) => g.conversion).filter((c): c is Conversion => !!c)
+  const conv = counted.map((g) => g.fightConversion).filter((c): c is Conversion => !!c)
   const fightsWon = conv.reduce((s, c) => s + c.fightsWon, 0), converted = conv.reduce((s, c) => s + c.converted, 0)
+  const byObjective = conv.reduce((s, c) => s + c.byObjective, 0)
+  const sumKnown = (pick: (c: Conversion) => number | null): number | null => { const v = conv.map(pick).filter((x): x is number => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null }
 
   const setups = counted.map((g) => g.setup).filter((s): s is Setup => !!s)
-  const kinds: SetupItem['kind'][] = ['dragon', 'elder', 'baron', 'herald']
+  const kinds: SetupKind[] = ['dragon', 'elder', 'grubs', 'herald', 'baron']
+  const tally = (reads: LanePrio[]): PrioTally => {
+    const t: PrioTally = { ours: 0, oursProven: 0, even: 0, theirs: 0, unknown: 0 }
+    for (const r of reads) { t[r.state]++; if (r.state === 'ours' && (r.proof === 'proven' || r.proof === 'probable')) t.oursProven++ }
+    return t
+  }
+  const visions = setups.map((s) => s.vision).filter((v): v is TeamVision => !!v)
   const setup: SessionCollective['setup'] = setups.length === 0 ? null : {
     games: setups.length,
     byKind: kinds.map((kind) => {
       const items = setups.flatMap((s) => s.items).filter((i) => i.kind === kind)
       const of = (o: SetupOutcome) => items.filter((i) => i.outcome === o)
+      const w = (list: SetupItem[]) => mean(list.filter((i) => i.wardsKnown).map((i) => i.wardsPlaced))
       return {
         kind, taken: of('taken').length, lost: of('lost').length, contested: of('contested').length,
-        avgWardsTaken: mean(of('taken').map((i) => i.wardsPlaced)), avgWardsLost: mean([...of('lost'), ...of('contested')].map((i) => i.wardsPlaced)),
+        avgWardsTaken: w(of('taken')), avgWardsLost: w([...of('lost'), ...of('contested')]),
+        wardsKnownItems: items.filter((i) => i.wardsKnown).length,
+        prioSide: tally(items.flatMap((i) => (i.prio ? [i.prio.side] : []))), prioMid: tally(items.flatMap((i) => (i.prio ? [i.prio.mid] : []))),
       }
     }),
+    vision: visions.length === 0 ? null : visions.reduce((a, v) => ({ placed: a.placed + v.placed, cleared: a.cleared + v.cleared, controlBought: a.controlBought + v.controlBought, score: a.score + v.score }), { placed: 0, cleared: 0, controlBought: 0, score: 0 }),
   }
 
   const deathGames = counted.map((g) => g.deaths).filter((d): d is DeathBreakdown => !!d)
   const deaths: DeathBreakdown | null = deathGames.length === 0 ? null : deathGames.reduce((acc, d) => {
-    for (const p of ['early', 'mid', 'late'] as const) { acc[p].isolated += d[p].isolated; acc[p].grouped += d[p].grouped; acc[p].unknown += d[p].unknown }
+    for (const p of ['early', 'mid', 'late'] as const) { acc[p].isolated += d[p].isolated; acc[p].grouped += d[p].grouped; acc[p].unknown += d[p].unknown; acc[p].fight = (acc[p].fight ?? 0) + (d[p].fight ?? 0) }
     acc.total += d.total
     if (d.events) acc.events = [...(acc.events ?? []), ...d.events]
     return acc
@@ -405,7 +530,7 @@ export function buildSessionCollective(inputs: PlayerGameInput[], members: RiotI
   return {
     games: all, gamesCounted: counted.length, remakes: all.length - counted.length, gamesWithTimeline: counted.filter((g) => g.timeline === 'ready').length,
     objectives, goldLead,
-    conversion: { fightsWon, converted, ratePct: fightsWon > 0 ? (converted / fightsWon) * 100 : null },
+    fightConversion: { fightsWon, converted, ratePct: fightsWon > 0 ? (converted / fightsWon) * 100 : null, byObjective, enemyCampsTaken: sumKnown((c) => c.enemyCampsTaken), platesTaken: sumKnown((c) => c.platesTaken) },
     setup, deaths,
     rules: sumRuleCounts(counted.map((g) => g.rules)),
     kp: [...kpById.entries()].map(([memberId, r]) => ({ memberId, displayName: r.displayName, games: r.kp.length, kpPct: mean(r.kp) ?? 0, gapPct: mean(r.gap) ?? 0 })),
@@ -436,7 +561,7 @@ export async function getSessionCollective(
   if (enrichLocal) {
     for (const g of rows as any[]) {
       const sum = g.timeline_summary as TeamGameTimeline
-      if (!g.match_json || (isCurrentTimeline(sum) && hasCurrentPlayers(sum) && hasWardEvents(sum) && hasObjectiveRules(sum))) continue
+      if (!g.match_json || (isCurrentTimeline(sum) && hasCurrentPlayers(sum) && hasWardEvents(sum) && hasObjectiveRules(sum) && !wantsMinimapReread(sum, g.match_id))) continue
       try {
         const fresh = await enrichLocal(g.id)
         if (fresh && typeof fresh === 'object' && !('unavailable' in fresh)) g.timeline_summary = fresh

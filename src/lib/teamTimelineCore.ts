@@ -12,7 +12,10 @@ import type {
 } from './analyst'
 import { objectiveRules, hasCurrentObjectiveRules } from './microReview/objectiveRules'
 import { wardFigures, wardReads } from './microReview/wardReads'
-import type { TimelineKillEvent, TimelineObjectiveEvent, TimelinePlayerSeries, TimelinePlayers, TimelineWardEvent } from './playerSessionStatsCore'
+import { buildLedgerTrack } from './microReview/ledgerCore'
+import { minimapPointsOf } from './microReview/positionTrack'
+import { deathReads, enemyJungleCsSeries } from './microReview/sessionSheetRules'
+import type { TimelineKillEvent, TimelineObjectiveEvent, TimelinePlateEvent, TimelinePlayerSeries, TimelinePlayers, TimelineWardEvent } from './playerSessionStatsCore'
 
 /** Bump when the extraction changes: summaries cached with an older version are extracted again. */
 export const TEAM_TIMELINE_VERSION = 1
@@ -123,18 +126,34 @@ export function extractTeamTimeline(match: any, timeline: any, meta: ExtractMeta
     return ours - theirs
   })
 
-  const playersBlock = extractTimelinePlayers(frames, (pid) => teamOf(pid), us)
+  const playersBlock = extractTimelinePlayers(frames, (pid) => teamOf(pid), us, { lcu: match?.metadata?.dataVersion === 'lcu' || timeline?.metadata?.dataVersion === 'lcu' })
   if (playersBlock) {
+    // 03/12: the positions of this reading: the minimap of a recording of this game (registered on the desktop), or the
+    // timeline alone. A 'timeline' summary is read again once the minimap becomes readable (wantsMinimapReread).
+    playersBlock.positions = minimapPointsOf(meta.matchId) || minimapPointsOf(match?.metadata?.matchId) ? 'minimap' : 'timeline'
+    let track: ReturnType<typeof buildLedgerTrack> = null
+    try { track = buildLedgerTrack(match, timeline) } catch { /* the readings below stay unknown */ }
     // Prio / crossmap / duo (27/11/2026): read from the raw timeline now, since the summary keeps no enemy positions. Never blocks the summary.
     let rules: ReturnType<typeof objectiveRules> = null
-    try { rules = objectiveRules(match, timeline, us); if (rules) playersBlock.objectiveRules = rules } catch { /* the figures stay unknown */ }
-    // Wards read (02/12): small per-player figures, never the ward list (the summary is shared).
-    try {
-      const reads = wardReads(match, timeline, { rules: { [us]: rules } as Partial<Record<100 | 200, typeof rules>> })
-      if (reads) {
-        playersBlock.wardFigures = Object.fromEntries((info.participants ?? []).filter((p: any) => p.teamId === us).map((p: any) => [String(p.participantId), wardFigures(reads, { pid: p.participantId })]))
-      }
-    } catch { /* the ward figures stay unknown */ }
+    try { rules = objectiveRules(match, timeline, us, track); if (rules) playersBlock.objectiveRules = rules } catch { /* the figures stay unknown */ }
+    // Wards read (02/12): small per-player figures, never the ward list (the summary is shared). 03/12: a source without
+    // ward events (custom games read by the client) gives none: unknown, never zeros.
+    playersBlock.wardFigures = {}
+    if (playersBlock.sources?.wards) {
+      try {
+        const reads = wardReads(match, timeline, { rules: { [us]: rules } as Partial<Record<100 | 200, typeof rules>> })
+        if (reads) {
+          playersBlock.wardFigures = Object.fromEntries((info.participants ?? []).filter((p: any) => p.teamId === us).map((p: any) => [String(p.participantId), wardFigures(reads, { pid: p.participantId })]))
+        }
+      } catch { /* the ward figures stay unknown */ }
+    }
+    // 03/12 (RAPPORT_03-12_fiches_session.md): how each of our deaths reads, and the enemy jungle CS of our players.
+    if (track) {
+      try { playersBlock.deathReads = deathReads(track, us).map(({ t, pid, read, nearest }) => ({ t: rounded(t), pid, read, nearest })) } catch { /* fallback rule at read time */ }
+      try {
+        for (const s of playersBlock.players) if (s.teamId === us) s.ejcs = enemyJungleCsSeries(track, s.pid, us)
+      } catch { /* camps stay unknown */ }
+    }
   }
   const ourTeam = (info.teams ?? []).find((t: any) => t.teamId === us)
   const start = info.gameStartTimestamp ?? info.gameCreation
@@ -160,7 +179,7 @@ export function extractTeamTimeline(match: any, timeline: any, meta: ExtractMeta
 const rounded = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : 0)
 
 /** `players` block of the timeline summary, from the raw match-v5 timeline frames. Null without participant frames. */
-export function extractTimelinePlayers(frames: any[], teamOf: (pid: number) => number | null, ourTeamId: 100 | 200): TimelinePlayers | null {
+export function extractTimelinePlayers(frames: any[], teamOf: (pid: number) => number | null, ourTeamId: 100 | 200, opts: { lcu?: boolean } = {}): TimelinePlayers | null {
   const byPid = new Map<number, TimelinePlayerSeries>()
   frames.forEach((frame, i) => {
     for (const [key, pf] of Object.entries<any>(frame.participantFrames ?? {})) {
@@ -199,7 +218,12 @@ export function extractTimelinePlayers(frames: any[], teamOf: (pid: number) => n
   kills.sort((a, b) => a.t - b.t)
   const objectives = extractObjectiveEvents(frames, teamOf)
   const wards = extractWardEvents(frames, (pid) => teamOf(pid) === ourTeamId)
-  return { v: PLAYERS_BLOCK_VERSION, players: [...byPid.values()].sort((a, b) => a.pid - b.pid), kills, objectives, wards }
+  const plates = extractPlateEvents(frames, teamOf)
+  // 03/12: what the source logs. The client's timelines (custom games) have no ward and no plate event at all.
+  let anyWard = false
+  for (const frame of frames) for (const e of frame.events ?? []) if (e.type === 'WARD_PLACED' || e.type === 'WARD_KILL') { anyWard = true; break }
+  const sources = { wards: anyWard, plates: !opts.lcu }
+  return { v: PLAYERS_BLOCK_VERSION, players: [...byPid.values()].sort((a, b) => a.pid - b.pid), kills, objectives, wards, plates, sources }
 }
 
 /** Wards our team put down or destroyed (the vision setup before objectives). `isOurs(pid)`: the player is on our team. */
@@ -208,6 +232,19 @@ export function extractWardEvents(frames: any[], isOurs: (pid: number) => boolea
   for (const frame of frames) for (const e of frame.events ?? []) {
     if (e.type === 'WARD_PLACED' && typeof e.creatorId === 'number' && e.creatorId > 0 && isOurs(e.creatorId)) out.push({ t: rounded(e.timestamp), pid: e.creatorId, kind: 'place' })
     else if (e.type === 'WARD_KILL' && typeof e.killerId === 'number' && e.killerId > 0 && isOurs(e.killerId)) out.push({ t: rounded(e.timestamp), pid: e.killerId, kind: 'clear' })
+  }
+  return out.sort((a, b) => a.t - b.t)
+}
+
+/** Turret plates (03/12, the « Conversion fight »): when, which lane, and the team that took it (the killer's, else the owner's enemy). */
+export function extractPlateEvents(frames: any[], teamOf: (pid: number) => number | null): TimelinePlateEvent[] {
+  const out: TimelinePlateEvent[] = []
+  for (const frame of frames) for (const e of frame.events ?? []) {
+    if (e.type !== 'TURRET_PLATE_DESTROYED' || (e.teamId !== 100 && e.teamId !== 200)) continue
+    const killerTeam = typeof e.killerId === 'number' && e.killerId > 0 ? teamOf(e.killerId) : null
+    const teamId: 100 | 200 = killerTeam === 100 || killerTeam === 200 ? killerTeam : e.teamId === 100 ? 200 : 100
+    const lane = String(e.laneType ?? '').replace(/_LANE$/, '')
+    out.push({ t: rounded(e.timestamp), teamId, killer: typeof e.killerId === 'number' ? e.killerId : 0, ...(lane === 'TOP' || lane === 'MID' || lane === 'BOT' ? { lane } : {}) })
   }
   return out.sort((a, b) => a.t - b.t)
 }
@@ -248,8 +285,17 @@ export function hasWardEvents(v: TeamGameTimeline): boolean {
 
 /** The summary has the prio / crossmap / duo reading of the current version (older summaries get it from the local raw timeline, never from Riot). */
 export function hasObjectiveRules(v: TeamGameTimeline): boolean {
-  // 02/12: a summary without the ward reads is read again too (from the local raw timeline, never Riot).
-  return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures
+  // 02/12: a summary without the ward reads is read again too (from the local raw timeline, never Riot). 03/12: and
+  // without the sources / death reads of the session sheets.
+  return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures && !!v.players?.sources
+}
+
+/**
+ * 03/12: the summary's positions came from the timeline alone but this machine now holds a minimap reading of the game
+ * (desktop only: the registry is empty elsewhere). Read it again from the local raw timeline; never the reverse.
+ */
+export function wantsMinimapReread(v: TeamGameTimeline | null | undefined, matchId: string | null | undefined): boolean {
+  return !!v?.players && v.players.positions !== 'minimap' && !!minimapPointsOf(matchId)
 }
 
 /** A cached summary still valid for this code (else it is extracted again). */

@@ -1,4 +1,5 @@
-import type { DeathBreakdown, DragonType, FightItem, FirstOwner, GameCollective, Pair, SessionCollective, SetupItem } from '@/lib/teamCollectiveStatsCore'
+import type { DeathBreakdown, DragonType, FightItem, FirstOwner, GameCollective, LanePrio, Pair, SessionCollective, SetupItem, SetupPrio, TeamVision } from '@/lib/teamCollectiveStatsCore'
+import type { DeathReason } from '@/lib/microReview/sessionSheetRules'
 
 /**
  * What the « Collective stats » block shows, for the whole session or for one game (docs/design/STATS_COLLECTIVES_EQUIPE.md).
@@ -92,6 +93,10 @@ export function goldOf(s: CollectiveScope): GoldView {
   return { at10: g.avgAt10, at15: g.avgAt15, at20: g.avgAt20, lostWhileAhead: g.lostWhileAhead, ahead: g.ahead15, perGame, known: perGame.length > 0 }
 }
 
+/* 03/12 (docs/moteur/RAPPORT_03-12_fiches_session.md § 7): fightConversion, the prio in each setup row, wardsKnown, the
+   end-of-game vision, the death's game id and reason. */
+export type { DeathReason, LanePrio, SetupPrio, TeamVision }
+
 export interface ConversionItem extends FightItem { gameIndex: number; gameId: string }
 export interface ConversionView {
   fightsWon: number
@@ -102,17 +107,30 @@ export interface ConversionView {
   known: boolean
   /** Games the figures come from. */
   games: number
+  /** Enemy jungle camps and plates taken after the won fights; null while no game has the figure (custom games: no plates). */
+  enemyCampsTaken: number | null
+  platesTaken: number | null
+}
+
+const sumKnown = (vals: Array<number | null | undefined>): number | null => {
+  const k = vals.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  return k.length ? k.reduce((a, b) => a + b, 0) : null
 }
 
 export function conversionOf(s: CollectiveScope): ConversionView {
-  const games = scopeGames(s).filter((g) => g.conversion)
-  const items: ConversionItem[] = games.flatMap((g) => g.conversion!.items.map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId })))
-  items.sort((a, b) => Number(a.objective !== null) - Number(b.objective !== null) || a.gameIndex - b.gameIndex || a.atSec - b.atSec)
-  const fightsWon = games.reduce((n, g) => n + g.conversion!.fightsWon, 0), converted = games.reduce((n, g) => n + g.conversion!.converted, 0)
-  return { fightsWon, converted, ratePct: fightsWon > 0 ? (converted / fightsWon) * 100 : null, items, known: games.length > 0, games: games.length }
+  const games = scopeGames(s).filter((g) => g.fightConversion)
+  const items: ConversionItem[] = games.flatMap((g) => g.fightConversion!.items.map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId })))
+  items.sort((a, b) => Number(a.converted) - Number(b.converted) || a.gameIndex - b.gameIndex || a.atSec - b.atSec)
+  const fightsWon = games.reduce((n, g) => n + g.fightConversion!.fightsWon, 0), converted = games.reduce((n, g) => n + g.fightConversion!.converted, 0)
+  return {
+    fightsWon, converted, ratePct: fightsWon > 0 ? (converted / fightsWon) * 100 : null, items, known: games.length > 0, games: games.length,
+    enemyCampsTaken: sumKnown(games.map((g) => g.fightConversion!.enemyCampsTaken)), platesTaken: sumKnown(games.map((g) => g.fightConversion!.platesTaken)),
+  }
 }
 
 export interface SetupRow extends SetupItem { gameIndex: number; gameId: string }
+/** A row whose ward count can be read: false for a custom game read by the LoL client (no ward event) — « — », never 0. */
+export const wardsRead = (r: SetupRow) => r.wardsKnown
 export interface SetupView {
   rows: SetupRow[]
   taken: number
@@ -127,6 +145,10 @@ export interface SetupView {
   /** Games the rows come from. */
   games: number
   known: boolean
+  /** Rows without ward events (custom games): their wards show « — », not 0. */
+  wardsUnknown: number
+  /** End-of-game vision of our team, summed over the games that have it. */
+  vision: TeamVision | null
 }
 
 export const WARDS_THRESHOLD = 3
@@ -135,11 +157,16 @@ export function setupOf(s: CollectiveScope): SetupView {
   const games = scopeGames(s)
   const withSetup = games.filter((g) => g.setup)
   const rows: SetupRow[] = withSetup.flatMap((g) => g.setup!.items.map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId }))).sort((a, b) => a.gameIndex - b.gameIndex || a.atSec - b.atSec)
-  const split = (pred: (r: SetupRow) => boolean) => { const l = rows.filter(pred); return { taken: l.filter((r) => r.outcome === 'taken').length, total: l.length } }
+  // Ward figures only over the rows that have ward events: a custom game's « — » is not a 0.
+  const read = rows.filter(wardsRead)
+  const split = (pred: (r: SetupRow) => boolean) => { const l = read.filter(pred); return { taken: l.filter((r) => r.outcome === 'taken').length, total: l.length } }
+  const visions = withSetup.map((g) => g.setup!.vision).filter((v): v is TeamVision => !!v)
   return {
     rows, taken: rows.filter((r) => r.outcome === 'taken').length,
-    avgWards: rows.length > 0 ? rows.reduce((n, r) => n + r.wardsPlaced, 0) / rows.length : null,
+    avgWards: read.length > 0 ? read.reduce((n, r) => n + r.wardsPlaced, 0) / read.length : null,
     withWards: split((r) => r.wardsPlaced >= WARDS_THRESHOLD), withoutWards: split((r) => r.wardsPlaced < WARDS_THRESHOLD),
+    wardsUnknown: rows.length - read.length,
+    vision: visions.length ? visions.reduce((a, v) => ({ placed: a.placed + v.placed, cleared: a.cleared + v.cleared, controlBought: a.controlBought + v.controlBought, score: a.score + v.score })) : null,
     gamesWithout: games.filter((g) => g.timeline === 'ready' && !g.setup).length,
     missing: games.filter((g) => g.timeline === 'ready' && !g.setup).map((g) => g.gameIndex), games: withSetup.length,
     known: withSetup.length > 0,

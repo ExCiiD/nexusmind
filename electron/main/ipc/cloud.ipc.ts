@@ -89,6 +89,15 @@ export function registerCloudHandlers() {
     })]),
     async (_e, opts) => { await me(); return access.createAccessInvite(getSupabase(), opts) },
   )
+  // 02/12/2026: single-use invite links (docs/prod/LIEN_INVITATION.md). The token goes straight back to the renderer,
+  // which copies the link; it is never logged.
+  validatedHandle('access:create-invite-link', z.tuple([z.object({ note: z.string().max(200).nullable().optional() })]),
+    async (_e, opts) => { await me(); return access.inviteLinkUrl(await access.createAccessInviteLink(getSupabase(), opts)) })
+  validatedHandle('access:list-invite-links', z.tuple([]), async () => { await me(); return access.listAccessInviteLinks(getSupabase()) })
+  validatedHandle('access:revoke-invite-link', z.tuple([z.string().uuid()]), async (_e, id) => {
+    await me()
+    return { revoked: await access.revokeAccessInviteLink(getSupabase(), id) }
+  })
   validatedHandle('access:revoke-invite', z.tuple([inviteCode]), async (_e, code) => {
     await me()
     await access.revokeAccessInvite(getSupabase(), code)

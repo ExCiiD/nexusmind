@@ -113,7 +113,11 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
   const role = roleOf(selectedMember)
 
   // Lot 11: a trial player in the slot shows their pool (and the comparison with the starter).
-  const trialShown = current?.kind === 'trial' ? current.candidate : null
+  // A merged person (team member + trial candidate): their team pool once it is loaded and holds the lane, else the
+  // trial pool (SoloQ and team games).
+  const memberLanePool = pool.filter((e) => e.role === role).length
+  const trialShown = current?.kind === 'trial' ? current.candidate
+    : current?.kind === 'member' && current.candidate && !poolLoading && memberLanePool === 0 ? current.candidate : null
   const trialRole: Role | null = trialShown && lane ? lane : null
   const [compareOn, setCompareOn] = useState(false)
   // The trial pools load for the candidate each lane shows: keep it the one in the slot.
@@ -361,8 +365,8 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
           onSelect={setSelectedLane}
           onChoose={choose}
           iconOf={(o) => { if (o.kind !== 'member') return null; const id = lookForMember(o.member, lookSources)?.iconId; return id ? iconUrl(id) : null }}
-          countsOf={(o) => (o.kind === 'member' ? countsOf(o.member) ?? t('team.pool.board.notFetched') : slotCounts(o.candidate, trials, t))}
-          metaOf={(o) => (o.kind === 'trial' ? trialMeta(o.candidate, t, i18n.language) : null)}
+          countsOf={(o) => (o.kind === 'member' ? countsOf(o.member) ?? (o.candidate ? slotCounts(o.candidate, trials, t) : t('team.pool.board.notFetched')) : slotCounts(o.candidate, trials, t))}
+          metaOf={(o) => (o.candidate ? trialMeta(o.candidate, t, i18n.language) : null)}
         />
         {trialShown ? (
           <TrialPoolBoard

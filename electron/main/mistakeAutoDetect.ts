@@ -28,7 +28,21 @@ export type AutoDetectResult = {
 /** A cached match and its timeline, already parsed (the post-game path parses them once, audit E09). */
 export type ParsedMatch = { match: unknown; timeline: unknown }
 
-export async function autoDetectMistakes(gameId: string, parsed?: ParsedMatch | null): Promise<AutoDetectResult> {
+/**
+ * One run at a time per game (02/12/2026 bug: the post-game pass and the replay page's auto-detect ran together on the same
+ * game; each read the game's mistakes before the other wrote, so every mistake was saved twice). A call made while
+ * another runs waits for it, then finds everything already written and skips it.
+ */
+const running = new Map<string, Promise<unknown>>()
+export function autoDetectMistakes(gameId: string, parsed?: ParsedMatch | null): Promise<AutoDetectResult> {
+  const before = running.get(gameId) ?? Promise.resolve()
+  const run = before.catch(() => {}).then(() => detectAndSave(gameId, parsed))
+  running.set(gameId, run)
+  void run.catch(() => {}).finally(() => { if (running.get(gameId) === run) running.delete(gameId) })
+  return run
+}
+
+async function detectAndSave(gameId: string, parsed?: ParsedMatch | null): Promise<AutoDetectResult> {
   const prisma = getPrisma()
   const game = await prisma.game.findUnique({ where: { id: gameId }, include: { session: { select: { user: { select: { selfTagMistakes: true } } } } } })
   if (!game?.matchId) return { created: 0, skipped: 0, reason: 'no-game' }

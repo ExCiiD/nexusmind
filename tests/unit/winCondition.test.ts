@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildLedgerTrack } from '../../src/lib/microReview/ledgerCore'
 import { WINCON_SPEC, fedScoreAt, leaderWeight, winconBlock, winconStints, winconsAt } from '../../src/lib/microReview/winCondition'
-import { lateTopFlagged, objectiveRules } from '../../src/lib/microReview/objectiveRules'
+import { OBJECTIVE_RULES_SPEC, lateTopFlagged, objectiveRules } from '../../src/lib/microReview/objectiveRules'
 import { computeTiers, TIER_VERSION } from '../../src/lib/microReview/mistakeTiers'
 import { ruleCountsOf, sumRuleCounts } from '../../src/lib/objectiveRuleFigures'
 import fixture from './fixtures/objective-rules-real-game.json'
@@ -156,7 +156,7 @@ describe('plugged into the objective rules (phase 3)', () => {
     const far = { x: 12000, y: 1500 }
     const g = game({ gold: fedFrom(1, 10), pos: { 1: { x: 1500, y: 12000 }, 3: far }, events: { 16: [kill(962000, 3, 8, far)] } })
     const block = objectiveRules(g.match, g.timeline, 100)!
-    expect(block.v).toBe(5)
+    expect(block.v).toBe(OBJECTIVE_RULES_SPEC.version)
     expect(block.wincon.ours.map((s) => s.pid)).toEqual([1])
     const mid = ruleCountsOf(block, 3)!
     expect(mid.wincon).toMatchObject({ games: 1, leaderGames: 0 })

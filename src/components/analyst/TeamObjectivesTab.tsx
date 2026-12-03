@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Hourglass } from 'lucide-react'
 import { EmptyState } from '@/components/ui/data-state'
-import type { TeamGameTimeline } from '@/lib/analyst'
+import type { TeamGameSource, TeamGameTimeline } from '@/lib/analyst'
 import { summarizeTeamObjectives } from '@/lib/teamTimelineCore'
 import { DEFAULT_OBJECTIVES_FILTERS, toTeamObjectivesFilters, type ObjectivesFilterState } from '@/lib/analystViews'
 import { ObjectivesView, type ObjectivesState } from './ObjectivesView'
@@ -15,15 +15,24 @@ import { analystErrorText, isMissingTableError } from './analystErrors'
  * them up with summarizeTeamObjectives. Summaries already read stay in memory while the tab is open, so changing a
  * filter only reads the games not seen yet.
  */
-export function TeamObjectivesTab({ groupId }: { groupId: string }) {
+export function TeamObjectivesTab({ groupId, page, aside }: {
+  groupId: string
+  /** Lot 20: the Stats collectives filter bar (source, period); the tab then keeps only its side switch. */
+  page?: { source: 'all' | TeamGameSource; period: '7d' | '30d' | 'split' | 'season' }
+  aside?: ReactNode
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [filters, setFilters] = useState<ObjectivesFilterState>(DEFAULT_OBJECTIVES_FILTERS)
+  const [own, setFilters] = useState<ObjectivesFilterState>(DEFAULT_OBJECTIVES_FILTERS)
+  const filters: ObjectivesFilterState = page
+    ? { ...own, period: page.period === '7d' || page.period === '30d' ? page.period : 'season', sources: page.source === 'all' ? ['flex', 'scrim', 'tournament'] : [page.source] }
+    : own
   const [state, setState] = useState<ObjectivesState>({ kind: 'loading', done: 0, total: 0 })
   const [missingTable, setMissingTable] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const cache = useRef(new Map<string, TeamGameTimeline | 'unavailable'>())
-  const teamFilters = useMemo(() => toTeamObjectivesFilters(filters), [filters])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the filters' content, not the object made each render
+  const teamFilters = useMemo(() => toTeamObjectivesFilters(filters), [filters.period, filters.side, filters.sources.join(','), filters.from, filters.to])
 
   useEffect(() => { cache.current.clear() }, [groupId])
 
@@ -69,6 +78,8 @@ export function TeamObjectivesTab({ groupId }: { groupId: string }) {
       onRetry={() => setAttempt((n) => n + 1)}
       onWiden={() => setFilters((f) => ({ ...f, period: '30d' }))}
       onOpenPlanning={() => navigate('/management?tab=planning')}
+      embedded={!!page}
+      aside={aside}
     />
   )
 }

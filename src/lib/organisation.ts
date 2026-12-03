@@ -52,4 +52,6 @@ export interface OrganisationApi {
   opponentDossierListPublished: (groupId: string) => Promise<PublishedDossier[]>
   /** Desktop only. Null when no account is set up. */
   lftMySolo?: (opts?: { force?: boolean }) => Promise<SoloLft | null>
+  /** Lot 22: the peak of the season of each puuid, from this PC's rank readings (RankSnapshot). */
+  lftPeakRanks?: (puuids: string[]) => Promise<Record<string, import('./rankCore').PlayerPeaks>>
 }

@@ -11,7 +11,7 @@ import { useYoutubeUploadAvailable } from '@/hooks/useYoutubeUploadAvailable'
 import { YoutubeTermsNote, markYoutubeTermsSeen } from './YoutubeTermsNote'
 import { YoutubeQueueStatus } from '@/components/Settings/YoutubeQueueStatus'
 import { useYoutubeQueue } from '@/hooks/useYoutubeQueue'
-import { queueEntryFor, type YoutubeQueueItem } from '@/lib/youtubeQueue'
+import { formatMbPerSec, queueEntryFor, type YoutubeQueueItem } from '@/lib/youtubeQueue'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -59,6 +59,7 @@ export function RecordingMediaPanel({
   const [ytConnected, setYtConnected] = useState(false)
   const [ytState, setYtState] = useState<YoutubeUploadState>('idle')
   const [ytProgress, setYtProgress] = useState(0)
+  const [ytSpeed, setYtSpeed] = useState<number | null>(null)
   const [ytUrl, setYtUrl] = useState<string | null>(null)
   const [ytError, setYtError] = useState<string | null>(null)
 
@@ -89,7 +90,7 @@ export function RecordingMediaPanel({
 
   // YouTube upload progress listener
   useEffect(() => {
-    const unsub = window.api.onYoutubeUploadProgress?.((d: { percent: number }) => setYtProgress(d.percent))
+    const unsub = window.api.onYoutubeUploadProgress?.((d: { percent: number; bytesPerSec?: number | null }) => { setYtProgress(d.percent); setYtSpeed(d.bytesPerSec ?? null) })
     return () => unsub?.()
   }, [])
 
@@ -168,6 +169,7 @@ export function RecordingMediaPanel({
             ytConnected={ytConnected}
             ytState={ytState}
             ytProgress={ytProgress}
+            ytSpeed={ytSpeed}
             ytUrl={ytUrl}
             ytError={ytError}
             onYtUpload={handleYtUpload}
@@ -260,6 +262,8 @@ interface ShareSectionProps {
   ytConnected: boolean
   ytState: YoutubeUploadState
   ytProgress: number
+  /** 03/12/2026: bytes per second, null before the first piece. */
+  ytSpeed: number | null
   ytUrl: string | null
   ytError: string | null
   onYtUpload: () => void
@@ -268,8 +272,8 @@ interface ShareSectionProps {
   onQueueRetry: (id: string) => void
 }
 
-function ShareSection({ filePath, title, ytConnected, ytState, ytProgress, ytUrl, ytError, onYtUpload, queueEntry, onQueueRetry }: ShareSectionProps) {
-  const { t } = useTranslation()
+function ShareSection({ filePath, title, ytConnected, ytState, ytProgress, ytSpeed, ytUrl, ytError, onYtUpload, queueEntry, onQueueRetry }: ShareSectionProps) {
+  const { t, i18n } = useTranslation()
   return (
     <div className="flex flex-wrap gap-6">
       {/* Discord / temp share */}
@@ -295,7 +299,7 @@ function ShareSection({ filePath, title, ytConnected, ytState, ytProgress, ytUrl
           {ytState === 'uploading' && (
             <div className="flex items-center gap-2 text-xs text-hextech-text-dim">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t('record.youtube.uploading', { pct: ytProgress })}
+              {formatMbPerSec(ytSpeed, i18n.language) ? t('record.youtube.uploadingSpeed', { pct: ytProgress, speed: formatMbPerSec(ytSpeed, i18n.language) }) : t('record.youtube.uploading', { pct: ytProgress })}
               <div className="w-24 h-1 bg-white/10 rounded-full overflow-hidden">
                 <div className="h-full bg-red-500 transition-all" style={{ width: `${ytProgress}%` }} />
               </div>

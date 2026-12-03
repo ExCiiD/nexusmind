@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { GameIcon } from '@/components/GameIcon'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import type { DuoFault } from '@/lib/microReview/objectiveRules'
@@ -54,7 +55,8 @@ export function ResourceChips({ resources }: { resources: RuleCounts['crossmap']
     <ul className="flex flex-wrap gap-1.5" aria-label={t('prioRules.resourcesLabel')}>
       {RESOURCE_KEYS.map((k) => (
         <li key={k} className="rounded border border-hextech-border-dim bg-hextech-black/40 px-2 py-0.5 text-[11px] text-hextech-text">
-          {t(`prioRules.res.${k}`)} <b className={cn('font-mono', resources[k] > 0 ? 'text-hextech-text-bright' : 'text-hextech-text-dim')}>{resources[k]}</b>
+          {k === 'towers' ? <GameIcon kind="tower" size={14} label={t('prioRules.res.towers')} /> : k === 'kills' ? <GameIcon kind="kills" size={14} label={t('prioRules.res.kills')} />
+            : k === 'plates' ? <><GameIcon kind="tower" size={14} label="" />{t('prioRules.res.plates')}</> : t(`prioRules.res.${k}`)} <b className={cn('font-mono', resources[k] > 0 ? 'text-hextech-text-bright' : 'text-hextech-text-dim')}>{resources[k]}</b>
         </li>
       ))}
     </ul>

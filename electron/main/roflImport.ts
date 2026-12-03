@@ -8,6 +8,8 @@ import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, re
 import { basename, extname, join } from 'path'
 import { getPrisma } from './database'
 import { readMatch, saveMatch } from './matchStore'
+import { knownRosterRoles } from './appPuuids'
+import { riotIdKey } from './lcuCore'
 import { extractPlayerStats, isQueueSessionEligible } from './riotClient'
 import { isOffSessionSession } from './offSessionGames'
 import { leagueDirsFromInstalls } from './gameLogCore'
@@ -182,9 +184,12 @@ async function importParsed(gameId: string, matchId: string, queueType: RoflQueu
     ...accounts.map((a) => ({ puuid: a.puuid, gameName: a.gameName ?? '', tagLine: a.tagLine ?? '' })),
   ]
   const selfPuuid = ownPuuidFor(parsed.meta.players[idx], ownAccounts) ?? user?.puuid ?? null
+  // 03/12: a custom replay's positions are deduced (customPositionsCore), this PC's roster roles as the last resort.
+  const roles = !fromRiot && queueType === 'custom' ? await knownRosterRoles() : null
   const match = fromRiot ? cached : buildMatchFromRofl({
     matchId, gameVersion: parsed.header.gameVersion, meta: parsed.meta, gameEndAt: game.gameEndAt, queueType,
     ...(selfPuuid ? { self: { index: idx, puuid: selfPuuid } } : {}),
+    rosterRoleOf: (g, t) => roles?.get(riotIdKey(g, t)),
   })
   const puuid = fromRiot
     ? (match.info.participants.find((p: any) => puuids.includes(p.puuid))?.puuid ?? match.info.participants[idx]?.puuid)

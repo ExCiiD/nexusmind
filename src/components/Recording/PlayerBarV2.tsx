@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { gameIconGlyph } from '@/components/GameIcon'
 import { useTranslation } from 'react-i18next'
-import {
-  AlertTriangle, Ban, Bookmark, Bug, Castle, Crown, Eye, Flame, Keyboard, Minus, Pause, Pencil, Play, Plus, SkipBack, SkipForward, Skull, Swords, Target, Volume2, VolumeX, type LucideIcon,
-} from 'lucide-react'
+import { AlertTriangle, Bookmark, Keyboard, Minus, Pause, Pencil, Play, Plus, SkipBack, SkipForward, Skull, Target, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatMs } from '@/lib/mediaCore'
 import { groupMarkers, markerOpacity, rowOfLayer, type PlayerLayer, type PlayerLayers } from '@/lib/playerLayers'
@@ -14,13 +13,13 @@ export const LAYER_STYLE: Record<PlayerLayer, { color: string; Icon: LucideIcon 
   microReview: { color: '#E66556', Icon: Target },
   mistakes: { color: '#E3A35B', Icon: AlertTriangle },
   deaths: { color: '#B5A68C', Icon: Skull },
-  dragon: { color: '#E08A3C', Icon: Flame },
-  baron: { color: '#A97BF0', Icon: Crown },
-  herald: { color: '#6FA0D8', Icon: Eye },
-  grubs: { color: '#5FB38A', Icon: Bug },
-  turrets: { color: '#8C96A3', Icon: Castle },
-  inhibs: { color: '#D86FA0', Icon: Ban },
-  fights: { color: '#E4D9C4', Icon: Swords },
+  dragon: { color: '#E08A3C', Icon: gameIconGlyph('dragon') },
+  baron: { color: '#A97BF0', Icon: gameIconGlyph('baron') },
+  herald: { color: '#6FA0D8', Icon: gameIconGlyph('herald') },
+  grubs: { color: '#5FB38A', Icon: gameIconGlyph('grubs') },
+  turrets: { color: '#8C96A3', Icon: gameIconGlyph('tower') },
+  inhibs: { color: '#D86FA0', Icon: gameIconGlyph('inhibitor') },
+  fights: { color: '#E4D9C4', Icon: gameIconGlyph('kills') },
 }
 
 /** A timeline marker; `severity` makes it a mistake glyph (`?!` `?` `??`). */
@@ -38,6 +37,8 @@ function maxSeverity(layer: PlayerLayer, items: BarMarker[]): Severity | 0 {
   return s as Severity | 0
 }
 
+const KillsGlyph = gameIconGlyph('kills')
+
 /** One glyph of a marker pill (direction A: text glyphs on a boxed chip, the colour doubled by the glyph). */
 function MarkerGlyph({ layer, items }: { layer: PlayerLayer; items: BarMarker[] }) {
   const { t } = useTranslation()
@@ -46,8 +47,10 @@ function MarkerGlyph({ layer, items }: { layer: PlayerLayer; items: BarMarker[] 
   if (layer === 'notes') return <Pencil className="h-[10px] w-[10px]" style={{ color: 'var(--accent)' }} strokeWidth={2.5} />
   if (layer === 'microReview') return <Target className="h-[10px] w-[10px]" style={{ color: LAYER_STYLE.microReview.color }} strokeWidth={2.5} />
   if (layer === 'deaths') return <Skull className="h-[10px] w-[10px] text-ink" strokeWidth={2.5} />
-  if (layer === 'fights') return <span className="font-bold" style={{ color: DATA_COLOR.win }}>×</span>
-  if (OBJECTIVE_SHORT.has(layer)) return <span className="font-semibold text-ink-hi">{t(`recordPlayer.short.${layer}`)}</span>
+  // 03/12: the game's own icons (kills, objectives), not letters; the name is in the marker's accessible name.
+  if (layer === 'fights') return <KillsGlyph className="h-3 w-3" />
+  if (OBJECTIVE_SHORT.has(layer)) { const G = LAYER_STYLE[layer as keyof typeof LAYER_STYLE].Icon; return <G className="h-3.5 w-3.5" /> }
+  void t
   return null
 }
 
@@ -56,8 +59,8 @@ function visibleText(glyphs: PlayerLayer[], items: BarMarker[], t: (k: string) =
   const parts = glyphs.map((l) => {
     const sev = maxSeverity(l, items)
     if (sev) return SEVERITY_GLYPH[sev]
-    if (l === 'fights') return '×'
-    if (OBJECTIVE_SHORT.has(l)) return t(`recordPlayer.short.${l}`)
+    if (l === 'fights') return t('recording.layers.fights')
+    if (OBJECTIVE_SHORT.has(l)) return t(`recording.layers.${l}`)
     return ''
   }).filter(Boolean)
   if (items.length > 1) parts.push(String(items.length))

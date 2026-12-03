@@ -22,6 +22,8 @@
  * timeline detectors (mistakes, tiers, micro-review, lane phase, objective rules) cannot run on a .rofl alone.
  */
 
+import { applyCustomPositions } from '../../src/lib/customPositionsCore'
+
 export const ROFL_MAGIC = 'RIOT'
 export const ROFL_FORMAT = 2
 /** A ranked SR replay is 10-25 MB; anything far above is not a replay. */
@@ -219,6 +221,21 @@ export function findRoflPlayer(
   return -1
 }
 
+/**
+ * 03/12/2026: the team objectives of a replay, summed from its players' end-of-game counters (match-v5
+ * info.teams[].objectives, read by the session sheets). Dragons and barons are always last-hit by a champion; towers
+ * and inhibitors count those a champion destroyed (one taken by minions only is in no counter: a lower bound). No first
+ * flags (a replay has none), and no herald or grubs counters: those stay absent.
+ */
+export function teamObjectives(players: readonly RoflPlayer[], teamId: 100 | 200): Record<string, { kills: number }> {
+  const side = players.filter((p) => p.teamId === teamId)
+  const sum = (field: string) => side.reduce((n, p) => n + (p.stats[field] ?? 0), 0)
+  return {
+    champion: { kills: sum('kills') }, dragon: { kills: sum('dragonKills') }, baron: { kills: sum('baronKills') },
+    tower: { kills: sum('turretKills') }, inhibitor: { kills: sum('inhibitorKills') },
+  }
+}
+
 export const QUEUE_IDS: Readonly<Record<string, number>> = { soloq: 420, flex: 440, normal: 400, aram: 450, custom: 0 }
 
 /**
@@ -242,6 +259,8 @@ export function buildMatchFromRofl(input: {
    * rofl-unknown-<n>, never the replay's raw puuid.
    */
   shared?: { appPuuids: ReadonlyMap<string, string>; riotIdKey: (gameName: string | null, tagLine: string | null) => string }
+  /** 03/12: a custom game's positions are deduced (customPositionsCore); the roster role of a known player is the last resort. */
+  rosterRoleOf?: (gameName: string | null, tagLine: string | null) => string | null | undefined
 }): any {
   const durationSec = Math.round(input.meta.gameLengthMs / 1000)
   const end = input.gameEndAt.getTime()
@@ -262,7 +281,7 @@ export function buildMatchFromRofl(input: {
     ...p.stats,
   }))
   const teamWin = (team: 100 | 200) => input.meta.players.some((p) => p.teamId === team && p.win)
-  return {
+  const match = {
     metadata: { matchId: input.matchId, dataVersion: 'rofl', source: 'rofl', participants: participants.map((p) => p.puuid) },
     info: {
       gameId: Number(input.matchId.split('_')[1]) || 0,
@@ -276,9 +295,15 @@ export function buildMatchFromRofl(input: {
       gameStartTimestamp: end - durationSec * 1000,
       gameCreation: end - durationSec * 1000,
       participants,
-      teams: [{ teamId: 100, win: teamWin(100) }, { teamId: 200, win: teamWin(200) }],
+      teams: ([100, 200] as const).map((teamId) => ({ teamId, win: teamWin(teamId), objectives: teamObjectives(input.meta.players, teamId) })),
     },
   }
+  // 03/12: a custom game has no role select: the replay's TEAM_POSITION is the client's guess, not trusted. No timeline
+  // in a replay: Smite, the support item, CS, spells, then the roster role.
+  if (input.queueType === 'custom') {
+    applyCustomPositions(match, null, (p: any) => input.rosterRoleOf?.(p.riotIdGameName || null, p.riotIdTagline || null))
+  }
+  return match
 }
 
 /** A match body built from a replay (object or JSON text): partial, no timeline. */

@@ -13,7 +13,7 @@ import { getActiveRecorder } from './recorderBackend'
 import { isRecordingFinalizing } from './recordingFinalizeState'
 import { lcuGameflowPhase } from './lcuClient'
 import {
-  CHECK_EVERY_MS, INSTALL_TIMEOUT_MS, SAFE_POLL_MS, installBlockers, markerForAttempt, mayAttemptSilentInstall, shouldOfferManualRestart,
+  CHECK_EVERY_MS, INSTALL_TIMEOUT_MS, SAFE_POLL_MS, installBlockers, markerForAttempt, mayAttemptSilentInstall, shouldCheckNow, shouldOfferManualRestart,
   parseMarker, releaseNotesUrl, startupOutcome, type RestartMarker, type SafetySnapshot,
 } from './autoUpdatePolicy'
 
@@ -307,11 +307,21 @@ export function setupAutoUpdater(deps: AutoUpdateDeps): void {
     }
   })
 
-  const check = (why: string) => {
+  let lastCheckAt: number | null = null
+  const check = (why: 'initial' | 'periodic' | 'focus') => {
     // Not during a game: the download would compete with the game for the connection.
     if (deps.isInGame() || downloadedVersion) return
+    if (!shouldCheckNow(lastCheckAt, Date.now(), why)) return
+    lastCheckAt = Date.now()
+    if (why === 'focus') log('INFO', 'check: window brought to the front')
     autoUpdater.checkForUpdates().catch((err) => log('WARN', `${why} check failed: ${err?.message || err}`))
   }
   check('initial')
   setInterval(() => check('periodic'), CHECK_EVERY_MS).unref?.()
+  // The user opening Ascend (from the tray, the taskbar or alt-tab) checks too, at most every 10 min.
+  const win = deps.window()
+  if (win && !win.isDestroyed()) {
+    win.on('focus', () => check('focus'))
+    win.on('show', () => check('focus'))
+  }
 }

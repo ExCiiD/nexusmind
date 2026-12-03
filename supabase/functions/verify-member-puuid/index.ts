@@ -37,6 +37,19 @@ function splitRiotId(riotId: string | null): [string, string] | null {
 }
 
 const PUUID = /^[A-Za-z0-9_-]{20,100}$/
+// 03/12: a Riot ID in the URL: each part trimmed, NFC, percent-encoded (same as src/lib/riotIdPathCore.ts). An empty
+// part, « . » or « .. » is refused (Cyber RI1: fetch would resolve it as a path segment): null, read as « not found ».
+const riotIdPart = (s: unknown): string | null => {
+  const v = String(s ?? '').trim().normalize('NFC')
+  return v === '' || v === '.' || v === '..' ? null : encodeURIComponent(v)
+}
+const riotIdPath = (name: unknown, tag: unknown): string | null => {
+  const n = riotIdPart(name)
+  const t = riotIdPart(tag)
+  return n && t ? `${n}/${t}` : null
+}
+/** A refused Riot ID answers like Riot's « no such account ». */
+const notFound = () => new Response(null, { status: 404 })
 
 Deno.serve(async (req) => {
   // Per request: concurrent requests must never share each other's CORS headers.
@@ -66,9 +79,10 @@ Deno.serve(async (req) => {
   for (const r of rows ?? []) {
     const id = splitRiotId(r.riot_id)
     if (!id || resolved.has(r.riot_id)) continue
-    const res = await fetch(`${proxy}/europe/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(id[0])}/${encodeURIComponent(id[1])}`, {
+    const path = riotIdPath(id[0], id[1])
+    const res = path ? await fetch(`${proxy}/europe/riot/account/v1/accounts/by-riot-id/${path}`, {
       headers: { authorization: `Bearer ${token}` },
-    })
+    }) : notFound()
     if (res.status === 404) { resolved.set(r.riot_id, null); continue }
     if (!res.ok) return json(502, { error: 'riot_unavailable', status: res.status })
     const acct = await res.json().catch(() => null) as { puuid?: string } | null
@@ -99,6 +113,54 @@ Deno.serve(async (req) => {
     }
     if (upErr) return json(500, { error: 'write_failed' })
     verified++
+    // 02/12, Cyber LA1 « main wins »: someone else's LINKED account with this puuid loses it (conflict). Skipped before
+    // the migration (the table is missing: the error is ignored).
+    await admin.from('member_riot_accounts').update({ puuid: null, puuid_status: 'conflict', updated_at: new Date().toISOString() })
+      .eq('puuid', puuid).neq('user_id', uid)
   }
-  return json(200, { verified, conflicts })
+
+  // 02/12 (migration 20261202160000): the caller's linked accounts (member_riot_accounts), same proxy, same rules. A
+  // puuid another user already holds as verified (their main in any group, or one of their linked accounts) is a
+  // 'conflict': nobody annexes someone else's account by linking it. Skipped when the table is not there yet.
+  const linked = await admin.from('member_riot_accounts').select('id, game_name, tag_line, puuid_status').eq('user_id', uid)
+  let linkedVerified = 0
+  const linkedConflicts: string[] = []
+  if (!linked.error) {
+    for (const a of linked.data ?? []) {
+      if (a.puuid_status === 'verified') { linkedVerified++; continue }
+      const path = riotIdPath(a.game_name, a.tag_line)
+      const res = path ? await fetch(`${proxy}/europe/riot/account/v1/accounts/by-riot-id/${path}`, {
+        headers: { authorization: `Bearer ${token}` },
+      }) : notFound()
+      if (!res.ok && res.status !== 404) return json(502, { error: 'riot_unavailable', status: res.status })
+      const acct = res.status === 404 ? null : await res.json().catch(() => null) as { puuid?: string } | null
+      const puuid = acct?.puuid && PUUID.test(acct.puuid) ? acct.puuid : null
+      const writeAcct = (patch: Record<string, unknown>) =>
+        admin.from('member_riot_accounts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', a.id).eq('user_id', uid)
+      if (!puuid) {
+        const { error: e } = await writeAcct({ puuid: null, puuid_status: 'not_found' })
+        if (e) return json(500, { error: 'write_failed' })
+        continue
+      }
+      // Another user's verified MAIN account, in any group: theirs, not ours.
+      const { data: mains } = await admin.from('group_members').select('user_id').eq('puuid', puuid).eq('puuid_status', 'verified').neq('user_id', uid).limit(1)
+      if ((mains ?? []).length > 0) {
+        linkedConflicts.push(a.id)
+        const { error: e } = await writeAcct({ puuid: null, puuid_status: 'conflict' })
+        if (e) return json(500, { error: 'write_failed' })
+        continue
+      }
+      // Another user's verified LINKED account: the unique index refuses it.
+      const { error: upErr } = await writeAcct({ puuid, puuid_status: 'verified' })
+      if (upErr?.code === '23505') {
+        linkedConflicts.push(a.id)
+        const { error: e } = await writeAcct({ puuid: null, puuid_status: 'conflict' })
+        if (e) return json(500, { error: 'write_failed' })
+        continue
+      }
+      if (upErr) return json(500, { error: 'write_failed' })
+      linkedVerified++
+    }
+  }
+  return json(200, { verified, conflicts, linkedVerified, linkedConflicts })
 })

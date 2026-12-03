@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { CUSTOM_OBJECTIVE_ID } from './collab'
 import type {
   AssignedObjective,
   Group,
@@ -535,9 +536,21 @@ export async function deleteComment(sb: SupabaseClient, id: string): Promise<voi
 
 const mapAssignment = (a: any): AssignedObjective => ({
   id: a.id, groupId: a.group_id, playerId: a.player_id, assignedBy: a.assigned_by,
-  objectiveIds: a.objective_ids ?? [], kpiIds: a.kpi_ids ?? [], note: a.note, dueDate: a.due_date,
+  objectiveIds: a.objective_ids ?? [], customLabel: a.custom_label ?? null, kpiIds: a.kpi_ids ?? [], note: a.note, dueDate: a.due_date,
   status: a.status, createdAt: a.created_at,
 })
+
+/** 03/12: a written objective is stored as objective_ids ['custom'] + custom_label (3-120 characters once trimmed,
+ *  database check assigned_objectives_custom_label_check). 'custom' alone, without a label, is refused. */
+function objectiveColumns(objectiveIds: string[], customLabel: string | null | undefined): { objective_ids: string[]; custom_label?: string } {
+  const label = (customLabel ?? '').trim()
+  if (label) {
+    if (label.length < 3 || label.length > 120) throw new Error('INVALID')
+    return { objective_ids: [CUSTOM_OBJECTIVE_ID], custom_label: label }
+  }
+  if (objectiveIds.includes(CUSTOM_OBJECTIVE_ID)) throw new Error('INVALID')
+  return { objective_ids: objectiveIds }
+}
 
 export async function listAssignments(sb: SupabaseClient, ownerId: string, onlyOpen = true): Promise<AssignedObjective[]> {
   let q = sb.from('assigned_objectives').select('*').eq('player_id', ownerId).order('created_at', { ascending: false }).limit(50)
@@ -548,10 +561,10 @@ export async function listAssignments(sb: SupabaseClient, ownerId: string, onlyO
 }
 
 export async function assignObjective(sb: SupabaseClient, uid: string, a: {
-  groupId: string; playerId: string; objectiveIds: string[]; kpiIds?: string[]; note?: string | null; dueDate?: string | null
+  groupId: string; playerId: string; objectiveIds: string[]; customLabel?: string | null; kpiIds?: string[]; note?: string | null; dueDate?: string | null
 }): Promise<AssignedObjective> {
   const { data, error } = await sb.from('assigned_objectives').insert({
-    group_id: a.groupId, player_id: a.playerId, assigned_by: uid, objective_ids: a.objectiveIds,
+    group_id: a.groupId, player_id: a.playerId, assigned_by: uid, ...objectiveColumns(a.objectiveIds, a.customLabel),
     kpi_ids: a.kpiIds ?? [], note: a.note ?? null, due_date: a.dueDate ?? null,
   }).select('*').single()
   if (error) fail(error, 'assign failed')

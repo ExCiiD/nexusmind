@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { GameIcon, GameIconLabel } from '@/components/GameIcon'
 import { ChampName } from '@/components/ChampName'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,20 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { cn, formatKDA, formatGameTime } from '@/lib/utils'
 import type { DetailedGameStats } from '@/lib/ipc'
 import {
-  ArrowLeft,
-  Loader2,
-  Swords,
-  Coins,
-  Eye,
-  Target,
-  Zap,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  Crown,
-  HelpCircle,
-  User,
-  GitCompare,
+  ArrowLeft, Loader2, Eye, Zap, TrendingUp, TrendingDown, Minus, HelpCircle, User, GitCompare,
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -29,11 +17,16 @@ import { matchDetailKey } from '@/lib/pageQueries'
 import { nf, fmtDate, appLocale } from '@/lib/format'
 import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
 
+type StatsTab = 'laning' | 'combat' | 'vision'
+
 export function DetailedStatsPage() {
   const { t } = useTranslation()
   const { matchId } = useParams<{ matchId: string }>()
   const navigate = useNavigate()
   const [compareOpponent, setCompareOpponent] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const tab: StatsTab = params.get('tab') === 'combat' || params.get('tab') === 'vision' ? (params.get('tab') as StatsTab) : 'laning'
+  const setTab = (v: StatsTab) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'laning') n.delete('tab'); else n.set('tab', v); return n }, { replace: true })
   // Perf gain 3: a match already opened shows at once (its stats never change).
   const query = useCachedQuery<DetailedGameStats | null>(matchId ? matchDetailKey(matchId) : null, () => window.api.getDetailedStats(matchId!), { staleMs: 10 * 60_000 })
   const stats = query.data ?? null
@@ -67,83 +60,91 @@ export function DetailedStatsPage() {
 
   const m = stats.meta
   const hasOpponent = stats.opponent !== null
+  const tabs: Array<{ id: StatsTab; label: string }> = [
+    { id: 'laning', label: t('detailedStats.tabs.laning') },
+    { id: 'combat', label: t('detailedStats.tabs.combat') },
+    { id: 'vision', label: t('detailedStats.tabs.vision') },
+  ]
 
+  // 03/12 (no page scroll at 1024 / 1440 / 1920): one line of header, then three tabs of two cards side by side.
   return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
+    <div className="space-y-3 animate-fade-in">
+      <div className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3 py-2',
+        m.win ? 'border-hextech-green/30 bg-hextech-green/5' : 'border-[#E24C3A]/30 bg-[#E24C3A]/5',
+      )}>
+        <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => navigate(-1)}>
+          <ArrowLeft className="mr-1.5 h-4 w-4" />
           {t('detailedStats.back')}
         </Button>
-        {hasOpponent && (
-          <Button
-            variant={compareOpponent ? 'default' : 'outline'}
-            size="sm"
-            className={cn(
-              'ml-auto gap-2 transition-colors',
-              compareOpponent
-                ? 'bg-hextech-gold/20 border-hextech-gold/50 text-hextech-gold hover:bg-hextech-gold/30'
-                : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-gold/40 hover:text-hextech-gold',
-            )}
-            onClick={() => setCompareOpponent((v) => !v)}
-          >
-            <GitCompare className="h-4 w-4" />
-            Compare to opponent
-            {compareOpponent && m.opponentChampion && (
-              <span className="font-normal opacity-80">(<ChampName id={m.opponentChampion} inline size={16} />)</span>
-            )}
-          </Button>
+        <Badge variant={m.win ? 'success' : 'destructive'} className="px-3 py-1 text-sm">
+          {m.win ? t('detailedStats.victory') : t('detailedStats.defeat')}
+        </Badge>
+        <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} size={28} /></span>
+        {m.opponentChampion && (
+          <span className="text-sm text-hextech-text-dim">{t('history.matchup', { champion: m.opponentChampion })}</span>
         )}
+        <span className="text-sm text-hextech-text-dim">{m.role}</span>
+        {m.partialReplay && <PartialBadge />}
+        {m.accountName && (
+          <Badge variant="outline" className="gap-1 border-hextech-border-dim text-[10px] text-hextech-text-dim">
+            <User className="h-2.5 w-2.5" />
+            {m.accountName}
+          </Badge>
+        )}
+        <div className="ml-auto flex items-center gap-4 text-sm text-hextech-text">
+          <span className="flex items-center gap-1">
+            <GameIcon kind="kills" size={16} label="KDA" />
+            {formatKDA(m.kills, m.deaths, m.assists)}
+          </span>
+          <span>{m.cs} CS</span>
+          <span>{formatGameTime(m.duration)}</span>
+          <span className="text-hextech-text-dim">
+            {fmtDate(m.gameEndAt, { day: 'numeric', month: 'short', year: 'numeric' })}
+          </span>
+        </div>
       </div>
 
       {m.partialReplay && <PartialNote />}
 
-      {/* Game header */}
-      <div className={cn(
-        'rounded-lg border p-4',
-        m.win ? 'border-hextech-green/30 bg-hextech-green/5' : 'border-[#E24C3A]/30 bg-[#E24C3A]/5',
-      )}>
-        <div className="flex items-center gap-4 flex-wrap">
-          <Badge variant={m.win ? 'success' : 'destructive'} className="text-sm px-3 py-1">
-            {m.win ? t('detailedStats.victory') : t('detailedStats.defeat')}
-          </Badge>
-          <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} size={28} /></span>
-          {m.opponentChampion && (
-            <span className="text-sm text-hextech-text-dim">{t('history.matchup', { champion: m.opponentChampion })}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hextech-border-dim">
+        <div role="tablist" aria-label={t('detailedStats.tabs.label')} className="flex gap-1">
+          {tabs.map((x) => (
+            <button key={x.id} type="button" role="tab" id={`stats-tab-${x.id}`} aria-selected={tab === x.id} aria-controls="stats-tabpanel" onClick={() => setTab(x.id)}
+              className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                tab === x.id ? 'border-hextech-gold text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-3 pb-1">
+          <DiffLegendBanner compareActive={compareOpponent} opponentChampion={m.opponentChampion} />
+          {hasOpponent && (
+            <Button
+              variant={compareOpponent ? 'default' : 'outline'}
+              size="sm"
+              className={cn(
+                'h-8 gap-2 transition-colors',
+                compareOpponent
+                  ? 'bg-hextech-gold/20 border-hextech-gold/50 text-hextech-gold hover:bg-hextech-gold/30'
+                  : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-gold/40 hover:text-hextech-gold',
+              )}
+              onClick={() => setCompareOpponent((v) => !v)}
+            >
+              <GitCompare className="h-4 w-4" />
+              {t('detailedStats.compare')}
+              {compareOpponent && m.opponentChampion && (
+                <span className="font-normal opacity-80">(<ChampName id={m.opponentChampion} inline size={16} />)</span>
+              )}
+            </Button>
           )}
-          <span className="text-sm text-hextech-text-dim">{m.role}</span>
-          {m.partialReplay && <PartialBadge />}
-          {m.accountName && (
-            <Badge variant="outline" className="border-hextech-border-dim text-hextech-text-dim text-[10px] gap-1">
-              <User className="h-2.5 w-2.5" />
-              {m.accountName}
-            </Badge>
-          )}
-          <div className="ml-auto flex items-center gap-4 text-sm text-hextech-text">
-            <span className="flex items-center gap-1">
-              <Swords className="h-4 w-4" />
-              {formatKDA(m.kills, m.deaths, m.assists)}
-            </span>
-            <span>{m.cs} CS</span>
-            <span>{formatGameTime(m.duration)}</span>
-            <span className="text-hextech-text-dim">
-              {fmtDate(m.gameEndAt, { day: 'numeric', month: 'short', year: 'numeric' })}
-            </span>
-          </div>
         </div>
       </div>
 
-      {/* Color legend for diffs */}
-      <DiffLegendBanner compareActive={compareOpponent} opponentChampion={m.opponentChampion} />
-
-      {/* Stat categories in a 2-column grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <LaningCard stats={stats} compareOpponent={compareOpponent} />
-        <EconomyCard stats={stats} compareOpponent={compareOpponent} />
-        <CombatCard stats={stats} compareOpponent={compareOpponent} />
-        <ObjectivesCard stats={stats} compareOpponent={compareOpponent} />
-        <VisionCard stats={stats} compareOpponent={compareOpponent} />
-        <BehavioralCard stats={stats} compareOpponent={compareOpponent} />
+      <div id="stats-tabpanel" role="tabpanel" aria-labelledby={`stats-tab-${tab}`} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        {tab === 'laning' && <><LaningCard stats={stats} compareOpponent={compareOpponent} /><EconomyCard stats={stats} compareOpponent={compareOpponent} /></>}
+        {tab === 'combat' && <><CombatCard stats={stats} compareOpponent={compareOpponent} /><ObjectivesCard stats={stats} compareOpponent={compareOpponent} /></>}
+        {tab === 'vision' && <><VisionCard stats={stats} compareOpponent={compareOpponent} /><BehavioralCard stats={stats} compareOpponent={compareOpponent} /></>}
       </div>
     </div>
   )
@@ -176,7 +177,7 @@ function DiffLegendBanner({ compareActive, opponentChampion }: { compareActive: 
         {compareActive && opponentChampion && (
           <div className="flex items-center gap-1.5 text-xs text-hextech-gold">
             <GitCompare className="h-3.5 w-3.5" />
-            <span>You</span>
+            <span>{t('detailedStats.you')}</span>
             <span className="text-hextech-text-dim">vs</span>
             <span><ChampName id={opponentChampion} /></span>
           </div>
@@ -201,7 +202,7 @@ function DiffValue({ value, suffix = '' }: { value: number | null; suffix?: stri
   return <span className={color}>{value > 0 ? '+' : ''}{value}{suffix}</span>
 }
 
-function StatRow({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
+function StatRow({ label, value, sub }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between py-1.5">
       <span className="text-xs text-hextech-text">{label}</span>
@@ -232,7 +233,7 @@ function CompareRow({
   suffix = '',
   digits = 0,
 }: {
-  label: string
+  label: React.ReactNode
   playerValue: number | null
   opponentValue: number | null | undefined
   showCompare: boolean
@@ -290,7 +291,7 @@ function LaningCard({ stats, compareOpponent }: { stats: DetailedGameStats; comp
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Crown className="h-4 w-4 text-hextech-gold" />
+          <GameIcon kind="minions" size={16} label="" />
           {t('detailedStats.laning.title')}
         </CardTitle>
       </CardHeader>
@@ -305,7 +306,7 @@ function LaningCard({ stats, compareOpponent }: { stats: DetailedGameStats; comp
             <CompareRow label={t('detailedStats.laning.dmg15')} playerValue={l.damage15} opponentValue={opp?.damage15 ?? null} showCompare={show} />
             <CompareRow label={t('detailedStats.laning.xpPerMin15')} playerValue={l.xpPerMin15} opponentValue={opp?.xpPerMin15 ?? null} showCompare={show} digits={1} />
             <CompareRow label={t('detailedStats.laning.dpm15')} playerValue={l.damagePerMin15} opponentValue={opp?.damagePerMin15 ?? null} showCompare={show} digits={1} />
-            <CompareRow label={t('detailedStats.laning.turretPlates15')} playerValue={l.turretPlates15} opponentValue={opp?.turretPlates15 ?? null} showCompare={show} />
+            <CompareRow label={<GameIconLabel kind="tower">{t('detailedStats.laning.turretPlates15')}</GameIconLabel>} playerValue={l.turretPlates15} opponentValue={opp?.turretPlates15 ?? null} showCompare={show} />
           </>
         )}
         {show && opp ? (
@@ -338,7 +339,7 @@ function EconomyCard({ stats, compareOpponent }: { stats: DetailedGameStats; com
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Coins className="h-4 w-4 text-hextech-gold" />
+          <GameIcon kind="gold" size={16} label="" />
           {t('detailedStats.economy.title')}
         </CardTitle>
       </CardHeader>
@@ -379,7 +380,7 @@ function CombatCard({ stats, compareOpponent }: { stats: DetailedGameStats; comp
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Swords className="h-4 w-4 text-[#E24C3A]" />
+          <GameIcon kind="kills" size={16} label="" />
           {t('detailedStats.combat.title')}
         </CardTitle>
       </CardHeader>
@@ -406,20 +407,20 @@ function ObjectivesCard({ stats, compareOpponent }: { stats: DetailedGameStats; 
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Target className="h-4 w-4 text-hextech-cyan" />
+          <GameIcon kind="baron" size={16} label="" />
           {t('detailedStats.objectives.title')}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-0 divide-y divide-hextech-border-dim/50">
-        <CompareRow label={t('detailedStats.objectives.dmgEpic')} playerValue={o.damageToEpicMonsters} opponentValue={opp?.epicMonsterDamage ?? null} showCompare={show} />
+        <CompareRow label={<GameIconLabel kind="dragon">{t('detailedStats.objectives.dmgEpic')}</GameIconLabel>} playerValue={o.damageToEpicMonsters} opponentValue={opp?.epicMonsterDamage ?? null} showCompare={show} />
         <StatRow label={t('detailedStats.objectives.epicDmgPercent')} value={o.teamEpicMonsterDmgPercent != null ? `${o.teamEpicMonsterDmgPercent}%` : '—'} />
-        <CompareRow label={t('detailedStats.objectives.dmgBuild')} playerValue={o.damageToBuildings} opponentValue={opp?.damageToBuildings ?? null} showCompare={show} />
-        <CompareRow label={t('detailedStats.objectives.turretPlates')} playerValue={o.turretPlates} opponentValue={opp?.turretPlates ?? null} showCompare={show} />
-        <CompareRow label={t('detailedStats.objectives.inhibitors')} playerValue={o.inhibitorTakedowns} opponentValue={opp?.inhibitorTakedowns ?? null} showCompare={show} />
+        <CompareRow label={<GameIconLabel kind="tower">{t('detailedStats.objectives.dmgBuild')}</GameIconLabel>} playerValue={o.damageToBuildings} opponentValue={opp?.damageToBuildings ?? null} showCompare={show} />
+        <CompareRow label={<GameIconLabel kind="tower">{t('detailedStats.objectives.turretPlates')}</GameIconLabel>} playerValue={o.turretPlates} opponentValue={opp?.turretPlates ?? null} showCompare={show} />
+        <CompareRow label={<GameIconLabel kind="inhibitor">{t('detailedStats.objectives.inhibitors')}</GameIconLabel>} playerValue={o.inhibitorTakedowns} opponentValue={opp?.inhibitorTakedowns ?? null} showCompare={show} />
         <CompareRow label={t('detailedStats.objectives.stolen')} playerValue={o.objectivesStolen} opponentValue={opp?.objectivesStolen ?? null} showCompare={show} />
         {show && opp ? (
           <div className="flex items-center justify-between py-1.5">
-            <span className="text-xs text-hextech-text">{t('detailedStats.objectives.firstTower')}</span>
+            <span className="text-xs text-hextech-text"><GameIconLabel kind="tower">{t('detailedStats.objectives.firstTower')}</GameIconLabel></span>
             <div className="flex items-center gap-3 text-xs font-semibold">
               <Badge variant={o.firstTowerParticipation ? 'success' : 'outline'} className="text-[10px] h-5">{o.firstTowerParticipation ? t('detailedStats.yes') : t('detailedStats.no')}</Badge>
               <span className="text-hextech-text-dim">vs</span>
@@ -427,7 +428,7 @@ function ObjectivesCard({ stats, compareOpponent }: { stats: DetailedGameStats; 
             </div>
           </div>
         ) : (
-          <StatRow label={t('detailedStats.objectives.firstTower')} value={
+          <StatRow label={<GameIconLabel kind="tower">{t('detailedStats.objectives.firstTower')}</GameIconLabel>} value={
             o.firstTowerParticipation
               ? <Badge variant="success" className="text-[10px] h-5">{t('detailedStats.yes')}</Badge>
               : <Badge variant="outline" className="text-[10px] h-5 text-hextech-text-dim">{t('detailedStats.no')}</Badge>

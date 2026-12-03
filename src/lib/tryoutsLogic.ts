@@ -256,6 +256,19 @@ export function publishedStatusOf(status: RosterStatus | null | undefined): 'sta
 }
 
 /**
+ * 03/12/2026 (Chief: a player made starter in the Lobby was not counted by the Planning): the status of the published
+ * roster's rows (team_rosters.status, written at the last publish) read again from the group's roles
+ * (set_roster_roles: group_members.roles, group_guest_players.roles), the one source of truth. Without the group
+ * roster (not readable: the Discord bot's service role, an older server), the stored status is kept.
+ */
+export function liveRosterStatus<T extends { userId: string | null; puuid: string | null; ign: string | null; tagLine: string | null; status: string }>(
+  rows: readonly T[], groupRoster: readonly RosterEntry[],
+): T[] {
+  if (groupRoster.length === 0) return [...rows]
+  return rows.map((r) => ({ ...r, status: publishedStatusOf(rosterEntryOf(groupRoster, r)?.status) }))
+}
+
+/**
  * 02/12: the roster entry a published team member is (same identities as the publish link: the account, else the
  * verified puuid, else the Riot ID), for its status. Null when none.
  */

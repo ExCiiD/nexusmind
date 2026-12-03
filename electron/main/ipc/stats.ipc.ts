@@ -911,6 +911,27 @@ export function registerStatsHandlers() {
     }
   })
 
+  /**
+   * Dashboard « Pattern et progression » (DECISIONS 03/12): the Empreinte's averages (computeAverages, the same as
+   * stats:get-fundamentals-radar) over the last 6 games and the 6 before, for the renderer's recent/older comparison
+   * (buildFundamentalsRadar). Null with fewer than 3 games.
+   */
+  ipcMain.handle('stats:get-fundamentals-progress', async () => {
+    const prisma = getPrisma()
+    const user = await prisma.user.findFirst({ where: { isActive: true } })
+    if (!user) return null
+    const accounts = await prisma.account.findMany({ where: { userId: user.id } })
+    const { matchIds, allPuuids } = await getAggregatedMatchIds(user, accounts, 12)
+    if (matchIds.length === 0) return null
+    const allStats = await fetchDetailedStatsForMatches(prisma, matchIds, allPuuids, user.region, user.mainRole, 12)
+    if (allStats.length < 3) return null
+    const recent = allStats.slice(0, 6), previous = allStats.slice(6, 12)
+    return {
+      recent: computeAverages(recent), recentGameCount: recent.length,
+      previous: previous.length > 0 ? computeAverages(previous) : null, previousGameCount: previous.length,
+    }
+  })
+
   /** List players this user has previously added for radar comparison, most recently used first. */
   ipcMain.handle('stats:list-followed-players', async () => {
     const prisma = getPrisma()

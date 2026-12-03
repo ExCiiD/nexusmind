@@ -15,6 +15,9 @@ import type { CloudMicroAnswer } from '@/lib/microReview/types'
 import type { TeamSessionHistoryPage } from '@/lib/teamSessionHistory'
 import type { TeamSessionReview } from '@/lib/teamSessionReviews'
 import { cn } from '@/lib/utils'
+import { tagLabel } from '@/components/MicroReview/text'
+import { detectedNoteKey, localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
+import { DeleteNoteButton } from '@/components/TeamSession/TranscriptActions'
 
 /*
  * Revue › « Parties annotées » (02/12, user: « une liste des games qui ont été annotées, celles annotées par le coach en
@@ -26,7 +29,11 @@ import { cn } from '@/lib/utils'
  */
 
 type Kind = 'note' | 'free' | 'kpi' | 'mistake' | 'verdict' | 'team'
-interface Annotation { key: string; kind: Kind; time?: string; text: string; author?: string | null; coach: boolean; glyph?: { text: string; color: string } }
+/** How one of my notes is deleted (02/12, « il faut pouvoir supprimer les notes »): a part of the game's review, or the note of
+ *  a tagged mistake (every saved copy of it: the rows doubled by the detector race share one line). */
+type ReviewTarget = { kind: 'timeline'; index: number } | { kind: 'kpi'; id: string } | { kind: 'free' }
+type Deletion = { kind: 'review'; gameId: string; target: ReviewTarget } | { kind: 'mistake'; ids: string[] }
+interface Annotation { key: string; kind: Kind; time?: string; text: string; author?: string | null; coach: boolean; glyph?: { text: string; color: string }; del?: Deletion }
 interface AnnotatedGame {
   key: string
   at: string
@@ -43,6 +50,8 @@ const HISTORY_LIMIT = 150
 const TEAM_SESSIONS = 12
 const parse = <T,>(raw: unknown, fallback: T): T => { if (typeof raw !== 'string') return (raw as T) ?? fallback; try { return JSON.parse(raw) as T } catch { return fallback } }
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+/** "17:19" → 1039 s; a line without a game time sorts after the timed ones. */
+const secOf = (time?: string) => { const m = time?.match(/^(\d+):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : Infinity }
 
 /** Mine: local games with a written review, plus the notes on my tagged mistakes. */
 async function loadMine(): Promise<{ games: any[]; mistakes: MistakeOccurrence[] }> {
@@ -78,6 +87,12 @@ export function AnnotatedGamesTab() {
   const coach = useCachedQuery(groupIds.length ? `review:annotated:coach:${groupIds.join(',')}` : 'review:annotated:coach:none', () => loadCoach(groupIds))
   const [filter, setFilter] = useState<'all' | 'mine' | 'coach'>('all')
   const [open, setOpen] = useState<Set<string>>(new Set())
+  const canDelete = !!window.api.deleteReviewNote && !!window.api.clearMistakeNote
+  const deleteNote = async (d: Deletion) => {
+    if (d.kind === 'review') await window.api.deleteReviewNote!(d.gameId, d.target)
+    else for (const id of d.ids) await window.api.clearMistakeNote!(id)
+    await mine.reload()
+  }
 
   const games = useMemo<AnnotatedGame[]>(() => {
     const byKey = new Map<string, AnnotatedGame>()
@@ -88,25 +103,37 @@ export function AnnotatedGamesTab() {
       const r = g.review
       if (r) {
         for (const [i, n] of parse<Array<{ time: string; note: string; auto?: boolean }>>(r.timelineNotes, []).entries()) {
-          if (n?.note?.trim() && !n.auto) notes.push({ key: `n${i}`, kind: 'note', time: n.time, text: n.note.trim(), coach: false })
+          if (n?.note?.trim() && !n.auto) notes.push({ key: `n${i}`, kind: 'note', time: n.time, text: n.note.trim(), coach: false, del: { kind: 'review', gameId: g.id, target: { kind: 'timeline', index: i } } })
         }
         for (const [id, text] of Object.entries(parse<Record<string, string>>(r.kpiNotes, {}))) {
-          if (text?.trim()) notes.push({ key: `k-${id}`, kind: 'kpi', text: `${findKpiLabel(id, all) || findFundamentalLabel(id, all) || id} : ${text.trim()}`, coach: false })
+          if (text?.trim()) notes.push({ key: `k-${id}`, kind: 'kpi', text: `${findKpiLabel(id, all) || findFundamentalLabel(id, all) || id} : ${text.trim()}`, coach: false, del: { kind: 'review', gameId: g.id, target: { kind: 'kpi', id } } })
         }
-        if (r.freeText?.trim()) notes.push({ key: 'free', kind: 'free', text: r.freeText.trim(), coach: false })
+        if (r.freeText?.trim()) notes.push({ key: 'free', kind: 'free', text: r.freeText.trim(), coach: false, del: { kind: 'review', gameId: g.id, target: { kind: 'free' } } })
       }
       const key = `g-${g.id}`
       byKey.set(key, { key, at: g.gameEndAt, champion: g.champion, win: g.win ?? null, kda: g.kills != null ? `${g.kills}/${g.deaths}/${g.assists}` : null, title: null, href: `/review?gameId=${g.id}`, team: false, notes })
       if (g.matchId) byMatch.set(g.matchId, key)
     }
-    // 2. Notes on my tagged mistakes (same local game).
+    // 2. Notes on my tagged mistakes (same local game). The tag and the detector's reason in the UI's language, as in the
+    // Labo d'erreurs (Chief 02/12: « les annotations ne se traduisent pas »). One line per tag and game time: the
+    // detector could save a mistake twice when two runs raced (fixed at the source in mistakeAutoDetect.ts, 02/12);
+    // the rows already doubled are shown once.
+    const seenMistakes = new Map<string, string[]>()
     for (const o of mine.data?.mistakes ?? []) {
       if (!o.note?.trim()) continue
+      // 03/12 (user): only what the player wrote. A mistake Ascend detected counts only once the player replaced the
+      // detector's text with their own words.
+      if (o.autoDetected && detectedNoteKey(o.note)) continue
+      const once = `${o.game.id}|${o.tag.id}|${o.gameTimeSec}`
+      const copies = seenMistakes.get(once)
+      if (copies) { copies.push(o.id); continue }
+      const ids = [o.id]
+      seenMistakes.set(once, ids)
       const key = `g-${o.game.id}`
       let entry = byKey.get(key)
       if (!entry) { entry = { key, at: o.game.gameEndAt, champion: o.game.champion, win: o.game.win, kda: null, title: null, href: `/review?gameId=${o.game.id}`, team: false, notes: [] }; byKey.set(key, entry) }
       const sev = SEVERITY[severityLevelOf(o.severity)]
-      entry.notes.push({ key: `m-${o.id}`, kind: 'mistake', time: clock(o.gameTimeSec), text: `${o.tag.label} : ${o.note.trim()}`, coach: false, glyph: { text: sev.glyph, color: sev.color } })
+      entry.notes.push({ key: `m-${o.id}`, kind: 'mistake', time: clock(o.gameTimeSec), text: `${tagLabel(t, o.tag.slug, o.tag.label)} : ${localizeDetectedNote(o.note.trim(), t as Translate)}`, coach: false, glyph: { text: sev.glyph, color: sev.color }, del: { kind: 'mistake', ids } })
     }
     // 3. The coach's verdicts on my micro-reviews.
     for (const a of coach.data?.verdicts ?? []) {
@@ -128,6 +155,8 @@ export function AnnotatedGamesTab() {
         notes: [{ key: 'sum', kind: 'team', text: (review.summary || review.transcript || '').trim(), author: review.recordedBy ? nameOf(review.recordedBy) : null, coach: true }],
       })
     }
+    // Each game's lines in game-time order (5:30 → 27:05), the untimed ones (free text, KPI notes) after.
+    for (const g of byKey.values()) g.notes.sort((a, b) => { const x = secOf(a.time), y = secOf(b.time); return x === y ? 0 : x < y ? -1 : 1 })
     return [...byKey.values()]
       .filter((g) => g.notes.length > 0)
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -192,7 +221,7 @@ export function AnnotatedGamesTab() {
                   <div className="space-y-1.5 bg-[color-mix(in_srgb,var(--raised)_45%,transparent)] px-3 pb-3 pl-[67px] pt-1">
                     <ul className="space-y-1">
                       {g.notes.map((n) => (
-                        <li key={n.key} className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 text-[13px] leading-snug">
+                        <li key={n.key} className="group grid grid-cols-[44px_minmax(0,1fr)_24px] items-start gap-2 text-[13px] leading-snug">
                           <span className="tabular-nums text-ink-low">{n.time ?? ''}</span>
                           <span className="min-w-0">
                             {n.glyph && <b className="mr-1.5 font-extrabold" style={{ color: n.glyph.color }} aria-hidden>{n.glyph.text}</b>}
@@ -200,6 +229,9 @@ export function AnnotatedGamesTab() {
                             {!n.coach && n.kind !== 'note' && n.kind !== 'mistake' && <span className="mr-1.5 text-[11px] text-ink-low">{t(`reviewHub.kind.${n.kind}`)}</span>}
                             <span className="whitespace-pre-line text-ink">{n.text}</span>
                           </span>
+                          {canDelete && n.del ? (
+                            <DeleteNoteButton what={t(`notesDelete.kind.${n.kind}`)} onDelete={() => deleteNote(n.del!)} className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100" />
+                          ) : <span aria-hidden />}
                         </li>
                       ))}
                     </ul>

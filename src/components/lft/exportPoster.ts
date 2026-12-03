@@ -40,6 +40,8 @@ export function appStylesheet(doc: Document = document): string {
 /** The announcement's markup, pictures with absolute addresses. */
 export function posterMarkup(node: HTMLElement): string {
   const clone = node.cloneNode(true) as HTMLElement
+  // Lot 22: the editor's boxes for empty parts (invisible, absolutely placed) never leave the editor.
+  clone.querySelectorAll('[data-lft-ghost]').forEach((n) => n.remove())
   const live = node.querySelectorAll('img')
   clone.querySelectorAll('img').forEach((img, i) => {
     const src = live[i]?.currentSrc || live[i]?.src

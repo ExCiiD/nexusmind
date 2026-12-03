@@ -7,6 +7,8 @@
  * Ranks come from src/lib/rankCore.ts.
  */
 import { normalizeRole } from './teamIdentity'
+import { CUTOUTS_BASE } from './cardSkinsCore'
+import { APEX_TIERS, rankLabel, type QueueRank, type Tier } from './rankCore'
 import { ROLES, type Role } from './championRoles'
 
 /** The fields of a champion-pool entry (ChampionPoolEntry in ipc.ts) read
@@ -343,10 +345,40 @@ export function fitFontSize(text: string, width: number, max: number, min: numbe
   return Math.max(min, Math.min(max, Math.floor(width / em)))
 }
 
+// ── Player cards: name and rank (DECISIONS 03/12) ─────────────────────────
+
+/**
+ * The name on a player card: a member with an Ascend account shows their
+ * Ascend name; a player without one (a guest) keeps their LoL game name.
+ * Under it, the Riot ID: "gameName#TAG" when the name is another one, just
+ * "#TAG" when the name already is the game name; null with nothing to add.
+ */
+export function lftPlayerName(p: { ascendName: string | null; gameName: string | null; tag: string | null; fallback: string }): { name: string; riotLine: string | null } {
+  const ascend = p.ascendName?.trim() || null
+  const game = p.gameName?.trim() || null
+  const name = ascend ?? game ?? p.fallback
+  const tag = p.tag?.trim() ? `#${p.tag.trim()}` : ''
+  if (game && game !== name) return { name, riotLine: `${game}${tag}` }
+  return { name, riotLine: tag || null }
+}
+
+/** Whether a line in the mono face (about 0.6 em a character) fits a width:
+ *  the Riot ID line is shown only where it has the room. */
+export function monoTextFits(text: string, size: number, width: number): boolean {
+  return [...text].length * 0.6 * size <= width
+}
+
+/** The rank on a card: "Diamant II"; from Master up the LP come with it
+ *  ("Maître · 247 LP"), even when the stats are hidden. */
+export function lftRankLabel(rank: QueueRank, tierName: (tier: Tier) => string): string {
+  return rankLabel(rank, { tierName, lp: APEX_TIERS.has(rank.tier) })
+}
+
 // ── Exported picture ───────────────────────────────────────────────────────
 
 /** Hosts the announcement's pictures may come from, besides the app itself. */
-export const LFT_IMAGE_HOSTS = ['https://ddragon.leagueoflegends.com', 'https://raw.communitydragon.org'] as const
+// 03/12: the champion cut-outs too (ascend-cutouts), or the exported PNG lost the champion the preview shows.
+export const LFT_IMAGE_HOSTS = ['https://ddragon.leagueoflegends.com', 'https://raw.communitydragon.org', CUTOUTS_BASE] as const
 
 /** Is (width, height) the size of one of the formats? */
 export function isLftSize(width: number, height: number): boolean {
@@ -385,8 +417,10 @@ export function lftPosterDocument(p: { markup: string; css: string; width: numbe
 const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn'
 
 /** Square icon (versioned), or the splash (16:9), loading-screen portrait or
- *  small tile of a skin (0: the base skin). */
-export function championArtUrl(kind: 'icon' | 'splash' | 'loading' | 'tiles', championKey: string, version: string, skin = 0): string {
+ *  small tile of a skin (0: the base skin). `centered`: Data Dragon's splash
+ *  of the skin reframed by Riot on the champion (1280×720), the face near the
+ *  middle; the posters frame on it (DECISIONS 03/12). */
+export function championArtUrl(kind: 'icon' | 'splash' | 'centered' | 'loading' | 'tiles', championKey: string, version: string, skin = 0): string {
   if (kind === 'icon') return `${DDRAGON}/${version}/img/champion/${championKey}.png`
   const num = Number.isInteger(skin) && skin >= 0 ? skin : 0
   return `${DDRAGON}/img/champion/${kind}/${championKey}_${num}.jpg`

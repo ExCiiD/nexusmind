@@ -32,6 +32,8 @@ import { recordingManager } from '../recorder'
 import { isMediaPathAllowed } from '../mediaAccess'
 import { stripAudioCopy } from '../recorder'
 import { randomBytes } from 'crypto'
+import { mb, secs, youtubeLog } from '../youtubeLog'
+import { manualFirst } from '../youtubeUploadGate'
 
 // ── Token persistence (encrypted with OS keychain via safeStorage) ────────────
 
@@ -317,7 +319,7 @@ export function registerYoutubeHandlers(): void {
     description: z.string().max(100_000).transform((s) => s.slice(0, 5000)).optional(),
     visibility: z.enum(['public', 'unlisted', 'private']).optional(),
   })]), async (event, opts) => {
-    return uploadVideo(event.sender, opts)
+    return manualFirst.run(() => uploadVideo(event.sender, opts, { priority: 'manual' }))
   })
 
   /**
@@ -327,7 +329,7 @@ export function registerYoutubeHandlers(): void {
    * AUTH_EXPIRED, QUOTA_EXCEEDED, FILE_NOT_FOUND, FILE_NOT_ALLOWED, YOUTUBE_ERROR.
    */
   validatedHandle('youtube:upload-clip', z.tuple([id, z.object({ visibility: z.enum(['public', 'unlisted', 'private']).optional() }).strict().optional()]), async (event, clipId, opts) => {
-    return uploadClipToYoutube(clipId, { visibility: opts?.visibility, sender: event.sender })
+    return manualFirst.run(() => uploadClipToYoutube(clipId, { visibility: opts?.visibility, sender: event.sender, priority: 'manual' }))
   })
 }
 
@@ -338,7 +340,17 @@ interface UploadRun {
   audio?: 'all' | 'none'
   sender?: Electron.WebContents | null
   signal?: AbortSignal
-  onProgress?: (percent: number) => void
+  /** bytesPerSec: the measured speed of the upload (null before the first piece). */
+  onProgress?: (percent: number, bytesPerSec: number | null) => void
+  /**
+   * 03/12/2026: 'manual' (the share button: it goes first) or 'auto' (the queue, the default: it waits between two
+   * pieces while a manual upload runs, and lets a queued clip go first through betweenPieces).
+   */
+  priority?: 'manual' | 'auto'
+  /** Called between two pieces of an automatic upload (the queue slips a clip in there). */
+  betweenPieces?: () => Promise<void>
+  /** What the log calls this upload (« clip:<id> », « recording:<id> »). */
+  logTag?: string
 }
 
 /**
@@ -359,7 +371,8 @@ export async function uploadClipToYoutube(clipId: string, run: UploadRun = {}): 
     )
     const clip = rows[0]
     if (!clip) throw new Error('NOT_FOUND')
-    // Already on YouTube: the same link, no second upload (each upload costs 1600 of the 10000 daily quota units).
+    run = { ...run, logTag: run.logTag ?? `clip:${clipId}` }
+    // Already on YouTube: the same link, no second upload (videos.insert has its own counter: 100 uploads a day for the whole Google project, reset at midnight Pacific time).
     if (clip.youtubeUrl) return { videoId: String(clip.youtubeUrl).split('v=')[1] ?? '', url: clip.youtubeUrl, reused: true }
     const user = await prisma.user.findFirst({ where: { isActive: true } })
     const allowed = [recordingManager.getRecordingsDir(user?.recordingPath), user?.externalRecordingPath]
@@ -389,6 +402,7 @@ export async function uploadRecordingToYoutube(recordingId: string, run: UploadR
     const prisma = getPrisma()
     const rec = await prisma.recording.findUnique({ where: { id: recordingId }, select: { filePath: true, youtubeUrl: true, gameId: true } })
     if (!rec) throw new Error('NOT_FOUND')
+    run = { ...run, logTag: run.logTag ?? `recording:${recordingId}` }
     if (rec.youtubeUrl) return { videoId: rec.youtubeUrl.split('v=')[1] ?? '', url: rec.youtubeUrl, reused: true }
     if (!rec.filePath || !existsSync(rec.filePath)) throw new Error('FILE_NOT_FOUND')
     const game = rec.gameId ? await prisma.game.findUnique({ where: { id: rec.gameId }, select: { champion: true, opponentChampion: true, win: true, gameEndAt: true } }) : null
@@ -409,7 +423,9 @@ export async function uploadRecordingToYoutube(recordingId: string, run: UploadR
 async function uploadWithoutAudio(sender: Electron.WebContents | null, opts: { filePath: string; title: string; description?: string; visibility?: Visibility }, run: UploadRun): Promise<{ videoId: string; url: string }> {
   const tmp = join(app.getPath('temp'), `ascend-yt-${randomBytes(8).toString('hex')}.mp4`)
   try {
+    const t0 = Date.now()
     await stripAudioCopy(opts.filePath, tmp)
+    youtubeLog(`${run.logTag ?? 'upload'}: copy without sound made in ${secs(Date.now() - t0)} s`)
     if (run.signal?.aborted) throw new Error('UPLOAD_CANCELLED')
     return await uploadVideo(sender, { ...opts, filePath: tmp }, { ...run, audio: 'all' }, true)
   } finally {
@@ -421,20 +437,33 @@ async function uploadWithoutAudio(sender: Electron.WebContents | null, opts: { f
 const uploadVideo = (...args: Parameters<typeof uploadVideoNow>): ReturnType<typeof uploadVideoNow> => trackBusy('youtube upload', uploadVideoNow(...args))
 
 async function uploadVideoNow(sender: Electron.WebContents | null, opts: { filePath: string; title: string; description?: string; visibility?: Visibility }, run: UploadRun = {}, preparedCopy = false): Promise<{ videoId: string; url: string }> {
+    const tag = run.logTag ?? 'upload'
+    const jobId = `yt_${Date.now()}`
+    let bytesPerSec: number | null = null
     const progress = (percent: number) => {
-      if (sender && !sender.isDestroyed()) sender.send('youtube:upload-progress', { jobId, percent })
-      run.onProgress?.(percent)
+      if (sender && !sender.isDestroyed()) sender.send('youtube:upload-progress', { jobId, percent, bytesPerSec })
+      run.onProgress?.(percent, bytesPerSec)
     }
+    try {
+      return await uploadPieces()
+    } catch (err) {
+      const message = (err as Error)?.message ?? ''
+      youtubeLog(`${tag}: failed (${/^[A-Z_]+$/.test(message) ? message : 'YOUTUBE_ERROR'})`)
+      throw err
+    }
+
+    async function uploadPieces(): Promise<{ videoId: string; url: string }> {
     if (!youtubeUploadAvailable()) throw new Error('YOUTUBE_UNAVAILABLE')
     if (!existsSync(opts.filePath)) throw new Error('FILE_NOT_FOUND')
     // Only recordings/clips known to the app may leave the machine.
     if (!preparedCopy && !(await isMediaPathAllowed(opts.filePath))) throw new Error('FILE_NOT_ALLOWED')
     if (run.audio === 'none') return uploadWithoutAudio(sender, opts, run)
 
+    const started = Date.now()
     const accessToken = await getValidAccessToken()
-    const jobId = `yt_${Date.now()}`
     const fileSize = statSync(opts.filePath).size
     const visibility = opts.visibility ?? 'unlisted'
+    youtubeLog(`${tag}: upload starts, ${mb(fileSize)} MB, ${run.priority ?? 'auto'}, ${visibility}`)
 
     // Step 1: Initiate resumable upload session
     const initRes = await fetch(
@@ -469,18 +498,28 @@ async function uploadVideoNow(sender: Electron.WebContents | null, opts: { fileP
 
     const uploadUrl = initRes.headers.get('location')
     if (!uploadUrl) throw new Error('No upload URL returned by YouTube API')
+    youtubeLog(`${tag}: YouTube opened the upload in ${secs(Date.now() - started)} s`)
 
     // Step 2: Stream-upload in chunks (5 MB each) to track progress
     const CHUNK_SIZE = 5 * 1024 * 1024 // 5 MB
     const fileStream = createReadStream(opts.filePath, { highWaterMark: CHUNK_SIZE })
     let uploadedBytes = 0
+    let sendingMs = 0
 
     for await (const chunk of fileStream) {
       const start = uploadedBytes
       const end = start + chunk.length - 1
 
+      // An automatic upload makes way between two pieces (the upload address stays valid, nothing is sent twice):
+      // for a manual share, then for a queued clip.
+      if (run.priority !== 'manual') {
+        const waited = await manualFirst.idle(run.signal)
+        if (waited > 0) youtubeLog(`${tag}: paused ${secs(waited)} s for a manual upload`)
+        if (uploadedBytes > 0 && run.betweenPieces) await run.betweenPieces()
+      }
       // Turned off mid-upload: stop here. An unfinished resumable upload is never published by YouTube.
       if (run.signal?.aborted) throw new Error('UPLOAD_CANCELLED')
+      const pieceStart = Date.now()
       const chunkRes = await fetch(uploadUrl, {
         method: 'PUT',
         signal: run.signal,
@@ -492,6 +531,8 @@ async function uploadVideoNow(sender: Electron.WebContents | null, opts: { fileP
       })
 
       uploadedBytes += chunk.length
+      sendingMs += Date.now() - pieceStart
+      bytesPerSec = sendingMs > 0 ? Math.round(uploadedBytes / (sendingMs / 1000)) : null
       const percent = Math.round((uploadedBytes / fileSize) * 100)
 
       // Emit progress (308 = Resume Incomplete, 200/201 = done)
@@ -511,10 +552,13 @@ async function uploadVideoNow(sender: Electron.WebContents | null, opts: { fileP
         const videoId: string = data.id
         const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
         progress(100)
+        // « Terminé » here means YouTube has the whole file; its own processing (HD) may still take a while.
+        youtubeLog(`${tag}: YouTube accepted the video after ${secs(Date.now() - started)} s, sending ${secs(sendingMs)} s at ${mb(bytesPerSec ?? 0)} MB/s`)
         return { videoId, url: videoUrl }
       }
     }
 
     throw new Error('Upload stream ended without completion')
+    }
 }
 

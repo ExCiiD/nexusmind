@@ -11,6 +11,8 @@ import { sessionPrepWebApi } from './sessionPrepWeb'
 import { myTeamWebApi } from './myTeamWeb'
 import { organisationWebApi } from './organisationWeb'
 import { tryoutsWebApi } from './tryoutsWeb'
+import { teamFollowupWebApi } from './teamFollowupWeb'
+import { sessionPovsWebApi } from './sessionPovsWeb'
 import { refonteDataWebApi } from './refonteDataWeb'
 import { realtimeWebApi } from './realtimeWeb'
 import * as matchEvents from '@/lib/matchEventCore'
@@ -249,6 +251,10 @@ export const webApi = {
   accessIsAdmin: async () => access.isAppAdmin(sb, await currentUserId()),
   accessListInvites: () => access.listAccessInvites(sb),
   accessCreateInvite: (opts: Parameters<typeof access.createAccessInvite>[1]) => access.createAccessInvite(sb, opts),
+  // 02/12/2026: single-use invite links (docs/prod/LIEN_INVITATION.md).
+  accessCreateInviteLink: async (opts: { note?: string | null }) => access.inviteLinkUrl(await access.createAccessInviteLink(sb, opts)),
+  accessListInviteLinks: () => access.listAccessInviteLinks(sb),
+  accessRevokeInviteLink: async (id: string) => ({ revoked: await access.revokeAccessInviteLink(sb, id) }),
   async accessRevokeInvite(code: string) {
     await access.revokeAccessInvite(sb, access.normaliseInviteCode(code))
     return { revoked: true }
@@ -468,6 +474,10 @@ export const webApi = {
   trialsSetStatus: (id: string, status: 'invited' | 'trialing' | 'kept' | 'rejected') => trialsCore.setCandidateStatus(sb, id, status),
   // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
   ...tryoutsWebApi,
+  // 03/12 Lot 19: Coaching › Suivi équipe
+  ...teamFollowupWebApi,
+  // 03/12: POV of the team session games
+  ...sessionPovsWebApi,
   ...refonteDataWebApi,
   trialsDelete: (id: string) => trialsCore.deleteCandidate(sb, id),
   trialsAddEvaluation: (candidateId: string, input: Parameters<typeof trialsCore.addEvaluation>[2]) => trialsCore.addEvaluation(sb, candidateId, input),

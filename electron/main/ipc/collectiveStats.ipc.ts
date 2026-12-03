@@ -11,18 +11,20 @@ import { getPrisma } from '../database'
 import { getAccountByRiotId, getMatchIdsPage } from '../riotClient'
 import { getMatchesBulkCached, customGamesOf } from './team.ipc'
 import { inBackground } from '../riotPriority'
-import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames, type CollectiveRosterMember } from '../../../src/lib/collectiveStatsData'
+import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames, type CollectiveRosterMember, type CollectiveStatsDeps } from '../../../src/lib/collectiveStatsData'
 import { currentReference } from '../../../src/lib/rankReference'
 import { getSupabase, isCloudConfigured } from '../cloud/supabase'
 import { listGuests } from '../../../src/lib/tryoutsCore'
 import { riotIdKey } from '../../../src/lib/rosterLinkCore'
+import { attachLinkedAccounts } from '../../../src/lib/linkedAccountsCore'
+import { groupLinkedAccounts } from '../cloud/linkedAccounts'
 
 /** Id list pages per account (100 ids each): the whole period, never fewer games than the 100 the page read before. */
 const LIST_PAGES = 10
 
 const optsSchema = z.object({
   source: z.enum(['all', 'flex', 'scrim', 'tournament']),
-  period: z.enum(['7d', '30d', 'split']),
+  period: z.enum(['7d', '30d', 'split', 'season']),
   minTogether: z.number().int().min(2).max(5).optional(),
   refresh: z.boolean().optional(),
 }).strict()
@@ -35,6 +37,7 @@ async function rosterOf(teamId: string): Promise<{ roster: CollectiveRosterMembe
   const guests = team.groupId && isCloudConfigured() ? await listGuests(getSupabase(), team.groupId).catch(() => []) : []
   const guestByPuuid = new Map(guests.filter((g) => g.puuid && !g.mergedUserId).map((g) => [g.puuid as string, g.id]))
   const guestByRiotId = new Map(guests.filter((g) => !g.mergedUserId).map((g) => [riotIdKey(g.gameName, g.tagLine), g.id]))
+  const linked = await localLinkedAccounts()
   const roster = await Promise.all(team.members.map(async (m) => {
     let puuid = m.puuid
     if (!puuid && m.ign && m.tagLine && m.region) {
@@ -47,46 +50,85 @@ async function rosterOf(teamId: string): Promise<{ roster: CollectiveRosterMembe
       } catch { /* this member's flex games are left out, as in compute-synergy-stats */ }
     }
     const guestId = (puuid && guestByPuuid.get(puuid)) || guestByRiotId.get(riotIdKey(m.ign, m.tagLine)) || null
-    return { id: m.id, displayName: m.displayName, ign: m.ign ?? null, role: m.role ?? '', puuid: puuid ?? null, region: m.region ?? null, guestId }
+    return {
+      id: m.id, displayName: m.displayName, ign: m.ign ?? null, tagLine: m.tagLine ?? null, role: m.role ?? '', puuid: puuid ?? null, region: m.region ?? null, guestId,
+      accounts: linkedAccountsOf(linked, { puuid, ign: m.ign, tagLine: m.tagLine }),
+    }
   }))
-  return { roster, team }
+  // 02/12: every member's VERIFIED linked accounts, published by their own app (one member = one player).
+  return { roster: attachLinkedAccounts(roster, await groupLinkedAccounts(team.groupId)), team }
+}
+
+/**
+ * 02/12: the Riot accounts linked on THIS PC (the signed-in player's main and secondary accounts). Only this PC knows
+ * them (nothing publishes them to the group), so they complete the signed-in player's own row; every other member is
+ * matched on what the group knows (puuid, Riot ID, game name).
+ */
+async function localLinkedAccounts(): Promise<Array<{ puuid: string; gameName: string; tagLine: string }>> {
+  try {
+    const [accounts, users] = await Promise.all([
+      getPrisma().account.findMany({ select: { puuid: true, gameName: true, tagLine: true } }),
+      getPrisma().user.findMany({ select: { puuid: true, summonerName: true, tagLine: true } }),
+    ])
+    return [...accounts, ...users.map((u) => ({ puuid: u.puuid, gameName: u.summonerName, tagLine: u.tagLine }))]
+  } catch { return [] }
+}
+
+/** The linked accounts of one roster row: all of them when the row is one of them (by puuid or Riot ID), else none. */
+export function linkedAccountsOf(
+  linked: ReadonlyArray<{ puuid: string; gameName: string; tagLine: string }>,
+  row: { puuid?: string | null; ign?: string | null; tagLine?: string | null },
+): Array<{ puuid: string; gameName: string; tagLine: string }> {
+  const key = riotIdKey(row.ign, row.tagLine)
+  const mine = linked.some((a) => (row.puuid && a.puuid === row.puuid) || (key && riotIdKey(a.gameName, a.tagLine) === key))
+  return mine ? [...linked] : []
+}
+
+/**
+ * The desktop's access for the shared collective loader (03/12: taken out of the handler, unchanged, so the Suivi
+ * équipe curves read the same games). One roster read per call, shared by the roster and the imported games.
+ */
+export function collectiveDeps(teamId: string, onProgress?: (done: number, total: number) => void): CollectiveStatsDeps & { team: () => Promise<{ id: string; groupId: string | null }> } {
+  let read: ReturnType<typeof rosterOf> | null = null
+  const once = () => (read ??= rosterOf(teamId))
+  return {
+    team: async () => (await once()).team,
+    roster: async () => (await once()).roster,
+    listFlexIds: async (puuid, region, sinceSec) => {
+      const out: string[] = []
+      for (let page = 0; page < LIST_PAGES; page++) {
+        const ids = await getMatchIdsPage(puuid, region, 440, sinceSec, page * 100, 100)
+        out.push(...ids)
+        if (ids.length < 100) break
+      }
+      return out
+    },
+    bodies: async (byRegion) => {
+      const out = new Map<string, unknown>()
+      await Promise.all([...byRegion].map(async ([region, ids]) => {
+        for (const [id, body] of await getMatchesBulkCached(ids, region)) out.set(id, body)
+      }))
+      return out
+    },
+    customs: async () => {
+      return (await customGamesOf((await once()).team)).map((g: any) => ({ gameType: g.gameType, durationSec: g.durationSec, participantsJson: g.participantsJson, gameDate: g.gameDate ?? null }))
+    },
+    reference: () => currentReference(),
+    // 02/12: the session sheets of the local team's group (none for a team without group).
+    sessions: async (fromMs) => {
+      const { team } = await once()
+      return team.groupId && isCloudConfigured() ? readSessionSheetGames(getSupabase(), team.groupId, fromMs) : { games: [], members: [], sessions: [] }
+    },
+    onProgress,
+  }
 }
 
 export function registerCollectiveStatsHandlers(): void {
   validatedHandle('team:compute-collective-stats', z.tuple([idSchema, optsSchema]), inBackground(async (e, teamId: string, opts: z.infer<typeof optsSchema>) => {
     const sender = e.sender
-    // One roster read per call, shared by the roster and the imported games (run in parallel by the loader).
-    let read: ReturnType<typeof rosterOf> | null = null
-    const once = () => (read ??= rosterOf(teamId))
-    return loadCollectiveStats(teamId, opts, {
-      roster: async () => (await once()).roster,
-      listFlexIds: async (puuid, region, sinceSec) => {
-        const out: string[] = []
-        for (let page = 0; page < LIST_PAGES; page++) {
-          const ids = await getMatchIdsPage(puuid, region, 440, sinceSec, page * 100, 100)
-          out.push(...ids)
-          if (ids.length < 100) break
-        }
-        return out
-      },
-      bodies: async (byRegion) => {
-        const out = new Map<string, unknown>()
-        await Promise.all([...byRegion].map(async ([region, ids]) => {
-          for (const [id, body] of await getMatchesBulkCached(ids, region)) out.set(id, body)
-        }))
-        return out
-      },
-      customs: async () => {
-        return (await customGamesOf((await once()).team)).map((g: any) => ({ gameType: g.gameType, durationSec: g.durationSec, participantsJson: g.participantsJson, gameDate: g.gameDate ?? null }))
-      },
-      reference: () => currentReference(),
-      // 02/12: the session sheets of the local team's group (none for a team without group).
-      sessions: async (fromMs) => {
-        const { team } = await once()
-        return team.groupId && isCloudConfigured() ? readSessionSheetGames(getSupabase(), team.groupId, fromMs) : { games: [], members: [], sessions: [] }
-      },
-      onProgress: (done, total) => { try { sender.send('team:collective-progress', { teamId, done, total }) } catch { /* window closed */ } },
-    })
+    return loadCollectiveStats(teamId, opts, collectiveDeps(teamId, (done, total) => {
+      try { sender.send('team:collective-progress', { teamId, done, total }) } catch { /* window closed */ }
+    }))
   }))
 
   // « Bilan des sessions » (02/12, docs/contracts/bilan-sessions.md): every team session sheet of the group, from the

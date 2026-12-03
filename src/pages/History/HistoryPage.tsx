@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useLocalizedFundamental } from '@/lib/constants/useFundamentals'
 import { formatKDA, formatGameTime } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronLeft, ChevronRight, Swords, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Swords, Trash2, User, Users } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
 import { MiniTimeline } from '@/components/ui/mini-timeline'
@@ -28,6 +28,10 @@ import { nf, fmtDate } from '@/lib/format'
 import { PartialBadge } from '@/components/ui/partial-badge'
 import { soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import { laneLabel } from '@/lib/laneLabel'
+import { useCollab } from '@/hooks/useCollab'
+import { filterGroupsByKind, groupHistory, type HistoryGroupOf, type HistoryKindFilter, type TeamSessionRef } from './historyGrouping'
+import { useTeamSessionOfMatch } from './useTeamSessionOfMatch'
+import { sessionHref } from '@/pages/TeamSessions/sessionLinks'
 
 const NO_HISTORY: any[] = []
 
@@ -124,7 +128,8 @@ export interface RiotGameEntry {
 
 export function HistoryPage() {
   return (
-    <div className="space-y-2 animate-fade-in">
+    // 03/12 (the page never scrolls): the page fills the height; the games list scrolls in its own panel.
+    <div className="flex h-full min-h-0 flex-col gap-2 animate-fade-in">
       <PageHeader />
       <HistoryList />
     </div>
@@ -259,7 +264,15 @@ function HistoryList() {
     return result
   }, [games, mainRoleOnly, selectedRoles, selectedAccounts, user?.mainRole])
 
-  const groups = useMemo(() => groupBySession(filteredGames, sessions), [filteredGames, sessions])
+  // 03/12: the games of my groups' team sessions go under that session (an evening past midnight is no longer cut in two).
+  const { groups: myGroups } = useCollab()
+  const groupIds = useMemo(() => myGroups.map((g) => g.id), [myGroups])
+  const teamOf = useTeamSessionOfMatch(groupIds, filteredGames)
+  const allGroups = useMemo(() => groupBySession(filteredGames, sessions, teamOf), [filteredGames, sessions, teamOf])
+  // « Tout / Solo / Équipe » (03/12): Solo holds the sessions started by hand and the auto ones.
+  const [kindFilter, setKindFilter] = useState<HistoryKindFilter>('all')
+  const groups = useMemo(() => filterGroupsByKind(allGroups, kindFilter), [allGroups, kindFilter])
+  const groupName = (id: string | undefined) => myGroups.find((g) => g.id === id)?.name ?? null
   const totalPages = Math.ceil(groups.length / GROUPS_PAGE_SIZE)
   const visibleGroups = groups.slice(page * GROUPS_PAGE_SIZE, (page + 1) * GROUPS_PAGE_SIZE)
   const afterDelete = () => { invalidateCached('games:'); void history.reload().catch(() => {}); void sessionsQ.reload().catch(() => {}) }
@@ -299,10 +312,13 @@ function HistoryList() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="sticky top-0 z-20 -mx-1 space-y-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 py-1.5 backdrop-blur-sm">
       {/* One filter bar, and the total */}
       <div className="flex flex-wrap items-center gap-2">
+        <span role="group" aria-label={t('history.kind.label')} className="mr-2 flex items-center gap-1.5">
+          {(['all', 'solo', 'team'] as const).map((k) => <Chip key={k} active={kindFilter === k} onClick={() => { setKindFilter(k); setPage(0) }}>{t(`history.kind.${k}`)}</Chip>)}
+        </span>
         {user?.mainRole && (
           <>
             <Chip active={mainRoleOnly} onClick={() => { setMainRoleOnly(true); setPage(0) }}>{t('history.filters.roleOnly', { role: ROLE_LABELS[user.mainRole] ?? user.mainRole })}</Chip>
@@ -348,8 +364,10 @@ function HistoryList() {
         </div>
       )}
 
-      <div className="overflow-x-auto">
-      <DataTable className="[&_td]:px-2 [&_th]:px-2">
+      {/* The list scrolls here, its column headers fixed. */}
+      {/* relative: the rows' sr-only labels (absolute) stay inside this scroll, not the page's. */}
+      <div className="relative min-h-0 flex-1 overflow-auto rounded-md" data-testid="history-scroll">
+      <DataTable className="[&_td]:px-2 [&_th]:px-2 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[var(--ground)]">
         <caption className="sr-only">{t('history.tabs.games')}</caption>
         <thead><tr>
           <Th>{t('history.col.result')}</Th><Th>{t('history.col.champion')}</Th><Th>K/D/A</Th><Th align="right">CS/min</Th><Th align="right">{t('history.col.duration')}</Th>
@@ -359,38 +377,22 @@ function HistoryList() {
           const open = !collapsed.has(g.key)
           return (
             <tbody key={g.key}>
-              <SessionGroupHeader group={g} open={open} onToggle={() => toggleCollapsed(g.key)} selected={!!g.session && selectedIds.has(g.session.id)}
+              <SessionGroupHeader group={g} open={open} onToggle={() => toggleCollapsed(g.key)} selected={!!g.session && selectedIds.has(g.session.id)} groupName={groupName(g.team?.groupId)}
                 onSelect={g.session ? () => toggleSelected(g.session!.id) : undefined} onDelete={g.session ? () => deleteSessionById(g.session!.id) : undefined} />
-              {open && g.games.map((game) => <HistoryGameRow key={game.matchId} game={game} sheetPath={sheetPathOf(g.session, game)} onReview={() => navigateToReview(game.gameId)} onDetails={() => navigate(`/stats/${game.matchId}`)} onDeleted={afterDelete} />)}
+              {open && g.games.map((game) => <HistoryGameRow key={game.matchId} game={game} team={g.kind === 'team'} sheetPath={sheetPathOf(g.session, game)} onReview={() => navigateToReview(game.gameId)} onDetails={() => navigate(`/stats/${game.matchId}`)} onDeleted={afterDelete} />)}
             </tbody>
           )
         })}
       </DataTable>
       </div>
-      <p className="text-xs text-ink-low">{t('history.filters.hint')}</p>
+      <p className="shrink-0 text-xs text-ink-low">{t('history.filters.hint')}</p>
 
-      {/* Pagination footer */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={handlePrev} disabled={page === 0} className="gap-1 text-xs">
-            <ChevronLeft className="h-3 w-3" />
-            {t('history.prevPage')}
-          </Button>
-          <span className="text-xs text-hextech-text-dim px-2">
-            {t('history.page', { current: page + 1, total: totalPages })}
-          </span>
-          <Button variant="outline" size="sm" onClick={handleNext} disabled={page >= totalPages - 1} className="gap-1 text-xs">
-            {t('history.nextPage')}
-            <ChevronRight className="h-3 w-3" />
-          </Button>
-        </div>
-      )}
     </div>
   )
 }
 
 /** One game of the table: result letter (no tinted row), the mini timeline of its moments, its worst moment, review state as a word. */
-function HistoryGameRow({ game, sheetPath, onReview, onDetails, onDeleted }: { game: RiotGameEntry; /** The game's own sheet (the solo session sheet on that game), when the game belongs to a session. */ sheetPath?: string; onReview: () => void; onDetails: () => void; onDeleted: () => void }) {
+function HistoryGameRow({ game, team, sheetPath, onReview, onDetails, onDeleted }: { game: RiotGameEntry; /** In a team session: the team tint and edge. */ team?: boolean; /** The game's own sheet (the solo session sheet on that game), when the game belongs to a session. */ sheetPath?: string; onReview: () => void; onDetails: () => void; onDeleted: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
@@ -409,8 +411,8 @@ function HistoryGameRow({ game, sheetPath, onReview, onDetails, onDeleted }: { g
           : { text: t('history.gamesTab.notImported'), cls: 'text-ink-low' }
   const cspm = game.duration > 0 ? game.cs / (game.duration / 60) : 0
   return (
-    <Tr>
-      <Td className="w-12"><span className={cn('inline-flex h-5 w-5 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span></Td>
+    <Tr className={team ? TEAM_ROW : undefined} data-team-game={team || undefined}>
+      <Td className={cn('w-12', team && TEAM_EDGE)}><span className={cn('inline-flex h-5 w-5 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span></Td>
       <Td strong className="max-w-[12rem]"><span className="flex min-w-0 items-baseline gap-2"><span className="min-w-0 shrink truncate"><ChampName id={game.champion} /></span><span className="shrink-0 text-xs font-normal text-ink-low">{laneLabel(game.role)}</span>{game.partialReplay && <PartialBadge className="shrink-0" />}{game.accountName && <span className="min-w-0 max-w-[4.5rem] truncate text-xs font-normal text-ink-low" title={game.accountName}>{game.accountName}</span>}</span></Td>
       <Td numeric strong>{formatKDA(game.kills, game.deaths, game.assists)}</Td>
       <Td numeric>{nf(cspm, 1)}</Td>
@@ -459,68 +461,73 @@ export function sheetPathOf(session: SessionSummary | null, game: RiotGameEntry)
 }
 
 
-interface HistoryGroup {
-  key: string
-  /** The real session (summary, sheet, delete); null for games that belong to none. */
-  session: SessionSummary | null
-  /** Local day of the group, YYYY-MM-DD: a group without a session is the day's own session. */
-  day: string
-  auto: boolean
-  games: RiotGameEntry[]
-}
+type HistoryGroup = HistoryGroupOf<RiotGameEntry, SessionSummary>
 
-const dayKey = (iso: string) => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** Every game joins its session; the others of one day form a session of their own (« Session du 29/11 · auto »). Newest first. */
-export function groupBySession(games: readonly RiotGameEntry[], sessions: readonly SessionSummary[]): HistoryGroup[] {
-  const sessionOfGame = new Map<string, SessionSummary>()
-  for (const s of sessions) for (const g of s.games) sessionOfGame.set(g.id, s)
-  const groups = new Map<string, HistoryGroup>()
-  for (const g of games) {
-    const s = g.gameId ? sessionOfGame.get(g.gameId) ?? null : null
-    const day = dayKey(g.gameEndAt)
-    const key = s ? `s:${s.id}` : `d:${day}`
-    let grp = groups.get(key)
-    if (!grp) { grp = { key, session: s, day: s ? dayKey(s.date) : day, auto: !s || isOffSession(s), games: [] }; groups.set(key, grp) }
-    grp.games.push(g)
-  }
-  return [...groups.values()].sort((a, b) => Date.parse(b.games[0].gameEndAt) - Date.parse(a.games[0].gameEndAt))
+/**
+ * Every game joins its solo session; else its team session (`teamOf`, by match id); the others form « auto » sessions
+ * cut at breaks of more than 3 h, not at midnight (03/12, src/pages/History/historyGrouping.ts). Newest first.
+ */
+export function groupBySession(games: readonly RiotGameEntry[], sessions: readonly SessionSummary[], teamOf?: ReadonlyMap<string, TeamSessionRef>): HistoryGroup[] {
+  return groupHistory(games, sessions, isOffSession, teamOf)
 }
 
 /** The session's header row: date, goal, reviewed n/N, W/L, review progress; collapse, sheet, share, delete. */
-function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelete }: {
-  group: HistoryGroup; open: boolean; onToggle: () => void; selected: boolean; onSelect?: () => void; onDelete?: () => void
+/**
+ * 03/12: a team session reads apart at a glance — the tint and the coloured left edge of the tables' « Équipe » row
+ * (accent mixed into the box colour: every theme's own tokens), the group icon and the team's name. A solo session keeps
+ * its look, with the player icon.
+ */
+const TEAM_HEAD = 'bg-[color-mix(in_srgb,var(--accent)_16%,var(--raised))]'
+const TEAM_ROW = 'bg-[color-mix(in_srgb,var(--accent)_7%,var(--ground))] hover:bg-[color-mix(in_srgb,var(--accent)_12%,var(--raised))]'
+const TEAM_EDGE = 'shadow-[inset_3px_0_0_var(--accent)]'
+
+function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelete, groupName }: {
+  group: HistoryGroup; open: boolean; onToggle: () => void; selected: boolean; onSelect?: () => void; onDelete?: () => void; groupName?: string | null
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
-  const { session, games, auto } = group
+  const { session, games, auto, team, kind } = group
   const fundamental = useLocalizedFundamental(session?.objectiveId ?? '')
   const written = session ? parseObjectives(session.customObjectives) : []
   const wins = games.filter((g) => g.win).length
   const reviewed = games.filter((g) => levelOfGame(g) === 'complete').length
   const date = fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'short' })
-  const title = auto
+  const title = team
+    ? (team.opponent ? t('history.group.vs', { name: team.opponent }) : team.title)
+    : auto
     ? t('history.group.auto', { date: fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'numeric' }) })
     : fundamental?.label || written.map((o) => o.text).join(' · ') || t('history.group.session')
   const rate = games.length > 0 ? Math.round((wins / games.length) * 100) : 0
   return (
-    <tr className={cn('border-t border-rule', selected && 'bg-raised')}>
-      <td colSpan={10} className="bg-surface px-2 py-2">
+    <tr className={cn('border-t border-rule', selected && 'bg-raised', kind === 'team' && 'border-t-2 border-t-brand')} data-group-kind={kind}>
+      <td colSpan={10} className={cn('px-2 py-2', kind === 'team' ? cn(TEAM_HEAD, TEAM_EDGE) : 'bg-surface')}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {onSelect && <input type="checkbox" checked={selected} onChange={onSelect} aria-label={t('history.select.session')} className="h-4 w-4 shrink-0" />}
           <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
             {open ? <ChevronDown className="h-4 w-4 shrink-0 text-ink-low" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0 text-ink-low" aria-hidden />}
+            {kind === 'team' ? <Users className="h-4 w-4 shrink-0 text-brand" aria-hidden /> : <User className="h-4 w-4 shrink-0 text-ink-low" aria-hidden />}
+            <span className={cn('shrink-0 rounded px-1.5 py-px text-[11px] font-bold uppercase tracking-wide', kind === 'team' ? 'bg-brand text-brand-on' : 'border border-rule-strong text-ink-low')}>{t(`history.kind.pill.${kind}`)}</span>
+            {kind === 'team' && groupName && <span className="shrink-0 text-sm font-semibold text-brand">{groupName}</span>}
             <span className="truncate text-sm font-semibold text-ink-hi">{title}</span>
           </button>
+          {kind === 'team' && <span className="font-condensed text-[17px] font-bold tabular-nums text-ink-hi" aria-label={t('history.group.series', { wins, losses: games.length - wins })}>{wins} – {games.length - wins}</span>}
           <span className="text-xs text-ink-low">{date}</span>
           <span className="text-xs tabular-nums text-ink">{t('history.group.reviewProgress', { done: reviewed, total: games.length })}</span>
-          <span className="text-xs tabular-nums text-ink">{wins} V · {games.length - wins} D <span className={cn('ml-1', wrText(rate, games.length))}>{rate} %</span></span>
-          <span aria-hidden className="relative hidden h-1.5 w-16 bg-rule sm:block"><span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${games.length ? Math.round((reviewed / games.length) * 100) : 0}%` }} /></span>
+          {kind !== 'team' && games.length > 0 && <span className="text-xs tabular-nums text-ink">{wins} V · {games.length - wins} D <span className={cn('ml-1', wrText(rate, games.length))}>{rate} %</span></span>}
+          {kind !== 'team' && <span aria-hidden className="relative hidden h-1.5 w-16 bg-rule sm:block"><span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${games.length ? Math.round((reviewed / games.length) * 100) : 0}%` }} /></span>}
+          {group.inTeam.length > 0 && (
+            <span className="flex items-center gap-1 text-xs text-ink-low">
+              <Users className="h-3.5 w-3.5 text-brand" aria-hidden />
+              {group.inTeam.map((x) => t('history.group.inTeam', { count: x.count, what: x.team.opponent ? t('history.group.vs', { name: x.team.opponent }) : x.team.title })).join(' · ')}
+            </span>
+          )}
           <span className="ml-auto flex items-center gap-3">
+            {team && (
+              <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => navigate(sessionHref({ sessionId: team.sessionId, calendarEventId: team.calendarEventId ?? '', eventDeleted: team.eventDeleted || !team.calendarEventId }))}>
+                {t('history.group.openTeam')}
+              </Button>
+            )}
             {session && !auto && (
               <ShareSessionButton data={{
                 objectiveId: session.objectiveId, subObjective: session.subObjective, customNote: session.customNote, date: session.date,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHECK_IDS, PALETTES, PAIR_FIX_KEY, apcaLc, checkTokens, decodeShare, deriveCustom, encodeShare, fixCustom, tokensToCss, type CustomInput } from '@/lib/themeV4'
+import { CHECK_IDS, PALETTES, PAIR_FIX_KEY, apcaLc, checkTokens, decodeShare, deriveCustom, encodeShare, fixCustom, fixKeyFor, greyOfLuminance, tokensToCss, type CustomInput } from '@/lib/themeV4'
 import { applyAppearanceVarsForTest } from './themeV4.helpers'
 import reference from '../../docs/design/refonte-ui/v2/themes-v4/themes-v4.json'
 
@@ -45,6 +45,30 @@ describe('themes v4: custom theme', () => {
     expect(checkTokens(deriveCustom(fixed)).filter((c) => !c.ok).map((c) => c.id)).toEqual([])
     // The sidebar was not touched: no pair about it failed.
     expect(fixed.sidebar).toBe(grey.sidebar)
+  })
+  it('sets the menu text apart (03/12): Auto follows the menu, a hand-picked one is kept and checked', () => {
+    // A white menu over a black background image: the menu text reads on the menu, the content text on the content.
+    const whiteMenu: CustomInput = { ...dark, sidebar: '#F4F1EC', textAuto: true }
+    const auto = deriveCustom(whiteMenu, { color: greyOfLuminance(0.01) })
+    expect(apcaLc(auto.sidebarText, '#F4F1EC')).toBeGreaterThanOrEqual(75)
+    expect(apcaLc(auto.sidebarTextHi, '#F4F1EC')).toBeGreaterThanOrEqual(90)
+    expect(apcaLc(auto.text, greyOfLuminance(0.01))).toBeGreaterThanOrEqual(75)
+    expect(checkTokens(auto).find((c) => c.id === 'sidebar')!.ok).toBe(true)
+    // Picked by hand and unreadable: kept, the check warns, « Corriger » moves that text only.
+    const manual: CustomInput = { ...whiteMenu, sidebarText: '#E0E0E0' }
+    const t = deriveCustom(manual)
+    expect(t.sidebarText).toBe('#E0E0E0')
+    expect(checkTokens(t).find((c) => c.id === 'sidebar')!.ok).toBe(false)
+    const fixed = fixCustom(manual, fixKeyFor('sidebar', manual))
+    expect(fixed.sidebar).toBe(manual.sidebar)
+    expect(apcaLc(fixed.sidebarText!, manual.sidebar)).toBeGreaterThanOrEqual(75)
+  })
+  it("Auto content text follows what is behind it: a light page gets dark text, the theme's ground otherwise", () => {
+    const t = deriveCustom({ ...dark, surface: '#F2EFEA', textAuto: true }, { color: greyOfLuminance(0.8) })
+    expect(apcaLc(t.text, greyOfLuminance(0.8))).toBeGreaterThanOrEqual(75)
+    expect(apcaLc(t.text, '#F2EFEA')).toBeGreaterThanOrEqual(75)
+    // Without a page, a hand-picked content text stays exactly as chosen.
+    expect(deriveCustom(dark).text).toBe(dark.text)
   })
   it('fixes the text colour alone when that is enough', () => {
     const faint: CustomInput = { ...dark, text: '#4A4036' }

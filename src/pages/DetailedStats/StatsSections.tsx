@@ -43,7 +43,7 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
   const autoSnapMsg = useAutoSnapshot()
 
   return (
-    <div className="st-v">
+    <div className="st-v flex min-h-0 flex-1 flex-col">
       <div className="st-tabs sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-1 pb-2.5 pt-1">
         <div role="tablist" aria-label={t('statsSections.label')} className="flex flex-wrap gap-1.5">
           {STATS_SECTIONS.map((s) => (
@@ -58,7 +58,8 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
       </div>
       {autoSnapMsg && <p className="mt-2 flex items-center gap-2 text-xs text-ink-low"><TrendingUp className="h-3.5 w-3.5" aria-hidden />{autoSnapMsg}</p>}
 
-      <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${section}`} className="pt-3">
+      {/* 03/12 (the page never scrolls): the section scrolls in its panel; relative keeps absolute descendants inside. */}
+      <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${section}`} className="relative min-h-0 flex-1 overflow-y-auto pt-3">
         {section === 'semaine' && <WeekSection />}
         {section === 'gagner' && <WinSection progress={progress} />}
         {section === 'leviers' && <LeversSection progress={progress} />}
@@ -102,21 +103,23 @@ function WeekSection() {
   const a = useAssistantReport('weekly')
   return (
     <div className="grid items-start gap-3 md:grid-cols-12">
-      <Panel className="space-y-2.5 md:col-span-8" label={t('assistant.title.weekly')}>
+      <Panel className="space-y-2.5 md:col-span-7 xl:col-span-8" label={t('assistant.title.weekly')}>
         {!a.loaded ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
           : !a.report ? <p className="text-sm text-ink-low">{t('assistant.empty.weekly')}</p>
             : (
               <>
-                <AssistantWeeklySummary a={a} className="st-verdict !text-ink-hi [&>span]:font-sans [&>span]:text-sm [&>span]:font-normal" />
-                <p className="text-xs text-ink-low">{t(a.report.intro.key, a.report.intro.params)}</p>
+                <AssistantWeeklySummary a={a} className="st-verdict !text-ink-hi max-xl:!text-[19px] max-xl:!leading-snug [&>span]:font-sans [&>span]:text-sm [&>span]:font-normal" />
+                <p className="text-xs text-ink-low max-xl:hidden">{t(a.report.intro.key, a.report.intro.params)}</p>
                 <AssistantInsightList a={a} />
               </>
             )}
       </Panel>
-      <div className="space-y-3 md:col-span-4">
+      {/* 03/12: 7 / 5 under 1280 px (the right column wraps less; no page scroll at 1024 × 768). */}
+      <div className="space-y-2 md:col-span-5 xl:col-span-4 xl:space-y-3">
         <Panel title={t('statsSections.week.priority')}><WeeklyCodex role={user?.mainRole} /></Panel>
         <ProgressPanel />
-        <div className="empty:hidden"><CoachingPatternCard /></div>
+        {/* Under 1280 px the card's 24 px padding becomes 16 (no page scroll at 1024 × 768). */}
+        <div className="empty:hidden max-xl:[&_.p-6]:p-4 max-xl:[&_.pt-0]:pt-0"><CoachingPatternCard /></div>
       </div>
     </div>
   )
@@ -180,8 +183,9 @@ function ProfileSection({ queue }: { queue: ProgressQueue }) {
   const user = useUserStore((s) => s.user)
   const figures = useEngineFigures(queue)
   return (
-    <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-      <Panel title={t('dashboard.v3.print.title')} className="flex min-h-[520px] flex-col [&>*:last-child]:flex-1">
+    // 03/12: under 1280 px the engine table gets the room (its first column no longer wraps on 3 lines).
+    <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Panel title={t('dashboard.v3.print.title')} className="flex flex-col xl:min-h-[520px] [&>*:last-child]:flex-1">
         <ProfileFootprint role={user?.mainRole ?? null} />
       </Panel>
       <Panel>

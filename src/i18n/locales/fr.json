@@ -127,7 +127,8 @@
     "toReviewBadge_one": "{{count}} en attente",
     "toReviewBadge_other": "{{count}} en attente",
     "trials": "Essais",
-    "auto": "Auto"
+    "auto": "Auto",
+    "external": "Replays extérieurs"
   },
   "playerSheet": {
     "title": "Fiche joueur",
@@ -353,7 +354,8 @@
       "laning": "Laning",
       "combat": "Combat et morts",
       "objectives": "Objectifs et vision",
-      "numbers": "Chiffres"
+      "numbers": "Chiffres",
+      "print": "Empreinte"
     },
     "atZero": "À zéro : {{list}}.",
     "noData": "Sans donnée : {{list}}.",
@@ -365,7 +367,14 @@
     "statsMissing": "stats indisponibles",
     "bestWorstLine": "Meilleure : {{best}} · pire : {{worst}} · tendance {{trend}} de {{metric}}.",
     "objNoneTaken": "Aucun pris : {{list}}.",
-    "deathsTitle": "Morts"
+    "deathsTitle": "Morts",
+    "short": {
+      "dmgShare": "% DMG équipe",
+      "dmgPerGold": "DMG / gold",
+      "wards": "Wards P/D/C",
+      "taken": "Dégâts subis"
+    },
+    "objNoneTakenLead": "Aucun pris :"
   },
   "teamSessions": {
     "title": "Sessions d’équipe",
@@ -565,7 +574,17 @@
           "vision": "Vision",
           "kpPct": "KP %",
           "survival": "Survie",
-          "xpPerMin": "XP/min"
+          "xpPerMin": "XP/min",
+          "kp": "KP",
+          "kda": "KDA",
+          "dmgm": "DMG/m",
+          "eff": "Eff",
+          "goldm": "Gold/m",
+          "csm": "CS/m",
+          "gold15": "Gold@15",
+          "cs15": "CS@15",
+          "xp15": "XP@15",
+          "fb": "FB"
         },
         "perGame": "Par partie",
         "game": "Partie",
@@ -664,6 +683,497 @@
     "reviewNo": "Numéro de la session dans le bilan (« S3·G2 » = session 3, partie 2)",
     "liveBanner": "Session en cours"
   },
+  "sessionsPage": {
+    "subtitle": "Ce qui s’est passé, session par session",
+    "toStats": "Tendances de l’équipe : Stats collectives ›",
+    "tabs": {
+      "history": "Historique",
+      "moments": "À revoir",
+      "reviews": "Reviews et notes",
+      "player": "Fiche individuelle"
+    },
+    "period": {
+      "7d": "7 j",
+      "30d": "30 j",
+      "split": "Split",
+      "season": "Saison"
+    },
+    "periodIn": {
+      "7d": "ces 7 jours",
+      "30d": "ces 30 jours",
+      "split": "le split",
+      "season": "la saison"
+    },
+    "loading": "Chargement…",
+    "more_one": "+{{count}} autre",
+    "more_other": "+{{count}} autres",
+    "team": "Équipe",
+    "you": "Toi",
+    "example": "exemple",
+    "revoir": "Revoir",
+    "moment": {
+      "isolated": "Mort isolée",
+      "early": "Mort avant 14 min",
+      "fight": "Fight non converti",
+      "objective": "Objectif cédé",
+      "objective_no-trade": "Objectif cédé sans échange",
+      "objective_justified": "Objectif cédé, justifié",
+      "objective_traded": "Objectif cédé, échangé"
+    },
+    "kinds": {
+      "isolated": "Morts isolées",
+      "early": "Morts avant 14 min",
+      "fight": "Fights non convertis",
+      "objective": "Objectifs cédés"
+    },
+    "detail": {
+      "killedBy": "tué par {{who}}",
+      "fight": "{{kills}} kills, {{deaths}} morts",
+      "wards_one": "{{count}} ward avant",
+      "wards_other": "{{count}} wards avant"
+    },
+    "objective": {
+      "dragon": "Drake",
+      "elder": "Elder",
+      "grubs": "Grubs",
+      "herald": "Héraut",
+      "baron": "Baron"
+    },
+    "side": {
+      "blue": "Bleu",
+      "red": "Rouge"
+    },
+    "band": {
+      "label": "Bilan de la période",
+      "sessions": "Sessions",
+      "kind": {
+        "scrim_one": "{{count}} scrim",
+        "scrim_other": "{{count}} scrims",
+        "tournament_one": "{{count}} tournoi",
+        "tournament_other": "{{count}} tournois",
+        "flex_one": "{{count}} flex",
+        "flex_other": "{{count}} flex",
+        "meeting_one": "{{count}} réunion",
+        "meeting_other": "{{count}} réunions"
+      },
+      "record": "Bilan des parties",
+      "recordValue": "{{wins}} V – {{losses}} D",
+      "recordFoot": "le winrate est dans Stats collectives",
+      "objectives": "Objectifs de session tenus",
+      "objectivesValue": "{{held}} sur {{total}}",
+      "reviews": "Reviews faites",
+      "withoutReview_one": "{{count}} session sans review",
+      "withoutReview_other": "{{count}} sessions sans review"
+    },
+    "empty": {
+      "title": "Aucune session terminée sur {{period}}",
+      "body": "Une session apparaît ici dès qu’elle est terminée : scrim, tournoi, flex à 5 ou réunion du Planning. Tu y retrouves ses parties, ses objectifs, sa review, ses notes et chaque moment à revoir.",
+      "season": "Voir toute la saison",
+      "planning": "Planifier dans le Planning ›"
+    },
+    "list": {
+      "title": "Sessions",
+      "newestFirst": "la plus récente en haut",
+      "selection": "Sélection des sessions",
+      "selected_one": "{{count}} sélectionnée",
+      "selected_other": "{{count}} sélectionnées",
+      "reviewDone": "Review faite",
+      "export": "Exporter",
+      "delete": "Supprimer",
+      "exported_one": "{{count}} session copiée",
+      "exported_other": "{{count}} sessions copiées",
+      "reviewsMarked_one": "{{count}} review marquée faite",
+      "reviewsMarked_other": "{{count}} reviews marquées faites",
+      "objectivesText": "{{held}}/{{total}} objectifs tenus",
+      "older": "Sessions plus anciennes",
+      "seasonAll": "Saison pour tout voir",
+      "summaryDone": "✓ Résumé",
+      "summaryTodo": "Résumé à écrire",
+      "reviewDoneShort": "✓ Review",
+      "reviewTodo": "Review à faire",
+      "objectivesTitle": "Objectifs de session tenus",
+      "hasNotes": "Notes écrites",
+      "mySheet": "Ta fiche ›"
+    },
+    "week": {
+      "this": "Cette semaine",
+      "last": "Semaine dernière"
+    },
+    "preview": {
+      "staffNote": "Staff",
+      "reviewBy": "{{name}} · review faite le {{date}}",
+      "noReview": "pas encore de review",
+      "open": "Ouvrir la fiche",
+      "game": "Partie",
+      "result": "Résultat",
+      "side": "Côté",
+      "duration": "Durée",
+      "mySheet": "Ta fiche",
+      "sheets": "Fiches",
+      "noTimeline": "sans timeline",
+      "openShort": "Ouvrir ›",
+      "objectives": "Objectifs de la session",
+      "held": "tenu",
+      "notHeld": "pas tenu",
+      "notJudged": "pas jugé",
+      "heldGames": "{{held}} / {{total}} parties",
+      "mySession": "Ta fiche de cette session",
+      "early": "Morts avant 14 min",
+      "isolated": "Morts isolées",
+      "notPlayed": "Tu n’as pas de partie dans cette session.",
+      "notes": "Notes · {{count}}",
+      "moments": "Moments à revoir · {{count}} dans cette session",
+      "myMoments": "Tes moments à revoir, puis ceux de l’équipe · {{mine}} à toi sur {{count}}",
+      "noMoments": "Aucun moment relevé dans cette session.",
+      "moreMoments_one": "+{{count}} moment · À revoir ›",
+      "moreMoments_other": "+{{count}} moments · À revoir ›"
+    },
+    "moments": {
+      "session": "Session",
+      "allSessions": "Toutes les sessions",
+      "count_one": "{{count}} moment",
+      "count_other": "{{count}} moments",
+      "sessionHint": "Une session choisie, le filtre Partie propose ses parties. Les réunions n’ont pas de moments.",
+      "game": "Partie",
+      "allGames": "Toutes",
+      "player": "Joueur",
+      "everyone": "Tous",
+      "kind": "Moment",
+      "title": "Moments à revoir",
+      "meta_one": "{{count}} · {{sessions}} session · le plus récent en haut",
+      "meta_other": "{{count}} · {{sessions}} sessions · le plus récent en haut",
+      "none": "Aucun moment avec ces filtres.",
+      "pick": "Choisis un moment"
+    },
+    "card": {
+      "killedBy": "Tué par",
+      "zone": "Zone",
+      "reading": "Lecture",
+      "phase": "Phase",
+      "before14": "avant 14:00",
+      "after14": "après 14:00",
+      "fight": "Fight gagné",
+      "after": "Dans les 90 s",
+      "nothingTaken": "ni objectif, ni plate, ni camp",
+      "camps": "Camps adverses pris",
+      "objective": "Objectif",
+      "wards": "Wards dans les 60 s avant",
+      "wardsValue": "{{placed}} posées, {{cleared}} détruites",
+      "prio": "Prio de la lane",
+      "mid": "mid",
+      "crossmap": "Crossmap",
+      "mapRead": "position lue sur la minimap",
+      "mapNone": "pas de position pour ce moment",
+      "revoirAt": "Revoir à {{clock}}",
+      "addToAgenda": "Ajouter à l’ordre du jour",
+      "added": "Ajouté à l’ordre du jour de « {{title}} »",
+      "addFailed": {
+        "noSession": "Aucune séance à venir dans le Planning.",
+        "unavailable": "L’ordre du jour n’est pas disponible ici.",
+        "failed": "L’ajout a échoué, réessaie."
+      }
+    },
+    "prio": {
+      "ours": "à nous",
+      "theirs": "à eux",
+      "even": "égale",
+      "unknown": "inconnue"
+    },
+    "verdict": {
+      "no-trade": "sans échange",
+      "justified": "justifié",
+      "traded": "échangé"
+    },
+    "reviews": {
+      "todo": "Reviews à faire",
+      "todoNone": "Aucune review à faire.",
+      "games_one": "{{count}} partie",
+      "games_other": "{{count}} parties",
+      "do": "Faire",
+      "done": "Reviews faites",
+      "doneNone": "Aucune review faite sur la période.",
+      "read": "Lire ›"
+    },
+    "notes": {
+      "title": "Notes de session",
+      "meta": "{{count}} · écrites pendant ou après la session",
+      "add": "+ Note",
+      "none": "Aucune note sur la période."
+    },
+    "meetings": {
+      "title": "Résumés de réunion",
+      "meta": "{{count}} · clique pour ouvrir",
+      "none": "Aucune réunion sur la période.",
+      "summaryDone": "Résumé écrit",
+      "summaryTodo": "Résumé à écrire"
+    },
+    "meeting": {
+      "organizer": "Organisateur",
+      "close": "Fermer",
+      "present": "{{present}} / {{concerned}} présents",
+      "absent": "absent : {{names}}",
+      "by": "résumé écrit par {{name}}",
+      "nothing": "Aucune note ni conclusion pour cette réunion.",
+      "writeConclusion": "Écrire la conclusion",
+      "conclusion": "Conclusion",
+      "agenda": "Ordre du jour",
+      "fromPlanning": "depuis le Planning",
+      "minutes": "{{count}} min",
+      "notes": "Notes de réunion",
+      "moreNotes_one": "+{{count}} note",
+      "moreNotes_other": "+{{count}} notes",
+      "points": "Points à travailler",
+      "followup": "Coaching › Suivi équipe ›",
+      "edit": "Modifier",
+      "openPlanning": "Ouvrir dans le Planning ›"
+    }
+  },
+  "pov": {
+    "consent": {
+      "publish": "Publier mes POV de session d’équipe sur YouTube",
+      "audio": "Avec le son (ton micro et la voix de tes coéquipiers dans le vocal)",
+      "hint": "La vidéo est non répertoriée sur ta chaîne : le staff et tes coéquipiers de ce groupe la voient. Retirer ton accord efface les liens déjà publiés ici.",
+      "verifiedRule": "Une POV n’est acceptée que pour une partie jouée avec un de tes comptes Riot vérifiés (ton Riot ID ou un compte lié vérifié).",
+      "unverified": "Ton Riot ID n’est pas encore vérifié : tes POV seront refusées pour les parties jouées avec ce compte, tant qu’il n’est pas vérifié ou qu’un compte lié vérifié n’a pas joué la partie.",
+      "unverifiedConflict": "Ton Riot ID est revendiqué par un autre membre du groupe : tes POV seront refusées pour les parties jouées avec ce compte tant que le staff n’a pas réglé le conflit."
+    },
+    "saveFailed": "Le réglage n’a pas pu être enregistré, réessaie.",
+    "title": "POV",
+    "none": "Aucune POV publiée pour cette session.",
+    "watch": "Voir la POV de {{name}}",
+    "mine": "Ta POV",
+    "muted": "sans son",
+    "removeMine": "Retirer ma POV de la G{{n}}",
+    "removed": "POV retirée de la session. La vidéo reste sur ta chaîne.",
+    "removeFailed": "La POV n’a pas pu être retirée, réessaie.",
+    "noPov": "Pas de POV : ce joueur ne l’a pas publiée pour cette partie.",
+    "playerHint": "La POV du joueur sur YouTube, au moment choisi.",
+    "openOnYoutube": "Ouvrir sur YouTube",
+    "mutedHint": "Vidéo publiée sans le son."
+  },
+  "external": {
+    "title": "Replays extérieurs",
+    "subtitle": "Fiches de séries importées depuis des replays : pros, tournois, adversaires",
+    "import": "Importer des replays",
+    "search": "Rechercher une équipe, une série…",
+    "count": "{{series}} séries · {{games}} parties · les replays restent dans leur dossier",
+    "series": "Séries",
+    "newestFirst": "la plus récente en haut",
+    "noMatch": "Aucune série ne correspond.",
+    "followed": "Équipe suivie",
+    "opponent": "Adversaire",
+    "followedShort": "(suivie)",
+    "vs": "vs",
+    "games_one": "{{count}} partie",
+    "games_other": "{{count}} parties",
+    "patch": "patch {{patch}}",
+    "importedOn": "importée le {{date}}",
+    "bo": "Bo{{n}}",
+    "parts": "Parties",
+    "side": {
+      "100": "Bleu",
+      "200": "Rouge",
+      "long100": "Côté bleu",
+      "long200": "Côté rouge",
+      "lower100": "bleu",
+      "lower200": "rouge"
+    },
+    "sideOf": {
+      "100": "Côté bleu",
+      "200": "Côté rouge"
+    },
+    "essentials": "L’essentiel",
+    "objectives": "Objectifs",
+    "decisive": "Plus décisif",
+    "decisiveValue": "{{name}} ({{role}}) · KDA {{kda}} · {{dmg}} % des dégâts",
+    "bySide": "Par côté",
+    "avgDuration": "Durée moyenne",
+    "openSheet": "Ouvrir la fiche",
+    "exportCsv": "Export CSV",
+    "exportPdf": "Export PDF",
+    "exported": {
+      "csv": "CSV enregistré",
+      "pdf": "PDF enregistré"
+    },
+    "exportFailed": "L’export a échoué, réessaie.",
+    "delete": "Supprimer",
+    "confirmDelete": "Supprimer la série",
+    "deleted": "Série supprimée. Les replays restent dans leur dossier.",
+    "deleteFailed": "La série n’a pas pu être supprimée.",
+    "desktopOnlyTitle": "Sur l’application de bureau",
+    "desktopOnly": "Les replays extérieurs se lisent sur ton PC : ouvre Ascend sur Windows.",
+    "replay": "Replay",
+    "launchReplay": "Lancer le replay",
+    "replayHint": "Ouvre le replay dans le client LoL. Si le fichier a bougé, Ascend te demande où il est.",
+    "importNone": "Aucun replay importé",
+    "importFailed": "L’import a échoué, réessaie.",
+    "reason": {
+      "not-a-replay": "pas un replay LoL",
+      "old-season": "patch d’une saison passée (seule la saison en cours est acceptée)",
+      "duplicate": "déjà dans la série",
+      "too-many": "au-delà de 7 parties par série"
+    },
+    "refused": "Refusé : {{reason}}",
+    "notFound": "Cette série n’existe plus.",
+    "back": "Retour aux replays extérieurs",
+    "saveFailed": "La modification n’a pas pu être enregistrée.",
+    "empty": {
+      "title": "Analyse une série qui n’est pas la tienne",
+      "body": "Une finale pro, le tournoi du week-end, ton prochain adversaire : importe leurs replays et Ascend en fait une fiche de série, à exporter en CSV ou en PDF. Rien ne part dans tes stats ni dans celles de ton équipe.",
+      "step1": "Choisis les .rofl",
+      "step1Hint": "jusqu’à 7 parties d’une même série, patch de la saison",
+      "step2": "Remets-les dans l’ordre",
+      "step2Hint": "G1, G2… en les glissant ; l’ordre des fichiers est proposé",
+      "step3": "Choisis l’équipe suivie",
+      "step3Hint": "dans G1 ; elle est reconnue dans les parties suivantes",
+      "inTitle": "Dans la fiche",
+      "in": "KDA, CS, or, dégâts, vision, parts dans l’équipe, KP, objectifs par équipe (drakes, barons, tours, inhibiteurs), résultats par côté et par durée, ▶ replay de chaque partie.",
+      "outTitle": "Pas dans la fiche",
+      "out": "Ce qui demande la timeline : prio, morts isolées, conversion des fights, écarts à 15 min. Un replay ne la contient pas.",
+      "where": "Où trouver les replays : client LoL › Profil › Historique › ⤓ sur la partie. Dossier par défaut : Documents › League of Legends › Replays."
+    },
+    "setup": {
+      "title": "Importer des replays",
+      "subtitle": "Une série de parties extérieures : pros, tournoi, adversaire",
+      "steps": "Étapes de l’import",
+      "step1": "Fichiers",
+      "step2": "Ordre et équipe suivie",
+      "step3": "Fiche",
+      "games": "Parties",
+      "gamesMeta": "{{count}} fichiers · {{kept}} gardés · glisse une partie pour changer l’ordre",
+      "order": "Ordre proposé : date du fichier, puis numéro de partie.",
+      "dismiss": "Masquer {{file}}",
+      "full": "7 parties au plus par série",
+      "add": "Ajouter d’autres .rofl",
+      "rules": "7 au plus par série · patch de la saison en cours · le fichier reste dans son dossier",
+      "browse": "Parcourir",
+      "followed": "Équipe suivie",
+      "followedMeta": "à choisir dans G1",
+      "followedHint": "Clique l’équipe à suivre. Elle est ensuite reconnue dans chaque partie (au moins 3 de ses joueurs) ; tu peux corriger.",
+      "recognised": "Reconnue dans les autres parties",
+      "sideOf": "côté {{side}}",
+      "found": "{{found}} / 5 joueurs",
+      "change": "Changer",
+      "notFound": "Non reconnue · {{found}} / 5 joueurs : remplaçants ?",
+      "name": "Nom de la série",
+      "refusedCount_one": "{{count}} fichier refusé",
+      "refusedCount_other": "{{count}} fichiers refusés",
+      "toCheck_one": "{{count}} partie à vérifier",
+      "toCheck_other": "{{count}} parties à vérifier",
+      "total": "{{count}} parties · {{time}} de jeu",
+      "createBlocked": "Choisis le côté de chaque partie à vérifier.",
+      "create": "Créer la fiche",
+      "move": "Déplacer la G{{n}}",
+      "moveHint": "Glisse la ligne, ou Alt + ↑ / ↓",
+      "fileOf": "fichier du {{date}}",
+      "check": "à vérifier",
+      "read": "✓ lu",
+      "remove": "Retirer la G{{n}}",
+      "followedOn": "suivie",
+      "noMatchId": "Partie sans identifiant",
+      "drop": "Dépose d’autres .rofl ici"
+    },
+    "role": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MIDDLE": "Mid",
+      "BOTTOM": "ADC",
+      "UTILITY": "Support",
+      "NONE": "—"
+    },
+    "sheet": {
+      "subtitle": "{{us}} (suivie) vs {{them}} · Bo{{n}} · patch {{patch}}",
+      "endOfGame": "fiche de fin de partie",
+      "endOfGameHint": "Un replay contient le tableau de fin de partie, pas la timeline : la fiche n’a ni prio, ni morts isolées, ni conversion des fights, ni écarts à 15 min.",
+      "scope": "Parties comptées",
+      "whole": "Série complète",
+      "legend": "objectifs : {{us}} en or, {{them}} en gris",
+      "players": "Joueurs",
+      "followedName": "{{name}} (suivie)",
+      "opponentSoon": "La fiche de l’adversaire arrive avec la prochaine mise à jour.",
+      "playersOf": "Joueurs · {{name}}",
+      "playersMeta": "moyennes par partie · ordre des rôles",
+      "noPlayers": "Aucun joueur reconnu dans ces parties.",
+      "perGame": "Par partie",
+      "perGameMeta": "champion et K / D / A de chaque joueur",
+      "shares": "Parts dans l’équipe",
+      "goldToDmg": "Or → dégâts",
+      "sharesHint": "Point gris : part de l’or de l’équipe ; point or : part des dégâts.",
+      "results": "Résultats",
+      "band": "Objectifs, nous contre eux"
+    },
+    "band": {
+      "kills": "Kills",
+      "goldPerMin": "Or / min",
+      "dragons": "Drakes",
+      "barons": "Barons",
+      "towers": "Tours",
+      "inhibitors": "Inhibiteurs",
+      "csPerMin": "CS / min",
+      "team": "équipe",
+      "over_one": "sur {{count}} partie",
+      "over_other": "sur {{count}} parties"
+    },
+    "tile": {
+      "cs": "CS/min",
+      "gold": "Or/min",
+      "dmg": "Dmg/min",
+      "vision": "Vision",
+      "dmgShare": "%Dmg",
+      "deaths": "Morts",
+      "goldVsTeam": "Or vs éq.",
+      "player": "Joueur"
+    },
+    "results": {
+      "short": "Moins de 25 min",
+      "medium": "25 à 35 min",
+      "long": "Plus de 35 min"
+    },
+    "drop": {
+      "none": "Aucun .rofl dans ce que tu as déposé.",
+      "page": "Dépose les .rofl : une nouvelle série commence"
+    },
+    "preview": {
+      "game": "Partie",
+      "side": "Côté de {{name}}",
+      "result": "Résultat",
+      "duration": "Durée"
+    },
+    "pdf": {
+      "title": "Export PDF",
+      "subtitle": "{{name}} · aperçu avant enregistrement",
+      "back": "Retour à la fiche",
+      "page2": "Page 2",
+      "page2Meta": "détail par partie · A4 portrait",
+      "content": "Contenu",
+      "followed": "Équipe suivie : {{name}}",
+      "opponent": "Adversaire : {{name}}",
+      "perGame": "Détail par partie (page 2)",
+      "champions": "Champions joués",
+      "colors": "Couleurs",
+      "color": {
+        "theme": "Thème, fond blanc",
+        "mono": "Noir et blanc"
+      },
+      "colorHint": {
+        "theme": "Fond blanc et texte foncé pour l’impression ; les titres et les repères gardent l’or de ton thème.",
+        "mono": "Tout en noir et gris : lisible sur n’importe quelle imprimante."
+      },
+      "save": "Enregistrer le PDF…",
+      "kicker": "Replays extérieurs · fiche de série",
+      "meta": "Bo{{n}} · patch {{patch}} · importée le {{date}}",
+      "followedVs": "{{us}} (suivie) vs {{them}}",
+      "win": "Victoire",
+      "loss": "Défaite",
+      "objectives": "Objectifs · série",
+      "results": "Résultats · {{name}}",
+      "playersOf": "Joueurs · {{name}}",
+      "champs": "Champions",
+      "footer": "Ascend · fiche de fin de partie lue dans les replays (.rofl) · sans timeline",
+      "pageOf": "page {{n}} / {{total}}",
+      "perGameTitle": "Détail par partie"
+    }
+  },
   "settings": {
     "recParts": {
       "label": "Parties des réglages d’enregistrement",
@@ -689,6 +1199,7 @@
       "secondary": "Compte secondaire",
       "add": "Lier un nouveau compte",
       "addDesc": "Entre le Riot ID et la région du compte à ajouter.",
+      "groupVisibility": "Les membres de tes groupes, joueurs compris, voient le Riot ID de tes comptes liés : tes parties comptent pour un seul joueur dans les stats d’équipe.",
       "gameName": "Nom de jeu",
       "tagLine": "Tagline (ex. EUW)",
       "region": "Région",
@@ -911,6 +1422,11 @@
       "queue": {
         "queued": "En attente d’envoi",
         "uploading": "Envoi sur YouTube · {{percent}} %",
+        "uploadingSpeed": "Envoi sur YouTube · {{percent}} % · {{speed}} Mo/s",
+        "behindGame": "En attente derrière la partie « {{title}} »",
+        "behindAGame": "En attente derrière l’envoi d’une partie",
+        "behindClip": "En attente derrière le clip « {{title}} »",
+        "behindAClip": "En attente derrière l’envoi d’un clip",
         "waitingQuota": "En attente du quota YouTube",
         "waitingQuotaUntil": "En attente du quota YouTube (jusqu’à {{when}})",
         "done": "Sur YouTube",
@@ -1124,7 +1640,14 @@
         "verdict": {
           "validated": "A validé ta micro-review.",
           "corrected": "A corrigé ta micro-review."
-        }
+        },
+        "crumb": "Équipe ›",
+        "dueBefore": "avant le {{date}}",
+        "see": "Voir ›",
+        "agendaTonight_one": "Ordre du jour de la séance de ce soir ({{count}} élément)",
+        "agendaTonight_other": "Ordre du jour de la séance de ce soir ({{count}} éléments)",
+        "agendaNext_one": "Ordre du jour de la prochaine séance, {{day}} ({{count}} élément)",
+        "agendaNext_other": "Ordre du jour de la prochaine séance, {{day}} ({{count}} éléments)"
       },
       "hello": "Bon retour,",
       "minutesAgo_one": "il y a {{count}} min",
@@ -1225,7 +1748,20 @@
       },
       "analyse": {
         "title": "Ta semaine et ton empreinte, en détail"
-      }
+      },
+      "pattern": {
+        "title": "Pattern et progression",
+        "mistake": "Erreur la plus présente",
+        "progress": "Plus gros progrès",
+        "times_one": "{{count}} fois sur {{games}} parties",
+        "times_other": "{{count}} fois sur {{games}} parties",
+        "gain": "{{older}} → {{recent}}",
+        "toLab": "Labo d'erreurs ›",
+        "toPrint": "Empreinte ›",
+        "tooFew": "Encore quelques parties : il en faut {{count}} pour voir un pattern.",
+        "none": "Rien qui ressorte sur tes 6 dernières parties."
+      },
+      "secondary": "Autres blocs du tableau de bord"
     },
     "firstRun": {
       "welcome": "Bienvenue, {{name}}. Voici ton travail après chaque partie, en trois étapes.",
@@ -1591,6 +2127,9 @@
       "clip": "Voir le clip de {{time}}",
       "none": "Aucune erreur détectée dans ta dernière partie.",
       "noGame": "Joue une partie : son moment à revoir apparaîtra ici."
+    },
+    "tabs": {
+      "label": "Vues de la session"
     }
   },
   "reviewHub": {
@@ -1907,7 +2446,12 @@
       "reviewProgress": "Revues {{done}}/{{total}}",
       "selected_one": "{{count}} session sélectionnée",
       "selected_other": "{{count}} sessions sélectionnées",
-      "deleteSelected": "Supprimer la sélection"
+      "deleteSelected": "Supprimer la sélection",
+      "vs": "vs {{name}}",
+      "openTeam": "Fiche d’équipe ›",
+      "series": "Série : {{wins}} victoires, {{losses}} défaites",
+      "inTeam_one": "{{count}} partie dans la session d’équipe {{what}}",
+      "inTeam_other": "{{count}} parties dans la session d’équipe {{what}}"
     },
     "title": "Historique",
     "subtitle": "Parcours ton historique de parties et de sessions de coaching",
@@ -2022,6 +2566,17 @@
       "review": "Revue",
       "actions": "Actions",
       "noMistake": "Aucune erreur"
+    },
+    "kind": {
+      "label": "Type de session",
+      "all": "Tout",
+      "solo": "Solo",
+      "team": "Équipe",
+      "pill": {
+        "team": "Équipe",
+        "solo": "Solo",
+        "auto": "Solo · auto"
+      }
     }
   },
   "statsSections": {
@@ -2109,7 +2664,38 @@
       "vision": "Vision",
       "objectives": "Objectifs"
     },
-    "seriesReset": "Revenir aux courbes par défaut"
+    "seriesReset": "Revenir aux courbes par défaut",
+    "rows": {
+      "winRate": "Winrate %",
+      "kills": "Kills / partie",
+      "deaths": "Morts / partie",
+      "assists": "Assists / partie",
+      "xpMin": "XP / min",
+      "csMin": "CS / min",
+      "goldMin": "Or / min",
+      "dmg15": "Dégâts @ 15",
+      "dmgMin15": "Dégâts / min @ 15",
+      "xpMin15": "XP / min @ 15",
+      "goldDiff15": "Écart d’or @ 15",
+      "xpDiff15": "Écart d’XP @ 15",
+      "csDiff15": "Écart de CS @ 15",
+      "dmgDiff15": "Écart de dégâts @ 15",
+      "plates15": "Plaques de tourelle @ 15",
+      "platesTotal": "Plaques de tourelle (total)",
+      "kp": "Kill participation %",
+      "dmgMin": "Dégâts / min",
+      "epicDmg": "Dégâts aux monstres épiques",
+      "epicDmgPct": "Part des dégâts aux monstres épiques %",
+      "buildingDmg": "Dégâts aux structures",
+      "inhibs": "Inhibiteurs détruits",
+      "teamDmgPct": "Part des dégâts de l’équipe %",
+      "soloKills": "Kills en solo",
+      "visionMin": "Score de vision / min",
+      "controlWards": "Pinks achetées",
+      "wardsPlaced": "Wards posées",
+      "wardsDestroyed": "Wards détruites",
+      "skillshots": "Skillshots esquivés"
+    }
   },
   "detailedStats": {
     "loading": "Récupération des stats détaillées…",
@@ -2184,7 +2770,15 @@
       "killsNearTurret": "Kills près d'une tourelle ennemie",
       "outnumbered": "Kills en infériorité numérique",
       "enemyJungle": "Éliminations en jungle ennemie"
-    }
+    },
+    "tabs": {
+      "label": "Catégories de stats",
+      "laning": "Laning & économie",
+      "combat": "Combat & objectifs",
+      "vision": "Vision & comportement"
+    },
+    "compare": "Comparer à l’adversaire",
+    "you": "Toi"
   },
   "gamification": {
     "badges": {
@@ -2468,7 +3062,8 @@
       "youtube": "YouTube",
       "youtubeConnect": "Connecter YouTube",
       "youtubeProgress": "YouTube {{percent}} %",
-      "youtubeDone": "Clip mis sur YouTube (non répertorié), lien copié",
+      "youtubeProgressSpeed": "YouTube {{percent}} % · {{speed}} Mo/s",
+      "youtubeDone": "Clip mis sur YouTube (non répertorié), lien copié. YouTube peut encore le traiter une minute avant la HD.",
       "youtubeLink": "Lien YouTube :",
       "defaultTitle": "Clip Ascend",
       "youtubeErrors": {
@@ -2581,7 +3176,30 @@
         "title": "Parties importées",
         "drawerHint": "Scrims et tournois importés (CSV ou .rofl) ou captés par les sessions d’équipe, du plus récent au plus ancien. Supprimer une partie la retire des stats.",
         "empty": "Aucune partie importée pour l’instant.",
-        "noFile": "Partie sans fichier"
+        "noFile": "Partie sans fichier",
+        "replay": {
+          "watch": "Lancer le replay dans LoL",
+          "pick": "Lancer le replay : choisis le fichier .rofl (il n’est pas dans le dossier Replays de LoL)",
+          "failed": "Replay non lancé",
+          "why": {
+            "ok": "Prêt",
+            "pick": "Choisis le fichier .rofl",
+            "no-file-name": "Le nom du fichier ne donne pas la partie (fichier renommé)",
+            "client-closed": "Ouvre le client LoL pour lancer le replay",
+            "in-game": "Le client LoL est en partie ou en file : réessaie après",
+            "patching": "Le client LoL se met à jour : réessaie après",
+            "old-patch": "Replay d’un ancien patch : le client LoL ne peut plus le lire",
+            "no-replay-dir": "Dossier Replays de LoL introuvable",
+            "canceled": "Annulé",
+            "mismatch": "Ce fichier n’est pas cette partie (champions, scores ou durée différents)",
+            "bad-file": "Fichier .rofl illisible",
+            "exists": "Un autre fichier porte déjà ce nom dans le dossier Replays",
+            "busy": "Un replay est déjà en cours de lancement",
+            "too-soon": "Attends quelques secondes avant de relancer",
+            "refused": "Le client LoL a refusé de lancer ce replay",
+            "failed": "Le lancement a échoué"
+          }
+        }
       },
       "detailedStats": "Stats détaillées",
       "why": {
@@ -3551,13 +4169,184 @@
         "weaknesses": "Points faibles",
         "strengthsShort": "Forts",
         "wantedStrengths": "Points forts recherchés",
-        "required": "Minimum requis"
+        "required": "Minimum requis",
+        "peak": "PEAK",
+        "wr": "{{winRate}} % WR",
+        "games_one": "{{count}} partie",
+        "games_other": "{{count}} parties"
       },
       "card": {
         "champion": "Champion · parmi ton top",
         "auto": "Auto",
         "skin": "Skin · avec détouré seulement",
         "cutoutOnly": "Seuls les skins avec un détouré sont proposés."
+      },
+      "editor": {
+        "title": "Annonce LFT",
+        "subtitle": "Clique une zone de l'image pour la modifier",
+        "help": "Survole l'image : les zones modifiables s'entourent ; clique pour modifier. Les cartes gardent le liseré choisi au Lobby.",
+        "framingHelp": "Cadrage de l'image du PC : glisse sur l'affiche pour la déplacer, molette pour zoomer.",
+        "notPublished": "{{width}} × {{height}} px · rien n'est publié tant que tu n'as pas copié ou enregistré l'image",
+        "styleBar": "Style de l'image",
+        "editZone": "Modifier : {{zone}}",
+        "zonesTitle": "Zones de l'image",
+        "zonesKeyboard": "aussi au clavier : Tab puis Entrée",
+        "format": "Format",
+        "background": "Fond",
+        "styleShort": "Style",
+        "styleLong": "Style du fond",
+        "style": "Style",
+        "ranksLabel": "Rangs :",
+        "imageLang": "Langue de l'image",
+        "gamesShort": "parties",
+        "noStats": "sans stats",
+        "ok": "OK",
+        "clear": "Effacer",
+        "shown": "Affiché sur l'image",
+        "emptyHidden": "Vide : rien ne s’affiche",
+        "shownOnImage": "Affiché sur l'image",
+        "regionHint": "La région vient des comptes Riot des joueurs.",
+        "regionMixed": "Les joueurs n'ont pas tous la même région : elle ne s'affiche pas.",
+        "mode": "Annonce",
+        "auto": "auto",
+        "hidden": "Masqué",
+        "searched": "recherché",
+        "notSearched": "non recherché",
+        "tagsMax": "{{max}} au plus",
+        "enterToAdd": "Écris puis Entrée pour ajouter",
+        "custom": "perso",
+        "list": "Liste",
+        "suggestions": "Suggestions · fondamentaux, facultatif",
+        "freeHint": "{{max}} au plus · écris-les ou pioche dans la liste",
+        "freeShort": "écris-les ou pioche dans la liste",
+        "freeNote": "La liste suit ce que tu tapes ; une étiquette écrite à la main est gardée telle quelle.",
+        "rank": "Rang",
+        "stats": "Stats",
+        "show": "Afficher",
+        "rankCurrent": "Actuel",
+        "rankPeak": "Peak",
+        "noRank": "Rang inconnu",
+        "peakUnknown": "peak inconnu",
+        "peakHint": "Peak : le plus haut rang de la saison lu par Ascend depuis le {{since}}. Dès Maître, les LP s'écrivent avec le rang, même si les stats sont masquées.",
+        "peakNone": "Peak : le plus haut rang de la saison lu par Ascend. Aucune lecture cette saison pour ce joueur, donc Peak est grisé.",
+        "peakFallback": "Une carte sans peak connu montre son rang actuel.",
+        "lpInRank": "LP dans le rang",
+        "lpInRankHint": "Dès Maître, les LP font partie du rang : « MAÎTRE · 247 LP ».",
+        "winRate": "Winrate",
+        "games": "Parties",
+        "champions": "Champions",
+        "strengths": "Points forts",
+        "place": "Place",
+        "name": "Nom",
+        "frame": "Liseré",
+        "art": "Art",
+        "player": "Joueur",
+        "role": "Rôle",
+        "queue": "File",
+        "queueAuto": "Auto",
+        "text": "Texte",
+        "optional": "facultatif",
+        "cardOf": "Carte de {{name}}",
+        "ascendAccount": "compte Ascend",
+        "guest": "invité, sans compte Ascend",
+        "ascendName": "nom Ascend",
+        "lolName": "nom LoL",
+        "riotIdSmall": "Afficher le Riot ID en petit",
+        "awardFrame": "Cadre gagné",
+        "noFrame": "Sans liseré",
+        "baseSkin": "Skin de base",
+        "cardBackground": "Fond de la carte",
+        "asOthers": "Comme les autres",
+        "championArt": "Art du champion",
+        "removeCard": "Retirer de l'annonce",
+        "rankForAll": "Rang et stats pour tous",
+        "swapPlayer": "Mettre un autre joueur à cette place",
+        "wantedSeat": "Poste recherché",
+        "openSeat": "Place non recherchée",
+        "seatOf": "place {{n}} sur {{total}}",
+        "seatTakenBy": "Place déjà prise par un joueur",
+        "minRank": "Rang min.",
+        "none": "Aucun",
+        "choose": "Choisir",
+        "division": "Division",
+        "minRankHint": "Sur l'image : le poste recherché, puis « DIAMANT IV+ » avec l'emblème. Dès Maître, pas de division.",
+        "seatTextPlaceholder": "Lane dominante, TP propre",
+        "removeSeat": "Retirer la place",
+        "searchSeat": "Rechercher ce poste",
+        "putPlayer": "ou y mettre un joueur",
+        "openSeatHint": "Cette place n'est pas recherchée : l'image la montre prise. Recherche ce poste, ou mets-y un joueur.",
+        "roleHint": "Le rôle affiché sur l'annonce, pour cette annonce seulement.",
+        "readAgo_one": "Rang lu chez Riot il y a {{count}} min",
+        "readAgo_other": "Rang lu chez Riot il y a {{count}} min",
+        "notRead": "Rang pas encore lu chez Riot",
+        "reread": "Relire",
+        "posterBackground": "Fond de l'annonce",
+        "behindCards": "derrière les cartes",
+        "bgCards": "Comme les cartes",
+        "bgAscend": "Fond Ascend",
+        "bgImage": "Image du PC",
+        "bgColor": "Couleur unie",
+        "color": "Couleur",
+        "hex": "Code hex",
+        "otherColor": "Autre couleur",
+        "choosePicture": "Choisir une image",
+        "changePicture": "Changer d'image",
+        "frameHint": "Glisse sur l'affiche pour cadrer, molette pour zoomer.",
+        "zoom": "Zoom",
+        "filtersHint": "Filtre, lumière et flou ne touchent que ce fond, jamais les cartes ni les textes.",
+        "cardsBackground": "Fond des cartes",
+        "perCard": "réglable aussi carte par carte",
+        "frameLabel": "Cadre",
+        "frameSub": "liseré doré et coins de l'affiche",
+        "ranksTitle": "Rangs et stats",
+        "forAll": "pour tous les joueurs",
+        "applyAll": "Appliquer à toutes",
+        "apart_one": "Une carte réglée à part garde son choix : {{n}} sur {{total}} ({{names}}).",
+        "apart_other": "Des cartes réglées à part gardent leur choix : {{n}} sur {{total}} ({{names}}).",
+        "bgKind": {
+          "cards": "Comme les cartes",
+          "ascend": "Fond Ascend",
+          "image": "Image du PC",
+          "color": "Couleur unie"
+        },
+        "rankMode": {
+          "current": "Actuel",
+          "peak": "Peak",
+          "hidden": "Masqué"
+        },
+        "rankModePlural": {
+          "current": "actuels",
+          "peak": "peak",
+          "hidden": "masqués"
+        },
+        "ascendBg": {
+          "swirl-1": "Volutes",
+          "swirl-2": "Volutes II",
+          "hero": "Héros"
+        },
+        "zones": {
+          "kicker": "Format · accroche",
+          "title": "Titre",
+          "region": "Région",
+          "lookingFor": "Sous-titre",
+          "languages": "Langues",
+          "wanted": "Points forts recherchés",
+          "required": "Minimum requis",
+          "tags": "Tags",
+          "message": "Texte libre",
+          "discord": "Discord",
+          "role": "Rôle",
+          "player": "Joueur",
+          "rank": "Rang et stats",
+          "mains": "Champions",
+          "traits": "Points forts",
+          "card": "Carte joueur",
+          "seat": "{{role}} recherché"
+        },
+        "filterShort": "Filtre",
+        "lightShort": "Lumière",
+        "blurShort": "Flou",
+        "readNow": "Rang lu chez Riot à l'instant"
       }
     },
     "rosterLink": {
@@ -3699,6 +4488,222 @@
       "badge": "Renommé",
       "ok": "OK",
       "okLabel": "Masquer l’ancien nom {{name}}"
+    },
+    "lot20": {
+      "tabs": {
+        "stats": "Stats",
+        "sheets": "Fiches de session",
+        "objectives": "Objectifs"
+      },
+      "periods": {
+        "7d": "7 j",
+        "30d": "30 j",
+        "split": "Split",
+        "season": "Saison"
+      },
+      "you": "Toi",
+      "team": "Équipe",
+      "best": "meilleur",
+      "outOfAverage": "hors moyenne",
+      "teamRow_one": "Équipe · {{count}} coché",
+      "teamRow_other": "Équipe · {{count}} cochés",
+      "teamValue": "équipe {{v}}",
+      "ofTeam": "{{rank}} de l’équipe",
+      "rank": "{{n}}e / {{of}}",
+      "rankFirst": "1er / {{of}}",
+      "vsBefore": "vs les sessions d’avant",
+      "noBefore": "pas de session avant pour comparer",
+      "fold": "Replier",
+      "unfold": "Déplier",
+      "foldedTitle": "Joueurs et KPI",
+      "foldedTeam": "repliés · équipe :",
+      "chipHint": "clique un joueur pour son détail",
+      "carry": "Qui porte l’équipe",
+      "carryHint": "Part de chaque joueur dans le total de l’équipe, par partie",
+      "detailMe": "Détail : toi",
+      "detailHint": "stats Riot · moyenne par partie",
+      "detailViews": "Vues du détail",
+      "listAndSheet": "Liste + fiche",
+      "detailedStats": "Stats détaillées",
+      "players": {
+        "label": "Joueurs",
+        "menuLabel": "Joueurs comptés dans les moyennes",
+        "count": "{{n}} sur {{total}}",
+        "starters": "titulaires",
+        "mine": "ton choix",
+        "out": "{{list}} hors moyennes",
+        "games_one": "{{count}} partie",
+        "games_other": "{{count}} parties",
+        "guest": "invité",
+        "hint": "Décocher un joueur le retire des moyennes de l’équipe.",
+        "starterShortcut": "Titulaires",
+        "all": "Tous",
+        "group": {
+          "starters": "Titulaires",
+          "subs": "Subs",
+          "trials": "En essai"
+        },
+        "tag": {
+          "starters": "titulaire",
+          "subs": "sub",
+          "trials": "essai"
+        }
+      },
+      "kpi": {
+        "cs": "CS/min",
+        "gold": "Or/min",
+        "goldEn": "Gold/min",
+        "dmg": "Dégâts/min",
+        "taken": "Encaissés",
+        "cc": "Score CC",
+        "vision": "Vision",
+        "xp": "XP/min",
+        "wards": "{{wp}} posées · {{wk}} détruites"
+      },
+      "detail": {
+        "byChampion": "Par champion",
+        "byChampionHint": "ses parties d’équipe · {{shown}} sur {{total}}",
+        "byChampionHintMe": "tes parties d’équipe · {{shown}} sur {{total}}",
+        "unfold_one": "Dérouler · {{count}} autre",
+        "unfold_other": "Dérouler · {{count}} autres",
+        "fold": "Replier",
+        "winrate": "Winrate de ses parties d’équipe",
+        "winrateMe": "Winrate de tes parties d’équipe",
+        "weeks8": "8 semaines",
+        "recordShort": "{{wins}} V – {{losses}} D",
+        "now": "auj.",
+        "weekAgo": "S-{{n}}",
+        "curveLabel": "Winrate sur 8 semaines : de {{from}} % à {{to}} %",
+        "sheets": "Ses fiches de session",
+        "sheetsMe": "Tes fiches de session",
+        "sheetsHint": "récap · {{sessions}} sessions · {{games}} parties",
+        "openSheet": "Voir sa fiche d’équipe détaillée",
+        "openSheetMe": "Voir ta fiche d’équipe détaillée",
+        "empreinte": "Empreinte de la période · 10 axes, contre la moyenne de l’équipe",
+        "empreinteMe": "Ton empreinte de la période · 10 axes, contre la moyenne de l’équipe",
+        "noEmpreinte": "Pas d’Empreinte : aucune partie avec un vis-à-vis lu sur la période.",
+        "combat": "Combat",
+        "combatHint_one": "par partie · {{count}} partie avec timeline",
+        "combatHint_other": "par partie · {{count}} parties avec timeline",
+        "deathsBefore14": "Morts avant 14:00",
+        "isolatedAfter14": "Morts isolées après 14:00",
+        "isolatedKills": "Kills isolés",
+        "plates": "Plates",
+        "impact": "Impact",
+        "impactHint": "part dans l’équipe",
+        "eff": "Eff.",
+        "economy": "Économie",
+        "vision": "Vision",
+        "visionPerGame": "Vision / partie",
+        "wardsPlaced": "Wards posées",
+        "wardsKilled": "Wards détruites",
+        "pinks": "Pinks",
+        "objectives": "Objectifs",
+        "objectivesHint": "participations / pris par l’équipe",
+        "vsOpponent": "Face au vis-à-vis",
+        "means": "moyennes",
+        "end": "Fin de partie",
+        "vsTeamAvg": "Vs moyenne de l’équipe"
+      },
+      "recap": {
+        "meta": "Récap de {{sessions}} sessions · {{games}} parties ({{timeline}} avec timeline) · le détail de chaque partie reste dans sa fiche",
+        "openSessions": "Voir ces sessions",
+        "vsBefore_one": "vs la session d’avant",
+        "vsBefore_other": "vs les {{count}} sessions d’avant",
+        "noValue": "pas encore de donnée sur la période",
+        "nOf": "{{n}} sur {{of}}",
+        "prep": "Préparation des objectifs",
+        "prepHint": "prio incluse",
+        "prepSub": "{{taken}} sur {{total}} objectifs pris",
+        "prioSide": "Prio du côté de l’objectif",
+        "prioMid": "Prio mid",
+        "wardsBefore": "Wards avant un objectif pris",
+        "noPrio": "Engagés sans prio",
+        "conversion": "Conversion fight",
+        "conversionSub": "{{converted}} sur {{won}} fights gagnés convertis en 90 s",
+        "onObjective": "En objectif",
+        "onCamps": "En camps adverses",
+        "onPlates": "En plates",
+        "deaths": "Morts isolées",
+        "deathsSub": "par partie · {{isolated}} sur {{total}} morts · {{games}} parties avec timeline",
+        "before14": "Avant 14 min",
+        "mid": "De 14 à 25 min",
+        "late": "Après 25 min",
+        "inFight": "Morts dans un fight / partie",
+        "vision": "Vision",
+        "visionSub": "wards précises",
+        "setupPerObjective": "Wards de setup par objectif",
+        "deepPerGame": "Wards profondes par partie",
+        "bad": "Mauvaises : à l’opposé du play",
+        "empreinte": "Empreinte d’équipe",
+        "empreinteHint_one": "moyenne du joueur coché",
+        "empreinteHint_other": "moyenne des {{count}} joueurs cochés",
+        "now": "Actuel",
+        "before": "Sessions d’avant",
+        "example": "exemple",
+        "noEmpreinte": "Pas de comparaison : il faut des sessions avant la période, avec des vis-à-vis lus.",
+        "emptyEmpreinte": "L’Empreinte d’équipe apparaît avec la première fiche.",
+        "byPlayer": "Par joueur",
+        "byPlayerHint": "dans l’ordre des rôles · les joueurs décochés restent visibles, hors moyenne",
+        "emptyTitle": "Aucune fiche de session sur la période",
+        "emptyBody": "Une fiche se crée à la fin de chaque session d’équipe enregistrée (scrim, tournoi, flex à 5). Dès la première, ce récap se remplit : préparation des objectifs, conversion fight, morts isolées, vision, Empreinte d’équipe.",
+        "widen": "Élargir à la saison",
+        "plan": "Planifier une session",
+        "prio": "Prio de sa lane avant un objectif",
+        "prioJungle": "Engagés avec une lane en prio",
+        "prioSupport": "Sur une lane avant un objectif",
+        "objectives": "Participation aux objectifs",
+        "isolated": "Morts isolées / partie",
+        "precise": "Wards précises",
+        "setup": "Setup : wards / objectif",
+        "col": {
+          "prio": "Prio de sa lane",
+          "prioJungle": "Engagés avec prio",
+          "prioSupport": "Sur une lane",
+          "objectives": "Objectifs (présent)",
+          "isolated": "Morts isolées / partie",
+          "precise": "Wards précises",
+          "setup": "Setup / objectif",
+          "strongWeak": "Empreinte : fort · faible"
+        }
+      },
+      "prep": {
+        "title": "Préparation par objectif",
+        "hint": "prio incluse",
+        "objective": "Objectif",
+        "taken": "Pris",
+        "prio": "Prio",
+        "wards": "Wards −60 s",
+        "note": "Prio : la lane du côté de l’objectif avait la prio avant le spawn. Wards : moyenne des 60 s avant un objectif pris.",
+        "none": "Pas encore de fiche de session sur la période."
+      },
+      "cross": {
+        "title": "Crossmap",
+        "hint_one": "objectif cédé · {{count}}",
+        "hint_other": "objectifs cédés · {{count}}",
+        "traded": "Échangés",
+        "tradedHint": "une ressource prise en face",
+        "justified": "Justifiés",
+        "justifiedHint": "la situation ne permettait pas de contester",
+        "noTrade": "Sans échange",
+        "noTradeHint": "rien d’équivalent pris ailleurs",
+        "byObjective": "Par objectif cédé",
+        "review": "Chaque cas se revoit dans Sessions d’équipe › À revoir.",
+        "none": "Aucun objectif cédé sur les fiches de la période.",
+        "why": {
+          "outnumbered": "en infériorité numérique",
+          "jungleOut": "notre jungler était mort",
+          "jungleAway": "notre jungler était de l’autre côté",
+          "garbage": "partie déjà jouée"
+        }
+      },
+      "obj": {
+        "dragons": "Drakes",
+        "elder": "Drake ancestral",
+        "grubs": "Grubs",
+        "herald": "Héraut",
+        "baron": "Baron"
+      }
     }
   },
   "statsSeason": {
@@ -4126,7 +5131,8 @@
       "stats": "Évaluations et statistiques (coachs/analystes)",
       "team": "Données d'équipe : rosters, pools de champions, drafts (tout le groupe)",
       "wellbeing": "Check-ins bien-être (énergie, humeur, sommeil) : seulement le staff qui ne joue pas (propriétaire, coachs, analystes dont le rôle principal n’est pas joueur). Un coéquipier qui coache aussi ne les voit jamais.",
-      "hint": "Les vidéos ne quittent jamais ton PC. Modifiable à tout moment."
+      "hint": "Les vidéos ne quittent jamais ton PC. Modifiable à tout moment.",
+      "hintPov": "Tes vidéos restent sur ton PC, sauf les POV de session que tu publies sur YouTube. Modifiable à tout moment."
     },
     "players": {
       "desc": "Les reviews que tes joueurs partagent avec toi. Commente-les et assigne des objectifs.",
@@ -4138,6 +5144,9 @@
       "noReview": "Pas encore reviewée."
     },
     "assign": {
+      "write": "Écris l’objectif…",
+      "list": "Liste",
+      "tooShort": "L’objectif doit faire au moins {{min}} caractères.",
       "pick": "Choisir un objectif",
       "due": "Échéance",
       "notePlaceholder": "Sur quoi le joueur doit-il se concentrer ?",
@@ -4724,6 +5733,257 @@
       "duplicate": "doublon"
     }
   },
+  "followup": {
+    "tab": "Suivi équipe",
+    "readOnly": "Lecture seule · seul le coach modifie",
+    "example": "exemple",
+    "today": "aujourd'hui",
+    "daysAgo": "il y a {{n}} j",
+    "minutes": "{{n}} min",
+    "seeBefore": "à voir avant",
+    "yes": "oui",
+    "notYet": "pas encore",
+    "confirmDelete": "Supprimer ?",
+    "linkPoint": "Point : {{title}}",
+    "linkNote": "Note du {{date}}",
+    "sub": {
+      "label": "Suivi équipe",
+      "week": "Cette semaine",
+      "points": "Points et KPI",
+      "notes": "Notes et ressources",
+      "agendas": "Ordres du jour"
+    },
+    "status": {
+      "todo": "À démarrer",
+      "active": "En cours",
+      "reached": "Atteint",
+      "dropped": "Abandonné",
+      "stale": "Sans nouvelle · {{days}} j"
+    },
+    "kind": {
+      "vod": "VOD",
+      "point": "Point",
+      "resource": "Ressource",
+      "text": "Texte",
+      "note": "Note"
+    },
+    "errors": {
+      "limit": "Limite atteinte pour ce groupe.",
+      "invalid": "Valeur refusée : vérifie le texte, la date ou le lien."
+    },
+    "curve": {
+      "now": "auj.",
+      "week": "S-{{n}}",
+      "target": "cible {{value}}",
+      "pointSet": "point posé"
+    },
+    "points": {
+      "title": "Points à travailler",
+      "visibleMeta": "visibles des joueurs dans « Conseils du coach »",
+      "add": "Point",
+      "titlePlaceholder": "Point à travailler pour l'équipe…",
+      "due": "Échéance",
+      "kpi": "KPI lié",
+      "noKpi": "Sans KPI (jugé à la main)",
+      "more": "+{{n}} autres · Points et KPI ›",
+      "count_one": "{{count}} point",
+      "count_other": "{{count}} points",
+      "staleCount": "{{n}} sans nouvelle",
+      "delete": "Supprimer ce point",
+      "filter": {
+        "all": "Tous",
+        "active": "En cours",
+        "reached": "Atteints"
+      },
+      "col": {
+        "point": "Point à travailler",
+        "status": "Statut",
+        "due": "Échéance",
+        "kpi": "KPI lié",
+        "evolution": "Évolution",
+        "last": "Dernière nouvelle"
+      }
+    },
+    "alert": {
+      "lead": "Sans nouvelle depuis {{days}} jours : « {{title}} ».",
+      "kpi": "Son KPI : {{kpi}} à {{value}}, cible {{target}}.",
+      "noKpi": "Aucun KPI lié : ajoute une note ou repousse son échéance.",
+      "addNote": "Ajouter une note",
+      "postpone": "Repousser l'échéance"
+    },
+    "agenda": {
+      "nextTitle": "Prochaine séance · ordre du jour",
+      "nextShort": "Prochaine séance",
+      "edit": "Modifier",
+      "prepare": "Préparer l'ordre du jour",
+      "emptyFor": "Pas encore d’ordre du jour pour cette séance : ajoute une VOD, un point, une ressource ou du texte.",
+      "moreItems": "+{{n}} autres éléments",
+      "visible": "Visible par les joueurs",
+      "visibleSince": "Visible par les joueurs depuis {{ago}}",
+      "openedBy": "ouvert par {{n}} joueurs sur {{total}}",
+      "notYet": "pas encore par {{names}}",
+      "hidden": "Pas encore visible par les joueurs.",
+      "sessions": "Séances du Planning",
+      "moreSessions": "+{{n}} séances plus tard · Planning ›",
+      "title": "Ordre du jour · {{session}}",
+      "playersSee": "les joueurs le voient avant la séance",
+      "total": "{{n}} min prévues",
+      "remove": "Retirer de l’ordre du jour",
+      "addText": "Texte",
+      "textPlaceholder": "Échauffement, consigne, rappel…",
+      "visibleToggle": "Visible par les joueurs",
+      "state": {
+        "empty": "vide",
+        "draft": "brouillon",
+        "ready": "prêt",
+        "readyVisible": "prêt · visible"
+      }
+    },
+    "attendance": {
+      "openRate": "Ordre du jour ouvert avant la séance (équipe)",
+      "title": "Assiduité · séance du {{date}}",
+      "meta": "visible du coach et du staff",
+      "player": "Joueur",
+      "agenda": "Ordre du jour ouvert",
+      "resource": "Ressource à voir avant",
+      "sheets": "Fiches de session (sem.)",
+      "presence": "Présence (6 dern. séances)"
+    },
+    "candidates": {
+      "title": "À ajouter",
+      "meta": "moments VOD récents, points ouverts, ressources et notes",
+      "filter": {
+        "all": "Tout",
+        "vod": "VOD",
+        "point": "Points",
+        "resource": "Ressources"
+      },
+      "more": "+{{n}} autres",
+      "none": "Rien à ajouter pour l’instant."
+    },
+    "notes": {
+      "title": "Notes pour l'équipe",
+      "recent": "Notes récentes",
+      "forTeam": "pour l'équipe",
+      "count_one": "{{count}} note",
+      "count_other": "{{count}} notes",
+      "moreLink": "+{{n}} notes plus anciennes · Notes et ressources ›",
+      "moreAll": "+{{n}} notes plus anciennes",
+      "moreOlder": "+{{n}} notes plus anciennes",
+      "placeholder": "Écrire une note pour l'équipe… (rattacher à un point en option)",
+      "linkTo": "Rattacher à un point",
+      "noPoint": "Sans point",
+      "delete": "Supprimer cette note"
+    },
+    "resources": {
+      "title": "Ressources",
+      "meta": "liens YouTube et autres",
+      "more": "+{{n}} ressources",
+      "placeholder": "Coller un lien…",
+      "add": "Ajouter",
+      "delete": "Supprimer cette ressource"
+    },
+    "pulse": {
+      "title": "Suivi hebdo",
+      "week": "semaine du {{date}}",
+      "yours": "Ton avis sur la semaine",
+      "coach": "Avis du coach",
+      "wordTeam": "Un mot pour l'équipe (facultatif)…",
+      "save": "Enregistrer",
+      "skip": "Pas cette semaine",
+      "skipped": "pas cette semaine",
+      "players": "Avis des joueurs",
+      "answers": "/ 5 · {{n}} réponses sur {{total}}",
+      "noAnswer": "pas encore de réponse"
+    },
+    "kpis": {
+      "title": "KPI suivis",
+      "meta": "en tête des Stats collectives et des fiches",
+      "all": "Tout voir ›",
+      "unfollow": "Ne plus suivre ce KPI",
+      "noData": "Pas encore de données sur 6 semaines.",
+      "noProgress": "Aucun progrès",
+      "sincePoint": "depuis le point posé ({{n}} sem.)",
+      "pts": "pts",
+      "reached": "Cible atteinte",
+      "toTarget": "Cible dans {{n}} sem. au rythme actuel",
+      "offPace": "La cible ne se rapproche pas au rythme actuel",
+      "noTarget": "Sans cible",
+      "stalePoint": "Point « {{title}} » sans nouvelle depuis {{days}} j",
+      "addTitle": "Ajouter un KPI suivi",
+      "search": "Chercher parmi les KPI des Stats collectives et des fiches de session…",
+      "target": "Cible (facultatif)",
+      "follow": "Suivre",
+      "addHint": "Un KPI suivi a une cible (facultative) ; il passe en tête des Stats collectives et des fiches de session, avec un repère « suivi par le coach ».",
+      "source": {
+        "collective": "Stats collectives",
+        "sheet": "fiches de session"
+      }
+    },
+    "empty": {
+      "points": "Aucun point ouvert. Un point est un axe pour toute l’équipe, avec une échéance et un KPI pour voir s’il avance.",
+      "pointsTitle": "Aucun point pour l’instant.",
+      "pointsWhy": "Un point est un axe pour toute l’équipe, avec une échéance et un KPI pour voir s’il avance. Les joueurs le voient dans « Conseils du coach ».",
+      "pulseTitle": "Pas encore d’avis cette semaine.",
+      "pulseWhy": "Le lundi, chaque joueur peut noter sa semaine (1 à 5 et un mot). Toi aussi, si tu veux. La courbe suit la moyenne.",
+      "session": "Aucune séance d’équipe planifiée.",
+      "sessionTitle": "Aucune séance d’équipe planifiée.",
+      "sessionWhy": "Planifie-en une dans Management › Planning, puis prépare son ordre du jour ici : VOD, points, ressources.",
+      "openPlanning": "Ouvrir le Planning",
+      "kpis": "Aucun KPI suivi.",
+      "kpisTitle": "Aucun KPI suivi.",
+      "kpisWhy": "Choisis 2 à 4 KPI des Stats collectives ou des fiches de session : ils passent en tête de ces pages avec leur courbe, leur cible et le repère « point posé ».",
+      "pickKpis": "Choisir des KPI",
+      "notes": "Aucune note pour l’équipe.",
+      "resources": "Aucune ressource partagée."
+    },
+    "ex": {
+      "p1": "Vision avant les objectifs",
+      "p2": "Resets synchronisés",
+      "p3": "Appels Baron",
+      "p4": "Trades niveau 2",
+      "p5": "Wave prête avant le drake",
+      "a1": "Un moment précis d'une partie enregistrée",
+      "a2": "Un point à travailler de l'équipe",
+      "a3": "Une vidéo à regarder avant la séance",
+      "a4": "Échauffement : 2 parties de soloQ en duo",
+      "a5": "Le teamfight du drake de la dernière scrim"
+    },
+    "player": {
+      "subtitle": "Ce que ton staff prépare pour toi et l'équipe",
+      "tabs": {
+        "myPlan": "Mon plan de développement",
+        "team": "Équipe",
+        "resources": "Ressources"
+      },
+      "nextShort": "Prochaine séance",
+      "noSession": "Pas de séance d’équipe planifiée.",
+      "agendaSoon": "Ton coach n’a pas encore publié l’ordre du jour.",
+      "preparedBy": "Préparé par ton coach.",
+      "points": "Points à travailler par l'équipe",
+      "pointsShort": "Points de l'équipe",
+      "noPoints": "Pas de point en cours.",
+      "due": "échéance",
+      "notes": "Notes du coach",
+      "noNotes": "Pas encore de note du coach.",
+      "week": "Ton avis sur la semaine",
+      "weekShort": "Ta semaine",
+      "weekMeta": "facultatif, anonyme pour l'équipe",
+      "howWasIt": "Comment s’est passée ta semaine ?",
+      "word": "Un mot (facultatif)…",
+      "send": "Envoyer",
+      "sent": "Envoyé, merci.",
+      "kpis": "KPI suivis par le coach",
+      "noKpis": "Ton coach ne suit pas encore de KPI.",
+      "resources": "Ressources de ton coach",
+      "progress": "Ta progression",
+      "progressMeta": "tes fiches de session",
+      "noProgress": "Ta courbe apparaîtra ici quand ton coach liera un KPI à ton plan de développement.",
+      "feedback": "Retours de ton coach",
+      "noFeedback": "Pas encore de retour de 1:1.",
+      "moreFeedback": "+{{n}} retours plus anciens"
+    }
+  },
   "devPlan": {
     "title": "Plan de développement",
     "desc": "2-3 axes du trimestre, avec avancement et notes de 1:1.",
@@ -4748,7 +6008,11 @@
     "create": "Créer le plan",
     "noAxes": "Aucun axe ce trimestre.",
     "deleteAxis": "Supprimer cet axe",
-    "confirmDeleteAxis": "Supprimer ?"
+    "confirmDeleteAxis": "Supprimer ?",
+    "endedOn": "Terminé le {{date}}",
+    "newPlan": "Nouveau plan",
+    "noCurrent": "Aucun plan en cours.",
+    "createOne": "Créer un plan"
   },
   "planning": {
     "guests": {
@@ -5052,6 +6316,29 @@
         "notDeployed": "Les scrims dans le Planning arrivent avec la prochaine mise à jour du serveur. Réessaie après celle-ci.",
         "generic": "Une erreur est survenue. Réessaie."
       }
+    },
+    "copyWeek": {
+      "button": "Reprendre la semaine dernière",
+      "hint": "Recrée dans cette semaine les événements de la semaine d’avant : même type, titre, jour, horaires et personnes. La fiche reste à remplir.",
+      "title_one": "Recréer {{count}} événement de la semaine dernière ?",
+      "title_other": "Recréer {{count}} événements de la semaine dernière ?",
+      "desc": "Même type, titre, jour, horaires et personnes concernées. Notes, adversaire et détails restent vides ; les réponses des joueurs ne sont pas reprises.",
+      "skipped_one": "{{count}} événement déjà présent au même créneau est ignoré.",
+      "skipped_other": "{{count}} événements déjà présents au même créneau sont ignorés.",
+      "confirm": "Recréer",
+      "nothing": "Aucun événement la semaine dernière.",
+      "allThere": "Les événements de la semaine dernière sont déjà dans cette semaine.",
+      "done_one": "{{count}} événement recréé",
+      "done_other": "{{count}} événements recréés",
+      "partial": "{{done}} sur {{total}} événements recréés"
+    },
+    "move": {
+      "failed": "Déplacement non enregistré : l’événement revient à sa place."
+    },
+    "tabs": {
+      "label": "Vues du planning",
+      "week": "Semaine",
+      "side": "Créneaux & joueurs"
     }
   },
   "teamSession": {
@@ -5143,7 +6430,15 @@
       "transcribing": "Transcription en cours… Elle tourne sur ton PC, jamais pendant une partie.",
       "downloadingModel": "Téléchargement du modèle de transcription (une seule fois) : {{loaded}} / {{total}} Mo",
       "transcribingProgress": "Transcription en cours… {{pct}} %",
-      "retryTranscribe": "Relancer la transcription"
+      "retryTranscribe": "Relancer la transcription",
+      "retranscribe": "Retranscrire",
+      "retranscribeTitle": "Retranscrire cette review ?",
+      "retranscribeDesc": "L'ancienne transcription est supprimée pour tout le groupe, puis l'enregistrement est transcrit à nouveau avec le modèle actuel (plus précis ; quelques minutes, jamais pendant une partie). Action irréversible.",
+      "deleteTranscript": "Supprimer la transcription",
+      "deleteTranscriptTitle": "Supprimer la transcription ?",
+      "deleteTranscriptDesc": "Elle est supprimée pour tout le groupe (app et web). L'enregistrement est gardé. Action irréversible.",
+      "transcriptDeleted": "Transcription supprimée",
+      "notOnThisPc": "L'enregistrement n'est pas sur ce PC : retranscris depuis le PC qui l'a enregistré."
     },
     "endOfGame": {
       "title": "Partie {{n}} terminée",
@@ -5360,6 +6655,23 @@
       "used": "Utilisée",
       "expired": "Expirée",
       "revoked": "Révoquée"
+    },
+    "link": {
+      "create": "Générer un lien",
+      "copied": "Lien d'invitation copié",
+      "copiedDesc": "Envoie-le à la personne : il ne sert qu'une fois. Il n'apparaît plus ensuite, seul son état est gardé.",
+      "quota": "Tu as déjà 20 liens en attente : révoque-en un ou attends qu'ils servent.",
+      "rules": "Un lien sert une seule fois et expire après 14 jours. La personne n'a qu'à créer son compte (e-mail et mot de passe) puis télécharger Ascend.",
+      "mine": "Mes liens d'invitation",
+      "revoke": "Révoquer",
+      "created": "Créé le {{date}}",
+      "usedOn": "Utilisé le {{date}}",
+      "status": {
+        "active": "En attente",
+        "used": "Utilisé",
+        "expired": "Expiré",
+        "revoked": "Révoqué"
+      }
     }
   },
   "coach": {
@@ -5802,7 +7114,12 @@
         "win": "Victoire sur une carte",
         "blue": "Donnée bleue sur une carte",
         "border": "Bordure de carte"
-      }
+      },
+      "sidebarText": "Texte du menu",
+      "auto": "Auto",
+      "pick": "Choisir",
+      "textAutoHint": "Suit ce qui est derrière le contenu : le fond, ou ton image de fond avec sa luminosité moyenne et son voile.",
+      "sidebarTextAutoHint": "Suit la couleur de la barre latérale."
     },
     "title": "Apparence",
     "desc": "Thème de couleurs et fond d’écran — tout s’applique en direct, sans redémarrage.",
@@ -6150,7 +7467,14 @@
     },
     "iconLabel": "Icône {{n}}",
     "iconLabelLocked": "Icône {{n}}, verrouillée, palier {{tier}}",
-    "editTabsLabel": "Personnalisation du profil"
+    "editTabsLabel": "Personnalisation du profil",
+    "views": {
+      "label": "Vues du profil",
+      "card": "Ma carte",
+      "titles": "Titres",
+      "edit": "Personnaliser",
+      "path": "Chemin d’ascension"
+    }
   },
   "mistakeLab": {
     "title": "Labo d’erreurs",
@@ -6332,6 +7656,9 @@
       "costHelp": "Ton taux de victoire dans les parties où cette erreur arrive, moins celui des parties analysées où elle n’arrive pas. Les erreurs anodines et le temps mort ne comptent pas. Il faut au moins 2 parties avec et 3 sans. Ce n’est pas un nombre de LP.",
       "costTip": "Tu gagnes {{with}} % des parties où cette erreur arrive, contre {{without}} % sans ({{withGames}} parties / {{withoutGames}} parties). Ce n’est pas un nombre de LP.",
       "costNone": "Pas assez de parties pour comparer : il en faut au moins 2 avec cette erreur et 3 sans."
+    },
+    "tabs": {
+      "label": "Vues du labo"
     }
   },
   "record": {
@@ -6491,6 +7818,7 @@
     "youtube": {
       "upload": "Publier sur YouTube",
       "uploading": "Envoi… {{pct}} %",
+      "uploadingSpeed": "Envoi… {{pct}} % · {{speed}} Mo/s",
       "uploaded": "Publié",
       "open": "Ouvrir",
       "copy": "Copier",
@@ -7484,7 +8812,10 @@
         "them": "Eux",
         "byUs": "pris par nous",
         "byThem": "pris par eux",
-        "event": "{{name}} · {{time}} · {{who}}"
+        "event": "{{name}} · {{time}} · {{who}}",
+        "prev": "Parties précédentes",
+        "next": "Parties suivantes",
+        "range": "{{from}}–{{to}} / {{total}}"
       },
       "timings": {
         "title": "Timings moyens",
@@ -7519,7 +8850,8 @@
         "AIR": "Drake des nuages",
         "HEXTECH": "Drake hextech",
         "CHEMTECH": "Drake chemtech"
-      }
+      },
+      "panels": "Vues des objectifs"
     },
     "draftLog": {
       "count": "{{count}} drafts · {{wins}} V – {{losses}} D",
@@ -7856,7 +9188,7 @@
     "tile": {
       "control": "Contrôle des objectifs",
       "gold": "Or à 15 min",
-      "conv": "Fights → objectif"
+      "conv": "Conversion fight"
     },
     "controlFoot": "nous {{us}} · eux {{them}}",
     "goldFoot": "moyenne nous − eux",
@@ -7872,7 +9204,7 @@
     "sec": {
       "objectives": "Objectifs",
       "gold": "Avance en or",
-      "conversion": "Fights → objectif",
+      "conversion": "Conversion fight",
       "setup": "Préparation des objectifs",
       "deaths": "Morts",
       "kp": "Kill participation",
@@ -7957,7 +9289,56 @@
     "convFoot_one": "{{done}} / {{won}} fight converti en 90 s",
     "convFoot_other": "{{done}} / {{won}} fights convertis en 90 s",
     "netKills_one": "+{{count}} kill",
-    "netKills_other": "+{{count}} kills"
+    "netKills_other": "+{{count}} kills",
+    "enemyCamps": "Camps adverses pris",
+    "plates": "Plates",
+    "campsShort": "camps {{n}}",
+    "platesShort": "plates {{n}}",
+    "extrasMissing": "Non lu pour cette partie : la source n’a pas ces événements (partie perso lue par le client LoL).",
+    "wardsAvgUnknown": "wards : —",
+    "wardsUnknownTip": "Wards non lues : cette partie (perso, lue par le client LoL) n’a pas d’événement de ward. Les totaux de vision de fin de partie sont sous la liste.",
+    "visionTotals": "Vision en fin de partie : {{placed}} wards posées · {{cleared}} détruites · {{control}} pinks achetées · score {{score}}",
+    "visionTip": "Totaux de notre équipe à la fin de la partie (sur la sélection).",
+    "prioTip": "Prio {{lane}} : {{state}}",
+    "holdSec": "tenue {{s}} s",
+    "prioState": {
+      "ours": "nous",
+      "theirs": "eux",
+      "even": "égal",
+      "unknown": "?"
+    },
+    "proof": {
+      "proven": "précis",
+      "probable": "estimé",
+      "suggested": "incertain"
+    },
+    "fightRow": "dont en fight",
+    "deathReason": {
+      "alone": "seul",
+      "fight": "en fight",
+      "ally-near": "allié proche",
+      "uncertain": "incertain"
+    },
+    "authors": {
+      "button_one": "Sources · {{count}} minimap",
+      "button_other": "Sources · {{count}} minimap",
+      "tip": "Qui a écrit le résumé de chaque partie, et à partir de quoi (staff seulement).",
+      "title": "Résumé de chaque partie : qui l’a écrit",
+      "by": "lu par {{name}}",
+      "unknown": "auteur inconnu",
+      "source": {
+        "minimap": "minimap",
+        "timeline": "timeline",
+        "none": "source inconnue"
+      },
+      "reread": "Relire",
+      "rereadTip": "Relit la partie sur ce PC (sa minimap si tu as l’enregistrement, sinon la timeline) et remplace le résumé de l’équipe.",
+      "ok": "relu",
+      "failed": "échec",
+      "foot": "Un joueur de la partie peut écrire un résumé lu sur sa minimap. « Relire » le remplace par ta lecture.",
+      "footWeb": "« Relire » se fait depuis l’app de bureau (la partie est relue sur ton PC).",
+      "short": "Sources"
+    }
   },
   "prioRules": {
     "justifiedByTitle": "Objectifs justifiés, par raison",
@@ -7984,7 +9365,7 @@
     "verdictHelp": "Échangé : ce que tu as pris de l’autre côté vaut au moins l’objectif cédé. Sans échange : rien d’équivalent pris ailleurs. Justifié : une des raisons ci-dessus.",
     "sectionPrio": "Prio",
     "sectionCrossmap": "Crossmap",
-    "sectionDuo": "Duo botlane",
+    "sectionDuo": "Morts botlane",
     "crossExplain": "Ce que tu prends de l’autre côté de la carte quand l’équipe adverse prend un objectif : tu le contestes, tu l’échanges ou tu le laisses.",
     "title": "Prio, crossmap & duo",
     "partlyEstimated": "En partie estimé",
@@ -8038,10 +9419,10 @@
     "lost_one": "{{count}} perdu",
     "lost_other": "{{count}} perdus",
     "wrongSideHint": "Côté perdant = l’autre côté avait plus d’or + XP et son objectif était disponible, sans avance de jungle.",
-    "duoAdc": "Duo botlane — tes morts quand ton support est loin",
-    "duoSup": "Duo botlane — morts quand l’un des deux est loin",
+    "duoAdc": "Morts botlane — tes morts quand ton support est loin",
+    "duoSup": "Morts botlane — morts quand l’un des deux est loin",
     "duoAway": "roam, mort ou en base",
-    "duoShort": "Duo botlane",
+    "duoShort": "Morts botlane",
     "duoNone_one": "{{count}} mort avec ton support loin",
     "duoNone_other": "{{count}} mort avec ton support loin",
     "yourAdc": "Ton ADC",
@@ -8119,7 +9500,7 @@
     "withCrossmap": "avec crossmap",
     "withNothing": "sans rien",
     "justifiedShort": "justifiés",
-    "duoTitle": "Duo botlane",
+    "duoTitle": "Morts botlane",
     "adcDeaths": "Morts de l’ADC",
     "supDeaths": "Morts du support",
     "pill": {
@@ -8143,7 +9524,9 @@
     "ctx": {
       "team": "équipe",
       "soloQ": "soloQ"
-    }
+    },
+    "titleRest": "Crossmap & duo",
+    "exampleLineIcon": "cédé : {{verdict}}"
   },
   "recordPlayer": {
     "vs": "vs {{champion}}",
@@ -8416,7 +9799,9 @@
       "team": "Équipe",
       "soloq": "SoloQ",
       "teamHint": "Flex, scrims et tournois sur la période",
-      "soloqHint": "Classées solo · {{region}}"
+      "soloqHint": "Classées solo · {{region}}",
+      "sessions": "Sessions d'équipe",
+      "sessionsHint": "Ses fiches de session · clique pour ouvrir la sienne"
     },
     "team": {
       "nameOnly": "Les parties ne sont suivies que pour un joueur ajouté par Riot ID ou lien op.gg.",
@@ -8621,6 +10006,30 @@
       "hideGames": "Masquer les parties",
       "evals": "Évaluations du staff · {{avg}} / 5 ›",
       "evalsNone": "Évaluations du staff ›"
+    },
+    "sessions": {
+      "loading": "Chargement des sessions…",
+      "noneDuring": "Aucune session d'équipe jouée pendant l'essai",
+      "none": "Aucune session d'équipe jouée",
+      "noneHint": "Une session où il joue apparaît ici, reconnue comme dans les Stats collectives (puuid vérifié, comptes liés, Riot ID).",
+      "vs": "vs {{name}}",
+      "games_one": "{{count}} partie",
+      "games_other": "{{count}} parties",
+      "perGame": "Fiches par partie",
+      "gameSheet": "Fiche de la partie {{n}}"
+    },
+    "sheet": {
+      "open": "Fiche générale",
+      "summary": "{{sessions}} sessions · {{games}} parties",
+      "back": "Essais",
+      "notFound": "Fiche essai introuvable",
+      "notFoundCause": "Elle a peut-être été retirée, ou tu n’es plus dans ce groupe.",
+      "season": "saison en cours",
+      "trial": "Essai {{period}}",
+      "tabs": "Fiche essai",
+      "general": "Fiche générale",
+      "sessions": "Détails des sessions",
+      "allGames": "Tout l’essai"
     }
   },
   "statsPicker": {
@@ -8819,7 +10228,14 @@
       "games_one": "{{count}} partie en équipe cette saison",
       "games_other": "{{count}} parties en équipe cette saison",
       "line_one": "Forme d’équipe : {{wins}} victoire sur la dernière partie ensemble",
-      "line_other": "Forme d’équipe : {{wins}} victoires sur les {{count}} dernières parties ensemble"
+      "line_other": "Forme d’équipe : {{wins}} victoires sur les {{count}} dernières parties ensemble",
+      "unverified": "Riot ID non vérifié",
+      "unverifiedOther": "Riot ID non vérifié : il se vérifie quand {{name}} ouvre Ascend à jour.",
+      "notFound": "Riot ID introuvable chez Riot : vérifie l’orthographe et le tag.",
+      "conflict": "Riot ID déjà pris par un autre membre du groupe.",
+      "verify": "Vérifier",
+      "verifying": "Vérification…",
+      "verifyFailed": "Vérification impossible pour le moment."
     }
   },
   "webV2": {
@@ -8913,6 +10329,49 @@
       "csv1": "Installe ReplayBook (gratuit, open source, non officiel) depuis github.com/fraxiinus/ReplayBook.",
       "csv2": "Ouvre le replay dans ReplayBook et exporte ses données en CSV.",
       "csv3": "Garde le nom du replay pour le fichier CSV (ex. EUW1-1234567890.csv), puis importe-le ici."
+    }
+  },
+  "notesDelete": {
+    "aria": "Supprimer {{what}}",
+    "title": "Supprimer {{what}} ?",
+    "desc": "Supprimée sur ce PC et dans ta copie en ligne (tes autres appareils et le web aussi). Action irréversible.",
+    "done": "Supprimé",
+    "summary": "ce résumé",
+    "kind": {
+      "note": "cette note",
+      "kpi": "cette note de KPI",
+      "free": "ce texte libre",
+      "mistake": "la note de cette erreur",
+      "verdict": "ce verdict",
+      "team": "ce résumé"
+    },
+    "descTeam": "Supprimé pour tout le groupe (app et web). Action irréversible."
+  },
+  "gameIcon": {
+    "baron": "Baron Nashor",
+    "dragon": "Drake",
+    "elder": "Drake ancestral",
+    "herald": "Héraut",
+    "grubs": "Larves du Néant",
+    "atakhan": "Atakhan",
+    "tower": "Tour",
+    "inhibitor": "Inhibiteur",
+    "nexus": "Nexus",
+    "kills": "Kills",
+    "gold": "Or",
+    "minions": "Sbires",
+    "dragonInfernal": "Drake infernal",
+    "dragonOcean": "Drake océanique",
+    "dragonMountain": "Drake des montagnes",
+    "dragonCloud": "Drake des nuages",
+    "dragonHextech": "Drake hextech",
+    "dragonChemtech": "Drake chemtech"
+  },
+  "radar": {
+    "sector": {
+      "combat": "Combat",
+      "economy": "Économie",
+      "laning": "Laning phase"
     }
   }
 }

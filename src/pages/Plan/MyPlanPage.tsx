@@ -106,7 +106,7 @@ export function MyPlanPage() {
       </div>
       </div>
       </div>
-      <div className={cn('min-w-0 space-y-3', tab !== 'plan' && 'hidden')}>
+      <div className={cn('min-w-0 space-y-3 max-xl:space-y-2', tab !== 'plan' && 'hidden')}>
       <ReassessmentBanner />
 
       {!focus && others.length === 0 && (
@@ -114,7 +114,7 @@ export function MyPlanPage() {
       )}
 
       {focus && (
-        <section data-testid="plan-focus" aria-label={t('plan.focusTitle')} className="space-y-3">
+        <section data-testid="plan-focus" aria-label={t('plan.focusTitle')} className="space-y-3 max-xl:space-y-2">
           <p className="t-meta">{t('plan.focusTitle')}</p>
           <InsightBlock insight={focus} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />
           {experiment && <ExperimentPanel experiment={experiment} objectiveLabel={objectiveLabel} />}
@@ -122,8 +122,8 @@ export function MyPlanPage() {
       )}
 
       {others.length > 0 && (
-        <section aria-label={t('plan.otherTitle')} className="space-y-3">
-          <div><h2 className="t-section">{t('plan.otherTitle')}</h2><p className="text-sm text-ink-low">{t('plan.otherDesc')}</p></div>
+        <section aria-label={t('plan.otherTitle')} className="space-y-3 max-xl:space-y-2">
+          <div><h2 className="t-section">{t('plan.otherTitle')}</h2><p className="text-sm text-ink-low max-xl:hidden">{t('plan.otherDesc')}</p></div>
           {others.map((i) => <InsightBlock key={i.key} insight={i} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />)}
         </section>
       )}

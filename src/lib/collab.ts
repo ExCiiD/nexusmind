@@ -107,13 +107,19 @@ export interface AssignedObjective {
   groupId: string
   playerId: string
   assignedBy: string | null // null once the author deleted their account (S19-16 / #33)
+  /** Fundamentals ids, or exactly ['custom'] for an objective the coach wrote (then customLabel holds it). */
   objectiveIds: string[]
+  /** 03/12: the objective the coach wrote (3-120 characters), null when picked from the list. */
+  customLabel: string | null
   kpiIds: string[]
   note: string | null
   dueDate: string | null
   status: 'open' | 'done' | 'dismissed'
   createdAt: string
 }
+
+/** objectiveIds of an objective the coach wrote (assigned_objectives.custom_label). */
+export const CUSTOM_OBJECTIVE_ID = 'custom'
 
 export interface PlayerReviewView {
   id: string
@@ -178,6 +184,8 @@ export interface CollabApi extends DevPlanApi {
   collabSetMyLook: (look: { iconId: string; bannerId: string }) => Promise<boolean>
   /** Looks of everyone in my groups (player cards); empty when signed out. */
   collabListMemberLooks: () => Promise<MemberLook[]>
+  /** 03/12/2026: checks my declared Riot ID against Riot now (desktop; the Lobby card's « Vérifier »). */
+  collabVerifyMyPuuid?: () => Promise<{ verified: number; conflicts: string[] } | null>
   /**
    * Team Lobby card: shows this champion and skin on my card in all my groups (null: back to the default champion).
    * The screen offers champions of my top and skins from collabListCardSkins only. False when signed out, refused,
@@ -200,8 +208,9 @@ export interface CollabApi extends DevPlanApi {
   collabResolveComment: (id: string, resolved: boolean) => Promise<void>
   collabDeleteComment: (id: string) => Promise<void>
   collabListAssignments: (playerId?: string, onlyOpen?: boolean) => Promise<AssignedObjective[]>
+  /** 03/12: `customLabel` (3-120 characters) assigns a written objective; objectiveIds is then ignored and stored as ['custom']. */
   collabAssignObjective: (a: {
-    groupId: string; playerId: string; objectiveIds: string[]; kpiIds?: string[]; note?: string | null; dueDate?: string | null
+    groupId: string; playerId: string; objectiveIds: string[]; customLabel?: string | null; kpiIds?: string[]; note?: string | null; dueDate?: string | null
   }) => Promise<AssignedObjective>
   collabSetAssignmentStatus: (id: string, status: AssignedObjective['status']) => Promise<void>
   collabStaffDashboard: (groupId: string) => Promise<PlayerDashboardRow[]>

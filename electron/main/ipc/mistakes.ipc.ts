@@ -200,6 +200,12 @@ export function registerMistakeHandlers() {
 
   // One mistake at a time, by id (21/11/2026: never a whole game's). An auto-detected one is remembered (never recreated)
   // and logged as a correction, with the optional "why?" of the dialog.
+  // 02/12/2026: the note of a tagged mistake, the mistake itself kept.
+  validatedHandle('mistake:clear-note', z.tuple([id]), async (_e, mistakeId) => {
+    const r = await getPrisma().mistake.updateMany({ where: { id: mistakeId, note: { not: null } }, data: { note: null } })
+    return { deleted: r.count > 0 }
+  })
+
   ipcMain.handle('mistake:delete', async (_e, id: string, opts?: { reason?: string | null; note?: string | null }) => {
     const prisma = getPrisma()
     const deleted = await removeMistake(id, correctionInput(opts))

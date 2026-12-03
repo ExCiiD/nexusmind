@@ -182,3 +182,45 @@ export function rankLabel(
 export function rankEmblemUrl(tier: Tier): string {
   return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${tier.toLowerCase()}.png`
 }
+
+// ── Peak of the season (Lot 22, DECISIONS 03/12) ───────────────────────────
+
+/** The highest rank read in a queue since the season started, and the day
+ *  the readings start (« peak depuis le 12/11 »). */
+export interface PeakRank extends QueueRank {
+  /** First reading of the season kept for this queue, ms. */
+  since: number
+}
+
+export interface PlayerPeaks {
+  solo: PeakRank | null
+  flex: PeakRank | null
+}
+
+/**
+ * The peak of each queue from the stored readings (RankSnapshot): the
+ * highest ladder score since `seasonStart`; on a tie, the earliest reading.
+ * A queue without a reading this season has no peak (null, never a guess).
+ */
+export function peakFromReadings(
+  rows: ReadonlyArray<{ queue: string; tier: string; division: string | null; lp: number; wins: number; losses: number; takenAt: number }>,
+  seasonStart: number,
+): PlayerPeaks {
+  const out: PlayerPeaks = { solo: null, flex: null }
+  const firstAt: Record<RankedQueue, number> = { solo: Infinity, flex: Infinity }
+  for (const r of rows) {
+    if (r.queue !== 'solo' && r.queue !== 'flex') continue
+    if (!(TIERS as readonly string[]).includes(r.tier) || r.takenAt < seasonStart) continue
+    const division = r.division && (DIVISIONS as readonly string[]).includes(r.division) ? (r.division as Division) : null
+    const rank: QueueRank = { queue: r.queue, tier: r.tier as Tier, division: APEX_TIERS.has(r.tier as Tier) ? null : division, lp: r.lp, wins: r.wins, losses: r.losses }
+    firstAt[r.queue] = Math.min(firstAt[r.queue], r.takenAt)
+    const best = out[r.queue]
+    const score = ladderScore(rank)
+    if (!best || score > ladderScore(best)) out[r.queue] = { ...rank, since: 0 }
+  }
+  for (const q of ['solo', 'flex'] as const) {
+    const p = out[q]
+    if (p) p.since = firstAt[q]
+  }
+  return out
+}

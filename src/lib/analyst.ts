@@ -253,7 +253,20 @@ export interface OpponentDossierView {
 
 // ── API (window.api) ───────────────────────────────────────────────────────
 
+/** 03/12 (Cyber, migration 20261203150000): who wrote a team game's summary, and what it was read from. */
+export interface TeamSummaryAuthor {
+  gameId: string
+  /** timeline_summary_by: the user whose app wrote it (null: written before the column, or the account is gone). */
+  by: string | null
+  /** The summary's players.positions: 'minimap' (read on a recording) or 'timeline' (Riot's timeline alone). */
+  source: 'minimap' | 'timeline' | null
+}
+
 export interface AnalystApi {
+  /** 03/12: the summaries' authors of a session's games (staff screen). Null while the migration is not applied. */
+  teamSummaryAuthors?: (sessionId: string) => Promise<TeamSummaryAuthor[] | null>
+  /** 03/12: re-reads one game on this PC (its minimap reading when it has one) and writes it with p_force. Desktop only. */
+  teamSummaryReread?: (gameId: string) => Promise<{ ok: boolean; unavailable?: string }>
   /** § 10. Team games of the group matching the filters, newest first. */
   teamObjectivesGames: (groupId: string, filters: TeamObjectivesFilters) => Promise<TeamObjectivesGameRef[]>
   /** § 10. One game's summary: cached on the game for everyone, else read from Riot, extracted, then cached. */

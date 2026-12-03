@@ -110,7 +110,9 @@ describe('.rofl format (roflCore)', () => {
     expect(m.info).toMatchObject({ queueId: 420, gameDuration: 1657, gameVersion: '16.15.802.4387', platformId: 'EUW1', mapId: 11 })
     expect(m.info.gameStartTimestamp).toBe(m.info.gameEndTimestamp - 1657_000)
     expect(m.info.participants[0]).toMatchObject({ participantId: 1, championName: 'Jayce', kills: 6, totalMinionsKilled: 200, win: true, teamId: 100 })
-    expect(m.info.teams).toEqual([{ teamId: 100, win: true }, { teamId: 200, win: false }])
+    // 03/12: each team also carries its objectives, summed from its players (roflCore.teamObjectives).
+    expect(m.info.teams).toMatchObject([{ teamId: 100, win: true }, { teamId: 200, win: false }])
+    expect(Object.keys(m.info.teams[0].objectives).sort()).toEqual(['baron', 'champion', 'dragon', 'inhibitor', 'tower'])
     expect(isRoflMatch(m)).toBe(true)
     expect(isRoflMatch(JSON.stringify(m))).toBe(true)
     expect(isRoflMatch({ metadata: { matchId: 'EUW1_1', dataVersion: '2' } })).toBe(false)

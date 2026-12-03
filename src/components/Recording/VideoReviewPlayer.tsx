@@ -1,8 +1,9 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { gameIconGlyph } from '@/components/GameIcon'
 import { deriveOffsetSec, gameTimeToVideoTime } from '@/lib/eventSync'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
-import { ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Sword, Skull, Handshake, Flame, Crown, Eye, Bug, RadioTower, ShieldOff, Shield, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, Crosshair, Lock } from 'lucide-react'
+import { ChevronUp, Bookmark, Play, Pause, Volume2, VolumeX, Maximize2, Minimize2, Check, X, RotateCcw, RotateCw, PanelRight, PanelLeft, PanelRightClose, ZoomIn, ZoomOut, StepBack, StepForward, Trash2, Loader2, Skull, Handshake, Eye, Target, AlertTriangle, MessageSquare, EyeOff, Scissors, ArrowLeftRight, Crosshair, Lock } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { resolveUnknownDuration } from '@/lib/mediaCore'
@@ -38,18 +39,18 @@ const EVENT_COLORS: Record<GameEventType, string> = {
 }
 
 const EVENT_ICONS: Record<GameEventType, LucideIcon> = {
-  kill: Sword,
+  kill: gameIconGlyph('kills'),
   death: Skull,
   assist: Handshake,
-  dragon: Flame,
-  baron: Crown,
-  voidgrub: Bug,
-  herald: Eye,
-  // Watchtower silhouette (thin column on a base) — reads as "tower"
-  // instead of the previous Castle icon which looked like a fortress.
-  turret: RadioTower,
-  inhibitor: ShieldOff,
-  plate: Shield,
+  // The objectives wear the game's own icons (DECISIONS 03/12).
+  dragon: gameIconGlyph('dragon'),
+  baron: gameIconGlyph('baron'),
+  voidgrub: gameIconGlyph('grubs'),
+  herald: gameIconGlyph('herald'),
+  turret: gameIconGlyph('tower'),
+  inhibitor: gameIconGlyph('inhibitor'),
+  // A plate is a piece of a tower: the tower's icon (the name says « plate »).
+  plate: gameIconGlyph('tower'),
 }
 
 /** Localized on read (record.eventType.*), so every existing EVENT_LABELS[x]

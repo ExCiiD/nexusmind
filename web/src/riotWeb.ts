@@ -3,6 +3,7 @@ import { RIOT_LIMITS } from '@/lib/riotLimits'
 import { mergeMatchIdsByRecency } from '@/lib/scoutingCore'
 import { ACTIVE_REGION_PATH, accountRoutingFor, createRegionResolver, platformFromActiveRegion } from '@/lib/riotRegionCore'
 import { DDRAGON_BASE, getDdragonVersion } from '@/lib/ddragon'
+import { accountByRiotIdPath } from '@/lib/riotIdPathCore'
 
 /**
  * Browser-side Riot client for the web Team page (E14: scouting/auto-fill
@@ -197,7 +198,7 @@ async function platformFor(puuid: string, region: string, opts: RiotCallOptions 
 
 export async function getAccountByRiotId(gameName: string, tagLine: string, region: string, opts: RiotCallOptions = {}): Promise<{ puuid: string; gameName: string; tagLine: string }> {
   const routing = REGION_TO_ROUTING[region] || 'europe'
-  return regionalFetch(routing, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, opts) as Promise<{ puuid: string; gameName: string; tagLine: string }>
+  return regionalFetch(routing, accountByRiotIdPath(gameName, tagLine), opts) as Promise<{ puuid: string; gameName: string; tagLine: string }>
 }
 
 export async function getChampionMasteries(puuid: string, region: string, count = 20, opts: RiotCallOptions = {}): Promise<Array<{ championId: number; championPoints: number }>> {

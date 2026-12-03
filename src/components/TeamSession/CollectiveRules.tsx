@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { GameIcon } from '@/components/GameIcon'
+import { gameIconKindOf } from '@/lib/gameIconCore'
 import { cn } from '@/lib/utils'
 import type { RuleCounts } from '@/lib/objectiveRuleFigures'
 import { KIND_SIDE, RULE_KINDS, duoDeaths, nothingToRead, ruleSummary, sidePrio, splitTotals } from '@/lib/ruleView'
@@ -8,9 +10,12 @@ import { useGameLabel } from './gameLabel'
 /**
  * Section 8 « Prio, crossmap & duo » of the collective block (docs/design/STATS_COLLECTIVES_EQUIPE.md A.3-A.4).
  * `rules` = SessionCollective.rules or GameCollective.rules; null without a timeline.
+ * 03/12 (DECISIONS « Fiches de session d'équipe »): the team session sheet shows the prio inside « Préparation des
+ * objectifs » (part 'prio') and the rest as « Crossmap & duo » (part 'rest'); without `part`, everything (Stats collectives).
  */
+export type RulesPart = 'prio' | 'rest'
 
-export function RulesSummary({ rules, timelineNeeded }: { rules: RuleCounts | null; timelineNeeded: boolean }) {
+export function RulesSummary({ rules, timelineNeeded, part }: { rules: RuleCounts | null; timelineNeeded: boolean; part?: RulesPart }) {
   const { t } = useTranslation()
   if (!rules) return <>{timelineNeeded ? t('prioRules.timelineNeeded') : '—'}</>
   if (nothingToRead(rules)) return <>{t('prioRules.nothingShort')}</>
@@ -18,9 +23,9 @@ export function RulesSummary({ rules, timelineNeeded }: { rules: RuleCounts | nu
   const bold = (v: string | number) => <b className="font-bold text-hextech-text-bright">{v}</b>
   return (
     <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
-      <span>{t('prioRules.sumPrio')} {s.prioPct == null ? '—' : bold(`${s.prioPct} %`)}</span>
-      <span>· {t('prioRules.sumCross')} {s.uncontested > 0 ? bold(`${s.traded} / ${s.uncontested}`) : '—'}</span>
-      <span>· {t('prioRules.sumDuo', { count: s.adcDeaths })}</span>
+      {part !== 'rest' && <span>{t('prioRules.sumPrio')} {s.prioPct == null ? '—' : bold(`${s.prioPct} %`)}</span>}
+      {part !== 'prio' && <span>{part !== 'rest' && '· '}{t('prioRules.sumCross')} {s.uncontested > 0 ? bold(`${s.traded} / ${s.uncontested}`) : '—'}</span>}
+      {part !== 'prio' && <span>· {t('prioRules.sumDuo', { count: s.adcDeaths })}</span>}
       <PartlyEstimated />
     </span>
   )
@@ -35,7 +40,7 @@ function Sub({ title, right }: { title: string; right?: string }) {
   )
 }
 
-export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: RuleCounts; noTimeline: number[]; games: number; duoNames?: { adc?: string; support?: string } }) {
+export function RulesSection({ rules, noTimeline, games, duoNames, part }: { rules: RuleCounts; noTimeline: number[]; games: number; duoNames?: { adc?: string; support?: string }; part?: RulesPart }) {
   const { t } = useTranslation()
   const gl = useGameLabel()
   const j = rules.prio.jungle
@@ -53,9 +58,11 @@ export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: Ru
     { key: 'just', label: `→ ${t('prioRules.justifiedShort')}`, val: (s) => s.justified, tone: () => 'text-hextech-text-dim' },
   ]
   const sp = sidePrio(rules)
+  const prio = part !== 'rest', rest = part !== 'prio'
   return (
     <div className="space-y-3">
       {/* 1 · Prio at the climax, by objective */}
+      {prio && <>
       <Sub title={t('prioRules.climaxTitle')} right={t('prioRules.until20')} />
       {hasPrio
         ? (
@@ -69,7 +76,7 @@ export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: Ru
                 const b = rules.prio.byKind[k]
                 return (
                   <div role="row" key={k} className="grid min-h-[34px] grid-cols-[1fr_2.5rem] items-center gap-x-2 gap-y-1 border-b border-hextech-border-dim/50 py-1.5 sm:grid-cols-[8rem_3rem_1fr_1fr] sm:py-0">
-                    <span role="rowheader" className={b.n === 0 ? 'text-hextech-text-dim' : 'text-hextech-text'}>{t(`prioRules.kind.${k}`)} · {KIND_SIDE[k]}</span>
+                    <span role="rowheader" className={cn('inline-flex items-center gap-1.5', b.n === 0 ? 'text-hextech-text-dim opacity-60' : 'text-hextech-text')}>{gameIconKindOf(k) ? <GameIcon kind={gameIconKindOf(k)!} size={18} label={t(`prioRules.kind.${k}`)} /> : t(`prioRules.kind.${k}`)} · {KIND_SIDE[k]}</span>
                     <span role="cell" className={cn('text-right font-mono tabular-nums', b.n === 0 ? 'text-hextech-text-dim' : 'font-bold text-hextech-text-bright')}>{b.n}</span>
                     {([b.side, b.mid] as const).map((tl, i) => (
                       <span role="cell" key={i} className="col-span-2 flex items-center gap-2 sm:col-span-1">
@@ -107,6 +114,8 @@ export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: Ru
       {j.engaged > 0 && (j.noPrio > 0 || j.wrongSide > 0) && (
         <p className="text-[11px] text-hextech-text-dim">{t('prioRules.jungleDetail', { taken: j.noPrioTaken, lost: j.wrongSideLost })}</p>
       )}
+      </>}
+      {rest && <>
 
       {/* 3 · Objectives taken by them */}
       <Sub title={t('prioRules.theirsTitle')} right={rules.crossmap.objectivesTheirs > 0 ? t('prioRules.theirsCount', { taken: rules.crossmap.objectivesTheirs, contested: rules.crossmap.contested, uncontested: cm.uncontested }) : undefined} />
@@ -141,13 +150,14 @@ export function RulesSection({ rules, noTimeline, games, duoNames }: { rules: Ru
         {t('prioRules.advancesTeam')} <b className="font-mono text-hextech-text-bright">{rules.duo.advances}</b>
         {rules.duo.advances > 0 && <> · <span className="text-hextech-red">{t('prioRules.advancesDied', { count: rules.duo.advancesDied })}</span></>}
       </p>
+      </>}
 
       {noTimeline.length > 0 && (
         <p className="rounded-md border border-hextech-gold/30 bg-hextech-gold/10 px-2.5 py-1.5 font-mono text-[11px] text-hextech-gold">
           {t('prioRules.partial', { ready: games - noTimeline.length, games, list: noTimeline.map((n) => gl.of(n)).join(', ') })}
         </p>
       )}
-      <p className="text-[11px] text-hextech-text-dim">{t('prioRules.footnoteTeam', { count: rules.games, deaths: duoDeaths(rules, 'adcDeaths') + duoDeaths(rules, 'supDeaths') })}</p>
+      {rest && <p className="text-[11px] text-hextech-text-dim">{t('prioRules.footnoteTeam', { count: rules.games, deaths: duoDeaths(rules, 'adcDeaths') + duoDeaths(rules, 'supDeaths') })}</p>}
     </div>
   )
 }

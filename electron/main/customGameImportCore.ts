@@ -5,6 +5,7 @@
  * last ≤ 4 MB + 4 bytes (where the metadata JSON sits), plus its size. They are parsed here with the same roflCore code
  * as the app's own .rofl import; nothing else of the replay is read, decompressed or run.
  */
+import { inferCustomPositions } from '../../src/lib/customPositionsCore'
 import {
   ROFL_HEAD_BYTES, ROFL_MAX_FILE_BYTES, ROFL_MAX_META_BYTES, RoflParseError, parseRoflHeader, parseRoflMetadata,
   roflMetadataSpan, type RoflHeader, type RoflMetadata,
@@ -53,9 +54,15 @@ export interface CustomGameParticipant {
   champExperience: number
 }
 
-/** The replay's players → the same participant rows a ReplayBook CSV of the same game gives (same source columns). */
-export function participantsFromRofl(meta: RoflMetadata): CustomGameParticipant[] {
-  return meta.players.map((p) => {
+/**
+ * The replay's players → the same participant rows a ReplayBook CSV of the same game gives (same source columns).
+ * 03/12: a scrim / tournament replay is a custom game: its TEAM_POSITION is the client's guess, so the positions are
+ * deduced from the players' spells, items and CS, the roster role last (customPositionsCore).
+ */
+export function participantsFromRofl(meta: RoflMetadata, rosterRoleOf?: (gameName: string | null, tagLine: string | null) => string | null | undefined): CustomGameParticipant[] {
+  const positions = inferCustomPositions(meta.players.map((p) => ({ ...p.stats, teamId: p.teamId, teamPosition: p.teamPosition || p.individualPosition, riotIdGameName: p.riotIdGameName, riotIdTagline: p.riotIdTagline })), null,
+    (p) => rosterRoleOf?.(p.riotIdGameName, p.riotIdTagline))
+  return meta.players.map((p, i) => {
     const s = p.stats
     const v = (k: string) => s[k] ?? 0
     return {
@@ -63,7 +70,7 @@ export function participantsFromRofl(meta: RoflMetadata): CustomGameParticipant[
       ...(p.riotIdTagline ? { riotTagLine: p.riotIdTagline } : {}),
       championName: p.championName,
       teamId: p.teamId,
-      teamPosition: (p.teamPosition || p.individualPosition).toUpperCase(),
+      teamPosition: positions[i].position,
       win: p.win,
       kills: v('kills'),
       deaths: v('deaths'),

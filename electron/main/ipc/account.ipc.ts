@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
 import { getAccountByRiotId, getSummonerByPuuid } from '../riotClient'
+import { syncLinkedAccountsNow } from '../cloud/linkedAccounts'
 
 export function registerAccountHandlers() {
   ipcMain.handle('account:list', async () => {
@@ -36,7 +37,7 @@ export function registerAccountHandlers() {
       profileIconId = summoner.profileIconId
     } catch { /* non-fatal */ }
 
-    return prisma.account.create({
+    const created = await prisma.account.create({
       data: {
         userId: user.id,
         puuid: riotAccount.puuid,
@@ -46,11 +47,15 @@ export function registerAccountHandlers() {
         profileIconId,
       },
     })
+    // 02/12: published to the player's groups (one member = one player everywhere); best effort, in the background.
+    void syncLinkedAccountsNow()
+    return created
   })
 
   ipcMain.handle('account:remove', async (_event, accountId: string) => {
     const prisma = getPrisma()
     await prisma.account.delete({ where: { id: accountId } })
+    void syncLinkedAccountsNow()
     return { success: true }
   })
 }

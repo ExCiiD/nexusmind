@@ -14,25 +14,7 @@
      and the page like the app background it stands in for. */
 }
 
-/* v1's swirl, darkened and veiled by the ground (only when the app has no background of the user's own). */
-.dash-v3[data-swirl]::before,
-.dash-v3[data-swirl]::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.dash-v3[data-swirl]::before {
-  background: var(--dash-swirl) center / cover;
-  filter: brightness(0.42) saturate(0.8);
-}
-.dash-v3[data-swirl]::after {
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--ground) 93%, transparent) 0,
-    color-mix(in srgb, var(--ground) 60%, transparent) 40%,
-    color-mix(in srgb, var(--ground) 80%, transparent) 100%);
-}
+/* 03/12: the dashboard's own swirl background is gone; the page shows the theme's background (or the user's image). */
 
 .dash-v3 .dash-panel {
   background: var(--dash-panel);

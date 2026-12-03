@@ -11,8 +11,8 @@ anglais : les formulaires de Google sont en anglais.
 
 Sans vérification :
 - un projet non vérifié affiche « application non validée » et plafonne à 100 utilisateurs ;
-- le quota par défaut de l'API (10 000 unités par jour, un envoi = 1 600) permet environ 6 envois par jour **pour tous les joueurs
-  réunis**.
+- le quota par défaut de l'API permet **100 envois par jour** (`videos.insert` a son propre compteur depuis la mise à jour de
+  Google, remis à zéro à minuit, heure du Pacifique) **pour tous les joueurs réunis**.
 
 ---
 
@@ -244,6 +244,8 @@ dans un build qui contient l'identifiant et le secret du client Desktop.
 
 ## 5. Formulaire de quota (« Audit and Quota Extension »)
 
+**Correction du 03/12 (doc actuelle de Google, `determine_quota_cost` et `videos/insert`)** : `videos.insert` a désormais son **propre compteur**, 100 envois par jour par défaut pour tout le projet, remis à zéro à minuit (heure du Pacifique), au lieu de 1 600 unités prises sur les 10 000 communes. Les chiffres en unités ci-dessous datent d'avant. Le formulaire d'extension est mis de côté.
+
 ### 5.1 Estimation (à ajuster avec les vrais chiffres au moment de l'envoi)
 - Un envoi (`videos.insert`) coûte **1 600 unités**. Ascend n'appelle aucune autre méthode de l'API (ni lecture, ni liste).
 - Avec l'upload automatique, le besoin suit le nombre de **parties** (et de clips) des joueurs qui l'activent.
@@ -254,11 +256,21 @@ dans un build qui contient l'identifiant et le secret du client Desktop.
   unités par jour** pour les pics de soirée. Si le quota accordé est plus bas, la file attend le lendemain (minuit, heure du
   Pacifique) : rien n'est perdu.
 
+### 5.1 bis Mise à jour du 03/12 (POV des sessions d'équipe)
+- Décision du 03/12 : les POV des parties de session d'équipe partent sur YouTube (non répertoriées, son activé par défaut,
+  accord du joueur par groupe). Une session de 3 parties à 5 joueurs = jusqu'à 15 envois, soit ~30 par soirée de scrims à 2
+  sessions. Le quota par défaut (10 000 unités = ~6 envois par jour pour toute l'app) ne suffit pas pour une seule équipe.
+- Remplacer `[A]`, `[p]`, `[g]`, `[c]` par les chiffres réels au moment de l'envoi (métriques du proxy Riot).
+- **L'utilisateur remplit et envoie le formulaire lui-même**, connecté au compte Google du projet Cloud :
+  <https://support.google.com/youtube/contact/yt_api_form> (« YouTube API Services - Audit and Quota Extension Form »).
+
 ### 5.2 Texte à coller
 > Ascend is a Windows coaching app for League of Legends players (website and privacy policy linked). Our only use of the
 > YouTube Data API is videos.insert. When a player turns on "Automatic YouTube upload" (off by default), each game they record
 > and each clip they cut is uploaded to their own channel with the visibility they chose (unlisted by default). Players can also
-> publish a team review meeting by hand. We make no read calls (no search, list, analytics or channel reads). Each upload costs
+> publish a team review meeting by hand. For team practice sessions (scrims), each player who opts in for their team
+> uploads their own point-of-view recording of each game to their own channel (unlisted), so their coach can review it later;
+> a five-player team playing a three-game scrim produces up to 15 uploads per session. We make no read calls (no search, list, analytics or channel reads). Each upload costs
 > 1,600 units. We currently have about [A] daily active players; we expect about [p]% of them to turn on automatic upload, with
 > about [g] games and [c] clips per day each, i.e. about [uploads] uploads per day, [units] units per day. We request [500,000]
 > units per day to cover this and evening peaks. Uploads run one at a time from each player's PC with the player's own OAuth
@@ -298,6 +310,9 @@ Ordre conseillé :
 
 ---
 ## 7. Ce qui reste à décider ou à faire
+
+**État au 03/12 (capture de la console par l'utilisateur)** : application OAuth **vérifiée par Google** ; domaine vérifié ; contacts à jour ; flux OAuth sécurisés. Seul avertissement : aucun compte de facturation Cloud associé, ce qui n'est pas requis pour l'upload ni pour la demande de quota (ne pas en ajouter : plafond de coût 2 €). Reste : l'alerte de quota (étape 9). Le formulaire de quota (§ 5) est mis de côté : `videos.insert` a désormais son propre compteur de 100 envois par jour par défaut, suffisant pour la beta.
+
 
 | Qui | Quoi |
 |---|---|

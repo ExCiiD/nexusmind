@@ -852,3 +852,56 @@ model TeamWeeklyAward {
   @@unique([teamId, kind, weekKey])
   @@index([teamId, weekKey])
 }
+
+/// 03/12/2026 · session sheets of outside games (.rofl of pros or amateur tournaments, not ours). Local only: never
+/// synced nor backed up (raw Riot puuids in the players). docs/prod/RAPPORT_ROFL_EXTERIEURS_03-12.md.
+model ExternalSeries {
+  id              String         @id @default(cuid())
+  name            String
+  /// JSON array of the followed team's Riot IDs ("name#tag"), chosen in G1 then recognised, correctable.
+  followedRiotIds String         @default("[]")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @default(now()) @updatedAt
+  games           ExternalGame[]
+}
+
+model ExternalGame {
+  id           String         @id @default(cuid())
+  seriesId     String
+  series       ExternalSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  /// 0 = G1, 1 = G2… (file date then match id by default, reorderable)
+  position     Int
+  /// From the file name (EUW1-123.rofl → EUW1_123); null for a renamed file.
+  matchId      String?
+  gameVersion  String
+  gameLengthMs Int
+  fileDate     DateTime?
+  /// The original replay (never copied): reused by « Lancer le replay » while size and hash still match.
+  filePath     String
+  fileSize     Int
+  fileSha256   String
+  /// The whitelisted end-of-game players (roflCore.RoflMetadata.players), JSON.
+  playersJson  String
+  /// The followed team's side in this game (100 / 200), null when not recognised.
+  ourTeamId    Int?
+  createdAt    DateTime       @default(now())
+
+  @@unique([seriesId, fileSha256])
+  @@index([seriesId, position])
+}
+
+/// 03/12/2026 · « Garder en vidéo avant la mise à jour » (electron/main/replayKeep.ts): the video recorded while a
+/// replay played in the client, before a patch makes the .rofl unreadable. key: match:<matchId> or ext:<externalGameId>.
+/// recordingId: the Recording row (source « replay »). Local only.
+model ReplayVideo {
+  key            String   @id
+  matchId        String?
+  externalGameId String?
+  recordingId    String
+  gameVersion    String
+  durationSec    Int
+  createdAt      DateTime @default(now())
+
+  @@index([matchId])
+  @@index([externalGameId])
+}

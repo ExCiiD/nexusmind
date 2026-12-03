@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { GameIconKind } from '@/lib/gameIconCore'
+import { GameIcon } from '@/components/GameIcon'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
 import { useGameStore } from '@/store/useGameStore'
@@ -186,7 +189,7 @@ export function AveragesTab() {
               { label: `${t('detailedStats.laning.xp15')} diff`, value: averages.laning.xpDiff15, diff: true },
               { label: `${t('detailedStats.laning.cs15')} diff`, value: averages.laning.csDiff15, diff: true },
               { label: `${t('detailedStats.laning.dmg15')} diff`, value: averages.laning.damageDiff15, diff: true },
-              { label: t('detailedStats.laning.turretPlates15'), value: averages.laning.turretPlates15 },
+              { label: t('detailedStats.laning.turretPlates15'), value: averages.laning.turretPlates15, icon: 'tower' },
               { label: t('detailedStats.laning.firstBlood'), value: averages.laning.firstBloodRate != null ? `${averages.laning.firstBloodRate} %` : null },
             ]} />
             <AvgCard title={t('detailedStats.economy.title')} rows={[
@@ -208,11 +211,11 @@ export function AveragesTab() {
             <AvgCard title={t('detailedStats.objectives.title')} rows={[
               { label: t('detailedStats.objectives.dmgEpic'), value: averages.objectives.damageToEpicMonsters },
               { label: t('detailedStats.objectives.epicDmgPercent'), value: averages.objectives.teamEpicMonsterDmgPercent != null ? `${averages.objectives.teamEpicMonsterDmgPercent} %` : null },
-              { label: t('detailedStats.objectives.dmgBuild'), value: averages.objectives.damageToBuildings },
-              { label: t('detailedStats.objectives.turretPlates'), value: averages.objectives.turretPlates },
-              { label: t('detailedStats.objectives.inhibitors'), value: averages.objectives.inhibitorTakedowns },
+              { label: t('detailedStats.objectives.dmgBuild'), value: averages.objectives.damageToBuildings, icon: 'tower' },
+              { label: t('detailedStats.objectives.turretPlates'), value: averages.objectives.turretPlates, icon: 'tower' },
+              { label: t('detailedStats.objectives.inhibitors'), value: averages.objectives.inhibitorTakedowns, icon: 'inhibitor' },
               { label: t('detailedStats.objectives.stolen'), value: averages.objectives.objectivesStolen },
-              { label: t('detailedStats.objectives.firstTower'), value: averages.objectives.firstTowerRate != null ? `${averages.objectives.firstTowerRate} %` : null },
+              { icon: 'tower', label: t('detailedStats.objectives.firstTower'), value: averages.objectives.firstTowerRate != null ? `${averages.objectives.firstTowerRate} %` : null },
             ]} />
             <AvgCard title={t('detailedStats.vision.title')} rows={[
               { label: t('detailedStats.vision.vsPerMin'), value: averages.vision.visionScorePerMin },
@@ -295,7 +298,7 @@ function MoveStat({ move, positive }: { move: Move | null; positive: boolean }) 
   return (
     <div className="min-w-0 px-3 py-2">
       <div className="truncate text-[11px] text-ink-low">{positive ? t('statsAvg.highlights.improved') : t('statsAvg.highlights.regressed')}</div>
-      <div className="truncate text-[13px] font-semibold leading-snug text-ink-hi" title={move.row.label}>{move.row.label}</div>
+      <div className="truncate text-[13px] font-semibold leading-snug text-ink-hi" title={statRowLabel(t, move.row.id)}>{statRowLabel(t, move.row.id)}</div>
       <span className={cn('block text-[11px] font-semibold tabular-nums', positive ? 'text-win' : 'text-grave')}>
         {positive ? '▲' : '▼'} {move.diff > 0 ? '+' : ''}{fmt(Number(move.diff.toFixed(1)))}
       </span>
@@ -304,7 +307,7 @@ function MoveStat({ move, positive }: { move: Move | null; positive: boolean }) 
 }
 
 /** One family of averages; the measures without data are grouped on one dim line (Lot 16). */
-function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; value: any; diff?: boolean }> }) {
+function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; value: any; diff?: boolean; icon?: GameIconKind }> }) {
   const { t } = useTranslation()
   const shown = rows.filter((r) => r.value !== null && r.value !== undefined)
   const empty = rows.filter((r) => r.value === null || r.value === undefined)
@@ -314,7 +317,7 @@ function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; 
       <dl className="divide-y divide-rule/60">
         {shown.map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3 py-[3px]">
-            <dt className="min-w-0 truncate text-[12.5px] text-ink">{row.label}</dt>
+            <dt className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink">{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="truncate">{row.label}</span></dt>
             <dd className={cn('text-[13px] font-semibold tabular-nums',
               row.diff && typeof row.value === 'number' ? (row.value > 0 ? 'text-win' : row.value < 0 ? 'text-grave' : 'text-ink-hi') : 'text-ink-hi')}>
               {row.diff && typeof row.value === 'number' && row.value > 0 ? `+${nf(row.value)}` : typeof row.value === 'number' ? nf(row.value) : row.value}
@@ -333,43 +336,82 @@ function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; 
 
 /* ─── Progression Tab ─── */
 
+type StatRowId = 'winRate' | 'kills' | 'deaths' | 'assists' | 'xpMin' | 'csMin' | 'goldMin' | 'dmg15' | 'dmgMin15' | 'xpMin15' | 'goldDiff15' | 'xpDiff15' | 'csDiff15' | 'dmgDiff15' | 'plates15' | 'platesTotal' | 'kp' | 'dmgMin' | 'epicDmg' | 'epicDmgPct' | 'buildingDmg' | 'inhibs' | 'teamDmgPct' | 'soloKills' | 'visionMin' | 'controlWards' | 'wardsPlaced' | 'wardsDestroyed' | 'skillshots'
+
 interface StatRowDef {
-  label: string
+  /** 03/12: the row's label is translated (statRowLabel), no longer English written in the code. */
+  id: StatRowId
   path: (s: any) => number | null
   higherIsBetter?: boolean
   format?: (v: number) => string
+  icon?: GameIconKind
+}
+
+/** The row's name in the UI language (literal keys: the i18n check reads them). */
+function statRowLabel(t: TFunction, id: StatRowId): string {
+  switch (id) {
+    case 'winRate': return t('statsAvg.rows.winRate')
+    case 'kills': return t('statsAvg.rows.kills')
+    case 'deaths': return t('statsAvg.rows.deaths')
+    case 'assists': return t('statsAvg.rows.assists')
+    case 'xpMin': return t('statsAvg.rows.xpMin')
+    case 'csMin': return t('statsAvg.rows.csMin')
+    case 'goldMin': return t('statsAvg.rows.goldMin')
+    case 'dmg15': return t('statsAvg.rows.dmg15')
+    case 'dmgMin15': return t('statsAvg.rows.dmgMin15')
+    case 'xpMin15': return t('statsAvg.rows.xpMin15')
+    case 'goldDiff15': return t('statsAvg.rows.goldDiff15')
+    case 'xpDiff15': return t('statsAvg.rows.xpDiff15')
+    case 'csDiff15': return t('statsAvg.rows.csDiff15')
+    case 'dmgDiff15': return t('statsAvg.rows.dmgDiff15')
+    case 'plates15': return t('statsAvg.rows.plates15')
+    case 'platesTotal': return t('statsAvg.rows.platesTotal')
+    case 'kp': return t('statsAvg.rows.kp')
+    case 'dmgMin': return t('statsAvg.rows.dmgMin')
+    case 'epicDmg': return t('statsAvg.rows.epicDmg')
+    case 'epicDmgPct': return t('statsAvg.rows.epicDmgPct')
+    case 'buildingDmg': return t('statsAvg.rows.buildingDmg')
+    case 'inhibs': return t('statsAvg.rows.inhibs')
+    case 'teamDmgPct': return t('statsAvg.rows.teamDmgPct')
+    case 'soloKills': return t('statsAvg.rows.soloKills')
+    case 'visionMin': return t('statsAvg.rows.visionMin')
+    case 'controlWards': return t('statsAvg.rows.controlWards')
+    case 'wardsPlaced': return t('statsAvg.rows.wardsPlaced')
+    case 'wardsDestroyed': return t('statsAvg.rows.wardsDestroyed')
+    case 'skillshots': return t('statsAvg.rows.skillshots')
+  }
 }
 
 const STAT_ROWS: StatRowDef[] = [
-  { label: 'Win Rate %', path: (s) => s.meta?.winRate, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'KDA (kills)', path: (s) => s.meta?.avgKills, higherIsBetter: true },
-  { label: 'KDA (deaths)', path: (s) => s.meta?.avgDeaths, higherIsBetter: false },
-  { label: 'KDA (assists)', path: (s) => s.meta?.avgAssists, higherIsBetter: true },
-  { label: 'XP/min', path: (s) => s.economy?.xpPerMin, higherIsBetter: true },
-  { label: 'CS/min', path: (s) => s.economy?.csPerMin, higherIsBetter: true },
-  { label: 'Gold/min', path: (s) => s.economy?.goldPerMin, higherIsBetter: true },
-  { label: 'DMG @15', path: (s) => s.laning?.damage15, higherIsBetter: true },
-  { label: 'DMG/min @15', path: (s) => s.laning?.damagePerMin15, higherIsBetter: true },
-  { label: 'XP/min @15', path: (s) => s.laning?.xpPerMin15, higherIsBetter: true },
-  { label: 'Gold Diff @15', path: (s) => s.laning?.goldDiff15, higherIsBetter: true },
-  { label: 'XP Diff @15', path: (s) => s.laning?.xpDiff15, higherIsBetter: true },
-  { label: 'CS Diff @15', path: (s) => s.laning?.csDiff15, higherIsBetter: true },
-  { label: 'DMG Diff @15', path: (s) => s.laning?.damageDiff15, higherIsBetter: true },
-  { label: 'Turret Plates @15', path: (s) => s.laning?.turretPlates15, higherIsBetter: true },
-  { label: 'Turret Plates Total', path: (s) => s.objectives?.turretPlates, higherIsBetter: true },
-  { label: 'Kill Part. %', path: (s) => s.combat?.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'DMG/min', path: (s) => s.combat?.damagePerMin, higherIsBetter: true },
-  { label: 'Epic Monster DMG', path: (s) => s.objectives?.damageToEpicMonsters, higherIsBetter: true },
-  { label: 'Epic Monster DMG %', path: (s) => s.objectives?.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'Building DMG', path: (s) => s.objectives?.damageToBuildings, higherIsBetter: true },
-  { label: 'Inhibitors', path: (s) => s.objectives?.inhibitorTakedowns, higherIsBetter: true },
-  { label: '% Team DMG', path: (s) => s.combat?.teamDamagePercent, higherIsBetter: true, format: (v) => `${v}%` },
-  { label: 'Solo Kills', path: (s) => s.combat?.soloKills, higherIsBetter: true },
-  { label: 'Vision Score/min', path: (s) => s.vision?.visionScorePerMin, higherIsBetter: true },
-  { label: 'Control Wards', path: (s) => s.vision?.controlWardsPurchased, higherIsBetter: true },
-  { label: 'Wards Placed', path: (s) => s.vision?.wardsPlaced, higherIsBetter: true },
-  { label: 'Wards Destroyed', path: (s) => s.vision?.wardsDestroyed, higherIsBetter: true },
-  { label: 'Skillshots Dodged', path: (s) => s.behavioral?.skillshotsDodged, higherIsBetter: true },
+  { id: 'winRate', path: (s) => s.meta?.winRate, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'kills', path: (s) => s.meta?.avgKills, higherIsBetter: true },
+  { id: 'deaths', path: (s) => s.meta?.avgDeaths, higherIsBetter: false },
+  { id: 'assists', path: (s) => s.meta?.avgAssists, higherIsBetter: true },
+  { id: 'xpMin', path: (s) => s.economy?.xpPerMin, higherIsBetter: true },
+  { id: 'csMin', path: (s) => s.economy?.csPerMin, higherIsBetter: true },
+  { id: 'goldMin', path: (s) => s.economy?.goldPerMin, higherIsBetter: true },
+  { id: 'dmg15', path: (s) => s.laning?.damage15, higherIsBetter: true },
+  { id: 'dmgMin15', path: (s) => s.laning?.damagePerMin15, higherIsBetter: true },
+  { id: 'xpMin15', path: (s) => s.laning?.xpPerMin15, higherIsBetter: true },
+  { id: 'goldDiff15', path: (s) => s.laning?.goldDiff15, higherIsBetter: true },
+  { id: 'xpDiff15', path: (s) => s.laning?.xpDiff15, higherIsBetter: true },
+  { id: 'csDiff15', path: (s) => s.laning?.csDiff15, higherIsBetter: true },
+  { id: 'dmgDiff15', path: (s) => s.laning?.damageDiff15, higherIsBetter: true },
+  { id: 'plates15', path: (s) => s.laning?.turretPlates15, higherIsBetter: true, icon: 'tower' },
+  { id: 'platesTotal', path: (s) => s.objectives?.turretPlates, higherIsBetter: true, icon: 'tower' },
+  { id: 'kp', path: (s) => s.combat?.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'dmgMin', path: (s) => s.combat?.damagePerMin, higherIsBetter: true },
+  { id: 'epicDmg', path: (s) => s.objectives?.damageToEpicMonsters, higherIsBetter: true },
+  { id: 'epicDmgPct', path: (s) => s.objectives?.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'buildingDmg', path: (s) => s.objectives?.damageToBuildings, higherIsBetter: true, icon: 'tower' },
+  { id: 'inhibs', path: (s) => s.objectives?.inhibitorTakedowns, higherIsBetter: true, icon: 'inhibitor' },
+  { id: 'teamDmgPct', path: (s) => s.combat?.teamDamagePercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'soloKills', path: (s) => s.combat?.soloKills, higherIsBetter: true },
+  { id: 'visionMin', path: (s) => s.vision?.visionScorePerMin, higherIsBetter: true },
+  { id: 'controlWards', path: (s) => s.vision?.controlWardsPurchased, higherIsBetter: true },
+  { id: 'wardsPlaced', path: (s) => s.vision?.wardsPlaced, higherIsBetter: true },
+  { id: 'wardsDestroyed', path: (s) => s.vision?.wardsDestroyed, higherIsBetter: true },
+  { id: 'skillshots', path: (s) => s.behavioral?.skillshotsDodged, higherIsBetter: true },
 ]
 
 /**
@@ -409,8 +451,8 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
         const good = row.higherIsBetter === false ? diff < 0 : diff > 0
         const bad = row.higherIsBetter === false ? diff > 0 : diff < 0
         return (
-          <div key={row.label} className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-[13px] last:border-b-0">
-            <span className="truncate text-ink">{row.label}</span>
+          <div key={row.id} className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-[13px] last:border-b-0">
+            <span className="flex min-w-0 items-center gap-1.5 text-ink">{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="truncate">{statRowLabel(t, row.id)}</span></span>
             <span className="text-right tabular-nums text-ink-low">{fmt(a as number)}</span>
             <span className="text-right font-semibold tabular-nums text-ink-hi">{fmt(b as number)}</span>
             <span className={cn('text-right font-semibold tabular-nums', good ? 'text-win' : bad ? 'text-fatale' : 'text-ink-low')}>
@@ -427,11 +469,11 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-low">
         <span>{t('statsAvg.progTable.compareFrom')}</span>
         <select value={baseIdx} onChange={(e) => setBaseIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareFrom')}>
-          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)} ({t('statsAvg.avgOf', { count: s.gameCount })})</option>)}
+          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)}{typeof s.gameCount === 'number' ? ` (${t('statsAvg.avgOf', { count: s.gameCount })})` : ''}</option>)}
         </select>
         <span>{t('statsAvg.progTable.compareTo')}</span>
         <select value={targetIdx} onChange={(e) => setTargetIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareTo')}>
-          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)} ({t('statsAvg.avgOf', { count: s.gameCount })})</option>)}
+          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)}{typeof s.gameCount === 'number' ? ` (${t('statsAvg.avgOf', { count: s.gameCount })})` : ''}</option>)}
         </select>
         <span className="ml-auto">{t('statsAvg.progTable.counts', { valued: valued.length, empty: empty.length })}</span>
       </div>
@@ -441,7 +483,7 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
       </div>
       {empty.length > 0 && (
         <p className="rounded-lg border border-rule px-3.5 py-2 text-[12.5px] text-ink-low">
-          {t('statsAvg.progTable.noData')} {empty.map((r) => r.row.label).join(', ')}.
+          {t('statsAvg.progTable.noData')} {empty.map((r) => statRowLabel(t, r.row.id)).join(', ')}.
         </p>
       )}
     </div>

@@ -5,6 +5,18 @@
 import { getSupabase, isCloudConfigured } from './cloud/supabase'
 import { setOurTeamId } from '../../src/lib/teamSessionsCore'
 
+/** This PC's recording of a match, queued as a session POV when a group asks for it (youtubeAutoUpload). Never throws. */
+async function queuePovOfMatch(matchId: string): Promise<void> {
+  try {
+    const { getPrisma } = await import('./database')
+    const game = await getPrisma().game.findUnique({ where: { matchId }, select: { id: true } })
+    const rec = game ? await getPrisma().recording.findUnique({ where: { gameId: game.id }, select: { id: true } }) : null
+    if (!rec) return
+    const { queueSessionPov } = await import('./youtubeAutoUpload')
+    await queueSessionPov(rec.id)
+  } catch { /* the POV is only a convenience */ }
+}
+
 /** Fills the empty team session games of this match; returns how many were filled. */
 export async function uploadTeamMatchJson(matchId: string, match: unknown, selfTeamId?: 100 | 200): Promise<number> {
   if (!isCloudConfigured()) return 0
@@ -24,6 +36,8 @@ export async function uploadTeamMatchJson(matchId: string, match: unknown, selfT
       if (selfTeamId) await setOurTeamId(sb, row.id, selfTeamId).catch(() => {})
     }
     console.log(`[main] data of ${matchId} uploaded to ${filled} team game(s)`)
+    // 03/12: the session game exists now: this PC's recording of it may go up as the player's POV.
+    if (filled > 0) void queuePovOfMatch(matchId)
   } catch (err) {
     console.warn('[main] uploadTeamMatchJson failed:', (err as Error)?.message)
   }

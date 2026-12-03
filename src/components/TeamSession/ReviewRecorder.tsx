@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/useToast'
 import { collabErrorKey } from '@/lib/collab'
 import type { ReviewStatus, TeamSessionReview, TeamSessionReviewPatch } from '@/lib/teamSessionReviews'
 import { useYoutubeUploadAvailable } from '@/hooks/useYoutubeUploadAvailable'
+import { TranscriptActions } from '@/components/TeamSession/TranscriptActions'
 
 interface Props {
   title: string
@@ -229,6 +230,10 @@ export function ReviewRecorder({ title, review, onCreate, onUpdate, onSkip, auto
               rows={4}
               placeholder={t('teamSession.review.transcriptPlaceholder', { defaultValue: 'Transcript (editable)…' })}
             />
+            {review && (
+              <TranscriptActions canManage onChanged={(text) => setTranscriptDraft(text ?? '')}
+                review={{ id: review.id, transcript: transcriptDraft || null, recordingLocalPath: review.recordingLocalPath }} />
+            )}
             <Textarea
               value={summaryDraft}
               onChange={(e) => setSummaryDraft(e.target.value)}

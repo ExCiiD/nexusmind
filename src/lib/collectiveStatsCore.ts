@@ -11,16 +11,18 @@
  *    period and source (the same builders as the sheets: teamCollectiveStatsCore, playerSessionStatsCore);
  *  - 02/12 (decision): « Exclure les flex », the same shape without the flex games, from the games already loaded.
  */
+import { memberMatcher, type MemberAccount } from './memberMatch'
 import { aggregateMatchLike, type MatchLike } from './scoutingCore'
 import { normalizeRole } from './teamIdentity'
 import { referenceMedian, type RankReferenceTable } from './rankReferenceCore'
 import type { SynergyPlayerStats } from './synergyStats'
 import { buildSessionCollective, type SessionCollective } from './teamCollectiveStatsCore'
-import { buildPlayerSessionStats, type PlayerGameInput, type PlayerSessionTotals } from './playerSessionStatsCore'
+import { RADAR_AXES, buildPlayerSessionStats, type PlayerGameInput, type PlayerSessionTotals, type RadarAxisKey } from './playerSessionStatsCore'
 import type { RiotIdMember } from './teamSessionStatsCore'
 
 export type CollectiveSource = 'all' | 'flex' | 'scrim' | 'tournament'
-export type CollectivePeriod = '7d' | '30d' | 'split'
+/** Lot 20 (03/12): « Saison » joins the list (the same periods as Sessions d'équipe). */
+export type CollectivePeriod = '7d' | '30d' | 'split' | 'season'
 export type GameSource = 'flex' | 'scrim' | 'tournament'
 
 export interface CollectiveStatsOptions {
@@ -87,6 +89,11 @@ export interface SheetPlayerFigures {
   role: string
   gamesCounted: number
   total: Omit<PlayerSessionTotals, 'base' | 'diffSeries'>
+  /**
+   * Lot 20 (03/12): the player's Empreinte, raw values per axis (the mean of the games against a lane opponent, as the
+   * sheet's radar reads them); an axis unknown in every game is null. Absent on a figure built before.
+   */
+  radarRaw?: Record<RadarAxisKey, number | null> | null
 }
 export interface SessionSheets {
   sessions: number
@@ -113,24 +120,38 @@ export interface CollectiveStats {
   reference: TeamReference | null
   /** 02/12: the session sheets' figures over the period and source; null when no session game is in it. */
   sessionSheets: SessionSheets | null
+  /**
+   * Lot 20 (03/12): the same figures over the PREVIOUS_SESSIONS team sessions just before the window (same source), for
+   * « vs les 4 sessions d'avant »; null without an earlier session.
+   */
+  previousSessionSheets?: SessionSheets | null
   /** 02/12, source « all » only: the same shape without the flex games (« Exclure les flex »), no extra request. */
   withoutFlex: CollectiveStats | null
 }
 
-export interface CollectiveMember { id: string; displayName: string; ign: string | null; role: string; puuid: string | null; guestId?: string | null }
+export interface CollectiveMember {
+  id: string; displayName: string; ign: string | null; role: string; puuid: string | null; guestId?: string | null
+  /** 02/12: the tag of the main Riot ID and the linked accounts known (memberMatch.ts). */
+  tagLine?: string | null
+  accounts?: readonly MemberAccount[] | null
+}
 
 const DAY = 86_400_000
 export const WEEKS = 8
-const PERIOD_DAYS: Record<Exclude<CollectivePeriod, 'split'>, number> = { '7d': 7, '30d': 30 }
+const PERIOD_DAYS: Record<Exclude<CollectivePeriod, 'split' | 'season'>, number> = { '7d': 7, '30d': 30 }
 
 /** Current season start (1 January UTC): « Split » until the engine has split dates. */
+/** Lot 20: the sessions « vs les 4 sessions d'avant » compares with. */
+export const PREVIOUS_SESSIONS = 4
+
 export function splitStartMs(now: number): number {
   return Date.UTC(new Date(now).getUTCFullYear(), 0, 1)
 }
 
 export function periodWindows(period: CollectivePeriod, now: number): { window: Window; previous: Window | null } {
   const to = now + 1
-  if (period === 'split') return { window: { from: splitStartMs(now), to }, previous: null }
+  // « Saison » and « Split » start on the season start until the engine has split dates.
+  if (period === 'split' || period === 'season') return { window: { from: splitStartMs(now), to }, previous: null }
   const len = PERIOD_DAYS[period] * DAY
   return { window: { from: to - len, to }, previous: { from: to - 2 * len, to: to - len } }
 }
@@ -150,17 +171,9 @@ export function loadFrom(period: CollectivePeriod, now: number): number {
 export const inWindow = (m: DatedMatch, w: Window) => m.playedAt != null && m.playedAt >= w.from && m.playedAt < w.to
 const ofSource = (m: DatedMatch, s: CollectiveSource) => s === 'all' || m.source === s
 
-/** The member a participant is (same rule as aggregateMatchLike: puuid, then game name / display name). */
+/** The member a participant is (the same rule as aggregateMatchLike: memberMatch.ts). */
 function matcher(members: readonly CollectiveMember[]) {
-  const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
-  const byPuuid = new Map<string, CollectiveMember>()
-  const byName = new Map<string, CollectiveMember>()
-  for (const m of members) {
-    if (m.puuid) byPuuid.set(m.puuid, m)
-    if (m.ign) byName.set(norm(m.ign), m)
-    if (m.displayName) byName.set(norm(m.displayName), m)
-  }
-  return (p: any): CollectiveMember | undefined => (p?.puuid && byPuuid.get(p.puuid)) || (p?.playerName ? byName.get(norm(p.playerName)) : undefined)
+  return memberMatcher(members)
 }
 
 /** Our side of a game: the side with at least `minTogether` roster players (aggregateMatchLike's rule), else null. */
@@ -260,10 +273,12 @@ export function sessionSheets(games: readonly DatedSessionGame[], sheetMembers: 
   const players = buildPlayerSessionStats(inputs, [...sheetMembers]).filter((p) => p.source === 'team' && p.gamesCounted > 0).map((p) => {
     const m = sheetById.get(p.memberId)
     const { base: _base, diffSeries: _series, ...total } = p.total
+    const raw = Object.fromEntries(RADAR_AXES.map((k) => [k, p.radar.find((a) => a.key === k)?.playerRaw ?? null])) as Record<RadarAxisKey, number | null>
     return {
       sheetMemberId: p.memberId,
       memberId: (m?.puuid && rowByPuuid.get(m.puuid)) || (m?.guestId && rowByGuest.get(m.guestId)) || null,
       displayName: p.displayName, role: p.role, gamesCounted: p.gamesCounted, total,
+      radarRaw: p.radar.length ? raw : null,
     }
   })
   let teamFigures: SheetTeamFigures | null = null
@@ -286,7 +301,7 @@ export function collectiveStats(
   const { window, previous } = periodWindows(opts.period, opts.now)
   const bySource = all.filter((m) => ofSource(m, opts.source))
   // Split: an imported game without date counts (it is of the season); 7 d / 30 d need a date.
-  const current = bySource.filter((m) => inWindow(m, window) || (opts.period === 'split' && m.playedAt == null))
+  const current = bySource.filter((m) => inWindow(m, window) || ((opts.period === 'split' || opts.period === 'season') && m.playedAt == null))
   const prev = previous ? bySource.filter((m) => inWindow(m, previous)) : []
   const weeks = weekWindows(opts.now)
   const weekGames = weeks.map((w) => bySource.filter((m) => inWindow(m, w)))
@@ -313,8 +328,13 @@ export function collectiveStats(
   })
 
   const team = teamKpis(members, current, minTogether)
-  const sheetGames = (opts.sessions?.games ?? []).filter((g) => (opts.source === 'all' || g.source === opts.source)
-    && (inWindow(g as unknown as DatedMatch, window) || (opts.period === 'split' && g.playedAt == null)))
+  const bySourceSheets = (opts.sessions?.games ?? []).filter((g) => opts.source === 'all' || g.source === opts.source)
+  const sheetGames = bySourceSheets.filter((g) => inWindow(g as unknown as DatedMatch, window) || ((opts.period === 'split' || opts.period === 'season') && g.playedAt == null))
+  // Lot 20: the sessions just before the window, the latest first (a session is dated by its last game).
+  const lastOf = new Map<string, number>()
+  for (const g of bySourceSheets) if (g.playedAt != null && g.playedAt < window.from) lastOf.set(g.sessionId, Math.max(lastOf.get(g.sessionId) ?? 0, g.playedAt))
+  const before = new Set([...lastOf.entries()].sort((a, b) => b[1] - a[1]).slice(0, PREVIOUS_SESSIONS).map(([id]) => id))
+  const previousSheetGames = bySourceSheets.filter((g) => before.has(g.sessionId) && g.playedAt != null && g.playedAt < window.from)
   const withoutFlex = opts.source === 'all' && !opts.noVariant
     ? collectiveStats(members, all.filter((m) => m.source !== 'flex'), {
       ...opts, noVariant: true,
@@ -334,6 +354,7 @@ export function collectiveStats(
     players,
     reference: teamReference(opts.reference ?? null),
     sessionSheets: opts.sessions ? sessionSheets(sheetGames, opts.sessions.members, members) : null,
+    previousSessionSheets: opts.sessions ? sessionSheets(previousSheetGames, opts.sessions.members, members) : null,
     withoutFlex,
   }
 }

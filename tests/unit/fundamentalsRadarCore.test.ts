@@ -12,17 +12,36 @@ function stats(overrides: Partial<{ kills: number; deaths: number; assists: numb
 }
 
 describe('buildFundamentalsRadar', () => {
-  it('maps all 9 axes in the documented order', () => {
+  it('maps all 10 axes in the documented order (DECISIONS 03/12)', () => {
     const points = buildFundamentalsRadar(stats({}), stats({}))
-    expect(points.map((p) => p.key)).toEqual(['kda', 'csm', 'goldm', 'dmgm', 'kp', 'fb', 'cs15', 'xp15', 'gold15'])
-    expect(RADAR_AXES).toHaveLength(9)
+    expect(points.map((p) => p.key)).toEqual(['kp', 'kda', 'dmgm', 'eff', 'goldm', 'csm', 'gold15', 'cs15', 'xp15', 'fb'])
+    expect(RADAR_AXES).toHaveLength(10)
+  })
+
+  it('reads Eff as damage to champions per gold earned', () => {
+    const eff = buildFundamentalsRadar(stats({ damagePerMin: 680, goldPerMin: 400 }), null).find((p) => p.key === 'eff')!
+    expect(eff.recentRaw).toBeCloseTo(1.7)
+    expect(buildFundamentalsRadar(stats({ goldPerMin: 0 }), null).find((p) => p.key === 'eff')!.recentRaw).toBeNull()
+  })
+
+  it('draws the 3 categories in their sectors: Combat centred on the top, Économie bottom right, Laning phase bottom left', async () => {
+    const { radarAxisAngle, radarSectors } = await import('../../src/lib/fundamentalsRadarCore')
+    const n = RADAR_AXES.length
+    const deg = (i: number) => (radarAxisAngle(i, n) * 180) / Math.PI
+    const sectors = radarSectors(RADAR_AXES.map((a) => a.category))
+    expect(sectors.map((s) => [s.category, s.from, s.to])).toEqual([['combat', 0, 3], ['economy', 4, 5], ['laning', 6, 9]])
+    // Combat: its middle is the top (-90°). Économie: right / bottom right. Laning phase: bottom / left.
+    expect((deg(0) + deg(3)) / 2).toBeCloseTo(-90)
+    expect(deg(4)).toBeCloseTo(0)
+    expect(deg(5)).toBeCloseTo(36)
+    expect((deg(6) + deg(9)) / 2).toBeCloseTo(126)
   })
 
   it('computes KDA as (kills+assists)/deaths, and falls back to kills+assists on a perfect (0-death) average', () => {
-    const [kda] = buildFundamentalsRadar(stats({ kills: 6, deaths: 4, assists: 8 }), null)
+    const kda = buildFundamentalsRadar(stats({ kills: 6, deaths: 4, assists: 8 }), null).find((p) => p.key === 'kda')!
     expect(kda.recentRaw).toBeCloseTo((6 + 8) / 4)
 
-    const [perfect] = buildFundamentalsRadar(stats({ kills: 6, deaths: 0, assists: 8 }), null)
+    const perfect = buildFundamentalsRadar(stats({ kills: 6, deaths: 0, assists: 8 }), null).find((p) => p.key === 'kda')!
     expect(perfect.recentRaw).toBe(14)
   })
 
@@ -72,9 +91,10 @@ describe('radarPolygonPoints', () => {
 })
 
 describe('support radar', () => {
-  it('Empreinte KPIs are LOCKED (user, 02/12): the same 9 axes for every role, support included', async () => {
+  it('Empreinte KPIs are LOCKED (user, redefined 03/12): the same 10 axes in 3 categories for every role, support included', async () => {
     const { radarAxesForRole, SUPPORT_RADAR_AXES, RADAR_AXES } = await import('../../src/lib/fundamentalsRadarCore')
-    expect(RADAR_AXES.map((a) => a.label)).toEqual(['KDA', 'CS/m', 'Gold/m', 'DMG/m', 'KP', 'FB', 'CS@15', 'XP@15', 'Gold@15'])
+    expect(RADAR_AXES.map((a) => a.label)).toEqual(['KP', 'KDA', 'DMG/m', 'Eff', 'Gold/m', 'CS/m', 'Gold@15', 'CS@15', 'XP@15', 'FB'])
+    expect(RADAR_AXES.map((a) => a.category)).toEqual(['combat', 'combat', 'combat', 'combat', 'economy', 'economy', 'laning', 'laning', 'laning', 'laning'])
     expect(radarAxesForRole('UTILITY')).toBe(RADAR_AXES)
     expect(radarAxesForRole('JUNGLE')).toBe(RADAR_AXES)
     expect(radarAxesForRole(null)).toBe(RADAR_AXES)

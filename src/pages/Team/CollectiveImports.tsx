@@ -7,15 +7,18 @@
  *   captured by the team sessions (`autoCaptured`, an imported copy of the same game wins). Delete is for the staff
  *   (owner, coach, manager); deleting a captured game also removes it from its session, the dialog says so.
  * On a build without the import (the web), the button is hidden.
+ * 03/12: « Lancer le replay » on a .rofl game (desktop only): League's replay player opens on it. Greyed with the reason
+ * (client closed, in game, patching, older patch…); when the file is not in the client's replay folder, the player
+ * picks it (electron/main/replayWatch.ts).
  */
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { AlertTriangle, FolderOpen, Loader2, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, FolderOpen, Loader2, Play, Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/hooks/useToast'
-import type { CustomGame, Team } from '@/lib/ipc'
+import type { CustomGame, ReplayWatchCode, Team } from '@/lib/ipc'
 import { fmtDate } from '@/lib/format'
 import { isRoflFileName, roflSlices } from '@/lib/roflSlices'
 import { cn } from '@/lib/utils'
@@ -26,6 +29,7 @@ type GameType = 'scrim' | 'tournament'
 export const ImportSlotContext = createContext<HTMLElement | null>(null)
 const canImport = () => typeof window.api.importCustomGameCsv === 'function'
 const canDelete = () => typeof window.api.deleteCustomGame === 'function'
+const canWatch = () => typeof window.api.replayWatch === 'function' && typeof window.api.replayWatchStatus === 'function'
 
 /** Imported games of both types, newest first; `reload` after an import or a delete. */
 export function useImportedGames(teamId: string) {
@@ -133,6 +137,29 @@ export function ImportedGamesDrawer({ open, onOpenChange, games, onDeleted, staf
   }
   const deletable = canDelete() && staff
   const confirmGame = games?.find((g) => g.id === confirmId) ?? null
+
+  // « Lancer le replay »: what each .rofl game's button can do, read when the drawer opens and after a launch.
+  const [watch, setWatch] = useState<Record<string, ReplayWatchCode>>({})
+  const [launching, setLaunching] = useState<string | null>(null)
+  const roflIds = (games ?? []).filter((g) => !g.autoCaptured && isRoflFileName(g.sourceFile ?? '')).map((g) => g.id)
+  const roflKey = roflIds.join('|')
+  const refreshWatch = useCallback(async () => {
+    if (!canWatch() || !roflKey) { setWatch({}); return }
+    try { setWatch(await window.api.replayWatchStatus!(roflKey.split('|'))) } catch { setWatch({}) }
+  }, [roflKey])
+  useEffect(() => { if (open) void refreshWatch() }, [open, refreshWatch])
+  const launch = async (id: string) => {
+    setLaunching(id)
+    try {
+      const code = await window.api.replayWatch!(id)
+      if (code !== 'ok' && code !== 'canceled') toast({ title: t('team.collective.imports.replay.failed'), description: t(`team.collective.imports.replay.why.${code}`), variant: 'destructive' })
+    } catch {
+      toast({ title: t('team.collective.imports.replay.failed'), description: t('team.collective.imports.replay.why.failed'), variant: 'destructive' })
+    } finally {
+      setLaunching(null)
+      void refreshWatch()
+    }
+  }
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -159,6 +186,18 @@ export function ImportedGamesDrawer({ open, onOpenChange, games, onDeleted, staf
                       </span>
                       <span className="shrink-0 tabular-nums text-ink-low">{Math.round(g.durationSec / 60)} min</span>
                       <span className="shrink-0 text-ink-low">{fmtDate(g.gameDate ?? g.importedAt)}</span>
+                      {watch[g.id] && (() => {
+                        const code = watch[g.id]
+                        const usable = code === 'ok' || code === 'pick'
+                        const label = usable ? t(code === 'ok' ? 'team.collective.imports.replay.watch' : 'team.collective.imports.replay.pick') : t(`team.collective.imports.replay.why.${code}`)
+                        return (
+                          <button type="button" disabled={!usable || launching != null} onClick={() => void launch(g.id)}
+                            className="shrink-0 text-ink-low hover:text-ink-hi disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
+                            title={label} aria-label={label} data-replay-watch={code}>
+                            {launching === g.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                          </button>
+                        )
+                      })()}
                       {deletable && (
                         <button type="button" onClick={() => setConfirmId(g.id)} className="shrink-0 text-ink-low hover:text-grave focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" title={t('common.delete')} aria-label={t('common.delete')}>
                           <Trash2 className="h-3.5 w-3.5" />

@@ -10,7 +10,8 @@
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { useChampionIconUrl } from '@/hooks/useChampionIconUrl'
-import { Sword, Shield, Eye, Coins, Zap, Activity } from 'lucide-react'
+import { Sword, Shield, Eye, Zap } from 'lucide-react'
+import { GameIcon } from '@/components/GameIcon'
 import { cn } from '@/lib/utils'
 import type { SynergyPlayerStats } from '@/lib/ipc'
 import { wrPill } from '@/lib/winrate'
@@ -36,18 +37,18 @@ export function SynergyPlayerCard({ player, matchCount }: { player: SynergyPlaye
       <Section title={t('team.stats.averages', { defaultValue: 'Averages' })}>
         <div className="grid grid-cols-3 gap-1.5">
           <StatTile
-            icon={<Sword className="h-3 w-3" />}
+            icon={<GameIcon kind="kills" size={12} label="" />}
             label={t('team.stats.kda', { defaultValue: 'KDA' })}
             value={nf(player.averages.kda, 2)}
             hint={`${nf(player.averages.kills, 1)} / ${nf(player.averages.deaths, 1)} / ${nf(player.averages.assists, 1)}`}
           />
           <StatTile
-            icon={<Activity className="h-3 w-3" />}
+            icon={<GameIcon kind="minions" size={12} label="" />}
             label={t('team.stats.csPerMin', { defaultValue: 'CS/min' })}
             value={nf(player.averages.csPerMin, 1)}
           />
           <StatTile
-            icon={<Coins className="h-3 w-3" />}
+            icon={<GameIcon kind="gold" size={12} label="" />}
             label={t('team.stats.goldPerMin', { defaultValue: 'Gold/min' })}
             value={nf(Math.round(player.averages.goldPerMin))}
           />

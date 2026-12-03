@@ -71,6 +71,25 @@ describe('minimap reader core (02/12)', () => {
     const track = toTrack('M1', det, a)
     expect(track.points[1][0][0]).toBe(60)
   })
+  it('a custom game: the first guess is minutes off (−9 s for a real +114 s, 01/12), the wide range still finds it', () => {
+    const size = 332
+    const truth = initialMap(size, 0.04)
+    const snaps: Snapshot[] = []
+    const det = new Map<number, Detection[]>()
+    const rand = rng(9)
+    for (let m = 1; m <= 25; m++) for (let pid = 1; pid <= 10; pid++) {
+      const px = 20 + rand() * 290, py = 20 + rand() * 290
+      snaps.push({ gameSec: m * 60, pid, pos: applyMap(truth, px, py) })
+      const list = det.get(m * 60 + 114) ?? []
+      list.push({ pid, x: px, y: py, score: 0.9 })
+      det.set(m * 60 + 114, list)
+    }
+    const a = align(det, snaps, -9, size)!
+    expect(a.offsetSec).toBe(114)
+    expect(a.medianErr).toBeLessThan(5)
+    // Without the wide range (the reader before 03/12) the right offset is never tried.
+    expect(align(det, snaps, -9, size, { offsetSearchSec: 40, offsetRangeSec: [0, -1] })?.offsetSec ?? null).not.toBe(114)
+  })
   it('cleaning: an isolated look-alike is dropped, a walkable chain with a sure reading is kept', () => {
     const kept = cleanReadings([[10, 1000, 1000, 90], [11, 1300, 1100, 70], [12, 1600, 1200, 72], [11, 9000, 9000, 70], [30, 5000, 5000, 68], [31, 5100, 5000, 69]])
     expect(kept.map((p) => p[0])).toEqual([10, 11, 12])

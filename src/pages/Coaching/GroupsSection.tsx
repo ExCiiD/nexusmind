@@ -21,6 +21,7 @@ import { parseRiotIdInput } from '@/lib/groupTeamSyncCore'
 import { useWellbeingConsent } from '@/hooks/useWellbeingConsent'
 import { WellbeingConsentDialog } from '@/components/Wellbeing/WellbeingConsentDialog'
 import { DiscordUnlinkButton } from '@/components/team/DiscordUnlinkButton'
+import { PovConsentBlock } from '@/components/TeamSession/sessionPov'
 
 interface Props {
   groups: Group[]
@@ -89,6 +90,8 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
   const [typedRiotId, setTypedRiotId] = useState('')
   const joinRiotId = localRiotId ?? parseRiotIdInput(typedRiotId)
   const [busy, setBusy] = useState<string | null>(null)
+  // 03/12: groups where I publish my session POV on YouTube (the hint then no longer says the videos stay on the PC).
+  const [povOn, setPovOn] = useState<Record<string, boolean>>({})
   const { granted: wellbeingGranted, available: consentApi, set: setWellbeingConsent } = useWellbeingConsent()
   const [consentAskOpen, setConsentAskOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Group | null>(null)
@@ -395,7 +398,9 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                       </div>
                     )
                   })}
-                  <p className="text-xs text-hextech-text-dim">{t('coaching.sharing.hint')}</p>
+                  {/* 03/12: my POV of the team sessions on YouTube (hidden until the server has it). */}
+                  <PovConsentBlock groupId={g.id} disabled={busy !== null} riotStatus={g.members.find((m) => m.userId === myUserId)?.puuidStatus ?? null} onEnabled={(on) => setPovOn((m) => (m[g.id] === on ? m : { ...m, [g.id]: on }))} />
+                  <p className="text-xs text-hextech-text-dim">{t(povOn[g.id] ? 'coaching.sharing.hintPov' : 'coaching.sharing.hint')}</p>
                 </div>
               )}
 

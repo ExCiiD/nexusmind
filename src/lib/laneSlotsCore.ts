@@ -12,11 +12,13 @@ import type { TeamMember } from './ipc'
 import type { RosterEntry, TrialCandidate } from './trials'
 import { LANES, laneOf, type Lane } from './roleOrder'
 import { trialsForRole } from './trialPoolCore'
+import { fullerRiotId, samePerson, type PersonKeys } from './personMatch'
 
 export type PlayerStatus = 'starter' | 'sub' | 'trial'
 
 export type LaneOption =
-  | { key: string; kind: 'member'; status: PlayerStatus | null; member: TeamMember; name: string }
+  /** A team member; `candidate` when they are also a trial candidate (one person: the pool here, the trial there). */
+  | { key: string; kind: 'member'; status: PlayerStatus | null; member: TeamMember; name: string; candidate?: TrialCandidate }
   | { key: string; kind: 'trial'; status: 'trial'; candidate: TrialCandidate; name: string }
 
 export interface LaneSlot {
@@ -42,6 +44,16 @@ export function rosterEntryOf(m: TeamMember, roster: readonly RosterEntry[]): Ro
 
 const RANK: Record<string, number> = { starter: 0, sub: 1, trial: 2 }
 
+const memberRiotId = (m: TeamMember) => (m.ign ? (m.tagLine ? `${m.ign}#${m.tagLine}` : m.ign) : null)
+const memberKeys = (m: TeamMember, roster: readonly RosterEntry[]): PersonKeys => {
+  const e = rosterEntryOf(m, roster)
+  return { guestId: e?.guestId ?? null, puuid: m.puuid ?? e?.puuid ?? null, riotId: memberRiotId(m) ?? e?.riotId ?? null, name: m.displayName }
+}
+export const candidateKeys = (c: TrialCandidate): PersonKeys => ({
+  guestId: c.guest?.id ?? c.guestId ?? null, puuid: c.guest?.puuid ?? null, riotId: c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : null, name: c.displayName,
+})
+const poolSize = (m: TeamMember) => m.champPool?.length ?? 0
+
 /** The five slots, Top to Support. `chosen` = the remembered option key of each lane. */
 export function laneSlots(
   members: readonly TeamMember[],
@@ -50,16 +62,38 @@ export function laneSlots(
   chosen: Partial<Record<Lane, string>> = {},
 ): LaneSlot[] {
   return LANES.map((lane) => {
-    const mem: LaneOption[] = members
-      .filter((m) => laneOf(m.role) === lane)
-      .map((m) => ({ key: memberKey(m.id), kind: 'member' as const, member: m, name: m.displayName, status: rosterEntryOf(m, roster)?.status ?? null }))
+    // One member per person: the line with the most pool wins (a roster line and its copy).
+    const people: Array<{ m: TeamMember; keys: PersonKeys }> = []
+    for (const m of members.filter((x) => laneOf(x.role) === lane)) {
+      const keys = memberKeys(m, roster)
+      const i = people.findIndex((x) => samePerson(x.keys, keys))
+      if (i < 0) people.push({ m, keys })
+      else if (poolSize(m) > poolSize(people[i].m)) people[i] = { m, keys: { ...people[i].keys, ...keys } }
+    }
+    // The active trials of the lane, in the trials picker's order (trialing first, most recent first); a trial
+    // candidate who is also a member merges into the member (the pool) and gives it the trial dates and games.
+    const trialsLeft: TrialCandidate[] = []
+    const merged = new Map<TeamMember, TrialCandidate>()
+    for (const c of trialsForRole([...trials], lane)) {
+      const keys = candidateKeys(c)
+      const owner = people.find((x) => samePerson(x.keys, keys))
+      if (owner) { if (!merged.has(owner.m)) merged.set(owner.m, c) } else if (!trialsLeft.some((t) => samePerson(candidateKeys(t), keys))) trialsLeft.push(c)
+    }
+    const mem: LaneOption[] = people
+      .map(({ m, keys }) => {
+        const c = merged.get(m)
+        const status = rosterEntryOf(m, roster)?.status ?? (c ? 'trial' : null)
+        // A merged person reads by their full Riot ID (the trial file has it); a plain member keeps their name.
+        const name = c ? fullerRiotId(c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : null, keys.riotId, m.displayName) ?? m.displayName : m.displayName
+        return { key: memberKey(m.id), kind: 'member' as const, member: m, name, status, ...(c ? { candidate: c } : {}) }
+      })
       // Starters, subs, trying out, then unknown; ties keep the team's order.
       .sort((a, b) => (RANK[a.status ?? ''] ?? 3) - (RANK[b.status ?? ''] ?? 3))
-    // The active trials of the lane, in the trials picker's order (trialing first, most recent first).
-    const tri: LaneOption[] = trialsForRole([...trials], lane)
+    const tri: LaneOption[] = trialsLeft
       .map((c) => ({ key: trialKey(c.id), kind: 'trial' as const, status: 'trial' as const, candidate: c, name: c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : c.displayName }))
     const options = [...mem, ...tri]
-    const shown = options.find((o) => o.key === chosen[lane]) ?? options[0] ?? null
+    const pick = chosen[lane]
+    const shown = options.find((o) => o.key === pick || (o.kind === 'member' && o.candidate && trialKey(o.candidate.id) === pick)) ?? options[0] ?? null
     return { lane, options, shown }
   })
 }

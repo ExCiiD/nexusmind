@@ -10,6 +10,7 @@ import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import { collabErrorKey } from '@/lib/collab'
 import type { DevPlan, NewAxisInput } from '@/lib/devPlan'
+import { devPlanPhase } from '@/lib/devPlanCore'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 interface Props {
@@ -21,10 +22,12 @@ interface Props {
   meta?: (plan: DevPlan) => ReactNode
   /** Coaching › Joueurs (refonte v2 lot 3): a plain section with its 16/600 heading, no card. */
   bare?: boolean
+  /** Coaching › Mon plan de développement (Lot 19): the 1:1 notes are listed beside the plan (« Retours de ton coach »). */
+  hideCheckins?: boolean
 }
 
 /** E3 (docs/PLAN_GESTION_EQUIPE.md): one quarterly dev plan per (group, player), shared desktop/web. */
-export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
+export function DevPlanCard({ groupId, playerId, mode, meta, bare, hideCheckins }: Props) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const fundamentals = useLocalizedFundamentals()
@@ -32,9 +35,11 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
   const labelOf = (id: string) => allFundamentals.find((f) => f.id === id)?.label ?? id
 
   const [plan, setPlan] = useState<DevPlan | null | undefined>(undefined)
+  // 03/12: the staff starting the next plan once the last one is over (« Nouveau plan », « Créer un plan »).
+  const [renewing, setRenewing] = useState(false)
 
   // A reload keeps the plan on screen: the spinner only for another player or group.
-  useEffect(() => { setPlan(undefined) }, [groupId, playerId, mode])
+  useEffect(() => { setPlan(undefined); setRenewing(false) }, [groupId, playerId, mode])
   const load = useCallback(async () => {
     try {
       const p = mode === 'staff' ? await window.api.devPlanGetForPlayer(groupId, playerId) : await window.api.devPlanGetMine(groupId)
@@ -51,15 +56,39 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
 
   if (plan === undefined) return <Loader2 className="h-5 w-5 animate-spin text-hextech-text-dim" />
 
+  // Decision of 03/12: a plan past its end date is no longer shown as current. Empty → « Aucun plan en cours » and a
+  // button to make one; with content → « Terminé le JJ/MM » and « Nouveau plan » (the content stays, read as history).
+  const phase = plan ? devPlanPhase(plan) : null
+  const endedOn = plan?.periodEnd ? new Date(`${plan.periodEnd.slice(0, 10)}T12:00:00`).toLocaleDateString(i18n.language, { day: '2-digit', month: '2-digit' }) : ''
+  const onRenewed = () => { setRenewing(false); void load() }
+  const renewForm = <CreatePlanForm groupId={groupId} playerId={playerId} allFundamentals={allFundamentals} onCreated={onRenewed} onCancel={() => setRenewing(false)} />
+  const endedBadge = phase === 'ended' && (
+    <span className="inline-flex items-center gap-2">
+      <span className="rounded-full border border-rule px-2 py-0.5 text-xs font-medium text-ink-low" data-testid="dev-plan-ended">{t('devPlan.endedOn', { date: endedOn })}</span>
+      {mode === 'staff' && !renewing && <Button size="sm" variant="outline" className="h-7" onClick={() => setRenewing(true)}><Plus className="mr-1 h-3.5 w-3.5" />{t('devPlan.newPlan')}</Button>}
+    </span>
+  )
+  const noCurrent = (
+    <div className="space-y-2" data-testid="dev-plan-none-current">
+      <p className="text-sm text-ink">{t('devPlan.noCurrent')}</p>
+      {mode === 'staff' && (renewing ? renewForm : <Button size="sm" onClick={() => setRenewing(true)}><Plus className="mr-1 h-3.5 w-3.5" />{t('devPlan.createOne')}</Button>)}
+    </div>
+  )
+
   if (bare) {
     const dm = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString(i18n.language, { day: '2-digit', month: '2-digit' }) : '…')
     return (
       <section data-testid="dev-plan">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="t-panel">{t('devPlan.title', { defaultValue: 'Development plan' })}{plan?.title && <span className="ml-2 text-sm font-medium text-ink-low">· {plan.title}</span>}</h3>
-          {plan && (plan.periodStart || plan.periodEnd) && <span className="text-xs font-medium tabular-nums text-ink-low">{dm(plan.periodStart)} → {dm(plan.periodEnd)}</span>}
+          <h3 className="t-panel">{t('devPlan.title', { defaultValue: 'Development plan' })}{plan?.title && phase !== 'endedEmpty' && <span className="ml-2 text-sm font-medium text-ink-low">· {plan.title}</span>}</h3>
+          {plan && phase !== 'endedEmpty' && (plan.periodStart || plan.periodEnd) && <span className="ml-auto text-xs font-medium tabular-nums text-ink-low">{dm(plan.periodStart)} → {dm(plan.periodEnd)}</span>}
+          {endedBadge}
         </div>
-        {plan === null ? (
+        {phase === 'endedEmpty' ? (
+          <div className="mt-3">{noCurrent}</div>
+        ) : renewing && plan ? (
+          <div className="mt-3">{renewForm}</div>
+        ) : plan === null ? (
           <div className="mt-3">
             {mode === 'staff'
               ? <CreatePlanForm groupId={groupId} playerId={playerId} allFundamentals={allFundamentals} onCreated={load} />
@@ -73,10 +102,10 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
               ))}
               {plan.axes.length === 0 && <p className="text-sm text-ink">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
             </div>
-            {mode === 'staff' && plan.axes.length < 3 && (
+            {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
               <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
             )}
-            <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />
+            {!hideCheckins && <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />}
           </div>
         )}
       </section>
@@ -93,7 +122,7 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
         {plan && meta && <div className="text-xs text-hextech-text-dim">{meta(plan)}</div>}
       </CardHeader>
       <CardContent className="space-y-4">
-        {plan === null ? (
+        {phase === 'endedEmpty' ? noCurrent : renewing && plan ? renewForm : plan === null ? (
           mode === 'staff'
             ? <CreatePlanForm groupId={groupId} playerId={playerId} allFundamentals={allFundamentals} onCreated={load} />
             : <p className="text-sm text-hextech-text-dim">{t('devPlan.none', { defaultValue: 'No development plan yet.' })}</p>
@@ -101,11 +130,14 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
           <>
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="font-medium text-hextech-text-bright">{plan.title}</h3>
-              {(plan.periodStart || plan.periodEnd) && (
-                <span className="text-xs text-hextech-text-dim">
-                  {plan.periodStart ?? '…'} → {plan.periodEnd ?? '…'}
-                </span>
-              )}
+              <span className="flex flex-wrap items-center gap-2">
+                {(plan.periodStart || plan.periodEnd) && (
+                  <span className="text-xs text-hextech-text-dim">
+                    {plan.periodStart ?? '…'} → {plan.periodEnd ?? '…'}
+                  </span>
+                )}
+                {endedBadge}
+              </span>
             </div>
             <div className={mode === 'staff' ? '' : 'space-y-2'}>
               {plan.axes.map((axis) => (
@@ -113,10 +145,10 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare }: Props) {
               ))}
               {plan.axes.length === 0 && <p className="text-sm text-hextech-text-dim">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
             </div>
-            {mode === 'staff' && plan.axes.length < 3 && (
+            {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
               <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
             )}
-            <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />
+            {!hideCheckins && <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />}
           </>
         )}
       </CardContent>
@@ -317,8 +349,8 @@ function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: s
   )
 }
 
-function CreatePlanForm({ groupId, playerId, allFundamentals, onCreated }: {
-  groupId: string; playerId: string; allFundamentals: { id: string; label: string }[]; onCreated: () => void
+function CreatePlanForm({ groupId, playerId, allFundamentals, onCreated, onCancel }: {
+  groupId: string; playerId: string; allFundamentals: { id: string; label: string }[]; onCreated: () => void; onCancel?: () => void
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
@@ -374,6 +406,7 @@ function CreatePlanForm({ groupId, playerId, allFundamentals, onCreated }: {
       <Button size="sm" onClick={create} disabled={!canCreate || creating}>
         {creating && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('devPlan.create', { defaultValue: 'Create plan' })}
       </Button>
+      {onCancel && <Button size="sm" variant="ghost" className="ml-2" onClick={onCancel}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>}
     </div>
   )
 }

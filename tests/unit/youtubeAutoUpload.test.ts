@@ -68,8 +68,8 @@ describe('the queue', () => {
       { kind: 'recording', id: 'r1', state: 'waiting_quota', nextAt: 99, attempts: -3 },
     ])
     expect(q).toEqual([
-      { kind: 'clip', id: 'c1', title: null, state: 'pending', attempts: 1, nextAt: null, lastError: null, addedAt: 1 },
-      { kind: 'recording', id: 'r1', title: null, state: 'waiting_quota', attempts: 0, nextAt: 99, lastError: null, addedAt: 0 },
+      { kind: 'clip', id: 'c1', title: null, state: 'pending', attempts: 1, nextAt: null, lastError: null, addedAt: 1, auto: true },
+      { kind: 'recording', id: 'r1', title: null, state: 'waiting_quota', attempts: 0, nextAt: 99, lastError: null, addedAt: 0, auto: true },
     ])
     expect(parseQueue('nope')).toEqual([])
   })
@@ -104,7 +104,7 @@ describe('a game\'s video text', () => {
 
 describe('the queue screen (Front-End\'s YoutubeQueueItem)', () => {
   const fin = (over: Partial<FinishedUpload> = {}): FinishedUpload => ({ kind: 'clip', id: 'd1', title: 'Old clip', status: 'done', url: 'https://www.youtube.com/watch?v=abc_123', error: null, at: T0, ...over })
-  it('waiting and uploading first (oldest first), then finished; a paused queue shows its code as an error', () => {
+  it('waiting and uploading first (clips first since 03/12, then oldest first), then finished; a paused queue shows its code as an error', () => {
     const q = [
       item({ id: 'b', addedAt: T0 + 2, title: 'B' }),
       item({ id: 'a', addedAt: T0 + 1, state: 'uploading', title: 'A' }),
@@ -113,11 +113,11 @@ describe('the queue screen (Front-End\'s YoutubeQueueItem)', () => {
     ]
     const v = queueView(q, [fin()], (kind, id) => (id === 'a' ? 42 : null))
     expect(v.map((r) => [r.id, r.status, r.percent])).toEqual([
-      ['clip:a', 'uploading', 42], ['clip:b', 'queued', null], ['recording:r', 'error', null], ['clip:w', 'waiting_quota', null], ['clip:d1', 'done', 100],
+      ['clip:a', 'uploading', 42], ['clip:b', 'queued', null], ['clip:w', 'waiting_quota', null], ['recording:r', 'error', null], ['clip:d1', 'done', 100],
     ])
     expect(v[0]).toMatchObject({ kind: 'clip', targetId: 'a', title: 'A', url: null, retryAt: null })
-    expect(v[2].error).toBe('AUTH_EXPIRED')
-    expect(v[3].retryAt).toBe('2026-11-22T08:05:00.000Z')
+    expect(v[3].error).toBe('AUTH_EXPIRED')
+    expect(v[2].retryAt).toBe('2026-11-22T08:05:00.000Z')
     expect(v[4]).toMatchObject({ url: 'https://www.youtube.com/watch?v=abc_123', error: null })
   })
   it('a video back in the queue is shown once', () => {

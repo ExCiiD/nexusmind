@@ -12,7 +12,7 @@ import { sortByRole } from './roleOrder'
 // ── Optional fields of the Lot 13 contract ────────────────────────────────────────────────────────────────────
 
 export type StatsSource = 'all' | 'flex' | 'scrim' | 'tournament'
-export type StatsPeriod = '7d' | '30d' | 'split'
+export type StatsPeriod = '7d' | '30d' | 'split' | 'season'
 
 /** One week of a series, oldest first; `games: 0` for an empty week. */
 export interface StatsWeek { weekStart: string; games: number; wins: number; kda?: number | null; goldPerMin?: number | null; visionScore?: number | null }
@@ -233,6 +233,8 @@ export type ViewStats = {
   teamKpis?: ViewTeamKpis | null; previousKpis?: ViewTeamKpis | null
   /** Contract § 6: the session sheets' figures over the period and source (totals), null without a session game. */
   sessionSheets?: SessionSheets | null
+  /** Lot 20: the sheets of the 4 sessions before the window (« vs les 4 sessions d'avant »). */
+  previousSessionSheets?: SessionSheets | null
   /** Contract § 7: the same view without the flex games (source « all » only). */
   withoutFlex?: ViewStats | null
 }
@@ -247,6 +249,7 @@ export function fromCollective(res: {
   team: ViewTeamKpis & { games: number }; previousTeam: (ViewTeamKpis & { games: number }) | null; weeks: LotWeek[]
   players: Array<SynergyPlayerStats & { visionPerMin: number | null; weeks: LotWeek[]; guestId: string | null }>
   sessionSheets?: SessionSheets | null
+  previousSessionSheets?: SessionSheets | null
   withoutFlex?: Parameters<typeof fromCollective>[0] | null
 }): ViewStats {
   const prev = res.previousTeam && res.previousTeam.games > 0 ? res.previousTeam : null
@@ -260,6 +263,7 @@ export function fromCollective(res: {
     previous: prev ? { matchCount: prev.games, wins: prev.wins, kda: prev.kda ?? NaN, goldPerMin: prev.goldPerMin ?? NaN, damagePerMin: prev.damagePerMin ?? undefined, visionScore: prev.visionPerGame ?? NaN } : null,
     weekly: { team: res.weeks.map(toWeek), players: Object.fromEntries(res.players.map((p) => [p.memberId, p.weeks.map(toWeek)])) },
     sessionSheets: res.sessionSheets ?? null,
+    previousSessionSheets: res.previousSessionSheets ?? null,
     withoutFlex: res.withoutFlex ? fromCollective(res.withoutFlex) : null,
   }
 }

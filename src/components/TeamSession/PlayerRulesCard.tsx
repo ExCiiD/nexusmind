@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { GameIcon } from '@/components/GameIcon'
+import { gameIconKindOf } from '@/lib/gameIconCore'
 import type { RuleCounts } from '@/lib/objectiveRuleFigures'
 import { duoDeaths, heroOf, nothingToRead, ownSplitOf, pctOf, ruleRoleOf, splitTotals, type RuleRole } from '@/lib/ruleView'
 import { Section, WhyEmpty, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
@@ -185,7 +187,9 @@ export function CrossmapDetail({ cross }: { cross: RuleCounts['crossmap'] }) {
             <li key={i} className="py-1 text-xs text-ink">
               {gl.ofId(e.gameId) && <span className="mr-2 font-mono text-[11px] text-hextech-gold">{gl.ofId(e.gameId)}</span>}
               <span className="mr-2 font-mono tabular-nums text-ink-hi">{mmss(e.atSec)}</span>
-              {t(`${PREFIX}.exampleLine`, { kind: t(`${PREFIX}.kindOne.${e.kind}`), verdict: t(`${PREFIX}.verdict.${e.verdict}`) })}
+              {/* 03/12: the objective as its game icon (taken by them: red), its name in the tooltip. */}
+              {gameIconKindOf(e.kind) ? <><GameIcon kind={gameIconKindOf(e.kind)!} team="enemy" size={16} label={t(`${PREFIX}.kindOne.${e.kind}`)} className="mr-1 align-[-3px]" />{t(`${PREFIX}.exampleLineIcon`, { verdict: t(`${PREFIX}.verdict.${e.verdict}`) })}</>
+                : t(`${PREFIX}.exampleLine`, { kind: t(`${PREFIX}.kindOne.${e.kind}`), verdict: t(`${PREFIX}.verdict.${e.verdict}`) })}
               {e.verdict === 'justified' && e.reason ? <span className="text-ink-low">, {t(`${PREFIX}.reason.${e.reason}`)}</span> : null}
             </li>
           ))}

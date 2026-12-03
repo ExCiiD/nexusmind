@@ -19,6 +19,8 @@ import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
 import { championDisplayName } from '@/lib/championDisplay'
 import { sortByRole } from '@/lib/roleOrder'
+import { useCollab } from '@/hooks/useCollab'
+import { PovSheetProvider } from '@/components/TeamSession/sessionPov'
 
 
 /**
@@ -27,7 +29,15 @@ import { sortByRole } from '@/lib/roleOrder'
  * (docs/contracts/player-session-stats.md). The Riot timeline figures of one game come from teamSessionPlayerStats, when deployed.
  */
 export function PlayerSheetPage() {
-  const { calendarEventId, userId } = useParams<{ calendarEventId: string; userId: string }>()
+  const routeParams = useParams<{ calendarEventId: string; userId: string }>()
+  const { myUserId } = useCollab()
+  const calendarEventId = routeParams.calendarEventId
+  // A guest's id is « guest:<uuid> »: the link encodes the colon (%3A) and the router may hand it back encoded (03/12).
+  const userId = useMemo(() => {
+    const raw = routeParams.userId
+    if (!raw) return raw
+    try { return decodeURIComponent(raw) } catch { return raw }
+  }, [routeParams.userId])
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -177,8 +187,11 @@ export function PlayerSheetPage() {
         </div>
       </header>
 
-      <PlayerSheet sheet={sheet} name={name} role={role} teamPlayers={sel.players} indiv={indiv} indivState={factsState} onExtract={() => { void loadFacts(true) }} extracting={extracting} onPickGame={pickGame} gameMatchIds={gameMatchIds}
-        onFetch={() => { void fetchMissing() }} fetching={fetching} />
+      {/* 03/12: on another player's sheet, « Revoir » opens their POV on YouTube when they published it. */}
+      <PovSheetProvider sessionId={sessionId} userId={userId ?? null} myUserId={myUserId ?? null} name={name}>
+        <PlayerSheet sheet={sheet} name={name} role={role} teamPlayers={sel.players} indiv={indiv} indivState={factsState} onExtract={() => { void loadFacts(true) }} extracting={extracting} onPickGame={pickGame} gameMatchIds={gameMatchIds}
+          onFetch={() => { void fetchMissing() }} fetching={fetching} />
+      </PovSheetProvider>
     </div>
   )
 }

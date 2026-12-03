@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { assignedLabels } from '@/components/Coaching/assignedLabel'
+import type { FollowupPoint, FollowupSession } from '@/lib/teamFollowup'
+import { advicePoints, dueLabel, nextVisibleAgenda } from '@/lib/dashboardCoachCore'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { History, MessageSquareQuote } from 'lucide-react'
@@ -14,6 +17,7 @@ import type { DevPlan } from '@/lib/devPlan'
 import type { AssignedObjective } from '@/lib/collab'
 import type { CloudMicroAnswer } from '@/lib/microReview/types'
 import { cn } from '@/lib/utils'
+import { tagLabel } from '@/components/MicroReview/text'
 import type { RecentGame } from './DashboardPage'
 
 /*
@@ -108,7 +112,7 @@ export function RecentGamesStrip({ games }: { games: RecentGame[] }) {
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="flex items-baseline justify-between gap-1">
                     <b className="dash-num truncate text-[15px] font-extrabold tabular-nums text-ink-hi">{g.kills}/<span className="text-fatale">{g.deaths}</span>/{g.assists}</b>
-                    {sev && w && <span className="dash-num shrink-0 text-[13px] font-extrabold" style={{ color: sev.color }} title={w.tag.label}>{sev.glyph}</span>}
+                    {sev && w && <span className="dash-num shrink-0 text-[13px] font-extrabold" style={{ color: sev.color }} title={tagLabel(t, w.tag.slug, w.tag.label)}>{sev.glyph}</span>}
                   </span>
                   <span className="block truncate text-[11px] text-ink-low">{[q && t(`dashboard.v3.recent.queue.${q}`), ago(g.gameEndAt, i18n.language)].filter(Boolean).join(' · ')}</span>
                 </span>
@@ -124,16 +128,41 @@ export function RecentGamesStrip({ games }: { games: RecentGame[] }) {
 interface Advice { key: string; text: string; who: string | null; at: string; to: string }
 
 /**
- * « Conseils du coach »: the staff's latest advice for this player, newest first (1–3): the coach's plan and its last
- * note (Mon plan), the objectives they assigned (Mon plan), their verdicts on the micro-reviews (Revue). The data the
- * former « Mon équipe » card counted; nothing new. Without a team, or without any advice yet, nothing is drawn.
+ * « Conseils du coach ». Lot 19 (03/12, mock-up v2/45-joueur-dashboard-conseils): the team follow-up's points to work on
+ * that the player can see (2, with their deadline) and the evening's agenda (« Ordre du jour de la séance de ce soir »,
+ * Voir › Coaching › Équipe). Without any follow-up yet, the staff's latest advice as before (1–3): the coach's plan and
+ * its last note (Mon plan), the objectives they assigned (Mon plan), their verdicts on the micro-reviews (Revue).
+ * Without a team, or without anything, nothing is drawn.
  */
-export function CoachAdviceBlock() {
+export function CoachAdviceBlock({ onAvailable }: { /** Tells whether the block has anything to show (the narrow dashboard's tab). */ onAvailable?: (has: boolean) => void } = {}) {
   const { t, i18n } = useTranslation()
   const { groups, nameOf } = useCollab()
   const all = useLocalizedFundamentalList()
   const ids = groups.map((g) => g.id).join(',')
   const [items, setItems] = useState<Advice[] | null>(null)
+  const [follow, setFollow] = useState<{ points: FollowupPoint[]; agenda: { session: FollowupSession; today: boolean; count: number } | null } | null>(null)
+
+  // Lot 19: the team follow-up of my groups (the RLS returns only what a player may see).
+  useEffect(() => {
+    if (!ids) { setFollow(null); return }
+    let alive = true
+    const api = window.api as typeof window.api & {
+      followupOverview?: (g: string) => Promise<{ points: FollowupPoint[] }>
+      followupSessions?: (g: string) => Promise<FollowupSession[]>
+      followupAgendaGet?: (eventId: string) => Promise<{ items: unknown[] } | null>
+    }
+    if (!api.followupOverview) { setFollow({ points: [], agenda: null }); return }
+    void Promise.all(ids.split(',').map(async (id) => {
+      const [ov, sessions] = await Promise.all([api.followupOverview!(id).catch(() => null), api.followupSessions?.(id).catch(() => []) ?? []])
+      return { points: ov?.points ?? [], sessions: sessions ?? [] }
+    })).then(async (byGroup) => {
+      const points = advicePoints(byGroup.flatMap((g) => g.points))
+      const next = nextVisibleAgenda(byGroup.flatMap((g) => g.sessions))
+      const agenda = next ? await api.followupAgendaGet?.(next.session.eventId).catch(() => null) : null
+      if (alive) setFollow({ points, agenda: next && agenda ? { ...next, count: agenda.items.length } : null })
+    })
+    return () => { alive = false }
+  }, [ids])
 
   useEffect(() => {
     if (!ids) { setItems(null); return }
@@ -154,7 +183,9 @@ export function CoachAdviceBlock() {
         if (note?.note) out.push({ key: `note-${note.id}`, text: note.note, who: note.createdBy ? nameOf(note.createdBy) : author, at: note.createdAt, to: '/plan' })
       }
       for (const a of assigned ?? []) {
-        const what = [...(a.objectiveIds ?? []), ...(a.kpiIds ?? [])].map((id) => findFundamentalLabel(id, all)).join(', ')
+        // 03/12: an objective the coach wrote (id 'custom') shows its own text (assignedLabels), not a fundamental's label.
+        const label = (id: string) => findFundamentalLabel(id, all)
+        const what = [...assignedLabels({ objectiveIds: a.objectiveIds ?? [], customLabel: a.customLabel ?? null }, label), ...(a.kpiIds ?? []).map(label)].join(', ')
         out.push({ key: `goal-${a.id}`, text: a.note ? `${what ? `${what} : ` : ''}${a.note}` : t('dashboard.v3.coach.goal', { what }), who: a.assignedBy ? nameOf(a.assignedBy) : null, at: a.createdAt, to: '/plan' })
       }
       for (const ans of answers ?? []) {
@@ -167,7 +198,34 @@ export function CoachAdviceBlock() {
     return () => { alive = false }
   }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps -- labels and names are read once per load
 
-  if (!ids || !items || items.length === 0) return null
+  const hasFollow = !!follow && (follow.points.length > 0 || !!follow.agenda)
+  const has = !!ids && (hasFollow || (!!items && items.length > 0))
+  useEffect(() => { onAvailable?.(has) }, [has, onAvailable])
+  if (!ids) return null
+  if (follow && hasFollow) {
+    const day = follow.agenda && !follow.agenda.today ? new Date(follow.agenda.session.startsAt).toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'short' }) : null
+    return (
+      <Panel title={t('dashboard.v3.coach.title')} icon={<MessageSquareQuote className="h-4 w-4" aria-hidden />} link={{ to: '/coaching?tab=team', text: t('dashboard.v3.coach.crumb') }}>
+        <ul className="divide-y divide-[color:var(--rule)]">
+          {follow.points.map((p) => (
+            <li key={p.id} className="flex min-h-[30px] items-baseline gap-3 py-1.5">
+              <Link to="/coaching?tab=team" className="line-clamp-2 min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-ink-hi hover:underline">{p.title}</Link>
+              {p.dueOn && <span className="shrink-0 text-[12px] tabular-nums text-ink-low">{t('dashboard.v3.coach.dueBefore', { date: dueLabel(p.dueOn) })}</span>}
+            </li>
+          ))}
+          {follow.agenda && (
+            <li className="flex min-h-[34px] items-center gap-3 py-1">
+              <span className="min-w-0 flex-1 text-[13.5px] text-ink">
+                {follow.agenda.today ? t('dashboard.v3.coach.agendaTonight', { count: follow.agenda.count }) : t('dashboard.v3.coach.agendaNext', { count: follow.agenda.count, day })}
+              </span>
+              <Link to="/coaching?tab=team" className="dash-secondary shrink-0 rounded-md border border-[var(--series-gold)] px-2.5 py-1 text-[12.5px] font-semibold text-ink-hi">{t('dashboard.v3.coach.see')}</Link>
+            </li>
+          )}
+        </ul>
+      </Panel>
+    )
+  }
+  if (!items || items.length === 0) return null
   return (
     <Panel title={t('dashboard.v3.coach.title')} icon={<MessageSquareQuote className="h-4 w-4" aria-hidden />} link={{ to: '/plan', text: t('dashboard.v3.goal.plan') }}>
       <ul className="space-y-2">

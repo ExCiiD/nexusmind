@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TeamMember } from '@/lib/ipc'
 import type { MemberLook } from '@/lib/collab'
 import { displayRank, type MemberRankResult } from '@/lib/rankCore'
-import { mainChampions, parseChampionSkins, riotIdOf, type LftRole, type TraitPicks } from '@/lib/lftCore'
+import { DEFAULT_RANK_SETTING } from '@/lib/lftEditorCore'
+import { lftPlayerName, mainChampions, parseChampionSkins, riotIdOf, type LftRole, type TraitPicks } from '@/lib/lftCore'
 import { lookForMember, riotIdKey, riotIdKeyOf, type LookSources } from '@/lib/playerCard'
 import { iconUrl } from '@/lib/profile'
 import { useAllChampions } from '@/hooks/useAllChampions'
@@ -113,9 +114,10 @@ export type SkinChoice = { key: string; num: number }
 export function playerView(
   member: TeamMember,
   role: LftRole,
-  ctx: { rank: MemberRankResult | undefined; ranksLoading: boolean; looks: LookSources; nameOf: (key: string) => string; skin?: SkinChoice; traits?: TraitPicks; lang: 'fr' | 'en' },
+  ctx: { rank: MemberRankResult | undefined; ranksLoading: boolean; looks: LookSources; nameOf: (key: string) => string; skin?: SkinChoice; traits?: TraitPicks; lang: 'fr' | 'en'; ascendName?: string | null },
 ): LftPlayerView {
   const id = riotIdOf(member)
+  const shown = lftPlayerName({ ascendName: ctx.ascendName ?? null, gameName: id?.name ?? null, tag: id?.tag ?? null, fallback: member.displayName })
   const look = lookForMember(member, ctx.looks)
   // The member's Lobby card (champion + skin, shared through their look), the announcement's default (spec § 22).
   const cardKey = riotIdKey(member.ign, member.tagLine)
@@ -131,13 +133,20 @@ export function playerView(
     skin: ctx.skin ? ctx.skin.num : lobbyCard ? lobbyCard.skinNum : 0,
     artCutoutUrl: null,
     id: member.id,
-    name: id?.name || member.displayName,
+    name: shown.name,
     tag: id?.tag ?? null,
+    riotLine: shown.riotLine,
     region: member.region ?? null,
     role,
     rank: r?.status === 'ok' ? displayRank(r.ranks) : null,
     rankState: r ? (r.status === 'ok' ? 'ok' : r.status === 'no-riot-id' ? 'none' : 'error') : ctx.ranksLoading ? 'loading' : 'none',
     champions,
     avatarUrl: look?.iconId ? iconUrl(look.iconId) : null,
+    // Lot 22: the editor sets these per card (LftDialog); a bare view shows the current rank and its stats.
+    peak: false,
+    rankSetting: DEFAULT_RANK_SETTING,
+    frame: null,
+    cardArt: 'splash',
+    championCount: 3,
   }
 }

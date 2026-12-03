@@ -42,9 +42,15 @@ const CoachingPage = lazy(() => import('@/pages/Coaching/CoachingPage').then((m)
 const ManagementPage = lazy(() => import('@/pages/Management/ManagementPage').then((m) => ({ default: m.ManagementPage })))
 const TeamSpacePage = lazy(() => import('@/pages/TeamSpace/TeamSpacePage').then((m) => ({ default: m.TeamSpacePage })))
 const TeamSessionPage = lazy(() => import('@/pages/TeamSession/TeamSessionPage').then((m) => ({ default: m.TeamSessionPage })))
+// Lot 21 « Replays extérieurs » (desktop only: the web build has neither the route nor the menu entry).
+const ExternalReplaysPage = lazy(() => import('@/pages/External/ExternalReplaysPage').then((m) => ({ default: m.ExternalReplaysPage })))
+const ExternalSetup = lazy(() => import('@/pages/External/ExternalSetup').then((m) => ({ default: m.ExternalSetup })))
+const ExternalPdf = lazy(() => import('@/pages/External/ExternalPdf').then((m) => ({ default: m.ExternalPdf })))
+const ExternalSheet = lazy(() => import('@/pages/External/ExternalSheet').then((m) => ({ default: m.ExternalSheet })))
 const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.TeamSessionsPage })))
 const SoloSessionSheetPage = lazy(() => import('@/pages/History/SoloSessionSheetPage').then((m) => ({ default: m.SoloSessionSheetPage })))
 const PlayerSheetPage = lazy(() => import('@/pages/TeamSessions/PlayerSheetPage').then((m) => ({ default: m.PlayerSheetPage })))
+const TrialSheetPage = lazy(() => import('@/pages/Trials/TrialSheetPage').then((m) => ({ default: m.TrialSheetPage })))
 const TeamSessionByIdPage = lazy(() => import('@/pages/TeamSessions/TeamSessionByIdPage').then((m) => ({ default: m.TeamSessionByIdPage })))
 const SessionsReviewPage = lazy(() => import('@/pages/TeamSessions/SessionsReviewPage').then((m) => ({ default: m.SessionsReviewPage })))
 
@@ -108,9 +114,17 @@ export function App() {
             <Route path="/team-space" element={<PanelErrorBoundary label="Team Lobby page"><TeamSpacePage /></PanelErrorBoundary>} />
             <Route path="/coaching" element={<PanelErrorBoundary label="Coaching page"><CoachingPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
+            <Route path="/external" element={<PanelErrorBoundary label="External replays"><ExternalReplaysPage /></PanelErrorBoundary>} />
+            <Route path="/external/import/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSetup /></PanelErrorBoundary>} />
+            <Route path="/external/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSheet /></PanelErrorBoundary>} />
+            <Route path="/external/:seriesId/pdf" element={<PanelErrorBoundary label="External replays"><ExternalPdf /></PanelErrorBoundary>} />
+            {/* Lot 20: « Sessions d'équipe › Fiche individuelle » on a player (Stats collectives links here). */}
+            <Route path="/team-sessions/individuel" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
+            <Route path="/team-sessions/individuel/:memberId" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions/:sessionId" element={<PanelErrorBoundary label="Team session"><TeamSessionByIdPage /></PanelErrorBoundary>} />
             <Route path="/sessions-review" element={<PanelErrorBoundary label="Sessions review"><SessionsReviewPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId/player/:userId" element={<PanelErrorBoundary label="Player sheet"><PlayerSheetPage /></PanelErrorBoundary>} />
+            <Route path="/trial/:groupId/:candidateId" element={<PanelErrorBoundary label="Trial sheet"><TrialSheetPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId" element={<PanelErrorBoundary label="Team session"><TeamSessionPage /></PanelErrorBoundary>} />
             <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

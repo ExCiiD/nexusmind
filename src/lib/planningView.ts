@@ -7,6 +7,7 @@
 import type { AvailabilityException, AvailabilityRule, AttendeeScope, CalendarEvent, CalendarEventKind } from './calendar'
 import type { GroupMember } from './collab'
 import { playsInGroup } from './permissions'
+import type { RosterEntry } from './trials'
 
 const toMinutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
 
@@ -42,6 +43,17 @@ export function availableAnyTime(rules: AvailabilityRule[], exceptions: Availabi
  * the player role. Without that fallback a group that never published its
  * roster showed no availability at all, even to its owner.
  */
+/**
+ * 03/12/2026: the starters the Planning follows, from the group's roles (set in the Lobby) when the group roster could
+ * be read, else from the published roster's status (older servers). Accounts only: a guest has no availability.
+ */
+export function planningStarterIds(groupRoster: readonly RosterEntry[] | null, published: ReadonlyArray<{ userId: string | null; status: string }>): string[] {
+  if (groupRoster && groupRoster.length > 0) {
+    return [...new Set(groupRoster.filter((e) => e.kind === 'member' && e.userId && e.status === 'starter').map((e) => e.userId as string))]
+  }
+  return published.filter((m) => m.status === 'starter' && m.userId).map((m) => m.userId as string)
+}
+
 export function planningPlayers(linkedStarterIds: string[], members: GroupMember[]): { ids: string[]; fromRoster: boolean } {
   if (linkedStarterIds.length > 0) return { ids: linkedStarterIds, fromRoster: true }
   return { ids: members.filter(playsInGroup).map((m) => m.userId), fromRoster: false }

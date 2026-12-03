@@ -32,6 +32,7 @@ import { RELEASE, WEB_APP_URL, releaseUrls } from './src/release.mjs'
 import { jsonBlock, shell } from './src/pages/shell.mjs'
 import { faqSection, home } from './src/pages/home.mjs'
 import { LEGAL, legalPage, notFoundPage } from './src/pages/legal.mjs'
+import { invitePage } from './src/pages/invite.mjs'
 import { ogCard } from './src/pages/og.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -141,6 +142,13 @@ for (const doc of LEGAL) {
   pages.push({ file: `${doc.path.slice(1)}.html`, kind: 'legal', lang: doc.lang, html: shell(c, ctxFor(c), legalPage(c, doc, text)) })
 }
 pages.push({ file: '404.html', kind: 'notfound', lang: 'fr', html: shell(fr, ctxFor(fr), notFoundPage(fr, en)) })
+// 02/12/2026: the single-use invite link page (docs/prod/LIEN_INVITATION.md). Not in the sitemap (kind 'notfound'
+// keeps it out), noindex; the release data lets the script point the button at the latest installer.
+{
+  const ctx = ctxFor(fr)
+  const release = jsonBlock('data-release', { version: ctx.release.version, api: ctx.urls.api, sizeUnit: fr.download.sizeUnit, locale: fr.locale })
+  pages.push({ file: 'invite.html', kind: 'notfound', lang: 'fr', html: shell(fr, ctx, { ...invitePage(fr, ctx), data: [release] }) })
+}
 for (const p of pages) await emit(p.file, p.html)
 
 /* The product pages of the first site, merged into the home page by the refonte v2: their addresses (shared on
@@ -166,6 +174,12 @@ await emit('_headers', `/*
 ${preview ? '  X-Robots-Tag: noindex\n' : ''}
 /assets/*
   Cache-Control: public, max-age=604800
+
+/invite
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
 
 /demo/*
   ! Content-Security-Policy

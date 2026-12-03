@@ -35,7 +35,8 @@ export function Section({ title, detail, children, right, className }: { title: 
  * Key-value rows (28 px) over 1 to 3 columns, in place of value boxes. A value that is unknown (null) gets no row: it goes in
  * one « Sans donnée : … » line, and the rows listed in `zero` with a 0 go in « À zéro : … ».
  */
-export function KeyValues({ items, cols = 3, zeroKeys }: { items: Array<{ key: string; label: string; value: string | null; tone?: string; zero?: boolean }>; cols?: 1 | 2 | 3; zeroKeys?: boolean }) {
+/** `dense` (03/12, player sheet under 1280 px): one line per stat, the label cut rather than wrapped. */
+export function KeyValues({ items, cols = 3, zeroKeys, dense = false }: { items: Array<{ key: string; label: string; value: string | null; tone?: string; zero?: boolean }>; cols?: 1 | 2 | 3; zeroKeys?: boolean; dense?: boolean }) {
   const { t } = useTranslation()
   const shown = items.filter((x) => x.value != null && !(zeroKeys && x.zero))
   const none = items.filter((x) => x.value == null)
@@ -45,8 +46,8 @@ export function KeyValues({ items, cols = 3, zeroKeys }: { items: Array<{ key: s
       {shown.length > 0 && (
         <dl className={cn('grid gap-x-6', cols === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : cols === 2 ? 'sm:grid-cols-2' : '')}>
           {shown.map((x) => (
-            <div key={x.key} className="flex min-h-7 items-center justify-between gap-3 border-b border-hextech-border-dim/60 py-1 text-[13px]">
-              <dt className="text-ink">{x.label}</dt>
+            <div key={x.key} className={cn('flex min-h-7 items-center justify-between gap-3 border-b border-hextech-border-dim/60 py-1', dense ? 'gap-2 text-[12.5px]' : 'text-[13px]')}>
+              <dt className={cn('text-ink', dense && 'min-w-0 truncate whitespace-nowrap')} title={dense ? x.label : undefined}>{x.label}</dt>
               <dd className={cn('shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-ink-hi', x.tone)}>{x.value}</dd>
             </div>
           ))}
@@ -109,8 +110,8 @@ export function useReason(ctx: IndivCtx) {
   }
 }
 
-/** The radar against the lane opponent: no longer on the player sheet (02/12, its axes are the duel's rows); « Bilan des sessions » keeps it. */
-export function RadarBlock(ctx: IndivCtx) {
+/** The Empreinte against the lane opponent (10 axes in 3 sectors, DECISIONS 03/12): the player sheet's « Chiffres » tab (back on 03/12) and « Bilan des sessions ». */
+export function RadarBlock(ctx: IndivCtx & { compact?: boolean }) {
   const { t } = useTranslation()
   const { single, g } = useIndivView(ctx)
   const reason = useReason(ctx)
@@ -118,7 +119,7 @@ export function RadarBlock(ctx: IndivCtx) {
   const opp = g?.vsOpponent
   return (
     <Section title={t('teamSessions.detail.indiv.radarTitle')} right={single && opp ? <span className="font-mono text-[11px] text-hextech-text-dim">{t('teamSessions.detail.indiv.vsName', { name: opp.opponentName })}</span> : undefined}>
-      {axes.length >= 3 ? <PlayerRadar axes={axes} />
+      {axes.length >= 3 ? <PlayerRadar axes={axes} compact={ctx.compact} />
         : <WhyEmpty text={reason?.text ?? t('teamSessions.detail.indiv.radarNoOpponent')} action={reason?.action} onAction={ctx.onExtract} busy={ctx.extracting} />}
     </Section>
   )

@@ -51,6 +51,10 @@ export interface YoutubeQueueItem {
   status: QueueStatus
   /** 0-100 while uploading. */
   percent: number | null
+  /** 03/12/2026: while uploading, the measured speed in bytes per second (null before the first piece). */
+  bytesPerSec?: number | null
+  /** 03/12/2026: while queued, the upload it waits behind. */
+  behind?: { kind: 'recording' | 'clip'; title: string | null } | null
   url: string | null
   /** An error code (NOT_AUTHENTICATED, AUTH_EXPIRED, QUOTA_EXCEEDED, …). */
   error: string | null
@@ -75,6 +79,18 @@ function statusOf(state: unknown): { status: QueueStatus; error?: string } | nul
   }
 }
 
+function behindOf(raw: unknown): YoutubeQueueItem['behind'] {
+  const b = raw as { kind?: unknown; title?: unknown } | null
+  if (!b || typeof b !== 'object' || (b.kind !== 'recording' && b.kind !== 'clip')) return null
+  return { kind: b.kind, title: typeof b.title === 'string' ? b.title : null }
+}
+
+/** A speed in MB/s for the screens (« 2,1 » in French), or null when unknown. */
+export function formatMbPerSec(bytesPerSec: number | null | undefined, lang: string): string | null {
+  if (bytesPerSec == null || !Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return null
+  return (bytesPerSec / 1_048_576).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
 /** The queue as Back-end gives it ({ items: [{ kind, id, state, attempts, nextAt, lastError }] }; bad rows dropped). */
 export function parseQueue(raw: unknown): YoutubeQueueItem[] {
   const rows = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items : []
@@ -89,6 +105,8 @@ export function parseQueue(raw: unknown): YoutubeQueueItem[] {
       title: typeof r.title === 'string' ? r.title : null,
       status: s.status,
       percent: typeof r.percent === 'number' ? Math.max(0, Math.min(100, Math.round(r.percent))) : null,
+      bytesPerSec: typeof r.bytesPerSec === 'number' && Number.isFinite(r.bytesPerSec) && r.bytesPerSec >= 0 ? r.bytesPerSec : null,
+      behind: behindOf(r.behind),
       url: typeof r.url === 'string' ? r.url : null,
       error: s.error ?? (typeof r.lastError === 'string' ? r.lastError : typeof r.error === 'string' ? r.error : null),
       retryAt: typeof r.retryAt === 'string' ? r.retryAt : typeof r.nextAt === 'string' ? r.nextAt : typeof r.nextAt === 'number' ? new Date(r.nextAt).toISOString() : null,
@@ -102,7 +120,12 @@ export function applyAutoUploadEvent(items: YoutubeQueueItem[], ev: unknown): Yo
   if (!next) return items
   const i = items.findIndex((x) => x.id === next.id)
   if (i < 0) return [...items, next]
-  const merged = { ...items[i], ...next, percent: next.percent ?? (next.status === 'uploading' ? items[i].percent : null), url: next.url ?? items[i].url }
+  const merged = {
+    ...items[i], ...next,
+    percent: next.percent ?? (next.status === 'uploading' ? items[i].percent : null),
+    bytesPerSec: next.bytesPerSec ?? (next.status === 'uploading' ? items[i].bytesPerSec ?? null : null),
+    url: next.url ?? items[i].url,
+  }
   return items.map((x, j) => (j === i ? merged : x))
 }
 

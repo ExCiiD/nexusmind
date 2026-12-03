@@ -14,13 +14,15 @@ import type { TeamGameTimeline } from './analyst'
 import { buildDuelRows, buildSideStats, matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
 import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 import { resolveOurTeamId } from './matchSide'
-import { hasCurrentPlayers, hasObjectiveRules, isCurrentTimeline } from './teamTimelineCore'
+import { hasCurrentPlayers, hasObjectiveRules, isCurrentTimeline, wantsMinimapReread } from './teamTimelineCore'
 import { fail } from './supabaseErrors'
 import { mergePlayerStats } from './teamSessionHistoryCore'
 import { zoneOf, type Zone } from './microReview/geometry'
 import { sumWardFigures, type WardFigures } from './microReview/wardReads'
 import { OBJECTIVE_RULES_SPEC, type CrossVerdict, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type PrioProof, type PrioState } from './microReview/objectiveRules'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
+import { SESSION_SHEET_SPEC, inFight, type DeathReason } from './microReview/sessionSheetRules'
+export type { DeathReason } from './microReview/sessionSheetRules'
 
 // ── What the timeline summary keeps per player (compact: one value per minute) ──────────────────────────────────
 
@@ -39,6 +41,11 @@ export interface TimelinePlayerSeries {
   /** Map position, our side only (map units, 0-15000). */
   x?: number[]
   y?: number[]
+  /**
+   * 03/12, our side only: jungle CS gained in the enemy jungle between minute i−1 and minute i (sessionSheetRules.ts
+   * enemyJungleCsSeries). Absent in older summaries (the enemy camps are then unknown).
+   */
+  ejcs?: number[]
 }
 
 /** A champion kill (executions, killerId 0, included). `t` is the game time in ms. */
@@ -70,6 +77,12 @@ export interface TimelineWardEvent {
   kind: 'place' | 'clear'
 }
 
+/** A turret plate destroyed (03/12). `teamId` = the team that TOOK it. */
+export interface TimelinePlateEvent { t: number; teamId: 100 | 200; killer: number; lane?: 'TOP' | 'MID' | 'BOT' }
+
+/** 03/12: how one of our deaths reads (sessionSheetRules.deathReads), stored with the summary. */
+export interface TimelineDeathRead { t: number; pid: number; read: DeathReason; nearest: number | null }
+
 export interface TimelinePlayers {
   /** Version of the block (teamTimelineCore.PLAYERS_BLOCK_VERSION). Absent = v1 (no levels, CS or objectives). */
   v?: number
@@ -82,6 +95,17 @@ export interface TimelinePlayers {
   objectiveRules?: ObjectiveRulesBlock
   /** 02/12: the ward reads of our players (wardReads.ts), by participant id. Absent in older summaries (unknown, not zero). */
   wardFigures?: Record<string, WardFigures>
+  /** 03/12: plates destroyed (both teams). Absent in older summaries, and meaningless when `sources.plates` is false. */
+  plates?: TimelinePlateEvent[]
+  /**
+   * 03/12: what the source logs. The League client's timelines (custom games) have no ward and no plate event: their
+   * ward and plate figures are unknown, never 0. Absent in older summaries.
+   */
+  sources?: { wards: boolean; plates: boolean }
+  /** 03/12: how each of our deaths reads (alone / fight / ally near / uncertain). Absent in older summaries (fallback rule). */
+  deathReads?: TimelineDeathRead[]
+  /** 03/12: where the positions behind the readings came from: a recording's minimap (one per second) or the timeline. */
+  positions?: 'minimap' | 'timeline'
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -92,6 +116,21 @@ export interface TimelinePlayers {
  * chain away, i.e. a teammate that could not realistically reach the fight in time. Tunable here only.
  */
 export const ISOLATION_DISTANCE = 2500
+
+/**
+ * How one of our deaths reads (03/12, RAPPORT_03-12_fiches_session.md § 3): the stored reading of the summary (anchored
+ * positions, 10 s without an ally within 3 000), else the fallback on the summary alone: a death in a fight (an ally in
+ * a kill within 15 s before / 5 s after and 3 000 units) is never isolated; otherwise the rule before 03/12.
+ * isolated: true only for 'alone'; null when it cannot be judged.
+ */
+export function deathReadOf(tp: TimelinePlayers, ourPids: number[], k: TimelineKillEvent): { reason: DeathReason | null; isolated: boolean | null } {
+  const stored = tp.deathReads?.find((d) => d.pid === k.victim && Math.abs(d.t - k.t) <= 1000)
+  if (stored) return { reason: stored.read, isolated: stored.read === 'alone' ? true : stored.read === 'uncertain' ? null : false }
+  if (k.x === null || k.y === null) return { reason: null, isolated: null }
+  if (inFight(tp.kills, k.victim, ourPids, k.t, { x: k.x, y: k.y })) return { reason: 'fight', isolated: false }
+  const iso = isIsolated(tp, ourPids, k.victim, k.t, k.x, k.y, SESSION_SHEET_SPEC.deaths.allyRadius)
+  return { reason: iso === null ? null : iso ? 'alone' : 'ally-near', isolated: iso }
+}
 /** First 14:00 of the game: deaths earlier than this count as `deathsBefore14`; from here on, isolation is judged. */
 export const EARLY_DEATH_LIMIT_MS = 14 * 60 * 1000
 /** The VOD is opened this many seconds before an event. */
@@ -143,8 +182,13 @@ export function isIsolated(
 
 // ── Radar ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type RadarAxisKey = 'damagePerMin' | 'goldPerMin' | 'csPerMin' | 'vision' | 'kpPct' | 'survival' | 'xpPerMin'
-export const RADAR_AXES: readonly RadarAxisKey[] = ['damagePerMin', 'goldPerMin', 'csPerMin', 'vision', 'kpPct', 'survival', 'xpPerMin']
+/**
+ * The session and game sheets' Empreinte: the same 10 axes, in the same order, as the dashboard's (DECISIONS 03/12,
+ * lib/fundamentalsRadarCore RADAR_AXES — LOCKED: change nothing unless the user asks). Combat: KP, KDA, DMG/m, Eff;
+ * Économie: Gold/m, CS/m; Laning phase: Gold@15, CS@15, XP@15, FB.
+ */
+export type RadarAxisKey = 'kp' | 'kda' | 'dmgm' | 'eff' | 'goldm' | 'csm' | 'gold15' | 'cs15' | 'xp15' | 'fb'
+export const RADAR_AXES: readonly RadarAxisKey[] = ['kp', 'kda', 'dmgm', 'eff', 'goldm', 'csm', 'gold15', 'cs15', 'xp15', 'fb']
 
 /**
  * One radar axis. `player` / `opponent` are 0-100: value / max(player, opponent) × 100, so the better of the two is
@@ -158,33 +202,40 @@ export interface RadarAxis {
   opponentRaw: number
 }
 
+/** What a line of stats does not carry: the values at 15:00 (lane summary) and the first blood involvement. */
+export interface RadarExtra { at15?: LaneSide | null; firstBlood?: boolean | null }
+
 /**
- * Raw radar values of one line of stats. `survival` = 1 / (1 + deaths per minute): fewer deaths → closer to 1, so
- * "bigger is better" holds on every axis (deaths/min inverted).
+ * Raw radar values of one line of stats; null when unknown (no timeline for @15, no first-blood flag). Eff = damage to
+ * champions per gold earned. FB = 1 when involved in the first blood, else 0 (a session's mean is the share of games).
  */
-export function radarRaw(s: SynergyPlayerStats, durationMin: number): Record<RadarAxisKey, number> {
+export function radarRaw(s: SynergyPlayerStats, _durationMin: number, extra: RadarExtra = {}): Record<RadarAxisKey, number | null> {
   const a = s.averages
-  const deathsPerMin = durationMin > 0 ? a.deaths / durationMin : 0
+  const lane = extra.at15 ?? null
   return {
-    damagePerMin: a.damagePerMin, goldPerMin: a.goldPerMin, csPerMin: a.csPerMin, vision: a.visionScore,
-    kpPct: s.shares.kpPct, survival: 1 / (1 + deathsPerMin), xpPerMin: a.xpPerMin,
+    kp: s.shares.kpPct, kda: a.kda, dmgm: a.damagePerMin, eff: a.goldPerMin > 0 ? a.damagePerMin / a.goldPerMin : null,
+    goldm: a.goldPerMin, csm: a.csPerMin,
+    gold15: lane?.gold ?? null, cs15: lane?.cs ?? null, xp15: lane?.xp ?? null,
+    fb: extra.firstBlood == null ? null : extra.firstBlood ? 1 : 0,
   }
 }
 
-function normalize(player: Record<RadarAxisKey, number>, opponent: Record<RadarAxisKey, number>): RadarAxis[] {
-  return RADAR_AXES.map((key) => {
-    const p = player[key], o = opponent[key], max = Math.max(p, o)
-    return { key, player: max > 0 ? (p / max) * 100 : 0, opponent: max > 0 ? (o / max) * 100 : 0, playerRaw: p, opponentRaw: o }
+/** Value / max(player, opponent) × 100 on each axis; an axis unknown on either side is left out (no fake 0 vs 0). */
+function normalize(player: Record<RadarAxisKey, number | null>, opponent: Record<RadarAxisKey, number | null>): RadarAxis[] {
+  return RADAR_AXES.flatMap((key) => {
+    const p = player[key], o = opponent[key]
+    if (p == null || o == null) return []
+    // XP unknown on both sides (a custom read before 02/12 without the client's total XP) stays out (user report 02/12).
+    if (key === 'xp15' && p <= 0 && o <= 0) return []
+    const max = Math.max(p, o)
+    return [{ key, player: max > 0 ? (p / max) * 100 : 0, opponent: max > 0 ? (o / max) * 100 : 0, playerRaw: p, opponentRaw: o }]
   })
 }
 
 /** The radar of a player against his lane opponent, one game (`durationSec` = the game's length). Empty without opponent. */
-export function buildPlayerRadar(player: SynergyPlayerStats, opponent: SynergyPlayerStats | null, durationSec: number): RadarAxis[] {
+export function buildPlayerRadar(player: SynergyPlayerStats, opponent: SynergyPlayerStats | null, durationSec: number, extra: { player?: RadarExtra; opponent?: RadarExtra } = {}): RadarAxis[] {
   if (!opponent || durationSec <= 0) return []
-  // XP is unknown on both sides (a custom read before 02/12 without the client's total XP): drop the axis rather than
-  // draw a fake 0 vs 0 (user report 02/12).
-  return normalize(radarRaw(player, durationSec / 60), radarRaw(opponent, durationSec / 60))
-    .filter((a) => !(a.key === 'xpPerMin' && a.playerRaw <= 0 && a.opponentRaw <= 0))
+  return normalize(radarRaw(player, durationSec / 60, extra.player), radarRaw(opponent, durationSec / 60, extra.opponent))
 }
 
 // ── Contract (docs/contracts/player-session-stats.md part B) ───────────────────────────────────────────────────
@@ -206,9 +257,13 @@ export type MapZone = Zone
 
 export interface PlayerEvent {
   gameId: string
+  /** 03/12: the Riot match id (the recordings are linked to it), for « Revoir ». */
+  matchId: string
   gameIndex: number
   /** Game time. */
   atSec: number
+  /** 03/12: exact game time of the timeline event (ms), for « Revoir » at the exact timer. */
+  tMs: number
   /** « 12:40 ». */
   clock: string
   x: number | null
@@ -216,8 +271,13 @@ export interface PlayerEvent {
   zone: MapZone | null
   /** Before 14:00. */
   early: boolean
-  /** No living teammate within ISOLATION_DISTANCE; null when the positions are unknown. Judged at any minute here. */
+  /**
+   * A death: 'alone' only (03/12 rule, deathReadOf); null when uncertain or without positions. A kill: no living
+   * teammate within ISOLATION_DISTANCE. Judged at any minute here.
+   */
   isolated: boolean | null
+  /** 03/12, a death only: how it reads (alone / fight / ally near / uncertain); null for a kill or without positions. */
+  reason: DeathReason | null
   /** A death: the killer's champion; a kill: the victim's. Null for an execution or when unknown. */
   otherChampion: string | null
   /** A death: enemies who assisted; a kill: allies who assisted. */
@@ -358,6 +418,8 @@ export interface PlayerGameStats {
   base: SynergyPlayerStats
   /** challenges.turretPlatesTaken; null when Riot did not give it. */
   plates: number | null
+  /** The lane opponent's first-blood involvement (the Empreinte's FB axis, DECISIONS 03/12); null when unknown. */
+  opponentFirstBlood?: boolean | null
   deathsBefore14: number | null
   isolatedDeathsAfter14: number | null
   isolatedKills: number | null
@@ -515,16 +577,18 @@ export function extrasOf(p: Part, durationSec: number): PlayerExtras {
 }
 
 function eventOf(
-  k: TimelineKillEvent, side: 'death' | 'kill', ctx: { tp: TimelinePlayers; ourPids: number[]; pid: number; gameId: string; gameIndex: number; ourTeamId: 100 | 200; champByPid: Map<number, string> },
+  k: TimelineKillEvent, side: 'death' | 'kill', ctx: { tp: TimelinePlayers; ourPids: number[]; pid: number; gameId: string; matchId: string; gameIndex: number; ourTeamId: 100 | 200; champByPid: Map<number, string> },
 ): PlayerEvent {
   const atSec = Math.round(k.t / 1000)
   const hasPos = k.x !== null && k.y !== null
   const other = side === 'death' ? k.killer : k.victim
+  const death = side === 'death' ? deathReadOf(ctx.tp, ctx.ourPids, k) : null
   return {
-    gameId: ctx.gameId, gameIndex: ctx.gameIndex, atSec, clock: clock(atSec), x: k.x, y: k.y,
+    gameId: ctx.gameId, matchId: ctx.matchId, gameIndex: ctx.gameIndex, atSec, tMs: k.t, clock: clock(atSec), x: k.x, y: k.y,
     zone: hasPos ? zoneOf({ x: k.x!, y: k.y! }, ctx.ourTeamId) : null,
     early: k.t < EARLY_DEATH_LIMIT_MS,
-    isolated: hasPos ? isIsolated(ctx.tp, ctx.ourPids, ctx.pid, k.t, k.x!, k.y!) : null,
+    isolated: death ? death.isolated : hasPos ? isIsolated(ctx.tp, ctx.ourPids, ctx.pid, k.t, k.x!, k.y!) : null,
+    reason: death?.reason ?? null,
     otherChampion: other > 0 ? ctx.champByPid.get(other) ?? null : null,
     assisters: k.assists.length,
     vodSeekSec: Math.max(0, atSec - VOD_LEAD_SEC),
@@ -570,7 +634,7 @@ const emptyReasons = (): Record<InvolvementReason, number> => ({ kill: 0, assist
 const pillOf = (l: ObjectiveRuleEntry['mid']): PrioPill => ({ state: l.state, proof: l.proof, approx: l.proof === 'suggested' && (l.state === 'ours' || l.state === 'theirs') })
 
 /** The block's reading of an objective event: same kind, taken at the same second (grubs: the camp, within 90 s). */
-function ruleEntryOf(block: ObjectiveRulesBlock | undefined, kind: ObjectiveKind, atSec: number): ObjectiveRuleEntry | null {
+export function ruleEntryOf(block: ObjectiveRulesBlock | undefined, kind: ObjectiveKind, atSec: number): ObjectiveRuleEntry | null {
   if (!block || block.v !== OBJECTIVE_RULES_SPEC.version) return null
   const slack = kind === 'grubs' ? 90 : 5
   let best: ObjectiveRuleEntry | null = null
@@ -593,7 +657,8 @@ export function buildObjectiveParticipation(tp: TimelinePlayers, pid: number, ou
     else { line.theirs++; if (involved && line.theirsPresent !== null) line.theirsPresent++ }
     const atSec = Math.round(e.t / 1000)
     const rule = ruleEntryOf(tp.objectiveRules, e.kind, atSec)
-    const read = rule && rule.window && rule.refSec <= OBJECTIVE_RULES_SPEC.prio.untilSec
+    // 03/12: the prio of every objective (median line rule, the minute before it), before and after 20:00.
+    const read = rule && rule.window
     events.push({
       kind: e.kind, atSec, clock: clock(atSec), ours, involved, reason, participated: ours && involved, killed: reason === 'kill', ...(e.subType ? { subType: e.subType } : {}),
       ...(e.lane ? { lane: e.lane } : {}), vodSeekSec: Math.max(0, atSec - VOD_LEAD_SEC),
@@ -768,14 +833,14 @@ function gameLines(g: PlayerGameInput, gameIndex: number, ctx: LineContext): { l
       const deaths = tp.kills.filter((k) => k.victim === pid)
       deathsBefore14 = deaths.filter((k) => k.t < EARLY_DEATH_LIMIT_MS).length
       const isoOf = (k: TimelineKillEvent) => (k.x === null || k.y === null ? null : isIsolated(tp, ourPids, pid, k.t, k.x, k.y))
-      const late = deaths.filter((k) => k.t >= EARLY_DEATH_LIMIT_MS).map(isoOf)
+      const late = deaths.filter((k) => k.t >= EARLY_DEATH_LIMIT_MS).map((k) => deathReadOf(tp, ourPids, k).isolated)
       const killed = tp.kills.filter((k) => k.killer === pid)
       const kills = killed.map(isoOf)
       // Without positions nothing is judged: null, not 0. An event with no position is not counted.
       const judged = !!mine?.x
       isolatedDeaths = judged ? late.filter((v) => v === true).length : null
       isolatedKills = judged ? kills.filter((v) => v === true).length : null
-      const evCtx = { tp, ourPids, pid, gameId: g.id, gameIndex, ourTeamId, champByPid }
+      const evCtx = { tp, ourPids, pid, gameId: g.id, matchId: g.matchId, gameIndex, ourTeamId, champByPid }
       deathEvents = deaths.map((k) => eventOf(k, 'death', evCtx))
       killEvents = killed.map((k) => eventOf(k, 'kill', evCtx))
       objectives = buildObjectiveParticipation(tp, pid, ourTeamId)
@@ -801,7 +866,11 @@ function gameLines(g: PlayerGameInput, gameIndex: number, ctx: LineContext): { l
       goldVsTeamAvgPct: vsTeamAvgPct(part.goldEarned ?? 0, s.role, teamGold),
       xpVsTeamAvgPct: vsTeamAvgPct(part.champExperience ?? 0, s.role, teamXp),
       opponent: opp,
-      radar: buildPlayerRadar(s, opp, durationSec),
+      radar: buildPlayerRadar(s, opp, durationSec, {
+        player: { at15: laneSummary?.at15.player ?? null, firstBlood: extrasOf(part, durationSec).firstBloodInvolved },
+        opponent: { at15: laneSummary?.at15.opponent ?? null, firstBlood: oppPart ? extrasOf(oppPart, durationSec).firstBloodInvolved : null },
+      }),
+      opponentFirstBlood: oppPart ? extrasOf(oppPart, durationSec).firstBloodInvolved : null,
       timelineStatus: status,
       diffSeries: opp ? buildDiffSeries(mine, theirsS) : null,
       deathEvents, killEvents, objectives, objectiveRules, wards, laneSummary,
@@ -918,9 +987,13 @@ function assemble(rows: PlayerGameStats[], unavailable: UnavailableGame[], sourc
   for (const list of byMember.values()) {
     const base = mergePlayerStats([list.map((r) => r.base)], (p) => p.memberId)[0]
     const withOpp = list.filter((r) => r.opponent)
-    const raws = withOpp.map((r) => ({ p: radarRaw(r.base, r.durationSec / 60), o: radarRaw(r.opponent!, r.durationSec / 60) }))
-    const avgRaw = (pick: 'p' | 'o'): Record<RadarAxisKey, number> =>
-      Object.fromEntries(RADAR_AXES.map((k) => [k, mean(raws.map((r) => r[pick][k])) ?? 0])) as Record<RadarAxisKey, number>
+    const raws = withOpp.map((r) => ({
+      p: radarRaw(r.base, r.durationSec / 60, { at15: r.laneSummary?.at15.player ?? null, firstBlood: r.extras.firstBloodInvolved }),
+      o: radarRaw(r.opponent!, r.durationSec / 60, { at15: r.laneSummary?.at15.opponent ?? null, firstBlood: r.opponentFirstBlood ?? null }),
+    }))
+    // Each axis averages the games that know it (an @15 without timeline, a first blood without flag: left out).
+    const avgRaw = (pick: 'p' | 'o'): Record<RadarAxisKey, number | null> =>
+      Object.fromEntries(RADAR_AXES.map((k) => [k, mean(raws.map((r) => r[pick][k]).filter((v): v is number => v != null)) ?? null])) as Record<RadarAxisKey, number | null>
     const tl = list.filter((r) => r.timelineStatus === 'ready')
     const deathEvents = concatEvents(list.map((r) => r.deathEvents)), killEvents = concatEvents(list.map((r) => r.killEvents))
     const objectives = sumObjectives(list.map((r) => r.objectives))
@@ -955,6 +1028,17 @@ function assemble(rows: PlayerGameStats[], unavailable: UnavailableGame[], sourc
     out[out.length - 1].highlights = highlightsOfSession(out[out.length - 1], null)
   }
   return out
+}
+
+/**
+ * Several sessions' stats of ONE player as one (DECISIONS 03/12, Essais › « Fiche générale »): the per-game rows of
+ * every session, renumbered in the order given and put under `memberId`, through the same assembly as a session's (and
+ * as the Stats collectives' session sheets, which build their period the same way). Null without any game.
+ */
+export function combinePlayerSessionStats(stats: readonly PlayerSessionStats[], memberId: string, indexOf?: (gameId: string) => number | undefined): PlayerSessionStats | null {
+  const rows = stats.flatMap((s) => s.games).map((g, i) => ({ ...g, memberId, gameIndex: indexOf?.(g.gameId) ?? i + 1 }))
+  if (rows.length === 0) return null
+  return assemble(rows, stats.flatMap((s) => s.unavailableGames), stats[0].source)[0] ?? null
 }
 
 /** Session highlights from the per-game means (timeline sums divided by the games that have a timeline). */
@@ -1084,7 +1168,7 @@ export async function getPlayerSessionStats(
     for (const g of rows as any[]) {
       if (!g.match_json) continue
       const current = isCurrentTimeline(g.timeline_summary) && hasCurrentPlayers(g.timeline_summary as TeamGameTimeline)
-      if (current && hasObjectiveRules(g.timeline_summary as TeamGameTimeline)) continue
+      if (current && hasObjectiveRules(g.timeline_summary as TeamGameTimeline) && !(enrichLocal && wantsMinimapReread(g.timeline_summary as TeamGameTimeline, g.match_id))) continue
       const run = current ? enrichLocal : enrich
       if (!run) continue
       try {

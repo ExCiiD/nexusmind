@@ -8,7 +8,8 @@ import { RiotAuthError } from '../riotTransport'
 import { renderPoster } from '../lftPoster'
 import { recordRankSnapshots } from '../weeklyAwards'
 import { validatedHandle, id } from './validate'
-import { parseLeagueEntries, type MemberRankResult, type PlayerRanks } from '../../../src/lib/rankCore'
+import { parseLeagueEntries, peakFromReadings, type MemberRankResult, type PlayerPeaks, type PlayerRanks } from '../../../src/lib/rankCore'
+import { seasonStartMs } from '../../../src/lib/lobbyFormCore'
 import { isLftSize, soloPoolFromGames, soloRole, type SoloLftMember } from '../../../src/lib/lftCore'
 
 /**
@@ -154,7 +155,27 @@ export async function readMyRank(force: boolean): Promise<MemberRankResult | nul
   }
 }
 
+/**
+ * Lot 22 (DECISIONS 03/12): the peak of the season of each player, from the rank readings this PC stored
+ * (RankSnapshot, recorded whenever the app reads ranks). A player never read this season has no peak.
+ */
+export async function readPeakRanks(puuids: string[]): Promise<Record<string, PlayerPeaks>> {
+  const ids = [...new Set(puuids.filter(Boolean))]
+  if (!ids.length) return {}
+  const season = seasonStartMs()
+  const rows = await getPrisma().rankSnapshot.findMany({
+    where: { puuid: { in: ids }, takenAt: { gte: new Date(season) } },
+    select: { puuid: true, queue: true, tier: true, division: true, lp: true, wins: true, losses: true, takenAt: true },
+  })
+  const out: Record<string, PlayerPeaks> = {}
+  for (const id of ids) {
+    out[id] = peakFromReadings(rows.filter((r) => r.puuid === id).map((r) => ({ ...r, takenAt: r.takenAt.getTime() })), season)
+  }
+  return out
+}
+
 export function registerLftHandlers(): void {
+  validatedHandle('lft:peak-ranks', z.tuple([z.array(z.string().min(1).max(100)).max(20)]), (_e, puuids) => readPeakRanks(puuids))
   validatedHandle('lft:my-solo', z.tuple([z.object({ force: z.boolean().optional() }).optional()]), (_e, opts) => readMySoloLft(!!opts?.force))
   validatedHandle('rank:mine', z.tuple([z.object({ force: z.boolean().optional() }).optional()]), (_e, opts) => readMyRank(!!opts?.force))
 

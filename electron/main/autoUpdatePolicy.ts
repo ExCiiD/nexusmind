@@ -10,7 +10,19 @@
  */
 
 /** A check at start-up, then this often (prereleases included). */
-export const CHECK_EVERY_MS = 45 * 60_000
+export const CHECK_EVERY_MS = 30 * 60_000
+/**
+ * 02/12/2026 (beta.35, published 08:14:41; the user restarted Ascend at 08:17 because nothing had come, the next
+ * periodic check was due at 08:29): the user bringing Ascend to the front checks too, once this long has passed since
+ * the last check. GitHub's release feed is read, not its rate-limited API.
+ */
+export const CHECK_ON_FOCUS_AFTER_MS = 10 * 60_000
+
+/** Should a check run now? Periodic ones at CHECK_EVERY_MS, a window brought to the front after CHECK_ON_FOCUS_AFTER_MS. */
+export function shouldCheckNow(lastCheckAtMs: number | null, nowMs: number, why: 'initial' | 'periodic' | 'focus'): boolean {
+  if (why === 'initial' || lastCheckAtMs === null) return true
+  return nowMs - lastCheckAtMs >= (why === 'focus' ? CHECK_ON_FOCUS_AFTER_MS : CHECK_EVERY_MS - 60_000)
+}
 /** While an update waits, how often the safe moment is looked for. */
 export const SAFE_POLL_MS = 60_000
 /** No keyboard / mouse input for this long counts as away (when the window is shown). */

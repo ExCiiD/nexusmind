@@ -20,7 +20,7 @@ describe('custom games: total XP from the timeline (user report 02/12, XP/min re
     expect(match.info.participants[0]).not.toHaveProperty('champExperience')
   })
 
-  it('drops the XP/min radar axis when both sides are unknown instead of showing 0 vs 0', () => {
+  it('drops the XP@15 radar axis when both sides are unknown instead of showing 0 vs 0', () => {
     const line = (xp: number) => ({
       memberId: 'a', displayName: '', role: 'TOP', gamesPlayed: 1, wins: 1, winRate: 100,
       averages: { kda: 2, kills: 2, deaths: 1, assists: 0, cs: 200, csPerMin: 8, damage: 1, damagePerMin: 500, damageTaken: 1, ccTime: 0,
@@ -28,7 +28,9 @@ describe('custom games: total XP from the timeline (user report 02/12, XP/min re
       shares: { damagePct: 0, goldPct: 0, visionPct: 0, damageTakenPct: 0, ccPct: 0, kpPct: 50 },
       byChampion: [],
     })
-    expect(buildPlayerRadar(line(0) as never, line(0) as never, 1800).map((a) => a.key)).not.toContain('xpPerMin')
-    expect(buildPlayerRadar(line(500) as never, line(450) as never, 1800).map((a) => a.key)).toContain('xpPerMin')
+    // 03/12: the Empreinte's XP axis is XP@15 (the lane summary at 15:00).
+    const at15 = (xp: number) => ({ at15: { cs: 100, gold: 5000, xp, level: 9 } })
+    expect(buildPlayerRadar(line(0) as never, line(0) as never, 1800, { player: at15(0), opponent: at15(0) }).map((a) => a.key)).not.toContain('xp15')
+    expect(buildPlayerRadar(line(500) as never, line(450) as never, 1800, { player: at15(7000), opponent: at15(6500) }).map((a) => a.key)).toContain('xp15')
   })
 })

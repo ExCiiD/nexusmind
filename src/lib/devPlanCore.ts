@@ -8,6 +8,24 @@ import { fail } from './supabaseErrors'
  * desktop and web call these identically.
  */
 
+/**
+ * Where a plan stands on `today` (decision of 03/12): a plan whose `periodEnd` has passed is no longer shown as current.
+ * `current` — no end date, or the end date is today or later; `ended` — past its end, with axes or check-ins (shown as
+ * « Terminé le … » next to « Nouveau plan »); `endedEmpty` — past its end with nothing in it (shown as « Aucun plan en
+ * cours »). `periodEnd` is a calendar date (YYYY-MM-DD, or an ISO time whose first 10 characters are one), compared with
+ * the local calendar date of `today`.
+ */
+export type DevPlanPhase = 'current' | 'ended' | 'endedEmpty'
+
+export function devPlanPhase(plan: Pick<DevPlan, 'periodEnd' | 'axes' | 'checkins'>, today: Date = new Date()): DevPlanPhase {
+  const end = plan.periodEnd?.slice(0, 10)
+  if (!end || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return 'current'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+  if (end >= todayKey) return 'current'
+  return plan.axes.length === 0 && plan.checkins.length === 0 ? 'endedEmpty' : 'ended'
+}
+
 interface PlanRow { id: string; group_id: string; player_id: string; title: string; period_start: string | null; period_end: string | null; created_by?: string | null; created_at: string; updated_at: string }
 interface AxisRow { id: string; plan_id: string; fundamental_id: string; target_text: string; position: 1 | 2 | 3; status: AxisStatus; created_at: string; updated_at: string }
 interface ProgressRow { axis_id: string; player_marked_done: boolean; player_note: string | null; updated_at: string }

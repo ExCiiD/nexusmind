@@ -13,9 +13,10 @@ describe('sanitizeCardLook', () => {
       .toEqual({ defaultFrame: 'hextech', background: 'circuit', tintColor: '#A97BF0', tintStrength: 55, blur: 3, light: -40 })
   })
 
-  it('defaults to the ancien liseré and ignores an unknown default frame', () => {
-    expect(sanitizeCardLook({}).defaultFrame).toBe('ancien')
-    expect(sanitizeCardLook({ defaultFrame: 'nope' }).defaultFrame).toBe('ancien')
+  it('defaults to the asiatique frame (DECISIONS 03/12), keeps a saved choice, ignores an unknown one', () => {
+    expect(sanitizeCardLook({}).defaultFrame).toBe('asiatique')
+    expect(sanitizeCardLook({ defaultFrame: 'ancien' }).defaultFrame).toBe('ancien')
+    expect(sanitizeCardLook({ defaultFrame: 'nope' }).defaultFrame).toBe('asiatique')
   })
 
   it('has an opacity for every pattern', () => {

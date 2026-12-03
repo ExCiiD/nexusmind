@@ -200,7 +200,7 @@ export function buildSessionsReview(
   const games: ReviewGame[] = (collective?.games ?? []).map((g) => ({
     ...refByIndex.get(g.gameIndex)!, source: sourceOf.get(g.gameId) ?? 'scrim',
     win: g.win, remake: g.remake, durationSec: g.durationSec, side: g.side, timeline: g.timeline,
-    goldLead: g.goldLead, blocks: { conversion: g.conversion != null, setup: g.setup != null, deaths: g.deaths != null },
+    goldLead: g.goldLead, blocks: { conversion: g.fightConversion != null, setup: g.setup != null, deaths: g.deaths != null },
   }))
   const sessions: ReviewSession[] = sessionOrder.map((id) => {
     const list = bySession.get(id)!
@@ -231,12 +231,12 @@ function reviewTeam(c: SessionCollective, refOf: Map<number, GameRef>): ReviewTe
     },
     n: {
       counted: cov(() => true), objectives: cov(() => true), objectivesTimeline: withTimeline,
-      goldLead: cov((g) => g.goldLead), conversion: cov((g) => g.conversion), setup: cov((g) => g.setup),
+      goldLead: cov((g) => g.goldLead), conversion: cov((g) => g.fightConversion), setup: cov((g) => g.setup),
       deaths: cov((g) => g.deaths), rules: cov((g) => g.rules), kp: cov((g) => (g.kp.length ? true : null)),
     },
     events: {
       deaths: (c.deaths?.events ?? []).map(({ gameIndex, ...e }) => ({ ...e, ...refOf.get(gameIndex)! })),
-      fights: counted.flatMap((g) => (g.conversion?.items ?? []).map((i) => tag(g.gameIndex, i))),
+      fights: counted.flatMap((g) => (g.fightConversion?.items ?? []).map((i) => tag(g.gameIndex, i))),
       setups: counted.flatMap((g) => (g.setup?.items ?? []).map((i) => tag(g.gameIndex, i))),
       crossmap: counted.flatMap((g) => (g.rules?.crossmap.examples ?? []).map(({ gameId: _id, ...e }) => tag(g.gameIndex, e))),
     },

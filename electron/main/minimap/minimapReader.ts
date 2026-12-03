@@ -146,6 +146,8 @@ async function readOne(c: Candidate): Promise<void> {
   const detail = scrubPath(r.track ? r.detail : `${r.failure}: ${r.detail}`, c.filePath)
   await saveTrack(c.matchId, r.track, r.track ? 'ok' : (r.failure ?? 'no-match'), detail)
   console.log(`[minimap] ${c.matchId}: ${r.track ? 'read' : 'failed'} (${detail}) in ${r.stats.seconds}s`)
+  // 03/12: the team sessions' summaries of this game are read again with the minimap (the derived figures only).
+  if (r.track) void import('../cloud/analyst').then((m) => m.refreshTeamSummariesForMatch(c.matchId)).catch(() => undefined)
 }
 
 async function tick(): Promise<void> {

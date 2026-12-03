@@ -1,4 +1,5 @@
 import { getSupabase, getAccessToken, getSupabaseUrl, getSessionUserId, isCloudConfigured, requireSessionUserId, toCloudUser } from './supabase'
+import { syncLinkedAccountsNow } from './linkedAccounts'
 import { riotTransportMode } from '../riotTransport'
 import { getLastCloudBackupAt } from './cloudBackup'
 import * as access from '../../../src/lib/accessCore'
@@ -97,6 +98,8 @@ export async function refreshOwnRiotId(): Promise<void> {
 async function publishMyIdentityOnce(uid: string, groups: Awaited<ReturnType<typeof core.listMyGroups>>): Promise<void> {
   if (identityPublishedFor === uid) return
   identityPublishedFor = uid
+  // 02/12: once per sign-in, the linked accounts too (they may have been linked while signed out).
+  void syncLinkedAccountsNow()
   await refreshOwnRiotId()
   const id = await localIdentity()
   const stale = core.membershipsToRefresh(groups, uid, id)
@@ -173,6 +176,21 @@ const GROUPS_TTL_MS = 60_000
 let groupsCache: { uid: string; at: number; value: Promise<Awaited<ReturnType<typeof core.listMyGroups>>> } | null = null
 
 /** Clears the group list cache (any group mutation). */
+/**
+ * 03/12/2026 (Lobby: a card without a verified puuid): « Vérifier » on my own card. Asks the server to check my declared
+ * Riot ID against Riot now (verify-member-puuid only ever checks the caller's memberships). Null when it failed.
+ */
+let lastVerifyAt = 0
+/** Cyber 03/12: one call per 30 s at most (each one asks Riot for every membership and linked account). */
+export const VERIFY_MIN_GAP_MS = 30_000
+export async function verifyMyPuuidNow(now: number = Date.now()): Promise<{ verified: number; conflicts: string[] } | null> {
+  if (now - lastVerifyAt < VERIFY_MIN_GAP_MS) return null
+  lastVerifyAt = now
+  const res = await core.verifyMyMemberPuuid(getSupabase()).catch(() => null)
+  invalidateGroupsCache()
+  return res
+}
+
 export function invalidateGroupsCache(): void {
   groupsCache = null
 }

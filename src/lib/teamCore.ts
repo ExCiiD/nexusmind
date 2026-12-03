@@ -5,7 +5,7 @@ import { fail } from './supabaseErrors'
 import { opponentKeyOf } from './analyst'
 import { linkRosterToMembers, type GroupMemberIdentity } from './rosterLinkCore'
 import { listGroupRoster } from './tryoutsCore'
-import { publishedStatusOf, rosterEntryOf } from './tryoutsLogic'
+import { liveRosterStatus, publishedStatusOf, rosterEntryOf } from './tryoutsLogic'
 import type { RosterEntry } from './trials'
 
 /**
@@ -133,10 +133,12 @@ export async function getSharedTeam(sb: SupabaseClient, groupId: string, opts: {
   const withPools = opts.pools !== false
   const withDrafts = opts.drafts !== false
   const noDrafts = Promise.resolve({ data: [] as DraftRow[], error: null })
-  const [rosterRes, draftsRes, scoutingRes] = await Promise.all([
+  const [rosterRes, draftsRes, scoutingRes, groupRoster] = await Promise.all([
     sb.from('team_rosters').select(ROSTER_SELECT).eq('group_id', groupId).order('display_name'),
     withDrafts ? sb.from('team_drafts').select(DRAFT_SELECT).eq('group_id', groupId).order('created_at', { ascending: false }) : noDrafts,
     sb.from('team_scouting').select(SCOUTING_SELECT).eq('group_id', groupId).order('name'),
+    // 03/12: the roles are the one source of a player's status (liveRosterStatus); empty when not readable.
+    listGroupRoster(sb, groupId).catch((): RosterEntry[] => []),
   ])
   if (rosterRes.error) fail(rosterRes.error, 'roster')
   if (draftsRes.error) fail(draftsRes.error, 'drafts')
@@ -163,7 +165,7 @@ export async function getSharedTeam(sb: SupabaseClient, groupId: string, opts: {
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
 
-  const roster = rosterRows.filter((r) => !r.scouting_id).map(toRosterShared)
+  const roster = liveRosterStatus(rosterRows.filter((r) => !r.scouting_id).map(toRosterShared), groupRoster)
   const scoutedRosterByScoutingId = new Map<string, SharedRosterMember[]>()
   for (const r of rosterRows) {
     if (!r.scouting_id) continue

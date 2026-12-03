@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, LayoutDashboard, CalendarDays, HeartPulse, ListTodo, UserPlus, Users, UserRound, Building2 } from 'lucide-react'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
-import { DevPlanCard } from '@/components/Coaching/DevPlanCard'
 import { MyMicroVerdictsCard } from '@/components/MicroReview/CoachMicroReviews'
 import { NotificationPrefsCard } from '@/components/Notifications/NotificationPrefsCard'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection, type SectionTab } from '@/components/team/TeamSection'
-import { isLegacyStaff, playsInGroup } from '@/lib/permissions'
+import { isLegacyStaff } from '@/lib/permissions'
 import { GroupsSection } from '@/pages/Coaching/GroupsSection'
 import { StaffDashboardSection } from '@/pages/Coaching/StaffDashboardSection'
 import { PlanningSection } from '@/pages/Coaching/PlanningSection'
@@ -27,7 +26,7 @@ type TabId = 'mySpace' | 'organisation' | 'overview' | 'planning' | 'wellbeing' 
 
 /**
  * Management: running the group day to day — the overview (assigned
- * objectives, verdicts, dev plan, staff dashboard), the planning (events,
+ * objectives, verdicts, staff dashboard; the dev plan moved to Coaching on 03/12), the planning (events,
  * presence, team sessions), wellbeing, tasks, trials, and the groups
  * themselves (create, join, roles). One group at a time, the one picked in
  * the section header (shared with Espace d'équipe, Coaching and Stats
@@ -70,7 +69,8 @@ export function ManagementPage() {
   return (
     // 02/12 (user: « plus agréable, plus fancy, que les managers aient envie de l'utiliser »): the Cendre et or panels
     // (ManagementPage.css, scoped to .mg-v), the cockpit of what needs the staff now, the tabs as pills.
-    <div className="mg-v space-y-3 animate-fade-in">
+    // 03/12 (the page never scrolls): header, cockpit and tabs stay; the tab's content scrolls in its own area.
+    <div className="mg-v flex h-full min-h-0 flex-col gap-3 animate-fade-in">
       <TeamSectionHeader title={t('management.title')} subtitle={t('management.subtitle')} section={section} />
       {loading ? (
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -81,8 +81,17 @@ export function ManagementPage() {
           {group && (isStaff || managerView) && (
             <ManagementCockpit group={group} onTab={(x) => setTab(x)} show={{ wellbeing: tabs.some((x) => x.id === 'wellbeing'), trials: tabs.some((x) => x.id === 'trials') }} />
           )}
-          {tabs.length > 1 && <SectionTabs tabs={tabs} active={tab} onChange={setTab} />}
-          <div>
+          {/* 03/12 (no page scroll): the overview's team / me switch sits on the tabs' line. */}
+          {(tabs.length > 1 || (tab === 'overview' && isStaff)) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {tabs.length > 1 && <SectionTabs tabs={tabs} active={tab} onChange={setTab} />}
+              {tab === 'overview' && isStaff && (
+                <div className="ml-auto"><Segmented label={t('mgmt.overviewViews.label')} value={ovView} onChange={setOvView}
+                  options={[{ id: 'team', label: t('mgmt.overviewViews.team') }, { id: 'me', label: t('mgmt.overviewViews.me') }]} /></div>
+              )}
+            </div>
+          )}
+          <div className="relative min-h-0 flex-1 overflow-y-auto">
             {tab === 'organisation' && group && (
               <PanelErrorBoundary key={`organisation-${k}`} label="Organisation">
                 <OrganisationTab group={group} nameOf={nameOf} onTab={setTab} />
@@ -99,15 +108,11 @@ export function ManagementPage() {
                   {!hasGroup && <NoGroupNotice />}
                   {/* Layout audit 02/12: for the staff, two views (the team table · what concerns me as a player), each on a
                       screen; my own cards in 2 balanced columns. */}
-                  {isStaff && (
-                    <Segmented label={t('mgmt.overviewViews.label')} value={ovView} onChange={setOvView}
-                      options={[{ id: 'team', label: t('mgmt.overviewViews.team') }, { id: 'me', label: t('mgmt.overviewViews.me') }]} />
-                  )}
                   {isStaff && ovView === 'team' && <StaffDashboardSection key={`staff-first-${k}`} staffGroups={staffHere} />}
                   <div className={cn('gap-3 xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid', isStaff && ovView !== 'me' && 'hidden')}>
                     <AssignedObjectivesCard />
                     <MyMicroVerdictsCard />
-                    {group && playsInGroup({ role: group.myRole, alsoPlays: group.myAlsoPlays }) && <DevPlanCard key={`plan-${group.id}`} groupId={group.id} playerId={myUserId} mode="player" />}
+                    {/* Lot 19 (03/12): the player's development plan moved to Coaching › Mon plan de développement. */}
                   </div>
                   {!isStaff && <StaffDashboardSection key={`staff-${k}`} staffGroups={staffHere} />}
                 </div>

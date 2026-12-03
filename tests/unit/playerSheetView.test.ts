@@ -3,7 +3,7 @@ import { groupEvents, groupKills, mmss, participationPct, relDeltaPct, seriesRun
 import type { PlayerEvent, PlayerSessionStats } from '../../src/lib/playerSessionStatsCore'
 
 const ev = (o: Partial<PlayerEvent>): PlayerEvent => ({
-  gameId: 'g1', gameIndex: 1, atSec: 300, clock: '5:00', x: 1, y: 1, zone: 'mid-lane', early: true, isolated: false,
+  gameId: 'g1', matchId: 'EUW1_1', gameIndex: 1, atSec: 300, tMs: 300_000, reason: null, clock: '5:00', x: 1, y: 1, zone: 'mid-lane', early: true, isolated: false,
   otherChampion: 'Zed', assisters: 0, vodSeekSec: 290, ...o,
 })
 

@@ -14,6 +14,10 @@ import type { OrganisationApi } from './organisation'
 import type { ReportApi } from './report'
 import type { AnalystApi } from './analyst'
 import type { TrialsApi } from './trials'
+import type { TeamFollowupApi } from './teamFollowup'
+import type { SessionPovsApi } from './sessionPovs'
+import type { ExternalRoflApi } from './externalRofl'
+import type { ReplayKeepApi } from './replayKeep'
 import type { RefonteDataApi } from './refonteData'
 import type { ScrimsReadApi } from './scrims'
 import type { FeedbackApi } from './feedback'
@@ -217,6 +221,15 @@ export type RoflImportResult =
   | { ok: true; gameId: string; matchId: string; source: 'rofl' | 'riot'; champion: string; win: boolean }
   | { ok: false; reason: string; otherGameId?: string; matchId?: string }
 
+/**
+ * 03/12: « Lancer le replay » of an imported game (electron/main/replayWatchCore.ts). 'ok': ready; 'pick': the file is
+ * not in the client's replay folder, the player picks it; any other code says why it cannot be launched now.
+ */
+export type ReplayWatchCode =
+  | 'ok' | 'pick'
+  | 'no-file-name' | 'client-closed' | 'in-game' | 'patching' | 'old-patch' | 'no-replay-dir'
+  | 'canceled' | 'mismatch' | 'bad-file' | 'exists' | 'busy' | 'too-soon' | 'refused' | 'failed'
+
 /** What the onboarding shows of a Riot ID before connecting it (see lookupRiotAccount), built in riotAccountPreviewCore.ts. */
 export type { RiotAccountPreview } from './riotAccountPreviewCore'
 import type { RiotAccountPreview } from './riotAccountPreviewCore'
@@ -383,7 +396,7 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & SessionPovsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
   /**
    * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through
@@ -501,6 +514,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** "Empreinte des fondamentaux" radar (Dashboard) — recent (last 15
    *  games) vs snapshot (last 40 games), both via computeAverages(). */
   getFundamentalsRadar: () => Promise<{ recent: any; recentGameCount: number; snapshot: any; snapshotGameCount: number } | null>
+  /** 03/12: the Empreinte's averages over the last 6 games and the 6 before (dashboard « Pattern et progression »); optional: absent on the web. */
+  getFundamentalsProgress?: () => Promise<{ recent: any; recentGameCount: number; previous: any | null; previousGameCount: number } | null>
   clearStatsSnapshots: () => Promise<{ deleted: number }>
 
   // Destructive data maintenance (Settings → Danger Zone)
@@ -581,6 +596,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   accessListInvites: () => Promise<AccessInvite[]>
   accessCreateInvite: (opts: { email?: string | null; days?: number; maxUses?: number; note?: string | null }) => Promise<string>
   accessRevokeInvite: (code: string) => Promise<{ revoked: boolean }>
+  /** 02/12/2026: a single-use invite link (the full link, copied by the card). */
+  accessCreateInviteLink?: (opts: { note?: string | null }) => Promise<string>
+  accessListInviteLinks?: () => Promise<import('./accessCore').AccessInviteLink[]>
+  accessRevokeInviteLink?: (id: string) => Promise<{ revoked: boolean }>
   cloudVerifyCode: (email: string, code: string) => Promise<CloudUser | null>
   /** Sign in with e-mail + password (only once the user has set one). */
   cloudSignInPassword: (email: string, password: string) => Promise<CloudUser | null>
@@ -616,6 +635,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   isRecordingFinalizing?: () => Promise<boolean>
   /** 30/11/2026: imports the game from its .rofl replay (file picked in the main process). Desktop only. */
   importRofl?: (gameId: string, queueType: 'soloq' | 'flex' | 'normal' | 'aram' | 'custom') => Promise<RoflImportResult>
+  /** Desktop only (03/12): what « Lancer le replay » can do for each imported game id. */
+  replayWatchStatus?: (ids: string[]) => Promise<Record<string, ReplayWatchCode>>
+  /** Desktop only (03/12): launches League's replay player on an imported game (asks for the file when needed). */
+  replayWatch?: (id: string) => Promise<ReplayWatchCode>
   /** 30/11/2026: the same import from a ReplayBook CSV export (file picked in the main process). Desktop only. */
   importReplaybookCsv?: (gameId: string, queueType: 'soloq' | 'flex' | 'normal' | 'aram' | 'custom') => Promise<RoflImportResult>
   getRecording: (gameId: string) => Promise<{ id: string; gameId: string; filePath: string | null; youtubeUrl: string | null; source: string; createdAt?: string; startOffsetSec?: number | null } | null>
@@ -653,6 +676,12 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   createMistake: (args: { gameId: string; tagId: string; gameTimeSec: number; videoTimeMs?: number; note?: string; severity?: number; recordingId?: string }) => Promise<Mistake>
   /** `opts` (21/11): the optional « Pourquoi ? » of a correction. */
   deleteMistake: (id: string, opts?: MistakeCorrection) => Promise<{ success: boolean }>
+  /** 02/12/2026: the note of a tagged mistake (the mistake kept). Desktop only. */
+  clearMistakeNote?: (id: string) => Promise<{ deleted: boolean }>
+  /** 02/12/2026: one note of my review (timeline note by its stored index, KPI note, free text). Desktop only. */
+  deleteReviewNote?: (gameId: string, target: { kind: 'timeline'; index: number } | { kind: 'kpi'; id: string } | { kind: 'free' }) => Promise<{ deleted: boolean }>
+  /** 02/12/2026 « Retranscrire »: a team review's transcript made again, when its recording is on this PC. Desktop only. */
+  retranscribeTeamReview?: (reviewId: string, recording: string, language: string) => Promise<{ text: string }>
   /** 21/11: the review's « Erreurs détectées »: the game's auto-detected mistakes. Desktop only. */
   listDetectedMistakes?: (gameId: string) => Promise<DetectedMistake[]>
   /** 29/11, refonte v2 (docs/contracts/refonte-v2-data.md § Or): moments, gold curve, gold lost / won; null = no timeline. Desktop only. */
@@ -891,7 +920,7 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   onYoutubeQueueChanged?: (cb: (items: unknown[]) => void) => () => void
   /** Resolves when the upload is done (progress comes through onYoutubeUploadProgress). */
   youtubeUpload: (opts: { filePath: string; title: string; description?: string; visibility?: string }) => Promise<{ videoId: string; url: string }>
-  onYoutubeUploadProgress: (cb: (data: { jobId: string; percent: number }) => void) => () => void
+  onYoutubeUploadProgress: (cb: (data: { jobId: string; percent: number; bytesPerSec?: number | null }) => void) => () => void
 
   /** Local Whisper transcription (Phase 5, Planning rework). Desktop-only —
    *  the model (ONNX Runtime) runs in the Electron main process. */

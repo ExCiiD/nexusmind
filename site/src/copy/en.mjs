@@ -78,6 +78,7 @@ export default {
       ['Scrims', 'the moment that cost the most, per game'],
       ['Scouting', "the opponent's champions, before the draft"],
       ['Tryouts', "a candidate's games with the team, no Ascend account needed"],
+      ['Clips', 'Publish your clips and scrim POVs to your YouTube channel for your coach'],
     ],
     webApp: 'Open the web app',
   },

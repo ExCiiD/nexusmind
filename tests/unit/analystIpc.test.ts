@@ -11,7 +11,7 @@ vi.mock('electron', () => ({ ipcMain: { handle: (c: string, fn: (...a: unknown[]
 vi.mock('../../electron/main/cloud/analyst', () => {
   const ok = (name: string) => vi.fn(async (...args: unknown[]) => ({ called: name, args }))
   return Object.fromEntries(['teamObjectivesGames', 'teamObjectivesGameTimeline', 'draftLogList', 'draftLogSyncFromGames', 'draftLogCreate', 'draftLogUpdate',
-    'draftLogDelete', 'opponentDossierGet', 'opponentDossierSave', 'opponentDossierPublish', 'opponentDossierUnpublish', 'opponentDossierRefresh'].map((n) => [n, ok(n)]))
+    'draftLogDelete', 'opponentDossierGet', 'opponentDossierSave', 'opponentDossierPublish', 'opponentDossierUnpublish', 'opponentDossierRefresh', 'teamSummaryAuthors', 'teamSummaryReread'].map((n) => [n, ok(n)]))
 })
 
 import { registerAnalystHandlers } from '../../electron/main/ipc/analyst.ipc'
@@ -26,10 +26,15 @@ const call = (channel: string, ...args: unknown[]) => {
 beforeAll(() => registerAnalystHandlers())
 
 describe('analyst IPC', () => {
+  it('03/12: the summary authors and the staff re-read take a uuid', async () => {
+    expect(await call('analyst:summary-authors', G)).toMatchObject({ called: 'teamSummaryAuthors' })
+    expect(await call('analyst:summary-reread', G)).toMatchObject({ called: 'teamSummaryReread' })
+    await expect(call('analyst:summary-reread', 'not-a-uuid')).rejects.toThrow()
+  })
   it('every channel the preload invokes is registered', () => {
     const preload = readFileSync(join(process.cwd(), 'electron/preload/index.ts'), 'utf-8')
     const channels = [...preload.matchAll(/'(analyst:[a-z-]+)'/g)].map((m) => m[1])
-    expect(channels).toHaveLength(12)
+    expect(channels).toHaveLength(14)
     for (const c of channels) expect(h.handlers.has(c), c).toBe(true)
   })
 

@@ -19,6 +19,7 @@ import {
   Briefcase,
   Shield,
   History as HistoryIcon,
+  FolderInput,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
@@ -171,6 +172,8 @@ export function Sidebar() {
         // "Statistiques" covers the stats page, per-game stats, lane phase and fundamentals progression.
         { to: '/stats', icon: TrendingUp, label: t('nav.statistics'), active: (path.startsWith('/stats') && !path.startsWith('/stats/mistakes')) || path.startsWith('/analytics') || path.startsWith('/lane-phase') },
         { to: '/stats/mistakes', icon: AlertTriangle, label: t('nav.mistakeLab') },
+        // Lot 21: outside games' sheets (.rofl of pros, tournaments, an opponent), desktop only.
+        ...(typeof (window.api as { externalList?: unknown }).externalList === 'function' ? [{ to: '/external', icon: FolderInput, label: t('nav.external') }] : []),
       ],
     },
     {

@@ -93,7 +93,35 @@ export const teamGameTimelineWithPlayers = (gameId: string) => background(() => 
  * One game's summary with the per-player block and the ward events, re-extracted from the raw timeline kept on this PC
  * when the cached one lacks them. NEVER reads Riot: no local timeline -> { unavailable: 'no-local-timeline' }.
  */
-export const teamGameTimelineLocal = (gameId: string) => core.loadTeamGameTimeline(getSupabase(), gameId, matchFetchers, { withPlayers: true, withWards: true, localOnly: true })
+export const teamGameTimelineLocal = (gameId: string) => core.loadTeamGameTimeline(getSupabase(), gameId, matchFetchers, { withPlayers: true, withWards: true, localOnly: true, preferMinimap: true })
+
+/**
+ * 03/12 (RAPPORT_03-12_minimap_contexte.md § 2): this PC just read the minimap of a recorded game. Every team session
+ * game of that match the signed-in user can read is extracted again from the local raw timeline, and its summary written
+ * for the group (set_team_game_timeline_summary decides who may write). Best effort, never throws; the video never leaves.
+ */
+export async function refreshTeamSummariesForMatch(matchId: string): Promise<number> {
+  try {
+    const { data } = await getSupabase().from('team_session_games').select('id').eq('match_id', matchId).limit(20)
+    let n = 0
+    for (const row of (data ?? []) as Array<{ id: string }>) {
+      const r = await teamGameTimelineLocal(row.id).catch(() => null)
+      if (r && typeof r === 'object' && !('unavailable' in r)) n++
+    }
+    return n
+  } catch {
+    return 0
+  }
+}
+
+/** 03/12 (Cyber, migration 20261203150000): the summaries' authors of a session (staff screen); null before the migration. */
+export const teamSummaryAuthors = (sessionId: string) => core.listTeamSummaryAuthors(getSupabase(), sessionId)
+
+/** 03/12: the staff's « Relire »: this PC reads the game again (its minimap reading when it has one) and writes it with p_force. */
+export const teamSummaryReread = (gameId: string) => background(async () => {
+  const r = await core.loadTeamGameTimeline(getSupabase(), gameId, matchFetchers, { withPlayers: true, withWards: true, preferMinimap: true, force: true })
+  return r && typeof r === 'object' && 'unavailable' in r ? { ok: false, unavailable: String(r.unavailable) } : { ok: true }
+})
 
 // § 11
 export const draftLogList = (groupId: string) => core.listDrafts(getSupabase(), groupId)

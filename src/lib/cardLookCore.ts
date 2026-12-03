@@ -36,8 +36,9 @@ export const CARD_PATTERN_OPACITY: Record<CardBackgroundId, number> = {
   towers: 0.18,
 }
 
-/** Lot 18 (02/12): the default frame of a card without an award frame, three thin liserés inside the card. Ancien is the default. */
-export const DEFAULT_FRAMES = ['ancien', 'asiatique', 'hextech'] as const
+/** Lot 18: the default frame of a card without an award frame, three thin liserés inside the card (02/12: keep the 3).
+ *  Asiatique is the default (DECISIONS 03/12), listed first; a look already saved keeps its own choice. */
+export const DEFAULT_FRAMES = ['asiatique', 'ancien', 'hextech'] as const
 export type DefaultFrameId = (typeof DEFAULT_FRAMES)[number]
 
 export interface CardLook {
@@ -54,7 +55,7 @@ export interface CardLook {
   light: number
 }
 
-export const DEFAULT_CARD_LOOK: CardLook = { defaultFrame: 'ancien', background: 'topo', tintColor: '#3EC2D4', tintStrength: 0, blur: 0, light: 0 }
+export const DEFAULT_CARD_LOOK: CardLook = { defaultFrame: 'asiatique', background: 'topo', tintColor: '#3EC2D4', tintStrength: 0, blur: 0, light: 0 }
 
 export const CARD_LOOK_LIMITS = { blur: 12, light: 100 } as const
 

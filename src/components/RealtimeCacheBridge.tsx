@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useCollab } from '@/hooks/useCollab'
-import { groupKey, invalidateGroupCalendar, invalidateGroupTasks, userKey } from '@/lib/groupQueries'
+import { groupKey, invalidateGroupCalendar, invalidateGroupRoles, invalidateGroupTasks, userKey } from '@/lib/groupQueries'
 import { invalidateCached } from '@/lib/queryCache'
 import type { RealtimeEvent } from '@/lib/realtimeCore'
 
@@ -46,6 +46,10 @@ export function invalidateForRealtime(e: Pick<RealtimeEvent, 'topic' | 'groupId'
       case 'coaching':
         invalidateGroupTasks(gid)
         invalidateCached(groupKey(gid, 'trials'))
+        break
+      case 'members':
+        // 03/12: a member's roles changed elsewhere (the Lobby on another device): the Planning's starters refetch.
+        invalidateGroupRoles(gid)
         break
       default:
         // notifications: not in the page cache. members: the group list above. team: the Lobby and the team tabs

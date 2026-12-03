@@ -148,6 +148,8 @@ export function applyAppearance(p: AppearancePrefs, persist = true): void {
   if (persist) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)) } catch { /* per-viewer convenience only */ }
   }
+  // 03/12: a custom theme's Auto text follows the background (theme.ts; loaded on demand, the two modules import each other).
+  void import('./theme').then((m) => m.refreshCustomForBackground()).catch(() => undefined)
 }
 
 /** Boot helper: resolves the user's own image from local storage, then

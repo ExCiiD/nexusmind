@@ -73,6 +73,15 @@ export function frameOutline(frame: AwardFrameId): { x0: number; y0: number; x1:
   return { x0: (10 / 120) * 100, x1: (110 / 120) * 100, y0: ((17.5 - over) / 210) * 100, y1: ((17.5 + 175) / 210) * 100 }
 }
 
+/**
+ * Lot 22 (03/12): the same 9-slice for a card of any height (the LFT poster's lobby seats): the frame art's slices,
+ * the border widths in card widths (1 = the card's width) and how far the crown rises above the card.
+ */
+export function awardFrameSlices(frame: AwardFrameId): { url: string; slice: string; widths: { t: number; r: number; b: number; l: number }; over: number } {
+  const { dst, src, over } = slice9(frame)
+  return { url: AWARD_FRAME_URLS[frame], slice: [src.t, src.r, src.b, src.l].join(' '), widths: { t: dst.t / 100, r: dst.r / 100, b: dst.b / 100, l: dst.l / 100 }, over: over / 100 }
+}
+
 export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?: number }) {
   const url = AWARD_FRAME_URLS[frame]
   const { dst, src, over } = slice9(frame)

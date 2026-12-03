@@ -12,9 +12,11 @@
  */
 import { indexMatchIds, matchLikeFromCustom, matchLikeFromRiot, sharedMatchIds } from './scoutingCore'
 import {
-  collectiveStats, customPlayedAt, loadFrom, riotPlayedAt,
-  type CollectiveMember, type CollectiveStats, type CollectiveStatsOptions, type DatedMatch,
+  collectiveStats, customPlayedAt, loadFrom, riotPlayedAt, splitStartMs,
+  type CollectiveMember, type CollectiveSource, type CollectiveStats, type CollectiveStatsOptions, type DatedMatch,
 } from './collectiveStatsCore'
+import { kpiWeekSeries, weekOfDay, calendarWeeks, type KpiSeriesInputs, type TrackedKpiRef } from './followupKpiSeriesCore'
+import type { FollowupKpiSeries } from './teamFollowup'
 import type { RankReferenceTable } from './rankReferenceCore'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DatedSessionGame, GameSource } from './collectiveStatsCore'
@@ -77,9 +79,25 @@ function listOnce(deps: CollectiveStatsDeps, puuid: string, region: string, sinc
 }
 
 async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: CollectiveStatsDeps, now: number, refresh: boolean): Promise<CollectiveStats> {
-  const wantsFlex = opts.source === 'all' || opts.source === 'flex'
-  const wantsCustom = opts.source !== 'flex'
-  const from = loadFrom(opts.period, now)
+  const { roster, games, sessions } = await buildInputs(opts.source, loadFrom(opts.period, now), minTogether, deps, now, refresh)
+  // Imported games keep today's rule (Custom stats: one roster player is enough), flex games need minTogether; « Toutes »
+  // keeps the Combined rule (minTogether for all), as the page did.
+  const rule = opts.source === 'scrim' || opts.source === 'tournament' ? 1 : minTogether
+  return collectiveStats(roster, games, {
+    source: opts.source, period: opts.period, minTogether: rule, now, reference: deps.reference(), sessions: sessions ?? undefined,
+  })
+}
+
+interface CollectiveInputs {
+  roster: CollectiveRosterMember[]
+  games: DatedMatch[]
+  sessions: { games: DatedSessionGame[]; members: RiotIdMember[] } | null
+}
+
+/** The roster and the dated games of a source since `from` (03/12: taken out of compute, unchanged, for the follow-up curves). */
+async function buildInputs(source: CollectiveSource, from: number, minTogether: number, deps: CollectiveStatsDeps, now: number, refresh: boolean): Promise<CollectiveInputs> {
+  const wantsFlex = source === 'all' || source === 'flex'
+  const wantsCustom = source !== 'flex'
   const sinceSec = Math.floor(from / 1000)
 
   // The session sheets are read in parallel with the rest (database only, no Riot); a failure only drops them.
@@ -124,9 +142,6 @@ async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: 
     games.push({ ...matchLikeFromCustom(c), playedAt: customPlayedAt(c), source })
   }
 
-  // Imported games keep today's rule (Custom stats: one roster player is enough), flex games need minTogether; « Toutes »
-  // keeps the Combined rule (minTogether for all), as the page did.
-  const rule = opts.source === 'scrim' || opts.source === 'tournament' ? 1 : minTogether
   const sessions = await sessionsP
   // 02/12: a flex game of a team session counts as flex even when the flex lists did not give it (same match id: once).
   // The scrim / tournament session games come with the imported ones (deps.customs, mergeSessionGames).
@@ -139,9 +154,39 @@ async function compute(opts: CollectiveStatsOptions, minTogether: number, deps: 
       games.push({ ...matchLikeFromRiot(sg.input.matchJson), playedAt: sg.playedAt, source: 'flex', matchId: sg.input.matchId } as DatedMatch)
     }
   }
-  return collectiveStats(roster, games, {
-    source: opts.source, period: opts.period, minTogether: rule, now, reference: deps.reference(), sessions: sessions ?? undefined,
-  })
+  return { roster, games, sessions: sessions ? { games: sessions.games, members: sessions.members } : null }
+}
+
+// ── 03/12 · Lot 19: the weekly curves of the tracked KPIs (followupKpiSeriesCore) ────────────────────────────────
+
+const seriesInputs = new Map<string, { at: number; value: Promise<KpiSeriesInputs> }>()
+export function resetKpiSeriesCacheForTests(): void { seriesInputs.clear() }
+
+/**
+ * The tracked KPIs' weekly curves of a team: the Stats collectives inputs (source « Toutes », default rule of 3 roster
+ * players) from the oldest week needed (the weeks shown or a « point posé » week, never before the season start), then
+ * the screens' own computations week by week. The inputs are kept 5 min per team and start day, like the stats.
+ */
+export async function loadKpiSeries(
+  teamKey: string, kpis: readonly TrackedKpiRef[], deps: CollectiveStatsDeps,
+  opts: { weeks?: number; myUserId: string | null; refresh?: boolean },
+): Promise<FollowupKpiSeries> {
+  const now = (deps.now ?? Date.now)()
+  const weeks = Math.min(Math.max(Math.trunc(opts.weeks ?? 6) || 6, 1), 26)
+  const oldest = Math.min(calendarWeeks(now, weeks)[0].from, ...kpis.map((k) => weekOfDay(k.pinnedOn).from))
+  const from = Math.max(splitStartMs(now), oldest)
+  const minTogether = 3
+  const key = `${teamKey}|${Math.floor(from / 86_400_000)}`
+  const hit = seriesInputs.get(key)
+  let value: Promise<KpiSeriesInputs>
+  if (!opts.refresh && hit && now - hit.at < COLLECTIVE_TTL_MS) value = hit.value
+  else {
+    value = buildInputs('all', from, minTogether, deps, now, !!opts.refresh).then((i) => ({ members: i.roster, matches: i.games, minTogether, sessions: i.sessions }))
+    const entry = { at: now, value }
+    seriesInputs.set(key, entry)
+    value.catch(() => { if (seriesInputs.get(key) === entry) seriesInputs.delete(key) })
+  }
+  return kpiWeekSeries(await value, kpis, { now, weeks, myUserId: opts.myUserId })
 }
 
 /**

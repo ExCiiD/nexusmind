@@ -221,6 +221,8 @@ export async function backfillOrphanRecordings(opts: { recordingIds?: string[] }
     where: {
       gameId: null,
       filePath: { not: null },
+      // 03/12: a video kept from a replay (replayKeep.ts) was recorded long after its game: never matched by time.
+      source: { not: 'replay' },
       ...(opts.recordingIds ? { id: { in: opts.recordingIds } } : {}),
     },
     orderBy: { createdAt: 'desc' },

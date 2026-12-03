@@ -77,6 +77,8 @@ export interface ThemeTokens extends PaletteSource {
   sidebarText: string; sidebarHover: string; sidebarActive: string; sidebarActiveText: string
   accentFill: string; onAccent: string
   field: string; behind: string; link: string; sidebarTextHi: string; sidebarTextLow: string
+  /** 03/12: the menu's own link and win colours (badges, « Auto »), fitted to the menu; absent = the content's (palettes). */
+  sidebarLink?: string; sidebarWin?: string
   /** Player status in the team tables and the pool row (02/12): titulaire, sub, essai. Lc 60 on ground, surface and raised, distinct from each other and from win / grave. */
   statusStarter: string; statusSub: string; statusTrial: string
 }
@@ -178,27 +180,57 @@ export function checkTokens(t: ThemeTokens): PairCheck[] {
 }
 
 // ── Custom theme ───────────────────────────────────────────────────────────────────────────────────
-/** The colours a player picks: sidebar, app background, text, cards, accent, and optionally borders. */
-export interface CustomInput { sidebar: string; ground: string; text: string; surface: string; accent: string; border?: string }
-export type CustomKey = 'sidebar' | 'ground' | 'text' | 'surface' | 'accent' | 'border'
+/**
+ * The colours a player picks: sidebar, app background, text, cards, accent, and optionally borders.
+ * 03/12 (« un menu blanc avec une image de fond noire »): the menu's text and the content's are set apart.
+ * - `sidebarText`: the menu's text, absent = Auto (follows the menu's own colour);
+ * - `textAuto`: the content's text follows what it sits on (the background, or the background image with its average
+ *   lightness and its veil: deriveCustom's `page`); `text` is then only the hue it starts from.
+ * A colour picked by hand is never moved here: the APCA check warns when it does not read (checkTokens).
+ */
+export interface CustomInput { sidebar: string; ground: string; text: string; surface: string; accent: string; border?: string; sidebarText?: string; textAuto?: boolean }
+export type CustomKey = 'sidebar' | 'ground' | 'text' | 'surface' | 'accent' | 'border' | 'sidebarText'
 
 const HEX = /^#[0-9a-f]{6}$/i
 export const isHex = (v: unknown): v is string => typeof v === 'string' && HEX.test(v)
 
-export const DEFAULT_CUSTOM: CustomInput = { sidebar: '#120D08', ground: '#0D0A06', text: '#D9CDB8', surface: '#1C140C', accent: '#D4A24C' }
+export const DEFAULT_CUSTOM: CustomInput = { sidebar: '#120D08', ground: '#0D0A06', text: '#D9CDB8', surface: '#1C140C', accent: '#D4A24C', textAuto: true }
 
-/** Every token from the player's colours. Their own colours are never changed here, only the derived ones are fitted. */
-export function deriveCustom(inp: CustomInput): ThemeTokens {
-  const { sidebar, ground, text, surface, accent } = inp
-  const dark = oklch(ground)[0] < 0.6
+/** A plain grey of a given relative luminance (0-1): what an image's mean lightness looks like behind the content. */
+export function greyOfLuminance(lum: number): string {
+  const v = l2s(Math.min(1, Math.max(0, lum)))
+  return hex([v, v, v])
+}
+
+/**
+ * « Auto » text on these backgrounds: a near-white on a dark one, a near-black on a light one, keeping a hint of
+ * `hueFrom`'s hue, brought to the text threshold (Lc 75) on all of them.
+ */
+export function autoInk(bgs: string[], hueFrom: string): string {
+  const dark = oklch(bgs[0])[0] < 0.6
+  const [, , H] = oklch(hueFrom)
+  return reach(fromOklch(dark ? 0.93 : 0.24, 0.02, H), bgs, TH.text)
+}
+
+/**
+ * Every token from the player's colours. Their own colours are never changed here, only the derived ones are fitted.
+ * `page`: what really sits behind the content when it is not the theme's ground (appearance.ts: a plain colour's veil, or
+ * the background image's mean lightness under its veil, as a colour); the content's Auto text and levels read it.
+ */
+export function deriveCustom(inp: CustomInput, page?: { color: string } | null): ThemeTokens {
+  const { sidebar, ground, surface, accent } = inp
+  const behind = page?.color ?? ground
+  const text = inp.textAuto ? autoInk([behind, surface], inp.text) : inp.text
+  const dark = oklch(behind)[0] < 0.6
   const [L, C, H] = oklch(text), d = dark ? 1 : -1
-  const textHi = reach(fromOklch(L + d * 0.06, C * 0.9, H), [ground, surface], TH.textHi)
-  const textLow = reach(mixHex(text, surface, 0.32), [ground, surface], TH.textLow)
+  const textHi = reach(fromOklch(L + d * 0.06, C * 0.9, H), [behind, surface], TH.textHi)
+  const textLow = reach(mixHex(text, surface, 0.32), [behind, surface], TH.textLow)
   const raised = mixHex(surface, text, 0.07)
   const rule = inp.border || reach(mixHex(surface, text, 0.14), [surface], TH.rule)
   const ruleStrong = reach(mixHex(surface, text, 0.26), [surface], TH.ruleStrong)
-  // The sidebar's text follows the SIDEBAR's own background, never the app background (bug of 02/12).
-  const sidebarText = apcaLc(text, sidebar) >= TH.text ? text : reach(apcaLc('#FFFFFF', sidebar) > apcaLc('#000000', sidebar) ? '#E8E8E8' : '#1A1A1A', [sidebar], TH.text)
+  // The sidebar's text follows the SIDEBAR's own background, never the app background (bug of 02/12). 03/12: picked by hand
+  // (kept as is, the check warns), or Auto from the menu's own colour.
+  const sidebarText = inp.sidebarText ?? autoInk([sidebar], sidebar)
   const cardDark = oklch(surface)[0] < 0.6
   const hue = (h: number) => reach(fromOklch(cardDark ? 0.75 : 0.5, 0.14, h), [surface], TH.data)
   const f = fillFor(accent)
@@ -206,7 +238,14 @@ export function deriveCustom(inp: CustomInput): ThemeTokens {
   const sidebarActive = mixHex(sidebar, accent, 0.18)
   const sidebarActiveText = apcaLc(accent, sidebarActive) >= TH.accent ? accent : reach(accent, [sidebarActive], TH.accent)
   const full = { sidebar, ground, surface, raised, rule, ruleStrong, textHi, text, textLow, accent, fatale: hue(25), grave: hue(62), win: hue(150), blue: hue(245), sidebarText, accentFill: f.fill, onAccent: f.ink, sidebarHover, sidebarActive, sidebarActiveText }
-  return { ...full, ...extras(full) }
+  // The menu's brighter level follows the MENU's text (03/12), not the content's: a white menu keeps dark titles.
+  const [SL, SC, SH] = oklch(sidebarText), sd = oklch(sidebar)[0] < 0.6 ? 1 : -1
+  const ex = extras(full)
+  return {
+    ...full, ...ex, sidebarTextHi: reach(fromOklch(SL + sd * 0.06, SC * 0.9, SH), [sidebar], TH.textHi),
+    // The menu's badges and « Auto » read on the menu, whatever the content's background (a white menu, a dark image).
+    sidebarLink: reach(ex.link, [sidebar], TH.data), sidebarWin: reach(full.win, [sidebar], TH.data),
+  }
 }
 
 /** « Corriger »: moves only the colour the player asked about, the smallest step that passes; when that colour cannot pass
@@ -222,6 +261,10 @@ export function fixCustom(inp: CustomInput, key: CustomKey): CustomInput {
     }
     return { ...inp, surface: s }
   }
+  if (key === 'sidebarText') {
+    const cur = inp.sidebarText ?? autoInk([inp.sidebar], inp.sidebar)
+    return { ...inp, sidebarText: reach(cur, [inp.sidebar], TH.text) }
+  }
   if (key === 'sidebar') {
     const [L, C, H] = oklch(inp.sidebar), d = oklch(inp.text)[0] > 0.6 ? -1 : 1
     let s = inp.sidebar
@@ -234,16 +277,22 @@ export function fixCustom(inp: CustomInput, key: CustomKey): CustomInput {
     for (let i = 1; i <= 80 && apcaLc(deriveCustom({ ...inp, ground: s }).textHi, s) < TH.textHi; i++) s = fromOklch(L + d * i * 0.01, C, H)
     return { ...inp, ground: s }
   }
-  const min = { text: TH.text, accent: TH.accent, border: TH.rule }[key]
-  const bgs = { text: [inp.ground, inp.surface], accent: [inp.surface], border: [inp.surface] }[key]
-  const cur = inp[key] ?? inp.surface
+  const k2 = key as 'text' | 'accent' | 'border'
+  const min = { text: TH.text, accent: TH.accent, border: TH.rule }[k2]
+  const bgs = { text: [inp.ground, inp.surface], accent: [inp.surface], border: [inp.surface] }[k2]
+  const cur = inp[k2] ?? inp.surface
   const n = reach(cur, bgs, min)
-  if (bgs.every((g) => apcaLc(n, g) >= min)) return { ...inp, [key]: n }
+  if (bgs.every((g) => apcaLc(n, g) >= min)) return { ...inp, [k2]: n }
   // The colour alone cannot pass (a mid-tone background): correct the background it sits on instead, then bring the colour in.
   const failsOnGround = bgs.includes(inp.ground) && apcaLc(n, inp.ground) < min
-  const moved = fixCustom({ ...inp, [key]: n }, failsOnGround ? 'ground' : 'surface')
+  const moved = fixCustom({ ...inp, [k2]: n }, failsOnGround ? 'ground' : 'surface')
   const t2 = key === 'text' ? deriveCustom(moved) : null
   return key === 'text' && t2 && checkTokens(t2).some((p) => !p.ok && PAIR_FIX_KEY[p.id] === 'text') ? fixCustom(moved, 'text') : moved
+}
+
+/** What « Corriger » moves for a failing pair of this player's theme: the menu's own text when it was picked by hand. */
+export function fixKeyFor(id: CheckId, inp: CustomInput): CustomKey {
+  return id === 'sidebar' && inp.sidebarText ? 'sidebarText' : PAIR_FIX_KEY[id]
 }
 
 /** Which of the player's colours a failing pair is about (what « Corriger » moves). */
@@ -285,6 +334,7 @@ export function tokensToCss(t: ThemeTokens): Record<string, string> {
     '--ground': t.ground, '--surface': t.surface, '--raised': t.raised,
     '--sidebar-bg': t.sidebar, '--sidebar-hover': t.sidebarHover, '--sidebar-active': t.sidebarActive, '--sidebar-active-text': t.sidebarActiveText,
     '--sidebar-text': t.sidebarText, '--sidebar-text-hi': t.sidebarTextHi, '--sidebar-text-low': t.sidebarTextLow,
+    '--sidebar-link': t.sidebarLink ?? t.link, '--sidebar-win': t.sidebarWin ?? t.win,
     '--rule': t.rule, '--rule-strong': t.ruleStrong, '--field': t.field,
     '--text-low': t.textLow, '--text': t.text, '--text-hi': t.textHi,
     '--accent': t.accent, '--accent-fill': t.accentFill, '--on-accent': t.onAccent, '--link': t.link,

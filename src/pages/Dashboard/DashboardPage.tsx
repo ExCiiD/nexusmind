@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMinWidth } from '@/hooks/useMinWidth'
+import { PATTERN_GAMES, PATTERN_MIN_GAMES, biggestProgress, topMistake } from '@/lib/dashboardPatternCore'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CalendarDays, Check, Crosshair, Play, Sparkles, Target, X } from 'lucide-react'
-import swirl from '@/assets/ascend-bg-swirl-1.jpg'
 import { ChampName } from '@/components/ChampName'
 import { PartialBadge } from '@/components/ui/partial-badge'
 import { RankEmblem } from '@/components/lft/parts'
@@ -26,7 +27,7 @@ import { APEX_TIERS, DIVISIONS, TIERS, ladderScore, type MemberRankResult, type 
 import { DDRAGON_BASE } from '@/lib/ddragon'
 import { championDisplayName } from '@/lib/championDisplay'
 import { laneLabel } from '@/lib/laneLabel'
-import { getStoredAppearance } from '@/lib/appearance'
+import { tagLabel } from '@/components/MicroReview/text'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { AssistantInsight, AssistantReport } from '@/components/Assistant/types'
@@ -94,8 +95,8 @@ export function DashboardPage() {
   // Cached (useCachedQuery): back on the dashboard, the last data shows at once and refreshes behind.
   const recentQuery = useCachedQuery<RecentGame[]>('games:dashboard-recent', loadDashboardRecentGames)
   const recentGames = recentQuery.data ?? NO_GAMES
-  // The app's own background (Settings › Apparence) wins over the dashboard's swirl.
-  const ownBackground = useMemo(() => getStoredAppearance().imageOn, [])
+  // 03/12: under 1280 px the secondary blocks move into tabs (SecondaryTabs).
+  const wide = useMinWidth(1280)
 
   useEffect(() => {
     loadActiveSession()
@@ -114,9 +115,9 @@ export function DashboardPage() {
   return (
     <div
       className="dash-v3 flex flex-col gap-3.5 pt-2 xl:h-full xl:min-h-[760px]"
-      data-swirl={ownBackground ? undefined : ''}
-      style={{ '--dash-swirl': `url("${swirl}")` } as React.CSSProperties}
     >
+      {/* 03/12: no background image of its own any more — the page shows the theme's (its colour, or the image chosen
+          in Personnalisation). */}
       {/* 02/12: the links to the detail sit on the header line (the strip of last games needed the row). */}
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <div>
@@ -139,21 +140,67 @@ export function DashboardPage() {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] lg:gap-x-[18px]">
         <div className="flex min-h-0 flex-col gap-3.5">
           <LastGameBlock game={lastGame} loading={recentQuery.data === undefined} />
-          <RecentGamesStrip games={recentGames} />
+          {wide ? <RecentGamesStrip games={recentGames} /> : <SecondaryTabs games={recentGames} />}
         </div>
         <div className="flex min-h-0 flex-col gap-3.5">
           <RankBlock games={recentGames} />
           <FootprintBlock role={user.mainRole} />
+          <PatternBlock games={recentGames} role={user.mainRole} />
         </div>
       </div>
 
-      {/* 02/12: « Conseils du coach » joins this row only when the staff left advice (no empty box otherwise). */}
-      <div className="dash-bottom grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:flex lg:gap-[18px]">
-        <GoalBlock />
-        <NextEventBlock />
-        <CoachAdviceBlock />
-        <WeekBlock />
+      {/* 02/12: « Conseils du coach » joins this row only when the staff left advice (no empty box otherwise).
+          03/12: under 1280 px these blocks are the tabs under the last game (no page scroll at 1024 × 768). */}
+      {wide && (
+        <div className="dash-bottom grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:flex lg:gap-[18px]">
+          <GoalBlock />
+          <NextEventBlock />
+          <CoachAdviceBlock />
+          <WeekBlock />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ─── Under 1280 px: the secondary blocks as one row of tabs (03/12, no page scroll at 1024 × 768) ─── */
+
+type SecondaryTab = 'recent' | 'goal' | 'next' | 'coach' | 'week'
+const SECONDARY_KEY = 'ascend_dash_secondary_tab'
+
+function SecondaryTabs({ games }: { games: RecentGame[] }) {
+  const { t } = useTranslation()
+  const [tab, setTabState] = useState<SecondaryTab>(() => {
+    try { const v = localStorage.getItem(SECONDARY_KEY); return v === 'goal' || v === 'next' || v === 'coach' || v === 'week' ? v : 'recent' } catch { return 'recent' }
+  })
+  const setTab = (v: SecondaryTab) => { setTabState(v); try { localStorage.setItem(SECONDARY_KEY, v) } catch { /* convenience */ } }
+  const [hasCoach, setHasCoach] = useState(false)
+  const tabs: Array<{ id: SecondaryTab; label: string }> = [
+    { id: 'recent', label: t('dashboard.v3.recent.title') },
+    { id: 'goal', label: t('dashboard.v3.goal.title') },
+    { id: 'next', label: t('dashboard.v3.next.scrim') },
+    ...(hasCoach ? [{ id: 'coach' as const, label: t('dashboard.v3.coach.title') }] : []),
+    { id: 'week', label: t('dashboard.v3.week.title') },
+  ]
+  const shown: SecondaryTab = tab === 'coach' && !hasCoach ? 'recent' : tab
+  // Every block stays mounted (its data loads once); only the picked one shows.
+  const pane = (id: SecondaryTab, node: ReactNode) => <div role="tabpanel" id={`dash-sec-${id}`} aria-labelledby={`dash-sec-tab-${id}`} hidden={shown !== id} className="[&>section]:h-full">{node}</div>
+  return (
+    <div className="flex min-h-0 flex-col gap-2">
+      <div role="tablist" aria-label={t('dashboard.v3.secondary')} className="flex flex-wrap gap-1.5">
+        {tabs.map((x) => (
+          <button key={x.id} id={`dash-sec-tab-${x.id}`} type="button" role="tab" aria-selected={shown === x.id} aria-controls={`dash-sec-${x.id}`} onClick={() => setTab(x.id)}
+            className={cn('h-7 rounded-full border px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              shown === x.id ? 'border-[var(--series-gold)] text-ink-hi' : 'border-[color:var(--rule)] text-ink-low hover:text-ink-hi')}>
+            {x.label}
+          </button>
+        ))}
       </div>
+      {pane('recent', <RecentGamesStrip games={games} />)}
+      {pane('goal', <GoalBlock />)}
+      {pane('next', <NextEventBlock />)}
+      {pane('coach', <CoachAdviceBlock onAvailable={setHasCoach} />)}
+      {pane('week', <WeekBlock />)}
     </div>
   )
 }
@@ -409,17 +456,18 @@ function FootprintBlock({ role }: { role: string | null }) {
   const touch = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches
 
   return (
-    <Block title={t('dashboard.v3.print.title')} link={{ to: '/stats?tab=profil', text: t('dashboard.v3.print.detail') }} className="min-h-[340px] flex-1 lg:min-h-[300px]">
+    <Block title={t('dashboard.v3.print.title')} link={{ to: '/stats?tab=profil', text: t('dashboard.v3.print.detail') }} className="min-h-[340px] flex-1 lg:min-h-[300px] min-[1600px]:min-h-[240px]">
       {data === undefined ? <p className="text-sm text-ink-low">{t('dashboard.radar.loading')}</p>
         : points.length < 3 ? <p className="text-sm text-ink-low">{t('dashboard.v3.print.none')}</p>
           : (
-            <>
+            // 03/12: full screen (≥ 1600 px) puts the legend beside the radar, so the card has no empty sides.
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 min-[1600px]:flex-row min-[1600px]:items-center">
               {/* The SVG fills this box and keeps its ratio, so the shape sits centred both ways whatever the card height. */}
-              <div className="relative min-h-[200px] flex-1">
+              <div className="relative min-h-[200px] flex-1 self-stretch">
                 <FootprintRadar points={points} counts={counts} weakest={weakest?.key ?? null} active={active} onActive={setActive} />
               </div>
-              <div className="flex flex-col items-center gap-1 text-center">
-                <p className="flex items-center gap-4 text-[12px] text-ink-low" aria-hidden>
+              <div className="flex flex-col items-center gap-1 text-center min-[1600px]:w-[190px] min-[1600px]:shrink-0 min-[1600px]:items-start min-[1600px]:gap-2.5 min-[1600px]:text-left">
+                <p className="flex items-center gap-4 text-[12px] text-ink-low min-[1600px]:flex-col min-[1600px]:items-start min-[1600px]:gap-1.5" aria-hidden>
                   <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_30%,transparent)]" />{t('dashboard.v3.print.legend', { count: counts.recent })}</span>
                   <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t border-dashed border-[var(--text-low)]" />{t('dashboard.v3.print.legend', { count: counts.older })}</span>
                 </p>
@@ -429,12 +477,64 @@ function FootprintBlock({ role }: { role: string | null }) {
                   </p>
                 )}
               </div>
-            </>
+            </div>
           )}
     </Block>
   )
 }
 
+
+/* ─── 3b. Pattern et progression (DECISIONS 03/12) — full screen only (≥ 1600 px); the smaller window keeps its layout ─── */
+
+/** An Empreinte value as the player reads it (« 6,1 », « 412 g », « 54 % »): the raw number, not the 0-100 score. */
+const rawOf = (v: number | null | undefined, unit: string) => (v == null ? '—' : `${nf(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 0 : v < 3 ? 2 : 1)}${unit === '%' ? ' %' : unit}`)
+
+function PatternBlock({ games, role }: { games: RecentGame[]; role: string | null }) {
+  const { t } = useTranslation()
+  const last = games.slice(0, PATTERN_GAMES)
+  const ids = useMemo(() => new Set(last.map((g) => g.localId).filter((x): x is string => !!x)), [last])
+  const mistakesQ = useCachedQuery('mistakes:dashboard-pattern', () => window.api.getMistakeOccurrences({ days: 90 }))
+  const progressQ = useCachedQuery('games:radar-progress', async () => (window.api.getFundamentalsProgress ? window.api.getFundamentalsProgress() : null))
+  const top = useMemo(() => (mistakesQ.data ? topMistake(mistakesQ.data, ids) : null), [mistakesQ.data, ids])
+  const best = useMemo(() => {
+    const d = progressQ.data
+    if (!d?.recent || !d.previous) return null
+    const reference = currentReference()
+    // The Empreinte's own recent / older comparison (same axes, same scales), last 6 games against the 6 before.
+    const points = buildFundamentalsRadar(d.recent, d.previous, radarAxesForRole(role), reference ? { table: reference, role } : null)
+    const b = biggestProgress(points)
+    return b ? { ...b, label: t(`dashboard.radar.axis.${b.key}`, { defaultValue: b.label }) } : null
+  }, [progressQ.data, role, t])
+  const loading = mistakesQ.data === undefined && !mistakesQ.error
+  const tooFew = games.length < PATTERN_MIN_GAMES
+  const row = 'flex min-h-[30px] items-baseline gap-2 text-[13.5px]'
+  return (
+    <Block title={t('dashboard.v3.pattern.title')} className="hidden min-[1600px]:flex">
+      {loading ? <p className="text-sm text-ink-low">{t('dashboard.radar.loading')}</p>
+        : tooFew || (!top && !best) ? <p className="text-sm text-ink-low">{tooFew ? t('dashboard.v3.pattern.tooFew', { count: PATTERN_MIN_GAMES }) : t('dashboard.v3.pattern.none')}</p>
+          : (
+            <div className="flex flex-col gap-1">
+              {top && (
+                <p className={row}>
+                  <span className="w-[150px] shrink-0 text-ink-low">{t('dashboard.v3.pattern.mistake')}</span>
+                  <b className="min-w-0 truncate font-semibold text-grave">{tagLabel(t, top.slug, top.label)}</b>
+                  <span className="shrink-0 tabular-nums text-ink-low">{t('dashboard.v3.pattern.times', { count: top.count, games: last.length })}</span>
+                  <Link to={`/stats/mistakes?m=${encodeURIComponent(top.slug)}`} className="dash-link ml-auto shrink-0">{t('dashboard.v3.pattern.toLab')}</Link>
+                </p>
+              )}
+              {best && (
+                <p className={row}>
+                  <span className="w-[150px] shrink-0 text-ink-low">{t('dashboard.v3.pattern.progress')}</span>
+                  <b className="min-w-0 truncate font-semibold text-win">{best.label}</b>
+                  <span className="shrink-0 tabular-nums text-ink-low">{t('dashboard.v3.pattern.gain', { older: rawOf(best.snapshotRaw, best.unit), recent: rawOf(best.recentRaw, best.unit) })}</span>
+                  <Link to="/stats?tab=profil" className="dash-link ml-auto shrink-0">{t('dashboard.v3.pattern.toPrint')}</Link>
+                </p>
+              )}
+            </div>
+          )}
+    </Block>
+  )
+}
 
 /* ─── 4. Ton objectif (one box per game) ─── */
 

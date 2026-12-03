@@ -1,4 +1,6 @@
 import { OLD_THEME_TO_PALETTE, PALETTES, PALETTE_IDS, DEFAULT_CUSTOM, deriveCustom, isHex, paletteById, tokensToCss, type CustomInput, type PaletteId, type ThemeTokens } from './themeV4'
+import { measureLuma, pageBackground } from './backgroundLuma'
+import { getStoredAppearance } from './appearance'
 import { derive as deriveV3 } from './themeV3'
 
 /**
@@ -24,7 +26,7 @@ const DEFAULT_THEME: ColorTheme = 'cendre-or'
 
 /** Everything a theme sets: its tokens and polarity. */
 export function resolveTheme(theme: ColorTheme, custom: CustomInput = getCustomInput()): { tokens: ThemeTokens; polarity: 'sombre' | 'clair' } {
-  const tokens = theme === 'custom' ? deriveCustom(custom) : paletteById(theme)!.tokens
+  const tokens = theme === 'custom' ? deriveCustom(custom, customPage(custom)) : paletteById(theme)!.tokens
   const l = (h: string) => { const m = h.replace('#', ''); const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
   return { tokens, polarity: l(tokens.ground) < 0.4 ? 'sombre' : 'clair' }
 }
@@ -47,13 +49,24 @@ export function getStoredTheme(): ColorTheme {
   }
 }
 
+/** What sits behind the content of a custom theme (03/12: its Auto text reads it), from the stored background setting. */
+export function customPage(custom: CustomInput): { color: string } | null {
+  return pageBackground(getStoredAppearance(), custom.ground)
+}
+
 function readInput(key: string): CustomInput | null {
   try {
     const r = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!r || typeof r !== 'object') return null
-    const { sidebar, ground, text, surface, accent, border } = r as Record<string, unknown>
+    const { sidebar, ground, text, surface, accent, border, sidebarText, textAuto } = r as Record<string, unknown>
     if (![sidebar, ground, text, surface, accent].every(isHex)) return null
-    return { sidebar: sidebar as string, ground: ground as string, text: text as string, surface: surface as string, accent: accent as string, ...(isHex(border) ? { border } : {}) }
+    return {
+      sidebar: sidebar as string, ground: ground as string, text: text as string, surface: surface as string, accent: accent as string,
+      ...(isHex(border) ? { border } : {}),
+      // 03/12: the menu's own text (absent = Auto) and the content's Auto text.
+      ...(isHex(sidebarText) ? { sidebarText } : {}),
+      ...(textAuto === true ? { textAuto: true } : {}),
+    }
   } catch {
     return null
   }
@@ -95,6 +108,17 @@ export function applyTheme(theme: ColorTheme, input?: CustomInput): void {
   // Native controls (scrollbars, date pickers, selects) follow the polarity.
   root.style.colorScheme = polarity === 'clair' ? 'light' : 'dark'
   try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* per-viewer convenience only */ }
+}
+
+/**
+ * 03/12: the background changed (Settings › Apparence, or the user's image loaded at boot): a custom theme's Auto text
+ * follows it. Measures the image first when it is new, then re-applies the custom theme; palettes are left alone.
+ */
+export async function refreshCustomForBackground(): Promise<void> {
+  if (getStoredTheme() !== 'custom') return
+  applyTheme('custom', getCustomInput())
+  const luma = await measureLuma(getStoredAppearance()).catch(() => null)
+  if (luma != null && getStoredTheme() === 'custom') applyTheme('custom', getCustomInput())
 }
 
 export { PALETTES }

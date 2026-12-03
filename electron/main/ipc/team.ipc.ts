@@ -14,6 +14,9 @@ import { RoflParseError, buildMatchFromRofl, findRoflPlayer, matchIdFromRoflName
 import { readRoflFile } from '../roflImport'
 import { findDuplicateCustomGame, gameEndFromFileTime, parseRoflSlices, participantsFromRofl, roflDurationSec } from '../customGameImportCore'
 import { mergeSessionGames } from '../../../src/lib/sessionCustomGames'
+import { knownAppPuuids, knownRosterRoles } from '../appPuuids'
+import { inferCustomPositions } from '../../../src/lib/customPositionsCore'
+import { withGroupLinkedAccounts } from '../cloud/linkedAccounts'
 import { forgetSessionGameRows, readSessionGameRows } from '../../../src/lib/collectiveStatsData'
 import { riotIdKey } from '../lcuCore'
 import { uploadTeamMatchJson } from '../teamMatchUpload'
@@ -494,7 +497,7 @@ export async function customGamesOf(team: { id: string; groupId: string | null; 
 /**
  * 01/12/2026: a .rofl imported in Scrim stats whose game is also a team session game with no data yet fills that copy.
  * The match id comes from the file name (EUW1-1234567890.rofl); a renamed replay fills nothing. Players are stamped with
- * the app puuids this PC knows (its accounts, its rosters' players); every other one is rofl-unknown-<n>, never the
+ * the app puuids this PC knows (its accounts, its rosters' players, its groups' members and guests: appPuuids.ts); every other one is rofl-unknown-<n>, never the
  * replay's raw puuid (Cyber M1). Returns how many team games were filled; never throws.
  */
 async function shareRoflWithTeamSessions(filename: string, parsed: { header: RoflHeader; meta: RoflMetadata }, lastModifiedMs?: number): Promise<number> {
@@ -508,10 +511,9 @@ async function shareRoflWithTeamSessions(filename: string, parsed: { header: Rof
       ...(user ? [{ puuid: user.puuid, gameName: user.summonerName, tagLine: user.tagLine }] : []),
       ...accounts.map((a) => ({ puuid: a.puuid, gameName: a.gameName ?? '', tagLine: a.tagLine ?? '' })),
     ].filter((a) => !!a.puuid)
-    const appPuuids = new Map<string, string>()
-    const members = await prisma.teamMember.findMany({ where: { puuid: { not: null } }, select: { ign: true, tagLine: true, puuid: true } }).catch(() => [])
-    for (const m of members) if (m.puuid && m.ign) appPuuids.set(riotIdKey(m.ign, m.tagLine), m.puuid)
-    for (const a of own) if (a.gameName) appPuuids.set(riotIdKey(a.gameName, a.tagLine), a.puuid)
+    // 02/12: the same known players as the client read (appPuuids.ts): rosters, the groups' members and guests, own accounts.
+    const appPuuids = await knownAppPuuids(own)
+    const roles = await knownRosterRoles()
     const players = parsed.meta.players
     const idx = findRoflPlayer(players, { puuids: own.map((a) => a.puuid), riotIds: own })
     const selfPuuid = idx >= 0 ? ownPuuidFor(players[idx], own) : null
@@ -520,6 +522,7 @@ async function shareRoflWithTeamSessions(filename: string, parsed: { header: Rof
       gameEndAt: gameEndFromFileTime(lastModifiedMs, Date.now()),
       ...(selfPuuid ? { self: { index: idx, puuid: selfPuuid } } : {}),
       shared: { appPuuids, riotIdKey },
+      rosterRoleOf: (g, t) => roles.get(riotIdKey(g, t)),
     })
     return await uploadTeamMatchJson(matchId, match, idx >= 0 ? players[idx].teamId : undefined)
   } catch (err) {
@@ -1332,7 +1335,7 @@ export function registerTeamHandlers() {
     // true number of candidates scanned, matching this handler's previous
     // behavior — aggregateMatchLike already skips empty/zero-duration
     // entries on its own.
-    return aggregateMatchLike(team, candidateMatchIds.map((id) => matchLikeFromRiot(allMatches.get(id))), minTogether)
+    return aggregateMatchLike(await withGroupLinkedAccounts(team), candidateMatchIds.map((id) => matchLikeFromRiot(allMatches.get(id))), minTogether)
   })
 
   // ── Custom games (scrim / tournament CSV imports) ───────────────────────
@@ -1426,7 +1429,8 @@ export function registerTeamHandlers() {
       } catch (err) {
         throw new Error(err instanceof RoflParseError ? `rofl:${err.code}` : 'rofl:not-a-file')
       }
-      participants = participantsFromRofl(roflParsed.meta)
+      const roles = await knownRosterRoles()
+      participants = participantsFromRofl(roflParsed.meta, (g, t) => roles.get(riotIdKey(g, t)))
       durationSec = roflDurationSec(roflParsed.meta)
       if (durationSec < 60) throw new Error('rofl:bad-metadata')
     } else {
@@ -1489,6 +1493,22 @@ export function registerTeamHandlers() {
           champExperience: num(getField(row, 'EXP', 'champExperience', 'experience')),
         }
       })
+
+      // 03/12: a scrim / tournament is a custom game: its TEAM_POSITION is the client's guess, not trusted. The positions
+      // are deduced from the rows' spells, items and CS, the roster role last (customPositionsCore).
+      const roles = await knownRosterRoles()
+      const positions = inferCustomPositions(rows.map((row, i) => ({
+        teamId: participants[i].teamId,
+        summoner1Id: num(getField(row, 'SUMMONER_SPELL_1', 'summoner1Id')), summoner2Id: num(getField(row, 'SUMMONER_SPELL_2', 'summoner2Id')),
+        item0: num(getField(row, 'ITEM0', 'item0')), item1: num(getField(row, 'ITEM1', 'item1')), item2: num(getField(row, 'ITEM2', 'item2')),
+        item3: num(getField(row, 'ITEM3', 'item3')), item4: num(getField(row, 'ITEM4', 'item4')), item5: num(getField(row, 'ITEM5', 'item5')),
+        item6: num(getField(row, 'ITEM6', 'item6')),
+        totalMinionsKilled: (participants[i] as { totalMinionsKilled?: number }).totalMinionsKilled,
+        neutralMinionsKilled: (participants[i] as { neutralMinionsKilled?: number }).neutralMinionsKilled,
+        teamPosition: (participants[i] as { teamPosition?: string }).teamPosition,
+        name: participants[i].playerName, tag: (participants[i] as { riotTagLine?: string }).riotTagLine ?? null,
+      })), null, (p) => roles.get(riotIdKey(p.name, p.tag)))
+      participants = participants.map((p, i) => ({ ...p, teamPosition: positions[i].position }))
 
       // Derive game-level metadata from the first participant (TIME_PLAYED is
       // per-player but always equals game duration in standard 5v5).
@@ -1604,7 +1624,7 @@ export function registerTeamHandlers() {
     // #41a: local games plus the group's, so a player gets the games the staff imported.
     const games = await customGamesOf(team, gameType === 'all' ? undefined : gameType)
 
-    return aggregateMatchLike(team, games.map(matchLikeFromCustom))
+    return aggregateMatchLike(await withGroupLinkedAccounts(team), games.map(matchLikeFromCustom))
   })
 
   /**
@@ -1664,7 +1684,7 @@ export function registerTeamHandlers() {
 
     // The dashboard says what the average is made of.
     const sources = combinedSources(flexMatchLike.length, customs)
-    return { ...aggregateMatchLike(team, [...flexMatchLike, ...customMatchLike], minTogether), sources }
+    return { ...aggregateMatchLike(await withGroupLinkedAccounts(team), [...flexMatchLike, ...customMatchLike], minTogether), sources }
   })
 
 }

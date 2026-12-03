@@ -1626,3 +1626,573 @@ Depuis le 30/11, il est remplacé par le masque « Titulaire » du Lot 9 (`CardF
 **Pour Front** :
 - remplacer `CardFrame` (masque Titulaire) par le SVG choisi pour les cartes sans cadre de récompense ;
 - le SVG se pose sur toute la carte (`absolute inset-0`), sous le pseudo vertical et le rôle.
+
+## Lot 19 · Coaching › Suivi équipe (03/12)
+
+Maquettes : `v2/45-*.png/html`, générées par `v2/45-suivi-equipe.mjs`. Tous les écrans ont été mesurés à 1440×900, 1024×768 et 1920×1080 : rien ne déborde et aucun vide (les seuls signalements du détecteur sont des intérieurs de lignes, vérifiés à l'œil).
+
+**Vue coach.** Un onglet « Suivi équipe » s'ajoute entre Joueurs et Review VOD. Il a 4 sous-onglets :
+1. **Cette semaine** (`45-coach-1-semaine`). C'est l'essentiel :
+   - à gauche, les points à travailler et l'ordre du jour de la prochaine séance ;
+   - à droite, le suivi hebdo et 2 KPI suivis ;
+   - une alerte orange signale un point sans nouvelle depuis 14 jours ou plus, avec la tendance de son KPI et deux actions : ajouter une note, repousser l'échéance.
+2. **Points et KPI** (`45-coach-2-points-kpi`) :
+   - le tableau complet des points (statut, échéance, KPI lié, évolution, dernière nouvelle) ;
+   - 4 cartes KPI avec leur courbe ;
+   - un champ « Ajouter un KPI suivi » qui cherche dans les KPI des Stats collectives et des fiches de session.
+3. **Notes et ressources** (`45-coach-3-notes-ressources`) : les notes pour l'équipe, chacune rattachable à un point, et les liens (YouTube ou autres), rattachables à une note ou à un point.
+4. **Ordres du jour** (`45-coach-4-ordres-du-jour`) :
+   - à gauche, les séances du Planning, avec leur état : vide, brouillon, prêt et visible ;
+   - à droite, l'ordre du jour, réordonnable, qui mêle VOD (un moment précis), points, ressources et texte ;
+   - un interrupteur « Visible par les joueurs ».
+
+**Courbe KPI.** Une courbe sert à démontrer quelque chose :
+- un point par semaine sur 6 semaines ;
+- une cible en pointillés verts ;
+- un repère doré « point posé » sur la semaine où le coach a créé le point, ce qui montre l'avant et l'après ;
+- un trait doré si le KPI va dans le bon sens, orange sinon.
+
+Un KPI suivi passe en tête des Stats collectives et des fiches de session, avec le repère « suivi par le coach ».
+
+**Rappel.** Un point qui n'a reçu ni note, ni changement de statut, ni ordre du jour depuis 14 jours prend le statut « Sans nouvelle · N j ». Ce statut est visible du coach seul : les joueurs voient « En cours ».
+
+**Suivi hebdo.**
+- Le coach donne une note de 1 à 5 et un mot, ou choisit « Pas cette semaine ».
+- Les joueurs peuvent donner leur avis, facultatif et anonyme pour l'équipe.
+- Le coach voit la moyenne, le nombre de réponses (par exemple « 4 sur 5 ») et les mots en chips.
+
+**États vides** (`45-coach-vide`). Chaque carte dit en une phrase à quoi elle sert et propose une action :
+- des points suggérés en chips ;
+- « Ouvrir le Planning » ;
+- « Choisir des KPI ».
+
+**Objectif personnalisé** (`45-coach-joueurs-objectif-perso`), dans Coaching › Joueurs :
+- le menu des objectifs propose les fondamentaux, puis « Personnalisé : texte libre » en dernier ;
+- un objectif personnalisé n'a pas de mesure automatique : le coach le juge à la main.
+
+**Vue joueur.** Le plan de développement quitte Management pour la page **Coaching** du joueur, organisée en 3 onglets :
+- **Mon plan de développement** (`45-joueur-2-plan`) : les axes, les objectifs assignés (y compris les objectifs personnalisés) et le prochain 1:1 ;
+- **Équipe** (`45-joueur-1-equipe`) : l'ordre du jour de la prochaine séance, les points de l'équipe, son avis sur la semaine et les KPI suivis ;
+- **Ressources**.
+
+Le Tableau de bord garde un bloc « Conseils du coach » (`45-joueur-dashboard-conseils`) : 2 points avec leur échéance et un lien vers l'ordre du jour du soir.
+
+**Mobile web** (`45-joueur-mobile`, 390 px) : la vue Équipe se réduit à 3 cartes (prochaine séance, points, ta semaine). Les tableaux deviennent des lignes.
+
+**Largeurs.** Sous 1200 px :
+- le tableau des points de « Cette semaine » perd les colonnes KPI lié et Dernière nouvelle ;
+- la carte KPI ne garde qu'une courbe ;
+- la note de bas de l'ordre du jour disparaît.
+
+Sans ces retraits, la page déborde de 105 px à 1024×768.
+
+**Lot 19, rév. 2 (Chief 03/12) : chaque sous-onglet remplit la fenêtre.**
+
+Il n'y a plus de vide sous le contenu, et aucun scroll à 1440×900, 1024×768 ni 1920×1080.
+
+**Comment la page remplit la hauteur :**
+- La zone de contenu prend toute la hauteur. Les colonnes s'étirent jusqu'en bas et finissent donc toutes à la même ligne.
+- Dans chaque colonne, une carte « extensible » prend la place restante :
+  - Cette semaine : Notes récentes à gauche, KPI suivis à droite ;
+  - Points et KPI : les 4 cartes KPI ;
+  - Notes et ressources : les deux listes ;
+  - Ordres du jour : Séances du Planning et « À ajouter » (moments VOD récents, points ouverts, ressources, notes) ;
+  - vue joueur : Notes du coach, KPI suivis, Ta progression, Retours de ton coach.
+- Une liste extensible affiche autant de lignes que la place le permet, puis « +N plus anciennes · Tout afficher ».
+- Une courbe KPI est dessinée à la taille de sa carte, avec des graduations rondes. Elle grandit avec la fenêtre.
+- Les cartes KPI de Points et KPI ajoutent une lecture sous la courbe : progrès depuis le point posé, et délai pour atteindre la cible au rythme actuel.
+
+**États vides.** Chaque carte vide montre un aperçu « exemple » en filigrane (opacité 38 %), qui remplit la carte : des lignes de points, un ordre du jour type, une courbe d'avis, une courbe KPI.
+
+**Extraits.** `45-coach-joueurs-objectif-perso` et `45-joueur-dashboard-conseils` sont des extraits (un bloc d'une page existante), pas des pages entières.
+
+**Mobile.** Le scroll vertical normal du mobile est gardé : la page fait 982 px pour une fenêtre de 844 px.
+
+**Mesures** (script `v2/45-suivi-equipe.mjs`) :
+- vide sous le contenu : 16 px partout, soit la marge de la page ;
+- vide restant à la fin d'une liste : 47 px au plus, ce qui est moins qu'une ligne.
+
+**Pour Front :**
+- `45-fit.js` montre la logique : les lignes en trop sont masquées et remplacées par « +N », et les courbes sont redessinées au redimensionnement (ResizeObserver).
+- Dans l'app, les cartes extensibles ont `flex: 1 1 auto; min-height: 0`.
+
+**Lot 19, rectificatif (Chief, 03/12)** : sur consigne de l'utilisateur, la page Coaching › Joueurs côté coach reste telle quelle. `45-coach-joueurs-objectif-perso` et la partie « Objectif personnalisé » ci-dessus sont retirés du Lot 19. Leur emplacement est en attente de la réponse de l'utilisateur.
+
+**Lot 19, rév. 3 : vue staff (décision de l'utilisateur, 03/12).** Le staff voit les mêmes onglets que le coach, mais en lecture seule. Il épaule ainsi le coach : veiller à l'assiduité et à la discipline des joueurs n'est pas l'affaire du coach seul.
+
+Maquettes : `45-staff-{1-semaine,2-points-kpi,3-notes-ressources,4-ordres-du-jour}[-1024|-1920].png`, toutes mesurées pleine fenêtre, sans scroll.
+
+**En lecture seule** :
+- une pastille bleue « Lecture seule · seul le coach modifie » s'affiche à côté du groupe ;
+- les boutons d'édition, les champs, les poignées de déplacement et la carte « À ajouter » disparaissent ;
+- la navigation reste (« Tout voir › », les filtres) ;
+- dans le Suivi hebdo, le staff lit l'avis du coach (étoiles et mot) au lieu du formulaire ;
+- les cartes extensibles reprennent la place libérée : listes plus longues, courbes plus hautes.
+
+**Nouvelle carte Assiduité**, dans Ordres du jour, pour le coach et le staff. Par joueur, pour la prochaine séance, elle montre :
+- l'ordre du jour ouvert ou « pas encore » ;
+- la ressource « à voir avant » vue ou non ;
+- les fiches de session de la semaine ;
+- la présence aux 6 dernières séances.
+
+Côté staff, elle prend la hauteur restante avec la courbe « ordre du jour ouvert avant la séance (équipe) ». Côté coach, elle reste compacte au-dessus de « À ajouter » et se masque sous 1200 px.
+
+La note sous l'ordre du jour nomme désormais qui ne l'a pas encore ouvert. Les avis hebdo restent anonymes : la carte ne dit pas qui a répondu.
+
+**Portée.** La règle vaut pour toute la page Coaching côté staff. Coaching › Joueurs reste inchangée en attendant la réponse de l'utilisateur.
+
+
+## Lot 20 · Stats collectives × Sessions d'équipe (03/12)
+
+Décision du 03/12 : les deux pages montrent des stats semblables et l'utilisateur s'y perd. Audit et répartition dans
+`AUDIT_LOT20.md` (10 doublons, D1 à D10). **Règle : une moyenne vit dans Stats collectives, un événement vit dans
+Sessions d'équipe.** Un même chiffre moyen n'apparaît qu'une fois ; un moment précis se revoit seulement depuis Sessions.
+
+Maquettes `v2/46-*` (générateur `v2/46-stats-sessions.mjs`, mêmes règles de remplissage que le Lot 19, `45-fit.js`).
+Les 13 vues sont mesurées à 1440×900, 1024×768 et 1920×1080 : pas de scroll, 16 px de vide en bas, au plus 47 px de
+vide en fin de liste.
+
+### Stats collectives : « où on en est dans le temps »
+
+En-tête : onglets **Stats · Fiches de session · Objectifs**. À droite des onglets : Parties importées, Importer
+(staff seulement), Actualiser.
+
+**Une seule barre de filtres pour les 3 onglets** :
+- source (Toutes, Flex, Scrim, Tournoi) ;
+- période (7 j, 30 j, Split, Saison) : la même liste que dans Sessions d'équipe ;
+- **Joueurs** : une case par membre du roster (titulaires, subs, essais) et par invité. Décocher un joueur le
+  retire des moyennes de l'équipe, qui se recalculent. Par défaut, les titulaires sont cochés. Ce filtre remplace
+  « Joueurs affichés ». Un joueur décoché reste visible, grisé, avec « hors moyenne ». Sous 1200 px, les cases
+  deviennent un menu « 5 joueurs sur 7 ▾ ».
+
+**Stats** (`46-stats-coach-1-stats`, `-2-stats-replie`) :
+- 5 KPI équipe ;
+- tableau des joueurs dans l'ordre des rôles, avec le meilleur et le moins bon de l'équipe surlignés ;
+- le tableau a un bouton **Replier ▴**. Replié, il devient une seule ligne de pastilles (nom, rôle, WR, KDA,
+  courbe), et cliquer une pastille ouvre son détail. Le panneau du bas prend la hauteur libérée ;
+- le panneau du bas a 2 onglets :
+  - **Qui porte l'équipe** ;
+  - **Détail : joueur**. À gauche, ses stats Riot par catégorie (combat, économie, impact, vision) avec son rang
+    dans l'équipe et la moyenne de l'équipe, puis son winrate sur 8 semaines. À droite, le récap de ses fiches de
+    session (5 lignes) et son Empreinte (10 axes) face à la moyenne de l'équipe.
+- Sous 1200 px, le tableau garde 9 colonnes (Parties, WR, KDA, CS/M, G/M, Dmg/M, KP, Eff., VS) ; le reste défile
+  en largeur.
+
+**Fiches de session** (`46-stats-coach-3-fiches`) : le récap demandé (« pas tout ») :
+- 4 cartes, chacune avec sa valeur, l'écart avec les 4 sessions d'avant, une ligne d'explication et une courbe
+  sur les 6 dernières sessions, avec la cible quand il y en a une :
+  - préparation des objectifs, prio incluse ;
+  - conversion fight ;
+  - morts isolées ;
+  - vision (wards précises, setup) ;
+- l'**Empreinte d'équipe** : 10 axes verrouillés, moyenne des joueurs cochés contre la période d'avant ;
+- en bas, le tableau **Par joueur** sur les mêmes stats. Un invité décoché reste visible et grisé.
+- « Voir ces sessions › » ouvre Sessions d'équipe avec les mêmes filtres.
+
+**Objectifs** (`46-stats-coach-4-objectifs`) : le détail de ce que l'onglet Fiches résume.
+- 6 tuiles avec les icônes Riot : drakes, grubs, héraut, baron, premier sang, première tour ;
+- l'écart d'or moyen (la seule courbe d'or de l'équipe dans l'app) ;
+- la frise des parties ;
+- la préparation par objectif : pris, prio, wards dans les 60 s avant, supériorité numérique ;
+- la crossmap : objectifs cédés échangés, justifiés ou sans échange, avec la courbe « sans échange par session ».
+
+**Retirés de Stats collectives** : la moyenne complète des fiches sous « Stats détaillées », et la moyenne des fiches
+dans le détail joueur, remplacée par les 5 lignes de récap.
+
+### Sessions d'équipe : « ce qui s'est passé »
+
+Onglets **Historique · À revoir · Reviews et notes**. Filtres : type (dont Réunion) et période. À droite des
+onglets, un lien « Les moyennes sont dans Stats collectives › ».
+
+**Historique** (`46-sessions-coach-1-historique`) :
+- une bande en haut : sessions par type, **bilan V–D des parties sans pourcentage** (le winrate vit dans Stats),
+  objectifs de session tenus, reviews faites ;
+- à gauche, la liste des sessions groupée par semaine : date, type, titre, score, parties V/D, durée, objectifs de
+  session tenus, état de la review, nombre de notes. La sélection multiple sert au staff (Review faite, Exporter,
+  Supprimer) ;
+- à droite, l'**aperçu de la session choisie** : score, parties (côté, durée, fiches), objectifs de la session tenus
+  ou non, notes, puis les moments à revoir de la session (Revoir), et « Ouvrir la fiche ».
+
+**À revoir** (`-2-a-revoir`) : tous les moments des sessions filtrées, filtrables par joueur et par type :
+- morts isolées ;
+- morts avant 14 min ;
+- fights perdus ;
+- objectifs cédés.
+
+Chaque moment a son bouton ▶ Revoir, qui ouvre l'enregistrement au timer exact. À droite, le moment choisi :
+- les positions et les wards lues sur la minimap ;
+- qui l'a tué ;
+- le jungler adverse ;
+- les wards alliées ;
+- la supériorité numérique.
+
+Deux boutons : « Revoir à 12:30 » (10 s avant) et « Ajouter à l'ordre du jour » (coach). C'est ce que gardait
+l'ancien onglet Individuel qui n'est pas une moyenne.
+
+**Reviews et notes** (`-3-reviews-notes`) : reviews à faire (bouton « Faire », pour le staff), reviews faites,
+notes de session, résumés de réunion.
+
+**Retirés de Sessions d'équipe** : les onglets Collectif et Individuel, qui étaient des moyennes (elles sont dans
+Stats collectives), et le winrate en pourcentage. **La fiche d'une session ne change pas.**
+
+### Vue joueur et états vides
+
+**Vue joueur :**
+- Dans Stats collectives (`46-stats-joueur-1-stats-replie`, `-2-fiches`), sa ligne s'appelle « Toi », son détail
+  « Détail : toi », « Tes fiches de session ». Il n'a ni Importer ni Parties importées. Le filtre Joueurs reste,
+  parce que c'est une vue.
+- Dans Sessions d'équipe (`46-sessions-joueur-1-historique`, `-2-a-revoir`), il n'a ni cases ni actions staff.
+  Chaque session a « Ta fiche › ». L'aperçu montre sa fiche de la session, puis ses moments à revoir avant ceux de
+  l'équipe. Le filtre À revoir est réglé sur « Toi ». Il n'a pas « Reviews à faire » et ne peut pas ajouter de note.
+- L'onglet Objectifs est le même pour tous.
+
+**États vides :**
+- `46-stats-vide-fiches` : pas de fiche sur la période. Le bandeau explique quand une fiche se crée et propose
+  « Élargir à la saison » et « Planifier une session ». L'aperçu en fantôme est marqué « exemple ».
+- `46-sessions-vide` : pas de session terminée. Le bandeau propose « Voir toute la saison » et « Planifier dans le
+  Planning › » ; la liste et l'aperçu sont en fantôme.
+
+**Pour Front** :
+- `45-fit.js` gagne 4 options, sans effet sur le Lot 19 :
+  - `lab` : libellés d'axe libres (dates des sessions) ;
+  - `nolab` ;
+  - `ticks` : nombre de graduations voulu ;
+  - un titre de groupe seul en fin de liste est masqué.
+- Les polices sont chargées avant la mesure.
+
+**À faire trancher par l'utilisateur** (AUDIT § 4) : la décision du 02/12 voulait la moyenne de toutes les fiches.
+Cette maquette suit le récap du 03/12. Si l'utilisateur veut garder la moyenne complète, elle irait derrière un bouton
+« Toutes les stats des fiches » dans l'onglet Fiches de session, pas dans Sessions d'équipe.
+
+### Révision 2 (03/12, retours de l'utilisateur)
+
+Elle remplace ce qui précède quand les deux se contredisent. Captures de l'ancien détail joueur :
+`retours-lot20/ancien-detail-joueur-1.png` et `-2.png`.
+
+**Courbes** : la règle du 02/12 s'applique, une courbe seulement si elle démontre quelque chose.
+- Retirées : les 4 courbes de l'onglet Fiches de session, la courbe « sans échange par session » de la crossmap,
+  les mini-courbes de la ligne de joueurs repliée.
+- Gardées : la courbe d'écart d'or (Objectifs : l'avance fond après 15 min), le winrate du joueur sur 8 semaines
+  (demandé, échelle fixe 30–70 %, option `lo`/`hi` de `45-fit.js`) et les courbes du Lot 13 validé (KPI équipe,
+  colonne « 8 sem. » du tableau).
+- Sessions d'équipe n'a aucune courbe.
+
+**Stats collectives** :
+- **Joueurs** redevient un menu déroulant, comme l'ancien « Joueurs affichés » : « 5 sur 7 titulaires ▾ ». Il
+  s'ouvre sur 3 groupes (Titulaires, Subs, En essai) avec une case et le nombre de parties par joueur, et deux
+  raccourcis : Titulaires, Tous. Décocher un joueur le retire des moyennes, qui se recalculent
+  (`46-stats-coach-1-stats`, menu ouvert).
+- **Replier** replie aussi les KPI équipe : la carte repliée « Joueurs et KPI » garde en titre WR, KDA, gold/min
+  et vision de l'équipe, puis une pastille par joueur.
+- **Fiches de session** (`46-stats-coach-3-fiches`) : chaque carte donne sa valeur, l'écart avec les 4 sessions
+  d'avant et ce qui la compose (3 ou 4 lignes ; 3 sous 1200 px), sans courbe.
+- **Crossmap** (Objectifs) : la courbe est remplacée par « Par objectif cédé » (drakes, baron, héraut avec les
+  icônes Riot).
+
+**Détail joueur** : l'ancien détail est gardé, réorganisé. Une bande d'onglets au-dessus du panneau (Qui porte
+l'équipe · Détail : joueur), et à droite deux onglets **Liste + fiche · Stats détaillées** (les deux ne tiennent
+pas ensemble sans scroll). Les deux onglets commencent par le bandeau KPI de l'ancien détail :
+- KDA, CS/min, Or/min, Dégâts/min, Encaissés, Score CC, Vision, KP, XP/min ;
+- chaque KPI a sa précision dessous (masquée sous 1200 px) et « ▲ meilleur » quand le joueur est le meilleur de
+  l'équipe.
+
+**Liste + fiche** (`46-stats-coach-2-stats-replie`, joueur : `46-stats-joueur-1-stats-replie`) :
+- à gauche, **Par champion** : 5 champions au plus (portrait, V · D, barre, winrate), puis « Dérouler · 3 autres ▾ »
+  qui montre les autres avec leur winrate. Dessous, **Winrate de ses parties d'équipe** sur 8 semaines ;
+- à droite, **Ses fiches de session** (récap : 5 lignes et l'Empreinte face à l'équipe). Le bouton « Revoir ses
+  moments » devient **« Voir sa fiche d'équipe détaillée › »**, qui ouvre Sessions d'équipe › Fiche individuelle
+  sur ce joueur ;
+- les deux colonnes ont la même hauteur.
+
+**Stats détaillées** (`46-stats-coach-2b-detail-stats`, joueur : `46-stats-joueur-1b-detail-stats`) : les blocs
+de l'ancien détail, 2 par ligne, avec le rang dans l'équipe et la moyenne de l'équipe :
+- Combat (l'ancien « Par partie » : morts avant 14:00, morts isolées après 14:00, kills isolés, plates) et Impact
+  (%gold → %dmg, Eff., %tank) ;
+- Économie (CS/min, gold/min, XP/min) et Vision (score, posées, détruites, pinks) ;
+- Objectifs (participations sur ce que l'équipe a pris, avec les icônes Riot) et Face au vis-à-vis (10:00, 15:00,
+  fin de partie, écart avec la moyenne de l'équipe).
+
+« Extras » disparaît, comme tout ce qui venait sous ces blocs dans l'ancien détail.
+
+**Sessions d'équipe** :
+- un 4e onglet, **Fiche individuelle**, est la cible de « Voir sa fiche d'équipe détaillée ». Son contenu est
+  l'onglet Individuel actuel de l'app, inchangé et non maquetté. L'audit l'avait retiré (doublon D2) ; il revient à
+  la demande de l'utilisateur. Le lien à droite des onglets devient « Tendances de l'équipe : Stats collectives › ».
+- **À revoir** (`46-sessions-coach-2-a-revoir`, menu ouvert) : nouveaux filtres **Session** et **Partie** dans la
+  barre du haut.
+  - Session : un menu « Toutes » ou une session, avec son nombre de moments et ses parties.
+  - Partie : Toutes, G1, G2… Les numéros restent grisés tant qu'aucune session n'est choisie.
+  - Joueur devient un menu pour que tout tienne sur une ligne.
+- **Reviews et notes** : chaque résumé de réunion se clique (›). Il ouvre un panneau à gauche ; la liste des
+  réunions reste visible, la réunion ouverte en surbrillance (`46-sessions-coach-4-reunion`). Le panneau montre :
+  - date, horaire, présents, absents, auteur du résumé ;
+  - la **conclusion**, encadrée ;
+  - l'ordre du jour venu du Planning ;
+  - les **notes de réunion** avec leur auteur (« +N » si elles ne tiennent pas) ;
+  - les points à travailler créés, avec un lien vers Coaching › Suivi équipe ;
+  - Modifier (staff) et « Ouvrir dans le Planning ».
+- Sans notes ni conclusion, le panneau dit « Aucune note ni conclusion pour cette réunion », avec « Écrire la
+  conclusion » pour le staff.
+- Dans Historique, choisir une réunion montre ce même contenu dans l'aperçu.
+
+Toujours ouvert : AUDIT § 4 (moyenne complète des fiches ou récap seul).
+
+## Lot 21 · Scouting : fiches de séries extérieures (03/12)
+
+Source : DECISIONS 03/12 (deux lignes) et `docs/prod/RAPPORT_ROFL_EXTERIEURS_03-12.md`. Maquettes :
+`v2/47-scouting-*` (générateur `v2/47-scouting.mjs`), aux 3 tailles, sans scroll.
+
+### Place dans la navigation
+
+- **Option A, recommandée** : une entrée **Scouting** dans Analyse, après Labo d'erreurs. C'est le mot des joueurs
+  pour « étudier les parties des autres » (pros, tournoi, prochain adversaire). La fonctionnalité ne dépend pas d'un
+  groupe : elle n'a rien à faire dans Équipe. Les maquettes utilisent cette option.
+- **Option B** : un onglet « Parties extérieures » dans Analyse › Historique, à côté des parties du joueur. Pas de
+  nouvelle entrée de menu, mais on risque de confondre ces parties avec les siennes, alors qu'elles n'entrent dans
+  aucune de ses stats.
+
+### Écrans
+
+**Liste** (`47-scouting-1-liste`) :
+- filtres Toutes, Pro, Tournoi, Adversaires, et une recherche ;
+- à gauche, les séries, la plus récente en haut : nom, équipe suivie contre adversaire, score, nombre de parties,
+  patch ;
+- à droite, l'aperçu de la série choisie :
+  - le score ;
+  - ses parties, chacune avec ▶ Lancer le replay. Si le fichier a bougé : « fichier déplacé · Retrouver › » ;
+  - L'essentiel en 4 lignes : objectifs (icônes Riot), joueur le plus décisif, résultats par côté, durée moyenne ;
+  - les boutons Ouvrir la fiche, Export CSV, Export PDF, Supprimer.
+
+**Import et ordre** (`47-scouting-2-import-ordre`) : étape 2 sur 3.
+- À gauche, une ligne par partie :
+  - la poignée ⋮⋮, puis G1, G2… ;
+  - le nom du fichier, le patch, la durée, la date du fichier ;
+  - les 10 champions, soulignés en bleu ou en rouge ;
+  - l'état, et ✕ pour retirer la partie.
+- On glisse une ligne pour changer l'ordre : la ligne soulevée porte une ombre, la place libre est en pointillés.
+- L'ordre proposé suit la date du fichier, puis le numéro de partie.
+- Sous la liste, la zone de dépôt prend la place qui reste.
+- À droite, l'**équipe suivie** se choisit dans G1, en cliquant le côté bleu ou rouge (5 joueurs avec Riot ID,
+  champion et poste). Dessous, « Reconnue dans les autres parties » : le côté et le nombre de joueurs retrouvés,
+  avec « Changer ». Viennent ensuite le nom de la série et « Créer la fiche ».
+
+**Erreurs** (`47-scouting-3-import-erreurs`) :
+- les fichiers refusés restent visibles, en rouge, avec leur raison : « patch 15.24, saison 2025 » (seule la saison
+  en cours est acceptée) ou « pas un replay LoL » (en-tête « RIOT » absent) ;
+- une partie où l'équipe n'est pas reconnue (2 joueurs sur 5) demande Bleu ou Rouge ;
+- « Créer la fiche » reste grisé tant qu'une partie est à vérifier.
+- Au-delà de 7 fichiers, la zone de dépôt le dit.
+
+**Fiche** (`47-scouting-4-fiche`, adversaire : `-5-fiche-adversaire`), l'essentiel d'abord :
+1. le score, puis une pastille par partie (résultat, côté, durée, ▶ Replay) ;
+2. Série complète ou G1, G2… ; à droite, les joueurs de l'équipe suivie ou de l'adversaire ;
+3. la bande des objectifs, nous en or contre eux en gris : kills, or/min, drakes, barons, tours, inhibiteurs,
+   CS/min, avec les icônes Riot ;
+4. les **tuiles joueur** dans l'ordre des rôles : champions joués, KDA, CS/min, or/min, dmg/min, vision/min, %dmg,
+   KP, morts, or comparé à l'équipe. Sous 1200 px, elles deviennent un tableau ;
+5. **Par partie** : pour chaque partie, le champion et le K / D / A de chaque joueur ;
+6. à droite, **Parts dans l'équipe** (part de l'or → part des dégâts, KP) et **Résultats** par côté et par durée.
+
+Aucune case pour la prio, les morts isolées, la conversion ou les écarts à 15 min. Un « fiche de fin de partie ⓘ »
+dans l'en-tête explique pourquoi (un replay ne contient pas la timeline). Aucune courbe.
+
+**Aperçu du PDF** (`47-scouting-6-pdf`) : A4 portrait, fond blanc, texte foncé, titres et filets dans l'or du thème
+(assombri pour rester lisible à l'impression), bleu et rouge des côtés assombris.
+- Page 1 en grand :
+  - en-tête (série, patch, score) ;
+  - parties ;
+  - objectifs nous / eux, avec les icônes Riot en gris foncé ;
+  - résultats ;
+  - joueurs des deux équipes, l'équipe suivie surlignée.
+- Page 2 en petit à droite : le détail de chaque partie (10 joueurs).
+- Options :
+  - contenu : équipe suivie, adversaire, détail par partie, champions ;
+  - couleurs : « Thème, fond blanc » ou « Noir et blanc » ;
+  - Enregistrer le PDF…
+- Pied de page : « fiche de fin de partie lue dans les replays (.rofl) · sans timeline ».
+
+**Vide** (`47-scouting-7-vide`) : ce que fait la fonctionnalité, rien ne part dans les stats ; les 3 étapes ;
+« Dans la fiche » et « Pas dans la fiche » ; où trouver les replays. Un exemple en fantôme dessous.
+
+### Pour Front et Back
+
+- Le .rofl n'est jamais copié : seul « Retrouver › » répare un chemin perdu (DECISIONS 03/12).
+- **Export CSV** suit le rapport Back : « ; », virgule décimale, BOM, cellules neutralisées.
+- **Export PDF** : la page d'impression reprend `47-scouting-6-pdf` (`printToPDF`, A4, `printBackground`).
+- Le Héraut, les larves et les « premiers » ne figurent pas : on les ajoutera seulement si `statsJson` les contient
+  (à vérifier, rapport Back).
+
+## Lot 22 · Éditeur de l'annonce « Looking for team » (03/12)
+
+Source : DECISIONS 03/12. Maquettes : `v2/48-lft-*` (générateur `v2/48-lft-editeur.mjs`), aux 3 tailles, sans scroll.
+Les images sont les vraies affiches de `LftPoster`, rendues dans le harness (`v2/lft-src/`). Les zones, les pop-ups
+et l'insigne « Peak » sont dessinés par-dessus.
+
+### Principe
+
+Plus de formulaire. L'éditeur occupe toute la fenêtre, et l'image y est aussi grande que possible.
+- **En haut** : « Annonce LFT », puis Copier l'image, Enregistrer en PNG et ✕, toujours visibles.
+- **La barre de style**, sous l'en-tête : format 16:9 ou 2:1, couleur, fond (art ou motif), filtre, lumière et flou
+  en curseurs, « Style du fond ▾ », « Rangs ▾ » (réglage commun), langue de l'image, Relire les rangs. Sous
+  1200 px, seuls restent le format, les couleurs, Style ▾, Rangs ▾ et FR/EN.
+- **Au-delà de 1600 px**, la barre devient un rail à gauche (sinon l'image en 16:9 laisserait 110 px vides de chaque
+  côté). Le rail ajoute **Zones de l'image** : la liste de toutes les zones avec leur valeur. On peut la parcourir au
+  clavier (Tab puis Entrée), ce qui ouvre la même pop-up qu'un clic.
+- **En bas**, une ligne d'aide et « rien n'est publié tant que tu n'as pas copié ou enregistré l'image ».
+
+### Les zones
+
+**Multi search** :
+- format et accroche (Solo ou Multi search, et le petit texte du haut) ;
+- titre (rempli seul tant qu'on ne l'écrit pas) ;
+- région ;
+- sous-titre (« On cherche… ») ;
+- langues ;
+- points forts recherchés ;
+- minimum requis ;
+- chaque place « + » (le rôle recherché, ou un joueur à mettre dedans) ;
+- chaque carte joueur ;
+- tags ;
+- texte libre ;
+- Discord.
+
+**Solo** : les mêmes zones, plus le rôle, le joueur, « Rang et stats » et les champions affichés.
+
+**États d'une zone** :
+- au repos (`48-lft-1-repos`) : rien ne se voit ;
+- au survol de l'image (`-2-survol`) : toutes les zones s'entourent de pointillés discrets. Celle sous la souris a
+  un pointillé or plein, un fond léger et une étiquette « Titre ✎ ». Les ajouts possibles apparaissent en pastille
+  pointillée (« + tag ») et ne sont jamais exportés ;
+- choisie : trait or plein, le reste de l'image légèrement assombri, et une pop-up ancrée (à côté de la zone,
+  gardée dans la fenêtre). Échap ferme, Entrée valide.
+
+### Les pop-ups
+
+- **Texte** (`-3-popup-texte`) : le champ, le compteur (78 / 140), « Affiché sur l'image », Effacer et OK. Le texte
+  s'écrit en direct sur l'image.
+- **Carte joueur** (`-4-popup-joueur`) :
+  - place (5 rôles) et joueur ;
+  - art (champion et skin) ;
+  - **Rang** : Afficher, puis **Actuel** ou **Peak**, chacun avec son insigne et son libellé. Peak est le plus haut
+    rang de la saison ; l'image écrit « PEAK » devant le rang ;
+  - **Stats** : Afficher, puis LP, winrate et parties ;
+  - champions affichés : 0 à 3 ;
+  - points forts ;
+  - « Retirer de l'annonce », « Rang et stats pour tous » et OK.
+- **Rangs ▾**, dans la barre (`-6-rangs-tous`) : le réglage commun, Actuel, Peak ou Masqué, avec LP, WR et parties.
+  Une carte réglée à part garde son choix, et la pop-up dit lesquelles.
+- **Style du fond ▾** (`-5-style`) :
+  - fond : art du champion ou motif ;
+  - 7 motifs ;
+  - filtre (couleur et intensité), lumière, flou ;
+  - cadre ;
+  - Réinitialiser.
+
+  Le filtre, la lumière et le flou **ne touchent que le fond** : c'est le bug du 03/12 sur les champions.
+- **Solo, rang et stats** (`-7-solo-rang`) : Actuel ou Peak, la file (Solo/Duo ou Flex), les stats, et « Rang lu
+  chez Riot il y a 4 min » avec ↻ Relire.
+
+### Pour Front et Back
+
+- Rien ne s'exporte de l'éditeur : ni les pointillés, ni les étiquettes, ni les pastilles « + ».
+- Le peak dépend de la vérification Back. S'il n'existe pas pour un joueur, l'option Peak est grisée, avec « peak
+  inconnu ».
+- J'ai lu la consigne « le format » comme la zone d'accroche (Solo ou Multi search). Le format d'image (16:9 ou
+  2:1) est dans la barre.
+
+### Lot 22, ajouts du 03/12 (liseré et nom)
+
+- **Liseré** : chaque carte joueur de l'affiche porte son liseré, comme au Lobby : ancien liseré, asiatique ou hextech
+  (`cadres-v3/defaut/*.svg`), ou un cadre de récompense gagné (MVP, Grinder…). La pop-up de la carte a une ligne
+  « Liseré » avec les vignettes : les 3 liserés, puis les cadres gagnés. Par défaut, celui choisi au Lobby.
+- **Nom** : un joueur qui a un compte Ascend affiche son **nom Ascend** (« Gemox »). Une option de la pop-up,
+  « Afficher le Riot ID en petit », met « SLAY Gemox#ADC » dessous. Un invité sans compte garde son nom LoL
+  (« めいい », #1803) ; la pop-up n'a pas cette option pour lui.
+- L'affiche `lft-src/multi2.png` montre les deux cas : Gemox (membre, asiatique) et めいい (invitée, ancien liseré).
+  Elle est rendue par LftPoster, avec le nom et les liserés posés par-dessus pour la maquette.
+
+### Lot 22, ajouts du 03/12 (LP dès Maître, fond de l'annonce)
+
+- **LP dès Maître** : Maître, Grand Maître et Challenger n'ont pas de division. Le rang s'écrit donc avec ses LP sur
+  la même ligne : « MAÎTRE · 247 LP », « PEAK MAÎTRE · 312 LP ».
+  - Ces LP font partie du rang et restent affichés même quand les stats sont masquées.
+  - La ligne de stats perd alors ses LP (« 52 % WR · 186 parties »).
+  - Dans la pop-up, la case LP devient « LP dans le rang », grisée.
+  - Sous Maître, rien ne change.
+- **Fond de l'annonce**, séparé du fond des cartes. « Style ▾ » a deux blocs.
+  - **Fond de l'annonce** propose 4 choix :
+    - comme les cartes (art ou motif) ;
+    - fond Ascend (swirls, hero…) ;
+    - image du PC, choisie puis cadrée à la souris sur l'affiche (zoom et position) ;
+    - couleur unie (couleurs proposées, code hex, ou autre couleur).
+  - Filtre, lumière et flou sont dans ce bloc : ils ne touchent que ce fond, jamais les cartes ni les textes.
+  - **Fond des cartes** : art du champion ou motif (7 motifs), réglable aussi carte par carte.
+  - Dans la barre, « Fond » montre le choix en cours.
+  - Exemple en couleur unie #12262A : `48-lft-5-style`, affiche `lft-src/multi-uni.png`.
+
+### Lot 22, ajouts du 03/12 (poste recherché, étiquettes libres)
+
+- **Poste recherché** (`48-lft-8-poste-recherche`) : un clic sur une place « + » ouvre la pop-up « Poste recherché ».
+  - **Rôle** : 5 icônes.
+  - **Rang minimum** : « Aucun » ou « Choisir ». On choisit alors le palier (10 emblèmes) et la division (IV à I).
+    Maître et au-dessus n'ont pas de division.
+  - **Texte court**, facultatif : 40 caractères.
+  - « Retirer la place ».
+  - Sur l'affiche, sous « TOP RECHERCHÉ » : un petit emblème, « DIAMANT IV+ » et le texte (« Lane dominante, TP
+    propre »).
+- **Points forts recherchés et Minimum requis** (`48-lft-3-popup-texte`) : on écrit librement.
+  - Le champ ajoute une étiquette avec Entrée. Une étiquette écrite à la main porte la mention « perso » et un bord
+    en pointillés, dans la pop-up seulement.
+  - « Liste ▾ » et les suggestions (les fondamentaux) se filtrent selon ce qu'on tape. Elles sont facultatives : même
+    logique que l'objectif personnalisé.
+  - 4 étiquettes au plus. Exemple : « Shotcall en anglais ».
+- L'affiche `lft-src/multi3.png` et sa variante `multi3-seat.png` sont rendues par le LftPoster actuel du dépôt (nom
+  Ascend et liserés déjà codés par Front). Le point fort écrit et le rang minimum sont posés par-dessus pour la
+  maquette.
+
+## Lot 23 · Garder en vidéo avant la mise à jour (03/12)
+
+Source : DECISIONS 03/12 et `docs/prod/RAPPORT_VERSION_BACK_03-12.md` (§ alternative). Maquettes : `v2/49-video-*`
+(générateur `v2/49-video-patch.mjs`), aux 3 tailles, sans scroll ni courbe.
+
+Le problème : à chaque nouveau patch, les replays .rofl du patch qui finit ne se relisent plus. Ascend les relit donc
+dans le client LoL et les enregistre en vidéo avec l'enregistreur existant. Il ne touche jamais à Vanguard.
+
+**1. Bannière** (`49-video-1-banniere`), en haut d'Enregistrements quand le client télécharge le patch :
+- « Le patch 16.24 arrive : 12 replays du 16.23 ne seront plus lisibles. Les garder en vidéo ? » ;
+- Choisir les replays, Plus tard, « Pas pour ce patch » ;
+- dessous, une bande par patch (16.23 à garder, avec ses sources ; 16.22 et 16.21 déjà en vidéo) et l'interrupteur
+  « Prévenir avant chaque patch ». Le même texte part en notification Windows si Ascend est réduit.
+
+**2. Choix** (`-2-liste`) :
+- filtre par source (Replays du client, Replays extérieurs, Sessions d'équipe) ;
+- une ligne par replay : case, champion, titre, source, date, durée. Les replays « ✓ déjà en vidéo » sont décochés et
+  grisés ;
+- à droite :
+  - le nombre de replays cochés, réparti par source ;
+  - le temps estimé (lecture en temps réel), l'espace disque, la qualité, l'heure de fin ;
+  - « Mettre en pause si je lance une partie » et « Mettre le PC en veille à la fin » ;
+  - « Lancer l'enregistrement (12) ».
+
+**3. File** (`-3-file`) :
+- un bandeau orange « Ne joue pas pendant l'enregistrement » ;
+- le replay en cours : aperçu ● REC, minute en cours sur la durée, barre de progression, rang dans la file, reste au
+  total, fin estimée ;
+- la file à droite : gardée, en cours, en attente ;
+- Pause et « Annuler la file » en haut.
+
+**4. Fin** (`-4-fin`) :
+- bande : vidéos gardées, échecs, durée, espace ;
+- « Les .rofl du 16.23 » : les garder ou les supprimer ;
+- la liste des vidéos, chacune **rattachée à sa partie** : Historique, fiche de session ou série extérieure, avec
+  ▶ Ouvrir ;
+- un échec en tête de liste, avec sa raison, Réessayer et Ignorer.
+
+**5. Trop tard** (`-5-trop-tard`), quand le client est déjà en 16.24 :
+- bandeau « Trop tard pour ces 12 replays », avec Garder les .rofl ou Supprimer les .rofl ;
+- « La prochaine fois » : Prévenir avant chaque patch, Lancer tout seul la nuit avant le patch, Seulement mes sessions
+  d'équipe ;
+- la liste grisée, « plus lisible · stats gardées ».
+
+**Pour Front** : la source « Replays extérieurs » suppose le nom retenu pour le Lot 21. Il est encore à trancher
+(« Scouting » existe déjà dans l'app).

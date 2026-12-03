@@ -87,12 +87,12 @@ export function ManagementCockpit({ group, onTab, show }: { group: Group; onTab:
   ]
 
   return (
-    <ul className="mg-cockpit grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label={t('mgmt.cockpit.label')}>
+    <ul className="mg-cockpit grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 max-xl:gap-2" aria-label={t('mgmt.cockpit.label')}>
       {tiles.map(({ id, icon: Icon, label, value, sub, tone }) => (
         <li key={id}>
           <button type="button" onClick={() => onTab(id)} className={cn('mg-tile group flex h-full w-full flex-col gap-0.5 px-3.5 py-2 text-left', tone === 'alert' && 'mg-tile-alert', tone === 'good' && 'mg-tile-good')}>
             <span className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-ink-low">
-              <Icon className="h-3.5 w-3.5 text-[var(--series-gold)]" aria-hidden />{label}
+              <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--series-gold)]" aria-hidden /><span className="truncate">{label}</span>
             </span>
             <span className="mg-num truncate text-[22px] font-extrabold leading-none text-ink-hi">{value}</span>
             <span className={cn('truncate text-[12.5px] leading-snug', tone === 'alert' ? 'text-grave' : tone === 'good' ? 'text-win' : 'text-ink-low')}>{sub}</span>

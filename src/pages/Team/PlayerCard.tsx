@@ -514,6 +514,7 @@ export function PlayerCard({
   const awardFrame = awardFrameOf(holders.map((h) => h.kind))
   const streak = awardStreak(holders)
   const flameFallback = useFlameFallback()
+  const [cardLook] = useCardLook()
   // The art fills the whole card, under the thin frame (no empty band between them); only the name and the badges keep to the frame's opening.
   const inset = awardFrame ? frameArtInset(awardFrame) : null
 
@@ -528,6 +529,8 @@ export function PlayerCard({
         <>
           {awardFrame && <AwardFrame frame={awardFrame} streak={streak} />}
           <Inset inset={inset}>
+            {/* The player's liseré, just inside the award frame's opening: visible with every frame, over the art, under the name. */}
+            {awardFrame && <DefaultFrame frame={cardLook.defaultFrame} />}
             <CardName name={member.displayName.trim() || member.ign || '?'} />
             <AwardBadges holders={holders} totals={totals} />
           </Inset>

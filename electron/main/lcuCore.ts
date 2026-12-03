@@ -8,7 +8,13 @@
  * Checked on the user's 30/11 customs (16.23). This is the older (match-v4 style) format: mapped here to the match-v5
  * shape the app reads, flagged `metadata.source = 'lcu'`. Not in it vs Riot: item/ward/level-up/skill events,
  * challenges, per-frame damage stats. Pure, no IO; the input is treated as untrusted (bounded numbers, whitelists).
+ *
+ * 03/12: a CUSTOM game has no role select, so the client's lane / role is its own guess, often wrong (EUW1_8062676277:
+ * Jax, top with TP, read « UTILITY »; Nautilus, support item, read « TOP »). For a custom game the positions are deduced
+ * from what the players did (src/lib/customPositionsCore.ts): here without the timeline, then again with it by the
+ * caller (lcuImport.ts). Other games keep the client's lane / role (normalizeTeamPositions).
  */
+import { applyCustomPositions } from '../../src/lib/customPositionsCore'
 
 export interface Lockfile { port: number; password: string; protocol: 'https' }
 
@@ -133,6 +139,7 @@ export function lcuGameToMatch(game: any, championKeys: Readonly<Record<number, 
   if (parts.length < 1 || parts.length > 16) throw new LcuShapeError('bad-participants')
   const teams: any[] = Array.isArray(game?.teams) ? game.teams : []
   const teamWin = new Map(teams.map((t) => [int(t?.teamId), t?.win === 'Win']))
+  const custom = game?.gameType === 'CUSTOM_GAME'
   const participants = parts.map((p) => {
     const pid = int(p?.participantId, 16)
     const teamId = int(p?.teamId)
@@ -145,6 +152,7 @@ export function lcuGameToMatch(game: any, championKeys: Readonly<Record<number, 
       if (n !== null) stats[field] = n
     }
     for (const k of BOOL_FIELDS) if (typeof p?.stats?.[k] === 'boolean') stats[k] = p.stats[k]
+    // Custom game: the client's lane / role is only a tie-break of the deduction below (applyCustomPositions).
     const position = teamPositionOf(p?.timeline?.lane, p?.timeline?.role)
     return {
       participantId: pid,
@@ -166,9 +174,9 @@ export function lcuGameToMatch(game: any, championKeys: Readonly<Record<number, 
       ...stats,
     }
   }).sort((a, b) => a.participantId - b.participantId)
-  normalizeTeamPositions(participants)
+  if (!custom) normalizeTeamPositions(participants)
   const objective = (t: any, k: string) => int(t?.[k]) ?? 0
-  return {
+  const match = {
     metadata: { matchId, dataVersion: 'lcu', source: 'lcu', participants: participants.map((p) => p.puuid) },
     info: {
       gameId: Number(matchId.split('_')[1]),
@@ -198,6 +206,8 @@ export function lcuGameToMatch(game: any, championKeys: Readonly<Record<number, 
       }),
     },
   }
+  if (custom) applyCustomPositions(match)
+  return match
 }
 
 const EVENT_TYPES = new Set(['CHAMPION_KILL', 'ELITE_MONSTER_KILL', 'BUILDING_KILL', 'TURRET_PLATE_DESTROYED', 'WARD_PLACED', 'WARD_KILL', 'ITEM_PURCHASED', 'LEVEL_UP', 'SKILL_LEVEL_UP'])

@@ -1,13 +1,14 @@
 import { useUrlParam } from '@/hooks/useUrlParam'
+import { useMinWidth } from '@/hooks/useMinWidth'
 import { championDisplayName } from '@/lib/championDisplay'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { PlayerStatsSheet, SheetGamePoint } from '@/lib/playerStatsSheetCore'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
 import { formatClock } from '@/lib/teamSessionHistoryView'
-import { IsolationBlock, KeyValues, Section, VsTeamBlock, type IndivState } from './PlayerIndivBlocks'
+import { IsolationBlock, KeyValues, Section, VsTeamBlock, type IndivState, RadarBlock } from './PlayerIndivBlocks'
 import { tabArrows } from '@/components/Recording/RecordSidePanel'
 import { PlayerRulesCard } from './PlayerRulesCard'
 import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlock } from './PlayerTimelineBlocks'
@@ -21,8 +22,10 @@ type Missing = PlayerStatsSheet['missing'][number]
 
 const panel = 'min-w-0 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 px-3.5 py-3'
 /** Layout audit 02/12: the sheet in 4 tabs, each fitting 1440 × 900 without scrolling. */
-export type SheetTab = 'laning' | 'combat' | 'objectives' | 'numbers'
-const SHEET_TABS: readonly SheetTab[] = ['laning', 'combat', 'objectives', 'numbers']
+export type SheetTab = 'laning' | 'combat' | 'objectives' | 'numbers' | 'print'
+const SHEET_TABS: readonly SheetTab[] = ['laning', 'combat', 'objectives', 'numbers', 'print']
+/** 03/12: under this width the Empreinte has its own tab beside « Chiffres » (no page scroll at 1024 × 768). */
+const WIDE_SHEET_PX = 1280
 const num = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? '—' : nf(v, d))
 const gname = (p: SheetGamePoint) => `G${p.index}`
 const signedNum = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), d)}`
@@ -70,6 +73,8 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
   gameMatchIds?: Record<string, string>
 }) {
   const { t } = useTranslation()
+  // Before any early return (rules of hooks): under 1280 px the Empreinte has its own tab.
+  const wide = useMinWidth(WIDE_SHEET_PX)
   const single = sheet.gameIndex != null
   const line = sheet.line
   const hidden = (k?: Missing) => !!k && sheet.missing.includes(k)
@@ -144,25 +149,28 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
   const duo = role === 'ADC' || role === 'SUPPORT'
   const left = 3 + nDeaths, right = 4.5 + (duo ? 4 : 0)
   const killsLeft = Math.abs(left + 1.5 + nKills - right) < Math.abs(left - (right + 2.5 + nKills))
+  // 03/12 (no page scroll): the « Stats indisponibles pour G3 » notice is a chip in the tab bar, its explanation in the tooltip.
+  const partialDetail = notReady.length > 0
+    ? [sheet.source === 'solo' ? unavailable.filter((u) => !single || u.gameIndex === sheet.gameIndex).map((u) => t(`playerSheet.unavail.${u.reason}`, { n: u.gameIndex })).join(' ') : fetchable.length > 0 ? t('playerSheet.notFetched') : notReady.some((p) => p.status === 'no-side') ? t('playerSheet.noSide') : t('playerSheet.notFound'), !single ? t('playerSheet.othersOk') : ''].filter(Boolean).join(' ')
+    : ''
+  const partialChip = notReady.length > 0 ? (
+    <div role="status" className="flex items-center gap-2 self-center">
+      <span title={partialDetail} aria-label={`${t('playerSheet.partialTitle', { games: games(notReady) })}. ${partialDetail}`}
+        className="inline-flex h-6 items-center gap-1.5 rounded-full border border-hextech-gold/40 bg-hextech-gold/10 px-2.5 text-[12px] font-medium text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+        <AlertTriangle className="h-3 w-3 text-hextech-gold" aria-hidden />{t('playerSheet.partialTitle', { games: games(notReady) })}
+      </span>
+      {fetchable.length > 0 && onFetch && (
+        <Button size="sm" variant="outline" className="h-6 px-2 text-[12px]" disabled={fetching} onClick={onFetch}>
+          {fetching && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{t(fetching ? 'playerSheet.fetching' : 'playerSheet.fetch')}
+        </Button>
+      )}
+    </div>
+  ) : null
   return (
     <div className="space-y-3">
-      {notReady.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hextech-gold/30 bg-hextech-gold/10 px-3.5 py-2">
-          <p className="text-[13px] text-ink">
-            <span className="font-semibold text-ink-hi">{t('playerSheet.partialTitle', { games: games(notReady) })}</span>{' '}
-            {sheet.source === 'solo' ? unavailable.filter((u) => !single || u.gameIndex === sheet.gameIndex).map((u) => t(`playerSheet.unavail.${u.reason}`, { n: u.gameIndex })).join(' ') : fetchable.length > 0 ? t('playerSheet.notFetched') : notReady.some((p) => p.status === 'no-side') ? t('playerSheet.noSide') : t('playerSheet.notFound')}{' '}
-            {!single && t('playerSheet.othersOk')}
-          </p>
-          {fetchable.length > 0 && onFetch && (
-            <Button size="sm" variant="outline" disabled={fetching} onClick={onFetch}>
-              {fetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t(fetching ? 'playerSheet.fetching' : 'playerSheet.fetch')}
-            </Button>
-          )}
-        </div>
-      )}
 
       {/* The figures band: 64 px, one row, the cells sized by their content. */}
-      <div className="grid overflow-hidden rounded-lg border border-hextech-border-dim bg-hextech-dark/50 [grid-template-columns:repeat(auto-fit,minmax(128px,1fr))]" aria-label={t('playerSheet.title')} role="group">
+      <div className="grid overflow-hidden rounded-lg border border-hextech-border-dim bg-hextech-dark/50 [grid-template-columns:repeat(auto-fit,minmax(128px,1fr))] max-xl:[grid-template-columns:repeat(auto-fit,minmax(92px,1fr))]" aria-label={t('playerSheet.title')} role="group">
         {TILES.map((d) => {
           const f = footer(d)
           const f30 = footer30(d)
@@ -179,7 +187,7 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
 
       <HighlightsBlock {...ctx} />
 
-      <SheetTabs>
+      <SheetTabs aside={partialChip} wide={wide}>
         {(tab) => (
           <div className="grid items-start gap-3 lg:grid-cols-12">
             {tab === 'laning' && (
@@ -200,14 +208,51 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
                 <div className="flex min-w-0 flex-col gap-3 lg:col-span-6"><PlayerRulesCard {...ctx} part="prio" /><PlayerRulesCard {...ctx} part="crossmap" /></div>
               </>
             )}
-            {tab === 'numbers' && (
+            {/* Under 1280 px (03/12, no scroll at 1024 × 768): « Chiffres » holds the numbers (stats with the extras, or with
+                this game), « Empreinte » the radar with what compares the player (team, game by game; one game: the extras). */}
+            {tab === 'numbers' && !wide && (
               <>
-                <div className="lg:col-span-7"><UsualStats sheet={sheet} /></div>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-7"><UsualStats sheet={sheet} compact /></div>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">{single ? <ThisGamePanel sheet={sheet} indiv={indiv} /> : <ExtrasBlock {...ctx} />}</div>
+              </>
+            )}
+            {tab === 'print' && !wide && (
+              <>
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-7"><RadarBlock {...ctx} compact={single} /></div>
                 <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">
-                  {sheet.source !== 'solo' && !single && <VsTeamBlock {...ctx} />}
-                  {single ? <ThisGamePanel sheet={sheet} indiv={indiv} /> : <GameByGamePanel sheet={sheet} onPickGame={onPickGame} />}
+                  {single ? <ExtrasBlock {...ctx} /> : (
+                    <>
+                      {sheet.source !== 'solo' && <VsTeamBlock {...ctx} />}
+                      <GameByGamePanel sheet={sheet} onPickGame={onPickGame} />
+                    </>
+                  )}
                 </div>
-                <div className="lg:col-span-12"><ExtrasBlock {...ctx} /></div>
+              </>
+            )}
+            {(tab === 'numbers' || tab === 'print') && wide && (
+              <>
+                {/* 03/12: the Empreinte (10 axes in 3 sectors, LOCKED) sums the three categories up, beside the numbers. The blocks
+                    are shared so the two columns end together in each view (no empty column, no page scroll at 1440 × 900):
+                    a team session — stats, extras, vs team | Empreinte, game by game; one game — stats, this game | Empreinte
+                    (compact), extras; a solo session — stats, extras | Empreinte (compact), game by game. */}
+                {single ? (
+                  <>
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-7"><UsualStats sheet={sheet} /><ThisGamePanel sheet={sheet} indiv={indiv} /></div>
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-5"><RadarBlock {...ctx} compact /><ExtrasBlock {...ctx} /></div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-7">
+                      <UsualStats sheet={sheet} /><ExtrasBlock {...ctx} />
+                      {sheet.source !== 'solo' && <VsTeamBlock {...ctx} />}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">
+                      {/* Compact beside a longer game list (a solo session, a trial's joined sessions: more than 3 games). */}
+                      <RadarBlock {...ctx} compact={sheet.source === 'solo' || sheet.series.length > 3} />
+                      <GameByGamePanel sheet={sheet} onPickGame={onPickGame} />
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -218,21 +263,27 @@ export function PlayerSheet({ sheet, name, role, teamPlayers, indiv, indivState,
 }
 
 /** The 4 tabs (36 px, stuck at the top on scroll), in the URL (?tab=). */
-function SheetTabs({ children }: { children: (tab: SheetTab) => React.ReactNode }) {
+function SheetTabs({ children, aside, wide }: { children: (tab: SheetTab) => React.ReactNode; aside?: React.ReactNode; wide: boolean }) {
   const { t } = useTranslation()
   const [tab, setTab] = useUrlParam<SheetTab>('tab', 'laning', SHEET_TABS)
+  // « Empreinte » only under 1280 px (wide, it sits in « Chiffres »: a ?tab=print link then shows « Chiffres »).
+  const tabs = wide ? SHEET_TABS.filter((x) => x !== 'print') : SHEET_TABS
+  const shown: SheetTab = wide && tab === 'print' ? 'numbers' : tab
   return (
     <div>
-      <div role="tablist" aria-label={t('playerSheet.tabs.label')} className="sticky top-0 z-10 mb-3 flex h-9 items-end gap-1 border-b border-rule bg-ground">
-        {SHEET_TABS.map((x) => (
-          <button key={x} id={`sheet-tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="sheet-tabpanel" tabIndex={tab === x ? 0 : -1} onClick={() => setTab(x)} onKeyDown={tabArrows(SHEET_TABS, tab, setTab, 'sheet-tab-')}
+      <div className="sticky top-0 z-10 mb-3 flex h-9 items-end gap-3 border-b border-rule bg-ground">
+      <div role="tablist" aria-label={t('playerSheet.tabs.label')} className="flex h-9 items-end gap-1">
+        {tabs.map((x) => (
+          <button key={x} id={`sheet-tab-${x}`} type="button" role="tab" aria-selected={shown === x} aria-controls="sheet-tabpanel" tabIndex={shown === x ? 0 : -1} onClick={() => setTab(x)} onKeyDown={tabArrows(tabs, shown, setTab, 'sheet-tab-')}
             className={cn('-mb-px h-9 border-b-2 px-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-              tab === x ? 'border-[var(--series-gold)] font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
-            {t(`playerSheet.tabs.${x}`)}
+              shown === x ? 'border-[var(--series-gold)] font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
+            {x === 'laning' ? t('playerSheet.tabs.laning') : x === 'combat' ? t('playerSheet.tabs.combat') : x === 'objectives' ? t('playerSheet.tabs.objectives') : x === 'numbers' ? t('playerSheet.tabs.numbers') : t('playerSheet.tabs.print')}
           </button>
         ))}
       </div>
-      <div id="sheet-tabpanel" role="tabpanel" aria-labelledby={`sheet-tab-${tab}`}>{children(tab)}</div>
+      {aside && <div className="ml-auto flex h-9 items-center">{aside}</div>}
+      </div>
+      <div id="sheet-tabpanel" role="tabpanel" aria-labelledby={`sheet-tab-${shown}`}>{children(shown)}</div>
     </div>
   )
 }
@@ -352,7 +403,7 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
       </div>
     )}>
       <p className="sr-only">{t('playerSheet.chartSummary', { metric: m.label, values: values.map((v) => num(v, m.d)).join(', '), avg: num(avg, m.d), count: sheet.gamesCounted })}</p>
-      <ul className="divide-y divide-hextech-border-dim/60">
+      <ul className={cn(sheet.series.length > 2 ? 'grid grid-cols-2 gap-x-5 [&>li]:border-b [&>li]:border-hextech-border-dim/60' : 'divide-y divide-hextech-border-dim/60')}>
         {sheet.series.map((p, i) => {
           const v = values[i]
           const label = `${gname(p)}${p.championKey ? ` · ${championDisplayName(p.championKey)}` : ''}${p.win == null ? '' : ` · ${t(p.win ? 'teamSessions.winShort' : 'teamSessions.lossShort')}`}`
@@ -376,8 +427,10 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
 
 /* ── Usual stats (the team-stats columns, for one player) ── */
 
-function UsualStats({ sheet }: { sheet: PlayerStatsSheet }) {
+function UsualStats({ sheet, compact = false }: { sheet: PlayerStatsSheet; compact?: boolean }) {
   const { t } = useTranslation()
+  // 03/12: under 1280 px, the short labels (« Wards P/D/C »…), one line per stat.
+  const s = (long: string, short: string) => (compact ? short : long)
   const line = sheet.line
   const hidden = (k: Missing) => sheet.missing.includes(k)
   if (!line) return null
@@ -388,14 +441,14 @@ function UsualStats({ sheet }: { sheet: PlayerStatsSheet }) {
     [t('teamSessions.detail.indiv.csMin'), num(a.csPerMin, 1)], ['CS', num(a.cs)],
     [t('teamSessions.detail.indiv.goldMin'), num(a.goldPerMin), 'goldPerMin'], [t('playerSheet.gold'), kfmt(a.gold), 'gold'],
     [t('teamSessions.detail.indiv.damage'), kfmt(a.damage), 'damage'], [t('teamSessions.detail.indiv.dmgMin'), num(a.damagePerMin), 'damagePerMin'],
-    [t('teamSessions.detail.indiv.dmgShare'), `${num(line.shares.damagePct)} %`, 'shares'], [t('teamSessions.detail.indiv.dmgPerGold'), num(a.damagePerGold, 2), 'damagePerGold'],
-    [t('teamSessions.detail.indiv.vision'), num(a.visionScore, 1)], [t('playerSheet.wards'), `${num(a.wardsPlaced, 1)} / ${num(a.wardsKilled, 1)} / ${num(a.controlWards, 1)}`, 'wardsPlaced'],
-    [t('teamSessions.detail.indiv.kp'), `${num(line.shares.kpPct)} %`, 'shares'], [t('teamSessions.detail.indiv.taken'), kfmt(a.damageTaken), 'damageTaken'],
+    [s(t('teamSessions.detail.indiv.dmgShare'), t('playerSheet.short.dmgShare')), `${num(line.shares.damagePct)} %`, 'shares'], [s(t('teamSessions.detail.indiv.dmgPerGold'), t('playerSheet.short.dmgPerGold')), num(a.damagePerGold, 2), 'damagePerGold'],
+    [t('teamSessions.detail.indiv.vision'), num(a.visionScore, 1)], [s(t('playerSheet.wards'), t('playerSheet.short.wards')), `${num(a.wardsPlaced, 1)} / ${num(a.wardsKilled, 1)} / ${num(a.controlWards, 1)}`, 'wardsPlaced'],
+    [t('teamSessions.detail.indiv.kp'), `${num(line.shares.kpPct)} %`, 'shares'], [s(t('teamSessions.detail.indiv.taken'), t('playerSheet.short.taken')), kfmt(a.damageTaken), 'damageTaken'],
     [t('teamSessions.detail.indiv.cc'), num(a.ccTime, 1), 'ccTime'], [t('playerSheet.xpMin'), num(a.xpPerMin), 'xpPerMin'],
   ]
   return (
     <Section title={t('teamSessions.detail.indiv.usual')} detail={sheet.gamesCounted > 1 ? t('playerSheet.perGameAvg', { count: sheet.gamesCounted }) : undefined}>
-      <KeyValues items={items.filter(([, , need]) => !need || !hidden(need)).map(([k, v]) => ({ key: k, label: k, value: v.includes('—') && !/\d/.test(v) ? null : v }))} />
+      <KeyValues dense={compact} cols={compact ? 2 : 3} items={items.filter(([, , need]) => !need || !hidden(need)).map(([k, v]) => ({ key: k, label: k, value: v.includes('—') && !/\d/.test(v) ? null : v }))} />
     </Section>
   )
 }

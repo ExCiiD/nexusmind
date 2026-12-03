@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { SummaryAuthors } from '@/components/TeamSession/SummaryAuthors'
 import { useTranslation } from 'react-i18next'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -17,6 +18,7 @@ import { GamesFrieze } from '@/components/analyst/ObjectivesView'
 import type { SynergyPlayerStats } from '@/lib/ipc'
 import type { NameOf } from '@/hooks/useCollab'
 import { MeetingHistoryView } from './MeetingHistoryView'
+import { DeleteNoteButton, TranscriptActions } from '@/components/TeamSession/TranscriptActions'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { historyApi, type HistoryGame, type HistoryObjective, type SideTotals, type TeamSessionHistoryDetail, type TeamTotals } from './historyContract'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
@@ -24,6 +26,8 @@ import { nf } from '@/lib/format'
 import { ChampName } from '@/components/ChampName'
 import { championDisplayName } from '@/lib/championDisplay'
 import { sortByRole } from '@/lib/roleOrder'
+import { PovStrip } from '@/components/TeamSession/sessionPov'
+import { useCollab } from '@/hooks/useCollab'
 
 const panel = 'rounded-md border border-rule bg-surface p-4'
 
@@ -65,6 +69,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
+  const myUserIdForPov = useCollab().myUserId ?? null
   const view: 'collective' | 'team' | 'notes' = params.get('view') === 'team' ? 'team' : params.get('view') === 'notes' ? 'notes' : 'collective'
   const setView = (v: 'collective' | 'team' | 'notes') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('view', v); return n }, { replace: true })
   const [detail, setDetail] = useState<TeamSessionHistoryDetail | null | undefined>(undefined)
@@ -215,6 +220,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
           {/* Game filter, and the team view's 3 parts (layout audit 02/12: one long column became 3 views that each fit) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <GameFilter games={detail.games} value={gameIndex} onPick={pickGame} />
+            {/* 03/12: the players' POV of each game on YouTube, on this line (hidden until the server has them). */}
+            <PovStrip sessionId={sessionId} games={detail.games} myUserId={myUserIdForPov} nameOf={nameOf} />
             <div role="tablist" aria-label={t('teamSessions.detail.views.label')} className="flex flex-wrap gap-1.5">
               {(['collective', 'team', 'notes'] as const).map((v) => (
                 <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
@@ -234,7 +241,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
               <div id="team-panel" role="tabpanel" aria-labelledby="tab-team" className="space-y-3">
                 {view === 'collective' && (
                   <CollectiveStatsBlock state={collective.state} gameIndex={gameIndex} onRetry={() => { void collective.reload() }} onExtract={(ids) => { void collective.extract(ids) }} extracting={collective.extracting}
-                    matchIdOf={gameMatchIds} roleOf={(id) => sel.players.find((p) => p.memberId === id)?.role} />
+                    matchIdOf={gameMatchIds} roleOf={(id) => sel.players.find((p) => p.memberId === id)?.role}
+                    headerAside={canManage && detail ? <SummaryAuthors sessionId={sessionId} games={detail.games} nameOf={nameOf} onReread={() => { void collective.reload() }} /> : undefined} />
                 )}
                 {view === 'team' && sel.team && <TeamStatsBlock team={sel.team} single={!!sel.game} counted={sel.counted} />}
                 {view === 'team' && sel.game?.timeline && <GamesFrieze games={[sel.game.timeline]} pageSize={1} />}
@@ -471,7 +479,11 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
   calendarEventId: string | null
 }) {
   const { t } = useTranslation()
-  const reviews = orderForGame(detail.reviews.filter((r) => r.summary || r.youtubeUrl || r.transcript), gameId)
+  // 02/12/2026: transcripts and summaries deleted (or transcribed again) here are reflected at once.
+  const [edits, setEdits] = useState<Record<string, { transcript?: string | null; summary?: string | null }>>({})
+  const merged = detail.reviews.map((r) => ({ ...r, ...edits[r.id] }))
+  const reviews = orderForGame(merged.filter((r) => r.summary || r.youtubeUrl || r.transcript || r.status === 'processing'), gameId)
+  const edit = (id: string, patch: { transcript?: string | null; summary?: string | null }) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))
   const notes = detail.scrimNotes
   const hasNotes = !!notes && (!!notes.prepNotes || !!notes.reviewNotes || notes.checklist.length > 0)
   const attendance = Object.entries(detail.attendance)
@@ -500,7 +512,17 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
                     <p className="text-[11px] font-semibold text-ink-low">
                       {g ? t('teamSessions.detail.gameReview', { n: g.index }) : r.scope === 'meeting' ? t('teamSessions.detail.meetingReview') : t('teamSessions.detail.sessionReview')}
                     </p>
-                    {r.summary && <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{r.summary}</p>}
+                    {r.summary && (
+                      <div className="mt-1 flex items-start gap-2">
+                        <p className="flex-1 whitespace-pre-wrap text-sm text-ink">{r.summary}</p>
+                        {canManage && (
+                          <DeleteNoteButton what={t('notesDelete.summary')} description={t('notesDelete.descTeam')} onDelete={async () => {
+                            await window.api.teamSessionReviewUpdate(r.id, { summary: null })
+                            edit(r.id, { summary: null })
+                          }} />
+                        )}
+                      </div>
+                    )}
                     {r.youtubeUrl && (
                       <a href={r.youtubeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-brand hover:underline">
                         {t('teamSessions.detail.watchVod')}<ExternalLink className="h-3 w-3" />
@@ -512,6 +534,7 @@ function NotesBlock({ detail, gameId, canManage, nameOf, calendarEventId }: {
                         <p className="mt-1 whitespace-pre-wrap">{r.transcript}</p>
                       </details>
                     )}
+                    <TranscriptActions className="mt-1.5" review={r} canManage={canManage} onChanged={(transcript) => edit(r.id, { transcript })} />
                   </article>
                 )
               })}

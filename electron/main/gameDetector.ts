@@ -1,4 +1,5 @@
 import https from 'https'
+import { isReplayPlayback, setReplayPlayback } from './replayPlayback'
 import { getMatch, getMatchIds, extractPlayerStats, isQueueSessionEligible, regionResolver } from './riotClient'
 import { readGameLogRef } from './gameLog'
 import type { GameLogRef } from './gameLogCore'
@@ -35,7 +36,7 @@ interface LiveClientResponse<T = unknown> {
   reason?: LiveClientFailure
 }
 
-function liveClientGet<T = unknown>(path: string): Promise<LiveClientResponse<T>> {
+export function liveClientGet<T = unknown>(path: string): Promise<LiveClientResponse<T>> {
   return new Promise((resolve) => {
     const req = https.get(
       {
@@ -126,6 +127,8 @@ export class GameDetector {
   private intervalId: ReturnType<typeof setInterval> | null = null
   private wasInGame = false
   private currentGameTime = 0
+  /** 03/12/2026: the window that answers is a replay Ascend launched (replayPlayback.ts): not a game of the player. */
+  private replayGame = false
   private gameStartedAt: number | null = null
 
   /**
@@ -180,6 +183,12 @@ export class GameDetector {
     try {
       const res = await liveClientGet<LiveGameStats>('/liveclientdata/gamestats')
       if (res.ok) {
+        if (!this.wasInGame && isReplayPlayback()) {
+          // A replay launched by Ascend: no session, no recording, no game. Followed only to see it close.
+          if (!this.replayGame) console.log('[detector] Replay playback (launched by Ascend) — not a game')
+          this.replayGame = true
+          return
+        }
         if (!this.wasInGame) {
           this.wasInGame = true
           this.gameStartedAt = Date.now()
@@ -201,6 +210,13 @@ export class GameDetector {
 
         this.collectLiveSnapshot().catch(() => {})
       } else {
+        if (this.replayGame) {
+          // The replay window closed: the mark goes, nothing else happens.
+          this.replayGame = false
+          setReplayPlayback(false)
+          console.log('[detector] Replay closed')
+          return
+        }
         void this.onLiveClientDown(res.reason ?? 'error')
       }
     } catch (err: unknown) {

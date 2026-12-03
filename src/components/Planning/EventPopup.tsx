@@ -26,6 +26,7 @@ import { useGuestMarks, GuestTag, NoAccount } from '@/components/team/GuestMark'
 import { defaultEventGuestIds, placeGuestsInSlots } from '@/lib/guestMarkCore'
 import { canSetEventGuests, guestAttendanceApi } from '@/lib/guestAttendanceApi'
 import { laneOf, sortByRole } from '@/lib/roleOrder'
+import { samePerson } from '@/lib/personMatch'
 
 /** The four big tiles (most frequent team activities), then the rest as chips. */
 const MAIN_KINDS: CalendarEventKind[] = ['scrim', 'team_review', 'tournament', 'warmup_draft']
@@ -101,7 +102,10 @@ export function EventPopup({ groupId, members, myUserId, roster = [], starterIds
   // Lot 12 (v2/37 § 2): trials and guests without an account. Hidden until the attendance API exists (migration).
   const guestsOn = canSetEventGuests()
   const guestMarks = useGuestMarks(guestsOn && open ? groupId : null)
-  const eventGuestList = guestMarks.eventGuests
+  // A trial player or guest who is also on our roster shows once, in the roster (shared matcher: puuid, Riot ID, a bare
+  // name matching a full Riot ID).
+  const eventGuestList = useMemo(() => guestMarks.eventGuests.filter((g) => !roster.some((r) => samePerson({ name: r.displayName }, { riotId: g.name }))
+    && !members.some((m) => samePerson({ riotId: m.riotId, name: m.displayName }, { riotId: g.name }))), [guestMarks.eventGuests, roster, members])
   const [guestIds, setGuestIds] = useState<Set<string>>(new Set())
   const [guestsTouched, setGuestsTouched] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)

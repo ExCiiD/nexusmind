@@ -32,6 +32,19 @@ function corsFor(req: Request): Record<string, string> | null {
 }
 
 const PUUID = /^[A-Za-z0-9_-]{20,100}$/
+// 03/12: a Riot ID in the URL: each part trimmed, NFC, percent-encoded (same as src/lib/riotIdPathCore.ts). An empty
+// part, « . » or « .. » is refused (Cyber RI1: fetch would resolve it as a path segment): null, read as « not found ».
+const riotIdPart = (s: unknown): string | null => {
+  const v = String(s ?? '').trim().normalize('NFC')
+  return v === '' || v === '.' || v === '..' ? null : encodeURIComponent(v)
+}
+const riotIdPath = (name: unknown, tag: unknown): string | null => {
+  const n = riotIdPart(name)
+  const t = riotIdPart(tag)
+  return n && t ? `${n}/${t}` : null
+}
+/** A refused Riot ID answers like Riot's « no such account ». */
+const notFound = () => new Response(null, { status: 404 })
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROSTER_ROLES = ['owner', 'coach', 'manager']
 // account-v1 answers on americas, asia and europe (not sea): the cluster closest to the guest's platform.
@@ -77,9 +90,10 @@ Deno.serve(async (req) => {
   if (guest.merged_user_id) return json(200, { status: 'merged' })
 
   const routing = ACCOUNT_ROUTING[guest.platform] ?? 'europe'
-  const res = await fetch(`${proxy}/${routing}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(guest.game_name)}/${encodeURIComponent(guest.tag_line)}`, {
+  const path = riotIdPath(guest.game_name, guest.tag_line)
+  const res = path ? await fetch(`${proxy}/${routing}/riot/account/v1/accounts/by-riot-id/${path}`, {
     headers: { authorization: `Bearer ${token}` },
-  })
+  }) : notFound()
   // Only the row as it was read is written: a Riot ID changed meanwhile keeps its own (cleared) state.
   const write = (patch: Record<string, unknown>) => admin.from('group_guest_players').update(patch)
     .eq('id', guest.id).eq('game_name', guest.game_name).eq('tag_line', guest.tag_line).eq('platform', guest.platform)

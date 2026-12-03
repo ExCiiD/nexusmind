@@ -57,7 +57,7 @@ const NO_OBJECTIVES: GameCollective['objectives'] = {
   firsts: { blood: null, tower: null, dragon: null, herald: null },
 }
 const EMPTY_TYPES = { fire: zero(), water: zero(), earth: zero(), air: zero(), hextech: zero(), chemtech: zero(), other: zero() } as SessionCollective['objectives']['dragonsByType']
-const emptyPhase = () => ({ isolated: 0, grouped: 0, unknown: 0 })
+const emptyPhase = () => ({ isolated: 0, grouped: 0, unknown: 0, fight: 0 })
 
 /** The review's team as the sheet's `SessionCollective`; null without a team (no usable game). */
 export function reviewCollective(review: SessionsReview, nb: ReviewNumbering): SessionCollective | null {
@@ -74,8 +74,11 @@ export function reviewCollective(review: SessionsReview, nb: ReviewNumbering): S
     const s1 = setups.get(n) ?? []
     const d1 = deaths.get(n) ?? []
     const { conversion: hasConv, setup: hasSetup, deaths: hasDeaths } = g.blocks
-    const conversion: Conversion | null = hasConv ? { fightsWon: f1.length, converted: f1.filter((i) => i.objective).length, items: f1.map(({ atSec, kills, deaths: dd, objective, delaySec }) => ({ atSec, kills, deaths: dd, objective, delaySec })) } : null
-    const setup: Setup | null = hasSetup ? { items: s1.map(({ kind, atSec, wardsPlaced, wardsCleared, outcome }) => ({ kind, atSec, wardsPlaced, wardsCleared, outcome })) } : null
+    const items = f1.map(({ atSec, kills, deaths: dd, objective, delaySec, objectives, enemyCampsTaken, platesTaken, converted }) => ({ atSec, kills, deaths: dd, objective, delaySec, objectives, enemyCampsTaken, platesTaken, converted }))
+    const sumOf = (pick: (i: (typeof items)[number]) => number | null) => (items.length && items.every((i) => pick(i) != null) ? items.reduce((n, i) => n + (pick(i) ?? 0), 0) : null)
+    const fightConversion: Conversion | null = hasConv ? { fightsWon: f1.length, converted: f1.filter((i) => i.converted).length, byObjective: f1.filter((i) => i.objective).length, enemyCampsTaken: sumOf((i) => i.enemyCampsTaken), platesTaken: sumOf((i) => i.platesTaken), items } : null
+    const known = s1.some((i) => i.wardsKnown)
+    const setup: Setup | null = hasSetup ? { items: s1.map(({ kind, atSec, wardsPlaced, wardsCleared, wardsKnown, outcome, prio, context }) => ({ kind, atSec, wardsPlaced, wardsCleared, wardsKnown, outcome, prio, context })), wardsKnown: known, vision: null } : null
     let dg: DeathBreakdown | null = null
     if (hasDeaths) {
       dg = { early: emptyPhase(), mid: emptyPhase(), late: emptyPhase(), total: d1.length, events: [] }
@@ -83,11 +86,11 @@ export function reviewCollective(review: SessionsReview, nb: ReviewNumbering): S
     }
     return {
       gameId: g.gameId, gameIndex: n, win: g.win, remake: g.remake, durationSec: g.durationSec, side: g.side, timeline: g.timeline,
-      objectives: NO_OBJECTIVES, goldLead: g.goldLead, conversion, setup, deaths: dg, rules: null, kp: [],
+      objectives: NO_OBJECTIVES, goldLead: g.goldLead, fightConversion, setup, deaths: dg, rules: null, kp: [],
     }
   })
   const deathsAll: DeathBreakdown | null = f.deaths
-    ? { ...f.deaths, events: team.events.deaths.map((e) => ({ gameIndex: key(e), tSec: e.tSec, player: e.player, champion: e.champion, phase: e.phase, zone: e.zone })) }
+    ? { ...f.deaths, events: team.events.deaths.map((e) => ({ gameIndex: key(e), tSec: e.tSec, player: e.player, champion: e.champion, phase: e.phase, zone: e.zone, gameId: e.gameId, matchId: e.matchId, tMs: e.tMs, pid: e.pid, reason: e.reason })) }
     : null
   return {
     ...f,

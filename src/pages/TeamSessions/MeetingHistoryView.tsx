@@ -12,6 +12,7 @@ import { youtubeVideoId } from '@/lib/microReview/codex'
 import { formatPlayed, parseTranscript, searchTranscript, stampOf } from '@/lib/teamSessionHistoryView'
 import type { NameOf } from '@/hooks/useCollab'
 import type { TeamSessionHistoryDetail } from './historyContract'
+import { TranscriptActions } from '@/components/TeamSession/TranscriptActions'
 
 const panel = 'rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
 
@@ -49,6 +50,7 @@ export function MeetingHistoryView({ detail, calendarEventId, canManage, nameOf 
   const dateLine = `${start.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })} · ${time(start)} – ${time(end)}${length ? ` · ${length}` : ''}`
   const [seekTo, setSeekTo] = useState<number | null>(null)
   const [summary, setSummary] = useState(m.summary)
+  const [transcript, setTranscript] = useState(m.transcript)
   const nothing = !m.recording && !m.summary && !m.transcript && m.reviewStatus !== 'processing'
 
   const exportSummary = async () => {
@@ -119,10 +121,14 @@ export function MeetingHistoryView({ detail, calendarEventId, canManage, nameOf 
                 <p className="text-sm text-hextech-text-dim">{t('teamSessions.meeting.transcribing')}</p>
                 <div className="h-1.5 overflow-hidden rounded bg-hextech-elevated"><div className="h-full w-1/3 animate-pulse rounded bg-hextech-gold/70" /></div>
               </div>
-            ) : m.transcript ? (
-              <Transcript text={m.transcript} canSeek={!!m.recording} onSeek={setSeekTo} />
+            ) : transcript ? (
+              <Transcript text={transcript} canSeek={!!m.recording} onSeek={setSeekTo} />
             ) : (
               <p className="text-sm text-hextech-text-dim">{t('teamSessions.meeting.noTranscript')}</p>
+            )}
+            {m.reviewId && m.reviewStatus !== 'processing' && (
+              <TranscriptActions className="mt-2" canManage={canManage} onChanged={setTranscript}
+                review={{ id: m.reviewId, transcript, recordingLocalPath: m.recording?.localPath ?? null }} />
             )}
           </Block>
         </>

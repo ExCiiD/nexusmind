@@ -9,6 +9,7 @@
  * member who declares a guest's Riot account has no verified puuid for it, so the guest's games stay the guest's.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { attachLinkedAccounts, listGroupLinkedAccounts } from './linkedAccountsCore'
 import { fail } from './supabaseErrors'
 import type { RiotIdMember } from './teamSessionStatsCore'
 
@@ -20,8 +21,11 @@ export const guestIdOfKey = (key: string): string | null => (key.startsWith(GUES
 /** What resolveOurTeamId reads from a member list: the Riot IDs and the verified puuids. */
 export function sideIdentity(members: readonly RiotIdMember[]): { riotIds: string[]; puuids: string[] } {
   return {
-    riotIds: members.map((m) => m.riotId ?? '').filter(Boolean),
-    puuids: members.map((m) => m.puuid ?? '').filter(Boolean),
+    riotIds: [
+      ...members.map((m) => m.riotId ?? ''),
+      ...members.flatMap((m) => (m.accounts ?? []).map((a) => (a.gameName && a.tagLine ? `${a.gameName}#${a.tagLine}` : ''))),
+    ].filter(Boolean),
+    puuids: [...members.map((m) => m.puuid ?? ''), ...members.flatMap((m) => (m.accounts ?? []).map((a) => a.puuid ?? ''))].filter(Boolean),
   }
 }
 
@@ -48,11 +52,12 @@ export function sessionMembers(members: readonly SessionMemberRow[], guests: rea
 
 /** Reads the group's members and guests (RLS: any member of the group reads both). */
 export async function loadSessionMembers(sb: SupabaseClient, groupId: string): Promise<RiotIdMember[]> {
-  const [members, guests] = await Promise.all([
+  const [members, guests, linked] = await Promise.all([
     sb.from('group_members').select('user_id, riot_id, display_name, puuid, puuid_status').eq('group_id', groupId),
     sb.from('group_guest_players').select('id, display_name, game_name, tag_line, puuid, puuid_status, merged_user_id').eq('group_id', groupId),
+    listGroupLinkedAccounts(sb, groupId).catch(() => []),
   ])
   if (members.error) fail(members.error, 'session members')
-  // Before the tryouts migration (no guests table): members only.
-  return sessionMembers((members.data ?? []) as SessionMemberRow[], guests.error ? [] : (guests.data ?? []) as SessionGuestRow[])
+  // Before the tryouts migration (no guests table): members only. 02/12: each member's verified linked accounts.
+  return attachLinkedAccounts(sessionMembers((members.data ?? []) as SessionMemberRow[], guests.error ? [] : (guests.data ?? []) as SessionGuestRow[]), linked)
 }

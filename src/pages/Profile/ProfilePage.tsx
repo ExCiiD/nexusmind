@@ -36,6 +36,8 @@ export function ProfilePage() {
   const [saved, setSaved] = useState<ProfilePrefs | null>(() => (user ? loadProfile(user.id) : null))
   const [draft, setDraft] = useState<ProfilePrefs | null>(null)
   const [tab, setTab] = useState<EditTab>('icon')
+  // 03/12 (no page scroll at 1024 × 768): under 1280 px the card and the titles are two tabs.
+  const [narrowView, setNarrowView] = useState<'card' | 'path' | 'titles'>('card')
 
   useEffect(() => {
     window.api.getProfileStats().then(setStats).catch(() => setStats(null))
@@ -63,7 +65,7 @@ export function ProfilePage() {
   const tp = tierProgress(user.xp)
   const editing = draft !== null
 
-  const startEdit = () => { setDraft(saved); setTab('icon') }
+  const startEdit = () => { setDraft(saved); setTab('icon'); setNarrowView('titles') }
   const cancel = () => setDraft(null)
   const save = () => {
     if (!draft) return
@@ -95,8 +97,19 @@ export function ProfilePage() {
         )}
       </div>
 
+      <div role="tablist" aria-label={t('profile.views.label')} className="flex gap-1 border-b border-rule xl:hidden">
+        {(['card', 'path', 'titles'] as const).filter((v) => v !== 'path' || !editing).map((v) => (
+          <button key={v} type="button" role="tab" aria-selected={narrowView === v} onClick={() => setNarrowView(v)}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              narrowView === v ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+            {v === 'card' ? t('profile.views.card') : v === 'path' ? t('profile.views.path') : editing ? t('profile.views.edit') : t('profile.views.titles')}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
-        <div className="space-y-3 xl:sticky xl:top-0 xl:col-span-5">
+        <div className={cn('space-y-3 xl:sticky xl:top-0 xl:col-span-5', narrowView === 'titles' && 'max-xl:hidden')}>
+          <div className={cn('space-y-3', narrowView === 'path' && !editing && 'max-xl:hidden')}>
           <ProfileCard
             prefs={prefs}
             stats={stats}
@@ -107,10 +120,11 @@ export function ProfilePage() {
             totalXp={user.xp}
           />
           {editing && <p className="text-center text-[11px] text-hextech-text-dim">{t('profile.livePreview')}</p>}
-          {!editing && <TierPath currentTierId={tp.tier.id} level={tp.level} iconId={prefs.iconId} />}
+          </div>
+          {!editing && <div className={cn(narrowView === 'card' && 'max-xl:hidden')}><TierPath currentTierId={tp.tier.id} level={tp.level} iconId={prefs.iconId} /></div>}
         </div>
 
-        <div className="space-y-3 xl:col-span-7">
+        <div className={cn('space-y-3 xl:col-span-7', narrowView !== 'titles' && 'max-xl:hidden')}>
           {editing ? (
             <section className={panel}>
               <div role="tablist" aria-label={t('profile.editTabsLabel')} className="mb-4 flex flex-wrap gap-1 rounded-lg border border-hextech-border-dim p-1">

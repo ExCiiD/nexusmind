@@ -19,13 +19,15 @@ import { WINCON_SPEC, winconBlock, winconsAt, type WinconBlock } from './winCond
 import { GARBAGE_HIGH, GARBAGE_LOW, OBJECTIVE_WEIGHT, objectiveGoldEq, winProbAt, winProbabilityCurve } from './winProbability'
 import { ROAM_THRESHOLDS, roamLedger, type RoamEntry, type RoamThresholds } from './roamLedger'
 import { POSITION_SPEC, type PositionEstimate } from './positionTrack'
+import { SESSION_SHEET_SPEC, lineHold, type LineHold } from './sessionSheetRules'
 
 // ── Spec ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const OBJECTIVE_RULES_SPEC = {
   /** Bump when the output changes: stored blocks with an older version are computed again. v5 (02/12): positions read
-   *  with their confidence radius (positionTrack.ts), an uncertain one proves nothing. */
-  version: 5,
+   *  with their confidence radius (positionTrack.ts), an uncertain one proves nothing. v6 (03/12): the lane prio is the
+   *  user's median line rule (sessionSheetRules.ts), read in the minute before every objective. */
+  version: 6,
   /** The Mistake Lab tags stay off until the video review (phase 3). The figures are always computed. */
   tagsEnabled: { prio: false, crossmap: false, duo: false, lateGame: false, wincon: false },
   prio: {
@@ -117,9 +119,17 @@ export type RuleKind = 'dragon' | 'elder' | 'grubs' | 'herald' | 'baron'
 export type PrioState = 'ours' | 'theirs' | 'even' | 'unknown'
 /** How the state is known: a plate / a tower / an empty lane (proven), a position at the turret (probable), positions or CS (suggested). */
 export type PrioProof = 'proven' | 'probable' | 'suggested' | null
-export type PrioSignal = 'P1' | 'P2' | 'P3' | 'P4' | 'P5'
+/** P1-P5: the signals of 27/11 (still read for the duo botlane); L7: a laner 7 s beyond the median line (03/12). */
+export type PrioSignal = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'L7'
 
-export interface LaneRead { state: PrioState; proof: PrioProof; signal: PrioSignal | null }
+export interface LaneRead {
+  state: PrioState
+  proof: PrioProof
+  signal: PrioSignal | null
+  /** v6 (03/12): the laner holding the prio (participantId) and how long he stood beyond the median line (s). */
+  holder?: number | null
+  holdSec?: number | null
+}
 
 export type BlockedReason = 'outnumbered' | 'jungle-away' | 'jungle-out' | 'garbage'
 
@@ -168,8 +178,26 @@ export interface ObjectiveRuleEntry {
   positions?: { reads: number; spot: number; zone: number }
   /** Only for an objective taken by THEM and not contested. */
   crossmap: CrossmapRead | null
+  /** 03/12: the numbers around the objective at the reference time, and whether the prio was needed (v6). */
+  context?: PrioContext
   /** The late-game organisation (reference from 20:00, out of garbage time); null otherwise. */
   late: LateRead | null
+}
+
+/**
+ * The numbers around an objective at its reference time, seen from our team (03/12, RAPPORT_03-12_minimap_contexte.md
+ * § 5, user rules): in range = alive, out of base, within 5 500 of the pit. `prioNeeded`: 'no' when their jungler is
+ * on the other side with neither their side laner nor their mid in range; 'not-necessarily' when our side laner or our
+ * mid is dead or in base (contesting short-handed risks the fight); 'yes' otherwise (`enemy-backed` when they have 2+
+ * more in range, or their jungler in range with their side laner or mid). Positions read with their confidence radius.
+ */
+export interface PrioContext {
+  numbers: { ours: number; theirs: number; uncertain: number }
+  missing: Array<'side' | 'mid'>
+  enemyJunglerAway: boolean
+  enemyBacked: boolean
+  prioNeeded: 'no' | 'not-necessarily' | 'yes'
+  reason: 'enemy-jungler-away' | 'laner-down' | 'enemy-backed' | 'even'
 }
 
 /**
@@ -402,7 +430,7 @@ function teamSignal(c: Ctx, lane: Lane, team: TeamId, fromSec: number, toSec: nu
   const theirs = ROLE_OF_LANE[lane].map((r) => c.pidOf(foe, r)).filter((x): x is number => x != null)
   const fromMs = fromSec * 1000, toMs = toSec * 1000
   const best: Signal = { level: 0, signal: null }
-  const raise = (signal: PrioSignal) => { const l = P.strength[signal]; if (l > best.level) { best.level = l; best.signal = signal } }
+  const raise = (signal: Exclude<PrioSignal, 'L7'>) => { const l = P.strength[signal]; if (l > best.level) { best.level = l; best.signal = signal } }
 
   // P1: a plate or a tower of the lane taken by this team in W or just before it.
   const lo = fromMs - P.plateLookbackSec * 1000
@@ -465,6 +493,59 @@ export function laneStateAt(c: Ctx, lane: Lane, team: TeamId, fromSec: number, t
   return a.level > b.level
     ? { state: 'ours', proof: PROOF_OF[a.level], signal: a.signal }
     : { state: 'theirs', proof: PROOF_OF[b.level], signal: b.signal }
+}
+
+/**
+ * v6 (03/12, user rule): the team whose laner stands beyond the median line of the lane (between its two first
+ * turrets) for 7 s in a row over [fromSec, toSec] has the prio; both: the one whose stretch ends last; none: even;
+ * no laner readable: unknown. proof = the level of the stretch: whole confidence disc beyond (proven), estimate beyond
+ * with a zone-precise radius (probable), estimate beyond (suggested).
+ */
+export function linePrioAt(c: Ctx, lane: Lane, fromSec: number, toSec: number, P = SESSION_SHEET_SPEC.prio): LaneRead {
+  const read = (team: TeamId): LineHold => {
+    const ids = ROLE_OF_LANE[lane].map((r) => c.pidOf(team, r)).filter((x): x is number => x != null)
+    return lineHold(c.est, ids, lane, team, fromSec * 1000, toSec * 1000, P)
+  }
+  const a = read(c.us), b = read(c.them)
+  const proofOf = (h: LineHold): PrioProof => PROOF_OF[h.level]
+  const win = (state: 'ours' | 'theirs', h: LineHold): LaneRead => ({ state, proof: proofOf(h), signal: 'L7', holder: h.holder, holdSec: h.holdSec })
+  if (a.level === 0 && b.level === 0) return { state: a.readable || b.readable ? 'even' : 'unknown', proof: null, signal: null, holder: null, holdSec: null }
+  if (b.level === 0 || a.level > b.level) return win('ours', a)
+  if (a.level === 0 || b.level > a.level) return win('theirs', b)
+  if (a.endMs !== b.endMs) return a.endMs > b.endMs ? win('ours', a) : win('theirs', b)
+  return { state: 'even', proof: proofOf(a), signal: 'L7', holder: null, holdSec: null }
+}
+
+/** The window the prio is read in: the minute before the reference time, never before the first wave. */
+export function prioWindow(refSec: number, P = SESSION_SHEET_SPEC.prio): [number, number] | null {
+  const from = Math.max(P.firstWaveSec, refSec - P.windowSec)
+  return refSec - from >= P.holdSec ? [from, refSec] : null
+}
+
+/** The numbers around the pit at `refSec` and whether the prio was needed (PrioContext). */
+export function prioContext(c: Ctx, kind: RuleKind, refSec: number, K = SESSION_SHEET_SPEC.context): PrioContext {
+  const ms = refSec * 1000
+  const pit = pitOf(kind), other = pit === DRAGON_PIT ? BARON_PIT : DRAGON_PIT
+  const inRange = (id: number) => activeNear(c, id, ms, pit, K.reachRadius)
+  const count = (team: TeamId) => c.idsOf(team).map(inRange)
+  const ours = count(c.us), theirs = count(c.them)
+  const numbers = {
+    ours: ours.filter((x) => x === true).length, theirs: theirs.filter((x) => x === true).length,
+    uncertain: [...ours, ...theirs].filter((x) => x === undefined).length,
+  }
+  const sideRole = sideOf(kind) === 'top' ? ['TOP'] : ['BOTTOM', 'UTILITY']
+  const down = (id: number | undefined) => id != null && activeZone(c, id, ms) === null
+  const missing: PrioContext['missing'] = []
+  if (sideRole.some((r) => down(c.pidOf(c.us, r)))) missing.push('side')
+  if (down(c.pidOf(c.us, 'MIDDLE'))) missing.push('mid')
+  const ejg = c.pidOf(c.them, 'JUNGLE')
+  const ejgPos = ejg == null ? undefined : zoneAt(c, ejg, ms)
+  const theirLanersNear = [...sideRole, 'MIDDLE'].some((r) => { const id = c.pidOf(c.them, r); return id != null && inRange(id) === true })
+  const enemyJunglerAway = !!ejgPos && alive(c, ejg!, ms) && dist(ejgPos, other) < dist(ejgPos, pit) && dist(ejgPos, pit) >= K.awayMin
+  const enemyBacked = numbers.theirs - numbers.ours >= K.backedMargin || (ejg != null && inRange(ejg) === true && theirLanersNear)
+  if (enemyJunglerAway && !theirLanersNear) return { numbers, missing, enemyJunglerAway, enemyBacked: false, prioNeeded: 'no', reason: 'enemy-jungler-away' }
+  if (missing.length) return { numbers, missing, enemyJunglerAway, enemyBacked, prioNeeded: 'not-necessarily', reason: 'laner-down' }
+  return { numbers, missing, enemyJunglerAway, enemyBacked, prioNeeded: 'yes', reason: enemyBacked ? 'enemy-backed' : 'even' }
 }
 
 // ── The objectives of a game ────────────────────────────────────────────────────────────────────────────────────
@@ -797,13 +878,14 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
     const refSec = o.atSec >= spec.late.fromSec ? Math.max(referenceSec(c, o, P), o.atSec - spec.late.refBeforeTakeSec) : referenceSec(c, o, P)
     const win = climaxWindow(refSec, o.atSec, P)
     const side = sideOf(o.kind)
-    const read = (lane: Lane) => (win ? laneStateAt(c, lane, c.us, win.fromSec, win.toSec, P) : unread)
+    const pw = prioWindow(refSec)
+    const read = (lane: Lane) => (pw ? linePrioAt(c, lane, pw[0], pw[1]) : unread)
     const sideLane = read(side === 'top' ? 'TOP' : 'BOT')
     const mid = read('MID')
     const w = win ? { from: win.fromSec, to: win.toSec } : null
     const atEdge = win ? win.fromSec : refSec
-    const topRead = side === 'top' ? sideLane : win ? laneStateAt(c, 'TOP', c.us, win.fromSec, win.toSec, P) : unread
-    const botRead = side === 'bot' ? sideLane : win ? laneStateAt(c, 'BOT', c.us, win.fromSec, win.toSec, P) : unread
+    const topRead = side === 'top' ? sideLane : read('TOP')
+    const botRead = side === 'bot' ? sideLane : read('BOT')
     const top = sideEdgeOf(c, 'top', atEdge, topRead, w, P)
     const bot = sideEdgeOf(c, 'bot', atEdge, botRead, w, P)
     // From 14:00 the side to play is the side of our win conditions when they all stand on one (phase 3, § 7); else sideEdge.
@@ -825,9 +907,10 @@ export function objectiveEntries(c: Ctx, spec: ObjectiveRulesSpec = OBJECTIVE_RU
     const positions = { ...c.reads }
     out.push({
       kind: o.kind, atSec: o.atSec, spawnSec: o.spawnSec, refSec, ours: !theirs, side,
-      window: win ? [win.fromSec, win.toSec] : null, sideLane, mid,
+      window: pw, sideLane, mid,
       edge: { top: Math.round(top), bot: Math.round(bot), favoured, otherSideAvailable, junglerEdge, winconSide },
       blocked, engaged, helped, contested, ...(contestedProbable !== undefined ? { contestedProbable } : {}), crossmap, positions,
+      context: prioContext(c, o.kind, refSec),
       late: refSec >= spec.late.fromSec && blocked !== 'garbage' ? lateRead(c, o, refSec, spec.late) : null,
     })
   }

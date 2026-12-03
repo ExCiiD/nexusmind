@@ -18,7 +18,8 @@ export interface Rgb { w: number; h: number; data: Uint8Array }
 export interface Point { x: number; y: number }
 
 export const MINIMAP_SPEC = {
-  version: 1,
+  /** v2 (03/12): the offset is searched on a wide range too (custom games: the first guess is minutes off). */
+  version: 2,
   /** Frames are normalised to this many lines before cropping (the HUD scales with the height). */
   normHeight: 1080,
   /** The corner square searched for the minimap (1080p pixels). */
@@ -41,6 +42,13 @@ export const MINIMAP_SPEC = {
   minScore: 0.62,
   /** Offset search around the first guess (seconds). */
   offsetSearchSec: 40,
+  /**
+   * 03/12 (RAPPORT_03-12_minimap_contexte.md § 1): offsets also tried on this range (video second at which the game clock
+   * reads 0:00). A custom game read by the League client has `gameStartTimestamp` = the game's creation, before the
+   * loading screen: on the 01/12 recordings the guess was −9 s and the real offset +114 s. The fit on the minute
+   * snapshots decides (01/12: +97, +114 and +211 s found at 398, 181 and 272 units; the wrong offsets stay above 750).
+   */
+  offsetRangeSec: [-60, 600] as const,
 } as const
 
 // ── 1. Locating the minimap ────────────────────────────────────────────────────────────────────────────────────────
@@ -247,12 +255,18 @@ export interface Alignment { offsetSec: number; map: PixelMap; medianErr: number
  * guess, the detections of the matching video seconds are paired with the snapshots, the map is fitted, and the
  * median residual (map units) is kept; the smallest wins.
  */
-export function align(detections: Map<number, Detection[]>, snaps: Snapshot[], guessSec: number, size: number, spec = MINIMAP_SPEC): Alignment | null {
+export function align(detections: Map<number, Detection[]>, snaps: Snapshot[], guessSec: number, size: number, spec: { offsetSearchSec: number; offsetRangeSec: readonly [number, number] } = MINIMAP_SPEC): Alignment | null {
   let best: Alignment | null = null
-  for (let off = Math.round(guessSec - spec.offsetSearchSec); off <= Math.round(guessSec + spec.offsetSearchSec); off++) {
+  const tried = new Set<number>()
+  const tryAt = (off: number) => {
+    if (tried.has(off)) return
+    tried.add(off)
     const a = fitAt(detections, snaps, off, size)
     if (a && (!best || a.medianErr < best.medianErr)) best = a
   }
+  for (let off = Math.round(guessSec - spec.offsetSearchSec); off <= Math.round(guessSec + spec.offsetSearchSec); off++) tryAt(off)
+  // 03/12: the whole plausible range too, second by second (a fit is a few hundred additions: no video is read again).
+  for (let off = spec.offsetRangeSec[0]; off <= spec.offsetRangeSec[1]; off++) tryAt(off)
   return best
 }
 

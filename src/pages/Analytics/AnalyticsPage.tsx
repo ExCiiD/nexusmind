@@ -109,8 +109,9 @@ export function AnalyticsPage() {
   const latestBilanDate = [...new Set(progressData.map((d) => d.date))].sort().pop() ?? null
 
   return (
-    <div className="animate-fade-in">
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+    // 03/12 (the page never scrolls): the analysis sections scroll in their panel under the tabs.
+    <div className="flex h-full min-h-0 flex-col animate-fade-in">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
         {/* Lot 16 rév. 2: the header on one line, the title and the three tabs (the subtitle is the title's tooltip). */}
         <div className="flex flex-wrap items-center gap-x-7 gap-y-2 pb-2">
           <h1 className="st-h1" title={t('analytics.subtitle')}>{t('analytics.title')}</h1>
@@ -121,7 +122,7 @@ export function AnalyticsPage() {
           </TabsList>
         </div>
 
-        <TabsContent value="analysis" className="mt-0">
+        <TabsContent value="analysis" className="mt-0 min-h-0 flex-1 flex-col data-[state=active]:flex">
           {/* Lot 16 rév. 2: 7 section tabs, each on one screen (the Lot 14 blocks from the dashboard included). */}
           {activeTab === 'analysis' && <StatsSections section={section} onSection={setSection} />}
         </TabsContent>

@@ -2,7 +2,29 @@ import type { TFunction } from 'i18next'
 import type { LftFormat, LftMode, LftRole } from '@/lib/lftCore'
 import type { QueueRank } from '@/lib/rankCore'
 import type { LftAccent } from './theme'
-import type { CardLook } from '@/lib/cardLookCore'
+import type { CardLook, DefaultFrameId } from '@/lib/cardLookCore'
+import type { AwardFrameId } from '@/lib/cardAwardCore'
+import type { LftMinRank, LftQueue, LftRankSetting } from '@/lib/lftEditorCore'
+
+/** Lot 22: the liseré of a lobby card: one of the 3 default liserés, or an award frame the player won. */
+export type LftCardFrame = DefaultFrameId | AwardFrameId
+
+/** Lot 22: what sits behind the whole announcement (« Fond de l'annonce »), apart from the cards' own background. */
+export interface LftBackdrop {
+  /** cards: as the cards (art or pattern, `LftDesign.art`); ascend: one of Ascend's pictures; image: a picture from the PC; color: plain. */
+  kind: 'cards' | 'ascend' | 'image' | 'color'
+  ascend: 'swirl-1' | 'swirl-2' | 'hero'
+  /** `#rrggbb`. */
+  color: string
+  /** The picture (a data: URL, downscaled) and its framing: zoom 1 = cover, x / y the focus in % of the picture. */
+  image: { src: string; zoom: number; x: number; y: number } | null
+}
+
+/** Lot 22: a searched seat's minimum rank and short text (« DIAMANT IV+ », « Lane dominante »). */
+export interface LftSeatInfo {
+  minRank: LftMinRank | null
+  text: string
+}
 
 export interface LftChampionView {
   key: string
@@ -16,9 +38,12 @@ export type LftRankState = 'loading' | 'ok' | 'none' | 'error'
 
 export interface LftPlayerView {
   id: string
-  /** Riot game name (else the roster name). */
+  /** 03/12: the Ascend name of a member with an account, else the Riot game name (guest), else the roster name. */
   name: string
   tag: string | null
+  /** The Riot ID shown small under the name where there is room: "gameName#TAG", or "#TAG" when the name is the
+   *  game name (lftPlayerName). */
+  riotLine: string | null
   region: string | null
   /** The roster role (solo) or the lobby seat (multi search). */
   role: LftRole
@@ -36,6 +61,16 @@ export interface LftPlayerView {
   weaknesses: string[]
   /** The profile icon the player shared; null: the first champion stands in. */
   avatarUrl: string | null
+  /** Lot 22: the shown rank (`rank`) is the season's peak. */
+  peak: boolean
+  /** Lot 22: what this card shows of the rank (the common setting, or the card's own). */
+  rankSetting: LftRankSetting
+  /** Lot 22: the lobby card's liseré; null: none. */
+  frame: LftCardFrame | null
+  /** Lot 22: the card's own background (the common one unless set apart). */
+  cardArt: 'splash' | 'pattern'
+  /** Lot 22: champions shown on the lobby card (0 to 3). */
+  championCount: number
 }
 
 export interface LftContent {
@@ -61,6 +96,10 @@ export interface LftPosterProps {
   /** Data Dragon version, for the champion icons. */
   version: string
   design: LftDesign
+  /** Lot 22: the searched seats' minimum rank and text. */
+  seatInfo?: Partial<Record<LftRole, LftSeatInfo>>
+  /** Lot 22: drawn in the editor: the empty zones get an invisible box to click (data-lft-ghost, never exported). */
+  editor?: boolean
   /** Translations in the announcement's language. */
   t: TFunction
 }
@@ -79,4 +118,10 @@ export interface LftDesign {
   title: string
   /** Champions listed per player (the lobby seats show 3 at most). */
   championCount: number
+  /** Lot 22: the announcement's background, apart from the cards'. Filter, light and blur (`look`) touch it alone. */
+  backdrop: LftBackdrop
+  /** Lot 22: « Rangs ▾ »: what every card shows of the rank, unless set apart. */
+  ranks: LftRankSetting
+  /** Lot 22: the solo poster's queue (auto: Solo/Duo, else Flex). */
+  queue: LftQueue
 }

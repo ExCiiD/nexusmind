@@ -4,10 +4,10 @@ import {
   LEAD_AHEAD_GOLD, type SessionCollective,
 } from '../../src/lib/teamCollectiveStatsCore'
 import { extractWardEvents, PLAYERS_BLOCK_VERSION, TEAM_TIMELINE_VERSION } from '../../src/lib/teamTimelineCore'
+import { OBJECTIVE_RULES_SPEC } from '../../src/lib/microReview/objectiveRules'
 import type { PlayerGameInput, TimelinePlayers, TimelineKillEvent, TimelineObjectiveEvent } from '../../src/lib/playerSessionStatsCore'
 import type { RiotIdMember } from '../../src/lib/teamSessionStatsCore'
 
-const MIN = 60_000
 const sec = (s: number) => s * 1000
 
 // Our team = participants 1-5 (blue, 100), theirs = 6-10 (red, 200).
@@ -82,7 +82,7 @@ describe('objectives', () => {
     expect(g.timeline).toBe('no-timeline')
     expect(g.objectives).toMatchObject({ source: 'match', dragons: { ours: 3, theirs: 1 }, dragonsByType: null, elder: null, grubs: { ours: 2, theirs: 1 }, baron: { ours: 1, theirs: 0 } })
     expect(g.goldLead).toBeNull()
-    expect(g.conversion).toBeNull()
+    expect(g.fightConversion).toBeNull()
     expect(g.setup).toBeNull()
     expect(g.deaths).toBeNull()
     expect(g.kp).toHaveLength(5)
@@ -178,16 +178,35 @@ describe('objective setup (vision before dragon / baron / herald)', () => {
     expect(s.items[2]).toMatchObject({ kind: 'herald', outcome: 'contested' }) // theirs, but we killed within 30 s
   })
 
-  it('is null without ward events (summaries cached before 27/11), never zero', () => {
-    expect(buildSetup(tp([obj(sec(600), 'dragon', 100)], null), 100)).toBeNull()
+  it('without ward events (an older summary, or a custom game read by the client): the rows stay, the wards are unknown, never zero', () => {
+    const old = buildSetup(tp([obj(sec(600), 'dragon', 100)], null), 100)!
+    expect(old).toMatchObject({ wardsKnown: false, vision: null })
+    expect(old.items[0]).toMatchObject({ kind: 'dragon', outcome: 'taken', wardsKnown: false, prio: null })
+    // Real case (EUW1_8062746185, 01/12): the client's timeline has no WARD_PLACED; the summary says so.
+    const custom = { ...tp([obj(sec(600), 'dragon', 100)], []), sources: { wards: false, plates: false } }
+    expect(buildSetup(custom, 100, { placed: 77, cleared: 15, controlBought: 24, score: 166 })).toMatchObject({ wardsKnown: false, vision: { placed: 77 }, items: [{ wardsKnown: false, wardsPlaced: 0 }] })
+  })
+
+  it('one line per grubs camp, and the prio of the side lane and the mid from the rules block', () => {
+    const lane = (state: string, proof: string | null, holder: number | null, holdSec: number | null) => ({ state, proof, signal: proof ? 'L7' : null, holder, holdSec })
+    const rules = { v: OBJECTIVE_RULES_SPEC.version, roles: [], duo: { deaths: [], advances: [] }, wincon: {} as never, objectives: [
+      { kind: 'grubs', atSec: 520, spawnSec: 480, refSec: 480, ours: true, side: 'top', window: [420, 480], sideLane: lane('even', null, null, null), mid: lane('ours', 'probable', 3, 10) },
+      { kind: 'dragon', atSec: 785, spawnSec: 600, refSec: 704, ours: true, side: 'bot', window: [644, 704], sideLane: lane('theirs', 'proven', 9, 10), mid: lane('ours', 'probable', 3, 21) },
+    ] } as unknown as TimelinePlayers['objectiveRules']
+    const t = { ...tp([obj(sec(510), 'grubs', 100), obj(sec(520), 'grubs', 100), obj(sec(785), 'dragon', 100)], []), objectiveRules: rules, sources: { wards: false, plates: false } }
+    const s = buildSetup(t, 100)!
+    expect(s.items.map((i) => i.kind)).toEqual(['grubs', 'dragon'])
+    expect(s.items[0].prio).toEqual({ side: { lane: 'TOP', state: 'even', proof: null, holder: null, holdSec: null, window: [420, 480] }, mid: { lane: 'MID', state: 'ours', proof: 'probable', holder: 3, holdSec: 10, window: [420, 480] } })
+    expect(s.items[1].prio!.side).toMatchObject({ lane: 'BOT', state: 'theirs', proof: 'proven' })
   })
 
   it('the session sums outcomes and average wards when taken vs lost', () => {
     const mk = (w: Array<[number, 'place' | 'clear']>, team: 100 | 200) => game('g' + Math.random(), { tl: timeline({ players: series(31, () => 0, () => 0), objectives: [obj(sec(600), 'dragon', team)], wards: wards(w) }) })
-    const s = buildSessionCollective([mk([[550, 'place'], [560, 'place'], [570, 'place'], [580, 'place']], 100), mk([[580, 'place']], 200), mk([], 100)], members)!
+    const known = (g: PlayerGameInput) => { (g.timelineSummary as any).players.sources = { wards: true, plates: true }; return g }
+    const s = buildSessionCollective([mk([[550, 'place'], [560, 'place'], [570, 'place'], [580, 'place']], 100), mk([[580, 'place']], 200), known(mk([], 100))], members)!
     const dragon = s.setup!.byKind.find((k) => k.kind === 'dragon')!
     expect(s.setup!.games).toBe(3)
-    expect(dragon).toMatchObject({ taken: 2, lost: 1, contested: 0, avgWardsTaken: 2, avgWardsLost: 1 })
+    expect(dragon).toMatchObject({ taken: 2, lost: 1, contested: 0, avgWardsTaken: 2, avgWardsLost: 1, wardsKnownItems: 3 })
   })
 
   it('extractWardEvents keeps only our team: placed (creatorId) and destroyed (killerId)', () => {
@@ -212,9 +231,9 @@ describe('deaths: isolated vs grouped by phase', () => {
     ]
     const tp = timeline({ players: series(31, () => 0, () => 0), kills }).players as TimelinePlayers
     const d = buildDeathBreakdown(tp, [1, 2, 3, 4, 5])
-    expect(d.early).toEqual({ isolated: 1, grouped: 1, unknown: 0 })
-    expect(d.mid).toEqual({ isolated: 1, grouped: 0, unknown: 0 })
-    expect(d.late).toEqual({ isolated: 0, grouped: 1, unknown: 1 })
+    expect(d.early).toEqual({ isolated: 1, grouped: 1, unknown: 0, fight: 0 })
+    expect(d.mid).toEqual({ isolated: 1, grouped: 0, unknown: 0, fight: 0 })
+    expect(d.late).toEqual({ isolated: 0, grouped: 1, unknown: 1, fight: 0 })
     expect(d.total).toBe(5)
     // Every count lists its deaths (who, when, zone), so a number can be opened.
     expect(d.events).toHaveLength(5)
@@ -297,7 +316,7 @@ describe('remakes (under 5 minutes or an early surrender vote) are out of every 
 
   it('a session made of remakes only has no counted game and nothing crashes', () => {
     const s = buildSessionCollective([game('r', { durationSec: 150 })], members)!
-    expect(s).toMatchObject({ gamesCounted: 0, remakes: 1, conversion: { fightsWon: 0, ratePct: null }, setup: null, deaths: null, kp: [] })
+    expect(s).toMatchObject({ gamesCounted: 0, remakes: 1, fightConversion: { fightsWon: 0, ratePct: null }, setup: null, deaths: null, kp: [] })
     expect(s.goldLead.gamesJudged).toBe(0)
   })
 })

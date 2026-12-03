@@ -104,7 +104,9 @@ export interface RuleCounts {
     /** The lane the role holds on the objective's side: top for TOP on top-side objectives, bot for the ADC on dragons, mid for the mid. Null for a team figure and for the jungler / support. */
     own: { lane: 'TOP' | 'MID' | 'BOT' | null; n: number; tally: PrioTally }
     /** The jungler (the player, or the team's) started an objective: with the prio of the side lane, of the mid only, or none. */
-    jungle: { engaged: number; sidePrio: number; midPrioOnly: number; noPrio: number; noPrioTaken: number; wrongSide: number; wrongSideLost: number }
+    jungle: { engaged: number; sidePrio: number; midPrioOnly: number; noPrio: number; noPrioTaken: number; wrongSide: number; wrongSideLost: number
+      /** 03/12: engaged without prio, but the context did not ask for it (PrioContext.prioNeeded ≠ 'yes'): not in noPrio. */
+      noPrioExcused: number }
     /** The support was on the side lane or the mid in the 90 s before the objective. */
     support: { total: number; helped: number }
   }
@@ -170,7 +172,7 @@ export function emptyRuleCounts(): RuleCounts {
       objectives: 0,
       byKind: Object.fromEntries(RULE_KINDS.map((k) => [k, { n: 0, side: tally(), mid: tally() }])) as RuleCounts['prio']['byKind'],
       own: { lane: null, n: 0, tally: tally() },
-      jungle: { engaged: 0, sidePrio: 0, midPrioOnly: 0, noPrio: 0, noPrioTaken: 0, wrongSide: 0, wrongSideLost: 0 },
+      jungle: { engaged: 0, sidePrio: 0, midPrioOnly: 0, noPrio: 0, noPrioTaken: 0, wrongSide: 0, wrongSideLost: 0, noPrioExcused: 0 },
       support: { total: 0, helped: 0 },
     },
     positions: { reads: 0, spot: 0, zone: 0 },
@@ -220,6 +222,8 @@ export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid:
           c.prio.jungle.engaged++
           if (o.sideLane.state === 'ours') c.prio.jungle.sidePrio++
           else if (o.mid.state === 'ours') c.prio.jungle.midPrioOnly++
+          // 03/12: no prio is not a fault when the context did not ask for it (their jungler away, our laner down).
+          else if (o.context && o.context.prioNeeded !== 'yes') c.prio.jungle.noPrioExcused++
           else { c.prio.jungle.noPrio++; if (o.ours) c.prio.jungle.noPrioTaken++ }
           if (o.edge.favoured && o.edge.favoured !== o.side && o.edge.otherSideAvailable && !o.edge.junglerEdge) {
             c.prio.jungle.wrongSide++
@@ -336,7 +340,8 @@ export function sumRuleCounts(list: Array<RuleCounts | null | undefined>): RuleC
     t.prio.objectives += r.prio.objectives
     for (const k of RULE_KINDS) { t.prio.byKind[k].n += r.prio.byKind[k].n; addTally(t.prio.byKind[k].side, r.prio.byKind[k].side); addTally(t.prio.byKind[k].mid, r.prio.byKind[k].mid) }
     t.prio.own.n += r.prio.own.n; addTally(t.prio.own.tally, r.prio.own.tally)
-    for (const k of Object.keys(t.prio.jungle) as Array<keyof RuleCounts['prio']['jungle']>) t.prio.jungle[k] += r.prio.jungle[k]
+    // Counts built before a field (noPrioExcused, 03/12) add nothing.
+    for (const k of Object.keys(t.prio.jungle) as Array<keyof RuleCounts['prio']['jungle']>) t.prio.jungle[k] += (r.prio.jungle[k] as number | undefined) ?? 0
     t.prio.support.total += r.prio.support.total; t.prio.support.helped += r.prio.support.helped
     t.crossmap.objectivesTheirs += r.crossmap.objectivesTheirs; t.crossmap.contested += r.crossmap.contested
     t.crossmap.uncertain! += r.crossmap.uncertain ?? 0

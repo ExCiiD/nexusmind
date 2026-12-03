@@ -53,6 +53,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/management" element={<ManagementPage />} />
             <Route path="/coaching" element={<CoachingPage />} />
             <Route path="/team-sessions" element={<TeamSessionsPage />} />
+            <Route path="/team-sessions/individuel" element={<TeamSessionsPage />} />
+            <Route path="/team-sessions/individuel/:memberId" element={<TeamSessionsPage />} />
             <Route path="/team-sessions/:sessionId" element={<TeamSessionByIdPage />} />
             <Route path="/sessions-review" element={<SessionsReviewPage />} />
             <Route path="/team-session/:calendarEventId" element={<TeamSessionPage />} />

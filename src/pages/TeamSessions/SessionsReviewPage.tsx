@@ -110,8 +110,9 @@ export function SessionsReviewPage() {
   const n = new URLSearchParams()
   const source = p.get('source'); if (source && source !== 'all') n.set('type', source)
   const period = p.get('period'); n.set('period', period === 'split' ? 'season' : period === '30d' ? '30d' : 'all')
-  for (const k of ['tab', 'player', 'min']) { const v = p.get(k); if (v) n.set(k, v) }
   if (n.get('period') === '30d') n.delete('period')
+  const player = p.get('player')
+  if (p.get('tab') === 'player') return <Navigate to={`${player ? `/team-sessions/individuel/${encodeURIComponent(player)}` : '/team-sessions/individuel'}?${n.toString()}`} replace />
   return <Navigate to={`/team-sessions?${n.toString()}`} replace />
 }
 
@@ -120,7 +121,7 @@ export function SessionsReviewPage() {
  * inside (the page does not scroll). `review` comes from useSessionsReview in the page (its counts and its refresh are
  * the page's too).
  */
-export function ReviewCentre({ groupId, review, tab, playerId, min, onTab, onPlayer, empty }: {
+export function ReviewCentre({ groupId, review, tab, playerId, min, onTab, onPlayer, empty, single }: {
   groupId: string
   review: ReturnType<typeof useSessionsReview>
   tab: ReviewTab
@@ -130,6 +131,8 @@ export function ReviewCentre({ groupId, review, tab, playerId, min, onTab, onPla
   onPlayer: (id: string) => void
   /** What to show instead of the tabs (meetings: no game figures). */
   empty?: ReactNode
+  /** Lot 20: « Sessions d'équipe › Fiche individuelle » shows the Individuel view alone, without these tabs. */
+  single?: boolean
 }) {
   const { t } = useTranslation()
   const { data, status, progress, reload } = review
@@ -168,7 +171,7 @@ export function ReviewCentre({ groupId, review, tab, playerId, min, onTab, onPla
   return (
     <GameLabelProvider labels={labels}>
       <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:h-full" data-sessions-review>
-        {!empty && (
+        {!empty && !single && (
           <div role="tablist" aria-label={t('sessionsReview.title')} className="flex h-9 shrink-0 items-end gap-1 border-b border-rule">
             {(['team', 'player'] as const).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => onTab(k)}

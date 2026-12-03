@@ -15,21 +15,21 @@
 :root {
   /* Surfaces (app Or theme, V2). */
   --ground: #110C07;
-  --surface: #1C150C;
-  --raised: #281F14;
-  --rule: #392E21;
-  --rule-strong: #655746;
-  --field: #877969;
+  --surface: #1B140D;
+  --raised: #261F16;
+  --rule: #4A423A;
+  --rule-strong: #5F574E;
+  --field: #827A71;
   /* Text. */
-  --text-low: #C0B4A6;
-  --text: #DBD1C5;
-  --text-hi: #F3ECE3;
+  --text-low: #BBB4AD;
+  --text: #D4CEC8;
+  --text-hi: #F3EFEB;
   /* The one signal: active state, primary button. */
   --accent: #F3DE8C;
-  --on-accent: #110C07;
+  --on-accent: #000000;
   /* Data colours (the glyphs), the same as in the app. */
-  --fatale: #FF9587;
-  --grave: #FFB774;
+  --fatale: #FE9C8F;
+  --grave: #FEB879;
   --win: #75D78D;
 
   --display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;

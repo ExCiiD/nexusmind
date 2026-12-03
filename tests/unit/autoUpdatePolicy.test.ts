@@ -3,7 +3,8 @@ import { EventEmitter } from 'events'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import {
-  IDLE_MIN_SEC, MAX_SILENT_ATTEMPTS, RETRY_BASE_MS, STALE_UPDATE_MS, installBlockers, shouldOfferManualRestart, markerForAttempt, mayAttemptSilentInstall, parseMarker,
+  CHECK_EVERY_MS, CHECK_ON_FOCUS_AFTER_MS, IDLE_MIN_SEC, MAX_SILENT_ATTEMPTS, RETRY_BASE_MS, STALE_UPDATE_MS, installBlockers,
+  shouldCheckNow, shouldOfferManualRestart, markerForAttempt, mayAttemptSilentInstall, parseMarker,
   releaseNotesUrl, startupOutcome, type SafetySnapshot,
 } from '../../electron/main/autoUpdatePolicy'
 import { beginBusy, busyLabels, trackBusy, trackChild } from '../../electron/main/busyWork'
@@ -60,6 +61,34 @@ describe('an update blocked for a day is offered, never forced (Cyber U2)', () =
     const banner = readFileSync(join(__dirname, '../../src/components/UpdateBanner.tsx'), 'utf8')
     expect(banner).toContain("setState('restart-offered')")
     expect(banner).toContain('window.api.installUpdate?.()')
+  })
+})
+
+describe('checks (beta.35, 02/12/2026: published 08:14:41, user restart at 08:17, next periodic check due 08:29)', () => {
+  const t = (hhmmss: string) => Date.parse(`2026-12-02T${hhmmss}Z`)
+  it('the user bringing Ascend to the front after the release checks at once', () => {
+    // A periodic check just before the release; the user opens Ascend 12 min later, well before the next one.
+    const lastPeriodic = t('08:05:00')
+    expect(shouldCheckNow(lastPeriodic, t('08:17:00'), 'periodic')).toBe(false)
+    // Opening the window checks (more than 10 min since the last one): the update is found at once.
+    expect(shouldCheckNow(lastPeriodic, t('08:17:00'), 'focus')).toBe(true)
+    // But alt-tabbing back and forth does not hammer the feed.
+    expect(shouldCheckNow(t('08:17:00'), t('08:20:00'), 'focus')).toBe(false)
+    expect(CHECK_ON_FOCUS_AFTER_MS).toBe(10 * 60_000)
+  })
+
+  it('periodic checks every 30 min, the first one at start-up always', () => {
+    expect(CHECK_EVERY_MS).toBe(30 * 60_000)
+    expect(shouldCheckNow(null, t('08:00:00'), 'periodic')).toBe(true)
+    expect(shouldCheckNow(t('08:00:00'), t('08:00:01'), 'initial')).toBe(true)
+    expect(shouldCheckNow(t('08:00:00'), t('08:30:00'), 'periodic')).toBe(true)
+    expect(shouldCheckNow(t('08:00:00'), t('08:20:00'), 'periodic')).toBe(false)
+  })
+
+  it('the window listeners are wired', () => {
+    const s = readFileSync(join(__dirname, '../../electron/main/autoUpdate.ts'), 'utf8')
+    expect(s).toContain("win.on('focus', () => check('focus'))")
+    expect(s).toContain("win.on('show', () => check('focus'))")
   })
 })
 

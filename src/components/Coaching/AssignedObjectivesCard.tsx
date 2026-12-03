@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { useCollab } from '@/hooks/useCollab'
 import type { AssignedObjective } from '@/lib/collab'
+import { assignedLabels, isCustomAssignment } from './assignedLabel'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 
 /**
@@ -59,8 +60,8 @@ export function AssignedObjectivesCard({ onUse, planLink = false }: {
         {items.map((a) => (
           <div key={a.id} className="rounded-lg border border-hextech-border-dim p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              {a.objectiveIds.map((id) => (
-                <span key={id} className="rounded bg-hextech-gold/10 px-2 py-0.5 text-hextech-gold">{label(id)}</span>
+              {assignedLabels(a, label).map((name) => (
+                <span key={name} className="rounded bg-hextech-gold/10 px-2 py-0.5 text-hextech-gold">{name}</span>
               ))}
               <span className="text-xs text-hextech-text-dim">
                 {t('coaching.assigned.by', { name: nameOf(a.assignedBy) })}
@@ -69,7 +70,8 @@ export function AssignedObjectivesCard({ onUse, planLink = false }: {
             </div>
             {a.note && <p className="mt-2 whitespace-pre-wrap text-hextech-text">{a.note}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              {onUse && (
+              {/* A written objective (03/12) has no automatic measure: no session on it. */}
+              {onUse && !isCustomAssignment(a) && (
                 <Button size="sm" onClick={() => onUse(a.objectiveIds, a.note, a.id)}>{t('coaching.assigned.use')}</Button>
               )}
               <Button size="sm" variant="outline" className="gap-1" onClick={() => setStatus(a, 'done')}>

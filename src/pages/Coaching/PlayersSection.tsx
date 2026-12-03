@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { laneLabel } from '@/lib/laneLabel'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -6,14 +6,16 @@ import { ChevronRight, Loader2, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { tagLabel } from '@/components/MicroReview/text'
+import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import { championLabel } from '@/lib/statsInsights'
 import { CommentThread } from '@/components/Coaching/CommentThread'
 import { DevPlanCard } from '@/components/Coaching/DevPlanCard'
+import { assignedLabels, resolveAssignInput, CUSTOM_OBJECTIVE_MAX, CUSTOM_OBJECTIVE_MIN } from '@/components/Coaching/assignedLabel'
 import { PlayerMicroReviewsCard } from '@/components/MicroReview/CoachMicroReviews'
 import { collabErrorKey, type AssignedObjective, type Group, type PlayerSessionView } from '@/lib/collab'
 import type { StaffNote } from '@/lib/teamOps'
@@ -210,7 +212,7 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
             <AssignForm player={player} objectives={allObjectives} onChanged={load} />
             <p className="text-[13px] text-ink-low" data-testid="player-actions">
               {t('coachingV2.nextDue')} :{' '}
-              {nextDue ? <b className="font-semibold text-ink-hi">{dayMonth(nextDue.dueDate, i18n.language)} · {nextDue.objectiveIds.map(label).join(', ')}</b> : t('coaching.dossier.noDue')}
+              {nextDue ? <b className="font-semibold text-ink-hi">{dayMonth(nextDue.dueDate, i18n.language)} · {assignedLabels(nextDue, label).join(', ')}</b> : t('coaching.dossier.noDue')}
             </p>
           </section>
         </div>
@@ -269,7 +271,7 @@ function AssignedTable({ assignments, label, onChanged }: { assignments: Assigne
               const late = !done && !!a.dueDate && a.dueDate.slice(0, 10) < today
               return (
                 <tr key={a.id} className="border-b border-rule align-top">
-                  <td className="py-1 pr-4 text-sm font-medium text-ink-hi">{a.objectiveIds.map(label).join(', ')}</td>
+                  <td className="py-1 pr-4 text-sm font-medium text-ink-hi">{assignedLabels(a, label).join(', ')}</td>
                   <td className="hidden max-w-[280px] py-2.5 pr-4 text-ink md:table-cell">{a.note || '—'}</td>
                   <td className="py-1 pr-4 text-right font-medium tabular-nums text-ink-hi">{dayMonth(a.dueDate, i18n.language)}</td>
                   <td className="py-1">
@@ -294,19 +296,31 @@ function AssignedTable({ assignments, label, onChanged }: { assignments: Assigne
 function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; objectives: Array<{ id: string; label: string }>; onChanged: () => void }) {
   const { t } = useTranslation()
   const { toast } = useToast()
+  // 03/12 (« Objectif personnalisé à assigner »): the coach writes the objective; « Liste » fills the field with one of
+  // the existing objectives (its id is kept while the text is unchanged, else it becomes a custom objective).
   const [objective, setObjective] = useState('')
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const [listOpen, setListOpen] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!listOpen) return
+    const close = (e: MouseEvent) => { if (!listRef.current?.contains(e.target as Node)) setListOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [listOpen])
   const [note, setNote] = useState('')
   const [due, setDue] = useState('')
   const [busy, setBusy] = useState(false)
-  const [missing, setMissing] = useState(false)
+  const [missing, setMissing] = useState<false | 'empty' | 'tooShort'>(false)
   const presets = t('coaching.assign.presets', { returnObjects: true }) as string[]
 
   const assign = async () => {
-    if (!objective) { setMissing(true); return }
+    const what = resolveAssignInput(objective, objectives, pickedId)
+    if (what === 'empty' || what === 'tooShort') { setMissing(what); return }
     setBusy(true)
     try {
-      await window.api.collabAssignObjective({ groupId: player.groupId, playerId: player.userId, objectiveIds: [objective], note: note.trim() || null, dueDate: due || null })
-      setObjective(''); setNote(''); setDue('')
+      await window.api.collabAssignObjective({ groupId: player.groupId, playerId: player.userId, objectiveIds: what.objectiveIds, customLabel: what.customLabel, note: note.trim() || null, dueDate: due || null })
+      setObjective(''); setPickedId(null); setNote(''); setDue('')
       toast({ title: t('coaching.assign.sent'), variant: 'gold' })
       onChanged()
     } catch (err) {
@@ -322,10 +336,24 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
       <h3 className="sr-only">{t('coachingV2.assignTitle')}</h3>
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor="assign-objective" className="sr-only">{t('coachingV2.indicator')}</Label>
-        <Select value={objective} onValueChange={(v) => { setObjective(v); setMissing(false) }}>
-          <SelectTrigger id="assign-objective" className="h-9 w-56" aria-invalid={missing || undefined}><SelectValue placeholder={t('coaching.assign.pick')} /></SelectTrigger>
-          <SelectContent>{objectives.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
-        </Select>
+        <div ref={listRef} className="relative flex w-72 items-center">
+          <Input id="assign-objective" value={objective} maxLength={CUSTOM_OBJECTIVE_MAX} aria-invalid={missing ? true : undefined} placeholder={t('coaching.assign.write')}
+            onChange={(e) => { setObjective(e.target.value); setMissing(false) }} className="h-9 rounded-r-none" />
+          <Button type="button" variant="outline" className="h-9 shrink-0 rounded-l-none border-l-0 px-3" aria-haspopup="listbox" aria-expanded={listOpen}
+            onClick={() => setListOpen((o) => !o)} onKeyDown={(e) => { if (e.key === 'Escape') setListOpen(false) }}>
+            {t('coaching.assign.list')}
+          </Button>
+          {listOpen && (
+            <ul role="listbox" aria-label={t('coaching.assign.list')} className="absolute bottom-10 left-0 z-50 max-h-72 w-full overflow-y-auto rounded-md border border-rule-strong bg-surface py-1 shadow-lg">
+              {objectives.map((o) => (
+                <li key={o.id} role="option" aria-selected={pickedId === o.id && objective === o.label}>
+                  <button type="button" className="w-full px-3 py-1.5 text-left text-[13px] text-ink hover:bg-raised hover:text-ink-hi"
+                    onClick={() => { setObjective(o.label); setPickedId(o.id); setMissing(false); setListOpen(false) }}>{o.label}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <Label htmlFor="assign-due" className="sr-only">{t('coaching.assign.due')}</Label>
         <Input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9 w-40" title={t('coaching.assign.due')} />
         <Label htmlFor="assign-note" className="sr-only">{t('coachingV2.focus')}</Label>
@@ -335,7 +363,7 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
           {t('coaching.assign.titleFor', { name: player.name })}
         </Button>
       </div>
-      {missing && <p role="alert" className="text-xs font-medium text-fatale">{t('coachingV2.pickFirst')}</p>}
+      {missing && <p role="alert" className="text-xs font-medium text-fatale">{t(missing === 'tooShort' ? 'coaching.assign.tooShort' : 'coachingV2.pickFirst', { min: CUSTOM_OBJECTIVE_MIN })}</p>}
       <div className="flex flex-wrap gap-1.5">
         {Array.isArray(presets) && presets.map((p) => (
           <button key={p} type="button" onClick={() => setNote(p)}
@@ -429,7 +457,8 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
                             {g.review.freeText && <p className="whitespace-pre-wrap text-sm text-ink">{g.review.freeText}</p>}
                             {g.review.timelineNotes.length > 0 && (
                               <ul className="space-y-0.5 text-[13px] text-ink">
-                                {g.review.timelineNotes.map((n, i) => <li key={i}><span className="inline-block w-11 font-medium tabular-nums text-ink-low">{n.time}</span>{n.note}</li>)}
+                                {/* Chief 02/12: the notes the app prefilled (micro-review moments: tagSlug) in the coach's language, in game-time order. */}
+                                {sortByClock(g.review.timelineNotes).map((n, i) => <li key={i}><span className="inline-block w-11 font-medium tabular-nums text-ink-low">{n.time}</span>{(n as { tagSlug?: string | null }).tagSlug ? tagLabel(t, (n as { tagSlug?: string | null }).tagSlug, n.note) : localizeDetectedNote(n.note, t as Translate)}</li>)}
                               </ul>
                             )}
                             {Object.keys(g.review.kpiScores).length > 0 && (
@@ -541,4 +570,10 @@ function StaffNotesCard({ groupId, playerId, playerName, nameOf }: { groupId: st
       )}
     </section>
   )
+}
+
+/** Timeline notes in game-time order ("5:30" before "17:19"), the untimed ones last. */
+function sortByClock<T extends { time: string }>(notes: T[]): T[] {
+  const sec = (time: string) => { const m = time?.match(/^(\d+):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : Number.MAX_SAFE_INTEGER }
+  return [...notes].sort((a, b) => sec(a.time) - sec(b.time))
 }

@@ -20,6 +20,7 @@ export function registerCollabHandlers() {
   // goes before the windows reload it (main listeners run first, cloud/realtime.ts).
   onRealtimeEvent((e) => { if (e.topic === 'members') collab.invalidateGroupsCache() })
   validatedHandle('collab:list-groups', z.tuple([]), () => collab.listMyGroups())
+  validatedHandle('collab:verify-my-puuid', z.tuple([]), () => collab.verifyMyPuuidNow())
   // Perf gain 4: status + groups in one call at start-up.
   validatedHandle('collab:bootstrap', z.tuple([]), () => collab.bootstrap())
   validatedHandle('collab:create-group', z.tuple([z.string().trim().min(1).max(80), z.enum(['team', 'coaching'])]),
@@ -81,6 +82,8 @@ export function registerCollabHandlers() {
     groupId: uuid,
     playerId: uuid,
     objectiveIds: z.array(objectiveId).min(1).max(3),
+    // 03/12: a written objective (stored as objective_ids ['custom'] + custom_label).
+    customLabel: z.string().trim().min(3).max(120).nullable().optional(),
     kpiIds: z.array(z.string().min(1).max(64)).max(20).optional(),
     note: z.string().max(1000).nullable().optional(),
     dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),

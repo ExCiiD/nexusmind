@@ -8,7 +8,10 @@ import {
   displayTextEm,
   fitFontSize,
   isLftSize,
+  lftPlayerName,
   lftPosterDocument,
+  lftRankLabel,
+  monoTextFits,
   joinLobby,
   leaveLobby,
   lftFileName,
@@ -186,7 +189,7 @@ describe('poster document', () => {
   it('allows no script, only the app and the Riot art hosts for pictures', () => {
     const html = lftPosterDocument({ markup: '<div>hi</div>', css: 'a{}</style><script>x</script>', width: 1200, height: 600, self: 'file:' })
     expect(html).toContain("default-src 'none'")
-    expect(html).toContain("img-src 'self' file: https://ddragon.leagueoflegends.com https://raw.communitydragon.org data: blob:")
+    expect(html).toContain("img-src 'self' file: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://ascend-cutouts.nexusmind-riot-proxy.workers.dev data: blob:")
     expect(html).toContain("font-src 'self' file: data:")
     expect(html).not.toContain('</style><script>')
     expect(html).toContain('width:1200px;height:600px')
@@ -225,6 +228,7 @@ describe('labels and files', () => {
     expect(championArtUrl('icon', 'Ahri', '15.7.1')).toBe('https://ddragon.leagueoflegends.com/cdn/15.7.1/img/champion/Ahri.png')
     expect(championArtUrl('splash', 'Ahri', '15.7.1')).toBe('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg')
     expect(championArtUrl('loading', 'Ahri', '15.7.1')).toBe('https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Ahri_0.jpg')
+    expect(championArtUrl('centered', 'Ahri', '15.7.1', 27)).toBe('https://ddragon.leagueoflegends.com/cdn/img/champion/centered/Ahri_27.jpg')
     expect(championArtUrl('splash', 'Ahri', '15.7.1', 14)).toBe('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_14.jpg')
     expect(championArtUrl('tiles', 'Ahri', '15.7.1', -3)).toBe('https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_0.jpg')
   })
@@ -233,5 +237,31 @@ describe('labels and files', () => {
     const json = { data: { Ahri: { skins: [{ num: 7, name: 'Arcade Ahri' }, { num: 0, name: 'default' }, { num: 'x' }, { num: 8, name: 'Arcade Ahri (Ruby)', parentSkin: 7 }] } } }
     expect(parseChampionSkins(json, 'Ahri')).toEqual([{ num: 0, name: 'default' }, { num: 7, name: 'Arcade Ahri' }])
     expect(parseChampionSkins(null, 'Ahri')).toEqual([{ num: 0, name: 'default' }])
+  })
+})
+
+describe('player cards: name and rank (DECISIONS 03/12)', () => {
+  const FR: Record<string, string> = { MASTER: 'Maître', GRANDMASTER: 'Grand Maître', CHALLENGER: 'Challenger', DIAMOND: 'Diamant', EMERALD: 'Émeraude' }
+  const fr = (tier: string) => FR[tier] ?? tier
+  const rank = (tier: string, division: string | null, lp: number) => ({ queue: 'solo', tier, division, lp, wins: 10, losses: 8 }) as never
+
+  it('adds the LP to the rank from Master up, never below', () => {
+    expect(lftRankLabel(rank('MASTER', null, 247), fr)).toBe('Maître · 247 LP')
+    expect(lftRankLabel(rank('GRANDMASTER', null, 612), fr)).toBe('Grand Maître · 612 LP')
+    expect(lftRankLabel(rank('CHALLENGER', null, 1480), fr)).toBe('Challenger · 1480 LP')
+    expect(lftRankLabel(rank('DIAMOND', 'II', 45), fr)).toBe('Diamant II')
+    expect(lftRankLabel(rank('EMERALD', 'I', 99), fr)).toBe('Émeraude I')
+  })
+
+  it('shows the Ascend name of a member, the game name of a guest, the Riot ID under it', () => {
+    expect(lftPlayerName({ ascendName: 'Gemox', gameName: 'SLAY Gemox', tag: 'ADC', fallback: 'x' })).toEqual({ name: 'Gemox', riotLine: 'SLAY Gemox#ADC' })
+    expect(lftPlayerName({ ascendName: null, gameName: 'Sxynix', tag: 'EUW', fallback: 'Sxy' })).toEqual({ name: 'Sxynix', riotLine: '#EUW' })
+    expect(lftPlayerName({ ascendName: '  ', gameName: null, tag: null, fallback: 'Kaito' })).toEqual({ name: 'Kaito', riotLine: null })
+    expect(lftPlayerName({ ascendName: 'Nyra', gameName: 'Nyra', tag: null, fallback: 'x' })).toEqual({ name: 'Nyra', riotLine: null })
+  })
+
+  it('keeps the Riot ID line only where it fits', () => {
+    expect(monoTextFits('SLAY Gemox#ADC', 10, 100)).toBe(true)
+    expect(monoTextFits('SLAY Gemox#ADC', 20, 100)).toBe(false)
   })
 })

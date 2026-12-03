@@ -5,8 +5,9 @@
  */
 import { redirectResponse, redirectTarget, SITE_ALIASES, SITE_HOST } from '../cloudflare/shared/hostRedirect'
 import { ACCESS_PATH, handleAccessRequest, type AccessEnv } from './accessHandler'
+import { INVITE_CHECK_PATH, INVITE_REDEEM_PATH, handleInvite, type InviteEnv } from './inviteHandler'
 
-interface Env extends AccessEnv { ASSETS: { fetch(req: Request): Promise<Response> } }
+interface Env extends AccessEnv, InviteEnv { ASSETS: { fetch(req: Request): Promise<Response> } }
 
 /**
  * Google Search Console ownership file (21/11/2026, Google verification for the YouTube upload). Served as is,
@@ -24,6 +25,8 @@ export default {
     const target = redirectTarget(req.url, SITE_HOST, SITE_ALIASES)
     if (target) return redirectResponse(target)
     if (path === ACCESS_PATH) return handleAccessRequest(req, env)
+    // 02/12/2026: single-use invite links (inviteHandler.ts, docs/prod/LIEN_INVITATION.md).
+    if (path === INVITE_CHECK_PATH || path === INVITE_REDEEM_PATH) return handleInvite(req, env)
     return env.ASSETS.fetch(req)
   },
 }

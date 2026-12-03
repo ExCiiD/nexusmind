@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { GameIcon } from '@/components/GameIcon'
+import { dragonElementOf, gameIconKindOf } from '@/lib/gameIconCore'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useUrlParam } from '@/hooks/useUrlParam'
@@ -13,6 +15,7 @@ import { RulePills } from './RuleParts'
 import { useGameLabel } from './gameLabel'
 import { KeyValues, Section, WhyEmpty, num, signed, tone, kfmt, panel, useIndivView, useReason, type IndivCtx } from './PlayerIndivBlocks'
 import { nf } from '@/lib/format'
+import { usePovReplay } from './sessionPov'
 
 /* ── VOD: « Revoir » ── */
 
@@ -51,11 +54,21 @@ export function useRecordings(gameIds: string[], matchIdOf?: Record<string, stri
   return map
 }
 
-export function ReviewButton({ recordingId, seekSec, clock, game }: { recordingId: string | null | undefined; seekSec: number; clock: string; game: number }) {
+export function ReviewButton({ recordingId, seekSec, clock, game, gameId }: { recordingId: string | null | undefined; seekSec: number; clock: string; game: number; gameId?: string }) {
   const { t } = useTranslation()
   const label = t('playerSheet.reviewAria', { clock, n: game })
+  const pov = usePovReplay()
+  if (pov && gameId) {
+    // Another player's sheet: their POV on YouTube (03/12), never this PC's recording of my own game.
+    const found = pov.povOf(gameId)
+    if (!found) {
+      return <span title={t('pov.noPov')} className="inline-flex cursor-not-allowed"><Button size="sm" variant="outline" disabled aria-label={`${label} — ${t('pov.noPov')}`} className="h-6 px-2 text-[11px]">{t('playerSheet.review')}</Button></span>
+    }
+    return <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" aria-label={label} onClick={() => pov.play(found, seekSec, `G${game} · ${clock}`)}>{t('playerSheet.review')}</Button>
+  }
   if (!recordingId) {
-    return <Button size="sm" variant="outline" disabled title={t('playerSheet.noVod')} aria-label={`${label} — ${t('playerSheet.noVod')}`} className="h-6 px-2 text-[11px]">{t('playerSheet.review')}</Button>
+    // A disabled button gets no hover in Chromium: the wrapper carries the tooltip.
+    return <span title={t('playerSheet.noVod')} className="inline-flex cursor-not-allowed"><Button size="sm" variant="outline" disabled aria-label={`${label} — ${t('playerSheet.noVod')}`} className="h-6 px-2 text-[11px]">{t('playerSheet.review')}</Button></span>
   }
   return (
     <Button asChild size="sm" variant="outline" className="h-6 px-2 text-[11px]">
@@ -80,7 +93,9 @@ function EventRow({ e, kind, recordingId, showGame }: { e: PlayerEvent; kind: 'd
       <span className="text-hextech-text-dim">{who}{e.assisters > 0 ? ` · ${t('playerSheet.assisters', { count: e.assisters })}` : ''}</span>
       {e.isolated === true && <span className="rounded bg-hextech-red/15 px-1.5 font-mono text-xs font-bold uppercase text-hextech-red">{t('playerSheet.isolatedBadge')}</span>}
       {e.isolated === null && <span className="rounded bg-hextech-elevated px-1.5 font-mono text-xs uppercase text-hextech-text-dim">{t('playerSheet.positionUnknown')}</span>}
-      <span className="ml-auto"><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={e.gameIndex} /></span>
+      {/* 03/12: a death in a fight or with an ally near (Engine's reason; « seul » is the isolated badge above). */}
+      {kind === 'death' && (e.reason === 'fight' || e.reason === 'ally-near') && <span className="rounded bg-hextech-elevated px-1.5 font-mono text-xs uppercase text-hextech-text-dim">{t(`teamCollective.deathReason.${e.reason}`)}</span>}
+      <span className="ml-auto"><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={e.gameIndex} gameId={e.gameId} /></span>
     </li>
   )
 }
@@ -265,7 +280,7 @@ function ObjectiveRow({ line, active, onToggle }: { line: ObjectiveLine; active:
       <th scope="row" className="px-1 text-left font-medium">
         <button type="button" onClick={onToggle} aria-pressed={active} title={t(active ? 'playerSheet.objFilterClear' : 'playerSheet.objFilterHint')}
           className={cn('w-full rounded px-1 py-1 text-left hover:text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', active && 'text-hextech-gold')}>
-          {t(`playerSheet.obj.${line.kind}`)}
+          {gameIconKindOf(line.kind) ? <GameIcon kind={gameIconKindOf(line.kind)!} size={18} label={t(`playerSheet.obj.${line.kind}`)} /> : t(`playerSheet.obj.${line.kind}`)}
         </button>
       </th>
       <td className="border-l border-hextech-border-dim px-2 text-right font-mono tabular-nums text-hextech-text-bright">{line.participated}{pct != null && <span className="ml-1 text-hextech-text-dim">({pct} %)</span>}</td>
@@ -312,13 +327,13 @@ export function ObjectivesBlock(ctx: IndivCtx & { part?: 'table' | 'events' }) {
             {kindFilter && (
               <button type="button" onClick={() => setKindFilter(null)} aria-label={t('playerSheet.objFilterClear')}
                 className="inline-flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/10 px-2.5 py-0.5 text-[11px] text-hextech-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-                {t(`playerSheet.obj.${kindFilter}`)} · {visible.length}<X className="h-3 w-3" aria-hidden />
+                {gameIconKindOf(kindFilter) ? <GameIcon kind={gameIconKindOf(kindFilter)!} size={14} label={t(`playerSheet.obj.${kindFilter}`)} /> : t(`playerSheet.obj.${kindFilter}`)} · {visible.length}<X className="h-3 w-3" aria-hidden />
               </button>
             )}
             {kindFilter && visible.length === 0 && <p className="text-xs text-hextech-text-dim">{t('playerSheet.objFilterNone')}</p>}
             {visible.length > 0 && (
               <ul className="divide-y divide-hextech-border-dim/60" aria-label={t('playerSheet.objEvents')}>
-                {shown.map(({ e, gameId, gameIndex }) => <ObjectiveEventRow key={`${gameId}-${e.kind}-${e.atSec}`} e={e} role={ctx.role} gameIndex={gameIndex} recordingId={rec[gameId]} showGame={!single} />)}
+                {shown.map(({ e, gameId, gameIndex }) => <ObjectiveEventRow key={`${gameId}-${e.kind}-${e.atSec}`} e={e} role={ctx.role} gameIndex={gameIndex} gameId={gameId} recordingId={rec[gameId]} showGame={!single} />)}
               </ul>
             )}
             {visible.length > OBJECTIVE_EVENTS_COLLAPSED && (
@@ -362,7 +377,7 @@ export function ObjectivesBlock(ctx: IndivCtx & { part?: 'table' | 'events' }) {
             </div>
             {!taken && <p className="text-xs text-hextech-text-dim">{t('playerSheet.objNone')}</p>}
             {/* An objective nobody took is a row of zeros: one line instead (layout audit 02/12). */}
-            {taken && lines.some((l) => l.ours + l.theirs === 0) && <p className="text-xs text-ink-low">{t('playerSheet.objNoneTaken', { list: lines.filter((l) => l.ours + l.theirs === 0).map((l) => t(`playerSheet.obj.${l.kind}`)).join(', ') })}</p>}
+            {taken && lines.some((l) => l.ours + l.theirs === 0) && <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-low">{t('playerSheet.objNoneTakenLead')}{lines.filter((l) => l.ours + l.theirs === 0).map((l) => gameIconKindOf(l.kind) ? <GameIcon key={l.kind} kind={gameIconKindOf(l.kind)!} size={16} label={t(`playerSheet.obj.${l.kind}`)} /> : <span key={l.kind}>{t(`playerSheet.obj.${l.kind}`)}</span>)}</p>}
             {part !== 'table' && eventList}
           </>
         )}
@@ -370,7 +385,7 @@ export function ObjectivesBlock(ctx: IndivCtx & { part?: 'table' | 'events' }) {
   )
 }
 
-function ObjectiveEventRow({ e, role, gameIndex, recordingId, showGame }: { e: ObjectiveEvent; role: string; gameIndex: number; recordingId: string | null | undefined; showGame: boolean }) {
+function ObjectiveEventRow({ e, role, gameIndex, gameId, recordingId, showGame }: { e: ObjectiveEvent; role: string; gameIndex: number; gameId?: string; recordingId: string | null | undefined; showGame: boolean }) {
   const { t } = useTranslation()
   const gl = useGameLabel()
   const why = e.reason ? ` (${t(`playerSheet.objReason.${e.reason}`)})` : ''
@@ -382,9 +397,16 @@ function ObjectiveEventRow({ e, role, gameIndex, recordingId, showGame }: { e: O
     <li className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1 text-[13px]">
       <span className="w-11 tabular-nums text-ink-low">{e.clock}</span>
       {showGame && <span className="text-xs font-semibold text-hextech-gold">{gl.of(gameIndex)}</span>}
-      <span className="text-hextech-text">{t(`playerSheet.obj.${e.kind}`)}{e.subType ? ` · ${e.subType}` : ''}{e.lane ? ` · ${e.lane}` : ''}</span>
+      {/* 03/12: the objective's icon (the dragon of its element), the name in its tooltip; the lane stays a word. */}
+      <span className="inline-flex items-center gap-1.5 text-hextech-text">
+        {gameIconKindOf(e.kind)
+          ? <GameIcon kind={gameIconKindOf(e.kind)!} element={e.kind === 'dragon' ? dragonElementOf(e.subType) : null} team={e.kind === 'tower' ? (e.ours ? 'enemy' : 'ally') : null} size={18}
+              label={[t(`playerSheet.obj.${e.kind}`), e.subType && !dragonElementOf(e.subType) ? e.subType : null].filter(Boolean).join(' · ')} />
+          : t(`playerSheet.obj.${e.kind}`)}
+        {e.lane ? <span className="text-xs text-ink-low">{e.lane}</span> : null}
+      </span>
       <span className={cn(e.ours && e.involved ? 'text-hextech-green' : e.ours ? 'text-hextech-text-dim' : 'text-hextech-red/80')}>{who}</span>
-      <span className="ml-auto flex items-center gap-2"><RulePills {...eventPills(e, role)} /><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={gameIndex} /></span>
+      <span className="ml-auto flex items-center gap-2"><RulePills {...eventPills(e, role)} /><ReviewButton recordingId={recordingId} seekSec={e.vodSeekSec} clock={e.clock} game={gameIndex} gameId={gameId} /></span>
     </li>
   )
 }
@@ -423,7 +445,8 @@ export function HighlightsBlock(ctx: IndivCtx) {
       {([['strengths', hl.strengths, true], ['weaknesses', hl.weaknesses, false]] as const).map(([k, list, good]) => (
         <p key={k} className={cn(panel, 'flex min-h-10 items-center gap-3 py-2 text-[13px] text-ink')}>
           <span className={cn('shrink-0 font-semibold', good ? 'text-hextech-green' : 'text-grave')}>{t(`playerSheet.${k}`)}</span>
-          <span className="min-w-0">{list.length === 0 ? <span className="text-ink-low">{t('playerSheet.nothingMarked')}</span> : list.map((h) => highlightText(h, t)).join(' · ')}</span>
+          {/* Under 1280 px, one line (the full text in the tooltip): the sheet fits 1024 × 768 without scrolling (03/12). */}
+          <span className="min-w-0 max-xl:truncate" title={list.length ? list.map((h) => highlightText(h, t)).join(' · ') : undefined}>{list.length === 0 ? <span className="text-ink-low">{t('playerSheet.nothingMarked')}</span> : list.map((h) => highlightText(h, t)).join(' · ')}</span>
         </p>
       ))}
     </div>

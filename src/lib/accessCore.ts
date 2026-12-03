@@ -321,6 +321,62 @@ export async function createAccessInvite(
   return data as string
 }
 
+// ── Single-use invite links (02/12/2026, docs/prod/LIEN_INVITATION.md) ──
+
+/** The showcase site's address: the link opens its /invite page. */
+export const INVITE_LINK_SITE = 'https://asc3nd.app'
+
+export interface AccessInviteLink {
+  id: string
+  note: string | null
+  createdAt: string
+  expiresAt: string
+  revoked: boolean
+  usedAt: string | null
+}
+
+/**
+ * The link for a token. The token is in the fragment (#), which browsers never send to a server, so it is in no
+ * request log; the page reads it and removes it from the address bar.
+ */
+export function inviteLinkUrl(token: string, site = INVITE_LINK_SITE): string {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('INVALID_TOKEN')
+  return `${site.replace(/\/+$/, '')}/invite#${token}`
+}
+
+export function inviteLinkStatus(l: AccessInviteLink, now = Date.now()): 'revoked' | 'used' | 'expired' | 'active' {
+  if (l.usedAt) return 'used'
+  if (l.revoked) return 'revoked'
+  if (new Date(l.expiresAt).getTime() <= now) return 'expired'
+  return 'active'
+}
+
+/** A new single-use link (app admins, 14 days, quota of pending links server-side): the token, returned once. */
+export async function createAccessInviteLink(sb: SupabaseClient, opts: { note?: string | null; days?: number } = {}): Promise<string> {
+  const { data, error } = await sb.rpc('create_access_invite_link', { p_note: opts.note?.trim() || null, p_days: opts.days ?? 14 })
+  if (error) {
+    if (/forbidden/i.test(error.message) || error.code === '42501') throw new Error('FORBIDDEN')
+    if (/quota/i.test(error.message)) throw new Error('INVITE_LINK_QUOTA')
+    throw new Error(error.message)
+  }
+  return data as string
+}
+
+/** My links (the hash of their token is never read). */
+export async function listAccessInviteLinks(sb: SupabaseClient): Promise<AccessInviteLink[]> {
+  const { data, error } = await sb.from('access_invite_links')
+    .select('id, note, created_at, expires_at, revoked, used_at')
+    .order('created_at', { ascending: false }).limit(100)
+  if (error) throw new Error(error.code === '42501' ? 'FORBIDDEN' : error.message)
+  return (data ?? []).map((r: any) => ({ id: r.id, note: r.note, createdAt: r.created_at, expiresAt: r.expires_at, revoked: r.revoked, usedAt: r.used_at }))
+}
+
+export async function revokeAccessInviteLink(sb: SupabaseClient, id: string): Promise<boolean> {
+  const { data, error } = await sb.rpc('revoke_access_invite_link', { p_id: id })
+  if (error) throw new Error(error.message)
+  return data === true
+}
+
 export async function revokeAccessInvite(sb: SupabaseClient, code: string): Promise<void> {
   const { error } = await sb.from('access_invites').update({ revoked: true }).eq('code', code)
   if (error) throw new Error(error.message)

@@ -112,6 +112,8 @@
   --sidebar-text: var(--text);
   --sidebar-text-hi: var(--text-hi);
   --sidebar-text-low: var(--text-low);
+  --sidebar-link: var(--link);
+  --sidebar-win: var(--win);
   --link: #CDC3AF;
   --divider: var(--rule);
 
@@ -403,4 +405,8 @@ h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.62
 .bg-brand { background-color: var(--accent-fill); }
 
 /* Inside the sidebar every text level reads the sidebar's own tokens, so the text stays readable on ITS background. */
-.app-sidebar { --text: var(--sidebar-text); --text-hi: var(--sidebar-text-hi); --text-low: var(--sidebar-text-low); color: var(--sidebar-text); }
+/* The menu reads its own text levels. 03/12 (a light menu over a dark background): its link and win colours too (equal to the
+   content's in the 14 palettes), and, in the custom theme only (the palettes stay as they were), the legacy hextech text names,
+   which resolve at the root. */
+.app-sidebar { --text: var(--sidebar-text); --text-hi: var(--sidebar-text-hi); --text-low: var(--sidebar-text-low); --link: var(--sidebar-link); --win: var(--sidebar-win); color: var(--sidebar-text); }
+:root[data-theme="custom"] .app-sidebar { --hextech-text: var(--sidebar-text); --hextech-text-bright: var(--sidebar-text-hi); --hextech-text-dim: var(--sidebar-text-low); --hextech-green: var(--sidebar-win); }

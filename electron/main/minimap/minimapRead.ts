@@ -105,7 +105,8 @@ export async function readMinimap(inp: MinimapReadInput): Promise<MinimapReadRes
   stats.iconRadius = bestR
   if (inp.shouldStop?.()) return fail('stopped', 'stopped while priming')
 
-  const start = Math.max(0, Math.floor(inp.offsetGuessSec - MINIMAP_SPEC.offsetSearchSec - 5))
+  // 03/12: from the earliest offset searched (the wide range starts before 0: the video's start).
+  const start = Math.max(0, Math.floor(Math.min(inp.offsetGuessSec - MINIMAP_SPEC.offsetSearchSec, MINIMAP_SPEC.offsetRangeSec[0]) - 5))
   const detections = new Map<number, Detection[]>()
   // Fog and pings change the map: the background follows the last 2 minutes (a frame every 4 s, refreshed each minute).
   const reservoir: Rgb[] = primeFrames.filter((_, i) => i % 4 === 0)

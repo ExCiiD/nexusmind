@@ -10,6 +10,7 @@
  */
 import { isNewer } from '../lib/version.mjs'
 import './demo.js'
+import { initInvite } from './invite.js'
 
 const root = document.documentElement
 root.classList.add('js')
@@ -134,3 +135,6 @@ if (accessForm && 'fetch' in window) {
     status.textContent = texts[result] || texts.unavailable || ''
   })
 }
+
+/* ── /invite: the single-use invite link page (02/12/2026) ─────────────── */
+initInvite()

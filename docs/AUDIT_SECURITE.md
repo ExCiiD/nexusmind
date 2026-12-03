@@ -1536,3 +1536,492 @@ Revue demandée par Back. Rien n'est appliqué ni commité.
 - **Début du rollback :** il retire les étiquettes et remet la contrainte d'origine. Le `set constraints all immediate` est indispensable avant l'`alter table`, sans quoi Postgres renvoie l'erreur 55006.
 
 Non testé sur la production : la fin du rollback, qui recopie les fonctions de 20261130120000 déjà testées le 30/11, et les tests PGlite de Back (24/24), que je n'ai pas relancés.
+
+## 02/12/2026 — Comptes Riot liés d'un membre (migration 20261202160000 et verify-member-puuid)
+
+Revue demandée par Back. La migration n'est pas appliquée, l'Edge Function n'est pas déployée, rien n'est commité.
+
+**Verdict : OK, avec LA1 recommandé avant le déploiement et LA2 à faire valider.**
+
+**Testé sur la production dans un bloc annulé** (migration, scénarios, rollback) :
+- **Insertion par un membre :**
+  - fournir `user_id`, `puuid` ou `puuid_status` est refusé (42501, droit d'INSERT sur 3 colonnes seulement) ;
+  - le nom est nettoyé (`btrim`) et la ligne reçoit bien `user_id = auth.uid()`, avec `puuid` et `puuid_status` vides ;
+  - le même Riot ID en casse différente donne 23505 ;
+  - une plateforme hors liste donne 23514 ;
+  - le 11e compte donne `TOO_MANY_ACCOUNTS`.
+- **Modification et suppression :** l'UPDATE est refusé (42501). Un membre ne peut pas supprimer les comptes d'un autre (0 ligne).
+- **Lecture :** un coéquipier lit les 10 comptes, un utilisateur hors groupe 0, et anon est refusé (42501).
+- **Unicité du puuid entre utilisateurs :** un même puuid pour un second utilisateur est refusé (23505).
+- **Rollback :** il est propre.
+- **Coût RLS (question 2 de Back) :** acceptable. `shares_group_with` est appelée pour chaque ligne, mais la jointure s'appuie sur `group_members_user_idx` (user_id) et sur la clé primaire `(group_id, user_id)`, toutes deux présentes sur la production. Avec au plus 10 lignes par utilisateur, le volume reste négligeable.
+
+**Edge Function :**
+- un compte lié n'est vérifié qu'à partir du jeton de l'appelant et seulement sur ses propres lignes (`.eq('user_id', uid)`) ;
+- il est marqué `conflict` si un autre utilisateur a ce puuid comme compte principal vérifié, ou si un autre utilisateur l'a déjà lié (unicité refusée en 23505).
+
+**Constats :**
+- **LA1, recommandé avant le déploiement (question 1 de Back).** La vérification va dans un sens seulement. Un compte lié ne peut pas reprendre le compte principal d'un autre utilisateur, mais une vérification de compte principal (`group_members`) ne regarde pas les comptes liés des autres utilisateurs. Or « vérifié » prouve seulement que le Riot ID existe, pas qu'il appartient à la personne (#38). Un membre A peut donc lier en premier le compte d'un joueur B, puis B le vérifie comme compte principal : les deux le revendiquent, et le dernier lu l'emporte dans les fiches.
+  - **Correctif :** le compte principal l'emporte. Quand verify-member-puuid vérifie un compte principal avec le puuid P, il passe en `conflict` (et `puuid = null`) les comptes liés à P des autres utilisateurs.
+  - **En complément, dans le code de correspondance :** un puuid revendiqué par deux utilisateurs différents ne correspond à personne, comme la règle D2 sur les noms ambigus.
+- **LA2, à faire valider par l'utilisateur.** Les comptes liés (souvent des comptes secondaires) deviennent visibles par **tous** les membres de **tous** les groupes communs, joueurs compris, et pas seulement par le staff. L'écran où l'on lie un compte doit le dire. À mentionner aussi dans la politique de confidentialité, en français et en anglais.
+- **LA3, faible.** Le plafond de 10 comptes est compté sans verrou : deux insertions simultanées peuvent le dépasser d'une unité. C'est négligeable.
+- **LA4, faible.** L'Edge Function peut faire jusqu'à 10 appels Riot par exécution, sans limite de débit qui lui soit propre (même remarque que F1 du 29/11).
+
+## 03/12/2026 — Lien d'invitation unique et suite des comptes liés (LA1, LA2)
+
+Revue demandée par le Chief. Rien n'est appliqué, déployé ni commité.
+
+### 1. Lien d'invitation (migration 20261202170000, `redeem-invite-link`, `/invite` sur le site) : OK, avec IN1 avant le déploiement
+
+**Testé sur la production dans un bloc annulé.** Une lecture seule faite ensuite confirme que la production est inchangée (pas de table, 1 admin).
+- **Le jeton :**
+  - 43 caractères base64url, soit 256 bits ; la base ne garde que son sha256 ;
+  - l'expiration est bornée entre 1 et 30 jours, même avec les valeurs 999 et -5 ;
+  - le 21e lien en attente est refusé (`quota`).
+- **Ce qu'un client ne peut pas faire :**
+  - INSERT direct refusé (42501), UPDATE direct sans effet (0 ligne) ;
+  - `claim_invite_link` refusé à authenticated et à anon (42501) ;
+  - un non-admin ne peut ni créer (`forbidden`), ni lire (0 ligne), ni révoquer (`false`).
+- **`invite_link_status`, appelable par anon :** il répond `valid`, `used`, `expired` ou `invalid` (pour un hash mal formé, inconnu ou révoqué), et ne parle que du hash demandé.
+- **Une seule utilisation :** deux `claim` du même lien, un seul réussit, et le statut passe à `used`. `release` remet le lien à `valid`, et la révocation par son auteur le fait passer à `invalid`.
+
+**Les points à trancher :**
+- **Jeton dans le fragment `#` : OK, et meilleur que le chemin.** Il n'apparaît dans aucun journal ni Referer. Il ne circule que dans le corps d'un POST, `replaceState` l'efface de l'adresse, et `/invite` sert `no-referrer`, `no-store` et `noindex`.
+- **`email_confirm: true` : accepté.** C'est cohérent avec le flux par code : avoir le lien, émis par un admin, vaut accès. Le risque restant est qu'un invité puisse créer un compte sur une adresse qui n'est pas la sienne, que le vrai titulaire récupère ensuite par « mot de passe oublié ». Une confirmation par e-mail compliquerait le parcours voulu par l'utilisateur pour peu de gain.
+- **20 liens en attente par admin, 14 jours par défaut : OK.**
+
+**Les deux secrets :**
+- Le Worker du site n'a pas de clé `service_role`. Il utilise la clé publiable et ne transmet que des hashs.
+- La fonction Edge vérifie `INVITE_LINK_SECRET` (32 caractères au moins) en temps constant.
+
+**À corriger :**
+- **IN1, requis avant le déploiement (`redeem-invite-link/index.ts:70-74`).** Un échec de création de compte (`account_exists`) **ne compte pas comme une tentative ratée**, et le lien est libéré. Le détenteur d'un lien valide peut donc tester autant d'adresses e-mail qu'il veut et savoir lesquelles ont un compte Ascend. **Correctif :** appeler `attempt(false)` aussi dans cette branche.
+- **IN2, faible.**
+  - `decodeURIComponent(location.hash…)` (`site/src/client/invite.js:9`) lève une exception sur un fragment mal formé (`%`), et la page reste bloquée. L'entourer d'un `try`, et afficher « lien invalide » en cas d'échec.
+  - L'admin auteur peut lire `token_hash` de ses propres liens par l'API REST, contrairement à ce que dit le document de conception. Sans le jeton, ce hash ne permet rien, mais un droit SELECT par colonne, sans `token_hash`, serait plus propre.
+  - anon garde le droit SELECT sur la table. La RLS ne lui renvoie aucune ligne, mais un `revoke all … from anon` serait plus propre.
+- **IN3, au déploiement.**
+  - Déployer la fonction Edge avec `verify_jwt = false`, puisque la clé publiable n'est pas un JWT et que la protection repose sur le secret.
+  - Étendre la règle WAF à `/api/invite/*`.
+  - La politique de confidentialité parle encore seulement de « connexion par code envoyé par e-mail » : ajouter la connexion par e-mail et mot de passe, en français et en anglais.
+
+### 2. Comptes liés : LA1 OK, LA2 OK
+
+- **LA1, testé sur la production dans un bloc annulé, avec les triggers réels :**
+  - un compte lié en premier par A passe à `conflict` (puuid vidé) dès que B vérifie ce puuid comme compte principal ;
+  - un nouveau lien vers le compte principal d'un autre est refusé (`conflict`) ;
+  - le compte lié appartenant au propriétaire de ce compte principal reste `verified`.
+- **Côté code (`memberMatch.ts`) :** un puuid revendiqué par deux membres ne correspond à personne, même par le nom.
+- **LA2 :** l'utilisateur l'a accepté le 03/12.
+  - La ligne « comptes liés » et la section « Qui voit quoi » sont présentes dans `confidentialite.html` et `privacy.html`, identiques en français et en anglais : elles disent que le Riot ID, la région et le PUUID sont visibles par tous les membres, joueurs compris.
+  - `settings.accounts.groupVisibility` existe en français et en anglais, et il est utilisé dans `SettingsPage.tsx`.
+
+### 03/12/2026 : comptes liés, contre-revue du diff complet de Back (LA1 et LA3) : OK
+
+Relecture du code seulement. LA1 avait déjà été testé sur la production plus haut ; rien n'est appliqué ni commité.
+
+- **LA3 : OK.** `member_riot_accounts_guard` prend `pg_advisory_xact_lock(hashtextextended('member_riot_accounts:' || user_id, 0))` avant de compter, une fois `user_id` imposé à `auth.uid()`. Deux insertions simultanées du même utilisateur sont donc sérialisées, et le plafond de 10 tient. Le verrou est libéré à la fin de la transaction.
+- **Ordre des triggers BEFORE : OK.** `…_guard` passe avant `…_main_wins` (ordre alphabétique) : le puuid fourni par un client est d'abord vidé, puis la règle « le principal gagne » s'applique aux écritures du service.
+- **Rollback : OK.** Il retire le trigger sur `group_members`, puis les deux fonctions et la table ; il peut être relancé.
+- **Fonction Edge `verify-member-puuid` : OK.** La libération ne touche que les lignes des autres (`.neq('user_id', uid)`). Un compte lié n'est marqué `verified` que s'il n'est le principal vérifié de personne d'autre, et l'index unique couvre les comptes liés des autres (23505 → `conflict`).
+  - **Remarque mineure :** si un principal est vérifié entre la vérification et l'écriture, le trigger écrit `conflict` mais la fonction compte quand même un `linkedVerified`. Seul le compteur renvoyé est faux, la base reste juste.
+- **Correspondance des joueurs (`teamSessionStatsCore.matchParticipantToMember`, `memberMatch.ts`) : OK.** Un puuid revendiqué par deux membres ne correspond à personne, sans repli sur le nom (règle de D2).
+- **LA4, toujours ouvert et faible :** pas de limite de fréquence sur la vérification. Un appel peut faire jusqu'à 10 requêtes Riot pour les comptes liés. Le quota passe par le proxy, et le risque reste faible.
+
+## 03/12/2026 — Suivi équipe, couche de données (Lot 19, `20261203100000_team_followup.sql`)
+
+**Périmètre.** Relecture de :
+- la migration et son rollback ;
+- `teamFollowupCore.ts` ;
+- `teamFollowup.ipc.ts` et le preload ;
+- `teamFollowupWeb.ts` ;
+- l'ouverture des liens dans l'interface.
+
+Le test sur la production a été fait par Back, dans un bloc annulé. Mes constats viennent de la lecture des policies : les cas TF1 et TF3 sont à ajouter à ce test. Rien n'est appliqué ni commité.
+
+**Verdict : 2 correctifs requis (TF1 et TF2), 1 faible (TF3).** Le reste est OK.
+
+**OK :**
+- **Tables :** les 10 tables sont en RLS. Tout est retiré à anon et authenticated, puis rendu au cas par cas. Les UPDATE passent par des grants par colonne, sans `created_by` ni `group_id` sur les tables de contenu.
+- **Upserts :** la clé n'est incluse dans le grant que pour les avis hebdo et les lectures, et les policies bornent le résultat. Un joueur ne peut pas déplacer son avis vers un groupe où il ne joue pas, ni hors de la fenêtre de semaines.
+- **Intégrité entre groupes :**
+  - les clés étrangères composites `(id, group_id)` empêchent de rattacher un point, une note ou une ressource d'un autre groupe ;
+  - `group_id` est recopié par trigger pour les ordres du jour, leurs lignes et les lectures ;
+  - la session VOD est vérifiée dans le même groupe par `team_followup_set_group`.
+- **`save_team_followup_agenda` :** en SECURITY INVOKER, chaque ligne passe par la RLS. Un non-staff échoue sur l'INSERT … ON CONFLICT. Il y a 40 lignes au plus, et le plafond est recompté après le delete.
+- **Fonctions SECURITY DEFINER :** elles ont toutes `search_path = ''` et l'exécution est retirée à public, anon et authenticated. Les deux helpers sont dans `private`, qui n'est pas exposé par l'API.
+- **`point_news` (« sans nouvelle ») :** lecture réservée au staff, aucune écriture cliente.
+- **Liens :**
+  - la base n'accepte que http(s), sans espace ni `user:pass@` ;
+  - le code applique la même règle avec `new URL` ;
+  - l'interface ouvre le lien avec `<a target=_blank rel=noreferrer>`, et sur desktop `setWindowOpenHandler` n'ouvre que http(s) avec `shell.openExternal`.
+- **IPC :** zod `.strict()` partout, et `user_id` est toujours celui de la session, jamais celui du renderer.
+- **Rollback :** complet, relançable, et il garde `private.touch_updated_at`, qui est partagé.
+
+**TF1 (requis) : une ressource rattachée à une note staff est lisible par les joueurs.**
+- `team_followup_resources_select` ne demande que `group_role(group_id) is not null`. Un joueur lit donc l'URL, le titre et le `note_id` d'une ressource attachée à une note `staff_only`.
+- **Correctif :** `using (private.can_manage_followup(group_id) or (private.group_role(group_id) is not null and (note_id is null or exists (select 1 from public.team_followup_notes n where n.id = note_id and not n.staff_only))))`.
+- **Même idée, en faible, pour les lignes d'ordre du jour `kind = 'note'` d'un ordre du jour visible.** Un joueur voit le `note_id` d'une note staff, et le `label` s'il recopie le texte de la note.
+  - **Correctif :** dans la policy de lecture membre des lignes, exclure les notes `staff_only`, ou refuser une note staff dans une ligne. Côté interface, ne jamais copier le corps d'une note staff dans `label`.
+
+**TF2 (requis, décision à prendre) : l'interface promet aux joueurs que leur avis est anonyme, ce que la base ne garantit pas.**
+- Les joueurs lisent « facultatif, anonyme pour l'équipe » (`fr.json:4979`, et le même texte en anglais).
+- Or la RLS donne au staff (owner, coach, manager, analyst) chaque ligne avec son `user_id`, et n'importe quel membre du staff peut la lire par l'API.
+- De plus, avec une seule réponse dans la semaine, la moyenne et le mot affichés désignent déjà la personne.
+- **Option A, recommandée :**
+  - retirer au staff la lecture directe : `select` limité à `user_id = auth.uid()` ;
+  - ajouter une RPC SECURITY DEFINER `team_followup_week_pulse(group, weeks)` qui ne renvoie que le nombre de réponses, la moyenne et les mots mélangés, et rien en dessous de 3 réponses.
+- **Option B :** changer le texte en « visible par le staff, affiché en moyenne », en français et en anglais.
+
+**TF3 (faible) : une lecture peut être déplacée vers un ordre du jour caché.**
+- `team_followup_agenda_reads_update` ne revérifie pas la visibilité, et le grant permet de changer `agenda_id`. Un membre peut donc déplacer sa lecture vers un ordre du jour caché de son groupe, s'il en connaît l'uuid.
+- L'impact est faible : une fausse lecture visible du staff, et un oracle d'existence qui demande l'uuid.
+- **Correctif :** reprendre dans le `with check` de l'UPDATE la clause `exists (…visible_to_players or can_manage_followup…)` de l'INSERT.
+
+**À valider par l'utilisateur :**
+- les membres lisent les KPI suivis et les notes « équipe » : acceptable, c'est la maquette de la vue joueur ;
+- les joueurs à l'essai (`tryout`) lisent aussi les points, les notes équipe et les ordres du jour visibles, puisque `group_role` n'est pas nul pour eux.
+
+**Remarques mineures :**
+- les plafonds sont comptés sans verrou, ce qui permet de les dépasser d'une ou deux lignes en cas d'écritures simultanées : sans gravité, c'est un garde-fou ;
+- la fenêtre de l'avis joueur (`current_date - 14`) accepte, le lundi, la semaine d'avant la précédente : c'est le jour de marge voulu, sans gravité.
+
+### 03/12/2026 : Suivi équipe, contre-revue et objectif personnalisé (`20261203110000`)
+
+**Méthode.** Relecture du diff ; sur la production, lecture seule (définitions des fonctions, grants, policies). Rien n'est appliqué ni commité.
+
+**Suivi équipe (`20261203100000`) : TF2 corrigé, TF1 et TF3 toujours ouverts.**
+- **Droits (« le staff voit, seul le coach modifie ») : OK.** `can_manage_followup` (owner, coach) sert à toutes les écritures, et `can_view_followup` (owner, coach, manager, analyst) à toutes les lectures staff.
+- **TF2 : corrigé.**
+  - Chaque joueur ne lit plus que sa propre ligne.
+  - Le staff ne passe que par `team_followup_weekly_summary`, une fonction SECURITY DEFINER avec `search_path` vide, qui renvoie `FORBIDDEN` (42501) hors staff. Elle donne le nombre de réponses, la moyenne et les mots triés, sans nom ni ordre de réponse.
+  - Avec une seule réponse, le staff connaît la note mais pas son auteur, puisqu'il ne voit pas qui a répondu. C'est acceptable. Un seuil minimal (2 ou 3 réponses) reste une option.
+- **TF1 : toujours ouvert, requis.** `team_followup_resources_select` ne demande toujours que `group_role(group_id) is not null`, donc une ressource rattachée à une note `staff_only` est lisible par les joueurs. Il en va de même pour les lignes d'ordre du jour `kind = 'note'` (faible).
+- **TF3 : toujours ouvert, faible.** Le `with check` de `team_followup_agenda_reads_update` ne revérifie pas la visibilité de l'ordre du jour.
+- **Nouveautés : OK.**
+  - **`team_followup_resource_views` :**
+    - `group_id` est recopié depuis la ressource et `seen_at` vient de l'horloge de la base ;
+    - un membre ne marque une vue que pour lui-même ;
+    - le staff lit toutes les vues : c'est l'assiduité nominative, à mentionner dans la politique de confidentialité avec les lectures d'ordre du jour.
+    - Une fois TF1 corrigé, il faudra aussi refuser une vue sur une ressource de note staff : sinon, connaître son uuid suffit pour savoir qu'elle existe.
+  - `watch_before` n'est accepté que pour une ressource (check). `duration_min` est borné à 600, et le statut `dropped` est ajouté.
+
+**Objectif personnalisé (`20261203110000`) : OK.**
+- **Check :** `custom_label` (3 à 120 caractères une fois rogné) est rempli si et seulement si `objective_ids = '{custom}'`. La production compte 1 ligne, sans `custom`, donc la contrainte passe.
+- **Grants :**
+  - **Avant (lu sur la production) :** anon et authenticated avaient tous les droits, et `assignments_update` permet au joueur de modifier sa propre ligne. Il pouvait donc réécrire l'objectif, l'échéance et `overdue_notified` : le correctif ferme ce trou.
+  - **Désormais :** l'UPDATE est limité à `status`. Le code ne met à jour que `status` (`collabCore.setAssignmentStatus`), et l'insertion passe `objective_ids = ['custom']` avec le libellé.
+- **Notifications :** `customLabel` est ajouté aux données. L'interface l'affiche comme du texte React (`assignedLabel.ts`), sans HTML.
+- **Rollback :** les deux fonctions restaurées sont identiques à celles de la production. Le rollback rend l'UPDATE complet à authenticated, ce qui rouvre le trou, mais c'est l'état d'avant. Il supprime aussi les objectifs personnalisés, comme annoncé.
+- **Hygiène, faible :** authenticated garde TRUNCATE, REFERENCES et TRIGGER (le réglage par défaut de Supabase). TRUNCATE n'est pas exposé par l'API ; à retirer lors d'un ménage global.
+
+### 03/12/2026 : Suivi équipe, contre-revue de TF1 à TF3 : OK, `20261203100000` peut être appliquée (après le go de l'utilisateur)
+
+Relecture du diff de Back (`back-suivi-equipe-cyber-tf-diff-03-12.diff`), présent dans le fichier de migration. Back a fait le test annulé sur la production. Rien n'est appliqué ni commité.
+
+- **TF1 : corrigé.**
+  - Un membre non staff ne lit plus une ressource ni une ligne d'ordre du jour rattachée à une note `staff_only`, et le staff (`can_view_followup`) garde tout.
+  - La sous-requête sur les notes passe elle-même par la RLS de l'appelant : une note staff y est invisible pour un joueur, donc la ligne reste cachée. C'est une double protection.
+- **TF2 : corrigé.** Sous 3 réponses, `team_followup_weekly_summary` ne renvoie que le nombre de réponses : la moyenne vaut null et la liste de mots est vide.
+- **TF3 : corrigé.** Le `with check` de l'UPDATE de `agenda_reads` reprend la condition de visibilité de l'INSERT.
+- **Reste, faible, non bloquant :** `team_followup_resource_views_insert` ne filtre pas les ressources de note staff. Avec l'uuid d'une telle ressource, un joueur peut savoir qu'elle existe et y poser une vue. L'uuid n'est pas devinable, donc l'impact est négligeable. Le correctif possible consiste à reprendre le même `exists` que TF1.
+- **Toujours à faire :**
+  - mentionner l'assiduité nominative (ressources vues, ordres du jour ouverts) dans les deux politiques de confidentialité ;
+  - décision de l'utilisateur sur la visibilité pour les joueurs à l'essai, remontée au Chief.
+- **Complément du 03/12 : vues sur une ressource de note staff, corrigé.** L'INSERT et le `with check` de l'UPDATE de `team_followup_resource_views` exigent maintenant que la ressource soit lisible par l'appelant, par une sous-requête soumise à la RLS de TF1. Relu dans le fichier ; Back l'a testé sur la production dans un bloc annulé (refus 42501).
+  - **Résidu négligeable :** le trigger definer `set_group` répond `NOT_FOUND` pour un uuid inexistant, et la RLS répond 42501 pour une ressource cachée. Cette différence suppose de connaître l'uuid.
+
+## 03/12/2026 — Résumé d'équipe écrit par un joueur de la partie (`20261203150000_team_summary_minimap_writer.sql`)
+
+**Méthode.** Relecture de la migration et de son rollback ; sur la production, lecture seule (définition actuelle, grants, policies de `team_session_games`). Le côté desktop (`analyst.ts`) n'a pas été relu, faute de temps. Rien n'est appliqué.
+
+**Verdict : 2 correctifs requis (MW1, MW2).** Le reste est OK.
+
+- **(1) `played_team_game` : OK.** La jointure ne construit aucune requête dynamique. Sur la production, `match_json` ne peut être modifié que par l'auteur de la partie ou par les gestionnaires de la session, qui peuvent déjà écrire le résumé. Un joueur ne peut donc pas falsifier les participants de la partie d'un autre.
+  - **Faible :** si `participants` n'est pas un tableau, `jsonb_array_elements` lève une erreur au lieu de renvoyer false ; ajouter un `jsonb_typeof(...) = 'array'`.
+  - **Hygiène :** l'exécution peut être retirée à authenticated, puisque seule la RPC definer s'en sert.
+- **MW1 (requis) : ordre d'application.** `private.played_team_game` est une fonction SQL qui lit `member_riot_accounts`, et cette table **n'existe pas sur la production** (20261202160000 n'est pas appliquée). Le corps étant vérifié à la création, la migration échouera tant que 20261202160000 n'est pas appliquée. Il faut l'appliquer après, ou passer la fonction en plpgsql.
+- **(2) Chiffres faux, MW2 (requis) : un joueur peut verrouiller le résumé partagé.**
+  - Un joueur de la partie (essais compris) peut écrire n'importe quel contenu marqué `positions = 'minimap'`, avec `objectiveRules.v = 999999`.
+  - La règle « jamais de retour de minimap vers timeline » s'applique **aussi au staff** : plus aucun résumé timeline ne peut alors le remplacer.
+  - Un joueur peut aussi écraser à tout moment un résumé minimap du staff, puisque rien ne compare deux résumés minimap.
+  - C'est plus large qu'aujourd'hui, où seuls l'auteur et le staff écrivent. Un joueur à l'essai pourrait gonfler ses propres chiffres.
+  - **Correctif :**
+    - enregistrer qui a écrit le résumé (`timeline_summary_by`) ;
+    - un non-staff ne remplace qu'un résumé vide, timeline, ou écrit par lui-même ;
+    - le staff peut toujours remplacer, au moins avec un paramètre `p_force` ;
+    - borner `v` côté serveur (par exemple à la version courante + 1) ;
+    - décider si les joueurs à l'essai peuvent écrire.
+- **(3) Taille : OK.** `pg_column_size` est testé avant toute lecture. Le plafond de 2 Mo est large (le plus gros résumé en production fait 11 Ko) : 256 Ko suffiraient.
+- **(4) Rollback : OK.** La fonction restaurée est identique à la définition actuelle de la production, et le helper est supprimé.
+- **Hygiène, hors périmètre :** anon a INSERT, SELECT et DELETE sur `team_session_games`. La RLS ne lui donne aucune ligne, mais ces droits sont à retirer.
+
+### 03/12/2026 : résumé d'équipe écrit par un joueur, contre-revue de MW1 et MW2 : OK
+
+**Verdict.** `20261203150000` peut être appliquée **après 20261202160000**, une fois que l'utilisateur a donné son accord.
+
+**Méthode.** Relecture de :
+- la migration et son rollback ;
+- le côté desktop : `analyst.ts` `refreshTeamSummariesForMatch`, `minimapReader.ts:150`, et `analystCore.loadTeamGameTimeline` / `teamTimelineCore`.
+
+Rien n'est appliqué ni commité.
+
+- **MW1 : corrigé.**
+  - `played_team_game` passe en plpgsql.
+  - `member_riot_accounts` n'est lue que si `to_regclass` la trouve, par un `execute … using` avec des valeurs en paramètres, donc sans injection.
+  - La garde `jsonb_typeof = 'array'` est en place, chaque participant est filtré sur `object`, et l'exécution est retirée à authenticated.
+- **MW2 : corrigé.**
+  - **Qui a écrit :** `timeline_summary_by` est vidé par un trigger à l'insertion. authenticated n'a que `UPDATE(match_json)` sur la table (lu en prod), donc seule la RPC écrit cette colonne.
+  - **Un non-staff :** son résumé doit être marqué `minimap`, avec `v` entre 1 et `max_objective_rules_version()` (6). Il ne remplace qu'un résumé vide, timeline, ou le sien.
+  - **Le staff (staff, gestionnaires de session, auteur de la partie) :** sans `p_force`, pas de retour d'un résumé minimap vers un résumé timeline, sauf si le moteur est plus récent. Avec `p_force`, le staff peut toujours corriger, donc il n'y a plus de verrou possible.
+  - **Taille :** 256 Ko au plus, et le résumé doit être un objet JSON.
+- **Ancienne signature :** la RPC à 2 arguments est supprimée. PostgREST résout les appels nommés `{p_game, p_summary}` vers la nouvelle version, grâce à la valeur par défaut de `p_force` : les apps déjà installées continuent de fonctionner.
+- **Rollback : OK.** Il restaure la version à 2 arguments, identique à la prod, puis supprime le helper, la fonction de version, le trigger et la colonne.
+- **Desktop : OK.**
+  - La recherche par `match_id` se fait avec `.eq`, en passant par la RLS (membres du groupe), et elle est limitée à 20 lignes.
+  - Le résumé envoyé ne contient que des chiffres dérivés : les séries par minute déjà partagées, `objectiveRules`, les compteurs de wards, `deathReads` et `ejcs`. Aucune position de la minimap seconde par seconde n'est envoyée, ni aucune vidéo, ni aucune image.
+  - Tout échec est silencieux (`.then(noop, noop)`, `catch`).
+- **Reste, faible et accepté :**
+  - Un joueur peut toujours remplacer un résumé timeline du staff par des chiffres faux marqués `minimap`. Le staff peut corriger avec `p_force`, et `timeline_summary_by` permet d'identifier l'auteur.
+  - **Recommandation :** afficher la provenance (« lu par X ») au staff, et lui donner un bouton « relire » qui passe `p_force`.
+  - **Hygiène, avant ce changement :** anon garde INSERT, SELECT et DELETE sur `team_session_games` (la RLS ne lui donne aucune ligne).
+
+## 03/12/2026 : réseau de neurones des wards (minimap), choix de la dépendance : OK pour zéro dépendance
+
+Demande d'Engine (go de l'utilisateur relayé par le Chief), rapport `docs/moteur/RAPPORT_03-12_minimap_contexte.md`
+§ 3.2 quater. Rien n'est installé. Revue de conception, aucun code de chargeur à relire pour l'instant.
+
+**Verdict : oui au chemin sans dépendance** (petit CNN en TypeScript, inférence dans `electron/main/minimap`,
+entraînement dans `scripts/`). C'est l'option la plus sûre : rien à installer, aucun script d'installation, aucun
+binaire natif, aucun réseau à l'exécution.
+
+- **À savoir :** `onnxruntime-node` est **déjà livré** dans l'app (1.30.0, tiré par `@huggingface/transformers` 4.3.2
+  pour Whisper, avec `asarUnpack`). L'utiliser n'ajouterait donc pas de nouveau paquet, mais il faudrait Python pour
+  entraîner et on se lierait à la version que choisit transformers. Le zéro dépendance reste préférable.
+- **Repli tfjs-core + tfjs-backend-cpu 4.22.0 :** acceptable en `devDependencies` seulement, version exacte et
+  `package-lock.json` avec `integrity`, jamais `tfjs-node`, et vérifier qu'il n'entre pas dans le paquet
+  (`files: node_modules/**/*` d'electron-builder embarque tout `node_modules` : à exclure explicitement).
+
+**Exigences pour le chargeur de poids :**
+1. **Emplacement :** fichier lu seulement depuis le paquet de l'app (`out/` dans l'asar ou `extraResources`), jamais
+   depuis `userData`, un dossier choisi par l'utilisateur, ni le réseau. Un nouveau modèle n'arrive que par une mise à
+   jour de l'app.
+2. **Format binaire fixe :** en-tête court (magique, version de format), puis des float32 little-endian. **L'architecture
+   et les formes sont écrites dans le code, pas dans le fichier** : le fichier ne choisit aucune taille d'allocation.
+   Rejet si `byteLength` diffère exactement de la taille attendue (calculée depuis le code).
+3. **Lecture :** `DataView.getFloat32(off, true)` ou copie dans un `ArrayBuffer` neuf. Pas de `new Float32Array(buf.buffer,
+   buf.byteOffset)` sur un Buffer Node : le décalage n'est pas toujours multiple de 4 (RangeError).
+4. **Valeurs :** toutes `Number.isFinite`, et bornées (par exemple |w| < 1e3). Un NaN ou un Inf fait échouer le
+   chargement.
+5. **Interdits :** `eval`, `Function`, `v8.deserialize`, pickle ou tout format d'objets. JSON de nombres toléré pour un
+   brouillon, binaire préféré.
+6. **Intégrité :** sha256 du fichier écrit dans un test unitaire (détecte un échange accidentel ; l'asar n'est pas
+   signé, donc ce n'est pas une défense contre un attaquant local).
+7. **Échec propre :** fichier absent ou invalide → réseau désactivé, retour au détecteur actuel ou « — », jamais de crash.
+8. **Inférence bornée :** taille d'entrée bornée (minimap recadrée à une taille maximale), budget de temps par partie,
+   en tâche de fond comme la lecture actuelle.
+
+**Données d'entraînement :** les découpes viennent des enregistrements de l'utilisateur. Le dépôt est public : jeu de
+données et découpes hors du dépôt (`.gitignore`), seuls le script et le fichier de poids sont commités. Les poids ne
+contiennent pas d'image exploitable. Aucune nouvelle donnée ne part vers le cloud : seuls les événements de ward dérivés,
+déjà couverts par le plafond de 256 Ko du résumé d'équipe.
+
+## 03/12/2026 : lancer le lecteur de replay de LoL depuis un .rofl importé (piste 3) : OK avec RP1 à RP6
+
+Demande de Back (Suivi équipe), conception seulement, rien n'est codé. Rapport `docs/prod/RAPPORT_REPLAYS_COACH_03-12.md`,
+piste 3. Code relu pour vérifier les appuis : `electron/main/lcuClient.ts` (GET seulement, liste blanche ancrée,
+127.0.0.1, mot de passe du lockfile, 5 s, 8 Mo), `roflImport.ts` (`readRoflFile`, `defaultReplayDir`),
+`roflCore.matchIdFromRoflName` et `sessionCustomGames.matchIdOfSourceFile`.
+
+**Verdict : OK pour coder**, avec ces changements. La conception est bonne : un seul POST, chemin construit dans le
+module, corps fixe, nom de fichier recalculé, aucun chemin venu du renderer, copie sans écrasement.
+
+- **À savoir :** `sourceFile` d'une partie d'équipe vient du cloud (`team_custom_games.source_file`), donc d'un autre
+  membre du groupe. L'analyse stricte existante (nom de base seulement, plateforme de la liste fermée, 6 à 13 chiffres,
+  nom reconstruit) suffit : un membre malveillant ne peut choisir qu'un numéro de partie. De même, le contrôle du tableau
+  de score compare le fichier à une ligne écrite par ce membre : il prouve la cohérence, pas l'authenticité. Acceptable,
+  car c'est l'utilisateur qui choisit le fichier.
+- **RP1 (à faire) :** le gameId du POST vient **seulement** de `matchIdFromRoflName` ou `matchIdOfSourceFile` appliqué au
+  `sourceFile` stocké, puis `Number.isSafeInteger` avant de construire le chemin. Aucun autre chemin d'entrée.
+- **RP2 (à faire), fenêtre entre contrôle et copie :** valider **la copie** et non seulement la source. Copier avec
+  `COPYFILE_EXCL` vers le nom final, relire la copie (`readRoflFile` + tableau de score + patch), et la supprimer en cas
+  d'échec (seulement le fichier que l'app vient de créer). En cas (a), appliquer aussi le contrôle du tableau de score au
+  fichier trouvé, pour ne pas lancer une autre partie que celle affichée.
+- **RP3 (à faire) :** contrôles de phase, de mise à jour et de patch **avant** la copie, pour ne pas laisser de fichier
+  inutile dans le dossier Replays.
+- **RP4 (à faire), anti-répétition :** un seul appel `replay:watch` à la fois et 10 s d'attente après un POST, côté main.
+  Le renderer ne peut pas relancer le client en boucle.
+- **RP5 (à faire) :** le POST passe par le même transport que `lcuGet` (127.0.0.1, port et mot de passe relus dans le
+  lockfile, 5 s, réponse bornée, ne lève jamais d'erreur). L'en-tête `Authorization` et le chemin choisi ne sont jamais
+  écrits dans un journal ni renvoyés au renderer, qui ne reçoit qu'un code.
+- **RP6 (à faire), boîte « Ouvrir » :** fenêtre parente, `properties: ['openFile']` seulement, filtre `.rofl`,
+  `defaultPath` = dossier Replays, chemin non mémorisé.
+- **Rescan (`POST /lol-replays/v1/rofls/scan`) : accordé d'avance**, si le test du cas (b) montre qu'il est nécessaire :
+  chemin fixe sans paramètre, sans corps, dans la même fonction, et seulement juste après une copie réussie du cas (b).
+  Pas besoin de revenir vers Cyber pour lui ; le signaler dans le compte rendu.
+- **Hors de cette revue :** le POST « download » cité au § 93 du rapport (piste 2) n'est pas couvert. Il demande sa
+  propre revue.
+- **Bas, accepté :** le dossier Replays personnalisé est lu dans `LCULocalPreferences.yaml`, donc il peut pointer
+  n'importe où sur le disque. L'app n'y écrit qu'un `.rofl` au nom fixe, sans écraser : acceptable.
+
+## 03/12/2026 : POV YouTube des sessions d'équipe (piste 1) : à corriger avant application (PV1, PV2, PV6)
+
+Demande de Back (Suivi équipe). Relus : `supabase/migrations/20261203120000_session_povs.sql` et son rollback,
+`src/lib/sessionPovsCore.ts`, `electron/main/sessionPovPublish.ts`, `ipc/sessionPovs.ipc.ts`, `web/src/sessionPovsWeb.ts`,
+`youtubeAutoUpload.ts`, `youtubeQueueCore.ts`, et les politiques. Prod lue en lecture seule : `group_sharing` a sa clé
+`(group_id, user_id)`, et authenticated a l'UPDATE **de toute la table** (donc aussi `group_id` et `user_id`) et le DELETE
+sur sa ligne ; `private.has_group_role`, `group_role` et `team_session_group` existent.
+
+**Ce qui est bon :** seul l'identifiant de 11 caractères est stocké, vérifié en base (regex) et à la relecture ; les
+adresses sont reconstruites (`youtube-nocookie` intégré, `youtube.com` en secours) ; `group_id` est recopié par trigger et
+n'est pas dans le grant d'UPDATE ; lecture limitée au joueur et au staff ; écriture par le joueur seul avec consentement
+vérifié en base ; IPC en zod strict ; consentement relu avant de publier le lien ; envoi toujours en non répertorié ;
+déconnexion de YouTube = file vidée. Rollback complet.
+
+- **PV1 (à faire, moyen) :** un membre qui a activé le partage peut attacher **n'importe quelle vidéo YouTube** à
+  **n'importe quelle partie de session** du groupe, même une qu'il n'a pas jouée (appel direct à l'API). Le staff
+  l'ouvre dans un lecteur en lecture automatique. **Correctif :** dans les `with check` d'INSERT et d'UPDATE, exiger que
+  le joueur ait joué la partie : `private.played_team_game(session_game_id, auth.uid())` de 20261203150000 (donc
+  appliquer après elle), via une petite fonction `private` qui prend `auth.uid()` elle-même et que authenticated peut
+  exécuter (le schéma `private` n'est pas exposé par PostgREST).
+- **PV2 (à faire, moyen) : retrait du consentement contourné.** Le trigger d'effacement ne part que sur `UPDATE OF
+  share_session_povs`. Or le joueur peut **supprimer** sa ligne `group_sharing`, ou **changer son `group_id`** (UPDATE de
+  toute la table) : le consentement disparaît et les liens restent visibles du staff. **Correctif :** trigger `after
+  update or delete on group_sharing` qui efface `where group_id = old.group_id and user_id = old.user_id` quand
+  `old.share_session_povs` et (`DELETE`, ou partage coupé, ou `group_id`/`user_id` changé). Mieux encore, en plus :
+  retirer `group_id` et `user_id` de l'UPDATE de `group_sharing` (grant par colonne), à vérifier avec les autres
+  écritures de cette table.
+- **PV3 (recommandé) :** `queueSessionPov` réutilise une vidéo déjà sur YouTube (`publishSessionPovs(..., true)`) sans
+  tenir compte d'un « sans son » demandé pour ce groupe. Ne pas lier une vidéo avec son quand `targets.audio = 'none'`
+  (ou la renvoyer sans son).
+- **PV4 (recommandé) :** relire le consentement et le choix du son **au moment de lancer l'envoi**, pas seulement avant
+  de publier le lien : un joueur qui coupe le partage pendant l'attente ne doit pas voir la vidéo partir sur sa chaîne.
+- **PV5 (recommandé) :** quand un élément déjà dans la file de l'upload automatique devient une POV de session, son
+  réglage « sans son » personnel est remplacé par le son du groupe. Appliquer le plus strict des deux.
+- **PV6 (à faire) :** le texte de la politique a été écrit dans `site/public/*.html`, qui est la **sortie** de
+  `site/build.mjs` : il sera effacé au prochain build. La source `site/src/legal/confidentialite.html` et
+  `privacy.html` n'a pas la POV. Préciser aussi que « non répertoriée » veut dire visible de toute personne qui a le lien.
+  Écart déjà présent avant ce lot : la politique dans l'app (`src/legal/privacy.*.md`, `LegalDialog`) n'a ni le Suivi
+  d'équipe ni les POV.
+- **Bas, accepté :** NOT_FOUND (P0002) contre 42501 laisse savoir si l'identifiant d'une partie de session d'un autre
+  groupe existe (UUID impossible à deviner).
+
+**Verdict : ne pas appliquer avant PV1, PV2 et PV6.** Contre-revue ensuite.
+
+## 03/12/2026 : fiches à partir de .rofl extérieurs, et code du lancement de replay (piste 3) : OK
+
+Demande de Back. Relus : `electron/main/externalRofl.ts`, `externalRoflCore.ts`, `ipc/externalRofl.ipc.ts`,
+`prisma/migrations/20261203130000_external_series`, `replayWatch.ts`, `replayWatchCore.ts` et le diff de
+`lcuClient.ts`. Rien n'est lancé ni commité.
+
+**Lancement de replay (piste 3) : conforme à RP1 à RP6.** Numéro de partie seulement depuis `matchIdOfSourceFile`, puis
+`Number.isSafeInteger` (RP1) ; copie avec `COPYFILE_EXCL` puis la copie revérifiée et supprimée en cas d'échec, contrôle
+du tableau de score aussi en cas (a) (RP2) ; phase, mise à jour et patch avant la copie (RP3) ; un lancement à la fois et
+10 s entre deux POST dans `lcuClient` (RP4) ; même transport que les GET, seul un code sort du module, le journal
+n'écrit que le code (RP5) ; dialogue avec parent, `openFile`, filtre `.rofl`, chemin non gardé (RP6). Deux GET ajoutés
+à la liste blanche, ancrés ; le POST `scan` n'est pas ajouté.
+
+**Fiches extérieures : OK.**
+- Stockage local seulement : `ExternalSeries` et `ExternalGame` ne sont ni dans `syncSchema` ni dans `backupCore`
+  (vérifié ; seul `ExternalReview`, une autre table, y est). Le chemin du fichier ne quitte jamais le main
+  (`getExternalSeries` ne le renvoie pas), le puuid est remis à null, la fiche ne contient que `memberId = ext:<riotId>`.
+- Import : dialogue du main (aucun chemin venu du renderer), `readRoflFile` borné, saison courante, doublons par SHA-256,
+  7 parties au plus. IPC en zod.
+- CSV : `= + - @`, tabulation et retour neutralisés par une apostrophe, guillemets doublés, séparateur « ; ». Correct.
+- PDF : fenêtre cachée en sandbox, `javascript: false`, sans preload, navigation et nouvelles fenêtres refusées, CSP
+  `default-src 'none'` ; tous les textes passent par `esc`. Une URL `data:` a une origine opaque : aucun accès aux
+  données de l'app.
+- **EX1 (recommandé, bas) :** limiter le nombre de fichiers lus par import (par exemple 20) avant de calculer les SHA-256 :
+  une sélection de centaines de fichiers de 300 Mo serait toute lue avant d'en garder 7.
+- **EX2 (détail) :** passer aussi les nombres insérés tels quels dans le HTML (`gamesCounted`, objectifs, côtés) par
+  `esc` ou `Number()`, par défense en profondeur. Sans risque aujourd'hui (pas de script, CSP fermée).
+- **À savoir, accepté :** un .rofl extérieur vient d'un tiers (internet). « Lancer le replay » le remet au client LoL,
+  dont le lecteur de replay n'est pas sous notre contrôle ; l'app ne vérifie que l'en-tête et les métadonnées. C'est ce
+  que ferait l'utilisateur en copiant le fichier lui-même.
+- **Confidentialité (recommandé) :** ces replays contiennent les Riot ID et les puuid de tiers. Ils restent sur le PC et
+  le puuid n'est jamais affiché ni exporté : ajouter une phrase dans la politique (« les replays extérieurs importés
+  restent sur votre PC, rien n'est envoyé à Ascend »).
+
+## 03/12/2026 : POV de session, contre-revue de PV1 à PV6 : OK
+
+Relus : `supabase/migrations/20261203160000_session_povs.sql` (renumérotée) et son rollback, `sessionPovPublish.ts`,
+`youtubeAutoUpload.ts` (`pump`), `youtubeQueueCore.ts`, les politiques `site/src/legal/*.html` et
+`src/legal/privacy.*.md`. Tests de Back sur la prod dans un bloc annulé (cités par lui, non rejoués ici).
+
+- **PV1 : corrigé.** `private.played_my_team_game(p_game)` (SQL, security definer, `search_path` vide) prend
+  `auth.uid()` elle-même : un appelant ne peut interroger que ses propres parties. `played_team_game` reste fermée à
+  authenticated. Exigée dans les `with check` d'INSERT et d'UPDATE. Le corps SQL est validé à la création, donc l'ordre
+  20261202160000 → 20261203150000 → 20261203160000 est forcé.
+- **PV2 : corrigé.** Effacement sur `after update or delete` de `group_sharing` (suppression, partage coupé ou clé
+  changée, sur les valeurs `old`), et `group_sharing_keys_fixed` refuse tout changement de clé (42501). L'upsert qui
+  réécrit la même clé passe. Garder le grant UPDATE sur la clé est donc acceptable.
+- **PV3 : corrigé.** Le son est lu groupe par groupe ; une vidéo avec son, ou réutilisée (son inconnu), n'est jamais
+  liée dans un groupe réglé sans son, y compris pour une vidéo déjà sur YouTube.
+- **PV4 : corrigé.** Consentement et son relus juste avant chaque envoi ; lecture impossible → report d'une minute, jamais
+  d'envoi ; plus de consentement → l'élément sort de la file ou redevient un envoi automatique.
+- **PV5 : corrigé.** Marqueur `auto` ; le plus strict des deux sons tant que l'upload automatique est activé ; les
+  éléments stockés avant ce lot sont lus comme `auto`. La visibilité d'une POV reste « non répertoriée » même si l'upload
+  automatique est réglé en public (plus strict).
+- **PV6 : corrigé.** Texte dans les sources du site (FR et EN) et dans la politique de l'app, avec la ligne Suivi
+  d'équipe ajoutée ; « toute personne qui a son lien peut la regarder » est dit.
+- **PV7 (recommandé, texte) :** la politique dit « micro compris » mais plus que la vidéo contient aussi **la voix des
+  coéquipiers** (vocal de l'équipe capté par l'enregistrement), alors que c'est la raison du réglage du son. Le
+  rétablir dans les 4 copies et dans le libellé du réglage.
+- **À savoir :** seul un joueur dont un compte Riot **vérifié** a joué la partie peut publier sa POV (règle de
+  `played_team_game`) ; l'écran doit dire pourquoi sinon. Couper le partage **pendant** un envoi laisse la vidéo partir
+  sur la chaîne du joueur (non liée) : bas, accepté.
+
+**Verdict : OK pour appliquer**, après 20261202160000 puis 20261203150000, une fois l'accord de l'utilisateur donné.
+
+## 03/12/2026 : .rofl extérieurs, EX1 et EX2 et la politique : vérifiés, OK
+
+- EX1 : `MAX_FILES_PER_IMPORT = 20` (`externalRofl.ts`), les fichiers au-delà sont ignorés sans lecture ni hachage.
+- EX2 : les compteurs du HTML passent par `int()` (`Number`, arrondi, sinon « — »).
+- Politique : ligne sur les replays extérieurs présente dans les 4 copies (`site/src/legal` FR et EN,
+  `src/legal/privacy.*.md`).
+
+## 03/12/2026 : Riot ID en NFC, bouton « Vérifier » et secours pour Njörd : OK, avec RI1 et des réserves sur le secours
+
+Demande de Back. Relus : `src/lib/riotIdPathCore.ts`, le diff des Edge Functions `verify-member-puuid` et
+`resolve-guest-puuid`, `collab:verify-my-puuid` (`collab.ipc.ts`, `cloud/collab.ts`, preload), et
+`docs/prod/RELANCE_VERIFICATION_NJORD_03-12.sql`. Rien n'est déployé ni exécuté.
+
+- **NFC et trim : OK.** La normalisation NFC (canonique, pas NFKC) ne fabrique pas de `/`, `?` ou `#`, et
+  `encodeURIComponent` reste la dernière étape. Le reste du diff de `verify-member-puuid` est la partie LA1 déjà revue.
+- **RI1 (recommandé, bas, déjà présent avant) :** `encodeURIComponent` laisse passer `.` : une partie valant `.` ou `..`
+  devient un segment de chemin que `fetch` résout (`/by-riot-id/../x` → `/accounts/x`) vers le proxy. Impact faible
+  (le tag est le dernier segment, `/` est encodé), mais `group_members.riot_id` n'a qu'une limite de longueur. Refuser
+  une partie vide, `.` ou `..` dans `riotIdUrlPart` (app et 2 fonctions).
+- **`collab:verify-my-puuid` : OK.** Aucun argument, jeton de l'utilisateur, la fonction ne touche que les lignes de
+  l'appelant. **Recommandé :** 30 s d'attente entre deux appels côté main ; chaque clic relance account-v1 pour toutes
+  ses appartenances et ses comptes liés (pas de limite côté fonction, LA4).
+- **Secours SQL pour Njörd : acceptable en dernier recours, attendre sa mise à jour reste préférable.**
+  - Le puuid vient de `match_json`, écrit par les apps des membres (le rapporteur ou le staff de la session), pas lu
+    sur Riot par le serveur : un membre pourrait l'avoir forgé. `verified` voudrait alors dire moins que d'habitude.
+  - Ça se corrige seul : une fois Njörd à jour, `needsPuuidVerification` compare ce puuid à celui de son compte local
+    et relance la vérification s'il diffère ; la fonction revérifie toutes ses lignes.
+  - **Si on l'utilise :** exiger que le puuid vienne de parties envoyées par au moins **deux rapporteurs différents** ;
+    si `20261202160000` est appliquée avant, vérifier aussi `member_riot_accounts` ; échec sûr si `riot_id` n'est pas
+    en NFC (0 ligne). Exécution uniquement avec l'accord de l'utilisateur.
+
+## 03/12/2026 : glisser-déposer de .rofl (`external:import-paths`), options du PDF, RI1 et secours Njörd : OK avec DP1
+
+Relus : `droppedPathProblem` et `importExternalPaths` (`externalRoflCore.ts`, `externalRofl.ts`), `externalRofl.ipc.ts`,
+`PDF_FOOTER`, `riotIdUrlPart` (app et 2 fonctions Edge), `verifyMyPuuidNow`. Rien n'est déployé.
+
+- **Glisser-déposer : OK.** Le seul IPC qui reçoit un chemin du renderer. zod (1 à 7 chaînes de 1 024 au plus), puis
+  dans le main : chemin local absolu `X:\` seulement (UNC, `\?\`, `\.\`, `//` refusés, donc pas de fuite NTLM vers un
+  serveur choisi par une page), ni NUL ni `.`/`..`, extension `.rofl` finale ; `lstat` fichier régulier non lien ;
+  `realpathSync.native` égal au chemin (pas de jonction) ; puis les mêmes règles que le dialogue. Seul le nom de base
+  revient.
+- **DP1 (recommandé, bas) :** refuser un `:` ailleurs qu'en position 1. `C:\x\fichier:a.rofl` (flux de données
+  alternatif NTFS) passe les contrôles et serait lu. Impact faible (lecture locale bornée), contrôle d'une ligne.
+- **Lecteur réseau monté sous une lettre : accepté.** C'est l'utilisateur qui l'a monté, la session SMB existe déjà ;
+  une page ne peut pas en créer un. `GetDriveType` n'est pas nécessaire.
+- **PDF : OK.** Options en zod strict (4 booléens et une énumération), même fenêtre cachée sans script ni preload, CSP
+  `default-src 'none'`, aucune image ; pied de page fixe sans donnée.
+- **RI1 : corrigé** (vide, `.` et `..` refusés : erreur dans l'app, 404 sans requête dans les 2 fonctions).
+- **Bouton « Vérifier » : corrigé** (30 s entre deux appels, côté main).
+- **Secours Njörd : garde-fous en place** (2 rapporteurs au moins, un seul puuid, aucun autre détenteur). Il renvoie 0
+  ligne aujourd'hui : on attend sa mise à jour, ce qui est la bonne option.

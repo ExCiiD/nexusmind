@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Castle, Crown, Droplet, Eye, Flame, Bug, Target, CalendarDays } from 'lucide-react'
+import { Target, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import type { ObjectiveKind, TeamGameTimeline, TeamObjectivesSummary, TeamTimeli
 import { clock, friezeTicks, pct, signedClockDiff, signedGold, type ObjectivesFilterState } from '@/lib/analystViews'
 import { AnalystTile, FilterChip, NoticeBanner, ProgressBanner, ResultBadge, Segmented, SidePill, analystPanel } from './shared'
 import { nf } from '@/lib/format'
+import { GameIcon } from '@/components/GameIcon'
 
 /**
  * #40 · 1/3, Stats collectives → « Objectifs » (docs/DESIGN_STATE.md § 10), on the Back-end contract
@@ -79,7 +80,7 @@ export function ControlTiles({ tiles, lowSample, compact = false }: { tiles: Til
   const grubShare = tiles.grubs.avgTaken != null && tiles.grubs.available > 0 ? tiles.grubs.avgTaken / tiles.grubs.available : null
   const items: Array<{ key: string; icon: ReactNode; value: string; valueClass: string; foot?: string }> = [
     {
-      key: 'dragons', icon: <Flame className="h-4 w-4" />, value: pctText(tiles.dragons.share), valueClass: tone(tiles.dragons.share),
+      key: 'dragons', icon: <GameIcon kind="dragon" size={18} label="" />, value: pctText(tiles.dragons.share), valueClass: tone(tiles.dragons.share),
       foot: [
         tiles.dragons.firstDragonShare != null && t('analyst.objectives.tiles.firstDrake', { pct: round(pct(tiles.dragons.firstDragonShare)) }),
         tiles.dragons.soulGames > 0 && t('analyst.objectives.tiles.soul', { ours: tiles.dragons.soulsOurs, games: tiles.dragons.soulGames }),
@@ -87,24 +88,24 @@ export function ControlTiles({ tiles, lowSample, compact = false }: { tiles: Til
     },
     {
       // « x / 3 » since patch 25.09, « x / 6 » before (grubs.available).
-      key: 'grubs', icon: <Bug className="h-4 w-4" />,
+      key: 'grubs', icon: <GameIcon kind="grubs" size={18} label="" />,
       value: tiles.grubs.avgTaken != null ? `${nf(tiles.grubs.avgTaken, 1)} / ${tiles.grubs.available}` : '—',
       valueClass: tone(grubShare),
       foot: tiles.grubs.firstCampShare != null ? t('analyst.objectives.tiles.firstCamp', { pct: round(pct(tiles.grubs.firstCampShare)) }) : undefined,
     },
-    { key: 'herald', icon: <Eye className="h-4 w-4" />, value: pctText(tiles.herald.share), valueClass: tone(tiles.herald.share), foot: timing(tiles.herald.avgAtSec) },
+    { key: 'herald', icon: <GameIcon kind="herald" size={18} label="" />, value: pctText(tiles.herald.share), valueClass: tone(tiles.herald.share), foot: timing(tiles.herald.avgAtSec) },
     {
-      key: 'baron', icon: <Crown className="h-4 w-4" />, value: pctText(tiles.baron.share), valueClass: tone(tiles.baron.share),
+      key: 'baron', icon: <GameIcon kind="baron" size={18} label="" />, value: pctText(tiles.baron.share), valueClass: tone(tiles.baron.share),
       foot: tiles.baron.baronToWinShare != null ? t('analyst.objectives.tiles.baronToWin', { pct: round(pct(tiles.baron.baronToWinShare)) }) : undefined,
     },
-    { key: 'firstBlood', icon: <Droplet className="h-4 w-4" />, value: pctText(tiles.firstBlood.share), valueClass: tone(tiles.firstBlood.share), foot: timing(tiles.firstBlood.avgAtSec) },
+    { key: 'firstBlood', icon: <GameIcon kind="kills" size={18} label="" />, value: pctText(tiles.firstBlood.share), valueClass: tone(tiles.firstBlood.share), foot: timing(tiles.firstBlood.avgAtSec) },
     {
-      key: 'firstTower', icon: <Castle className="h-4 w-4" />, value: pctText(tiles.firstTower.share), valueClass: tone(tiles.firstTower.share),
+      key: 'firstTower', icon: <GameIcon kind="tower" size={18} label="" />, value: pctText(tiles.firstTower.share), valueClass: tone(tiles.firstTower.share),
       foot: [timing(tiles.firstTower.avgAtSec), tiles.firstTower.mostLane && t(`analyst.objectives.lanes.${tiles.firstTower.mostLane}`)].filter(Boolean).join(' · ') || undefined,
     },
   ]
   return (
-    <div className={cn('grid gap-3', compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6')}>
+    <div className={cn('grid gap-3', compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6 max-xl:gap-2')}>
       {(compact ? items.slice(0, 3) : items).map((it) => (
         <AnalystTile key={it.key} label={t(`analyst.objectives.tiles.${it.key}`)} icon={compact ? undefined : it.icon}
           value={it.value} valueClass={it.valueClass} note={note} foot={compact ? undefined : it.foot} />
@@ -198,21 +199,12 @@ export function GoldDiffChart({ curve, side }: { curve: TeamObjectivesSummary['g
 
 // ── 3. Games frieze ──────────────────────────────────────────────────────────
 
-/** One marker shape per objective; ours filled gold, theirs outlined wr-bad (never colour alone). */
-function Marker({ kind, ours }: { kind: ObjectiveKind; ours: boolean }) {
-  const fill = ours ? 'fill-hextech-gold stroke-hextech-gold' : 'fill-transparent stroke-wr-bad'
-  const shape = (() => {
-    switch (kind) {
-      case 'dragon': return <path d="M6 1 L11 6 L6 11 L1 6 Z" />
-      case 'elder': return <><path d="M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" /><circle cx="6" cy="6" r="1.6" className="fill-hextech-black" /></>
-      case 'grubs': return <circle cx="6" cy="6" r="3" />
-      case 'herald': return <path d="M6 1.5 L11 10.5 L1 10.5 Z" />
-      case 'baron': return <rect x="1.5" y="1.5" width="9" height="9" />
-      case 'tower': return <rect x="5" y="0.5" width="2" height="11" />
-      case 'firstBlood': return <path d="M6 0.8 L7.5 4.4 L11.3 4.6 L8.3 7 L9.3 10.8 L6 8.7 L2.7 10.8 L3.7 7 L0.7 4.6 L4.5 4.4 Z" />
-    }
-  })()
-  return <svg viewBox="0 0 12 12" className={cn('h-3 w-3', fill)} strokeWidth={1.4} aria-hidden>{shape}</svg>
+/** One marker per objective: the game's own icon (DECISIONS 03/12), ours blue and theirs red as in its scoreboard (the
+ *  grubs, with no team version, read by the event's tooltip); first blood keeps its star, filled ours, outlined theirs. */
+function Marker({ kind, ours, neutral = false }: { kind: ObjectiveKind; ours: boolean; neutral?: boolean }) {
+  if (kind !== 'firstBlood') return <GameIcon kind={kind} team={neutral ? null : ours ? 'ally' : 'enemy'} size={16} label="" />
+  // First blood = the game's kills icon; ours / theirs by its ring (the kills icon has no team colours).
+  return <span className={cn('inline-flex rounded-full', !neutral && (ours ? 'ring-1 ring-hextech-gold' : 'ring-1 ring-wr-bad'))}><GameIcon kind="kills" size={14} label="" /></span>
 }
 
 const DRAGON_TYPES = new Set(['FIRE', 'WATER', 'EARTH', 'AIR', 'HEXTECH', 'CHEMTECH'])
@@ -230,37 +222,69 @@ export function FriezeLegend() {
   const kinds: ObjectiveKind[] = ['dragon', 'elder', 'grubs', 'herald', 'baron', 'tower', 'firstBlood']
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-hextech-text-dim">
-      {kinds.map((k) => <span key={k} className="flex items-center gap-1"><Marker kind={k} ours />{t(`analyst.objectives.kinds.${k}`)}</span>)}
+      {kinds.map((k) => <span key={k} className="flex items-center gap-1"><Marker kind={k} ours neutral />{t(`analyst.objectives.kinds.${k}`)}</span>)}
       <span className="flex items-center gap-1"><Marker kind="dragon" ours />{t('analyst.objectives.frieze.us')}</span>
       <span className="flex items-center gap-1"><Marker kind="dragon" ours={false} />{t('analyst.objectives.frieze.them')}</span>
     </div>
   )
 }
 
-export function GamesFrieze({ games, onOpenGame, pageSize = 10 }: { games: TeamGameTimeline[]; onOpenGame?: (gameId: string) => void; pageSize?: number }) {
+/** A frieze row's height (p-1 around the 24 px bar, 4 px between rows). */
+const FRIEZE_ROW = 36
+
+export function GamesFrieze({ games, onOpenGame, pageSize = 10, fit = false }: {
+  games: TeamGameTimeline[]; onOpenGame?: (gameId: string) => void; pageSize?: number
+  /** 03/12 (no page scroll): as many games as the window holds under the list's top, page by page. */
+  fit?: boolean
+}) {
   const { t, i18n } = useTranslation()
   const [shown, setShown] = useState(pageSize)
+  const [page, setPage] = useState(0)
+  const [rows, setRows] = useState(pageSize)
+  const listRef = useRef<HTMLUListElement>(null)
+  useLayoutEffect(() => {
+    if (!fit) return
+    const measure = () => {
+      const top = listRef.current?.getBoundingClientRect().top ?? 0
+      // FRIEZE_ROW px a game; the room under the list: the panel's padding and the page's bottom margin.
+      setRows(Math.max(2, Math.min(20, Math.floor((window.innerHeight - top - 44) / FRIEZE_ROW))))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [fit])
+  const pages = fit ? Math.max(1, Math.ceil(games.length / rows)) : 1
+  const at = Math.min(page, pages - 1)
+  const list = fit ? games.slice(at * rows, at * rows + rows) : games.slice(0, shown)
   return (
-    <section className={cn(analystPanel, 'space-y-3 p-4')} aria-labelledby="frieze-title">
+    <section className={cn(analystPanel, fit ? 'space-y-2 px-4 py-3' : 'space-y-3 p-4')} aria-labelledby="frieze-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="frieze-title" className="text-sm font-semibold text-hextech-text-bright">{t('analyst.objectives.frieze.title')}</h3>
         <FriezeLegend />
+        {fit && pages > 1 && (
+          <span className="flex items-center gap-1 text-xs text-hextech-text-dim">
+            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={at === 0} onClick={() => setPage(at - 1)} aria-label={t('analyst.objectives.frieze.prev')}><ChevronLeft className="h-4 w-4" /></Button>
+            <span className="tabular-nums">{t('analyst.objectives.frieze.range', { from: at * rows + 1, to: Math.min(games.length, at * rows + rows), total: games.length })}</span>
+            <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} aria-label={t('analyst.objectives.frieze.next')}><ChevronRight className="h-4 w-4" /></Button>
+          </span>
+        )}
       </div>
-      <ul className="space-y-1.5">
-        {games.slice(0, shown).map((g) => (
+      <ul ref={listRef} className={fit ? 'space-y-1' : 'space-y-1.5'}>
+        {list.map((g) => (
           <li key={g.gameId}>
             <button
               type="button"
               onClick={() => onOpenGame?.(g.gameId)}
               disabled={!onOpenGame}
-              className="flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default"
+              className={cn('flex w-full items-center gap-3 rounded-md text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default', fit ? 'p-1' : 'p-1.5')}
             >
-              <span className="flex w-[220px] shrink-0 flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-mono text-hextech-text-dim">{new Date(g.playedAt).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' })}</span>
-                <span className="truncate font-medium text-hextech-text-bright">{g.opponentName ?? t('analyst.common.unknownOpponent')}</span>
-                <SidePill side={g.side} />
-                <ResultBadge win={g.win} />
-                <span className="font-mono text-hextech-text-dim">{clock(g.durationSec)}</span>
+              {/* One line (03/12): the opponent's name is what gives way. */}
+              <span className="flex w-[300px] shrink-0 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs">
+                <span className="shrink-0 font-mono text-hextech-text-dim">{new Date(g.playedAt).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' })}</span>
+                <span className="min-w-0 truncate font-medium text-hextech-text-bright" title={g.opponentName ?? undefined}>{g.opponentName ?? t('analyst.common.unknownOpponent')}</span>
+                <span className="shrink-0"><SidePill side={g.side} /></span>
+                <span className="shrink-0"><ResultBadge win={g.win} /></span>
+                <span className="shrink-0 font-mono text-hextech-text-dim">{clock(g.durationSec)}</span>
               </span>
               <span className="relative h-6 min-w-0 flex-1 rounded bg-hextech-black/40" aria-hidden>
                 {friezeTicks(g.durationSec).map((m) => (
@@ -278,7 +302,7 @@ export function GamesFrieze({ games, onOpenGame, pageSize = 10 }: { games: TeamG
           </li>
         ))}
       </ul>
-      {games.length > shown && (
+      {!fit && games.length > shown && (
         <Button variant="outline" size="sm" onClick={() => setShown((n) => n + pageSize)}>{t('analyst.common.showMore')}</Button>
       )}
     </section>
@@ -304,7 +328,11 @@ export function TimingsTable({ timings }: { timings: TeamObjectivesSummary['avgT
         <tbody>
           {timings.map((r) => (
             <tr key={r.kind} className="border-t border-hextech-border-dim/50">
-              <th scope="row" className="py-1 text-left font-sans font-normal text-hextech-text">{t(`analyst.objectives.timings.kinds.${r.kind}`)}</th>
+              <th scope="row" className="py-1 text-left font-sans font-normal text-hextech-text">
+                {r.kind === 'firstBlood'
+                  ? t(`analyst.objectives.timings.kinds.${r.kind}`)
+                  : <GameIcon kind={r.kind} size={18} label={t(`analyst.objectives.timings.kinds.${r.kind}`)} />}
+              </th>
               <td className="py-1 text-right text-hextech-text-bright">{r.oursSec != null ? clock(r.oursSec) : '—'}</td>
               <td className="py-1 text-right text-hextech-text">{r.theirsSec != null ? clock(r.theirsSec) : '—'}</td>
               <td className={cn('py-1 text-right', r.oursSec != null && r.theirsSec != null && (r.oursSec <= r.theirsSec ? 'text-hextech-green' : 'text-hextech-red'))}>
@@ -326,7 +354,50 @@ export type ObjectivesState =
   /** `unavailable`: games left out (no timeline, no side, Riot error). An empty summary (0 games) shows the empty state. */
   | { kind: 'ready'; summary: TeamObjectivesSummary; unavailable: number }
 
-export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWiden, onOpenPlanning, onOpenGame }: {
+type ObjectivesPanel = 'gold' | 'frieze' | 'timings'
+const PANEL_KEY = 'ascend_objectives_panel'
+
+function ObjectivesPanels({ summary, side, onOpenGame, sideControl }: { summary: TeamObjectivesSummary; side: ObjectivesFilterState['side']; onOpenGame?: (gameId: string) => void; /** Lot 20: the side switch at the right of the sub-tabs (the page's filter bar has no side). */ sideControl?: ReactNode }) {
+  const { t } = useTranslation()
+  const hasTimings = summary.avgTimings.length > 0
+  const [panel, setPanelState] = useState<ObjectivesPanel>(() => {
+    try { const v = localStorage.getItem(PANEL_KEY); return v === 'frieze' || v === 'timings' ? v : 'gold' } catch { return 'gold' }
+  })
+  const setPanel = (v: ObjectivesPanel) => { setPanelState(v); try { localStorage.setItem(PANEL_KEY, v) } catch { /* convenience */ } }
+  const shown: ObjectivesPanel = panel === 'timings' && !hasTimings ? 'gold' : panel
+  const tabs: Array<{ id: ObjectivesPanel; label: string }> = [
+    { id: 'gold', label: t('analyst.objectives.gold.title') },
+    { id: 'frieze', label: t('analyst.objectives.frieze.title') },
+    ...(hasTimings ? [{ id: 'timings' as const, label: t('analyst.objectives.timings.title') }] : []),
+  ]
+  return (
+    <div className="space-y-3">
+      <div role="tablist" aria-label={t('analyst.objectives.panels')} className="flex gap-1 border-b border-hextech-border-dim">
+        {tabs.map((x) => (
+          <button key={x.id} type="button" role="tab" id={`obj-panel-${x.id}`} aria-selected={shown === x.id} aria-controls="obj-panel" onClick={() => setPanel(x.id)}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              shown === x.id ? 'border-hextech-gold text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+            {x.label}
+          </button>
+        ))}
+        {sideControl && <div className="ml-auto flex items-center pb-1">{sideControl}</div>}
+      </div>
+      <div id="obj-panel" role="tabpanel" aria-labelledby={`obj-panel-${shown}`}>
+        {shown === 'gold' && <GoldDiffChart curve={summary.goldCurve} side={side} />}
+        {shown === 'frieze' && <GamesFrieze games={summary.timeline} onOpenGame={onOpenGame} fit />}
+        {shown === 'timings' && <TimingsTable timings={summary.avgTimings} />}
+      </div>
+    </div>
+  )
+}
+
+export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWiden, onOpenPlanning, onOpenGame, embedded, aside }: {
+  /**
+   * Lot 20 (Stats collectives › Objectifs): the page's filter bar drives the period and source, so the view keeps only
+   * the side (beside the sub-tabs), and `aside` (préparation par objectif, crossmap) stands at the right of the panels.
+   */
+  embedded?: boolean
+  aside?: ReactNode
   state: ObjectivesState
   filters: ObjectivesFilterState
   onFiltersChange: (f: ObjectivesFilterState) => void
@@ -337,6 +408,16 @@ export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWid
 }) {
   const { t } = useTranslation()
   const summary = state.kind === 'ready' ? state.summary : null
+  const sideSwitch = (
+    <div role="group" aria-label={t('analyst.filters.side')} className="flex overflow-hidden rounded-md border border-rule">
+      {(['both', 'blue', 'red'] as const).map((id) => (
+        <button key={id} type="button" aria-pressed={filters.side === id} onClick={() => onFiltersChange({ ...filters, side: id })}
+          className={cn('h-7 px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', filters.side === id ? 'bg-brand/15 text-brand' : 'text-ink hover:text-ink-hi')}>
+          {t(`analyst.filters.sides.${id}`)}
+        </button>
+      ))}
+    </div>
+  )
   let body: ReactNode
   if (state.kind === 'loading') {
     body = (
@@ -365,12 +446,17 @@ export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWid
       <div className="space-y-4">
         {state.unavailable > 0 && <NoticeBanner tone="amber">{t('analyst.objectives.partial', { count: state.unavailable })}</NoticeBanner>}
         <ControlTiles tiles={state.summary.tiles} lowSample={state.summary.lowSample} />
-        <GoldDiffChart curve={state.summary.goldCurve} side={filters.side} />
-        <GamesFrieze games={state.summary.timeline} onOpenGame={onOpenGame} />
-        {state.summary.avgTimings.length > 0 && <TimingsTable timings={state.summary.avgTimings} />}
+        {/* 03/12 (no page scroll at 1024 / 1440 / 1920): the gold curve, the frieze and the timings are sub-tabs. */}
+        {aside ? (
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} />
+            {aside}
+          </div>
+        ) : <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} />}
       </div>
     )
   }
+  if (embedded) return body
   return (
     <div className="space-y-4">
       <ObjectivesFilters value={filters} onChange={onFiltersChange} games={summary?.games ?? null} patch={summary?.patch ?? null} />

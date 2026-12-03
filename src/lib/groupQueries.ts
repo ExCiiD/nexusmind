@@ -29,6 +29,16 @@ export function invalidateGroupSessions(groupId: string) {
   invalidateCached(groupKey(groupId, 'sessions'))
 }
 
+/**
+ * 03/12/2026: after a change of roster roles (set_roster_roles, the Lobby): the rosters and the Planning's starters
+ * (its week is in the calendar keys) refetch.
+ */
+export function invalidateGroupRoles(groupId: string) {
+  invalidateGroupTryouts(groupId)
+  invalidateCached(groupKey(groupId, 'calendar:planning'))
+  invalidateCached(`org:week:${groupId}:`)
+}
+
 /** After a change to the guests, the trial files or the lineup (tryouts): every list built on them refetches. */
 export function invalidateGroupTryouts(groupId: string) {
   for (const k of ['trials', 'roster', 'roster-all', 'guestGames', 'guestsKey', 'statsSelection', 'trials-lobby']) invalidateCached(groupKey(groupId, k))

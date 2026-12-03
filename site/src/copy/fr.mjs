@@ -82,6 +82,7 @@ export default {
       ['Scrims', 'le moment qui a coûté le plus, par partie'],
       ['Scouting', "les champions de l'adversaire, avant la draft"],
       ['Essais', "les parties d'un candidat avec l'équipe, sans compte Ascend"],
+      ['Clips', 'Publie tes clips et tes POV de scrim sur ta chaîne YouTube, pour ton coach'],
     ],
     webApp: "Ouvrir l'app web",
   },

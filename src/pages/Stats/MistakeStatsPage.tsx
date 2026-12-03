@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
+import { useMinWidth } from '@/hooks/useMinWidth'
 import { LAB_ROLES, LAB_WINDOWS, parseLabParams, patchLabParams, type LabUrlState } from '@/lib/mistakeLabUrl'
 import { useTranslation } from 'react-i18next'
 import { CoachVerdictsLab } from '@/components/MicroReview/CoachVerdictsForGame'
@@ -69,6 +70,9 @@ const NO_OCCURRENCES: MistakeOccurrence[] = []
 export function MistakeStatsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  // 03/12 (the page never scrolls): ranking and trend are tabs; under 1280 px the inspector is a third one.
+  const wideLab = useMinWidth(1280)
+  const [labTab, setLabTab] = useState<'ranking' | 'trend' | 'detail'>('ranking')
   // The whole Lab state lives in the URL (period, role, champion, family, tier, sort, selected mistake, expanded list): « Rewatch » → back
   // restores it exactly. Updates replace the history entry, so the filters never pile up behind the back button.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -140,8 +144,37 @@ export function MistakeStatsPage() {
     }
   }
 
+  const labTabs: Array<{ id: 'ranking' | 'trend' | 'detail'; label: string }> = [
+    { id: 'ranking', label: t('mistakeLab.ranking.title') },
+    { id: 'trend', label: t('mistakeLab.trend.title') },
+    ...(wideLab ? [] : [{ id: 'detail' as const, label: t('mistakeLab.inspector.title') }]),
+  ]
+  const shownLabTab = labTab === 'detail' && wideLab ? 'ranking' : labTab
+  const inspectorNode = (
+    <>
+          {focused ? (
+            <Inspector
+              row={focused}
+              occ={scopedOcc.filter((o) => o.tag.slug === focused.slug)}
+              moments={latestMoments(scopedOcc, focused.slug, Infinity)}
+              showAll={momentsExpanded}
+              onShowAll={(v) => patch({ showAll: v })}
+              tiers={tiersKnown}
+              tierPicked={activeTier}
+              onDelete={deleteOccurrence}
+              role={role || mainRole}
+              experiment={experiment}
+              onExperiment={startExperiment}
+              onReplay={(o) => navigate(`/record/${o.recordingId}?at=${mistakePlayFromSec({ gameTimeSec: o.gameTimeSec, tagSlug: o.tag.slug, autoDetected: o.autoDetected })}`)}
+            />
+          ) : (
+            <p className="py-8 text-center text-xs text-hextech-text-dim">{t('mistakeLab.inspector.pick')}</p>
+          )}
+    </>
+  )
+
   return (
-    <div className="w-full space-y-3 py-1">
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 py-1">
       {/* Layout audit 02/12: the title on one line, one filter bar, then the verdict and the coach's verdicts side by side. */}
       <div className="flex min-h-10 items-baseline gap-3">
         <h1 className="t-page shrink-0">{t('mistakeLab.title')}</h1>
@@ -201,10 +234,20 @@ export function MistakeStatsPage() {
           </div>
           </div>
 
-          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
-            {/* Left: ranking + trend */}
-            <div className="space-y-3 xl:col-span-7">
-              <section className={cn(panel, 'p-4')}>
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-12">
+            {/* Left: ranking · trend (· the inspector under 1280 px) as tabs; the panel scrolls inside (03/12). */}
+            <div className="flex min-h-0 flex-col gap-2 xl:col-span-7">
+              <div role="tablist" aria-label={t('mistakeLab.tabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
+                {labTabs.map((x) => (
+                  <button key={x.id} type="button" role="tab" id={`lab-tab-${x.id}`} aria-selected={shownLabTab === x.id} aria-controls="lab-tabpanel" onClick={() => setLabTab(x.id)}
+                    className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                      shownLabTab === x.id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+              <div id="lab-tabpanel" role="tabpanel" aria-labelledby={`lab-tab-${shownLabTab}`} className="relative min-h-0 flex-1 overflow-y-auto">
+              <section className={cn(panel, 'p-4')} hidden={shownLabTab !== 'ranking'}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="t-section">{t('mistakeLab.ranking.title')}</h2>
                 </div>
@@ -227,7 +270,7 @@ export function MistakeStatsPage() {
                       <Th align="right"><ColHelp label={t('mistakeLab.verdict.colCost')} text={t('mistakeLab.verdict.costHelp')} /></Th>
                     </tr></thead>
                     <tbody>
-                      {visible.map((r) => <RankRow key={r.tagId} row={r} games={games} max={maxCount} tiers={tiersKnown} costKnown={costKnown} active={focused?.slug === r.slug} onClick={() => setFocus(r.slug)} />)}
+                      {visible.map((r) => <RankRow key={r.tagId} row={r} games={games} max={maxCount} tiers={tiersKnown} costKnown={costKnown} active={focused?.slug === r.slug} onClick={() => { setFocus(r.slug); if (!wideLab) setLabTab('detail') }} />)}
                     </tbody>
                   </DataTable>
                   </TooltipProvider>
@@ -242,7 +285,7 @@ export function MistakeStatsPage() {
                 <p className="mt-2 text-[11px] text-hextech-text-dim">{t('mistakeLab.ranking.legend')}</p>
               </section>
 
-              <section className={cn(panel, 'p-4')}>
+              <section className={cn(panel, 'p-4')} hidden={shownLabTab !== 'trend'}>
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="t-section">{t('mistakeLab.trend.title')}</h2>
                   <span className="text-[11px] text-hextech-text-dim">{t(`mistakeLab.trend.mode.${trend.mode}`)}</span>
@@ -272,29 +315,16 @@ export function MistakeStatsPage() {
                   </>
                 )}
               </section>
+              {shownLabTab === 'detail' && <section className={cn(panel, 'space-y-4 p-4')} aria-label={t('mistakeLab.inspector.title')}>{inspectorNode}</section>}
+              </div>
             </div>
 
-            {/* Right: inspector for the selected mistake */}
-            <aside className={cn(panel, 'space-y-4 p-4 xl:sticky xl:top-2 xl:col-span-5')} aria-label={t('mistakeLab.inspector.title')}>
-              {focused ? (
-                <Inspector
-                  row={focused}
-                  occ={scopedOcc.filter((o) => o.tag.slug === focused.slug)}
-                  moments={latestMoments(scopedOcc, focused.slug, Infinity)}
-                  showAll={momentsExpanded}
-                  onShowAll={(v) => patch({ showAll: v })}
-                  tiers={tiersKnown}
-                  tierPicked={activeTier}
-                  onDelete={deleteOccurrence}
-                  role={role || mainRole}
-                  experiment={experiment}
-                  onExperiment={startExperiment}
-                  onReplay={(o) => navigate(`/record/${o.recordingId}?at=${mistakePlayFromSec({ gameTimeSec: o.gameTimeSec, tagSlug: o.tag.slug, autoDetected: o.autoDetected })}`)}
-                />
-              ) : (
-                <p className="py-8 text-center text-xs text-hextech-text-dim">{t('mistakeLab.inspector.pick')}</p>
-              )}
-            </aside>
+            {/* Right: inspector for the selected mistake (from 1280 px; a tab under) */}
+            {wideLab && (
+              <aside className={cn(panel, 'relative min-h-0 space-y-4 overflow-y-auto p-4 xl:col-span-5')} aria-label={t('mistakeLab.inspector.title')}>
+                {inspectorNode}
+              </aside>
+            )}
           </div>
         </>
       )}

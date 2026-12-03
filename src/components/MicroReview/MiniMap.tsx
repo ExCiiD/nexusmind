@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { gameIconUrl } from '@/components/GameIcon'
 import { useTranslation } from 'react-i18next'
 import { useDdragonVersion } from '@/hooks/useChampionIconUrl'
 import {
@@ -68,16 +69,14 @@ export function MiniMap({ position, team }: { position: Point | null; team: Team
         {([100, 200] as const).map((owner) => TURRETS[owner].map((p, i) => {
           const c = at(p)
           return (
-            <rect
+            <image
               key={`${owner}-${i}`}
-              x={c.x - 0.9}
-              y={c.y - 0.9}
-              width="1.8"
-              height="1.8"
-              rx="0.3"
-              fill={SIDE[owner]}
-              stroke="var(--hextech-black)"
-              strokeWidth="0.35"
+              href={gameIconUrl('tower', { team: owner === 100 ? 'blue' : 'red' })}
+              x={c.x - 1.6}
+              y={c.y - 1.6}
+              width="3.2"
+              height="3.2"
+              data-side={SIDE[owner]}
             />
           )
         }))}
@@ -87,7 +86,7 @@ export function MiniMap({ position, team }: { position: Point | null; team: Team
           return (
             <g key={i}>
               <ellipse cx={c.x} cy={c.y} rx={RADIUS.x} ry={RADIUS.y} fill="none" stroke="var(--hextech-gold)" strokeOpacity="0.7" strokeDasharray="1.5 1.5" strokeWidth="0.5" />
-              <circle cx={c.x} cy={c.y} r="1.6" fill="var(--hextech-gold)" stroke="var(--hextech-black)" strokeWidth="0.4" />
+              <image href={gameIconUrl(i === 0 ? 'baron' : 'dragon')} x={c.x - 2.4} y={c.y - 2.4} width="4.8" height="4.8" />
             </g>
           )
         })}

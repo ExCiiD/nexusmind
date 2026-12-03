@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildPlayerGameStats, buildPlayerRadar, buildPlayerSessionStats, isIsolated, positionAt, ISOLATION_DISTANCE,
+  buildPlayerGameStats, buildPlayerRadar, buildPlayerSessionStats, combinePlayerSessionStats, isIsolated, positionAt, ISOLATION_DISTANCE,
   type TimelinePlayers, type TimelinePlayerSeries,
 } from '../../src/lib/playerSessionStatsCore'
 import { extractTeamTimeline, TEAM_TIMELINE_VERSION } from '../../src/lib/teamTimelineCore'
@@ -170,18 +170,21 @@ describe('radar', () => {
     const opp = stats({ totalDamageDealtToChampions: 15000, goldEarned: 12000, visionScore: 40 })
     const r = buildPlayerRadar(player, opp, 1800)
     const axis = (k: string) => r.find((a) => a.key === k)!
-    expect(r.map((a) => a.key)).toEqual(['damagePerMin', 'goldPerMin', 'csPerMin', 'vision', 'kpPct', 'survival', 'xpPerMin'])
-    expect(axis('damagePerMin')).toMatchObject({ player: 100, opponent: 50 })
-    expect(axis('goldPerMin').player).toBeCloseTo((10000 / 12000) * 100)
-    expect(axis('goldPerMin').opponent).toBe(100)
-    expect(axis('vision')).toMatchObject({ player: 100, opponent: 100 })
+    // Without the values at 15:00 and the first blood, those axes stay out (no fake 0 vs 0).
+    expect(r.map((a) => a.key)).toEqual(['kp', 'kda', 'dmgm', 'eff', 'goldm', 'csm'])
+    expect(axis('dmgm')).toMatchObject({ player: 100, opponent: 50 })
+    expect(axis('goldm').player).toBeCloseTo((10000 / 12000) * 100)
+    expect(axis('goldm').opponent).toBe(100)
+    expect(axis('eff').playerRaw).toBeCloseTo(3)
+    expect(axis('eff').opponentRaw).toBeCloseTo(1.25)
   })
-  it('rewards fewer deaths and handles all-zero axes', () => {
-    const r = buildPlayerRadar(stats({ deaths: 0, visionScore: 0 }), stats({ deaths: 6, visionScore: 0 }), 1800)
-    const survival = r.find((a) => a.key === 'survival')!
-    expect(survival.player).toBe(100)
-    expect(survival.opponent).toBeLessThan(100)
-    expect(r.find((a) => a.key === 'vision')).toMatchObject({ player: 0, opponent: 0 })
+  it('reads the @15 values and the first blood when given: the 10 axes of the Empreinte (DECISIONS 03/12)', () => {
+    const lane = (cs: number, gold: number, xp: number) => ({ cs, gold, xp, level: 9 })
+    const r = buildPlayerRadar(stats({}), stats({}), 1800, { player: { at15: lane(120, 6000, 7000), firstBlood: true }, opponent: { at15: lane(100, 5000, 7000), firstBlood: false } })
+    expect(r.map((a) => a.key)).toEqual(['kp', 'kda', 'dmgm', 'eff', 'goldm', 'csm', 'gold15', 'cs15', 'xp15', 'fb'])
+    expect(r.find((a) => a.key === 'gold15')!.opponent).toBeCloseTo((5000 / 6000) * 100)
+    expect(r.find((a) => a.key === 'fb')).toMatchObject({ player: 100, opponent: 0 })
+    expect(r.find((a) => a.key === 'xp15')).toMatchObject({ player: 100, opponent: 100 })
   })
   it('is empty without opponent', () => {
     expect(buildPlayerRadar(stats({}), null, 1800)).toEqual([])
@@ -195,6 +198,17 @@ describe('session aggregate', () => {
   const g2 = { ...game(undefined), id: 'g2' }
   const g3 = { ...game(alone([kill(1000, 6, 1, 0, 0)]), match({ 1: { challenges: { turretPlatesTaken: 2 } } })), id: 'g3' }
 
+  it('joins several sessions of one player exactly as one session of all their games (Essais « Fiche générale »)', () => {
+    const s1 = buildPlayerSessionStats([g1, g2], members).filter((p) => p.memberId === 'u1')
+    const s2 = buildPlayerSessionStats([g3], members).filter((p) => p.memberId === 'u1')
+    const joined = combinePlayerSessionStats([...s1, ...s2], 'u1')!
+    const [once] = buildPlayerSessionStats([g1, g2, g3], members).filter((p) => p.memberId === 'u1')
+    expect(joined.gamesCounted).toBe(3)
+    expect(joined.total).toEqual(once.total)
+    expect(joined.radar).toEqual(once.radar)
+    expect(combinePlayerSessionStats([], 'u1')).toBeNull()
+  })
+
   it('sums counters over games with a timeline, skips the others cleanly', () => {
     const [top] = buildPlayerSessionStats([g1, g2, g3], members).filter((p) => p.memberId === 'u1')
     expect(top.gamesCounted).toBe(3)
@@ -204,7 +218,8 @@ describe('session aggregate', () => {
     expect(top.total.isolatedDeathsAfter14).toBe(2)
     expect(top.total.plates).toBe(2)
     expect(top.total.base.gamesPlayed).toBe(3)
-    expect(top.radar).toHaveLength(7)
+    // The 6 axes of the line; @15 and FB only where a game knows them (the fixtures' games have no first-blood flag).
+    expect(top.radar.map((a) => a.key).slice(0, 6)).toEqual(['kp', 'kda', 'dmgm', 'eff', 'goldm', 'csm'])
   })
   it('keeps every total null when no game has a timeline', () => {
     const [top] = buildPlayerSessionStats([g2], members).filter((p) => p.memberId === 'u1')

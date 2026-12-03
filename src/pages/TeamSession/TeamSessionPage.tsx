@@ -33,6 +33,7 @@ import type { GroupFundamental, SessionQueueFilter, TeamSession, TeamSessionGame
 import type { TeamSessionReview } from '@/lib/teamSessionReviews'
 import { cn } from '@/lib/utils'
 import type { NameOf } from '@/hooks/useCollab'
+import { TranscriptActions } from '@/components/TeamSession/TranscriptActions'
 
 // 'ranked5' removed (L14, user decision 19/11/2026): never wired, it acted as 'flex'.
 const QUEUE_FILTERS: SessionQueueFilter[] = ['flex', 'scrim', 'all']
@@ -624,6 +625,7 @@ function FinalReviewView({ sessionId, games, reviews, group, canManage, myUserId
                 {review?.transcript && (
                   <p className="line-clamp-3 whitespace-pre-wrap rounded-md bg-hextech-elevated p-2 text-xs text-hextech-text">{review.transcript}</p>
                 )}
+                {review && <TranscriptActions review={review} canManage={canManage} onChanged={() => onChanged()} />}
                 {review?.summary && <p className="text-xs text-hextech-text-bright">{review.summary}</p>}
                 {recordGameId === g.id && (
                   <PostGameReviewPrompt sessionId={sessionId} gameId={g.id} gameLabel={t('teamSession.gameLabel', { defaultValue: 'Game {{n}}', n: i + 1 })}

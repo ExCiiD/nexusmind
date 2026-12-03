@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import type { RadarAxisPoint } from '@/lib/fundamentalsRadarCore'
+import { radarAxisAngle, type RadarAxisPoint } from '@/lib/fundamentalsRadarCore'
+import { RadarSectors } from './RadarSectors'
 
 /**
  * The performance footprint (DECISIONS 02/12): the last 15 games filled gold over the last 40 as a dashed outline;
@@ -16,7 +17,8 @@ export function FootprintRadar({ points, counts, weakest, active, onActive }: { 
   const { t } = useTranslation()
   const n = points.length
   const at = (i: number, r: number) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n
+    // 03/12: the Combat axes centred on the top (RADAR_START_STEPS), Économie bottom right, Laning phase bottom left.
+    const a = radarAxisAngle(i, n)
     return [CX + Math.cos(a) * r, CY + Math.sin(a) * r] as const
   }
   const ring = (f: number) => points.map((_, i) => at(i, R * f).map((v) => v.toFixed(1)).join(',')).join(' ')
@@ -27,6 +29,7 @@ export function FootprintRadar({ points, counts, weakest, active, onActive }: { 
 
   return (
     <svg viewBox={`0 0 ${RW} ${RH}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={t('dashboard.v3.print.aria', { recentCount: counts.recent, olderCount: counts.older, list: points.map((p) => `${p.label} ${p.recentScore ?? '—'} / ${p.snapshotScore ?? '—'}`).join(', ') })} onMouseLeave={() => onActive(null)}>
+      <RadarSectors keys={points.map((p) => p.key)} cx={CX} cy={CY} r={R} labelR={R + 13} />
       {[1, 0.66, 0.33].map((f) => <polygon key={f} points={ring(f)} fill="none" stroke="var(--rule)" />)}
       {points.map((p, i) => { const [x, y] = at(i, R); return <line key={p.key} x1={CX} y1={CY} x2={x} y2={y} stroke="var(--rule)" /> })}
       <polygon className="dash-radar-shape" points={poly('recentScore')} fill="var(--series-gold)" fillOpacity={0.24} stroke="var(--series-gold)" strokeWidth={1.6} />

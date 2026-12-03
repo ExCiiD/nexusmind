@@ -57,6 +57,8 @@ export const analystWebApi: AnalystApi = {
   // § 10
   teamObjectivesGames: (groupId, filters) => analystCore.listTeamObjectivesGames(sb, groupId, filters),
   teamObjectivesGameTimeline: (gameId) => analystCore.loadTeamGameTimeline(sb, gameId, analystMatches),
+  // 03/12: the authors are shown on the web too; « Relire » is the desktop's (it reads the game on the staff's PC).
+  teamSummaryAuthors: (sessionId) => analystCore.listTeamSummaryAuthors(sb, sessionId),
   // § 11
   draftLogList: (groupId) => analystCore.listDrafts(sb, groupId),
   draftLogSyncFromGames: async (groupId) => analystCore.syncDraftsFromGames(sb, groupId, await currentUserId(), await championNameById()),

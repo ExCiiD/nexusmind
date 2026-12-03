@@ -1,4 +1,7 @@
 import { ipcMain } from 'electron'
+import { z } from 'zod'
+import { validatedHandle } from './validate'
+import { withoutReviewNote } from '../noteDeletionCore'
 import { getPrisma } from '../database'
 import { readMatch, readTimeline, roflMatchIdsIn, saveMatch, saveTimeline } from '../matchStore'
 import { platformOfMatchId } from '../gameCatchUpCore'
@@ -110,6 +113,21 @@ export function registerReviewHandlers() {
     const flag = <T extends { matchId: string }>(g: T) => ({ ...g, partialReplay: partial.has(g.matchId) })
     const session = { ...game.session, games: game.session.games.map(flag) }
     return { game: { ...flag(game), session }, session }
+  })
+
+  // 02/12/2026 (« il faut pouvoir supprimer les notes »): one note of my review (timeline, KPI or free text).
+  validatedHandle('review:delete-note', z.tuple([z.string().min(1).max(64), z.union([
+    z.object({ kind: z.literal('timeline'), index: z.number().int().min(0).max(10_000) }),
+    z.object({ kind: z.literal('kpi'), id: z.string().min(1).max(64) }),
+    z.object({ kind: z.literal('free') }),
+  ])]), async (_e, gameId, target) => {
+    const prisma = getPrisma()
+    const review = await prisma.review.findUnique({ where: { gameId }, select: { id: true, timelineNotes: true, kpiNotes: true, freeText: true } })
+    if (!review) return { deleted: false }
+    const patch = withoutReviewNote(review, target)
+    if (!patch) return { deleted: false }
+    await prisma.review.update({ where: { id: review.id }, data: patch })
+    return { deleted: true }
   })
 
   ipcMain.handle('review:delete', async (_event, gameId: string) => {

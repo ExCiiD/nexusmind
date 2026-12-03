@@ -3,8 +3,12 @@ import { sb, currentUserId } from './supabase'
 import { listTeamGuests } from '@/lib/guestDetectData'
 import { guestsMissingFromTeam } from '@/lib/tryoutsLogic'
 import { guestIdOfKey, guestKey } from '@/lib/sessionRosterCore'
-import { forgetSessionGameRows, loadCollectiveStats, loadSessionsReview, readSessionGameRows, readSessionSheetGames } from '@/lib/collectiveStatsData'
+import { forgetSessionGameRows, loadCollectiveStats, loadKpiSeries, loadSessionsReview, readSessionGameRows, readSessionSheetGames, type CollectiveStatsDeps } from '@/lib/collectiveStatsData'
+import type { TrackedKpiRef } from '@/lib/followupKpiSeriesCore'
+import type { FollowupKpiSeries } from '@/lib/teamFollowup'
 import { mergeSessionGames } from '@/lib/sessionCustomGames'
+import { attachLinkedAccounts, listGroupLinkedAccounts } from '@/lib/linkedAccountsCore'
+import type { MemberAccount } from '@/lib/memberMatch'
 import type { SessionsReview, SessionsReviewOptions } from '@/lib/sessionsReviewCore'
 import type { CollectiveStats, CollectiveStatsOptions } from '@/lib/collectiveStatsCore'
 import { currentReference } from '@/lib/rankReference'
@@ -93,7 +97,7 @@ function puuidOf(m: { puuid?: string | null; ign?: string | null; tagLine?: stri
   return p
 }
 
-type StatsMember = { id: string; displayName: string; ign: string | null; role: string; puuid: string | null; region: string | null }
+type StatsMember = { id: string; displayName: string; ign: string | null; tagLine?: string | null; role: string; puuid: string | null; region: string | null; accounts?: readonly MemberAccount[] | null }
 
 /**
  * The group's own roster in the aggregator's shape (only the group's team has stats: teamId === groupId).
@@ -109,13 +113,16 @@ async function rosterOf(groupId: string, teamId: string): Promise<{ id: string; 
   // 02/12: a guest's lane (a trial's target role) wins over the lane the published roster gives them.
   const guestLane = new Map(guests.filter((g) => g.lane && !g.mergedUserId).map((g) => [`${g.gameName}#${g.tagLine}`.toLowerCase(), g.lane as string]))
   const members: StatsMember[] = await Promise.all((team?.members ?? []).map(async (m) => ({
-    id: m.id, displayName: m.displayName, ign: m.ign ?? null,
+    id: m.id, displayName: m.displayName, ign: m.ign ?? null, tagLine: m.tagLine ?? null,
     role: guestLane.get(`${m.ign ?? ''}#${m.tagLine ?? ''}`.toLowerCase()) ?? m.role,
     puuid: await puuidOf(m), region: m.region ?? null,
   })))
+  // 02/12: every member's VERIFIED linked accounts (one member = one player), on the published roster rows.
+  const linked = await listGroupLinkedAccounts(sb, groupId).catch(() => [])
+  if (linked.length) members.splice(0, members.length, ...attachLinkedAccounts(members, linked))
   const known = members.map((m, i) => ({ puuid: m.puuid, ign: m.ign, tagLine: team?.members?.[i]?.tagLine ?? null }))
   for (const g of guestsMissingFromTeam(known, guests)) {
-    members.push({ id: guestKey(g.id), displayName: g.displayName || g.gameName, ign: g.gameName, role: g.lane ?? '', puuid: g.puuid, region: g.platform })
+    members.push({ id: guestKey(g.id), displayName: g.displayName || g.gameName, ign: g.gameName, tagLine: g.tagLine, role: g.lane ?? '', puuid: g.puuid, region: g.platform })
   }
   return { id: teamId, members }
 }
@@ -172,7 +179,19 @@ export async function computeCombinedStatsWeb(groupId: string, teamId: string, o
 
 /** Lot 13: one source and period (docs/contracts/lot13-stats-collectives.md), the shared loader with the web's access. */
 export async function computeCollectiveStatsWeb(groupId: string, teamId: string, opts: CollectiveStatsOptions): Promise<CollectiveStats> {
-  return loadCollectiveStats(`${groupId}|${teamId}`, opts, {
+  return loadCollectiveStats(`${groupId}|${teamId}`, opts, collectiveDepsWeb(groupId, teamId))
+}
+
+/** 03/12 · Lot 19: the tracked KPIs' weekly curves, from the same games as the Stats collectives (the shared loader). */
+export async function computeFollowupKpiSeriesWeb(
+  groupId: string, teamId: string, kpis: readonly TrackedKpiRef[], myUserId: string | null, opts: { weeks?: number; refresh?: boolean } = {},
+): Promise<FollowupKpiSeries> {
+  return loadKpiSeries(`${groupId}|${teamId}`, kpis, collectiveDepsWeb(groupId, teamId), { ...opts, myUserId })
+}
+
+/** The web's access for the shared collective loader. */
+function collectiveDepsWeb(groupId: string, teamId: string): CollectiveStatsDeps {
+  return {
     roster: async () => (await rosterOf(groupId, teamId)).members.map((m) => ({ ...m, guestId: guestIdOfKey(m.id) })),
     listFlexIds: async (puuid, region, sinceSec) => {
       const out: string[] = []
@@ -188,7 +207,7 @@ export async function computeCollectiveStatsWeb(groupId: string, teamId: string,
     reference: () => currentReference(),
     sessions: (fromMs) => readSessionSheetGames(sb, groupId, fromMs),
     onProgress: (done, total) => { for (const cb of collectiveListeners) cb({ teamId, done, total }) },
-  })
+  }
 }
 /** Id list pages per account (100 ids each), as on the desktop. */
 const COLLECTIVE_LIST_PAGES = 10

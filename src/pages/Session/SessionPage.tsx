@@ -3,6 +3,7 @@ import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { severityLevelOf, SEVERITY } from '@/lib/severity'
 import { ChampName } from '@/components/ChampName'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useMinWidth } from '@/hooks/useMinWidth'
 import { SoloPlayerSheet, soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import type { SessionPrefillState } from '@/components/MicroReview/usePrepareSession'
 import { ChampionMatchup } from '@/components/ChampionMatchup'
@@ -44,6 +45,9 @@ type SessionType = 'live' | 'retroactive'
 
 export function SessionPage() {
   const { t } = useTranslation()
+  // 03/12 (the page never scrolls): the active session's blocks are tabs; under 1280 px the side column is one of them.
+  const wideSession = useMinWidth(1280)
+  const [sessionTab, setSessionTab] = useState<'games' | 'brief' | 'side'>('games')
   const FUNDAMENTALS = useLocalizedFundamentals()
   const activeSession = useSessionStore((s) => s.activeSession)
   const loadActiveSession = useSessionStore((s) => s.loadActiveSession)
@@ -463,10 +467,89 @@ export function SessionPage() {
 
     if (sheetParams.get('sheet') === '1') return <SoloPlayerSheet games={activeSession.games} sessionId={activeSession.id} onBack={() => navigate('/session')} />
 
+    const sessionTabs: Array<{ id: 'games' | 'brief' | 'side'; label: string }> = [
+      { id: 'games', label: t('session.gamesList.title') },
+      { id: 'brief', label: t('assistant.title.session') },
+      ...(wideSession ? [] : [{ id: 'side' as const, label: t('session.betweenGames.title') }]),
+    ]
+    const shownTab = sessionTab === 'side' && wideSession ? 'games' : sessionTab
+    const sideBlocks = (
+      <>
+        <BetweenGames games={activeSession.games} />
+        {/* The session summary sits here (short), the assistant gets the main column's width (layout audit 02/12). */}
+        {activeSession.games.length > 0 && (
+          <SessionInsightPanel
+            games={activeSession.games}
+            objectiveIds={activeSession.objectiveIds}
+          />
+        )}
+        <div className="flex flex-col items-stretch gap-2">
+          <Button onClick={() => navigate('/review')}>{t('session.reviewLatest')}</Button>
+          <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}
+            onClick={() => navigate('/session?sheet=1')}>
+            {t('playerSheet.myStats')}
+          </Button>
+          <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
+          {activeSession.games.length > 0 && (() => {
+            const wins = activeSession.games.filter((g) => g.win).length
+            const losses = activeSession.games.length - wins
+            let objectiveIds: string[] = []
+            try { objectiveIds = JSON.parse(activeSession.objectiveIds) } catch { objectiveIds = [activeSession.objectiveId] }
+            let selectedKpiIds: string[] = []
+            try { selectedKpiIds = JSON.parse(activeSession.selectedKpiIds) } catch { /* ignore */ }
+            return (
+              <ShareSessionButton
+                data={{
+                  objectiveId: activeSession.objectiveId,
+                  objectiveIds,
+                  selectedKpiIds,
+                  subObjective: activeSession.subObjective,
+                  customNote: activeSession.customNote,
+                  date: activeSession.date,
+                  wins,
+                  losses,
+                  gamesPlayed: activeSession.games.length,
+                  aiSummary: activeSession.aiSummary,
+                  sessionConclusion: activeSession.sessionConclusion,
+                  games: activeSession.games.map((g) => ({
+                    champion: g.champion,
+                    opponentChampion: g.opponentChampion,
+                    win: g.win,
+                    kills: g.kills,
+                    deaths: g.deaths,
+                    assists: g.assists,
+                    cs: g.cs,
+                    visionScore: g.visionScore,
+                    duration: g.duration,
+                    gameEndAt: g.gameEndAt,
+                    review: g.review
+                      ? { kpiScores: g.review.kpiScores, freeText: g.review.freeText, aiSummary: g.review.aiSummary, timelineNotes: g.review.timelineNotes }
+                      : null,
+                  })),
+                }}
+              />
+            )
+          })()}
+
+          <MatchHistoryPicker onImported={loadActiveSession} />
+        </div>
+        <div className="space-y-2 border-t border-rule pt-4 text-center">
+          <Button variant="ghost" onClick={handleEnd} disabled={ending} className="w-full">
+            {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.endSession')}
+          </Button>
+          <p className="text-xs text-ink-low">{t('session.endNote')}</p>
+          <Button variant="destructive" size="sm" onClick={() => setCancelDialogOpen(true)} disabled={cancelling}>
+            {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.cancelSession', { defaultValue: 'Cancel Session' })}
+          </Button>
+        </div>
+      </>
+    )
+
     return (
-      <div className="animate-fade-in">
+      <div className="flex h-full min-h-0 flex-col animate-fade-in">
         {/* Layout audit 02/12: the header on one line (title, status), the objective and the counter on one row, 12 px
-            between blocks, the session summary and the assistant side by side, the side column sticky. */}
+            between blocks. 03/12: the page never scrolls — games, the assistant's brief (and under 1280 px the side
+            column) are tabs whose panel scrolls inside. */}
         <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
           <h1 className="t-page">{t('session.activeTitle')}</h1>
           <p className="flex items-center gap-2 text-sm text-ink">
@@ -475,8 +558,8 @@ export function SessionPage() {
             {activeSession.autoStarted && <span className="text-ink-low" data-testid="auto-session-badge">· {t('session.autoBadge')}</span>}
           </p>
         </div>
-        <div className="mt-3 grid gap-x-8 gap-y-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-3">
+        <div className="mt-3 grid min-h-0 flex-1 gap-x-8 gap-y-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="flex min-h-0 min-w-0 flex-col gap-3">
 
             <section aria-label={t('session.objectiveLabel')} className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
@@ -494,82 +577,33 @@ export function SessionPage() {
               </div>
             </section>
 
-            {/* Game list */}
-            <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
-            <p className="border-b border-rule pb-3 text-sm text-ink-low">{t('session.nextGameWaiting', { n: activeSession.games.length + 1 })}</p>
-
-            <AssistantCard moment="session" refreshKey={activeSession.games.length} />
+            <div role="tablist" aria-label={t('session.tabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
+              {sessionTabs.map((x) => (
+                <button key={x.id} type="button" role="tab" id={`session-tab-${x.id}`} aria-selected={shownTab === x.id} aria-controls="session-tabpanel" onClick={() => setSessionTab(x.id)}
+                  className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                    shownTab === x.id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            {/* relative: absolute descendants (sr-only labels) stay inside this scroll, not the page's. */}
+            <div id="session-tabpanel" role="tabpanel" aria-labelledby={`session-tab-${shownTab}`} className="relative min-h-0 flex-1 overflow-y-auto">
+              {shownTab === 'games' && (
+                <>
+                  <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
+                  <p className="pt-3 text-sm text-ink-low">{t('session.nextGameWaiting', { n: activeSession.games.length + 1 })}</p>
+                </>
+              )}
+              {shownTab === 'brief' && <AssistantCard moment="session" refreshKey={activeSession.games.length} />}
+              {shownTab === 'side' && <div className="max-w-xl space-y-4">{sideBlocks}</div>}
+            </div>
           </div>
 
-          <aside className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start xl:border-l xl:border-rule xl:pl-6" aria-label={t('session.betweenGames.title')}>
-            <BetweenGames games={activeSession.games} />
-            {/* The session summary sits here (short), the assistant gets the main column's width (layout audit 02/12). */}
-            {activeSession.games.length > 0 && (
-              <SessionInsightPanel
-                games={activeSession.games}
-                objectiveIds={activeSession.objectiveIds}
-              />
-            )}
-            <div className="flex flex-col items-stretch gap-2">
-              <Button onClick={() => navigate('/review')}>{t('session.reviewLatest')}</Button>
-              <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}
-                onClick={() => navigate('/session?sheet=1')}>
-                {t('playerSheet.myStats')}
-              </Button>
-              <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
-              {activeSession.games.length > 0 && (() => {
-                const wins = activeSession.games.filter((g) => g.win).length
-                const losses = activeSession.games.length - wins
-                let objectiveIds: string[] = []
-                try { objectiveIds = JSON.parse(activeSession.objectiveIds) } catch { objectiveIds = [activeSession.objectiveId] }
-                let selectedKpiIds: string[] = []
-                try { selectedKpiIds = JSON.parse(activeSession.selectedKpiIds) } catch { /* ignore */ }
-                return (
-                  <ShareSessionButton
-                    data={{
-                      objectiveId: activeSession.objectiveId,
-                      objectiveIds,
-                      selectedKpiIds,
-                      subObjective: activeSession.subObjective,
-                      customNote: activeSession.customNote,
-                      date: activeSession.date,
-                      wins,
-                      losses,
-                      gamesPlayed: activeSession.games.length,
-                      aiSummary: activeSession.aiSummary,
-                      sessionConclusion: activeSession.sessionConclusion,
-                      games: activeSession.games.map((g) => ({
-                        champion: g.champion,
-                        opponentChampion: g.opponentChampion,
-                        win: g.win,
-                        kills: g.kills,
-                        deaths: g.deaths,
-                        assists: g.assists,
-                        cs: g.cs,
-                        visionScore: g.visionScore,
-                        duration: g.duration,
-                        gameEndAt: g.gameEndAt,
-                        review: g.review
-                          ? { kpiScores: g.review.kpiScores, freeText: g.review.freeText, aiSummary: g.review.aiSummary, timelineNotes: g.review.timelineNotes }
-                          : null,
-                      })),
-                    }}
-                  />
-                )
-              })()}
-
-              <MatchHistoryPicker onImported={loadActiveSession} />
-            </div>
-            <div className="space-y-2 border-t border-rule pt-4 text-center">
-              <Button variant="ghost" onClick={handleEnd} disabled={ending} className="w-full">
-                {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.endSession')}
-              </Button>
-              <p className="text-xs text-ink-low">{t('session.endNote')}</p>
-              <Button variant="destructive" size="sm" onClick={() => setCancelDialogOpen(true)} disabled={cancelling}>
-                {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.cancelSession', { defaultValue: 'Cancel Session' })}
-              </Button>
-            </div>
-          </aside>
+          {wideSession && (
+            <aside className="relative min-h-0 min-w-0 space-y-4 overflow-y-auto border-l border-rule pl-6" aria-label={t('session.betweenGames.title')}>
+              {sideBlocks}
+            </aside>
+          )}
         </div>
 
         {/* End session analysis dialog */}

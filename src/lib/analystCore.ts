@@ -7,10 +7,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   DossierSnapshot, DraftLogEntry, DraftLogInput, DraftLogPatch, OpponentDossier, OpponentDossierInput, OpponentDossierView,
-  TeamGameSource, TeamGameTimeline, TeamObjectivesFilters, TeamObjectivesGameRef, TeamTimelineUnavailable,
+  TeamGameSource, TeamGameTimeline, TeamObjectivesFilters, TeamObjectivesGameRef, TeamSummaryAuthor, TeamTimelineUnavailable,
 } from './analyst'
 import { opponentKeyOf } from './analyst'
-import { hasWardEvents, hasObjectiveRules, extractTeamTimeline, hasCurrentPlayers, isCurrentTimeline, summarizeTeamObjectives } from './teamTimelineCore'
+import { hasWardEvents, hasObjectiveRules, extractTeamTimeline, hasCurrentPlayers, isCurrentTimeline, summarizeTeamObjectives, wantsMinimapReread } from './teamTimelineCore'
 import { draftFromMatch, draftOpponentKey } from './draftLogCore'
 import {
   assembleDossierView, DOSSIER_SNAPSHOT_VERSION, duosOf, poolChangeOf, recentFormOf, scoutingFor, type PlayerRankedGame,
@@ -103,15 +103,20 @@ async function memberRiotIds(sb: SupabaseClient, groupId: string): Promise<{ rio
  */
 export async function loadTeamGameTimeline(sb: SupabaseClient, gameId: string, riot: RiotMatchFetchers,
   /** withPlayers: also re-extract a cached summary that lacks the per-player block (individual stats), on demand only. */
-  opts: { withPlayers?: boolean; /** also the ward events (collective stats) */ withWards?: boolean; /** only from the raw timeline kept locally: no Riot read at all */ localOnly?: boolean } = {},
+  opts: { withPlayers?: boolean; /** also the ward events (collective stats) */ withWards?: boolean; /** only from the raw timeline kept locally: no Riot read at all */ localOnly?: boolean
+    /** 03/12: also re-extract a summary read on the timeline alone when this machine holds the game's minimap reading. */
+    preferMinimap?: boolean
+    /** 03/12 (staff « Relire », Cyber): always re-extract, and write with p_force (migration 20261203150000). */
+    force?: boolean } = {},
 ): Promise<TeamGameTimeline | TeamTimelineUnavailable> {
   const { data: game, error } = await sb.from('team_session_games')
     .select('id, session_id, match_id, match_json, our_team_id, enemy_team_name, timeline_summary').eq('id', gameId).maybeSingle()
   if (error) fail(error, 'game')
   if (!game) throw new Error('NOT_FOUND')
-  if (isCurrentTimeline(game.timeline_summary)
+  if (!opts.force && isCurrentTimeline(game.timeline_summary)
     && (!opts.withPlayers || hasCurrentPlayers(game.timeline_summary))
-    && (!opts.withWards || (hasWardEvents(game.timeline_summary) && hasObjectiveRules(game.timeline_summary)))) return game.timeline_summary
+    && (!opts.withWards || (hasWardEvents(game.timeline_summary) && hasObjectiveRules(game.timeline_summary)))
+    && !(opts.preferMinimap && wantsMinimapReread(game.timeline_summary, game.match_id))) return game.timeline_summary
 
   const { data: session, error: sErr } = await sb.from('team_sessions').select('group_id, calendar_event_id').eq('id', game.session_id).maybeSingle()
   if (sErr) fail(sErr, 'session')
@@ -155,8 +160,23 @@ export async function loadTeamGameTimeline(sb: SupabaseClient, gameId: string, r
   if (!summary) return { unavailable: 'no-timeline' }
   // Best effort, through the RPC (CyberSecurity S19-13: the staff, the session's managers or the game's author). Any
   // other reader, or a failed write, just returns the summary: the next allowed reader caches it.
-  await sb.rpc('set_team_game_timeline_summary', { p_game: gameId, p_summary: summary }).then(() => undefined, () => undefined)
+  // p_force only when asked: the other calls stay valid against the RPC before 20261203150000.
+  await sb.rpc('set_team_game_timeline_summary', { p_game: gameId, p_summary: summary, ...(opts.force ? { p_force: true } : {}) }).then(() => undefined, () => undefined)
   return summary
+}
+
+/**
+ * 03/12 (Cyber, migration 20261203150000): who wrote each summary of a session's games (timeline_summary_by, written by
+ * the RPC only) and what it was read from (players.positions). Null while the column does not exist (migration not
+ * applied): the staff screen then hides the block.
+ */
+export async function listTeamSummaryAuthors(sb: SupabaseClient, sessionId: string): Promise<TeamSummaryAuthor[] | null> {
+  const { data, error } = await sb.from('team_session_games')
+    .select('id, timeline_summary_by, positions:timeline_summary->players->>positions').eq('session_id', sessionId)
+  if (error) return null
+  return ((data ?? []) as Array<{ id: string; timeline_summary_by: string | null; positions: string | null }>).map((r) => ({
+    gameId: r.id, by: r.timeline_summary_by ?? null, source: r.positions === 'minimap' || r.positions === 'timeline' ? r.positions : null,
+  }))
 }
 
 // ── § 11 Draft log ───────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -12,11 +12,11 @@ import {
   TrendingUp,
   Settings,
   Lightbulb,
-  ArrowRight,
   Sparkles,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { RiotLegalNotice } from '@/components/legal/RiotLegalNotice'
+import { cn } from '@/lib/utils'
 
 interface FeatureSectionProps {
   icon: LucideIcon
@@ -58,15 +58,14 @@ const FEATURE_KEYS: Array<{ key: string; icon: LucideIcon }> = [
   { key: 'settings', icon: Settings },
 ]
 
+type HelpTab = 'what-is' | 'workflow' | 'features' | 'tips'
+
 export function HelpPage() {
   const { t } = useTranslation()
-  const sectionRefs = useRef<Record<string, HTMLElement | null>>({})
+  // 03/12 (the page never scrolls): the table of contents became tabs; a long tab scrolls in its panel.
+  const [tab, setTab] = useState<HelpTab>('what-is')
 
-  const scrollTo = (id: string) => {
-    sectionRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  const tocItems = [
+  const tocItems: Array<{ id: HelpTab; label: string }> = [
     { id: 'what-is', label: t('help.whatIs.title') },
     { id: 'workflow', label: t('help.workflow.title') },
     { id: 'features', label: t('help.featuresTitle') },
@@ -77,10 +76,9 @@ export function HelpPage() {
   const tipItems = t('help.tips.items', { returnObjects: true }) as string[]
 
   return (
-    // Layout audit 02/12: a long page by nature (legitimate scroll), so: the header on one line, the table of contents
-    // as a sticky row of chips, « what is Ascend » and the workflow side by side, the feature cards in balanced columns
-    // (no hole under the short ones), 12 px between blocks.
-    <div className="space-y-3 animate-fade-in">
+    // Layout audit 02/12: the header on one line, the feature cards in balanced columns (no hole under the short ones).
+    // 03/12: the page never scrolls — one tab per part, the panel scrolls inside.
+    <div className="flex h-full min-h-0 flex-col gap-3 animate-fade-in">
       <div className="flex min-h-10 items-baseline gap-3">
         <h1 className="font-display flex shrink-0 items-center gap-3 text-2xl font-bold text-hextech-gold-bright">
           <HelpCircle className="h-6 w-6" />
@@ -89,24 +87,29 @@ export function HelpPage() {
         <p className="truncate text-sm text-hextech-text">{t('help.subtitle')}</p>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 py-1.5 backdrop-blur-sm">
-          <nav className="flex flex-wrap items-center gap-2" aria-label={t('help.toc')}>
-            <span className="text-xs text-ink-low">{t('help.toc')}</span>
+      <div role="tablist" aria-label={t('help.toc')} className="flex shrink-0 flex-wrap gap-1 border-b border-rule">
             {tocItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => scrollTo(item.id)}
-                className="flex items-center gap-1.5 rounded-md border border-hextech-border-dim bg-hextech-elevated/50 px-3 py-1.5 text-xs text-hextech-text transition-colors hover:border-hextech-gold/40 hover:text-hextech-gold-bright"
+                type="button"
+                role="tab"
+                id={`help-tab-${item.id}`}
+                aria-selected={tab === item.id}
+                aria-controls="help-tabpanel"
+                onClick={() => setTab(item.id)}
+                className={cn('-mb-px flex h-9 items-center border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                  tab === item.id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}
               >
-                <ArrowRight className="h-3 w-3" />
                 {item.label}
               </button>
             ))}
-          </nav>
       </div>
 
+      {/* relative: absolute descendants stay inside this scroll, not the page's. */}
+      <div id="help-tabpanel" role="tabpanel" aria-labelledby={`help-tab-${tab}`} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto">
       {/* What is Ascend */}
-      <section ref={(el) => { sectionRefs.current['what-is'] = el }}>
+      {tab === 'what-is' && (
+      <section>
         <Card className="border-hextech-gold/20 bg-gradient-to-br from-hextech-dark to-hextech-elevated/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -122,10 +125,11 @@ export function HelpPage() {
           </CardContent>
         </Card>
       </section>
+      )}
 
-      <div className="grid items-start gap-3 lg:grid-cols-2">
       {/* How it works - Workflow */}
-      <section ref={(el) => { sectionRefs.current['workflow'] = el }}>
+      {tab === 'workflow' && (
+      <section>
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">{t('help.workflow.title')}</CardTitle>
@@ -145,9 +149,11 @@ export function HelpPage() {
           </CardContent>
         </Card>
       </section>
+      )}
 
       {/* Tips */}
-      <section ref={(el) => { sectionRefs.current['tips'] = el }}>
+      {tab === 'tips' && (
+      <section>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -167,13 +173,11 @@ export function HelpPage() {
           </CardContent>
         </Card>
       </section>
-      </div>
+      )}
 
       {/* Feature-by-feature guide */}
-      <section ref={(el) => { sectionRefs.current['features'] = el }}>
-        <h2 className="font-display text-lg font-semibold text-hextech-gold-bright mb-3">
-          {t('help.featuresTitle')}
-        </h2>
+      {tab === 'features' && (
+      <section>
         <div className="gap-3 lg:columns-2 2xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
           {FEATURE_KEYS.map(({ key, icon }) => (
             <FeatureSection
@@ -186,10 +190,11 @@ export function HelpPage() {
           ))}
         </div>
       </section>
+      )}
 
-
-      {/* R7: Riot's legal notice. */}
-      <RiotLegalNotice withTitle className="rounded-lg border border-hextech-border-dim p-4" />
+      {/* R7: Riot's legal notice (with « what is Ascend »). */}
+      {tab === 'what-is' && <RiotLegalNotice withTitle className="rounded-lg border border-hextech-border-dim p-4" />}
+      </div>
     </div>
   )
 }

@@ -9,6 +9,12 @@
 /assets/*
   Cache-Control: public, max-age=604800
 
+/invite
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
 /demo/*
   ! Content-Security-Policy
   ! X-Frame-Options

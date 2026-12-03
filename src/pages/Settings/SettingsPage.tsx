@@ -240,15 +240,16 @@ export function SettingsPage() {
   const setRecPart = (id: RecPart) => setParams((p) => { const n = new URLSearchParams(p); n.set('rec', id); return n }, { replace: true })
 
   return (
-    <div className="mx-auto max-w-[1280px] animate-fade-in">
+    // 03/12 (the page never scrolls): the section tabs stay, the section's cards scroll in their own area.
+    <div className="mx-auto flex h-full min-h-0 max-w-[1280px] flex-col animate-fade-in">
       {/* Layout audit 02/12: the header on one line, the 5 sections as tabs on top (the side menu was stretched over
           the whole page), the content on the full width. */}
       <div className="flex min-h-10 items-baseline gap-3">
         <h1 className="t-page shrink-0">{t('settings.title')}</h1>
         <p className="truncate text-sm text-ink-low">{t('settings.subtitle')}</p>
       </div>
-      <div className="mt-2 space-y-3">
-        <nav aria-label={t('settings.sections.label')} className="sticky top-0 z-20 -mx-1 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 backdrop-blur-sm">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
+        <nav aria-label={t('settings.sections.label')} className="sticky top-0 z-20 -mx-1 shrink-0 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 backdrop-blur-sm">
           <ul className="flex gap-1 overflow-x-auto border-b border-rule">
             {SECTIONS.map((id) => (
               <li key={id}>
@@ -274,7 +275,7 @@ export function SettingsPage() {
         </nav>
         {/* Chief 02/12 (1920 / 2000 px checks): CSS columns where the cards can balance (Comptes, Enregistrement); Vidéos
             stacks its 2 cards; Confidentialité puts its 2 short cards side by side, the danger zone under them. */}
-        <div className={cn('min-w-0', section === 'apparence' || section === 'videos' ? 'space-y-3' : section === 'confidentialite' ? 'gap-x-3 xl:grid xl:grid-cols-2' : 'gap-3 xl:columns-2')}>
+        <div className={cn('relative min-h-0 min-w-0 flex-1 overflow-y-auto', section === 'apparence' || section === 'videos' ? 'space-y-3' : section === 'confidentialite' ? 'gap-x-3 lg:grid lg:grid-cols-2' : 'gap-3 lg:columns-2')}>
       <Sec id="apparence" active={section}>
       {/* Appearance */}
       <AppearanceCard />
@@ -1068,6 +1069,7 @@ export function SettingsPage() {
               'space-y-3 rounded-lg border border-hextech-gold/20 bg-hextech-gold/5 p-4',
             )}>
               <p className="text-xs text-hextech-text-dim">{t('settings.accounts.addDesc')}</p>
+              <p className="text-xs text-hextech-text-dim">{t('settings.accounts.groupVisibility')}</p>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs">{t('settings.accounts.gameName')}</Label>

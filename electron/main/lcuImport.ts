@@ -10,8 +10,10 @@ import { extractPlayerStats } from './riotClient'
 import { getChampionIdToKey } from './dataDragon'
 import { isRoflMatch } from './roflCore'
 import { fillChampExperience, isLcuMatch, lcuGameToMatch, lcuTimelineToV5, matchIdOfLcuGame, riotIdKey } from './lcuCore'
+import { applyCustomPositions, isCustomGame } from '../../src/lib/customPositionsCore'
 import { lcuGame, lcuRecentGames, lcuTimeline } from './lcuClient'
 import { provisionalStartMs } from './strandedGamesCore'
+import { knownAppPuuids, knownRosterRoles } from './appPuuids'
 
 export type LcuImportResult =
   | { ok: true; gameId: string; matchId: string; win: boolean; queueType: string; match: any; selfTeamId: 100 | 200 }
@@ -50,11 +52,9 @@ export async function importCustomFromLcu(localGameId: string, riotMatchId: stri
   }
   if (!self) return { ok: false, reason: 'player-not-found' }
 
-  // The app puuids by Riot ID: this PC's accounts, then the players of its rosters (team stats find their players).
-  const appPuuids = new Map<string, string>()
-  const members = await prisma.teamMember.findMany({ where: { puuid: { not: null } }, select: { ign: true, tagLine: true, puuid: true } }).catch(() => [])
-  for (const m of members) if (m.puuid && m.ign) appPuuids.set(riotIdKey(m.ign, m.tagLine), m.puuid)
-  for (const a of own) if (a.puuid && a.gameName) appPuuids.set(riotIdKey(a.gameName, a.tagLine), a.puuid)
+  // The app puuids by Riot ID: the players of this PC's rosters, the members and guests of its groups (verified puuids,
+  // 02/12), then this PC's accounts (appPuuids.ts). Only a player unknown to all of them stays lcu-unknown-<n>.
+  const appPuuids = await knownAppPuuids(own)
   const selfId = ids.find((x) => x?.participantId === self!.participantId)?.player
   if (selfId) appPuuids.set(riotIdKey(selfId.gameName, selfId.tagLine), self.puuid)
 
@@ -67,6 +67,12 @@ export async function importCustomFromLcu(localGameId: string, riotMatchId: stri
     if (timeline) fillChampExperience(match, timeline)
   } catch {
     return { ok: false, reason: 'bad-data' }
+  }
+  // 03/12: a custom game's positions, deduced again with the timeline (minutes 2-10) and this PC's roster roles.
+  if (isCustomGame(match)) {
+    const roles = await knownRosterRoles()
+    const decisions = applyCustomPositions(match, timeline?.info?.frames ?? null, (p: any) => roles.get(riotIdKey(p.riotIdGameName, p.riotIdTagline)))
+    console.log(`[lcu] ${riotMatchId} positions: ${decisions.map((d) => `${d.participantId}=${d.position || '?'}(${d.decidedBy.join('+')})`).join(' ')}`)
   }
   const stats = extractPlayerStats(match, self.puuid)
   if (!stats) return { ok: false, reason: 'player-not-found' }

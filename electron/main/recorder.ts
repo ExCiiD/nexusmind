@@ -7,6 +7,7 @@ import { getPrisma } from './database'
 import { clipFfmpegTimeoutMs } from './clipCore'
 import { clipAudioArgs, parseAudioCodec } from './remuxCore'
 import { trackChild } from './busyWork'
+import { mb, secs, youtubeLog } from './youtubeLog'
 
 /**
  * Resolves which ffmpeg binary to use, in priority order:
@@ -674,6 +675,7 @@ export async function createClip(options: ClipOptions): Promise<string | null> {
   // pathological cases (e.g. open-GOP captures), fail outright.
   // Recordings finalised since 29/11/2026 keep their Opus audio (remuxCore.ts): a clip, which leaves Ascend, gets AAC.
   const audioArgs = clipAudioArgs(await probeAudioCodec(options.filePath))
+  const cutStarted = Date.now()
   const copyAttempt = await runFfmpeg([
     '-ss', String(startSecs),
     '-to', String(endSecs),
@@ -686,6 +688,7 @@ export async function createClip(options: ClipOptions): Promise<string | null> {
     outputPath,
   ], clipFfmpegTimeoutMs(options.endMs - options.startMs, false))
   if (copyAttempt.code === 0 && existsSync(outputPath) && getFileSize(outputPath) > 0) {
+    youtubeLog(`clip cut: copied in ${secs(Date.now() - cutStarted)} s, ${secs(options.endMs - options.startMs)} s of video, ${mb(getFileSize(outputPath))} MB`)
     return outputPath
   }
   // The copy attempt left a junk file behind (zero-byte or invalid).
@@ -693,13 +696,15 @@ export async function createClip(options: ClipOptions): Promise<string | null> {
   console.warn('[createClip] -c copy failed (code=%s), falling back to re-encode:', copyAttempt.code, copyAttempt.stderrTail.slice(-300))
 
   // Fallback — re-encode with libx264. Slower but frame-accurate.
-  // `-ss` after `-i` forces ffmpeg to decode up to the start point,
-  // guaranteeing the cut hits the exact frame instead of snapping
-  // backwards to a keyframe.
+  // 03/12/2026 (a 13 s clip took over 3 minutes): `-ss` BEFORE `-i`. After `-i`, ffmpeg decoded the whole game up
+  // to the clip's start (minutes for a clip late in a game). Before `-i` while re-encoding, ffmpeg jumps to the
+  // keyframe before the start and drops the frames up to it (accurate_seek, on by default): the same exact frame,
+  // in seconds. `-t` (a duration) because `-to` would then count from the jump.
+  const reStarted = Date.now()
   const reAttempt = await runFfmpeg([
-    '-i', options.filePath,
     '-ss', String(startSecs),
-    '-to', String(endSecs),
+    '-i', options.filePath,
+    '-t', String(endSecs - startSecs),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
     '-c:a', 'aac', '-b:a', '160k',
     '-movflags', '+faststart',
@@ -707,8 +712,10 @@ export async function createClip(options: ClipOptions): Promise<string | null> {
     outputPath,
   ], clipFfmpegTimeoutMs(options.endMs - options.startMs, true))
   if (reAttempt.code === 0 && existsSync(outputPath) && getFileSize(outputPath) > 0) {
+    youtubeLog(`clip cut: copy failed (code ${copyAttempt.code}), re-encoded in ${secs(Date.now() - reStarted)} s, ${mb(getFileSize(outputPath))} MB`)
     return outputPath
   }
+  youtubeLog(`clip cut: failed (copy code ${copyAttempt.code}, re-encode code ${reAttempt.code})`)
   console.warn('[createClip] re-encode fallback failed too (code=%s):', reAttempt.code, reAttempt.stderrTail.slice(-300))
   try { if (existsSync(outputPath)) unlinkSync(outputPath) } catch { /* ignore */ }
   return null
