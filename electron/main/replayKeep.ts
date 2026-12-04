@@ -14,9 +14,9 @@
  * starts again). The replay window is NOT closed by Ascend: the next replay waits until the player closes it (à vérifier
  * sur un vrai client: whether the client closes it by itself at the end).
  */
-import { app, BrowserWindow } from 'electron'
-import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { app, BrowserWindow, shell } from 'electron'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { getPrisma } from './database'
 import { defaultReplayDir, readRoflFile } from './roflImport'
 import { matchIdFromRoflName } from './roflCore'
@@ -26,9 +26,10 @@ import { lcuGameflowPhase, lcuReplayConfiguration } from './lcuClient'
 import { liveClientGet } from './gameDetector'
 import { getActiveRecorder } from './recorderBackend'
 import { probeReadable, waitUntilReadable, type RecordingSettings } from './recorder'
-import { setReplayPlayback } from './replayPlayback'
+import { replayLog } from './replayLog'
+import { clearReplayPlaybackOnPhase, errorCode, setReplayPlayback } from './replayPlayback'
 import {
-  START_TIMEOUT_MS, cancelKeep, enqueueKeep, failKeep, finishKeep, keepPatchStatus, keepTick, nextKeep, parseKeepQueue, retryKeep, startKeep,
+  START_TIMEOUT_MS, cancelKeep, enqueueKeep, failKeep, finishKeep, keepPatchStatus, keepTick, nextKeep, parseKeepQueue, requeueKeep, retryKeep, startKeep, trashableOf,
   type KeepCandidate, type KeepItem, type KeepPatchStatus,
 } from './replayKeepCore'
 
@@ -39,7 +40,17 @@ export interface ReplayKeepView extends KeepPatchStatus {
   queue: Array<KeepItem & { candidate: KeepCandidate | null }>
   /** What the running replay is doing now. */
   phase: 'idle' | 'waiting-client' | 'launching' | 'recording' | 'saving' | 'waiting-close'
+  /** The replay being recorded: when its recording started, and where the replay is (game time). */
+  running: KeepRunning | null
+  /** « Pause »: the queue waits where it is (the replay that was playing starts again from its start on « Reprendre »). */
+  paused: boolean
+  /** « Mettre en pause si je lance une partie »: always on (a queue, a champion select or a game stops the recording). */
+  pausesForGames: true
+  /** The .rofl of the Replays folder already kept as a video: they may go to the Recycle Bin (replayKeepTrash). */
+  trashable: KeepCandidate[]
 }
+
+export interface KeepRunning { key: string; startedAt: number; gameTimeSec: number | null; durationSec: number }
 
 // ── Candidates ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -111,19 +122,29 @@ let loaded = false
 let phase: ReplayKeepView['phase'] = 'idle'
 let running = false
 let cancelRequested = false
+let paused = false
+let pauseRequested = false
+let runningInfo: KeepRunning | null = null
+/** The player asked the run to stop: « Annuler » or « Pause ». */
+const stopWanted = () => cancelRequested || pauseRequested
 const queueFile = () => join(app.getPath('userData'), 'replay-keep-queue.json')
 
 function load(): void {
   if (loaded) return
   loaded = true
-  try { if (existsSync(queueFile())) queue = parseKeepQueue(JSON.parse(readFileSync(queueFile(), 'utf8'))) } catch { queue = [] }
+  try {
+    if (!existsSync(queueFile())) return
+    const raw = JSON.parse(readFileSync(queueFile(), 'utf8'))
+    queue = parseKeepQueue(Array.isArray(raw) ? raw : raw?.queue)
+    paused = !Array.isArray(raw) && raw?.paused === true
+  } catch { queue = [] }
 }
 function save(): void {
   try {
     const tmp = queueFile() + '.tmp'
-    writeFileSync(tmp, JSON.stringify(queue))
+    writeFileSync(tmp, JSON.stringify({ queue, paused }))
     renameSync(tmp, queueFile())
-  } catch (err) { console.warn('[replay-keep] queue not saved:', (err as Error)?.message) }
+  } catch (err) { console.warn('[replay-keep] queue not saved:', errorCode(err)) }
 }
 
 /** What the screen shows: the patch status, the queue with its replays, and what the running one is doing. */
@@ -131,7 +152,11 @@ export async function replayKeepStatus(): Promise<ReplayKeepView> {
   load()
   const [{ list }, conf] = await Promise.all([allCandidates(), lcuReplayConfiguration().catch(() => null)])
   const byKey = new Map(list.map((c) => [c.key, c]))
-  return { ...keepPatchStatus(list, conf?.gameVersion ?? null, !!conf?.patching), queue: queue.map((q) => ({ ...q, candidate: byKey.get(q.key) ?? null })), phase }
+  return {
+    ...keepPatchStatus(list, conf?.gameVersion ?? null, !!conf?.patching),
+    queue: queue.map((q) => ({ ...q, candidate: byKey.get(q.key) ?? null })),
+    phase, running: runningInfo, paused, pausesForGames: true, trashable: trashableOf(list),
+  }
 }
 
 function changed(): void {
@@ -141,23 +166,79 @@ function changed(): void {
 }
 
 /** « Relire et enregistrer » these replays (keys from replayKeepStatus). */
-export function enqueueReplayKeep(keys: string[]): { queued: number } {
+export async function enqueueReplayKeep(keys: string[]): Promise<{ queued: number }> {
   load()
+  // Cyber R2: only the replays this PC lists (its Replays folder, its outside series), 200 at most.
+  const known = new Set((await allCandidates()).list.map((c) => c.key))
+  const asked = [...new Set(keys)].filter((k) => known.has(k)).slice(0, KEEP_ENQUEUE_MAX)
   const before = queue.filter((q) => q.state === 'pending').length
-  queue = enqueueKeep(queue, keys, Date.now())
+  queue = enqueueKeep(queue, asked, Date.now())
+  replayLog(`keep: ${asked.length} replay(s) asked${asked.length < keys.length ? ` (${keys.length - asked.length} unknown or over ${KEEP_ENQUEUE_MAX}, left out)` : ''}, ${queue.filter((q) => q.state === 'pending').length} waiting`)
   save()
   changed()
   void pump()
   return { queued: queue.filter((q) => q.state === 'pending').length - before }
 }
 
+/** Cyber R2: the most replays one call may add. */
+export const KEEP_ENQUEUE_MAX = 200
+
 /** « Annuler »: the waiting replays leave the run; the one recording stops now and its partial video is deleted. */
 export function cancelReplayKeep(): void {
   load()
   cancelRequested = running
   queue = cancelKeep(queue)
+  replayLog(`keep: canceled${running ? ' (the replay being recorded stops)' : ''}`)
   save()
   changed()
+}
+
+/**
+ * « Pause » / « Reprendre »: paused, the queue stays where it is; the replay being recorded stops now (its partial video
+ * deleted) and plays again from its start on « Reprendre ».
+ */
+export function setReplayKeepPaused(on: boolean): void {
+  load()
+  paused = on
+  pauseRequested = on && running
+  replayLog(`keep: ${on ? 'paused' : 'resumed'}`)
+  save()
+  changed()
+  if (!on) void pump()
+}
+
+/**
+ * The .rofl of a patch already kept as a video go to the Recycle Bin (never deleted for good): only files of the
+ * client's Replays folder (an outside series' file is the user's own, never touched), a plain file inside that folder,
+ * and only when the kept video file is still on the disk.
+ */
+export async function trashKeptReplays(patch: string): Promise<{ trashed: number; skipped: number }> {
+  const dirRaw = defaultReplayDir()
+  if (!dirRaw) return { trashed: 0, skipped: 0 }
+  let dir: string
+  try { dir = realpathSync.native(dirRaw) } catch { return { trashed: 0, skipped: 0 } }
+  const { list } = await allCandidates()
+  const prisma = getPrisma()
+  let trashed = 0
+  let skipped = 0
+  for (const c of trashableOf(list, patch)) {
+    const path = join(dir, c.fileName)
+    try {
+      const st = lstatSync(path)
+      if (!st.isFile() || st.isSymbolicLink() || realpathSync.native(dirname(realpathSync.native(path))).toLowerCase() !== dir.toLowerCase()) { skipped++; continue }
+      // The video must really be there: kept from the replay, or the game's own recording.
+      const kept = await prisma.replayVideo.findUnique({ where: { key: c.key } }).catch(() => null)
+      const rec = kept
+        ? await prisma.recording.findUnique({ where: { id: kept.recordingId }, select: { filePath: true } }).catch(() => null)
+        : c.matchId ? (await prisma.game.findUnique({ where: { matchId: c.matchId }, select: { recording: { select: { filePath: true } } } }).catch(() => null))?.recording ?? null : null
+      if (!rec?.filePath || !existsSync(rec.filePath)) { skipped++; continue }
+      await shell.trashItem(path)
+      trashed++
+    } catch { skipped++ }
+  }
+  replayLog(`keep: patch ${patch}: ${trashed} replay(s) moved to the Recycle Bin, ${skipped} left`)
+  changed()
+  return { trashed, skipped }
 }
 
 export function retryReplayKeep(key: string): void {
@@ -198,20 +279,26 @@ async function pump(): Promise<void> {
   try {
     for (;;) {
       load()
+      if (paused) break
       const item = nextKeep(queue, Date.now())
       if (!item) break
+      replayLog(`keep ${item.key}: start (attempt ${item.attempts + 1})`)
       const code = await runOne(item)
+      replayLog(`keep ${item.key}: ${code}`)
       if (code === 'ok') queue = finishKeep(queue, item.key)
       else if (code === 'canceled') { /* already canceled by cancelReplayKeep */ }
+      else if (code === 'paused') queue = requeueKeep(queue, item.key)
       else queue = failKeep(queue, item.key, code, Date.now())
       save()
       changed()
     }
   } catch (err) {
-    console.warn('[replay-keep] run failed:', (err as Error)?.message)
+    console.warn('[replay-keep] run failed:', errorCode(err))
   } finally {
     running = false
     cancelRequested = false
+    pauseRequested = false
+    runningInfo = null
     phase = 'idle'
     changed()
     schedule()
@@ -222,7 +309,7 @@ async function pump(): Promise<void> {
 function schedule(): void {
   if (timer) { clearTimeout(timer); timer = null }
   const next = queue.filter((q) => q.state === 'pending' && q.nextAt).map((q) => q.nextAt as number)
-  if (next.length === 0) return
+  if (next.length === 0 || paused) return
   timer = setTimeout(() => { void pump() }, Math.max(1000, Math.min(...next) - Date.now()))
 }
 
@@ -236,6 +323,7 @@ async function runOne(item: KeepItem): Promise<string> {
   phase = 'waiting-client'
   changed()
   const gf = await lcuGameflowPhase().catch(() => null)
+  replayLog(`keep ${item.key}: client phase ${gf ?? 'closed'}`)
   if (gf === null) return 'client-closed'
   if (BUSY_PHASES.has(gf)) return 'in-game'
 
@@ -261,60 +349,83 @@ async function runOne(item: KeepItem): Promise<string> {
   const t0 = Date.now()
   let startGameTime: number | null = null
   while (Date.now() - t0 < START_TIMEOUT_MS) {
-    if (cancelRequested) { setReplayPlayback(false); return 'canceled' }
+    if (stopWanted()) return pauseRequested ? 'paused' : 'canceled'
     startGameTime = await gameTimeNow()
     if (startGameTime !== null) break
     await sleep(2000)
   }
-  if (startGameTime === null) { setReplayPlayback(false); return 'no-start' }
+  if (startGameTime === null) {
+    // Cyber R1: no replay window, so no mark (it would hide the next real game).
+    setReplayPlayback(false)
+    replayLog(`keep ${item.key}: the replay window never answered (${START_TIMEOUT_MS / 1000} s)`)
+    return 'no-start'
+  }
+  replayLog(`keep ${item.key}: replay window answers after ${Math.round((Date.now() - t0) / 1000)} s (game time ${Math.round(startGameTime)} s, game length ${candidate.durationSec} s)`)
 
   const recorder = getActiveRecorder()
   const path = await recorder.startRecording(await recordingSettings()).catch(() => null)
-  if (!path) return 'recorder'
+  if (!path) { replayLog(`keep ${item.key}: the recorder did not start`); return 'recorder' }
+  replayLog(`keep ${item.key}: recording ${basename(path)}`)
   phase = 'recording'
-  changed()
   const recStart = Date.now()
+  runningInfo = { key: item.key, startedAt: recStart, gameTimeSec: startGameTime, durationSec: candidate.durationSec }
+  changed()
   let stop: ReturnType<typeof keepTick> = 'continue'
   let lastPhaseCheck = 0
   for (;;) {
     await sleep(2000)
     const gt = await gameTimeNow()
-    stop = keepTick(gt, candidate.durationSec, recStart, Date.now(), cancelRequested)
+    stop = keepTick(gt, candidate.durationSec, recStart, Date.now(), stopWanted())
+    if (runningInfo) {
+      runningInfo = { ...runningInfo, gameTimeSec: gt }
+      progress(runningInfo)
+    }
     if (stop === 'continue' && Date.now() - lastPhaseCheck > 10_000) {
       lastPhaseCheck = Date.now()
       // A queue or a game started meanwhile: stop, and play this replay again later.
-      if (BUSY_PHASES.has((await lcuGameflowPhase().catch(() => null)) ?? '')) stop = 'stop-canceled'
+      const now = (await lcuGameflowPhase().catch(() => null)) ?? ''
+      if (BUSY_PHASES.has(now)) { stop = 'stop-canceled'; replayLog(`keep ${item.key}: client phase ${now} during the recording, stopped (played again later)`) }
+      // Cyber R1: a real game's phase clears the mark now (the detector must see that game).
+      if (clearReplayPlaybackOnPhase(now)) replayLog(`keep ${item.key}: real game phase ${now}, replay mark cleared`)
     }
     if (stop !== 'continue') break
   }
 
   phase = 'saving'
   changed()
+  replayLog(`keep ${item.key}: stop (${stop}) after ${Math.round((Date.now() - recStart) / 1000)} s`)
   const stopPath = recorder.stopRecording()
   await recorder.waitForDone(90_000).catch(() => {})
   const finalPath = recorder.getPendingRecording() ?? stopPath ?? path
   recorder.clearPendingRecording()
   const discard = () => { try { if (finalPath && existsSync(finalPath)) unlinkSync(finalPath) } catch { /* left in the folder */ } }
 
+  runningInfo = null
   if (stop === 'stop-canceled' || stop === 'stop-timeout' || (stop === 'stop-closed' && candidate.durationSec - (await probeDuration(finalPath)) > 30)) {
     discard()
-    setReplayPlayback(false)
-    if (stop === 'stop-canceled') return cancelRequested ? 'canceled' : 'in-game'
+    if (stop === 'stop-canceled') return pauseRequested ? 'paused' : cancelRequested ? 'canceled' : 'in-game'
     return stop === 'stop-timeout' ? 'timeout' : 'closed-early'
   }
   const dur = await probeDuration(finalPath)
   if (!finalPath || dur <= 0 || finalPath.toLowerCase().endsWith('.webm')) { discard(); return 'empty-video' }
+  replayLog(`keep ${item.key}: video ${basename(finalPath)} ${Math.round(dur)} s`)
   await persist(candidate, finalPath, dur, startGameTime)
 
   // The client keeps the window at the end screen: the next replay waits until it is closed.
   phase = 'waiting-close'
   changed()
+  replayLog(`keep ${item.key}: waiting for the replay window to close`)
   const closeStart = Date.now()
   while ((await gameTimeNow()) !== null && Date.now() - closeStart < 6 * 60 * 60 * 1000) {
-    if (cancelRequested) break
+    if (stopWanted()) break
     await sleep(3000)
   }
   return 'ok'
+}
+
+/** Where the replay being recorded is, pushed every 2 s (the screen's progress bar). */
+function progress(r: KeepRunning): void {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('replay-keep:progress', r)
 }
 
 async function probeDuration(path: string | null): Promise<number> {
@@ -342,10 +453,11 @@ async function persist(c: KeepCandidate, filePath: string, durationSec: number, 
     update: { recordingId: rec.id, gameVersion: c.gameVersion, durationSec: c.durationSec },
   })
   console.log(`[replay-keep] ${c.key} kept → recording ${rec.id}${own && !own.recording ? ' (tied to the game)' : ''}`)
+  replayLog(`keep ${c.key}: kept as recording ${rec.id}${own && !own.recording ? ', tied to the game' : ''}${c.externalGameId ? ', tied to the outside series' : ''}`)
 }
 
 /** At start-up: a queue left with waiting replays goes on (a replay that was playing starts again). */
 export function resumeReplayKeep(): void {
   load()
-  if (queue.some((q) => q.state === 'pending')) { schedule(); void pump() }
+  if (!paused && queue.some((q) => q.state === 'pending')) { schedule(); void pump() }
 }

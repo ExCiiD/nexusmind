@@ -23,6 +23,12 @@ const COACHING_LINK_BY_TYPE: Partial<Record<AppNotification['type'], string>> = 
   calendar_event_request: '/management?tab=planning',
   event_declined: '/management?tab=planning',
   event_confirmed: '/management?tab=planning',
+  // Lot 25: the staff placed or declined my request.
+  event_request_accepted: '/management?tab=planning',
+  event_request_declined: '/management?tab=planning',
+  // Lot 26: a tournament's weekly reminder and a match result to give.
+  tournament_week_reminder: '/management?tab=planning',
+  tournament_result_question: '/management?tab=planning',
   task_assigned: '/management?tab=teamOps',
   wellbeing_alert: '/management?tab=wellbeing',
   weekly_load_alert: '/management?tab=wellbeing',
@@ -33,6 +39,10 @@ const COACHING_LINK_BY_TYPE: Partial<Record<AppNotification['type'], string>> = 
 }
 
 function linkOf(n: AppNotification): string | null {
+  // Lot 26: the result question opens on its match.
+  if (n.type === 'tournament_result_question' && typeof (n.data as Record<string, unknown> | null)?.matchId === 'string' && /^[0-9a-f-]{36}$/.test((n.data as Record<string, string>).matchId)) {
+    return `/management?tab=planning&tournamentResult=${(n.data as Record<string, string>).matchId}`
+  }
   if (n.link === '/coaching') return COACHING_LINK_BY_TYPE[n.type] ?? n.link
   return n.link
 }

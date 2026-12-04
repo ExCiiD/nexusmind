@@ -1,7 +1,12 @@
 // Supabase Edge Function: redeem-invite (invite-only access).
 // POST { email, code } — creates the account when the code is a valid access
-// invite (public.access_invites) or a valid group invite (W3), so the caller
-// can then receive an e-mail sign-in code. Public sign-ups are disabled.
+// invite (public.access_invites), so the caller can then receive an e-mail
+// sign-in code. Public sign-ups are disabled.
+//
+// 04/12/2026, closed beta (DECISIONS 04/12): a GROUP code (public.group_invites, reusable) no longer creates an
+// account; it answers exactly like an unknown code (invalid_invite, counted as a failed attempt). Someone who already
+// has an account still joins a group with its code from the app (join_group, unchanged). Access: a personal access
+// code, or a single-use invite link (redeem-invite-link); otherwise the access request on the site.
 //
 // Responses never reveal whether an e-mail already has an account.
 // Brute force (CyberSecurity review, 19/11/2026):
@@ -33,8 +38,8 @@ function corsFor(req: Request): Record<string, string> | null {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-// Real codes are 10 (group) or 12 (access) characters: anything shorter is
-// rejected before it counts as a failure.
+// Access codes are 12 characters. A group code (10) passes this check and is then refused like any unknown code;
+// anything shorter is rejected before it counts as a failure.
 const CODE = /^[A-Z0-9]{10,16}$/
 const MAX_FAILS_PER_HOUR = 10
 // Attack detector, not a brute-force guard (codes have >= 8e14 combinations):
@@ -90,28 +95,26 @@ Deno.serve(async (req) => {
   }
 
   const now = new Date().toISOString()
-  // 1. App access invite (optionally bound to one e-mail)
+  // The app access invite (optionally bound to one e-mail): the only code that creates an account.
   const { data: access } = await admin.from('access_invites')
     .select('code, email, uses, max_uses').eq('code', code).eq('revoked', false).gt('expires_at', now).maybeSingle()
-  let kind: 'access' | 'group' | null = null
-  if (access && access.uses < access.max_uses && (!access.email || access.email === email)) kind = 'access'
+  if (!access || access.uses >= access.max_uses || (access.email && access.email !== email)) return fail()
 
-  // 2. Otherwise a group invite (coach / team) also grants access to the app
-  if (!kind) {
-    const { data: group } = await admin.from('group_invites')
-      .select('code, uses, max_uses').eq('code', code).gt('expires_at', now).maybeSingle()
-    if (group && group.uses < group.max_uses) kind = 'group'
-  }
-  if (!kind) return fail()
+  // Cyber E1 (04/12): the use is taken BEFORE the account is created, by compare-and-set on the count read above.
+  // Two requests at once on a single-use code: one update matches, the other finds no row and fails like a used code.
+  const { data: taken, error: takeErr } = await admin.from('access_invites')
+    .update({ uses: access.uses + 1 }).eq('code', code).eq('uses', access.uses).eq('revoked', false).select('code')
+  if (takeErr) return json(503, { error: 'unavailable' })
+  if (!taken?.length) return fail()
+  // No account was created (it already existed, or Auth failed): the use is given back (only if nobody took the
+  // next one meanwhile; otherwise it stays spent, the safe side).
+  const giveBack = () => admin.from('access_invites').update({ uses: access.uses }).eq('code', code).eq('uses', access.uses + 1)
 
   const { error: createErr } = await admin.auth.admin.createUser({ email, email_confirm: true })
   const alreadyExists = !!createErr && /already|registered|exists/i.test(createErr.message)
+  if (createErr) await giveBack()
   if (createErr && !alreadyExists) return json(500, { error: 'create_failed' })
 
-  // Access invites are consumed here; group invites when the user joins the group.
-  if (kind === 'access' && !alreadyExists) {
-    await admin.from('access_invites').update({ uses: access!.uses + 1 }).eq('code', code).lt('uses', access!.max_uses)
-  }
   await admin.from('access_invite_attempts').insert({ ip_hash: ipHash, ok: true })
   return json(200, { ok: true })
 })

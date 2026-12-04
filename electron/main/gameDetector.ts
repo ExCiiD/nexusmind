@@ -1,5 +1,7 @@
 import https from 'https'
-import { isReplayPlayback, setReplayPlayback } from './replayPlayback'
+import { clearReplayPlaybackOnPhase, isReplayPlayback, setReplayPlayback } from './replayPlayback'
+import { lcuGameflowPhase } from './lcuClient'
+import { replayLog } from './replayLog'
 import { getMatch, getMatchIds, extractPlayerStats, isQueueSessionEligible, regionResolver } from './riotClient'
 import { readGameLogRef } from './gameLog'
 import type { GameLogRef } from './gameLogCore'
@@ -183,9 +185,16 @@ export class GameDetector {
     try {
       const res = await liveClientGet<LiveGameStats>('/liveclientdata/gamestats')
       if (res.ok) {
-        if (!this.wasInGame && isReplayPlayback()) {
+        // Cyber R1: the client in a real game's phase (champ select, loading, in progress) means a game, never a replay:
+        // the mark goes and the game is detected as usual.
+        if (!this.wasInGame && (this.replayGame || isReplayPlayback())
+            && clearReplayPlaybackOnPhase(await lcuGameflowPhase().catch(() => null))) {
+          this.replayGame = false
+          replayLog('detector: real game phase while a replay was marked, the mark is cleared')
+        }
+        if (!this.wasInGame && (this.replayGame || isReplayPlayback())) {
           // A replay launched by Ascend: no session, no recording, no game. Followed only to see it close.
-          if (!this.replayGame) console.log('[detector] Replay playback (launched by Ascend) — not a game')
+          if (!this.replayGame) { console.log('[detector] Replay playback (launched by Ascend) — not a game'); replayLog(`detector: replay window answers (game time ${Math.round(res.data?.gameTime ?? 0)} s), not a game`) }
           this.replayGame = true
           return
         }
@@ -215,6 +224,7 @@ export class GameDetector {
           this.replayGame = false
           setReplayPlayback(false)
           console.log('[detector] Replay closed')
+          replayLog('detector: replay window closed')
           return
         }
         void this.onLiveClientDown(res.reason ?? 'error')

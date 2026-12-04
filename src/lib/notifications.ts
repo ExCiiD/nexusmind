@@ -22,6 +22,13 @@ export type NotificationType =
   | 'event_confirmed'
   /** § 18.1: a manager's « Relancer » (calendarRemindResponses). */
   | 'event_response_reminder'
+  /** Lot 25: the requester's request was placed in the planning / refused (data: eventName, startsAt or reason). */
+  | 'event_request_accepted'
+  | 'event_request_declined'
+  /** Lot 26: « Match de [name] cette semaine ? » (data: tournamentId, name, weekKey, gamesPerWeek, bo). */
+  | 'tournament_week_reminder'
+  /** Lot 26: « La game de tournoi a-t-elle été gagnée ? » (data: tournamentId, matchId, name, opponent, startsAt). */
+  | 'tournament_result_question'
 
 /** Every type the server sends — kept in step with the `notifications_type_check`
  *  constraint (supabase/migrations/20261118185457_notification_types_fix.sql). */
@@ -31,6 +38,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   'task_assigned', 'objective_overdue', 'wellbeing_alert', 'mention',
   'review_pending', 'scrim_low_availability', 'scrim_availability_missing', 'dev_plan_period_ending',
   'weekly_load_alert', 'calendar_event_request', 'event_declined', 'event_confirmed', 'event_response_reminder',
+  'event_request_accepted', 'event_request_declined', 'tournament_week_reminder', 'tournament_result_question',
 ]
 
 export interface AppNotification {

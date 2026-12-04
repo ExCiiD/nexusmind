@@ -34,7 +34,7 @@ export function TryoutsView({ group }: { group: Group }) {
   const [dirty, setDirty] = useState(0)
   const [leave, setLeave] = useState<(() => void) | null>(null)
   const guarded = (go: () => void) => { if (dirty > 0) setLeave(() => go); else go() }
-  const canWrite = canWriteTryouts(group.myRole, group.myStaffRoles)
+  const canWrite = canWriteTryouts(group.myRole, group.myStaffRoles, group.myCoachLevel)
   const q = useCachedResource<{ list: TrialCandidate[]; roster: SharedRosterMember[] }>(groupKey(groupId, 'trials'), async () => {
     const [list, shared] = await Promise.all([window.api.trialsList(groupId), window.api.teamGetShared(groupId).catch(() => ({ roster: [] as SharedRosterMember[] }))])
     return { list, roster: shared.roster }

@@ -17,7 +17,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw } from 'lucide-react'
 import { useToast } from '@/hooks/useToast'
 import { useCollab } from '@/hooks/useCollab'
@@ -46,12 +46,15 @@ import { PlayersMenu, entryOfRow, useCountedPlayers } from './CollectivePlayersM
 import { DetailedStats, KpiBand, ListAndSheet, type DetailView } from './CollectiveDetail'
 import { SheetsRecap } from './CollectiveRecap'
 import { ObjectivesAside } from './CollectiveObjectivesAside'
+import { ReviewCentre, useSessionsReview } from '@/pages/TeamSessions/SessionsReviewPage'
 
 type Stats = ViewStats
-export type CollectiveView = 'stats' | 'sheets' | 'objectives'
+export type CollectiveView = 'stats' | 'sheets' | 'player' | 'objectives'
 const SOURCES: StatsSource[] = ['all', 'flex', 'scrim', 'tournament']
 const PERIODS: StatsPeriod[] = ['7d', '30d', 'split', 'season']
-const MIN_TOGETHER = 3
+/** « Au moins X joueurs du roster » (restored 04/12): a game counts when X roster players play it together. 2 to 5 (IPC). */
+const MIN_CHOICES = [2, 3, 4, 5] as const
+const MIN_KEY = 'ascend.collective.minTogether'
 /** The lower panel's tabs: « Qui porte l'équipe », the player's detail. */
 type Lower = 'carry' | 'detail'
 const LOWER_KEY = 'ascend.collective.lower'
@@ -77,7 +80,8 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   const { myUserId } = useCollab()
   const [source, setSource] = useState<StatsSource>('all')
   const [period, setPeriod] = useState<StatsPeriod>('30d')
-  const minTogether = MIN_TOGETHER
+  const [minTogether, setMinState] = useState<number>(() => Number(readKey(MIN_KEY, MIN_CHOICES.map(String), '3')))
+  const setMinTogether = (n: number) => { setMinState(n); writeKey(MIN_KEY, String(n)) }
   const [stats, setStats] = useState<Stats | null>(null)
   // No column by default: the lane order (DECISIONS 02/12); a header click sorts.
   const [sortKey, setSortKey] = useState<SortKey | null>(null)
@@ -93,6 +97,11 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   const guestMarks = useGuestMarks(team.groupId)
   const rosterEntries = useRosterEntries(team.groupId)
   const key = cacheKey(team.id, source, minTogether, period)
+  // 03/12: « Fiche joueur », the player sheet that was Sessions d'équipe › Fiche individuelle, over the same source and
+  // period (the review reads 30 days or the season); the player is in the URL (?player=<user id | guest:id>).
+  const [params, setParams] = useSearchParams()
+  const review = useSessionsReview(view === 'player' ? team.groupId ?? null : null, source, period === '7d' || period === '30d' ? '30d' : 'split')
+  const pickPlayer = useCallback((id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', 'player'); n.set('player', id); return n }, { replace: true }), [setParams])
   const visited = useRef<string | null>(null)
   const lot13 = typeof window.api.computeCollectiveStats === 'function'
   // 02/12: the compute is a background job (useBackgroundJobsStore.runStats): the user can leave the page, the global
@@ -257,7 +266,8 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
     <button type="button" onClick={() => { void compute(true) }} disabled={loading || (!isImported && (team.members ?? []).length < minTogether)}
       className="flex h-7 items-center gap-1.5 rounded-md border border-rule-strong px-2.5 text-xs font-medium text-ink-hi hover:bg-raised disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
       {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-      {loading ? (progress ? t('team.collective.progress', { done: progress.done, total: progress.total }) : t('team.collective.computing')) : stats ? t('team.stats.refresh', { defaultValue: 'Refresh' }) : t('team.collective.compute')}
+      {/* Under 1280 px, the icon alone at rest (4 tabs share the row); the progress always reads. */}
+      <span className={cn(!loading && 'sr-only xl:not-sr-only')}>{loading ? (progress ? t('team.collective.progress', { done: progress.done, total: progress.total }) : t('team.collective.computing')) : stats ? t('team.stats.refresh', { defaultValue: 'Refresh' }) : t('team.collective.compute')}</span>
     </button>
   )
   const headerControls = (
@@ -269,7 +279,7 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   )
 
   // ── Filter bar (one for the three tabs) ──────────────────────────────────────────────────────────────────────
-  const seg = (on: boolean) => cn('h-8 px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', on ? 'bg-brand/15 text-brand' : 'text-ink hover:text-ink-hi')
+  const seg = (on: boolean) => cn('h-8 px-2.5 text-xs font-medium transition-colors xl:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', on ? 'bg-brand/15 text-brand' : 'text-ink hover:text-ink-hi')
   const filters = (
     <div className="flex shrink-0 flex-wrap items-center gap-2 xl:flex-nowrap" data-filter-bar>
       <div role="group" aria-label={t('team.collective.source')} className="flex overflow-hidden rounded-md border border-rule">
@@ -279,6 +289,16 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
         <div role="group" aria-label={t('team.collective.period')} className="flex overflow-hidden rounded-md border border-rule">
           {PERIODS.map((p) => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)} className={seg(period === p)}>{t(`team.lot20.periods.${p}`)}</button>)}
         </div>
+      )}
+      {/* Imported scrims and tournaments are the team's own games: the threshold only filters flex (the cache key says so too). */}
+      {!isImported && (view === 'stats' || view === 'sheets') && (
+        <label className="flex h-8 items-center gap-1.5 rounded-md border border-rule px-2 text-xs text-ink" title={t('team.collective.minTogetherHint', { n: minTogether })} data-min-together>
+          <span className="xl:hidden">{t('team.collective.minTogetherShort')}</span><span className="hidden xl:inline">{t('team.collective.minTogether')}</span>
+          <select aria-label={t('team.collective.minTogetherHint', { n: minTogether })} value={minTogether} onChange={(e) => setMinTogether(Number(e.target.value))} disabled={loading}
+            className="cursor-pointer bg-transparent text-xs font-semibold text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60">
+            {MIN_CHOICES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
       )}
       <PlayersMenu entries={sel.entries} keys={sel.keys} isDefault={sel.isDefault} onChange={sel.set} />
       <span className="ml-auto flex items-center gap-2">
@@ -320,6 +340,17 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
     ))
   }
 
+  // ── Fiche joueur: a player's team sheet over the sessions of the filters (it scrolls inside, the page never does) ──
+  if (view === 'player') {
+    return page(
+      <div className="flex min-h-0 flex-1 flex-col" data-tab-panel="player">
+        {team.groupId
+          ? <ReviewCentre groupId={team.groupId} review={review} tab="player" single min={1} playerId={params.get('player') ?? (staff ? null : myUserId ?? null)} onTab={() => undefined} onPlayer={pickPlayer} />
+          : <p className="text-sm text-ink-low">{t('team.noGroup')}</p>}
+      </div>,
+    )
+  }
+
   // ── States ───────────────────────────────────────────────────────────────────────────────────────────────────
   if (!stats) {
     return page(
@@ -342,12 +373,12 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
     )
   }
 
-  // The player's team sheet lives in Sessions d'équipe › Fiche individuelle (rév. 2).
+  // The player's team sheet: the « Fiche joueur » tab of this page (03/12; it was Sessions d'équipe › Fiche individuelle).
   const openTeamSheet = (p: Row) => {
     const e = entryOfRow(p, team.members ?? [], rosterEntries)
-    // Sessions d'équipe › Fiche individuelle (route of front-suivi-equipe, 03/12): the user id, or guest:<id>.
+    // The review's player id: the user id, or guest:<id>.
     const who = e?.userId ?? (e?.guestId ? `guest:${e.guestId}` : p.guestId ? `guest:${p.guestId}` : p.memberId)
-    navigate(`/team-sessions/individuel/${encodeURIComponent(who)}`)
+    pickPlayer(who)
   }
   const countedSheets = counted.map((p) => sheetOf(stats.sessionSheets, p)).filter((s): s is NonNullable<typeof s> => !!s)
 

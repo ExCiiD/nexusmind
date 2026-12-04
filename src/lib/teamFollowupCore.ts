@@ -18,7 +18,6 @@ import {
 
 const DAY_MS = 86_400_000
 const STAFF_ROLES = ['owner', 'coach', 'manager', 'analyst']
-const EDIT_ROLES = ['owner', 'coach']
 /** Planning kinds that are team sessions (an agenda makes sense): not 1:1, soloQ blocks, rest or « other ». */
 export const TEAM_SESSION_KINDS = ['scrim', 'flex', 'tournament', 'meeting', 'team_review', 'warmup_draft'] as const
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -128,13 +127,21 @@ function rating(raw: number): number {
 /** What I may do (same rule as private.can_manage_followup / can_view_followup, read from my group_members row). It
  *  decides what to show and compute, never what the RLS lets through. */
 export async function getAccess(sb: SupabaseClient, groupId: string, myUserId: string): Promise<FollowupAccess> {
-  const { data, error } = await sb.from('group_members').select('role, staff_roles')
-    .eq('group_id', groupId).eq('user_id', myUserId).maybeSingle()
-  if (error) fail(error, 'load role')
-  const row = data as { role?: string | null; staff_roles?: string[] | null } | null
+  // Lot 25: the coach's level and the group's referent manager, once 20261204150000_planning_staff_roles is in.
+  let res = await sb.from('group_members').select('role, staff_roles, coach_level').eq('group_id', groupId).eq('user_id', myUserId).maybeSingle()
+  if (res.error?.code === '42703') res = await sb.from('group_members').select('role, staff_roles').eq('group_id', groupId).eq('user_id', myUserId).maybeSingle()
+  if (res.error) fail(res.error, 'load role')
+  const row = res.data as { role?: string | null; staff_roles?: string[] | null; coach_level?: string | null } | null
   if (!row) return { canEdit: false, canView: false }
   const roles = [row.role ?? '', ...(row.staff_roles ?? [])]
-  return { canEdit: roles.some((r) => EDIT_ROLES.includes(r)), canView: roles.some((r) => STAFF_ROLES.includes(r)) }
+  let referent = false
+  if (roles.includes('manager')) {
+    const g = await sb.from('groups').select('referent_manager').eq('id', groupId).maybeSingle()
+    referent = !g.error && (g.data as { referent_manager?: string | null } | null)?.referent_manager === myUserId
+  }
+  // private.can_manage_followup: owner, head coach (a coach without a level is one), referent manager.
+  const headCoach = roles.includes('coach') && (row.coach_level ?? 'head') === 'head'
+  return { canEdit: roles.includes('owner') || headCoach || referent, canView: roles.some((r) => STAFF_ROLES.includes(r)) }
 }
 
 function hostOf(url: string): string {

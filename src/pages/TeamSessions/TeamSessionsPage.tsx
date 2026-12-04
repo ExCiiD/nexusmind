@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Hourglass, Loader2, Radio, RefreshCw } from 'lucide-react'
 import type { TeamSession } from '@/lib/teamSessions'
 import type { GroupFundamental } from '@/lib/teamSessions'
@@ -17,9 +17,9 @@ import { useRecordings } from '@/components/TeamSession/PlayerTimelineBlocks'
 import { historyApi, type TeamSessionHistoryPage } from './historyContract'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupSessions } from '@/lib/groupQueries'
-import { ReviewCentre, useSessionsReview } from './SessionsReviewPage'
+import { useSessionsReview } from './SessionsReviewPage'
 import type { ReviewSource } from '@/lib/sessionsReviewCore'
-import { individualHref } from './sessionLinks'
+import { individualHref, statsHref } from './sessionLinks'
 import { HistoryTab } from './sessions/HistoryTab'
 import { MomentsBarFilters, MomentsTab } from './sessions/MomentsTab'
 import { ReviewsNotesTab } from './sessions/ReviewsNotesTab'
@@ -58,10 +58,17 @@ function usePageParams() {
   return { type, period, tab, selected: params.get('s'), set, search: params }
 }
 
+/** The player sheet's old address (Sessions d'équipe › Fiche individuelle): Stats collectives › Fiche joueur since 03/12. */
+export function IndividualRedirect() {
+  const { memberId } = useParams<{ memberId?: string }>()
+  return <Navigate to={individualHref(memberId ?? null)} replace />
+}
+
 /**
  * « Sessions d'équipe » (Lot 20, 03/12, maquettes v2/46-sessions-*): « ce qui s'est passé, session par session ».
- * Tabs Historique · À revoir · Reviews et notes · Fiche individuelle (the former Individuel view, unchanged, at
- * /team-sessions/individuel/:memberId). One filter bar: type (with Réunion) and the period list of Stats collectives.
+ * Tabs Historique · À revoir · Reviews et notes. The player sheet (Fiche individuelle) moved to Stats collectives ›
+ * Fiche joueur on 03/12; its old address redirects there (IndividualRedirect). One filter bar: type (with Réunion) and
+ * the period list of Stats collectives.
  * An average lives in Stats collectives, an event here: no win rate in %, no curve. A session's own page is unchanged.
  * Data: teamSessionHistoryList (the list), computeSessionsReview (Engine's events behind the moments, the Fiche
  * individuelle), teamSessionHistoryDetail (preview, notes, meetings), followup* (agendas).
@@ -69,13 +76,10 @@ function usePageParams() {
 export function TeamSessionsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const { memberId } = useParams<{ memberId?: string }>()
-  const individual = pathname.startsWith('/team-sessions/individuel')
   const section = useTeamSection()
   const { available, loading, group, myUserId, nameOf } = section
   const f = usePageParams()
-  const tab: SessionsTab = individual ? 'player' : f.tab
+  const tab: SessionsTab = f.tab
   const groupId = group?.id ?? null
   const isStaff = !!group && isLegacyStaff(group.myRole, group.myStaffRoles)
   const isCoach = !!group && effectiveRoles(group.myRole, group.myStaffRoles ?? []).some((r) => r === 'coach' || r === 'owner')
@@ -178,17 +182,16 @@ export function TeamSessionsPage() {
     { id: 'history', label: t('sessionsPage.tabs.history') },
     { id: 'moments', label: t('sessionsPage.tabs.moments') },
     { id: 'reviews', label: t('sessionsPage.tabs.reviews') },
-    { id: 'player', label: t('sessionsPage.tabs.player') },
   ]
   const goTab = (id: SessionsTab) => {
     const keep = new URLSearchParams()
     for (const k of ['type', 'period']) { const v = f.search.get(k); if (v) keep.set(k, v) }
-    if (id === 'player') navigate(`${individualHref(memberId ?? (isStaff ? null : myUserId))}${keep.size ? `?${keep}` : ''}`)
-    else { if (id !== 'history') keep.set('tab', id); navigate(`/team-sessions${keep.size ? `?${keep}` : ''}`) }
+    if (id !== 'history') keep.set('tab', id)
+    navigate(`/team-sessions${keep.size ? `?${keep}` : ''}`)
   }
 
   return (
-    <div className="flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="team-sessions-page">
+    <div className="flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="team-sessions-page">
       <TeamSectionHeader title={t('teamSessions.title')} subtitle={t('sessionsPage.subtitle')} section={section} />
 
       {loading ? (
@@ -207,7 +210,7 @@ export function TeamSessionsPage() {
                 </button>
               ))}
             </div>
-            <Link to="/team-stats" className="mb-2 text-[13px] font-semibold text-brand hover:underline">{t('sessionsPage.toStats')}</Link>
+            <Link to={statsHref()} className="mb-2 text-[13px] font-semibold text-brand hover:underline">{t('sessionsPage.toStats')}</Link>
           </div>
 
           {liveHere.map((x) => (
@@ -229,23 +232,16 @@ export function TeamSessionsPage() {
             </Button>
           </div>
 
-          {listState === 'unavailable' && tab !== 'player' ? (
+          {listState === 'unavailable' ? (
             <EmptyState icon={Hourglass} title={t('analyst.common.notDeployedTitle')} description={t('teamSessions.notDeployed')} />
-          ) : listState === 'error' && tab !== 'player' ? (
+          ) : listState === 'error' ? (
             <ErrorState title={t('teamSessions.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={refresh} />
           ) : tab === 'history' ? (
             <HistoryTab ctx={ctx} selectedId={f.selected} onSelect={(id) => f.set({ s: id })} afterChange={afterChange} />
           ) : tab === 'moments' ? (
             <MomentsTab ctx={ctx} />
-          ) : tab === 'reviews' ? (
-            <ReviewsNotesTab ctx={ctx} />
           ) : (
-            <div className="flex min-h-[30rem] flex-1 flex-col lg:min-h-0" data-testid="sessions-individual">
-              <ReviewCentre groupId={group.id} review={review} tab="player" single min={1}
-                playerId={memberId ?? (isStaff ? null : myUserId ?? null)} onTab={() => undefined}
-                onPlayer={(id) => navigate(`${individualHref(id)}${f.search.toString() ? `?${f.search}` : ''}`, { replace: true })}
-                empty={meetings ? <p className="rounded-lg border border-rule bg-surface px-3.5 py-3 text-sm text-ink-low">{t('teamSessions.meetingNoReview')}</p> : undefined} />
-            </div>
+            <ReviewsNotesTab ctx={ctx} />
           )}
         </>
       )}

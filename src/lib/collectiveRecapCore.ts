@@ -21,7 +21,10 @@ const ratio = (n: number, of: number): number | null => (of > 0 ? n / of : null)
 const pct = (n: number, of: number): number | null => (of > 0 ? (n / of) * 100 : null)
 export const deltaOf = (now: number | null, before: number | null | undefined): number | null =>
   now == null || before == null || !Number.isFinite(before) ? null : now - before
-const read = (t: PrioTally) => t.ours + t.even + t.theirs
+// A sheet computed before 03/12 (cache, older app) has no prioSide / prioMid: read as empty, never a crash (beta.36 hotfix).
+const NO_PRIO: PrioTally = { ours: 0, even: 0, theirs: 0 } as PrioTally
+const tallyOf = (t: PrioTally | null | undefined): PrioTally => t ?? NO_PRIO
+const read = (t: PrioTally | null | undefined) => { const x = tallyOf(t); return (x.ours ?? 0) + (x.even ?? 0) + (x.theirs ?? 0) }
 
 // ── The « Joueurs » menu: the team over the checked players ───────────────────────────────────────────────────
 
@@ -59,37 +62,42 @@ export interface VisionCard { precisePct: number | null; setupPerObjective: numb
 /** Objectives prepared (prio included, decision 03/12): taken over the objectives read, the lanes' prio, the wards before. */
 export function prepCard(team: SheetTeamFigures | null | undefined): PrepCard | null {
   const s = team?.setup
-  if (!s || !s.byKind.length) return null
-  const taken = s.byKind.reduce((n, k) => n + k.taken, 0)
-  const total = s.byKind.reduce((n, k) => n + k.taken + k.lost + k.contested, 0)
-  const side = s.byKind.reduce((a, k) => ({ ours: a.ours + k.prioSide.ours, of: a.of + read(k.prioSide) }), { ours: 0, of: 0 })
-  const mid = s.byKind.reduce((a, k) => ({ ours: a.ours + k.prioMid.ours, of: a.of + read(k.prioMid) }), { ours: 0, of: 0 })
-  const known = s.byKind.filter((k) => k.avgWardsTaken != null && k.wardsKnownItems > 0)
-  const kw = known.reduce((n, k) => n + k.wardsKnownItems, 0)
-  const j = team?.rules?.prio.jungle
+  if (!s?.byKind?.length) return null
+  const taken = s.byKind.reduce((n, k) => n + (k.taken ?? 0), 0)
+  const total = s.byKind.reduce((n, k) => n + (k.taken ?? 0) + (k.lost ?? 0) + (k.contested ?? 0), 0)
+  const side = s.byKind.reduce((a, k) => ({ ours: a.ours + (tallyOf(k.prioSide).ours ?? 0), of: a.of + read(k.prioSide) }), { ours: 0, of: 0 })
+  const mid = s.byKind.reduce((a, k) => ({ ours: a.ours + (tallyOf(k.prioMid).ours ?? 0), of: a.of + read(k.prioMid) }), { ours: 0, of: 0 })
+  // Old sheets: no wardsKnownItems (wards unknown), no rules.prio.jungle (no « sans prio » line).
+  const known = s.byKind.filter((k) => k.avgWardsTaken != null && (k.wardsKnownItems ?? 0) > 0)
+  const kw = known.reduce((n, k) => n + (k.wardsKnownItems ?? 0), 0)
+  const j = team?.rules?.prio?.jungle
   return {
     pct: pct(taken, total), taken, total,
     prioSidePct: pct(side.ours, side.of), prioMidPct: pct(mid.ours, mid.of),
     wardsBefore: kw > 0 ? known.reduce((n, k) => n + (k.avgWardsTaken as number) * k.wardsKnownItems, 0) / kw : null,
-    noPrio: j && j.engaged > 0 ? { n: j.noPrio, of: j.engaged } : null,
+    noPrio: j && (j.engaged ?? 0) > 0 && j.noPrio != null ? { n: j.noPrio, of: j.engaged } : null,
   }
 }
 
 export function conversionCard(team: SheetTeamFigures | null | undefined): ConversionCard | null {
   const c = team?.fightConversion
-  if (!c || c.fightsWon === 0) return null
-  return { pct: c.ratePct, converted: c.converted, fightsWon: c.fightsWon, byObjective: c.byObjective, camps: c.enemyCampsTaken, plates: c.platesTaken }
+  if (!c || !c.fightsWon) return null
+  return {
+    pct: c.ratePct ?? pct(c.converted ?? 0, c.fightsWon), converted: c.converted ?? 0, fightsWon: c.fightsWon, byObjective: c.byObjective ?? 0,
+    camps: c.enemyCampsTaken ?? null, plates: c.platesTaken ?? null,
+  }
 }
 
 /** Isolated deaths per game with a timeline; per phase (before 14:00, 14-25, after), and the deaths in a fight. */
 export function deathsCard(team: SheetTeamFigures | null | undefined): DeathsCard | null {
   const d = team?.deaths, tl = team?.gamesWithTimeline ?? 0
-  if (!d || tl === 0) return null
-  const isolated = d.early.isolated + d.mid.isolated + d.late.isolated
+  if (!d || tl === 0 || !d.early || !d.mid || !d.late) return null
+  const iso = (x: { isolated?: number } | undefined) => x?.isolated ?? 0
+  const isolated = iso(d.early) + iso(d.mid) + iso(d.late)
   const fights = [d.early.fight, d.mid.fight, d.late.fight]
   return {
-    perGame: ratio(isolated, tl), isolated, total: d.total,
-    early: ratio(d.early.isolated, tl), mid: ratio(d.mid.isolated, tl), late: ratio(d.late.isolated, tl),
+    perGame: ratio(isolated, tl), isolated, total: d.total ?? 0,
+    early: ratio(iso(d.early), tl), mid: ratio(iso(d.mid), tl), late: ratio(iso(d.late), tl),
     inFight: fights.every((f) => f == null) ? null : ratio(fights.reduce<number>((n, f) => n + (f ?? 0), 0), tl),
   }
 }
@@ -98,14 +106,17 @@ export function deathsCard(team: SheetTeamFigures | null | undefined): DeathsCar
 export function visionCard(players: readonly SheetPlayerFigures[]): VisionCard | null {
   const w = players.map((p) => ({ w: p.total.wards, tl: p.total.gamesWithTimeline })).filter((x) => x.w && x.w.wards > 0)
   if (!w.length) return null
-  const wards = w.reduce((n, x) => n + x.w!.wards, 0)
-  const tl = Math.max(...w.map((x) => x.tl))
-  const setup = w.filter((x) => x.w!.setupObjectives.n > 0)
+  const tl = Math.max(...w.map((x) => x.tl ?? 0))
+  // Old sheets may lack setupObjectives, deep or bad: that figure is « — », the others stay.
+  const setup = w.filter((x) => (x.w!.setupObjectives?.n ?? 0) > 0)
+  const deep = w.filter((x) => x.w!.deep)
+  const bad = w.filter((x) => x.w!.bad != null)
+  const precise = w.filter((x) => x.w!.precise != null)
   return {
-    precisePct: pct(w.reduce((n, x) => n + x.w!.precise, 0), wards),
-    setupPerObjective: setup.length ? setup.reduce((n, x) => n + x.w!.setup / x.w!.setupObjectives.n, 0) : null,
-    deepPerGame: ratio(w.reduce((n, x) => n + x.w!.deep.offensive + x.w!.deep.defensive, 0), tl),
-    badPct: pct(w.reduce((n, x) => n + x.w!.bad, 0), wards),
+    precisePct: precise.length ? pct(precise.reduce((n, x) => n + x.w!.precise, 0), precise.reduce((n, x) => n + x.w!.wards, 0)) : null,
+    setupPerObjective: setup.length ? setup.reduce((n, x) => n + (x.w!.setup ?? 0) / x.w!.setupObjectives.n, 0) : null,
+    deepPerGame: deep.length ? ratio(deep.reduce((n, x) => n + (x.w!.deep.offensive ?? 0) + (x.w!.deep.defensive ?? 0), 0), tl) : null,
+    badPct: bad.length ? pct(bad.reduce((n, x) => n + x.w!.bad, 0), bad.reduce((n, x) => n + x.w!.wards, 0)) : null,
   }
 }
 
@@ -123,9 +134,9 @@ export const RECAP_LOWER_IS_BETTER: ReadonlySet<RecapKey> = new Set<RecapKey>(['
 export function prioLine(p: SheetPlayerFigures): { kind: 'lane' | 'jungle' | 'support'; value: number | null } {
   const r = p.total.objectiveRules?.prio
   const role = (p.role || '').toUpperCase()
-  if (role === 'JUNGLE') return { kind: 'jungle', value: r && r.jungle.engaged > 0 ? pct(r.jungle.sidePrio + r.jungle.midPrioOnly, r.jungle.engaged) : null }
-  if (role === 'SUPPORT' || role === 'UTILITY') return { kind: 'support', value: r ? pct(r.support.helped, r.support.total) : null }
-  return { kind: 'lane', value: r && r.own.lane ? pct(r.own.tally.ours, read(r.own.tally)) : null }
+  if (role === 'JUNGLE') { const j = r?.jungle; return { kind: 'jungle', value: j && (j.engaged ?? 0) > 0 ? pct((j.sidePrio ?? 0) + (j.midPrioOnly ?? 0), j.engaged) : null } }
+  if (role === 'SUPPORT' || role === 'UTILITY') return { kind: 'support', value: r?.support ? pct(r.support.helped ?? 0, r.support.total ?? 0) : null }
+  return { kind: 'lane', value: r?.own?.lane && r.own.tally ? pct(r.own.tally.ours ?? 0, read(r.own.tally)) : null }
 }
 
 export function recapValue(p: SheetPlayerFigures | null | undefined, key: RecapKey): number | null {
@@ -137,9 +148,9 @@ export function recapValue(p: SheetPlayerFigures | null | undefined, key: RecapK
       const o = s.objectives ?? []
       return pct(o.reduce((n, x) => n + x.participated, 0), o.reduce((n, x) => n + x.ours, 0))
     }
-    case 'isolated': return s.isolatedDeathsAfter14 == null ? null : ratio(s.isolatedDeathsAfter14, s.gamesWithTimeline)
-    case 'precise': return s.wards ? pct(s.wards.precise, s.wards.wards) : null
-    case 'setup': return s.wards && s.wards.setupObjectives.n > 0 ? s.wards.setup / s.wards.setupObjectives.n : null
+    case 'isolated': return s.isolatedDeathsAfter14 == null ? null : ratio(s.isolatedDeathsAfter14, s.gamesWithTimeline ?? 0)
+    case 'precise': return s.wards && s.wards.precise != null ? pct(s.wards.precise, s.wards.wards) : null
+    case 'setup': return s.wards && (s.wards.setupObjectives?.n ?? 0) > 0 ? (s.wards.setup ?? 0) / s.wards.setupObjectives.n : null
   }
 }
 

@@ -14,7 +14,7 @@ import { objectiveRules, hasCurrentObjectiveRules } from './microReview/objectiv
 import { wardFigures, wardReads } from './microReview/wardReads'
 import { buildLedgerTrack } from './microReview/ledgerCore'
 import { minimapPointsOf } from './microReview/positionTrack'
-import { deathReads, enemyJungleCsSeries } from './microReview/sessionSheetRules'
+import { deathReads, enemyJungleCsSeries, fightReads } from './microReview/sessionSheetRules'
 import type { TimelineKillEvent, TimelineObjectiveEvent, TimelinePlateEvent, TimelinePlayerSeries, TimelinePlayers, TimelineWardEvent } from './playerSessionStatsCore'
 
 /** Bump when the extraction changes: summaries cached with an older version are extracted again. */
@@ -148,8 +148,14 @@ export function extractTeamTimeline(match: any, timeline: any, meta: ExtractMeta
       } catch { /* the ward figures stay unknown */ }
     }
     // 03/12 (RAPPORT_03-12_fiches_session.md): how each of our deaths reads, and the enemy jungle CS of our players.
+    if (!track) playersBlock.fights = []
     if (track) {
       try { playersBlock.deathReads = deathReads(track, us).map(({ t, pid, read, nearest }) => ({ t: rounded(t), pid, read, nearest })) } catch { /* fallback rule at read time */ }
+      // 05/12: the fights (teamfights / skirmishes, won / lost / even), for « À revoir » and « Fights non convertis ».
+      try {
+        playersBlock.fights = fightReads(track, us, { objectives: playersBlock.objectives ?? [], plates: playersBlock.plates ?? [] })
+          .map((f) => ({ ...f, t0: rounded(f.t0), t1: rounded(f.t1) }))
+      } catch { playersBlock.fights = [] /* never read again in a loop: no fight listed */ }
       try {
         for (const s of playersBlock.players) if (s.teamId === us) s.ejcs = enemyJungleCsSeries(track, s.pid, us)
       } catch { /* camps stay unknown */ }
@@ -286,8 +292,9 @@ export function hasWardEvents(v: TeamGameTimeline): boolean {
 /** The summary has the prio / crossmap / duo reading of the current version (older summaries get it from the local raw timeline, never from Riot). */
 export function hasObjectiveRules(v: TeamGameTimeline): boolean {
   // 02/12: a summary without the ward reads is read again too (from the local raw timeline, never Riot). 03/12: and
-  // without the sources / death reads of the session sheets.
-  return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures && !!v.players?.sources
+  // without the sources / death reads of the session sheets. 05/12: and without the fights (lost teamfights / skirmishes). The
+  // rules version stays 6: the server refuses newer ones (migration 20261203150000, applied), so the block itself is the marker.
+  return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures && !!v.players?.sources && Array.isArray(v.players?.fights)
 }
 
 /**

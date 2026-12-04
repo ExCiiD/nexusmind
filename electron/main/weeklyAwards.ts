@@ -18,6 +18,16 @@
  *    read goes on in the background after that).
  * Riot calls are sequential within a team, teams one after the other in the
  * background; the shared rate limiter (riotClient.ts) paces them.
+ *
+ * 04/12/2026 (DECISIONS 04/12, docs/notes/RAPPORT_CADRES_HEBDO_04-12.md), the same awards on every PC of a group:
+ *  - a group's team is computed with the GROUP's roster (members who play and the team's guests, with their
+ *    verified puuid), not with this PC's copy of the team; a week is stored only when every player of the group has
+ *    a verified puuid, and a stored week computed with another roster is computed again (weeklyAwardsCore.
+ *    storedWeekCurrent);
+ *  - when the server has the shared tables (cloud/weeklyAwardsShared.ts): this PC's rank readings of the group's
+ *    players are sent and everyone's are read back (the Grinder is computed from all of them), the first PC that
+ *    finalizes a week (24 h after it ends) writes its result, and every PC stores the group's result in place of its
+ *    own. Without them (migration not applied, offline), the local computation stays.
  */
 
 import { app } from 'electron'
@@ -31,17 +41,22 @@ import { ladderScore, parseLeagueEntries, type PlayerRanks, type RankedQueue } f
 import {
   AWARD_KINDS,
   AWARD_QUEUE_IDS,
+  BACKFILL_WEEKS,
   BASELINE_MAX_AGE_MS,
   MIN_GAME_SECONDS,
   addictedRace,
   HOUR_MS,
   MVP_SCORE_VERSION,
   buildWeeklyAwards,
+  decodeStoredRace,
+  encodeStoredRace,
   grinderRace,
   grinderWeek,
   mvpRace,
   MVP_RULE_VERSION,
   pendingWeeks,
+  rosterKey,
+  storedWeekCurrent,
   teamGamesOnly,
   scoreGame,
   shiftWeekKey,
@@ -55,6 +70,15 @@ import {
   type WeekResult,
   type WeeklyAwards,
 } from '../../src/lib/weeklyAwardsCore'
+import {
+  READINGS_KEEP_MS,
+  SHARED_GRACE_MS,
+  sharedPayload,
+  sharedWeekOf,
+  type SharedReading,
+  type SharedWeekRow,
+} from '../../src/lib/weeklyAwardsSharedCore'
+import { fetchGroupRoster, fetchSharedReadings, fetchSharedWeeks, submitSharedReadings, submitSharedWeek } from './cloud/weeklyAwardsShared'
 
 const START_DELAY_MS = 2 * 60_000
 const SYNC_INTERVAL_MS = 4 * HOUR_MS
@@ -253,8 +277,16 @@ async function readGames(m: Member, from: number, now: number): Promise<void> {
 
 // ── Weeks ──────────────────────────────────────────────────────────────────
 
-/** A week's MVP and Grinder rankings from the stored scores and readings. */
-async function weekRaces(members: Member[] | Array<{ id: string; puuid: string }>, start: number, end: number): Promise<Record<AwardKind, AwardRaceEntry[]>> {
+/**
+ * A week's MVP and Grinder rankings from the stored scores and readings. `shared`: the group's rank readings
+ * (group_rank_readings), read with this PC's own.
+ */
+async function weekRaces(
+  members: Member[] | Array<{ id: string; puuid: string }>,
+  start: number,
+  end: number,
+  shared: readonly SharedReading[] = [],
+): Promise<Record<AwardKind, AwardRaceEntry[]>> {
   const puuids = [...new Set(members.map((m) => m.puuid))]
   if (puuids.length === 0) return { mvp: [], grinder: [], addicted: [] }
   const prisma = getPrisma()
@@ -265,10 +297,17 @@ async function weekRaces(members: Member[] | Array<{ id: string; puuid: string }
   }))
   const mvp = mvpRace(members.flatMap((m) => games.filter((g) => g.puuid === m.puuid).map((g) => ({ memberId: m.id, score: g.score }))))
 
-  const readings = await prisma.rankSnapshot.findMany({
-    where: { puuid: { in: puuids }, queue: 'solo', takenAt: { lt: new Date(end) }, seenAt: { gte: new Date(start - BASELINE_MAX_AGE_MS) } },
-    select: { puuid: true, ladder: true, wins: true, losses: true, takenAt: true, seenAt: true },
-  })
+  const wanted = new Set(puuids)
+  const readings = [
+    ...await prisma.rankSnapshot.findMany({
+      where: { puuid: { in: puuids }, queue: 'solo', takenAt: { lt: new Date(end) }, seenAt: { gte: new Date(start - BASELINE_MAX_AGE_MS) } },
+      select: { puuid: true, ladder: true, wins: true, losses: true, takenAt: true, seenAt: true },
+    }),
+    // The same reading sent by several PCs stands once on the server; a copy of one of ours changes nothing.
+    ...shared
+      .filter((r) => wanted.has(r.puuid) && r.takenAt < end && r.seenAt >= start - BASELINE_MAX_AGE_MS)
+      .map((r) => ({ puuid: r.puuid, ladder: r.ladder, wins: r.wins, losses: r.losses, takenAt: new Date(r.takenAt), seenAt: new Date(r.seenAt) })),
+  ]
   const grinder = grinderRace(members.flatMap((m) => {
     // Each row stands for its reading from takenAt to seenAt.
     const points: RankPoint[] = readings.filter((r) => r.puuid === m.puuid).flatMap((r) => {
@@ -292,30 +331,160 @@ async function weekRaces(members: Member[] | Array<{ id: string; puuid: string }
   return { mvp, grinder, addicted }
 }
 
-/** Weeks whose two results are stored. */
-async function storedWeeks(teamId: string): Promise<Set<string>> {
-  const rows = await getPrisma().teamWeeklyAward.findMany({ where: { teamId }, select: { kind: true, weekKey: true } })
+/**
+ * Weeks whose results are all stored and still hold (weeklyAwardsCore.storedWeekCurrent): a week computed with
+ * another roster than `currentRoster` is missing again, so it is computed again.
+ */
+async function storedWeeks(teamId: string, currentRoster: string | null): Promise<Set<string>> {
+  const rows = await getPrisma().teamWeeklyAward.findMany({ where: { teamId }, select: { kind: true, weekKey: true, raceJson: true } })
   const kinds = new Map<string, Set<string>>()
-  for (const r of rows) kinds.set(r.weekKey, (kinds.get(r.weekKey) ?? new Set()).add(r.kind))
-  return new Set([...kinds].filter(([, k]) => AWARD_KINDS.every((kind) => k.has(kind))).map(([key]) => key))
+  const stale = new Set<string>()
+  for (const r of rows) {
+    kinds.set(r.weekKey, (kinds.get(r.weekKey) ?? new Set()).add(r.kind))
+    if (!storedWeekCurrent(decodeStoredRace(r.raceJson), currentRoster)) stale.add(r.weekKey)
+  }
+  return new Set([...kinds].filter(([key, k]) => !stale.has(key) && AWARD_KINDS.every((kind) => k.has(kind))).map(([key]) => key))
 }
 
-async function storeWeeks(teamId: string, members: Member[], keys: string[]): Promise<void> {
+/** Computes and stores these weeks with `roster` (written over a result computed with another roster). */
+async function storeWeeks(teamId: string, roster: Roster, keys: string[]): Promise<void> {
   const prisma = getPrisma()
+  const shared = roster.sharedGroup ? groupReadings.get(roster.sharedGroup) : undefined
   for (const key of keys) {
     const { start, end } = weekRange(key)
-    const races = await weekRaces(members, start, end)
+    const races = await weekRaces(roster.members, start, end, shared)
     for (const kind of AWARD_KINDS) {
-      const r = weekResultOf(kind, key, races[kind], members)
+      const r = weekResultOf(kind, key, races[kind], roster.members)
+      const data = {
+        weekStart: new Date(start), memberId: r.memberId, puuid: r.puuid, value: r.value, games: r.games,
+        raceJson: encodeStoredRace({ race: races[kind], roster: roster.key, source: 'local' }),
+      }
       await prisma.teamWeeklyAward.upsert({
         where: { teamId_kind_weekKey: { teamId, kind, weekKey: key } },
-        create: {
-          teamId, kind, weekKey: key, weekStart: new Date(start), memberId: r.memberId, puuid: r.puuid,
-          value: r.value, games: r.games, raceJson: JSON.stringify(races[kind]),
-        },
-        update: {},
+        create: { teamId, kind, weekKey: key, ...data },
+        update: data,
       })
     }
+  }
+}
+
+// ── The group's roster and shared results (04/12) ──────────────────────────
+
+interface Roster {
+  /** The players the awards are computed for. */
+  members: Member[]
+  /** Every player is known: the weeks may be stored. */
+  complete: boolean
+  /** rosterKey of `members`; null: the group could not be read (stored weeks are kept as they are). */
+  key: string | null
+  /** The group whose shared tables answered: results and rank readings are shared. */
+  sharedGroup: string | null
+}
+
+type TeamRow = { id: string; groupId: string | null; members: MemberRow[] }
+
+/** teamId → the roster of the last read: team:weekly-awards computes the live weeks with it. */
+const rosters = new Map<string, Roster>()
+/** groupId → the group's rank readings, as last read. */
+const groupReadings = new Map<string, SharedReading[]>()
+/** groupId → this PC's readings were sent up to this seenAt (ms), in this run of the app. */
+const readingsSent = new Map<string, number>()
+
+/**
+ * The players to compute: a group's (the server's roster when the group can be read, `complete` only when every
+ * player has a verified puuid), else this PC's team (a team of no group: as before, complete unless a lookup failed).
+ */
+async function resolveRoster(team: TeamRow): Promise<Roster> {
+  if (team.groupId) {
+    const got = await fetchGroupRoster(team.groupId).catch(() => null)
+    if (got) {
+      const region = team.members.find((m) => m.region)?.region ?? 'EUW1'
+      const members: Member[] = got.roster.players.map((p) => {
+        const local = team.members.find((m) => m.puuid === p.puuid)
+        // A player this PC's team does not list yet (its sync with the group comes later) is computed all the same.
+        return { id: local?.id ?? `p:${p.puuid}`, puuid: p.puuid, region: local?.region ?? p.platform ?? region }
+      })
+      return {
+        members,
+        complete: got.roster.missing === 0 && members.length > 0,
+        key: rosterKey(members.map((m) => m.puuid)),
+        sharedGroup: got.canonical ? team.groupId : null,
+      }
+    }
+    // The group could not be read (offline, signed out): this PC's team, for the live weeks only.
+    const { members } = await resolveMembers(team.members)
+    return { members, complete: false, key: null, sharedGroup: null }
+  }
+  const { members, failed } = await resolveMembers(team.members)
+  return { members, complete: !failed, key: rosterKey(members.map((m) => m.puuid)), sharedGroup: null }
+}
+
+/**
+ * Shared part of a read: this PC's readings sent and everyone's read back, the results of the last BACKFILL_WEEKS
+ * weeks read, the missing ones sent once they can be (SHARED_GRACE_MS after the week, a complete roster), and the
+ * group's results stored here in place of this PC's.
+ */
+async function shareWeeks(team: TeamRow, roster: Roster, now: number): Promise<void> {
+  const groupId = roster.sharedGroup
+  if (!groupId) return
+  const prisma = getPrisma()
+  const puuids = new Set(roster.members.map((m) => m.puuid))
+  const since = Math.max(readingsSent.get(groupId) ?? 0, now - READINGS_KEEP_MS)
+  const mine = await prisma.rankSnapshot.findMany({
+    where: { puuid: { in: [...puuids] }, queue: 'solo', seenAt: { gt: new Date(since) } },
+    select: { puuid: true, ladder: true, wins: true, losses: true, takenAt: true, seenAt: true },
+  })
+  if (mine.length > 0 && await submitSharedReadings(groupId, mine, puuids)) {
+    readingsSent.set(groupId, Math.max(...mine.map((r) => r.seenAt.getTime())))
+  }
+  const readings = await fetchSharedReadings(groupId, now)
+  if (readings) groupReadings.set(groupId, readings)
+
+  const current = weekKeyOf(now)
+  const keys = Array.from({ length: BACKFILL_WEEKS }, (_, i) => shiftWeekKey(current, -(i + 1)))
+  let rows = await fetchSharedWeeks(groupId, keys)
+  if (!rows) return
+  for (const key of keys) {
+    const { start, end } = weekRange(key)
+    if (sharedWeekOf(rows, key, MVP_RULE_VERSION) || !roster.complete || now < end + SHARED_GRACE_MS) continue
+    const races = await weekRaces(roster.members, start, end, groupReadings.get(groupId))
+    const winners = Object.fromEntries(AWARD_KINDS.map((kind) => [kind, weekResultOf(kind, key, races[kind], roster.members)])) as Record<AwardKind, WeekResult>
+    const puuidOf = (memberId: string) => roster.members.find((m) => m.id === memberId)?.puuid ?? null
+    const answer = await submitSharedWeek(groupId, key, roster.members.map((m) => m.puuid), MVP_RULE_VERSION, sharedPayload(races, winners, puuidOf))
+    if (answer) rows = [...rows.filter((r) => r.weekKey !== key), ...answer]
+  }
+  for (const key of keys) {
+    const week = sharedWeekOf(rows, key, MVP_RULE_VERSION)
+    if (week) await mirrorSharedWeek(team, key, week)
+  }
+}
+
+/** Stores the group's result of a week here (by this PC's member ids), unless it is already stored as it is. */
+async function mirrorSharedWeek(team: TeamRow, key: string, week: Record<AwardKind, SharedWeekRow>): Promise<void> {
+  const prisma = getPrisma()
+  const localId = (puuid: string) => team.members.find((m) => m.puuid === puuid)?.id ?? null
+  const existing = await prisma.teamWeeklyAward.findMany({ where: { teamId: team.id, weekKey: key } })
+  for (const kind of AWARD_KINDS) {
+    const row = week[kind]
+    const data = {
+      weekStart: new Date(weekRange(key).start),
+      memberId: row.winnerPuuid ? localId(row.winnerPuuid) : null,
+      puuid: row.winnerPuuid,
+      value: row.value,
+      games: row.games,
+      raceJson: encodeStoredRace({
+        race: row.race.map((e) => ({ memberId: localId(e.puuid) ?? `p:${e.puuid}`, value: e.value, games: e.games })),
+        roster: rosterKey(row.roster),
+        source: 'shared',
+      }),
+    }
+    const old = existing.find((r) => r.kind === kind)
+    if (old && old.memberId === data.memberId && old.puuid === data.puuid && old.value === data.value && old.games === data.games && old.raceJson === data.raceJson) continue
+    await prisma.teamWeeklyAward.upsert({
+      where: { teamId_kind_weekKey: { teamId: team.id, kind, weekKey: key } },
+      create: { teamId: team.id, kind, weekKey: key, ...data },
+      update: data,
+    })
   }
 }
 
@@ -367,12 +536,14 @@ async function runSync(teamId: string): Promise<void> {
   const team = await prisma.team.findUnique({ where: { id: teamId }, include: { members: true } })
   if (!team || team.isOpponent) return
   const started = Date.now()
-  const pending = pendingWeeks(started, await storedWeeks(teamId))
+  // 04/12: a group's team is computed with the group's roster (resolveRoster).
+  const roster = await resolveRoster(team)
+  rosters.set(teamId, roster)
+  const pending = pendingWeeks(started, await storedWeeks(teamId, roster.key))
   // Games of the oldest week still needed, else of the current week.
   const from = weekRange(pending[0]?.key ?? weekKeyOf(started)).start
-  const { members, failed } = await resolveMembers(team.members)
-  let complete = !failed
-  for (const m of members) {
+  let complete = roster.complete
+  for (const m of roster.members) {
     try {
       await readGames(m, from, started)
     } catch (err) {
@@ -381,8 +552,16 @@ async function runSync(teamId: string): Promise<void> {
       console.warn('[awards] game list failed for member', m.id, errorText(err))
     }
   }
-  await readRanks(members)
-  if (complete) await storeWeeks(teamId, members, pending.filter((w) => w.finalizable).map((w) => w.key))
+  await readRanks(roster.members)
+  if (roster.sharedGroup) {
+    await shareWeeks(team, { ...roster, complete }, started)
+      .catch((err) => console.warn('[awards] shared awards failed for team', teamId, errorText(err)))
+  }
+  if (complete) {
+    // The group's results just stored count as stored: only the weeks still missing are computed here.
+    const stored = await storedWeeks(teamId, roster.key)
+    await storeWeeks(teamId, roster, pending.filter((w) => w.finalizable && !stored.has(w.key)).map((w) => w.key))
+  }
   lastSync.set(teamId, Date.now())
 }
 
@@ -430,7 +609,10 @@ async function computeAwards(teamId: string): Promise<WeeklyAwards> {
   if (!team) throw new Error('Team not found')
   const roster: RosterRef[] = team.members.map((m) => ({ id: m.id, puuid: m.puuid }))
   if (team.isOpponent) return buildWeeklyAwards({ now, roster, history: [], race: { mvp: [], grinder: [] } })
-  const players = roster.filter((m): m is { id: string; puuid: string } => !!m.puuid)
+  // 04/12: the roster of the last read (a group's), with the group's rank readings; this PC's team before any read.
+  const last = rosters.get(teamId)
+  const players = last?.members ?? roster.filter((m): m is { id: string; puuid: string } => !!m.puuid)
+  const shared = last?.sharedGroup ? groupReadings.get(last.sharedGroup) : undefined
 
   const rows = await prisma.teamWeeklyAward.findMany({ where: { teamId } })
   const history: WeekResult[] = rows
@@ -443,10 +625,10 @@ async function computeAwards(teamId: string): Promise<WeeklyAwards> {
   const lastKey = shiftWeekKey(currentKey, -1)
   const missing = AWARD_KINDS.filter((kind) => !history.some((r) => r.kind === kind && r.weekKey === lastKey))
   if (missing.length > 0) {
-    const last = weekRange(lastKey)
-    const races = await weekRaces(players, last.start, last.end)
-    for (const kind of missing) history.push(weekResultOf(kind, lastKey, races[kind], roster))
+    const week = weekRange(lastKey)
+    const races = await weekRaces(players, week.start, week.end, shared)
+    for (const kind of missing) history.push(weekResultOf(kind, lastKey, races[kind], players))
   }
   const current = weekRange(currentKey)
-  return buildWeeklyAwards({ now, roster, history, race: await weekRaces(players, current.start, current.end) })
+  return buildWeeklyAwards({ now, roster, history, race: await weekRaces(players, current.start, current.end, shared) })
 }

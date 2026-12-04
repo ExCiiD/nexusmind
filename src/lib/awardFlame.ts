@@ -51,17 +51,28 @@ export const FLAME_RAMPS: Record<FlameTier, readonly [string, string, string, st
   purple: ['#16042b', '#5a17a6', '#a74cff', '#e6b6ff', '#fff7ff'],
 }
 
-/** Share of the frame's outline the fire covers, from the top middle down both sides: 5 % at 1 week, the whole loop
- *  (> 1) from 12 weeks. 0 without a streak. */
+/** Share of the frame's outline the fire covers: the whole loop (> 1) from the first week (the user, 04/12, replacing
+ *  the 30/11 rule where it grew from the top with the streak; the tier sets only its colour and heat). 0 without a streak. */
 export function flameCoverage(streak: number): number {
   if (!Number.isFinite(streak) || streak < 1) return 0
-  return 0.05 + Math.pow(Math.min(streak - 1, 11) / 11, 0.9) * 1.1
+  return 1.2
 }
 
 /** 0 at 1 week → 1 from 12 weeks: the tongues' height and the glow. */
 export function flameHeat(streak: number): number {
   if (!Number.isFinite(streak) || streak < 1) return 0
   return Math.min(1, (streak - 1) / 11)
+}
+
+/**
+ * The team aura (DECISIONS 05/12): one aura for every card of the roster, framed or not, its tier 0..6 from the team's
+ * results (teamAuraLevel, next to scrimStreak.ts); 0 = no aura. Tiers 1..6 are the 6 visual stages of the fire, drawn
+ * as the streaks they were tuned on (1, 2, 3, 5, 8, 12 weeks: grey, white, blue, red, purple, the hottest purple).
+ */
+export const AURA_TIER_STREAKS = [0, 1, 2, 3, 5, 8, 12] as const
+export function auraStreakOfTier(tier: number): number {
+  if (!Number.isFinite(tier) || tier < 1) return 0
+  return AURA_TIER_STREAKS[Math.min(6, Math.floor(tier))]
 }
 
 /** How far the fire reaches past the frame's outline at the longest streak, in widths of the card it burns around

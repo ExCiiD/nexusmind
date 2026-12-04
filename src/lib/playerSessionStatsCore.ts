@@ -21,8 +21,8 @@ import { zoneOf, type Zone } from './microReview/geometry'
 import { sumWardFigures, type WardFigures } from './microReview/wardReads'
 import { OBJECTIVE_RULES_SPEC, type CrossVerdict, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type PrioProof, type PrioState } from './microReview/objectiveRules'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
-import { SESSION_SHEET_SPEC, inFight, type DeathReason } from './microReview/sessionSheetRules'
-export type { DeathReason } from './microReview/sessionSheetRules'
+import { SESSION_SHEET_SPEC, inFight, type DeathReason, type FightRead } from './microReview/sessionSheetRules'
+export type { DeathReason, FightLane, FightLoss, FightRead, FightStatus, FightType } from './microReview/sessionSheetRules'
 
 // ── What the timeline summary keeps per player (compact: one value per minute) ──────────────────────────────────
 
@@ -106,6 +106,11 @@ export interface TimelinePlayers {
   deathReads?: TimelineDeathRead[]
   /** 03/12: where the positions behind the readings came from: a recording's minimap (one per second) or the timeline. */
   positions?: 'minimap' | 'timeline'
+  /**
+   * 05/12 (docs/notes/RAPPORT_FIGHTS_A_REVOIR_05-12.md): every fight of the game seen from our team (sessionSheetRules.fightReads),
+   * won, lost or even. Absent in older summaries: lost fights unknown, « Fights non convertis » on the old grouping.
+   */
+  fights?: FightRead[]
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────────────────────────────────────

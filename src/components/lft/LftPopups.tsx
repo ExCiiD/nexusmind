@@ -330,9 +330,9 @@ function RankChoice({ ctx, memberId, setting, onSetting, queue }: { ctx: EditorC
     <div className="space-y-1.5">
       <div role="radiogroup" aria-label={t('team.lft.editor.rank')} className="flex gap-1.5">
         {card('current', current.rank, label(current.rank), false)}
-        {card('peak', peak.peak ? peak.rank : null, peak.peak ? label(peak.rank) : t('team.lft.editor.peakUnknown'), !peak.peak)}
+        {card('peak', peak.peak ? peak.rank : null, peak.peak ? (peak.season ? t('team.lft.editor.peakSeason', { rank: label(peak.rank) }) : label(peak.rank)) : t('team.lft.editor.peakUnknown'), !peak.peak)}
       </div>
-      <p className="text-[11px] leading-relaxed text-hextech-text-dim">{since ? t('team.lft.editor.peakHint', { since }) : t('team.lft.editor.peakNone')}</p>
+      <p className="text-[11px] leading-relaxed text-hextech-text-dim">{peak.season ? t('team.lft.editor.peakHintSeason') : since ? t('team.lft.editor.peakHint', { since }) : t('team.lft.editor.peakNone')}</p>
     </div>
   )
 }

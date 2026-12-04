@@ -1,3 +1,5 @@
+-- OBSOLÈTE (04/12/2026) : Njörd est vérifié sur la prod depuis le 03/12 18:22 UTC (group_members.puuid_status = verified,
+-- puuid présent, riot_id en NFC). Ce script ne doit plus être lancé.
 -- 03/12/2026 · Lobby: Njörd's card is empty (group AscendTest). NOT EXECUTED: the user's go first, through the Chief.
 --
 -- Cause: Njörd's app is still on 1.0.0-beta.8 (his cloud backups of 19/11 and 22/11). The puuid check

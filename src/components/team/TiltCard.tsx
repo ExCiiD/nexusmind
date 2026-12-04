@@ -9,13 +9,14 @@
  * - Flip: `flipped` turns the card over; the hidden face is inert, so focus
  *   and screen readers stay on the visible one.
  * - `around` is drawn with the front face, outside its clipping (the award
- *   frame); `behind` sits under the card and doesn't tilt (the aura).
+ *   frame); `behind` sits behind the card IN its tilted element (the aura: it
+ *   follows every move of the card, the faces and the frame paint over it).
  * - Reduced motion: no tilt, no parallax, the flip is instant.
  *
  * Lengths inside the faces can use `cqw` (1 % of the card's width): the
  * scene is a size container.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 const MAX_TILT_DEG = 9
@@ -41,10 +42,12 @@ interface TiltCardProps {
   flipped: boolean
   around?: ReactNode
   behind?: ReactNode
+  /** On the front face (a framed card: cut to its frame's outer silhouette, AwardFrame.frameFaceMask). */
+  frontStyle?: CSSProperties
   className?: string
 }
 
-export function TiltCard({ front, back, flipped, around, behind, className }: TiltCardProps) {
+export function TiltCard({ front, back, flipped, around, behind, frontStyle, className }: TiltCardProps) {
   const reduced = usePrefersReducedMotion()
   const tiltRef = useRef<HTMLDivElement>(null)
   const frame = useRef(0)
@@ -81,11 +84,11 @@ export function TiltCard({ front, back, flipped, around, behind, className }: Ti
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
     >
-      {behind}
       <div
         ref={tiltRef}
         className="card-motion relative aspect-[1/1.75] transition-transform ease-out [transform-style:preserve-3d] [will-change:transform]"
       >
+        {behind && <div className="pointer-events-none absolute inset-0" style={{ transform: 'translateZ(-1px)' }}>{behind}</div>}
         <div
           className={cn(
             'card-motion absolute inset-0 [transform-style:preserve-3d]',
@@ -93,7 +96,7 @@ export function TiltCard({ front, back, flipped, around, behind, className }: Ti
           )}
           style={{ transform: flipped ? 'rotateY(180deg)' : undefined }}
         >
-          <div className="absolute inset-0 [backface-visibility:hidden]" aria-hidden={flipped || undefined} {...inertIf(flipped)}>
+          <div className="absolute inset-0 [backface-visibility:hidden]" style={frontStyle} aria-hidden={flipped || undefined} {...inertIf(flipped)}>
             {front}
           </div>
           {around && (

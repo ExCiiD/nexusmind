@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLAME_PALETTES, FLAME_RAMPS, flameCoverage, flameHeat, flameTier } from '../../src/lib/awardFlame'
+import { FLAME_PALETTES, FLAME_RAMPS, auraStreakOfTier, flameCoverage, flameHeat, flameTier } from '../../src/lib/awardFlame'
 
 describe('flameTier', () => {
   it('follows the MVP streak thresholds', () => {
@@ -25,12 +25,9 @@ describe('flameTier', () => {
 })
 
 describe('the Mix fire', () => {
-  it('covers more of the outline as the streak grows, the whole loop from 12 weeks', () => {
+  it('covers the whole loop from the first week (decision 04/12), nothing without a streak', () => {
     expect(flameCoverage(0)).toBe(0)
-    expect(flameCoverage(1)).toBeCloseTo(0.05)
-    expect(flameCoverage(3)).toBeGreaterThan(flameCoverage(2))
-    expect(flameCoverage(12)).toBeGreaterThan(1)
-    expect(flameCoverage(40)).toBe(flameCoverage(12))
+    for (const w of [1, 2, 3, 5, 8, 12, 40]) expect(flameCoverage(w)).toBeGreaterThan(1)
   })
   it('heats from 0 to 1 over 12 weeks', () => {
     expect([0, 1, 6.5, 12, 30].map(flameHeat)).toEqual([0, 0, 0.5, 1, 1])
@@ -40,5 +37,12 @@ describe('the Mix fire', () => {
       expect(FLAME_RAMPS[t]).toHaveLength(5)
       for (const c of FLAME_RAMPS[t]) expect(c).toMatch(/^#[0-9a-f]{6}$/i)
     }
+  })
+})
+
+describe('the team aura (DECISIONS 05/12)', () => {
+  it('draws tiers 1..6 as the 6 visual stages, nothing at 0', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 9, -1, NaN].map(auraStreakOfTier)).toEqual([0, 1, 2, 3, 5, 8, 12, 12, 0, 0])
+    expect([1, 2, 3, 4, 5, 6].map((t) => flameTier(auraStreakOfTier(t)))).toEqual(['grey', 'white', 'blue', 'red', 'purple', 'purple'])
   })
 })

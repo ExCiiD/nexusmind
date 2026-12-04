@@ -11,11 +11,11 @@ import { REALTIME_BACKUP_POLL_MS } from '@/hooks/useRealtimeRefresh'
 import { fetchStaffDashboard, staffDashboardKey } from '@/lib/staffQueries'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupTryouts } from '@/lib/groupQueries'
-import { canWriteTryouts } from '@/lib/tryoutsView'
 import { nf } from '@/lib/format'
 import { problemLabel } from '@/lib/problemLabel'
 import { RoleBadges, RolesPicker } from '@/components/team/RolesPicker'
 import type { RosterEntry } from '@/lib/trials'
+import { canManageRoster } from '@/lib/permissions'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
 function HelpHeader({ label, help }: { label: string; help: string }) {
@@ -49,7 +49,8 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
   const group = staffGroups[0]
   const rosterQ = useCachedResource<RosterEntry[]>(groupId ? groupKey(groupId, 'roster-all') : null, () => (window.api.groupRosterList ?? window.api.rosterList)(groupId!))
   const roster = rosterQ.data ?? []
-  const canEdit = !!group && canWriteTryouts(group.myRole, group.myStaffRoles)
+  // Lot 25 (P4): the roster roles are a roster decision, the assistant coach does not take them (canManageRoster).
+  const canEdit = !!group && canManageRoster(group.myRole, group.myStaffRoles, group.myCoachLevel)
   const byUser = new Map((rows ?? []).map((r) => [r.playerId, r]))
   const lines = roster.length > 0
     ? [...roster.map((e) => ({ entry: e as RosterEntry | null, row: e.userId ? byUser.get(e.userId) ?? null : null, id: e.userId ?? e.guestId ?? e.displayName, name: e.displayName })),

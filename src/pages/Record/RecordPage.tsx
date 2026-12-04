@@ -17,6 +17,7 @@ import { AccountBadge } from '@/components/ui/AccountBadge'
 import { toNxmUrl } from '@/lib/mediaCore'
 import { buildPageNumbers, getDateKey, matchesRecordFilters, parseStoredFolders } from '@/lib/recordPageCore'
 import { fmtBytes } from '@/lib/format'
+import { KeepBanner } from './keep/KeepBanner'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -413,6 +414,9 @@ export function RecordPage() {
           {scanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}{t('record.scan')}
         </Button>
       </div>
+
+      {/* Lot 23: the replays of the patch that ends, to keep as videos (off while REPLAY_KEEP_ENABLED is false). */}
+      <KeepBanner />
 
       {/* ── Filters panel ── */}
       {showFilters && (

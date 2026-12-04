@@ -18,16 +18,18 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Download, Edit2, Info, Loader2, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Download, Edit2, Info, Loader2, RotateCcw, Trash2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Role } from '@/lib/championRoles'
 import { RoleGlyph } from '@/components/team/RoleGlyph'
 import { CardGlare, TiltCard, parallax } from '@/components/team/TiltCard'
-import { AwardFrame, frameArtInset } from '@/components/team/AwardFrame'
-import { FlameGlow, useFlameFallback } from '@/components/team/LobbyFlames'
-import { awardFrameOf, awardStreak } from '@/lib/cardAwardCore'
+import { AwardFrame, frameArtInset, frameFaceMask } from '@/components/team/AwardFrame'
+import { FlameAura, FlameGlow, useFlameFallback, useTeamAuraShown } from '@/components/team/LobbyFlames'
+import { auraStreakOfTier } from '@/lib/awardFlame'
+import { awardFrameOf } from '@/lib/cardAwardCore'
 import { DefaultFrame } from '@/components/team/CardFrame'
+import { BACKGROUND_ART_URLS, RENDER_BLEND } from '@/components/team/cardArt'
 import type { CardFrameId } from '@/lib/cardFrameCore'
 import { RenamedNote } from '@/components/team/RenamedNote'
 import { CardChampionArt } from './CardChampionArt'
@@ -122,7 +124,7 @@ function CardFront({ member, role, team, artChampion, artSkin = 0, plain, onFlip
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-[#0c0812]/85 via-[#0c0812]/35 to-transparent" />
 
       {/* Lot 18: the default frame, only on a card without an award frame. */}
-      {plain && <DefaultFrame frame={look.defaultFrame} />}
+      {plain && <DefaultFrame frame={look.defaultFrame} trim={look.trim} />}
 
       {/* Crest, role, role icon. */}
       <div className="absolute inset-x-0 top-[max(16px,8cqw)] flex flex-col items-center" style={{ transform: parallax(-4) }}>
@@ -166,11 +168,20 @@ function CardLookBackground({ memberId, parallaxOn = true }: { memberId: string;
     <>
       <div aria-hidden className="absolute inset-0" style={{ filter: lookStyle.filter }}>
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(130%_80%_at_50%_0%,#432a5e_0%,#1f1430_48%,#0c0812_100%)]" />
-        <div
-          aria-hidden
-          className="absolute inset-[-6%]"
-          style={{ opacity: CARD_PATTERN_OPACITY[look.background], backgroundImage: `url("${CARD_PATTERN_URLS[look.background]}")`, backgroundSize: '135% auto', backgroundPosition: `${(sx * 100).toFixed(0)}% ${(sy * 100).toFixed(0)}%`, transform: depth(-5) }}
-        />
+        {look.artBackground && BACKGROUND_ART_URLS[look.artBackground] ? (
+          // DECISIONS 04/12: one of the user's backgrounds (white on black: the black goes with the screen blend).
+          <div
+            aria-hidden
+            className="absolute inset-[-6%]"
+            style={{ opacity: 0.4, backgroundImage: `url("${BACKGROUND_ART_URLS[look.artBackground]}")`, backgroundSize: 'cover', backgroundPosition: 'center', mixBlendMode: RENDER_BLEND, transform: depth(-5) }}
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-[-6%]"
+            style={{ opacity: CARD_PATTERN_OPACITY[look.background], backgroundImage: `url("${CARD_PATTERN_URLS[look.background]}")`, backgroundSize: '135% auto', backgroundPosition: `${(sx * 100).toFixed(0)}% ${(sy * 100).toFixed(0)}%`, transform: depth(-5) }}
+          />
+        )}
         <div
           aria-hidden
           className="absolute inset-[-6%] opacity-50"
@@ -501,10 +512,14 @@ interface PlayerCardProps {
   editForm?: ReactNode
   /** #38: the « anciennement X » note was acknowledged (previousRiotId cleared). */
   onRenameSeen?: () => void
+  /** Lot 26: « Palmarès » on the back (the player's trophy room); omitted when the member has no account. */
+  onPalmares?: () => void
+  /** The team aura's tier (0..6, DECISIONS 05/12): the same on every card of the roster, framed or not; 0 = none. */
+  auraTier?: number
 }
 
 export function PlayerCard({
-  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen,
+  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen, onPalmares, auraTier = 0,
 }: PlayerCardProps) {
   const { t } = useTranslation()
   const [turned, setTurned] = useState(false)
@@ -512,7 +527,9 @@ export function PlayerCard({
   const riotId = member.ign ? `${member.ign}${member.tagLine ? `#${member.tagLine}` : ''}` : null
   // One award frame for all the awards held; the status frame only on a card without one.
   const awardFrame = awardFrameOf(holders.map((h) => h.kind))
-  const streak = awardStreak(holders)
+  // The team aura (DECISIONS 05/12): the team's tier, drawn as its stage's streak; hidden by the viewer's switch.
+  const [auraShown] = useTeamAuraShown()
+  const streak = auraShown && !preview ? auraStreakOfTier(auraTier) : 0
   const flameFallback = useFlameFallback()
   const [cardLook] = useCardLook()
   // The art fills the whole card, under the thin frame (no empty band between them); only the name and the badges keep to the frame's opening.
@@ -522,15 +539,17 @@ export function PlayerCard({
     <TiltCard
       className="mx-auto w-full max-w-[250px]"
       flipped={flipped}
+      // A framed card ends inside its frame: the front face cut to the frame's outer silhouette (the frame IS the card's edge).
+      frontStyle={awardFrame ? frameFaceMask(awardFrame) : undefined}
       // The award frame around the card, drawn with the front face, the name and the award badges on top. The streak
-      // fire burns under the cards, on the Lobby's shared canvas (LobbyFlames); without WebGL, a static glow behind.
-      behind={awardFrame && flameFallback && streak >= 1 ? <FlameGlow streak={streak} /> : undefined}
+      // fire burns behind the card, in its tilted element (FlameAura, drawn by the Lobby's LobbyFlames); without WebGL, a static glow.
+      behind={streak >= 1 ? (flameFallback ? <FlameGlow streak={streak} /> : <FlameAura streak={streak} />) : undefined}
       around={(
         <>
           {awardFrame && <AwardFrame frame={awardFrame} streak={streak} />}
           <Inset inset={inset}>
             {/* The player's liseré, just inside the award frame's opening: visible with every frame, over the art, under the name. */}
-            {awardFrame && <DefaultFrame frame={cardLook.defaultFrame} />}
+            {awardFrame && <DefaultFrame frame={cardLook.defaultFrame} trim={cardLook.trim} />}
             <CardName name={member.displayName.trim() || member.ign || '?'} />
             <AwardBadges holders={holders} totals={totals} />
           </Inset>
@@ -604,7 +623,13 @@ export function PlayerCard({
                   onFetch={onFetch}
                   picker={picker}
                 />
-                <Button size="sm" variant="outline" className="mt-auto h-8 w-full text-xs" onClick={onEdit}>
+                {onPalmares && (
+                  <Button size="sm" variant="outline" className="mt-auto h-8 w-full text-xs" onClick={onPalmares}>
+                    <Trophy className="mr-1 h-3 w-3" />
+                    {t('rewards.palmares')}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className={onPalmares ? 'mt-[2cqw] h-8 w-full text-xs' : 'mt-auto h-8 w-full text-xs'} onClick={onEdit}>
                   <Edit2 className="mr-1 h-3 w-3" />
                   {t('team.roster.card.edit')}
                 </Button>

@@ -284,9 +284,9 @@ export function DetailedStats({ p, team, sheets }: { p: SynergyPlayerStats; team
   const lane = (p.role || '').toUpperCase()
   const objectives = mine?.total.objectives ?? []
   const s = mine?.total
-  const diff = (w: 'at10' | 'at15' | 'end') => (s && (s[w].goldDiff != null || s[w].xpDiff != null) ? `${signedK(s[w].goldDiff)} gold · ${signedK(s[w].xpDiff)} XP` : dash)
+  const diff = (w: 'at10' | 'at15' | 'end') => (s?.[w] && (s[w].goldDiff != null || s[w].xpDiff != null) ? `${signedK(s[w].goldDiff)} gold · ${signedK(s[w].xpDiff)} XP` : dash)
   const vsTeam = s && (s.goldVsTeamAvgPct != null || s.xpVsTeamAvgPct != null) ? `gold ${signedK(s.goldVsTeamAvgPct)} % · XP ${signedK(s.xpVsTeamAvgPct)} %` : dash
-  const noTl = !mine || mine.total.gamesWithTimeline === 0
+  const noTl = !mine || !mine.total.gamesWithTimeline
   return (
     <div className="grid content-start gap-2.5 lg:grid-cols-2" data-detail-stats>
       <Card title={t('team.lot20.detail.combat')} hint={mine ? t('team.lot20.detail.combatHint', { count: mine.total.gamesWithTimeline }) : undefined}>

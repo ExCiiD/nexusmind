@@ -50,18 +50,19 @@ export function pickShownRank(
   peaks: PlayerPeaks | null,
   setting: Pick<LftRankSetting, 'mode'>,
   queue: LftQueue = 'auto',
-): { rank: QueueRank | null; peak: boolean; since: number | null } {
-  if (setting.mode === 'hidden') return { rank: null, peak: false, since: null }
+): { rank: QueueRank | null; peak: boolean; since: number | null; season: boolean } {
+  if (setting.mode === 'hidden') return { rank: null, peak: false, since: null, season: false }
   const q = queue === 'auto' ? (ranks?.solo || peaks?.solo ? 'solo' : 'flex') : queue
   const current = ranks?.[q] ?? (queue === 'auto' ? ranks?.flex ?? null : null)
   if (setting.mode === 'peak') {
     const p = peaks?.[q] ?? null
     if (p) {
-      const { since, ...rank } = p
-      return { rank, peak: true, since }
+      const { since, season, ...rank } = p
+      // 05/12: a client season peak (no LP) has no « since »: it is the whole season's.
+      return { rank, peak: true, since: season ? null : since, season: !!season }
     }
   }
-  return { rank: current, peak: false, since: null }
+  return { rank: current, peak: false, since: null, season: false }
 }
 
 export interface LftRankLine {
@@ -79,14 +80,15 @@ export interface LftRankLine {
  * and the stats line then has no LP of its own. Below Master nothing changes.
  */
 export function lftRankLine(rank: QueueRank, setting: Pick<LftRankSetting, 'stats' | 'lp' | 'winRate' | 'games'>, tierName: (tier: Tier) => string): LftRankLine {
-  const apex = APEX_TIERS.has(rank.tier)
+  // 05/12: a client season peak has no LP: an apex title without LP, and no LP, win rate or games line.
+  const apex = APEX_TIERS.has(rank.tier) && !rank.lpUnknown
   const name = tierName(rank.tier)
   const head = rank.division ? `${name} ${rank.division}` : name
   const title = apex ? `${head} · ${rank.lp} LP` : head
   if (!setting.stats) return { title, lpInTitle: apex, stats: null }
   const games = gamesOf(rank)
   const stats = {
-    lp: setting.lp && !apex ? rank.lp : null,
+    lp: setting.lp && !apex && !rank.lpUnknown ? rank.lp : null,
     winRate: setting.winRate ? rankWinRate(rank) : null,
     games: setting.games && games > 0 ? games : null,
   }

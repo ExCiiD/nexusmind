@@ -61,11 +61,11 @@ import { initDatabase, closeDatabase, getPrisma } from '../../electron/main/data
 import * as riot from '../../electron/main/riotClient'
 import { getWeeklyAwards, recordRankSnapshots } from '../../electron/main/weeklyAwards'
 import { registerWeeklyAwardsHandlers } from '../../electron/main/ipc/weeklyAwards.ipc'
-import { MVP_RULE_VERSION, ROLE_NORMS, type ScoreRole } from '../../src/lib/weeklyAwardsCore'
+import { MVP_RULE_VERSION, ROLE_NORMS, decodeStoredRace, zonedTime, type ScoreRole } from '../../src/lib/weeklyAwardsCore'
 
-// Thursday 19 November 2026, 15:00 local: last week 2026-11-09, current 2026-11-16.
-const NOW = new Date(2026, 10, 19, 15, 0)
-const day = (d: number, hour = 20) => new Date(2026, 10, d, hour).getTime()
+// Thursday 19 November 2026, 15:00 in Paris (AWARD_WEEK_TZ): last week 2026-11-09, current 2026-11-16.
+const NOW = zonedTime(2026, 10, 19, 15, 0)
+const day = (d: number, hour = 20) => zonedTime(2026, 10, d, hour).getTime()
 const POSITION: Record<ScoreRole, string> = { TOP: 'TOP', JUNGLE: 'JUNGLE', MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' }
 const ROLES: ScoreRole[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
 
@@ -134,7 +134,7 @@ describe('team:weekly-awards', () => {
   it("reads the team, then shows last week's MVP and Grinder", async () => {
     const handler = h.handlers.get('team:weekly-awards')!
     const awards: any = await handler({}, teamId)
-    const lastMonday = new Date(2026, 10, 9).toISOString()
+    const lastMonday = zonedTime(2026, 10, 9).toISOString()
 
     expect(awards.holders).toHaveLength(2)
     expect(awards.holders[0]).toMatchObject({ kind: 'mvp', memberId: ids.a, weekStart: lastMonday, live: false, games: 3, streak: 1 })
@@ -183,9 +183,11 @@ describe('team:weekly-awards', () => {
       '2026-11-02 addicted -', '2026-11-02 grinder -', '2026-11-02 mvp -',
       `2026-11-09 addicted -`, `2026-11-09 grinder ${ids.b}`, `2026-11-09 mvp ${ids.a}`,
     ])
-    expect(JSON.parse(rows[11].raceJson!)[0]).toMatchObject({ memberId: ids.a, games: 3 })
+    expect(decodeStoredRace(rows[11].raceJson).race[0]).toMatchObject({ memberId: ids.a, games: 3 })
+    // 04/12: stored with the roster it was computed with (a team of no group: its own resolved players).
+    expect(decodeStoredRace(rows[11].raceJson)).toMatchObject({ roster: 'pa,pb,pc', source: 'local' })
     // Last week's Addicted race: Ana, Bee and Cid played their 3 Flex games together (under the 5 games needed).
-    expect(JSON.parse(rows[9].raceJson!)).toHaveLength(3)
+    expect(decodeStoredRace(rows[9].raceJson).race).toHaveLength(3)
   })
 
   it('#46: records that the stored MVP weeks follow the team-games rule (purged once, not at every start)', () => {

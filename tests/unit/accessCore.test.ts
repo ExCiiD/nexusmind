@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   INVITE_CODE,
+  accessRequestUrl,
   normaliseInviteCode,
   authErrorCode,
   sendSignInCode,
@@ -257,5 +258,14 @@ describe('authStorageKey', () => {
   it('uses the client\'s own key, else the supabase-js default', () => {
     expect(authStorageKey({ auth: { storageKey: 'nexusmind-web-auth' } } as never, 'https://abc.supabase.co')).toBe('nexusmind-web-auth')
     expect(authStorageKey({ auth: {} } as never, 'https://abcdef.supabase.co')).toBe('sb-abcdef-auth-token')
+  })
+})
+
+describe('accessRequestUrl (04/12, closed beta)', () => {
+  it("opens the site's access request form in the app's language", () => {
+    expect(accessRequestUrl('fr')).toBe('https://asc3nd.app/#acces')
+    expect(accessRequestUrl('en')).toBe('https://asc3nd.app/en/#access')
+    expect(accessRequestUrl('en-GB')).toBe('https://asc3nd.app/en/#access')
+    expect(accessRequestUrl(undefined)).toBe('https://asc3nd.app/#acces')
   })
 })

@@ -101,6 +101,7 @@ describe('listMyGroups and logos', () => {
     const [g] = await listMyGroups(sb, 'u1')
     expect(g.name).toBe('Legion')
     expect(g.logoUrl).toBeNull()
-    expect(calls.filter((c) => c[0] === 'select' && c[1] === 'id, name, kind')).toHaveLength(1)
+    // Lot 25: only the missing column is dropped; the referent manager (another migration) is still asked for.
+    expect(calls.filter((c) => c[0] === 'select' && c[1] === 'id, name, kind, referent_manager')).toHaveLength(1)
   })
 })

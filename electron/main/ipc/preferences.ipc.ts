@@ -8,6 +8,7 @@ import { validatedHandle } from './validate'
 import { normalizePlayerFilters, PLAYER_FILTERS_KEY, type PlayerFilters } from '../../../src/lib/playerFilters'
 import { normalizeReviewPanel, REVIEW_PANEL_KEY, type ReviewPanelPref } from '../../../src/lib/reviewPanelPref'
 import { AUTO_YOUTUBE_KEY, normalizeAutoYoutube, type AutoYoutubePref } from '../../../src/lib/autoYoutubePref'
+import { CLOCK_FORMAT_KEY, normalizeClockFormat, type ClockFormat } from '../../../src/lib/clockFormatPref'
 
 /** Front-End reads and writes them through getUser / updateUser too ({ playerFilters }). Unknown keys are ignored. */
 export const playerFiltersSchema = z.object({
@@ -90,6 +91,26 @@ export async function setAutoYoutube(patch: Partial<AutoYoutubePref>): Promise<A
     update: { value },
   })
   for (const cb of autoYoutubeListeners) try { cb(next) } catch { /* never breaks the save */ }
+  return next
+}
+
+/** Lot 25: the clock format (12 h / 24 h / the language's), or the default ('auto'). */
+export async function getClockFormat(): Promise<ClockFormat> {
+  const userId = await activeUserId()
+  const row = await getPrisma().userPreference.findUnique({ where: { userId_key: { userId, key: CLOCK_FORMAT_KEY } }, select: { value: true } })
+  return normalizeClockFormat(row?.value ?? null)
+}
+
+/** Saves the clock format. Returns the format now stored. */
+export async function setClockFormat(format: ClockFormat): Promise<ClockFormat> {
+  const userId = await activeUserId()
+  const next = normalizeClockFormat(format)
+  const value = JSON.stringify(next)
+  await getPrisma().userPreference.upsert({
+    where: { userId_key: { userId, key: CLOCK_FORMAT_KEY } },
+    create: { userId, key: CLOCK_FORMAT_KEY, value },
+    update: { value },
+  })
   return next
 }
 

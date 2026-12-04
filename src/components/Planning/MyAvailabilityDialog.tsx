@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,6 +11,8 @@ import type { AvailabilityException, AvailabilityRule } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
 import { TimeSelect, hmToMin, minToHm } from './TimeSelect'
 import { invalidateGroupCalendar } from '@/lib/groupQueries'
+import { formatMinutes } from '@/lib/clockFormat'
+import { useClockMode } from '@/hooks/useClockFormat'
 
 type DayMode = 'usual' | 'available' | 'unavailable'
 interface DayState { mode: DayMode; start: number; end: number; note: string }
@@ -43,22 +45,39 @@ export function MyAvailabilityDialog({ open, onOpenChange, ...editor }: EditorPr
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [saving, setSaving] = useState(false)
+  // Lot 25 (maquettes v2/51-planning-11, -12): « Cette semaine » and « Mes habitudes » (the weekly rules).
+  const [tab, setTab] = useState<'week' | 'habits'>('week')
+  useEffect(() => { if (open) setTab('week') }, [open])
+  const weekOf = editor.days[0]?.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) ?? ''
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!saving) onOpenChange(o) }}>
       <DialogContent className="max-h-[90vh] max-w-[760px] overflow-y-auto">
         <DialogHeader>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-hextech-gold">{tab === 'week' ? t('planning.myAvailability.weekOf', { date: weekOf }) : t('planning.myAvailability.everyWeek')}</p>
           <DialogTitle>{t('planning.myAvailability.title')}</DialogTitle>
-          <DialogDescription>{t('planning.myAvailability.desc')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('planning.myAvailability.desc')}</DialogDescription>
         </DialogHeader>
-        {open && (
+        <div role="tablist" aria-label={t('planning.myAvailability.title')} className="flex w-fit overflow-hidden rounded-md border border-hextech-border-dim">
+          {(['week', 'habits'] as const).map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} disabled={saving}
+              className={cn('px-3 py-1.5 text-xs font-semibold transition-colors', tab === id ? 'bg-hextech-gold/15 text-hextech-gold' : 'text-hextech-text hover:text-hextech-text-bright')}>
+              {t(`planning.myAvailability.tabs.${id}`)}
+            </button>
+          ))}
+        </div>
+        {open && tab === 'week' && (
           <MyAvailabilityEditor
             {...editor}
             onSaved={() => { editor.onSaved(); onOpenChange(false) }}
             onCancel={() => onOpenChange(false)}
             onSavingChange={setSaving}
+            onDefineHabits={() => setTab('habits')}
           />
+        )}
+        {open && tab === 'habits' && (
+          <HabitsEditor groupId={editor.groupId} myRules={editor.myRules} onSaved={editor.onSaved} onBack={() => setTab('week')} onSavingChange={setSaving} />
         )}
       </DialogContent>
     </Dialog>
@@ -66,12 +85,16 @@ export function MyAvailabilityDialog({ open, onOpenChange, ...editor }: EditorPr
 }
 
 /** The rows and the save button, without a dialog (« Mon espace »). */
-export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onSaved, onCancel, onSavingChange }: EditorProps & {
+export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onSaved, onCancel, onSavingChange, onDefineHabits }: EditorProps & {
   /** In a dialog: the Cancel button. In a page there is none. */
   onCancel?: () => void
   onSavingChange?: (saving: boolean) => void
+  /** Lot 25: « Définir mes habitudes » (the dialog's other tab). */
+  onDefineHabits?: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const clock = useClockMode()
+  const fmt = (hm: string) => formatMinutes(hmToMin(hm), clock)
   const { toast } = useToast()
   const initial = useMemo(() => {
     const next: Record<string, DayState> = {}
@@ -130,12 +153,19 @@ export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onS
   const usualText = (d: Date) => {
     const r = myRules.filter((x) => x.weekday === d.getDay())
     return r.length
-      ? t('planning.myAvailability.usualRule', { slots: r.map((x) => `${x.startTime}–${x.endTime}`).join(', ') })
+      ? t('planning.myAvailability.usualRule', { slots: r.map((x) => `${fmt(x.startTime)}–${fmt(x.endTime)}`).join(', ') })
       : t('planning.myAvailability.noUsual')
   }
+  const noHabits = myRules.length === 0
 
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
+      {noHabits && onDefineHabits && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hextech-gold/50 bg-hextech-gold/5 px-3 py-2" data-testid="no-habits-banner">
+          <p className="min-w-0 flex-1 text-xs text-hextech-text-bright">{t('planning.myAvailability.noHabitsBanner')}</p>
+          <Button type="button" size="sm" onClick={onDefineHabits}>{t('planning.myAvailability.defineHabits')}</Button>
+        </div>
+      )}
       {days.map((d) => {
         const key = localDateKey(d)
         const v = state[key]
@@ -148,7 +178,9 @@ export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onS
             <span aria-hidden className="w-[72px] shrink-0 font-mono text-xs font-bold uppercase text-hextech-text-bright">{dayLabel(d)}</span>
             <ModeGroup labelledBy={legendId} value={v.mode} onChange={(mode) => update(key, { mode })} />
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              {v.mode === 'usual' && <span className="text-xs text-hextech-text-dim">{usualText(d)}</span>}
+              {v.mode === 'usual' && (onDefineHabits && !myRules.some((x) => x.weekday === d.getDay())
+                ? <span className="text-xs text-grave">{t('planning.myAvailability.nothingSet')} <button type="button" onClick={onDefineHabits} className="font-semibold text-hextech-gold hover:underline">{t('planning.myAvailability.define')} ›</button></span>
+                : <span className="text-xs text-hextech-text-dim">{usualText(d)}</span>)}
               {v.mode === 'available' && (
                 <>
                   <TimeSelect id={`${key}-start`} value={v.start} to={1425} onChange={(m) => update(key, { start: m })}
@@ -176,6 +208,128 @@ export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onS
           <Button type="submit" disabled={saving || invalidKeys.length > 0 || (!onCancel && !dirty)} className="gap-2">
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {t('planning.myAvailability.save')}
+          </Button>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+/** Monday first (0 = Sunday, as Date#getDay). */
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
+interface Slot { id?: string; start: number; end: number }
+
+/**
+ * Lot 25 « Mes habitudes » (maquette v2/51-planning-12): the weekly slots, one or more per day — the same rules as
+ * Management › Mon espace. Saving deletes the removed or changed rules and adds the new ones.
+ */
+export function HabitsEditor({ groupId, myRules, onSaved, onBack, onSavingChange }: {
+  groupId: string
+  myRules: AvailabilityRule[]
+  onSaved: () => void
+  onBack?: () => void
+  onSavingChange?: (saving: boolean) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const { toast } = useToast()
+  const initial = useMemo(() => {
+    const next: Record<number, Slot[]> = {}
+    for (const wd of WEEK_ORDER) {
+      next[wd] = myRules.filter((r) => r.weekday === wd).sort((a, b) => a.startTime.localeCompare(b.startTime))
+        .map((r) => ({ id: r.id, start: hmToMin(r.startTime), end: hmToMin(r.endTime) || 1440 }))
+    }
+    return next
+  }, [myRules])
+  const [slots, setSlots] = useState<Record<number, Slot[]>>(initial)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setSlots(initial) }, [initial])
+  useEffect(() => { onSavingChange?.(saving) }, [saving, onSavingChange])
+
+  const dayName = (wd: number) => {
+    const s = new Date(2026, 10, 29 + wd).toLocaleDateString(i18n.language, { weekday: 'long' }) // 29/11/2026 is a Sunday
+    return s.charAt(0).toUpperCase() + s.slice(1)
+  }
+  const set = (wd: number, list: Slot[]) => setSlots((s) => ({ ...s, [wd]: list }))
+  const add = (wd: number) => {
+    const list = slots[wd]
+    const last = list[list.length - 1]
+    const start = last ? Math.min(last.end + 60, 1380) : 19 * 60
+    set(wd, [...list, { start, end: Math.min(start + 4 * 60, 1440) }])
+  }
+  const copyMonday = () => setSlots((s) => ({ ...s, ...Object.fromEntries([2, 3, 4, 5].map((wd) => [wd, s[1].map((x) => ({ start: x.start, end: x.end }))])) }))
+  const invalid = (x: Slot) => x.end <= x.start
+  const anyInvalid = WEEK_ORDER.some((wd) => slots[wd].some(invalid))
+  const days = WEEK_ORDER.filter((wd) => slots[wd].length > 0).length
+  const minutes = WEEK_ORDER.reduce((sum, wd) => sum + slots[wd].reduce((a, x) => a + Math.max(0, x.end - x.start), 0), 0)
+  const dirty = JSON.stringify(slots) !== JSON.stringify(initial)
+
+  const save = async () => {
+    if (anyInvalid) return
+    setSaving(true)
+    try {
+      const kept = new Set<string>()
+      const toAdd: Array<{ weekday: number; startTime: string; endTime: string }> = []
+      for (const wd of WEEK_ORDER) {
+        for (const x of slots[wd]) {
+          const was = x.id ? myRules.find((r) => r.id === x.id) : undefined
+          if (was && hmToMin(was.startTime) === x.start && (hmToMin(was.endTime) || 1440) === x.end) kept.add(was.id)
+          else toAdd.push({ weekday: wd, startTime: minToHm(x.start), endTime: minToHm(x.end) })
+        }
+      }
+      for (const r of myRules) if (!kept.has(r.id)) await window.api.availabilityDeleteRule(r.id)
+      for (const r of toAdd) await window.api.availabilitySetRule(groupId, r)
+      toast({ title: t('planning.myAvailability.habitsSaved'), variant: 'gold' })
+      invalidateGroupCalendar(groupId)
+      onSaved()
+    } catch (err) {
+      toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save() }} data-testid="habits-editor">
+      <p className="text-xs text-hextech-text">{t('planning.myAvailability.habitsIntro')}</p>
+      {WEEK_ORDER.map((wd) => {
+        const list = slots[wd]
+        const legendId = `habit-${wd}`
+        return (
+          <fieldset key={wd} className="flex min-h-[46px] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-hextech-border-dim px-3 py-1.5">
+            <legend className="sr-only">{dayName(wd)}</legend>
+            <span id={legendId} aria-hidden className="w-[88px] shrink-0 font-mono text-xs font-bold uppercase text-hextech-text-bright">{dayName(wd)}</span>
+            {list.length === 0 && <span className="text-xs text-hextech-text-dim">{t('planning.myAvailability.notAvailable')}</span>}
+            {list.map((x, i) => (
+              <span key={i} className="flex items-center gap-1.5">
+                <TimeSelect id={`h-${wd}-${i}-s`} value={x.start} to={1425} className="w-[92px]" labelledBy={legendId}
+                  onChange={(m) => set(wd, list.map((y, j) => (j === i ? { ...y, start: m } : y)))} />
+                <span aria-hidden className="text-hextech-text-dim">→</span>
+                <TimeSelect id={`h-${wd}-${i}-e`} value={x.end} from={15} to={1440} className="w-[92px]" labelledBy={legendId} invalid={invalid(x)}
+                  onChange={(m) => set(wd, list.map((y, j) => (j === i ? { ...y, end: m } : y)))} />
+                <button type="button" onClick={() => set(wd, list.filter((_, j) => j !== i))} aria-label={t('planning.myAvailability.removeSlot', { day: dayName(wd) })}
+                  className="rounded p-0.5 text-hextech-text-dim hover:text-hextech-text-bright"><X className="h-3.5 w-3.5" /></button>
+              </span>
+            ))}
+            {list.length < 4 && (
+              <button type="button" onClick={() => add(wd)} className="flex items-center gap-0.5 text-xs font-semibold text-hextech-gold hover:underline">
+                <Plus className="h-3 w-3" aria-hidden />{t('planning.myAvailability.addSlot')}
+              </button>
+            )}
+          </fieldset>
+        )
+      })}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button type="button" onClick={copyMonday} disabled={slots[1].length === 0} className="font-semibold text-hextech-gold hover:underline disabled:opacity-50 disabled:no-underline">{t('planning.myAvailability.copyMonday')}</button>
+        <span className="tabular-nums text-hextech-text-dim">{t('planning.myAvailability.summary', { count: days, hours: Math.round(minutes / 6) / 10 })}</span>
+      </div>
+      {anyInvalid && <p role="alert" className="text-xs text-hextech-red">{t('planning.myAvailability.slotInvalid')}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hextech-border-dim pt-3">
+        <p className="max-w-[300px] text-xs text-hextech-text-dim">{t('planning.myAvailability.habitsFoot')}</p>
+        <div className="flex gap-2">
+          {onBack && <Button type="button" variant="outline" onClick={onBack} disabled={saving}>{t('planning.myAvailability.backToWeek')}</Button>}
+          <Button type="submit" disabled={saving || anyInvalid || !dirty} className="gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {t('planning.myAvailability.saveHabits')}
           </Button>
         </div>
       </div>

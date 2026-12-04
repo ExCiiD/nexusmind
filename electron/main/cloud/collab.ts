@@ -29,7 +29,8 @@ import type { MicroVerdictInput, TeamCodexRuleInput } from '../../../src/lib/mic
 import type { DiscussionSubjectType } from '../../../src/lib/discussion'
 import type { AssignedObjective, GroupKind, GroupLogoImage, GroupRole, GroupSharing, StaffRole } from '../../../src/lib/collab'
 import type { AxisStatus, NewAxisInput, NewDevPlanPeriod } from '../../../src/lib/devPlan'
-import type { NewAvailabilityExceptionInput, NewAvailabilityRuleInput, NewEventInput, NewEventRequestInput, EventRequestStatus, EventResponseStatus } from '../../../src/lib/calendar'
+import type { NewAvailabilityExceptionInput, NewAvailabilityRuleInput, NewEventInput, NewEventRequestInput, EventRequestStatus, EventResponseStatus, ScheduleEventInput } from '../../../src/lib/calendar'
+import type { CoachLevel } from '../../../src/lib/collab'
 import type { AssignmentStatus, NewVodAssignmentInput, NewVodCommentInput, NewVodSessionInput } from '../../../src/lib/vodReview'
 import type { NewWellbeingCheckinInput } from '../../../src/lib/wellbeing'
 import type { NewTaskInput, TaskStatus } from '../../../src/lib/teamOps'
@@ -273,6 +274,9 @@ export const setCaptain = (groupId: string, userId: string, isCaptain: boolean) 
 export const setMemberRole = (groupId: string, userId: string, role: Exclude<GroupRole, 'owner'>) => changesGroups(core.setMemberRole(getSupabase(), groupId, userId, role))
 export const setMemberStaffRoles = (groupId: string, userId: string, roles: StaffRole[]) => changesGroups(core.setMemberStaffRoles(getSupabase(), groupId, userId, roles))
 export const setMyAlsoPlays = (groupId: string, plays: boolean) => changesGroups(core.setMyAlsoPlays(getSupabase(), groupId, plays))
+// Lot 25: the owner's staff tags.
+export const setMemberCoachLevel = (groupId: string, userId: string, level: CoachLevel) => changesGroups(core.setMemberCoachLevel(getSupabase(), groupId, userId, level))
+export const setReferentManager = (groupId: string, userId: string | null) => changesGroups(core.setReferentManager(getSupabase(), groupId, userId))
 export const setSharing = async (groupId: string, s: GroupSharing) => changesGroups(core.setSharing(getSupabase(), await me(), groupId, s))
 export const getPlayerSessions = (playerId: string) => core.getPlayerSessions(getSupabase(), playerId)
 export const listComments = async (reviewId: string, playerId?: string) =>
@@ -326,6 +330,10 @@ export const calendarCreateRequest = (groupId: string, input: NewEventRequestInp
 export const calendarListRequests = (groupId: string) => calendar.listEventRequests(getSupabase(), groupId)
 export const calendarSetRequestStatus = (id: string, status: Exclude<EventRequestStatus, 'pending'>) => calendar.setEventRequestStatus(getSupabase(), id, status)
 export const calendarDeleteRequest = (id: string) => calendar.deleteEventRequest(getSupabase(), id)
+// Lot 25: placing, refusing and withdrawing a request.
+export const calendarScheduleRequest = (id: string, event: ScheduleEventInput) => calendar.scheduleEventRequest(getSupabase(), id, event)
+export const calendarDeclineRequest = (id: string, reason?: string | null) => calendar.declineEventRequest(getSupabase(), id, reason)
+export const calendarCancelRequest = (id: string) => calendar.cancelEventRequest(getSupabase(), id)
 export const availabilityDeleteException = (id: string) => calendar.deleteAvailabilityException(getSupabase(), id)
 export const calendarGetSubscription = (groupId: string) => calendar.getCalendarSubscription(getSupabase(), groupId, getSupabaseUrl())
 export const calendarCreateSubscription = (groupId: string) => calendar.createCalendarSubscription(getSupabase(), groupId, getSupabaseUrl())

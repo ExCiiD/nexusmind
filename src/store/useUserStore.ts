@@ -36,6 +36,8 @@ interface User {
   reviewPanel?: unknown
   /** 21/11: « Upload YouTube automatique » { enabled, visibility } (src/lib/youtubeQueue.ts), synced. */
   autoYoutubeUpload?: unknown
+  /** Lot 25: 'auto' | '24h' | '12h' (src/lib/clockFormatPref.ts), synced. Absent on the web (localStorage there). */
+  clockFormat?: unknown
   recordAudioDesktop: boolean
   recordAudioDesktopDevice: string | null
   recordAudioMic: boolean

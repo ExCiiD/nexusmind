@@ -37,7 +37,7 @@ export function GroupLogo({ group, className }: { group: Pick<Group, 'name' | 'l
 }
 
 /** Fits an image file into a LOGO_PX square, as WebP. */
-async function toLogoImage(file: File): Promise<GroupLogoImage> {
+export async function toLogoImage(file: File): Promise<GroupLogoImage> {
   const url = URL.createObjectURL(file)
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

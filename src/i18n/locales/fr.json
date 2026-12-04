@@ -718,13 +718,17 @@
       "objective": "Objectif cédé",
       "objective_no-trade": "Objectif cédé sans échange",
       "objective_justified": "Objectif cédé, justifié",
-      "objective_traded": "Objectif cédé, échangé"
+      "objective_traded": "Objectif cédé, échangé",
+      "teamfight": "Teamfight perdu",
+      "skirmish": "Skirmish perdu"
     },
     "kinds": {
       "isolated": "Morts isolées",
       "early": "Morts avant 14 min",
       "fight": "Fights non convertis",
-      "objective": "Objectifs cédés"
+      "objective": "Objectifs cédés",
+      "teamfight": "Teamfights perdus",
+      "skirmish": "Skirmishes perdus"
     },
     "detail": {
       "killedBy": "tué par {{who}}",
@@ -843,7 +847,10 @@
       "meta_one": "{{count}} · {{sessions}} session · le plus récent en haut",
       "meta_other": "{{count}} · {{sessions}} sessions · le plus récent en haut",
       "none": "Aucun moment avec ces filtres.",
-      "pick": "Choisis un moment"
+      "pick": "Choisis un moment",
+      "reextract_one": "{{count}} partie à ré-extraire",
+      "reextract_other": "{{count}} parties à ré-extraire",
+      "reextractHint": "Ces parties ont été lues avant le 05/12 : leurs teamfights et skirmishes perdus sont inconnus (pas zéro) tant qu’elles ne sont pas ré-extraites."
     },
     "card": {
       "killedBy": "Tué par",
@@ -871,7 +878,12 @@
         "noSession": "Aucune séance à venir dans le Planning.",
         "unavailable": "L’ordre du jour n’est pas disponible ici.",
         "failed": "L’ajout a échoué, réessaie."
-      }
+      },
+      "lanes": "Lanes",
+      "players": "Joueurs",
+      "playersValue": "{{ours}} contre {{theirs}}",
+      "lostBy": "Perdu par",
+      "balance": "Bilan"
     },
     "prio": {
       "ours": "à nous",
@@ -926,6 +938,12 @@
       "followup": "Coaching › Suivi équipe ›",
       "edit": "Modifier",
       "openPlanning": "Ouvrir dans le Planning ›"
+    },
+    "lostBy": {
+      "kills": "perdu aux kills",
+      "plates_one": "{{count}} plate adverse juste après",
+      "plates_other": "{{count}} plates adverses juste après",
+      "objective": "objectif cédé juste après"
     }
   },
   "pov": {
@@ -1172,6 +1190,186 @@
       "footer": "Ascend · fiche de fin de partie lue dans les replays (.rofl) · sans timeline",
       "pageOf": "page {{n}} / {{total}}",
       "perGameTitle": "Détail par partie"
+    }
+  },
+  "keep": {
+    "title": "Garder en vidéo",
+    "patch": "Patch {{patch}}",
+    "back": "Enregistrements",
+    "offTitle": "Pas encore disponible",
+    "off": "Garder les replays en vidéo arrive avec une prochaine version.",
+    "failedTitle": "État indisponible",
+    "failed": "Ascend n’a pas pu lire l’état des replays. Réessaie dans un instant.",
+    "nothingTitle": "Rien à garder",
+    "nothing": "Tous les replays du patch actuel sont déjà en vidéo.",
+    "banner": {
+      "running": "Enregistrement des replays en cours : {{rank}} sur {{total}}",
+      "runningBody": "Ne joue pas pendant l’enregistrement : le client LoL lit les replays en plein écran.",
+      "seeQueue": "Voir la file",
+      "seeLate": "Voir les replays",
+      "updating_one": "Le patch {{next}} arrive : {{count}} replay du {{patch}} ne sera plus lisible. Le garder en vidéo ?",
+      "updating_other": "Le patch {{next}} arrive : {{count}} replays du {{patch}} ne seront plus lisibles. Les garder en vidéo ?",
+      "ending_one": "{{count}} replay du {{patch}} n’est pas encore gardé en vidéo",
+      "ending_other": "{{count}} replays du {{patch}} ne sont pas encore gardés en vidéo",
+      "body": "Ascend les relit dans le client LoL et les enregistre, comme une partie. Une vidéo reste lisible après chaque patch ; un replay, non. Le client installera le {{next}} à son prochain lancement.",
+      "choose": "Choisir les replays",
+      "later": "Plus tard",
+      "skipPatch": "Pas pour ce patch",
+      "bands": "Replays par patch",
+      "current": "{{patch}} · patch actuel",
+      "replays_one": "{{count}} replay",
+      "replays_other": "{{count}} replays",
+      "allKept": "tous gardés en vidéo",
+      "keptHead": "{{patch}} · déjà en vidéo",
+      "videos_one": "{{count}} vidéo",
+      "videos_other": "{{count}} vidéos",
+      "keptFoot": "enregistrées en direct ou gardées",
+      "lostHead": "{{patch}} · patch passé",
+      "lostNone": "Patchs passés",
+      "lostFoot": "plus lisibles · stats gardées",
+      "rule": "un replay se relit seulement sur son patch"
+    },
+    "late": {
+      "title_one": "Trop tard pour ce replay : le client est déjà en {{patch}}.",
+      "title_other": "Trop tard pour ces {{count}} replays : le client est déjà en {{patch}}.",
+      "body": "Le client LoL ne relit que le patch installé : ces replays ne se relisent plus, et Ascend ne peut plus en faire de vidéo. Leurs stats de fin de partie restent dans Ascend.",
+      "subtitle": "Replays du {{patch}}",
+      "list": "Replays du {{patch}}",
+      "listMeta": "{{count}} · plus lisibles dans le client",
+      "row": "plus lisible · stats gardées"
+    },
+    "source": {
+      "all": "Toutes les sources",
+      "client": "Replays du client",
+      "external": "Replays extérieurs",
+      "team": "Sessions d’équipe",
+      "countClient_one": "{{count}} du client",
+      "countClient_other": "{{count}} du client",
+      "countExternal_one": "{{count}} extérieur",
+      "countExternal_other": "{{count}} extérieurs",
+      "countTeam_one": "{{count}} session",
+      "countTeam_other": "{{count}} sessions"
+    },
+    "choose": {
+      "subtitle": "Patch {{patch}} · avant l’arrivée du {{next}}",
+      "sources": "Sources",
+      "all": "Tout cocher",
+      "listTitle": "Replays du {{patch}}",
+      "listMeta": "{{keep}} à garder · {{done}} déjà en vidéo",
+      "pick": "Garder {{name}}",
+      "already": "déjà en vidéo",
+      "toKeep": "à garder",
+      "recording": "Enregistrement",
+      "count": "Replays cochés",
+      "time": "Temps estimé",
+      "disk": "Espace disque",
+      "quality": "Qualité",
+      "end": "Fin estimée",
+      "realTime": "Chaque replay se lit en temps réel, du début à la fin. Le client LoL reste occupé pendant ce temps : pas de partie possible.",
+      "start_one": "Lancer l’enregistrement ({{count}})",
+      "start_other": "Lancer l’enregistrement ({{count}})",
+      "started_one": "{{count}} replay ajouté à la file",
+      "started_other": "{{count}} replays ajoutés à la file",
+      "startFailed": "La file n’a pas pu démarrer, réessaie.",
+      "pauseGames": "Mettre en pause si je lance une partie",
+      "pauseGamesHint": "Toujours actif : une file, une sélection de champions ou une partie arrêtent l’enregistrement."
+    },
+    "quality": {
+      "720p": "720p",
+      "1080p-eco": "1080p éco",
+      "1080p": "1080p",
+      "1440p": "1440p",
+      "source": "Source"
+    },
+    "queue": {
+      "subtitle": "Patch {{patch}} · {{rank}} sur {{total}}",
+      "cancel": "Annuler la file",
+      "noPlay": "Ne joue pas pendant l’enregistrement.",
+      "noPlayBody": "Le client LoL lit le replay en plein écran ; si tu lances une partie ou fermes le replay, ce replay est à refaire.",
+      "waiting": "En attente du client",
+      "rec": "REC",
+      "preview": "Lecture dans le client LoL · aperçu",
+      "of": "sur {{total}}",
+      "left": "ce replay : encore {{time}}",
+      "progress": "Avancement du replay",
+      "rank": "File",
+      "rankValue": "{{rank}} sur {{total}}",
+      "total": "Reste au total",
+      "end": "Fin estimée",
+      "around": "vers {{time}}",
+      "list": "File",
+      "inOrder": "dans l’ordre",
+      "cancelFailed": "La file n’a pas pu être annulée.",
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "paused": "EN PAUSE",
+      "pausedHint": "File en pause : à la reprise, ce replay repart de son début.",
+      "pauseFailed": "La file n’a pas pu être mise en pause."
+    },
+    "phase": {
+      "idle": "En pause",
+      "waiting-client": "En attente du client",
+      "launching": "Lancement du replay",
+      "recording": "Enregistrement",
+      "saving": "Enregistrement du fichier",
+      "waiting-close": "Ferme le replay pour passer au suivant"
+    },
+    "state": {
+      "pending": "en attente",
+      "running": "en cours",
+      "done": "gardée",
+      "failed": "échec",
+      "canceled": "annulé"
+    },
+    "done": {
+      "subtitle": "Patch {{patch}} · terminé",
+      "more": "Garder d’autres replays",
+      "band": "Bilan",
+      "kept": "Vidéos gardées",
+      "keptValue": "{{done}} sur {{total}}",
+      "attached": "rattachées à leur partie",
+      "failed": "Échecs",
+      "time": "Durée",
+      "timeFoot": "de lecture",
+      "space": "Espace utilisé",
+      "spaceFoot": "estimation · dossier Enregistrements",
+      "rofl": "Les .rofl du {{patch}} ne se reliront plus après la mise à jour ; leurs stats restent dans Ascend.",
+      "list": "Vidéos gardées",
+      "listMeta_one": "chacune est rattachée à sa partie · {{count}} à refaire",
+      "listMeta_other": "chacune est rattachée à sa partie · {{count}} à refaire",
+      "retry": "Réessayer",
+      "ignore": "Ignorer",
+      "retryFailed": "Le replay n’a pas pu être remis dans la file.",
+      "attachedTo": {
+        "client": "rattachée à Historique",
+        "team": "rattachée à la fiche de session",
+        "external": "rattachée à la série extérieure"
+      },
+      "attachedRecord": "dans Enregistrements",
+      "open": "Ouvrir",
+      "openGame": "Voir la partie",
+      "roflLabel": "Les .rofl du {{patch}}",
+      "roflKeep": "Les garder dans leur dossier",
+      "roflTrash_one": "Mettre {{count}} .rofl à la corbeille",
+      "roflTrash_other": "Mettre les {{count}} .rofl à la corbeille",
+      "trashConfirm_one": "{{count}} .rofl déjà en vidéo ira dans la corbeille de Windows.",
+      "trashConfirm_other": "{{count}} .rofl déjà en vidéo iront dans la corbeille de Windows.",
+      "trashYes": "Mettre à la corbeille",
+      "trashed_one": "{{count}} .rofl mis à la corbeille",
+      "trashed_other": "{{count}} .rofl mis à la corbeille",
+      "trashFailed": "Les .rofl n’ont pas pu être mis à la corbeille.",
+      "roflTrashed": ".rofl dans la corbeille de Windows"
+    },
+    "error": {
+      "unknown": "raison inconnue",
+      "no-start": "le replay ne s’est pas lancé",
+      "recorder": "l’enregistreur n’a pas démarré",
+      "timeout": "le replay a dépassé le temps prévu",
+      "closed-early": "le replay a été fermé avant la fin",
+      "empty-video": "la vidéo est vide"
+    },
+    "row": {
+      "game": "Partie · {{champion}}"
     }
   },
   "settings": {
@@ -3308,7 +3506,9 @@
         "30d": "30 j",
         "split": "Split"
       },
-      "minTogether": "Min. ensemble",
+      "minTogether": "Min. du roster",
+      "minTogetherHint": "Ne compte que les parties flex où au moins {{n}} joueurs du roster jouent ensemble.",
+      "minTogetherShort": "Min.",
       "manageImports": "Gérer les imports",
       "updated": "Mis à jour {{when}}",
       "progress": "Calcul… {{done}} / {{total}}",
@@ -4227,8 +4427,10 @@
         "rankPeak": "Peak",
         "noRank": "Rang inconnu",
         "peakUnknown": "peak inconnu",
-        "peakHint": "Peak : le plus haut rang de la saison lu par Ascend depuis le {{since}}. Dès Maître, les LP s'écrivent avec le rang, même si les stats sont masquées.",
-        "peakNone": "Peak : le plus haut rang de la saison lu par Ascend. Aucune lecture cette saison pour ce joueur, donc Peak est grisé.",
+        "peakSeason": "{{rank}} · saison",
+        "peakHintSeason": "Peak de la saison, lu dans le client LoL du joueur : le rang et la division, sans LP.",
+        "peakHint": "Peak connu depuis le {{since}} : le plus haut rang de la saison lu par Ascend depuis cette date. Dès Maître, les LP s'écrivent avec le rang, même si les stats sont masquées.",
+        "peakNone": "Peak : le plus haut rang de la saison lu par Ascend. Aucune lecture cette saison pour ce joueur et pas de peak partagé par son client LoL, donc Peak est grisé.",
         "peakFallback": "Une carte sans peak connu montre son rang actuel.",
         "lpInRank": "LP dans le rang",
         "lpInRankHint": "Dès Maître, les LP font partie du rang : « MAÎTRE · 247 LP ».",
@@ -4382,6 +4584,8 @@
       "emptyDesc": "L’équipe se forme toute seule avec les membres du groupe qui ont le rôle joueur. Invite tes joueurs depuis Coaching & Management → Groupes : chacun rejoint avec son compte Riot."
     },
     "cardLook": {
+      "teamAura": "Afficher l'aura d'équipe",
+      "teamAuraHint": "Le feu autour des cartes, selon les résultats de l'équipe. Réglage de cet appareil, pour toi seulement.",
       "defaultFrame": {
         "title": "Cadre par défaut",
         "hint": "Pour les cartes sans cadre de récompense : un liseré fin, à l’intérieur de la carte.",
@@ -4445,6 +4649,35 @@
         "MASTER": "Master",
         "GRANDMASTER": "Grandmaster",
         "CHALLENGER": "Challenger"
+      },
+      "level": "Niv. {{level}}",
+      "free": "gratuit",
+      "lockedAt": "Se débloque au niveau {{level}}",
+      "artBackgrounds": "Fonds Ascend",
+      "art": {
+        "bracket": "Bracket",
+        "rayons": "Rayons",
+        "arene-hextech": "Arène hextech",
+        "lauriers": "Lauriers",
+        "couronnes": "Couronnes"
+      },
+      "trimStyles": {
+        "classique": "Classique",
+        "ornement": "Ornement",
+        "egyptien": "Égyptien",
+        "solaire": "Solaire",
+        "nuages": "Nuages",
+        "hextech": "Hextech",
+        "celeste": "Céleste",
+        "asiatique": "Asiatique",
+        "arcane": "Arcane",
+        "baroque": "Baroque",
+        "sigils": "Sigils",
+        "eclat": "Éclat",
+        "cristal": "Cristal",
+        "celtique": "Celtique",
+        "art-deco": "Art déco",
+        "gothique": "Gothique"
       }
     },
     "statsTable": {
@@ -4493,7 +4726,8 @@
       "tabs": {
         "stats": "Stats",
         "sheets": "Fiches de session",
-        "objectives": "Objectifs"
+        "objectives": "Objectifs",
+        "player": "Fiche joueur"
       },
       "periods": {
         "7d": "7 j",
@@ -4932,13 +5166,14 @@
         "invalidCode": "Ce code est invalide ou expiré. Demandes-en un nouveau.",
         "invalidEmail": "Saisis une adresse e-mail valide.",
         "generic": "La connexion a échoué. Vérifie ta connexion internet et réessaie.",
-        "needsInvite": "Cette adresse n'a pas encore de compte : Ascend est sur invitation. Entre ton code d'invitation.",
-        "inviteInvalid": "Ce code d'invitation est invalide, expiré, déjà utilisé ou réservé à une autre adresse.",
+        "needsInvite": "Cette adresse n'a pas encore de compte : Ascend est en bêta fermée, sur invitation. Entre ton code d'invitation, ou demande l'accès sur asc3nd.app.",
+        "inviteInvalid": "Ce code d'invitation est invalide, expiré, déjà utilisé ou réservé à une autre adresse. Un code d'équipe ne crée pas de compte : demande l'accès sur asc3nd.app.",
         "badPassword": "E-mail ou mot de passe incorrect. Pas encore de mot de passe ? Reçois un code par e-mail.",
         "weakPassword": "Mot de passe trop faible : au moins 8 caractères, avec une lettre et un chiffre."
       },
       "inviteLabel": "Code d'invitation",
-      "inviteHint": "Ascend est sur invitation. Le code n'est demandé qu'à la première connexion (un code d'équipe ou de coaching fonctionne aussi).",
+      "inviteHint": "Ascend est en bêta fermée, sur invitation. Le code n'est demandé qu'à la première connexion. Un code d'équipe ou de coaching ne crée pas de compte : il sert à rejoindre un groupe une fois connecté.",
+      "requestAccess": "Pas d'invitation ? Demande l'accès sur asc3nd.app",
       "haveInvite": "J'ai un code d'invitation",
       "passwordLabel": "Mot de passe",
       "signInPassword": "Se connecter",
@@ -6069,16 +6304,17 @@
     "regenerateLiveSync": "Révoquer et régénérer",
     "openTeamSession": "Ouvrir la session d'équipe",
     "tag": {
-      "scrim": "Scrim BO3",
+      "scrim": "Scrim",
       "flex": "Flex",
-      "tournament": "Officiel",
+      "tournament": "Tournoi",
       "team_review": "Review VOD",
       "warmup_draft": "Warmup / draft",
-      "one_on_one": "1:1",
+      "one_on_one": "Coaching 1:1",
       "meeting": "Réunion",
       "soloq_block": "SoloQ",
       "rest": "Repos",
-      "other": "Autre"
+      "other": "Autre",
+      "interview": "Entretien 1:1"
     },
     "grid": {
       "today": "AUJ.",
@@ -6120,7 +6356,31 @@
       "freeHint_one": "Libre pour le titulaire de {{from}} à {{to}} · durée {{duration}}",
       "freeHint_other": "Libre pour les {{count}} titulaires de {{from}} à {{to}} · durée {{duration}}",
       "durationH": "{{h}} h",
-      "durationHm": "{{h}} h {{m}}"
+      "durationHm": "{{h}} h {{m}}",
+      "when": "Quand",
+      "newBadge": "nouveau",
+      "requestFoot": "Le staff confirme ton créneau ou en propose un autre.",
+      "scrimFoot": "La durée suit le format : BO1, BO3 ou BO5.",
+      "oneOnOne": {
+        "title": "Avec qui · 2 personnes au plus",
+        "with": "Avec",
+        "you": "Toi",
+        "preselected": "présélectionné",
+        "role": {
+          "coaching": "Coach",
+          "interview": "Référent"
+        },
+        "remove": "Retirer {{name}}",
+        "available": "dispo",
+        "unavailable": "pas dispo",
+        "unknown": "dispo non renseignée",
+        "and": " et ",
+        "free_one": "{{names}} est dispo de {{from}} à {{to}}",
+        "free_other": "{{names}} sont dispo de {{from}} à {{to}}",
+        "notFree": "Pas dispo sur ce créneau : {{names}}",
+        "onlyThey": "Prévenus : {{names}}",
+        "privateNotes": "Les notes ne sont visibles que par les deux personnes."
+      }
     },
     "smartTitle": {
       "oneOnOne": "1:1 avec {{name}}",
@@ -6128,16 +6388,17 @@
       "staffMeeting": "Réunion staff",
       "vodReview": "Review VOD",
       "kind": {
-        "scrim": "Scrim BO3",
+        "scrim": "Scrim",
         "flex": "Flex",
-        "tournament": "Match officiel",
+        "tournament": "Match de tournoi",
         "team_review": "Review VOD",
         "warmup_draft": "Warmup / draft",
-        "one_on_one": "1:1",
+        "one_on_one": "Coaching 1:1",
         "meeting": "Réunion d’équipe",
         "soloq_block": "SoloQ",
         "rest": "Repos",
-        "other": ""
+        "other": "",
+        "interview": "Entretien 1:1"
       },
       "suggestions": {
         "scrim": [
@@ -6241,7 +6502,29 @@
       "noteLabel": "Note (facultative)",
       "keysHint": "Entrée enregistre · Échap ferme sans enregistrer",
       "save": "Enregistrer mes dispos",
-      "saved": "Dispos enregistrées"
+      "saved": "Dispos enregistrées",
+      "tabs": {
+        "week": "Cette semaine",
+        "habits": "Mes habitudes"
+      },
+      "weekOf": "Semaine du {{date}}",
+      "everyWeek": "Toutes les semaines",
+      "noHabitsBanner": "Tu n'as pas encore de dispos habituelles : les jours en « Habituel » ne disent rien au staff.",
+      "defineHabits": "Définir mes habitudes",
+      "nothingSet": "rien de défini ·",
+      "define": "Définir",
+      "habitsIntro": "Tes créneaux de chaque semaine. Un jour en « Habituel » les reprend. Ce sont les mêmes que dans Management › Mon espace.",
+      "notAvailable": "pas dispo",
+      "addSlot": "créneau",
+      "removeSlot": "Retirer un créneau du {{day}}",
+      "copyMonday": "Copier lundi sur les jours de semaine",
+      "summary_one": "{{count}} jour · {{hours}} h par semaine",
+      "summary_other": "{{count}} jours · {{hours}} h par semaine",
+      "slotInvalid": "Un créneau finit avant de commencer.",
+      "habitsFoot": "S’applique dès cette semaine aux jours en « Habituel ».",
+      "backToWeek": "Retour à cette semaine",
+      "saveHabits": "Enregistrer mes habitudes",
+      "habitsSaved": "Habitudes enregistrées"
     },
     "match": {
       "discussionLabel": "Discussion du match",
@@ -6269,11 +6552,11 @@
       "availabilityUnknown": "Disponibilité inconnue",
       "footer": "L’équipe est ajoutée au Scouting et au Draft Sim.",
       "createScrim": "Créer le scrim",
-      "createOfficial": "Créer le match officiel",
+      "createOfficial": "Créer le match de tournoi",
       "kind": {
         "scrim": "Scrim",
-        "official": "Officiel",
-        "tournament": "Officiel"
+        "official": "Tournoi",
+        "tournament": "Tournoi"
       },
       "status": {
         "planned": "Prévu",
@@ -6339,6 +6622,63 @@
       "label": "Vues du planning",
       "week": "Semaine",
       "side": "Créneaux & joueurs"
+    },
+    "tagShort": {
+      "scrim": "Scrim",
+      "flex": "Flex",
+      "tournament": "Tournoi",
+      "team_review": "Review",
+      "warmup_draft": "Draft",
+      "one_on_one": "1:1",
+      "interview": "Entretien",
+      "meeting": "Réunion",
+      "soloq_block": "SoloQ",
+      "rest": "Repos",
+      "other": "Autre"
+    },
+    "errors": {
+      "ALREADY_HANDLED": "Cette demande a déjà été traitée.",
+      "ONE_ON_ONE_MAX_2": "Un 1:1 compte 2 personnes au plus.",
+      "NOT_A_COACH": "Ce membre n'est pas coach.",
+      "NOT_A_MANAGER": "Ce membre n'est pas manager."
+    },
+    "requests": {
+      "button": "Demander un événement",
+      "kicker": "Demande au staff",
+      "title": "Demander un événement",
+      "send": "Envoyer la demande",
+      "sent": "Demande envoyée au staff",
+      "why": "Pourquoi",
+      "whyPlaceholder": "Revoir mon pathing de la game 2…",
+      "explain": "Le staff reçoit ta demande. Elle apparaît en pointillés dans la grille jusqu'à sa réponse.",
+      "placeKicker": "Demande de {{name}}",
+      "placeTitle": "Placer la demande",
+      "confirmAndTell": "Confirmer et prévenir {{name}}",
+      "placed": "Créneau confirmé, {{name}} est prévenu",
+      "declined": "Demande de {{name}} refusée",
+      "asked": "{{name}} a écrit : « {{text}} »",
+      "gridTag": "Demande",
+      "toConfirm": "à confirmer",
+      "waiting": "en attente du staff",
+      "column": "Demandes",
+      "oldestFirst": "les plus anciennes d'abord",
+      "none": "Aucune demande en attente.",
+      "columnFoot": "Dans la grille, en pointillés jusqu'à ta réponse. Modifier ouvre le formulaire déjà rempli.",
+      "confirm": "Confirmer",
+      "edit": "Modifier",
+      "decline": "Refuser",
+      "declineWhy": "Raison (facultative)",
+      "noSlot": "Pas de créneau proposé",
+      "check": {
+        "ok": "{{names}} dispo · aucun conflit",
+        "okNobody": "Aucun conflit",
+        "overlap": "chevauche {{title}}",
+        "rest": "jour de Repos · {{free}}/{{total}} dispo",
+        "busy": "pas dispo : {{names}}",
+        "noSlot": "pas de créneau : à placer"
+      },
+      "withdraw": "Retirer",
+      "withdrawn": "Demande retirée"
     }
   },
   "teamSession": {
@@ -6643,7 +6983,7 @@
     "noteLabel": "Note (optionnel)",
     "notePlaceholder": "ex. joueur mid, essai",
     "create": "Créer une invitation",
-    "rules": "Le code et le lien sont copiés automatiquement. Les codes d'équipe / de coaching donnent aussi accès à l'app.",
+    "rules": "Le code et le lien sont copiés automatiquement.",
     "copy": "Copier",
     "copied": "Invitation copiée dans le presse-papiers",
     "copyText": "Tu es invité sur Ascend ! Code : {{code}} — ou ouvre {{url}}",
@@ -6864,6 +7204,26 @@
       "member_staff_roles_changed": {
         "title": "Nouveau rôle de staff dans l’équipe",
         "body": "{{memberName}} est maintenant aussi {{addedText}}."
+      },
+      "event_request_accepted": {
+        "title": "Demande acceptée",
+        "prefLabel": "Ma demande d'événement acceptée",
+        "body": "« {{eventName}} » est au planning."
+      },
+      "event_request_declined": {
+        "title": "Demande refusée",
+        "prefLabel": "Ma demande d'événement refusée",
+        "body": "« {{eventName}} » n'a pas été retenue. {{reason}}"
+      },
+      "tournament_week_reminder": {
+        "title": "Match de {{name}} cette semaine ?",
+        "prefLabel": "Rappel hebdo d'un tournoi régulier",
+        "body": "Oui : ajoute-le au planning. Non : rien cette semaine."
+      },
+      "tournament_result_question": {
+        "title": "Résultat de {{name}}",
+        "prefLabel": "Résultat de tournoi à confirmer",
+        "body": "La game de tournoi contre {{opponent}} a-t-elle été gagnée ?"
       },
       "event_response_reminder": {
         "title": "Réponds à {{eventTitle}}",
@@ -7274,7 +7634,15 @@
       "title": "Langue",
       "hint": "Le jargon LoL reste en anglais dans les deux langues."
     },
-    "regionsGone": "Les 7 thèmes « régions » ne sont plus proposés : si tu en utilisais un, tu es passé sur Or."
+    "regionsGone": "Les 7 thèmes « régions » ne sont plus proposés : si tu en utilisais un, tu es passé sur Or.",
+    "clock": {
+      "title": "Format d'heure",
+      "hint": "Le Planning : champs Début et Fin, grille et demandes.",
+      "h24": "0-23 h · {{time}}",
+      "h12": "AM/PM · {{time}}",
+      "followsLanguage": "Par défaut, le format suit la langue de l'app : 0-23 h en français, AM/PM en anglais.",
+      "useLanguage": "Suivre la langue de l'app"
+    }
   },
   "profile": {
     "titlesRegion": "Titres",
@@ -10372,6 +10740,479 @@
       "combat": "Combat",
       "economy": "Économie",
       "laning": "Laning phase"
+    }
+  },
+  "staffTags": {
+    "tag": {
+      "referent": "Manager référent",
+      "head": "Head coach",
+      "assistant": "Assistant coach"
+    },
+    "change": "Changer le tag de staff de {{name}}",
+    "changeShort": "Changer",
+    "menuTitle": "Tag de staff de {{name}}",
+    "changed": "{{name}} : {{tag}}",
+    "option": {
+      "referent": {
+        "label": "Manager référent",
+        "hint": "Un par groupe. Présélectionné pour les entretiens 1:1 ; peut modifier la page Coaching.",
+        "hintTaken": "Un par groupe : aujourd'hui {{name}}. Présélectionné pour les entretiens 1:1 ; peut modifier la page Coaching."
+      },
+      "head": {
+        "label": "Head coach",
+        "hint": "Peut tout modifier dans Management. Présélectionné pour les coachings 1:1."
+      },
+      "assistant": {
+        "label": "Assistant coach",
+        "hint": "Voit Management ; ne modifie que Tâches et Essais."
+      },
+      "none": {
+        "label": "Aucun tag",
+        "hint": "Ses droits restent ceux de son rôle."
+      }
+    },
+    "bannerHeads_one": "Head coach : {{names}} (un coach sans tag l’est par défaut).",
+    "bannerHeads_other": "Head coachs : {{names}} (un coach sans tag l’est par défaut).",
+    "bannerReferent": "Chaque groupe a un seul manager référent ; le donner à un autre membre le retire à {{name}}.",
+    "bannerNoReferent": "Chaque groupe a un seul manager référent : choisis-le parmi les managers.",
+    "whoTitle": "Qui peut quoi",
+    "who": {
+      "referent": "Crée les événements et confirme les demandes. Modifie la page Coaching. Présélectionné pour les entretiens 1:1. Un seul par groupe.",
+      "head": "Tout ce que fait le manager référent, et tout Management. Présélectionné pour les coachings 1:1.",
+      "assistant": "Voit Management. Modifie seulement Tâches et Essais. Demande les événements.",
+      "analyst": "Voit Management. Demande les événements.",
+      "player": "Voit le Planning, demande les événements, gère ses dispos."
+    },
+    "reinviteNote": "Un coach nommé ou réinvité redevient head coach."
+  },
+  "tournament": {
+    "kind": {
+      "regular": "Régulier",
+      "oneshot": "One-shot"
+    },
+    "status": {
+      "planned": "à venir",
+      "ongoing": "en cours",
+      "finished": "terminé",
+      "cancelled": "annulé"
+    },
+    "format": {
+      "single_elim": "Élimination directe",
+      "double_elim": "Double élimination",
+      "pools_single": "Poules + élimination directe",
+      "pools_double": "Poules + double élimination",
+      "league": "Ligue (sans bracket)"
+    },
+    "stage": {
+      "unset": "Type à indiquer",
+      "pool": "Phase de poule",
+      "poolNamed": "Poule {{pool}}",
+      "upper": "winner bracket",
+      "lower": "loser bracket",
+      "thirdPlace": "Match pour la 3e place",
+      "grandFinal": "Grande finale",
+      "grandFinalReset": "Grande finale (reset)"
+    },
+    "round": {
+      "final": "Finale",
+      "semi": "Demi-finale",
+      "quarter": "Quarts",
+      "eighth": "8e de finale",
+      "sixteenth": "16e de finale",
+      "thirty_second": "32e de finale",
+      "sixty_fourth": "64e de finale",
+      "tour": "Tour {{n}}"
+    },
+    "roundMenu": {
+      "0": "Finale",
+      "1": "Demi-finale",
+      "2": "Quarts",
+      "3": "8e de finale",
+      "4": "16e de finale",
+      "5": "32e de finale",
+      "6": "64e de finale"
+    },
+    "end": {
+      "champion": "Champion",
+      "place": "{{n}}e place",
+      "top": "Top {{from}}-{{to}}"
+    },
+    "prefill": {
+      "won": "Pré-rempli d'après notre parcours : {{team}} a gagné son {{stage}} le {{date}}, son prochain match est : {{next}}.",
+      "lost": "Pré-rempli d'après notre parcours : {{team}} a perdu son {{stage}} le {{date}}, son prochain match est : {{next}}.",
+      "first": "Pré-rempli d'après notre parcours : premier match du bracket, {{next}}.",
+      "change": "Change si besoin."
+    },
+    "fields": {
+      "tournament": "Tournoi",
+      "namePlaceholder": "Nom du tournoi…",
+      "saved": "sauvegardé",
+      "save": "Sauvegarder",
+      "savedNames": "Noms sauvegardés",
+      "keepTyped": "Entrée garde « {{name}} » tel quel.",
+      "kind": "Type de tournoi",
+      "newRegular": "Nouveau tournoi régulier",
+      "regularLine_one": "Du {{from}} au {{to}} · {{count}} {{bo}} par semaine · rappel le {{day}}",
+      "regularLine_other": "Du {{from}} au {{to}} · {{count}} {{bo}} par semaine · rappel le {{day}}",
+      "unknownName": "Nouveau nom : choisis Régulier ou One-shot pour créer le tournoi.",
+      "format": "Format",
+      "matchType": "Type de match",
+      "noSide": "sans winner / loser",
+      "side": "Bracket",
+      "prefilled": "pré-rempli",
+      "opponent": "Équipe adverse",
+      "opponentUnknown": "À indiquer quand tu le connais",
+      "roster": "Notre roster",
+      "foot": "Le résultat se calcule avec les games gagnées du {{bo}}.",
+      "pickFirst": "Choisis un tournoi, ou crée-le.",
+      "create": "Créer le match",
+      "nameSaved": "« {{name}} » sauvegardé"
+    },
+    "identity": {
+      "color": "Couleur du tournoi",
+      "tints": "Teinte le trophée et les médailles.",
+      "logoHint": "Logo officiel facultatif, si tu l'obtiens : il prend sa place sur le trophée.",
+      "import": "Importer",
+      "replace": "Remplacer",
+      "importFailed": "Import du logo impossible (PNG, JPEG ou WebP, 512 Ko max)."
+    },
+    "options": {
+      "title": "Options du bracket",
+      "third": "Match pour la 3e place",
+      "thirdHint": "sinon Top 3-4",
+      "reset": "Reset de grande finale",
+      "resetHint": "désactivé par défaut"
+    },
+    "regular": {
+      "title": "Nouveau tournoi régulier",
+      "name": "Nom du tournoi",
+      "saveName": "Sauvegarder le nom",
+      "saveNameHint": "proposé aux prochains matchs",
+      "duration": "Durée",
+      "from": "Du",
+      "to": "Au",
+      "datesInvalid": "La fin est avant le début.",
+      "perWeek": "Games par semaine",
+      "perWeekHint": "sert aux rappels",
+      "less": "Une game de moins",
+      "more": "Une game de plus",
+      "bracket": "Bracket après les poules",
+      "size": "Équipes du bracket",
+      "teams_one": "{{count}} équipe",
+      "teams_other": "{{count}} équipes",
+      "bracketHint": "Il pré-remplit le type de match (une défaite en demi du winner bracket mène au loser bracket).",
+      "leagueHint": "Une ligue sans bracket : la place finale se saisit à la fin.",
+      "reminder": "Rappel au manager référent",
+      "noReferent": "Sans manager référent : les managers (ou l’owner) reçoivent le rappel.",
+      "reminderDay": "Jour du rappel",
+      "hour": "Heure",
+      "reminderHint": "Pas de rappel quand le match de la semaine est déjà au Planning.",
+      "foot": "Le rappel ouvre le formulaire du match, déjà rempli.",
+      "create": "Créer le tournoi",
+      "created": "« {{name}} » créé"
+    },
+    "reminder": {
+      "question": "« Match de {{name}} cette semaine ? »",
+      "kicker": "Rappel · {{day}} {{hour}}",
+      "yes": "Oui, le planifier",
+      "no": "Non",
+      "hint": "Oui ouvre le formulaire déjà rempli. Non : rien n'est ajouté cette semaine."
+    },
+    "oneshot": {
+      "kicker": "Tournoi one-shot",
+      "title": "Nouveau tournoi",
+      "savedHint": "Le nom est sauvegardé pour les prochaines fois.",
+      "format": "Format",
+      "direct": "Élimination directe",
+      "pools": "Poule + bracket",
+      "bracketType": "Type de bracket",
+      "hours": "Horaires de jeu",
+      "oneBlock": "Un seul bloc",
+      "severalDays": "Plusieurs jours",
+      "addDay": "un jour",
+      "removeDay": "Retirer ce jour",
+      "teams_one": "Équipes du tournoi · {{count}}, avec le rôle de chaque joueur",
+      "teams_other": "Équipes du tournoi · {{count}}, avec le rôle de chaque joueur",
+      "prevTeam": "Équipe précédente",
+      "nextTeam": "Équipe suivante",
+      "teamOf": "équipe {{n}} sur {{total}}",
+      "teamOpgg": "OP.GG de l'équipe",
+      "visibleAll": "visible par toute l'équipe",
+      "noTeam": "Aucune équipe pour le moment.",
+      "addTeam": "ajouter une équipe (colle un lien OP.GG multi)",
+      "linkPlaceholder": "Lien OP.GG multi (op.gg/multisearch/…)",
+      "linkInvalid": "Ce n'est pas un lien OP.GG multi.",
+      "linkOk_one": "{{count}} joueur trouvé",
+      "linkOk_other": "{{count}} joueurs trouvés",
+      "teamName": "Nom de l'équipe",
+      "add": "Ajouter",
+      "foot": "Les games s'ajoutent au Planning en un bloc par jour.",
+      "later": "Organiser les games plus tard",
+      "organize": "Organiser les games",
+      "created": "« {{name}} » créé"
+    },
+    "organize": {
+      "title": "Organiser les games",
+      "banner": "Le tournoi est au Planning en un bloc par jour : {{blocks}}. Place les games quand tu connais les horaires : chacune devient un événement Tournoi.",
+      "match": "Match",
+      "day": "Jour",
+      "hour": "Heure",
+      "against": "Contre",
+      "poolGame": "Poule · game {{n}}",
+      "gameN": "Game {{n}}",
+      "fromPool": "selon la poule",
+      "fromBracket": "selon le bracket",
+      "remove": "Retirer {{match}}",
+      "add": "ajouter une game",
+      "foot": "Les adversaires du bracket se remplissent avec les résultats de la poule.",
+      "later": "Plus tard",
+      "save": "Enregistrer les games",
+      "saved_one": "{{count}} game ajoutée au Planning",
+      "saved_other": "{{count}} games ajoutées au Planning"
+    },
+    "window": {
+      "path": "Notre parcours",
+      "pool": "Phase de poule",
+      "bracket": "Bracket complet",
+      "tabs": "Vues du tournoi",
+      "tab": {
+        "pool": "Poule",
+        "path": "Notre parcours",
+        "bracket": "Bracket complet"
+      }
+    },
+    "path": {
+      "fix": "Corriger",
+      "fixTitle": "Corriger le résultat",
+      "apply": "Appliquer",
+      "nextMatch": "Prochain match",
+      "toPlan": "à planifier",
+      "nextStep": "Étape suivante",
+      "ifWin": "si victoire",
+      "ifLoss": "si défaite",
+      "ifWinTitle": "Si victoire",
+      "ifLossTitle": "Si défaite",
+      "end": "Fin du tournoi",
+      "tbd": "à déterminer",
+      "noReset": "sans reset",
+      "noOpponent": "L'adversaire n'est pas encore indiqué.",
+      "lastVs": "Dernier match contre eux : {{result}} {{score}}",
+      "lastVsNone": "Dernier match contre eux : aucun.",
+      "showPlanning": "Voir au Planning",
+      "plan": "Planifier",
+      "prepareDraft": "Préparer le draft",
+      "finish": "Terminer le tournoi",
+      "finished": "Tournoi terminé : {{place}}",
+      "finishedNote": "Le tournoi est terminé : la place est enregistrée dans les salles des trophées.",
+      "inPools": "La phase de poule est en cours : indique la qualification dans l’onglet Poule.",
+      "empty": "Aucun match pour le moment.",
+      "planFirst": "Planifier le premier match",
+      "fullBracket": "Bracket complet",
+      "optional": "facultatif",
+      "fullBracketHint": "Seul notre chemin est suivi. Saisis les autres matchs si tu veux voir tout le tableau.",
+      "fillBracket": "Compléter le bracket (facultatif)"
+    },
+    "result": {
+      "win": "Victoire",
+      "loss": "Défaite",
+      "forfeit_win": "Victoire par forfait",
+      "forfeit_loss": "Défaite par forfait",
+      "ours": "Notre score",
+      "theirs": "Leur score",
+      "title": "La game de tournoi a-t-elle été gagnée ?",
+      "unknown": "On ne trouve pas les games de ce match dans l'historique Riot : le résultat ne peut pas se calculer.",
+      "computed": "Calculé d'après les games de la session : vérifie et valide.",
+      "yes": "Oui, gagnée",
+      "no": "Non, perdue",
+      "against": "contre {{name}}",
+      "score": "Score du {{bo}} · facultatif",
+      "countsPool": "compte dans le bilan de la poule",
+      "effectPoolWin": "Gagnée : {{team}} compte {{wins}} sur {{total}} en poule. À la fin de la poule, le manager indique si l’équipe est qualifiée.",
+      "effectPoolLoss": "Perdue : le bilan de la poule est mis à jour. À la fin de la poule, le manager indique si l’équipe est qualifiée.",
+      "effectWin": "Gagnée : {{team}} passe à : {{next}}.",
+      "effectLoss": "Perdue : {{team}} passe à : {{next}}.",
+      "endedAt": "session finie à {{time}}",
+      "escalate": "Sans réponse sous 24 h, {{name}} (manager référent) reçoit la question.",
+      "escalateManagers": "Sans réponse sous 24 h, les managers reçoivent la question.",
+      "dontKnow": "Je ne sais pas",
+      "validate": "Valider",
+      "saved": "Résultat enregistré",
+      "toGive": "Résultat à indiquer",
+      "answer": "Répondre"
+    },
+    "pool": {
+      "ours": "Nos matchs · Ascend ne suit que les matchs de {{team}}",
+      "none": "Aucun match de poule pour le moment.",
+      "balance": "Bilan",
+      "othersHidden": "Le reste de la poule (les matchs des autres équipes) n'apparaît pas.",
+      "qualification": "Qualification · indiquée par le manager",
+      "qualified": "Qualifiée",
+      "eliminated": "Éliminée",
+      "forBracket": "pour le bracket",
+      "inPool": "en poule",
+      "ongoing": "En cours",
+      "finalPlace": "Place finale · facultatif",
+      "inNote": "« Notre parcours » s’ouvre et pré-remplit la première étape : {{stage}}. Tu peux la corriger.",
+      "outNote": "Le tournoi se termine pour l’équipe. Indique la place finale si tu la connais.",
+      "who": "Seuls l'owner, les managers et le head coach indiquent la qualification.",
+      "validate": "Valider et ouvrir notre parcours",
+      "validateOut": "Valider",
+      "wins_one": "{{count}} victoire",
+      "wins_other": "{{count}} victoires",
+      "losses_one": "{{count}} défaite",
+      "losses_other": "{{count}} défaites"
+    },
+    "bracket": {
+      "banner": "Bracket complet (facultatif) : les matchs des autres équipes, saisis par le staff. Rien n’est calculé à partir d’eux.",
+      "fix": "Corriger : clique un match",
+      "done": "Terminé",
+      "addMatch": "match",
+      "ours": "notre match",
+      "fixTitle": "Gagnant et score",
+      "team": "Équipe {{n}}",
+      "score": "Score de l’équipe {{n}}",
+      "legend": "Lire le bracket",
+      "legendOurs": "chemin de {{team}}",
+      "legendTies": "Éliminés au même tour : Top 5-6, Top 7-8."
+    },
+    "panel": {
+      "title": "Tournois",
+      "count_one": "{{count}} en cours",
+      "count_other": "{{count}} en cours",
+      "none": "Aucun tournoi en cours.",
+      "regularLine_one": "jusqu'au {{to}} · {{count}} {{bo}} par semaine",
+      "regularLine_other": "jusqu'au {{to}} · {{count}} {{bo}} par semaine",
+      "oneshotLine": "du {{from}} au {{to}}",
+      "reminder": "Rappel",
+      "at": "à",
+      "reminderText": "Rappel le {{day}} à {{hour}}",
+      "noReminder": "Match déjà au Planning : pas de rappel cette semaine.",
+      "newOneshot": "Nouveau tournoi one-shot",
+      "reminderRule": "Tu règles les rappels : le manager référent, sinon les managers, sinon l’owner.",
+      "openPath": "Voir notre parcours"
+    },
+    "errors": {
+      "DUPLICATE": "Ce nom existe déjà.",
+      "LIMIT": "Limite atteinte pour ce groupe.",
+      "INVALID": "Valeur refusée par le serveur."
+    },
+    "side": {
+      "upper": "Winner bracket",
+      "lower": "Loser bracket"
+    }
+  },
+  "rewards": {
+    "lobbyTabs": "Vues du Lobby",
+    "lobbyTab": {
+      "roster": "Roster",
+      "subs": "Subs & essais",
+      "trophies": "Salle des trophées"
+    },
+    "profileTabs": "Vues du profil",
+    "profileTab": {
+      "profile": "Mon profil",
+      "trophies": "Salle des trophées perso"
+    },
+    "top": "Top {{label}}",
+    "tier": {
+      "gold": "Carte légendaire",
+      "silver": "Carte épique",
+      "bronze": "Carte rare",
+      "plain": "Carte de classement"
+    },
+    "outOf_one": "sur {{count}} équipe",
+    "outOf_other": "sur {{count}} équipes",
+    "games": "{{played}}/{{total}} games",
+    "subGames": "sub · {{played}}/{{total}} games",
+    "subLine": "Joué en sub : {{played}} games sur {{total}}",
+    "withTeam": "Avec {{team}}",
+    "filter": {
+      "place": "Classement",
+      "kind": "Type de tournoi",
+      "team": "Équipe",
+      "all": "Tout",
+      "first": "1res places",
+      "podium": "2e et 3e",
+      "tops": "Tops",
+      "bothKinds": "Régulier et one-shot",
+      "allTeams": "Toutes les équipes"
+    },
+    "prev": "Page précédente",
+    "next": "Page suivante",
+    "open": "Voir la carte : {{place}}, {{name}}",
+    "page": "Page {{n}} sur {{total}}",
+    "focusHint": "Clic : retourner la carte · Échap ou clic à côté : fermer",
+    "declared": "Résultats déclarés par l'équipe, pas vérifiés avec Riot.",
+    "tiltHint": "Incline la carte avec la souris ou les flèches · 0 la remet droite.",
+    "stillHint": "Mouvement réduit : la carte reste immobile.",
+    "notReady": "La salle des trophées arrive avec la prochaine mise à jour du serveur.",
+    "emptyTeam": "Pas encore de récompense : elles arrivent à la fin d'un tournoi.",
+    "emptyPlayer": "Pas encore de récompense : elles arrivent à la fin d'un tournoi joué avec ton équipe.",
+    "emptyPlayerOther": "{{name}} n'a pas encore de récompense.",
+    "totalsTeam": "{{first}} 1re(s) place(s) · {{podium}} podium(s) · {{tops}} top(s)",
+    "loading": "Chargement…",
+    "public": "Rendre mon palmarès public",
+    "publicOff": "Fermé : seuls toi et tes groupes le voient.",
+    "publicOn": "Ouvert : tout utilisateur connecté voit tes équipes, les noms des tournois, tes places et tes games jouées.",
+    "publicFailed": "Le réglage n’a pas pu être enregistré.",
+    "totals": {
+      "first": "1res places",
+      "second": "2es places",
+      "third": "3es places",
+      "tops": "Tops",
+      "tournaments": "Tournois joués",
+      "asSub": "Joués en sub",
+      "games": "Games de tournoi",
+      "teams": "Équipes"
+    },
+    "subTitle": "Sub",
+    "subLegend": "Une carte jouée en sub a son emblème plus transparent : 30 % + 70 % × la part des games jouées.",
+    "palmares": "Palmarès",
+    "palmaresOf": "Palmarès de {{name}}",
+    "visibleGroups": "visible par ses groupes",
+    "private": "Palmarès privé : seuls ce joueur et ses groupes le voient.",
+    "place1": "1re place",
+    "place2": "2e place",
+    "place3": "3e place",
+    "backGames": "{{played}} games jouées sur {{total}}",
+    "backGamesSub": "{{played}} games jouées sur {{total}} · sub",
+    "brand": "Ascend · Trophée",
+    "showBack": "Retourner la carte (verso)",
+    "showFront": "Retourner la carte (recto)",
+    "flipHint": "Clic ou Espace : retourner la carte.",
+    "view": {
+      "label": "Vue de la salle",
+      "carousel": "Carrousel",
+      "timeline": "Frise"
+    },
+    "carousel": {
+      "role": "carrousel",
+      "label": "Les 5 meilleurs résultats",
+      "prev": "Carte précédente",
+      "next": "Carte suivante",
+      "flip": "Retourner",
+      "flipBack": "Voir le recto",
+      "rank": "N°{{n}}",
+      "goto": "Mettre au centre : n°{{n}}, {{place}}, {{name}}",
+      "hint": "← → ou glisser · Espace retourne · la souris incline",
+      "hintStill": "← → ou glisser · Espace retourne",
+      "all": "Toutes les récompenses",
+      "allShort": "Tout · {{count}}"
+    },
+    "season": {
+      "winter": "Hiver",
+      "spring": "Printemps",
+      "summer": "Été",
+      "autumn": "Automne",
+      "range_one": "{{from}}–{{to}} · {{count}} carte",
+      "range_other": "{{from}}–{{to}} · {{count}} cartes",
+      "year_one": "Saison {{year}} · {{count}} carte",
+      "year_other": "Saison {{year}} · {{count}} cartes",
+      "axis_one": "Les mois de {{year}} : {{count}} carte",
+      "axis_other": "Les mois de {{year}} : {{count}} cartes",
+      "empty": "Aucune carte cette saison.",
+      "prevYear": "Année précédente",
+      "nextYear": "Année suivante"
     }
   }
 }

@@ -82,3 +82,50 @@ vert de l'utilisateur : la migration, la fonction Edge et le déploiement du sit
 ## Revue Cyber (03/12)
 
 OK. IN1 corrigé (un e-mail déjà inscrit compte comme tentative ratée). IN2 corrigé (fragment mal formé géré ; anon sans accès à la table, `token_hash` non lisible). IN3 : `verify_jwt = false`, règle WAF, politique de confidentialité complétée (mot de passe). Points tranchés : fragment #, `email_confirm: true`, 20 liens et 14 jours.
+
+## Mise en ligne en bêta fermée (04/12) : liste exacte, dans l'ordre
+
+Tout ce qui touche la prod. Rien n'est fait : le Chief applique après le feu vert de l'utilisateur. Les commandes
+PowerShell partent du dossier du projet (`D:\DEV\NexusMind\NexusMind`) et utilisent le wrangler déjà installé
+(`cloudflare/discord-bot/node_modules`), pas `npx`.
+
+1. **Redéployer `redeem-invite`** (`supabase/functions/redeem-invite/index.ts`) avec `verify_jwt = false`, comme
+   aujourd'hui (version 4).
+   - C'est le correctif de la bêta fermée : un code de groupe ne crée plus de compte et répond comme un code invalide.
+   - Il ne dépend d'aucune autre étape. À faire en premier : c'est lui qui ferme l'accès.
+   - Les origines CORS par défaut ajoutent `https://app.asc3nd.app` et `https://asc3nd.app`. Si le secret
+     `INVITE_ALLOWED_ORIGINS` est posé, il l'emporte : vérifier qu'il contient ces deux adresses.
+2. **Appliquer la migration `supabase/migrations/20261202170000_access_invite_links.sql`.**
+   - Elle ne dépend pas des migrations 20261203150000 et 20261203160000, toujours en attente.
+   - Rollback : `supabase/rollback/20261202170000_rollback.sql`.
+3. **Générer le secret partagé**, 64 caractères hexadécimaux, une seule fois. Garde la valeur pour les étapes 4 et 6.
+
+   ```powershell
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $secret = -join ($b | ForEach-Object { $_.ToString('x2') })
+   ```
+
+4. **Poser `INVITE_LINK_SECRET` côté Supabase.** Tableau de bord → Edge Functions → Secrets, ou
+   `supabase secrets set INVITE_LINK_SECRET=…`.
+5. **Déployer la fonction Edge `redeem-invite-link`** (`supabase/functions/redeem-invite-link/index.ts`) avec
+   `verify_jwt = false` (Cyber IN3 : le Worker s'authentifie par le secret).
+6. **Poser le même secret dans le Worker du site**, depuis le dossier `site`. `ACCESS_IP_SALT` est déjà posé.
+
+   ```powershell
+   $secret | node ..\cloudflare\discord-bot\node_modules\wrangler\bin\wrangler.js secret put INVITE_LINK_SECRET
+   ```
+
+7. **Construire puis déployer le site.** Faire `npm run site:build` à la racine, puis, depuis `site`,
+   `node ../cloudflare/discord-bot/node_modules/wrangler/bin/wrangler.js deploy`. Le site déployé porte toutes ses
+   modifications en attente, pas seulement la page `/invite`.
+8. **Étendre la règle WAF existante.** Le plan gratuit n'a qu'une règle de limitation de débit. Chemin : Cloudflare →
+   `asc3nd.app` → Security → WAF → Rate limiting rules → la règle de `/api/access` → Edit. Nouvelle expression :
+   `(http.request.method eq "POST" and (http.request.uri.path eq "/api/access" or starts_with(http.request.uri.path, "/api/invite/")))`.
+   Seuil inchangé : 3 requêtes par 10 secondes.
+9. **Vérifier après la mise en ligne**, sans créer de compte réel :
+   - `redeem-invite` avec un code de groupe valide doit répondre `400 invalid_invite` ;
+   - `/invite#<jeton inventé>` doit afficher « lien invalide » ;
+   - un lien créé depuis la carte « Inviter sur Ascend » doit afficher le formulaire, puis être révoqué ;
+   - `/auth/v1/settings` doit garder `disable_signup: true` (vérifié le 04/12).
+
+Côté app, les textes passent avec la prochaine beta : la carte « Inviter sur Ascend » et l'écran de connexion, avec un
+lien vers « Demander l'accès ». Une ancienne version affiche simplement « code invalide » pour un code de groupe.

@@ -11,6 +11,7 @@ import { GameIcon } from '@/components/GameIcon'
 import type { SheetTeamFigures } from '@/lib/collectiveStatsCore'
 import type { SetupKind } from '@/lib/teamCollectiveStatsCore'
 import { nf } from '@/lib/format'
+import { objectivesAsideFigures } from '@/lib/objectivesAsideView'
 import { Card } from './CollectiveDetail'
 
 const dash = '—'
@@ -27,15 +28,7 @@ export function ObjectivesAside({ team }: { team: SheetTeamFigures | null | unde
       case 'baron': return t('team.lot20.obj.baron')
     }
   }
-  const s = team?.setup
-  const cm = team?.rules?.crossmap
-  const split = cm ? {
-    traded: cm.before14.traded + cm.after14.traded,
-    justified: cm.before14.justified + cm.after14.justified,
-    noTrade: cm.before14.noTrade + cm.after14.noTrade,
-  } : null
-  const given = cm ? split!.traded + split!.justified + split!.noTrade : 0
-  const topExcuse = cm?.justifiedBy ? Object.entries(cm.justifiedBy).sort((a, b) => b[1] - a[1]).find(([, n]) => n > 0)?.[0] ?? null : null
+  const { prep, cross, given, topExcuse, lost } = objectivesAsideFigures(team)
   const excuse = (r: string | null) => {
     switch (r) {
       case 'outnumbered': return t('team.lot20.cross.why.outnumbered')
@@ -45,13 +38,11 @@ export function ObjectivesAside({ team }: { team: SheetTeamFigures | null | unde
       default: return null
     }
   }
-  const lost = (s?.byKind ?? []).filter((k) => k.lost > 0).sort((a, b) => b.lost - a.lost)
-  const read = (x: { ours: number; even: number; theirs: number }) => x.ours + x.even + x.theirs
 
   return (
     <div className="flex min-h-0 flex-col gap-3" data-objectives-aside>
       <Card title={t('team.lot20.prep.title')} hint={<span title={t('team.lot20.prep.note')} className="cursor-help underline decoration-dotted underline-offset-2">{t('team.lot20.prep.hint')}</span>}>
-        {!s || s.byKind.length === 0 ? <p className="mt-1 text-xs text-ink-low">{t('team.lot20.prep.none')}</p> : (
+        {!prep.length ? <p className="mt-1 text-xs text-ink-low">{t('team.lot20.prep.none')}</p> : (
           <>
             <table className="mt-1 w-full text-[13px]">
               <thead>
@@ -63,15 +54,13 @@ export function ObjectivesAside({ team }: { team: SheetTeamFigures | null | unde
                 </tr>
               </thead>
               <tbody>
-                {s.byKind.map((k) => {
-                  const n = k.taken + k.lost + k.contested
-                  const r = read(k.prioSide)
+                {prep.map((k) => {
                   return (
                     <tr key={k.kind} className="h-[30px] border-t border-rule/60">
                       <th scope="row" className="text-left font-semibold text-ink-hi"><span className="flex items-center gap-2"><GameIcon kind={KIND_ICON[k.kind]} size={16} />{kindName(k.kind)}</span></th>
-                      <td className="text-right tabular-nums text-ink-hi">{k.taken} / {n}</td>
-                      <td className="text-right tabular-nums text-ink-hi">{r > 0 ? `${Math.round((k.prioSide.ours / r) * 100)} %` : dash}</td>
-                      <td className="text-right tabular-nums text-ink-hi">{k.avgWardsTaken == null ? dash : nf(k.avgWardsTaken, 1)}</td>
+                      <td className="text-right tabular-nums text-ink-hi">{k.taken} / {k.total}</td>
+                      <td className="text-right tabular-nums text-ink-hi">{k.prioPct == null ? dash : `${k.prioPct} %`}</td>
+                      <td className="text-right tabular-nums text-ink-hi">{k.wards == null ? dash : nf(k.wards, 1)}</td>
                     </tr>
                   )
                 })}
@@ -80,11 +69,11 @@ export function ObjectivesAside({ team }: { team: SheetTeamFigures | null | unde
           </>
         )}
       </Card>
-      <Card title={t('team.lot20.cross.title')} hint={cm ? t('team.lot20.cross.hint', { count: given }) : undefined} className="min-h-0 flex-1">
-        {!cm || given === 0 ? <p className="mt-1 text-xs text-ink-low">{t('team.lot20.cross.none')}</p> : (
+      <Card title={t('team.lot20.cross.title')} hint={cross ? t('team.lot20.cross.hint', { count: given }) : undefined} className="min-h-0 flex-1">
+        {!cross || given === 0 ? <p className="mt-1 text-xs text-ink-low">{t('team.lot20.cross.none')}</p> : (
           <div className="flex min-h-0 flex-1 flex-col">
             <dl className="mt-1">
-              {([['traded', split!.traded, t('team.lot20.cross.tradedHint')], ['justified', split!.justified, excuse(topExcuse) ?? t('team.lot20.cross.justifiedHint')], ['noTrade', split!.noTrade, t('team.lot20.cross.noTradeHint')]] as const).map(([k, n, hint]) => (
+              {([['traded', cross.traded, t('team.lot20.cross.tradedHint')], ['justified', cross.justified, excuse(topExcuse) ?? t('team.lot20.cross.justifiedHint')], ['noTrade', cross.noTrade, t('team.lot20.cross.noTradeHint')]] as const).map(([k, n, hint]) => (
                 <div key={k} className="flex h-[30px] items-center gap-3 border-b border-rule/60 text-[13px]">
                   <dd className={k === 'noTrade' && n > 0 ? 'w-5 font-semibold tabular-nums text-grave' : k === 'traded' ? 'w-5 font-semibold tabular-nums text-win' : 'w-5 font-semibold tabular-nums text-link'}>{n}</dd>
                   <dt className="min-w-0 truncate text-ink-hi">

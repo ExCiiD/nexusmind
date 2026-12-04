@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Loader2, Target } from 'lucide-react'
+import { LayoutDashboard, Loader2, Target, UserRound } from 'lucide-react'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
 import { ErrorState } from '@/components/ui/data-state'
 import { CollectiveStatsTab } from '@/pages/Team/CollectiveStatsTab'
@@ -24,6 +24,8 @@ export function TeamStatsPage() {
 
   const tabs = [
     { id: 'dashboard' as const, label: t('team.tabs.collective'), icon: LayoutDashboard },
+    // 03/12: the player sheet (it was Sessions d'équipe › Fiche individuelle), as on the desktop.
+    { id: 'player' as const, label: t('team.lot20.tabs.player'), icon: UserRound },
     { id: 'objectives' as const, label: t('team.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
@@ -68,6 +70,7 @@ export function TeamStatsPage() {
       ) : (
         <>
           {tab === 'dashboard' && <CollectiveStatsTab key={team.id} team={team} />}
+          {tab === 'player' && <CollectiveStatsTab key={team.id} team={team} view="player" />}
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import type { GroupRole, StaffRole } from './collab'
+import type { CoachLevel, GroupRole, StaffRole } from './collab'
 
 /**
  * Permission predicates for the Planning rework + team sessions. Pure, no
@@ -34,13 +34,69 @@ export function isLegacyStaff(role: GroupRole, staffRoles: readonly StaffRole[] 
   return holdsAny(role, staffRoles, ['owner', 'coach', 'analyst'])
 }
 
-/** Management: owner, coach, manager — and the captain, whatever their role. */
-export function canEditCalendar(role: GroupRole, isCaptain = false, staffRoles: readonly StaffRole[] = []): boolean {
-  return holdsAny(role, staffRoles, ['owner', 'coach', 'manager']) || isCaptain
+/**
+ * Lot 25 (20261204150000_planning_staff_roles, `private.coach_level_of`): the member's coach level, null when they are
+ * not a coach. A coach without a level (an older app, a database before the migration) is a head coach.
+ */
+export function coachLevelOf(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): CoachLevel | null {
+  return holdsAny(role, staffRoles, ['coach']) ? coachLevel ?? 'head' : null
 }
 
-export function canManageSession(role: GroupRole, isCaptain: boolean, staffRoles: readonly StaffRole[] = []): boolean {
-  return canEditCalendar(role, isCaptain, staffRoles)
+export const isHeadCoach = (role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean =>
+  coachLevelOf(role, staffRoles, coachLevel) === 'head'
+
+export const isAssistantCoach = (role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean =>
+  coachLevelOf(role, staffRoles, coachLevel) === 'assistant'
+
+/**
+ * Management: owner, head coach, manager — and the captain, whatever their role (`private.can_edit_calendar`). Lot 25:
+ * not the assistant coach, who asks for an event instead.
+ */
+export function canEditCalendar(role: GroupRole, isCaptain = false, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return holdsAny(role, staffRoles, ['owner', 'manager']) || isHeadCoach(role, staffRoles, coachLevel) || isCaptain
+}
+
+export function canManageSession(role: GroupRole, isCaptain: boolean, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return canEditCalendar(role, isCaptain, staffRoles, coachLevel)
+}
+
+/** The roster's decisions — lineup, roster roles, guest merges (`private.can_manage_roster`): owner, head coach, manager. */
+export function canManageRoster(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return holdsAny(role, staffRoles, ['owner', 'manager']) || isHeadCoach(role, staffRoles, coachLevel)
+}
+
+/** Lot 25 (`private.can_manage_trials`): trial files, evaluations and guests — the roster's managers and the assistant coach. */
+export function canManageTrials(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return canManageRoster(role, staffRoles, coachLevel) || isAssistantCoach(role, staffRoles, coachLevel)
+}
+
+/**
+ * Lot 25 (`private.can_manage_followup`): the Coaching page (team follow-up) — owner, head coach, and the group's referent
+ * manager while they are a manager. `isReferent`: the member is Group.referentManager.
+ */
+export function canManageFollowup(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null, isReferent = false): boolean {
+  return role === 'owner' || isHeadCoach(role, staffRoles, coachLevel) || (isReferent && holdsAny(role, staffRoles, ['manager']))
+}
+
+/**
+ * Lot 26 (`private.can_manage_tournaments`): tournaments, their teams, matches, results and final place — owner, managers
+ * (the referent included), head coach. Not the assistant coach nor the captain (P1).
+ */
+export function canManageTournaments(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return holdsAny(role, staffRoles, ['owner', 'manager']) || isHeadCoach(role, staffRoles, coachLevel)
+}
+
+/** Lot 25 (`private.can_manage_tasks`): Tasks — owner, coaches (assistant included), analyst, and the managers. */
+export function canManageTasks(role: GroupRole, staffRoles: readonly StaffRole[] = []): boolean {
+  return holdsAny(role, staffRoles, ['owner', 'coach', 'analyst', 'manager'])
+}
+
+/**
+ * Lot 25 (`private.is_full_staff`): the staff of `isLegacyStaff` less the assistant coach — the Management writes behind it
+ * (scrims, the published roster, invites, the weekly load threshold).
+ */
+export function isFullStaff(role: GroupRole, staffRoles: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean {
+  return isLegacyStaff(role, staffRoles) && !isAssistantCoach(role, staffRoles, coachLevel)
 }
 
 /**

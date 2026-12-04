@@ -46,6 +46,28 @@ export const SESSION_SHEET_SPEC = {
     campRadius: 1200,
     sampleSec: 5,
   },
+  /** Teamfights and skirmishes (05/12, docs/notes/RAPPORT_FIGHTS_A_REVOIR_05-12.md, validated by the user). */
+  fights: {
+    /** A kill joins a fight at most this long after its last kill… */
+    gapSec: 15,
+    /** …and this close to one of its kills (chaining: the fight can move). */
+    linkRadius: 3000,
+    /** A player this close to one of the fight's kills, at that kill, is involved (precise positions only). */
+    nearRadius: 2000,
+    preciseRadius: 1500,
+    /** A skirmish needs this many kills (a single death is already a death moment). */
+    minSkirmishKills: 2,
+    /** Won: at least this many kills net (same as « Fights non convertis »). */
+    wonNetKills: 2,
+    /** Lost after the fight: in this window after its last kill… */
+    lossWindowSec: 90,
+    /** …the enemy takes this many plates on mid or on the fight's side (no cut-off at 14:00: as long as the timeline logs them)… */
+    lossPlates: 2,
+    /** …or, after a tie, an objective or a turret. */
+    tieLosesToObjective: true,
+    /** A fight this close to the mid diagonal is on the mid side (only mid plates count). */
+    midBand: 1700,
+  },
 } as const
 
 /**
@@ -236,3 +258,105 @@ export function deathReads(tr: LedgerTrack, team: TeamId, D = SESSION_SHEET_SPEC
   return out
 }
 
+
+// ── Teamfights and skirmishes (05/12, docs/notes/RAPPORT_FIGHTS_A_REVOIR_05-12.md) ─────────────────────────────────
+
+/** Our lanes: support and ADC are the same lane, bot. */
+export type FightLane = 'top' | 'jungle' | 'mid' | 'bot'
+const FIGHT_LANE_OF: Record<string, FightLane> = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'bot' }
+
+export type FightType = 'teamfight' | 'skirmish' | 'other'
+export type FightStatus = 'won' | 'lost' | 'even'
+/** Why a fight is lost: more deaths than kills, enemy plates after it, or an enemy objective / turret after a tie. */
+export type FightLoss = 'kills' | 'plates' | 'objective'
+
+export interface FightRead {
+  /** First and last kill (ms). */
+  t0: number
+  t1: number
+  /** Centre of its kills (null when Riot placed none). */
+  x: number | null
+  y: number | null
+  type: FightType
+  /** Our kills (enemy deaths) and our deaths. */
+  kills: number
+  deaths: number
+  /** Our lanes involved, and how many players of each team. */
+  lanes: FightLane[]
+  involvedOurs: number
+  involvedTheirs: number
+  /** One status per fight (user's choice, 05/12): lost wins over won. */
+  status: FightStatus
+  lostBy: FightLoss | null
+  /** Enemy plates on mid or on the fight's side, and whether the enemy took an objective or a turret, in the window after. */
+  enemyPlates: number
+  enemyObjective: boolean
+}
+
+/**
+ * Every fight of a game seen from `team`: kills chained by time and distance, the players involved (killer, victim,
+ * assists, and anyone precisely placed near one of its kills), the type (10 involved: teamfight; ≥ 2 of our lanes and
+ * ≥ 2 kills: skirmish) and the status. `objectives` and `plates` are the summary's (plates: none in custom games).
+ */
+export function fightReads(
+  tr: LedgerTrack, team: TeamId,
+  after: { objectives: ReadonlyArray<{ t: number; teamId: number }>; plates: ReadonlyArray<{ t: number; teamId: number; lane?: Lane }> },
+  F = SESSION_SHEET_SPEC.fights,
+): FightRead[] {
+  const kills = tr.kills
+    .filter((k) => typeof k.timestamp === 'number' && typeof k.victimId === 'number')
+    .map((k) => ({
+      t: k.timestamp as number, killer: Number(k.killerId) || 0, victim: k.victimId as number, assists: ((k.assistingParticipantIds ?? []) as number[]).filter((a) => a > 0),
+      pos: typeof k.position?.x === 'number' && typeof k.position?.y === 'number' ? { x: k.position.x as number, y: k.position.y as number } : null,
+    }))
+    .sort((a, b) => a.t - b.t)
+  // Grouping: within gapSec of the fight's last kill and within linkRadius of one of its kills (an unplaced kill links by time).
+  const groups: Array<typeof kills> = []
+  for (const k of kills) {
+    let g: typeof kills | undefined
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const c = groups[i]
+      if (k.t - c[c.length - 1].t > F.gapSec * 1000) continue
+      if (!k.pos || c.some((q) => !q.pos || dist(q.pos, k.pos!) <= F.linkRadius)) { g = c; break }
+    }
+    if (g) g.push(k); else groups.push([k])
+  }
+  const ids = tr.parts.map((p) => p.participantId as number)
+  const other = team === 100 ? 200 : 100
+  const out: FightRead[] = []
+  for (const g of groups) {
+    const involved = new Set<number>()
+    for (const k of g) { if (k.killer) involved.add(k.killer); involved.add(k.victim); for (const a of k.assists) involved.add(a) }
+    for (const k of g) {
+      if (!k.pos) continue
+      for (const id of ids) {
+        if (involved.has(id) || tr.deadAt(id, k.t)) continue
+        const e = tr.posInfoAt(id, k.t)
+        if (e && e.radius <= F.preciseRadius && dist(e.pos, k.pos) <= F.nearRadius) involved.add(id)
+      }
+    }
+    const ours = [...involved].filter((id) => tr.teamOf(id) === team)
+    const theirs = [...involved].filter((id) => tr.teamOf(id) === other)
+    const lanes = [...new Set(ours.map((id) => FIGHT_LANE_OF[tr.roleOfId(id)]).filter((l): l is FightLane => !!l))].sort()
+    const deaths = g.filter((k) => tr.teamOf(k.victim) === team).length
+    const killsOurs = g.filter((k) => tr.teamOf(k.victim) === other).length
+    const type: FightType = ours.length + theirs.length >= 10 ? 'teamfight' : lanes.length >= 2 && g.length >= F.minSkirmishKills ? 'skirmish' : 'other'
+    const placed = g.filter((k) => k.pos)
+    const x = placed.length ? placed.reduce((s, k) => s + k.pos!.x, 0) / placed.length : null
+    const y = placed.length ? placed.reduce((s, k) => s + k.pos!.y, 0) / placed.length : null
+    // The fight's side: mid near the diagonal (mid plates only), else top or bot (that lane's plates and mid's).
+    const side: Lane = x == null || y == null || Math.abs(x - y) < F.midBand ? 'MID' : y > x ? 'TOP' : 'BOT'
+    const t1 = g[g.length - 1].t
+    const inWindow = (t: number) => t > t1 && t <= t1 + F.lossWindowSec * 1000
+    const enemyPlates = after.plates.filter((p) => p.teamId === other && inWindow(p.t) && (p.lane === 'MID' || p.lane === side)).length
+    const enemyObjective = after.objectives.some((o) => o.teamId === other && inWindow(o.t))
+    const net = killsOurs - deaths
+    const lostBy: FightLoss | null = net <= -1 ? 'kills' : enemyPlates >= F.lossPlates ? 'plates' : net === 0 && F.tieLosesToObjective && enemyObjective ? 'objective' : null
+    const status: FightStatus = lostBy ? 'lost' : net >= F.wonNetKills ? 'won' : 'even'
+    out.push({
+      t0: g[0].t, t1, x: x == null ? null : Math.round(x), y: y == null ? null : Math.round(y), type, kills: killsOurs, deaths, lanes,
+      involvedOurs: ours.length, involvedTheirs: theirs.length, status, lostBy, enemyPlates, enemyObjective,
+    })
+  }
+  return out
+}

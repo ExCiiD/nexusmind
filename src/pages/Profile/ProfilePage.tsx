@@ -23,6 +23,9 @@ import {
   type TitleState,
 } from '@/lib/profile'
 import { ProfileCard, TitlePill, TierAvatar } from '@/components/Profile/ProfileCard'
+import { useSearchParams } from 'react-router-dom'
+import { useCollab } from '@/hooks/useCollab'
+import { ProfileTrophyRoom } from '@/components/Rewards/TrophyRooms'
 
 type EditTab = 'icon' | 'banner' | 'titles' | 'bio'
 const EDIT_TABS: EditTab[] = ['icon', 'banner', 'titles', 'bio']
@@ -38,6 +41,11 @@ export function ProfilePage() {
   const [tab, setTab] = useState<EditTab>('icon')
   // 03/12 (no page scroll at 1024 × 768): under 1280 px the card and the titles are two tabs.
   const [narrowView, setNarrowView] = useState<'card' | 'path' | 'titles'>('card')
+  // Lot 26: « Mon profil · Salle des trophées perso » (maquette v2/52-trophees-3).
+  const [params, setParams] = useSearchParams()
+  const view: 'profile' | 'trophies' = params.get('view') === 'trophies' ? 'trophies' : 'profile'
+  const setView = (v: 'profile' | 'trophies') => setParams((p) => { const n = new URLSearchParams(p); if (v === 'trophies') n.set('view', v); else n.delete('view'); return n }, { replace: true })
+  const { myUserId } = useCollab()
 
   useEffect(() => {
     window.api.getProfileStats().then(setStats).catch(() => setStats(null))
@@ -81,13 +89,14 @@ export function ProfilePage() {
   return (
     // Layout audit 02/12: the header on one line; the ascension path under the card (the left column was empty under it),
     // the titles in the right column at the screen's height.
-    <div className="space-y-3 animate-fade-in">
+    // The trophy room (Lot 26) fills the page's height: its carousel and timeline are sized from it.
+    <div className={cn(view === 'trophies' ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-3', 'animate-fade-in')}>
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3">
           <h1 className="font-display shrink-0 text-2xl font-extrabold text-hextech-text-bright">{t('profile.title')}</h1>
           <p className="truncate text-sm text-hextech-text">{t('profile.subtitle')}</p>
         </div>
-        {editing ? (
+        {view === 'trophies' ? null : editing ? (
           <div className="flex gap-2">
             <Button variant="outline" onClick={cancel} className="gap-1.5"><X className="h-4 w-4" />{t('common.cancel')}</Button>
             <Button onClick={save} className="gap-1.5"><Check className="h-4 w-4" />{t('profile.save')}</Button>
@@ -97,6 +106,18 @@ export function ProfilePage() {
         )}
       </div>
 
+      <div role="tablist" aria-label={t('rewards.profileTabs')} className="flex gap-1 border-b border-rule">
+        {(['profile', 'trophies'] as const).map((v) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setDraft(null); setView(v) }}
+            className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+              view === v ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+            {t(`rewards.profileTab.${v}`)}
+          </button>
+        ))}
+      </div>
+      {view === 'trophies' ? (
+        <ProfileTrophyRoom myUserId={myUserId} name={user.displayName || user.summonerName} riotId={`${user.summonerName}#${user.tagLine}`} />
+      ) : (<>
       <div role="tablist" aria-label={t('profile.views.label')} className="flex gap-1 border-b border-rule xl:hidden">
         {(['card', 'path', 'titles'] as const).filter((v) => v !== 'path' || !editing).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={narrowView === v} onClick={() => setNarrowView(v)}
@@ -223,6 +244,7 @@ export function ProfilePage() {
           </section>
         </div>
       </div>
+      </>)}
     </div>
   )
 }

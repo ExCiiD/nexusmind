@@ -68,6 +68,7 @@ export function reviewCollective(review: SessionsReview, nb: ReviewNumbering): S
   const fights = group(team.events.fights, key)
   const setups = group(team.events.setups, key)
   const deaths = group(team.events.deaths, key)
+  const lost = group(team.events.lostFights ?? [], key)
   const games: GameCollective[] = review.games.map((g) => {
     const n = key(g)
     const f1 = fights.get(n) ?? []
@@ -87,6 +88,7 @@ export function reviewCollective(review: SessionsReview, nb: ReviewNumbering): S
     return {
       gameId: g.gameId, gameIndex: n, win: g.win, remake: g.remake, durationSec: g.durationSec, side: g.side, timeline: g.timeline,
       objectives: NO_OBJECTIVES, goldLead: g.goldLead, fightConversion, setup, deaths: dg, rules: null, kp: [],
+      lostFights: g.blocks.lostFights ? (lost.get(n) ?? []).map(({ sessionId: _s, gameId: _g, gameIndex: _i, playedAt: _p, ...i }) => i) : null,
     }
   })
   const deathsAll: DeathBreakdown | null = f.deaths

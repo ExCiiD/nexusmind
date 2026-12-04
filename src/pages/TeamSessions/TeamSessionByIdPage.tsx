@@ -29,7 +29,7 @@ export function TeamSessionByIdPage() {
 
   if (loading || !sessionId) return <Loader2 className="h-6 w-6 animate-spin text-hextech-gold" />
   const me = group?.members.find((m) => m.userId === myUserId)
-  const canManage = !!group && canManageSession(group.myRole, me?.isCaptain ?? false, group.myStaffRoles)
+  const canManage = !!group && canManageSession(group.myRole, me?.isCaptain ?? false, group.myStaffRoles, group.myCoachLevel)
   return (
     <div className="w-full py-4">
       <TeamSessionHistoryView

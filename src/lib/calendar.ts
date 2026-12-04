@@ -14,6 +14,15 @@ export type CalendarEventKind =
  *  roster later. */
 export type AttendeeScope = 'whole_team' | 'all_players' | 'all_staff' | 'custom'
 
+/**
+ * Lot 25 (04/12/2026): the two 1:1 of the Planning, both kind 'one_on_one' (a new kind would break the beta.36):
+ * « Coaching 1:1 » ('coaching', the default) and « Entretien 1:1 » ('interview'). A 1:1 lists its participants
+ * (attendeeScope 'custom'), 2 at most, members and guests together (the server refuses more: ONE_ON_ONE_MAX_2); the
+ * organiser need not be one of them.
+ */
+export type OneOnOneKind = 'coaching' | 'interview'
+export const ONE_ON_ONE_MAX_PARTICIPANTS = 2
+
 export interface CalendarEvent {
   id: string
   groupId: string
@@ -24,6 +33,8 @@ export interface CalendarEvent {
   notes: string | null
   /** Set when kind is 'scrim'/'flex' and the event is tied to a real `scrims` row. */
   linkedScrimId: string | null
+  /** Lot 25: the 1:1's kind, null on any other kind. Absent before the planning_staff_roles migration. */
+  oneOnOneKind?: OneOnOneKind | null
   attendeeScope: AttendeeScope
   /** The resolved, snapshotted attendee list (see AttendeeScope doc above). */
   attendeeUserIds: string[]
@@ -57,6 +68,8 @@ export interface NewEventInput {
   endsAt: string
   notes?: string | null
   linkedScrimId?: string | null
+  /** Lot 25: on a 'one_on_one' only ('coaching' when left out). */
+  oneOnOneKind?: OneOnOneKind | null
   attendeeScope?: AttendeeScope
   /** Required when attendeeScope is 'custom' (or omitted); ignored otherwise
    *  since the other three scopes are resolved server-side from the roster. */
@@ -109,7 +122,8 @@ export interface CommonFreeWindow {
   endTime: TimeString
 }
 
-export type EventRequestStatus = 'pending' | 'accepted' | 'declined'
+/** Lot 25: 'accepted' = placed in the planning (eventId set, or by an older app without an event); 'cancelled' = withdrawn by the requester. */
+export type EventRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled'
 
 /** "Request an event" (Phase 1) — purely informational: it never writes a
  *  real CalendarEvent, it's a queue a calendar editor reads and acts on by
@@ -126,6 +140,19 @@ export interface CalendarEventRequest {
   preferredEnd: string | null
   status: EventRequestStatus
   createdAt: string
+  // Lot 25, absent before the planning_staff_roles migration:
+  /** The type asked for (null: not said). */
+  kind?: CalendarEventKind | null
+  oneOnOneKind?: OneOnOneKind | null
+  /** The members concerned (2 at most for a 1:1, the preselected person included). */
+  attendeeUserIds?: string[]
+  notes?: string | null
+  /** The event created when the staff placed it. */
+  eventId?: string | null
+  handledBy?: string | null
+  handledAt?: string | null
+  /** Why the staff refused, when they said. */
+  declineReason?: string | null
 }
 
 export interface NewEventRequestInput {
@@ -133,6 +160,26 @@ export interface NewEventRequestInput {
   peopleConcerned: string[]
   preferredStart?: string | null
   preferredEnd?: string | null
+  /** Lot 25 (sent only when set, so an app keeps working before the migration). */
+  kind?: CalendarEventKind | null
+  oneOnOneKind?: OneOnOneKind | null
+  attendeeUserIds?: string[]
+  notes?: string | null
+}
+
+/**
+ * Lot 25: the event the staff places for a request, as they edited it (schedule_event_request). attendeeUserIds is the
+ * resolved list, whatever the scope (the other scopes are labels, as for createEvent).
+ */
+export interface ScheduleEventInput {
+  kind: CalendarEventKind
+  oneOnOneKind?: OneOnOneKind | null
+  title: string
+  startsAt: string
+  endsAt: string
+  notes?: string | null
+  attendeeScope?: AttendeeScope
+  attendeeUserIds: string[]
 }
 
 /**
@@ -210,4 +257,14 @@ export interface CalendarApi extends MatchEventApi {
   calendarListRequests: (groupId: string) => Promise<CalendarEventRequest[]>
   calendarSetRequestStatus: (id: string, status: Exclude<EventRequestStatus, 'pending'>) => Promise<void>
   calendarDeleteRequest: (id: string) => Promise<void>
+  /**
+   * Lot 25, the Planning's editors: places a request — creates the event as edited, marks the request accepted, tells
+   * the requester. Returns the event's id. Errors: ALREADY_HANDLED (handled meanwhile), ONE_ON_ONE_MAX_2, FORBIDDEN,
+   * NOT_FOUND, INVALID. Optional: absent on a build without it.
+   */
+  calendarScheduleRequest?: (id: string, event: ScheduleEventInput) => Promise<string>
+  /** Lot 25, the Planning's editors: refuses a request, with an optional reason (300 characters). Errors: ALREADY_HANDLED, FORBIDDEN, NOT_FOUND, INVALID. */
+  calendarDeclineRequest?: (id: string, reason?: string | null) => Promise<void>
+  /** Lot 25, the requester: withdraws their pending request. Errors: ALREADY_HANDLED, NOT_FOUND. */
+  calendarCancelRequest?: (id: string) => Promise<void>
 }

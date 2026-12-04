@@ -45,6 +45,17 @@ describe('lobbyForm', () => {
     expect(out.team).toEqual({ games: 4, wins: 2, lastResults: ['W', 'L', 'W', 'L'], matchIds: ['EUW1_1', 'EUW1_2', 'EUW1_3', 'EUW1_4'] })
   })
 
+  it('champions played as often: the most recent first, never the alphabet (04/12, Ambessa · Caitlyn for a one-trick-nothing)', () => {
+    // game() numbers games newest first: EUW1_1 is the most recent.
+    const out = lobbyForm(roster, [
+      game([['a', 'Zed', false], ['b', 'Vi', true], ['c', 'Jinx', true]]),
+      game([['a', 'Yasuo', true], ['b', 'Vi', true], ['c', 'Jinx', true]]),
+      game([['a', 'Ambessa', true], ['b', 'Vi', true], ['c', 'Jinx', true]]),
+      game([['a', 'Caitlyn', true], ['b', 'Vi', true], ['c', 'Jinx', true]]),
+    ], { now: NOW })
+    expect(out.players.find((p) => p.userId === 'ua')!.champions.map((c) => c.champion)).toEqual(['Zed', 'Yasuo', 'Ambessa'])
+  })
+
   it('a team game needs 3 players of the group on one side, flex, this season, 5 min or more', () => {
     const out = lobbyForm(roster, [
       game([['a', 'Ornn', true], ['b', 'Vi', true]]),

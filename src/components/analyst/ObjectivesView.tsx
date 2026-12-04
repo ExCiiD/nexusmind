@@ -135,7 +135,7 @@ function pathOf(series: Array<number | null>, maxAbs: number): string {
   return d.trim()
 }
 
-export function GoldDiffChart({ curve, side }: { curve: TeamObjectivesSummary['goldCurve']; side: ObjectivesFilterState['side'] }) {
+export function GoldDiffChart({ curve, side, fill = false }: { curve: TeamObjectivesSummary['goldCurve']; side: ObjectivesFilterState['side']; /** 04/12: from xl, the drawing takes its card's height (no empty band under it). */ fill?: boolean }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<number | null>(null)
   const showSides = side === 'both' && curve.blue.some((v) => v != null) && curve.red.some((v) => v != null)
@@ -145,7 +145,7 @@ export function GoldDiffChart({ curve, side }: { curve: TeamObjectivesSummary['g
   const marks = [10, 15, 20].filter((m) => curve.all[m] != null)
   const xPct = (m: number) => (m / last) * 100
   return (
-    <section className={cn(analystPanel, 'p-4')} aria-labelledby="gold-diff-title">
+    <section className={cn(analystPanel, 'p-4', fill && 'xl:flex xl:flex-col')} aria-labelledby="gold-diff-title">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 id="gold-diff-title" className="text-sm font-semibold text-hextech-text-bright">{t('analyst.objectives.gold.title')}</h3>
         {showSides && (
@@ -156,12 +156,12 @@ export function GoldDiffChart({ curve, side }: { curve: TeamObjectivesSummary['g
           </span>
         )}
       </div>
-      <div className="relative">
+      <div className={cn('relative', fill && 'xl:min-h-44 xl:flex-1')}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           // Fills the card's width at any size (the drawing stretches; the strokes do not: non-scaling-stroke).
           preserveAspectRatio="none"
-          className="h-44 w-full"
+          className={cn('h-44 w-full', fill && 'xl:absolute xl:inset-0 xl:h-full')}
           role="img"
           aria-label={t('analyst.objectives.gold.aria', { values: marks.map((m) => `${m} min ${signedGold(curve.all[m]!)}`).join(', ') })}
           onMouseMove={(e) => {
@@ -357,7 +357,7 @@ export type ObjectivesState =
 type ObjectivesPanel = 'gold' | 'frieze' | 'timings'
 const PANEL_KEY = 'ascend_objectives_panel'
 
-function ObjectivesPanels({ summary, side, onOpenGame, sideControl }: { summary: TeamObjectivesSummary; side: ObjectivesFilterState['side']; onOpenGame?: (gameId: string) => void; /** Lot 20: the side switch at the right of the sub-tabs (the page's filter bar has no side). */ sideControl?: ReactNode }) {
+function ObjectivesPanels({ summary, side, onOpenGame, sideControl, fill = false }: { summary: TeamObjectivesSummary; side: ObjectivesFilterState['side']; onOpenGame?: (gameId: string) => void; /** Lot 20: the side switch at the right of the sub-tabs (the page's filter bar has no side). */ sideControl?: ReactNode; /** 04/12: from xl, fill the grid cell's height. */ fill?: boolean }) {
   const { t } = useTranslation()
   const hasTimings = summary.avgTimings.length > 0
   const [panel, setPanelState] = useState<ObjectivesPanel>(() => {
@@ -371,7 +371,7 @@ function ObjectivesPanels({ summary, side, onOpenGame, sideControl }: { summary:
     ...(hasTimings ? [{ id: 'timings' as const, label: t('analyst.objectives.timings.title') }] : []),
   ]
   return (
-    <div className="space-y-3">
+    <div className={cn('space-y-3', fill && 'xl:flex xl:flex-col')}>
       <div role="tablist" aria-label={t('analyst.objectives.panels')} className="flex gap-1 border-b border-hextech-border-dim">
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" id={`obj-panel-${x.id}`} aria-selected={shown === x.id} aria-controls="obj-panel" onClick={() => setPanel(x.id)}
@@ -382,8 +382,8 @@ function ObjectivesPanels({ summary, side, onOpenGame, sideControl }: { summary:
         ))}
         {sideControl && <div className="ml-auto flex items-center pb-1">{sideControl}</div>}
       </div>
-      <div id="obj-panel" role="tabpanel" aria-labelledby={`obj-panel-${shown}`}>
-        {shown === 'gold' && <GoldDiffChart curve={summary.goldCurve} side={side} />}
+      <div id="obj-panel" role="tabpanel" aria-labelledby={`obj-panel-${shown}`} className={cn(fill && 'xl:flex xl:flex-1 xl:flex-col xl:[&>*]:flex-1')}>
+        {shown === 'gold' && <GoldDiffChart curve={summary.goldCurve} side={side} fill={fill} />}
         {shown === 'frieze' && <GamesFrieze games={summary.timeline} onOpenGame={onOpenGame} fit />}
         {shown === 'timings' && <TimingsTable timings={summary.avgTimings} />}
       </div>
@@ -443,13 +443,13 @@ export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWid
     )
   } else {
     body = (
-      <div className="space-y-4">
+      <div className={cn('space-y-4', aside && 'xl:flex xl:min-h-full xl:flex-col')}>
         {state.unavailable > 0 && <NoticeBanner tone="amber">{t('analyst.objectives.partial', { count: state.unavailable })}</NoticeBanner>}
         <ControlTiles tiles={state.summary.tiles} lowSample={state.summary.lowSample} />
         {/* 03/12 (no page scroll at 1024 / 1440 / 1920): the gold curve, the frieze and the timings are sub-tabs. */}
         {aside ? (
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} />
+          <div className="grid gap-3 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} fill />
             {aside}
           </div>
         ) : <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} />}

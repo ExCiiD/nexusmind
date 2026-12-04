@@ -76,6 +76,14 @@ describe('recap cards', () => {
     expect(prepCard(null)).toBeNull()
   })
 
+  it('prep: a sheet computed before 03/12 (no prioSide / prioMid) reads as no prio, never a crash (beta.36 hotfix)', () => {
+    const old = { ...team, setup: { games: 10, vision: null, byKind: [{ kind: 'dragon', taken: 3, lost: 1, contested: 0, avgWardsTaken: null, avgWardsLost: null, wardsKnownItems: 0 }] } } as unknown as SheetTeamFigures
+    const p = prepCard(old)!
+    expect([p.taken, p.total]).toEqual([3, 4])
+    expect(p.prioSidePct).toBeNull()
+    expect(p.prioMidPct).toBeNull()
+  })
+
   it('conversion and deaths: null without data, never 0', () => {
     expect(conversionCard(team)?.pct).toBe(60)
     expect(conversionCard({ ...team, fightConversion: { ...team.fightConversion, fightsWon: 0 } })).toBeNull()

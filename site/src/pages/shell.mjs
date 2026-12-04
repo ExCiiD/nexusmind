@@ -142,6 +142,7 @@ function topBar(c, ctx, page) {
     </nav>
     <div class="top-tools">
       ${langSwitch(c, page)}
+      <a class="btn btn-ghost btn-sm top-login" href="${esc(ctx.webApp)}">${tx(c.navbar.login, L)}</a>
       <a class="btn btn-primary btn-sm top-cta" href="${esc(accessAnchor(c, page))}">${tx(c.navbar.access, L)}</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden>${icon.menu(18)}<span class="vh">${tx(c.navbar.menu, L)}</span></button>
     </div>

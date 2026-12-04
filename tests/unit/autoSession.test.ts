@@ -107,3 +107,17 @@ describe('the "add an objective" bubble', () => {
     expect(needsObjectivePrompt({ ...base, status: 'completed' })).toBe(false)
   })
 })
+
+describe('hasObjectiveOrKpi: empty or partial objective fields', () => {
+  it('nothing, empty strings, empty or broken JSON: no objective', () => {
+    expect(hasObjectiveOrKpi({})).toBe(false)
+    expect(hasObjectiveOrKpi({ objectiveId: '', objectiveIds: '[]', customObjectives: null, selectedKpiIds: undefined })).toBe(false)
+    expect(hasObjectiveOrKpi({ objectiveIds: '{"not":"a list"}', customObjectives: 'not json' })).toBe(false)
+  })
+  it('a single fundamental, written objective or KPI is enough', () => {
+    expect(hasObjectiveOrKpi({ objectiveId: 'vision' })).toBe(true)
+    expect(hasObjectiveOrKpi({ objectiveIds: '["cs"]' })).toBe(true)
+    expect(hasObjectiveOrKpi({ customObjectives: '["Ward before drake"]' })).toBe(true)
+    expect(hasObjectiveOrKpi({ selectedKpiIds: '["kp"]' })).toBe(true)
+  })
+})

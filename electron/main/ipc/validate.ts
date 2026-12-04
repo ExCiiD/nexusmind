@@ -106,6 +106,8 @@ export const userUpdateSchema = z
     reviewPanel: z.object({ hidden: z.boolean(), side: z.enum(['left', 'right']) }).partial().strip().nullable(),
     /** 21/11/2026 « Upload YouTube automatique »: on/off and the videos' visibility (synced UserPreference); null = default (off). */
     autoYoutubeUpload: z.object({ enabled: z.boolean(), visibility: z.enum(['public', 'unlisted', 'private']), audio: z.enum(['all', 'none']) }).partial().strip().nullable(),
+    /** Lot 25 (04/12/2026): the clock format, 12 h / 24 h / the language's (synced UserPreference); null = default. */
+    clockFormat: z.enum(['auto', '24h', '12h']).nullable(),
   })
   .partial()
   .strip()

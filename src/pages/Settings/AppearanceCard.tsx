@@ -7,6 +7,8 @@ import { Switch } from '@/components/ui/switch'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 import { ThemeSection } from './ThemeSection'
+import { useClockFormat } from '@/hooks/useClockFormat'
+import { formatMinutes, type ClockMode } from '@/lib/clockFormat'
 import { saveLocalImage, deleteLocalImage } from '@/lib/localImageStore'
 import {
   BACKGROUND_IMAGES,
@@ -37,6 +39,8 @@ const PANEL_PRESETS = [{ id: 'glass', value: 60 }, { id: 'balanced', value: 90 }
 export function AppearanceCard() {
   const { t } = useTranslation()
   const [prefs, setPrefs] = useState<AppearancePrefs>(() => getStoredAppearance())
+  // Lot 25 (maquette v2/51-planning-4): 0-23 h or AM/PM, the language's by default.
+  const clock = useClockFormat()
   const [customUrl, setCustomUrl] = useState<string | null>(() => getCustomImageUrl())
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState(false)
@@ -193,6 +197,14 @@ export function AppearanceCard() {
         {row('language', t('appearance.language.title'), t('appearance.language.hint'),
           <Segmented label={t('appearance.language.title')} value={i18n.language.startsWith('fr') ? 'fr' : 'en'} onChange={(l) => { void i18n.changeLanguage(l) }}
             options={[{ id: 'fr', label: 'Français' }, { id: 'en', label: 'English' }]} />)}
+        {row('clock', t('appearance.clock.title'), t('appearance.clock.hint'),
+          <div className="flex flex-col items-end gap-1" data-clock-format={clock.format}>
+            <Segmented<ClockMode> label={t('appearance.clock.title')} value={clock.mode} onChange={(m) => clock.setFormat(m)}
+              options={[{ id: '24h', label: t('appearance.clock.h24', { time: formatMinutes(19 * 60 + 30, '24h') }) }, { id: '12h', label: t('appearance.clock.h12', { time: formatMinutes(19 * 60 + 30, '12h') }) }]} />
+            {clock.format === 'auto'
+              ? <span className="text-xs text-ink-low">{t('appearance.clock.followsLanguage')}</span>
+              : <button type="button" onClick={() => clock.setFormat('auto')} className="text-xs text-ink-low underline hover:text-ink-hi">{t('appearance.clock.useLanguage')}</button>}
+          </div>)}
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3 text-sm text-ink-low">

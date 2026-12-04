@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarClock, Check, ClipboardCheck, HeartPulse, ListTodo, Megaphone, Pin, X } from 'lucide-react'
+import { CalendarClock, Check, ClipboardCheck, HeartPulse, ListTodo, Megaphone, Pin, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
 import { useToast } from '@/hooks/useToast'
@@ -21,6 +21,11 @@ import type { Task } from '@/lib/teamOps'
 import type { NameOf } from '@/hooks/useCollab'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupCalendar, invalidateGroupTasks } from '@/lib/groupQueries'
+import { EventPopup } from '@/components/Planning/EventPopup'
+import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { canEditPlanning, lot25ErrorKey, pendingRequests, type EventRequestV2 } from '@/lib/planningStaffView'
+import { formatTime } from '@/lib/clockFormat'
+import { useClockMode } from '@/hooks/useClockFormat'
 
 const SESSION_KINDS: CalendarEventKind[] = ['scrim', 'flex', 'tournament', 'meeting']
 const DAY = 86_400_000
@@ -98,7 +103,8 @@ function ThisWeek({ group, myUserId }: { group: Group; myUserId: string }) {
   const respond = async (e: CalendarEvent, status: 'confirmed' | 'declined') => {
     try { await window.api.calendarRespond(e.id, status); invalidateGroupCalendar(group.id) } catch (err) { toast({ title: t(collabErrorKey(err)), variant: 'destructive' }) }
   }
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+  const clock = useClockMode()
+  const time = (iso: string) => formatTime(new Date(iso), clock)
   const relative = (iso: string) => {
     const mins = Math.round((new Date(iso).getTime() - now) / 60_000)
     const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' })
@@ -106,8 +112,41 @@ function ThisWeek({ group, myUserId }: { group: Group; myUserId: string }) {
   }
   const answerOf = (e: CalendarEvent) => e.responses?.find((r) => r.userId === myUserId)?.status ?? null
 
+  // Lot 25: without the right to create, « Demander un événement » (the Planning's form, request mode); my pending
+  // requests show dashed in their day, « en attente du staff », until the staff answers.
+  const canAsk = !canEditPlanning(group, myUserId)
+  const [requests, setRequests] = useState<EventRequestV2[]>([])
+  const loadRequests = useCallback(() => {
+    if (!canAsk) return
+    window.api.calendarListRequests(group.id).then((list) => setRequests(pendingRequests(list.filter((r) => r.requestedBy === myUserId)))).catch(() => setRequests([]))
+  }, [group.id, myUserId, canAsk])
+  useEffect(() => { loadRequests() }, [loadRequests])
+  useSharedDataRefresh(['calendar'], loadRequests, { groupId: group.id, enabled: canAsk })
+  const [asking, setAsking] = useState<{ day: Date; startMin: number; endMin: number } | null>(null)
+  const [avail, setAvail] = useState<{ rules: AvailabilityRule[]; exceptions: AvailabilityException[] }>({ rules: [], exceptions: NO_EXCEPTIONS })
+  const ask = () => {
+    const today = new Date()
+    setAsking({ day: days.some((d) => localDateKey(d) === localDateKey(today)) ? today : days[0], startMin: 20 * 60, endMin: 21 * 60 })
+    Promise.all([window.api.availabilityListRules(group.id), window.api.availabilityListExceptions(group.id, localDateKey(days[0]), localDateKey(days[6]))])
+      .then(([rules, exceptions]) => setAvail({ rules, exceptions })).catch(() => {})
+  }
+  const withdraw = async (r: EventRequestV2) => {
+    try {
+      if (window.api.calendarCancelRequest) await window.api.calendarCancelRequest(r.id)
+      else await window.api.calendarDeleteRequest(r.id)
+      toast({ title: t('planning.requests.withdrawn') })
+      loadRequests()
+    } catch (err) { toast({ title: t(lot25ErrorKey(err)), variant: 'destructive' }) }
+  }
+
   return (
-    <Panel title={t('mySpace.thisWeek')} icon={<CalendarClock className="h-4 w-4 text-hextech-gold" />}>
+    <Panel title={t('mySpace.thisWeek')} icon={<CalendarClock className="h-4 w-4 text-hextech-gold" />}
+      right={canAsk ? <Button size="sm" variant="outline" onClick={ask}><Send className="mr-1 h-3.5 w-3.5" aria-hidden />{t('planning.requests.button')}</Button> : undefined}>
+      {asking && (
+        <EventPopup groupId={group.id} members={group.members} myUserId={myUserId} group={group} mode="request" rules={avail.rules} exceptions={avail.exceptions}
+          initialRange={null} newSlot={asking} weekDays={days} editingEvent={null} canDelete={false}
+          onClose={() => setAsking(null)} onSaved={loadRequests} />
+      )}
       {failed ? <ErrorState title={t('mySpace.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={() => { void load() }} /> : !events ? <Skeleton h="h-40" /> : (
         <>
           {next && (
@@ -128,6 +167,7 @@ function ThisWeek({ group, myUserId }: { group: Group; myUserId: string }) {
             {days.map((d) => {
               const key = localDateKey(d)
               const dayEvents = mine.filter((e) => localDateKey(new Date(e.startsAt)) === key)
+              const dayRequests = requests.filter((r) => r.preferredStart && localDateKey(new Date(r.preferredStart)) === key)
               const today = key === localDateKey(new Date())
               return (
                 <li key={key} className={cn('min-h-[88px] rounded-md border p-1.5', today ? 'border-hextech-gold/50 bg-hextech-gold/5' : 'border-hextech-border-dim')}>
@@ -157,12 +197,21 @@ function ThisWeek({ group, myUserId }: { group: Group; myUserId: string }) {
                         </div>
                       )
                     })}
+                    {dayRequests.map((r) => (
+                      <div key={r.id} data-request-block={r.id} className="rounded border border-dashed border-hextech-gold/70 p-1 text-[10px] leading-tight"
+                        title={`${r.eventName} · ${time(r.preferredStart!)} · ${t('planning.requests.waiting')}`}>
+                        <p className="font-mono font-bold uppercase text-hextech-gold">{t('planning.requests.gridTag')}</p>
+                        <p className="font-mono text-hextech-text-dim">{time(r.preferredStart!)}</p>
+                        <p className="text-hextech-text">{t('planning.requests.waiting')}</p>
+                        <button type="button" onClick={() => { void withdraw(r) }} className="mt-0.5 text-hextech-text-dim underline hover:text-hextech-text-bright">{t('planning.requests.withdraw')}</button>
+                      </div>
+                    ))}
                   </div>
                 </li>
               )
             })}
           </ol>
-          {mine.length === 0 && <p className="text-xs text-hextech-text-dim">{t('mySpace.nothingThisWeek')}</p>}
+          {mine.length === 0 && requests.length === 0 && <p className="text-xs text-hextech-text-dim">{t('mySpace.nothingThisWeek')}</p>}
         </>
       )}
     </Panel>

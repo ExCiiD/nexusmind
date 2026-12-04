@@ -41,6 +41,23 @@ export interface ReplayKeepView {
   }>
   /** The replay being kept: waiting for an idle client, launching, recording, saving, or waiting for the player to close it. */
   phase: 'idle' | 'waiting-client' | 'launching' | 'recording' | 'saving' | 'waiting-close'
+  /** The replay being recorded (null otherwise): progress = gameTimeSec / durationSec. */
+  running: KeepRunning | null
+  /** « Pause »: the queue waits where it is; on « Reprendre » the replay that was playing starts again from its start. */
+  paused: boolean
+  /** « Mettre en pause si je lance une partie »: always on (read-only): a queue, a champion select or a game stops the recording. */
+  pausesForGames: true
+  /** .rofl of the client's Replays folder already kept as a video (never an outside series' file): may go to the Recycle Bin. */
+  trashable: KeepCandidate[]
+}
+
+export interface KeepRunning {
+  key: string
+  /** Epoch ms when its recording started. */
+  startedAt: number
+  /** Where the replay is (game time, s); null when the window stopped answering. */
+  gameTimeSec: number | null
+  durationSec: number
 }
 
 export interface ReplayKeepApi {
@@ -51,6 +68,15 @@ export interface ReplayKeepApi {
   replayKeepCancel?: () => Promise<void>
   /** A given-up or canceled replay goes back in the queue. */
   replayKeepRetry?: (key: string) => Promise<void>
+  /** « Pause » (true) / « Reprendre » (false). */
+  replayKeepSetPaused?: (on: boolean) => Promise<void>
+  /**
+   * The .rofl of a patch (« 16.23 ») already kept as a video go to the Recycle Bin (not deleted for good). Only files of
+   * the Replays folder whose video is still on the disk; an outside series' file is never touched.
+   */
+  replayKeepTrash?: (patch: string) => Promise<{ trashed: number; skipped: number }>
   /** Pushed on every change of the run. */
   onReplayKeepChanged?: (cb: (view: ReplayKeepView) => void) => () => void
+  /** The replay being recorded, every 2 s (progress bar). */
+  onReplayKeepProgress?: (cb: (running: KeepRunning) => void) => () => void
 }

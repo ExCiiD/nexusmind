@@ -67,10 +67,14 @@ export function frameArtInset(frame: AwardFrameId): { l: number; r: number; t: n
   return { l: dst.l, r: dst.r, t: dst.l, b: dst.b }
 }
 
-/** The fire's outline of a framed card, in % of the frame box (LobbyFlames): the frame's outer edge, the card's edge. */
+/**
+ * The fire's outline of a framed card, in % of the frame box (LobbyFlames): the CARD's box, whatever the frame (the user,
+ * 04/12: the aura always hugs the card's edges; a crown or wings rising above the card used to lift it off the card). The
+ * frame, crown and wings included, paints over the fire.
+ */
 export function frameOutline(frame: AwardFrameId): { x0: number; y0: number; x1: number; y1: number } {
-  const { over } = slice9(frame)
-  return { x0: (10 / 120) * 100, x1: (110 / 120) * 100, y0: ((17.5 - over) / 210) * 100, y1: ((17.5 + 175) / 210) * 100 }
+  void frame
+  return { x0: (10 / 120) * 100, x1: (110 / 120) * 100, y0: (17.5 / 210) * 100, y1: ((17.5 + 175) / 210) * 100 }
 }
 
 /**
@@ -80,6 +84,23 @@ export function frameOutline(frame: AwardFrameId): { x0: number; y0: number; x1:
 export function awardFrameSlices(frame: AwardFrameId): { url: string; slice: string; widths: { t: number; r: number; b: number; l: number }; over: number } {
   const { dst, src, over } = slice9(frame)
   return { url: AWARD_FRAME_URLS[frame], slice: [src.t, src.r, src.b, src.l].join(' '), widths: { t: dst.t / 100, r: dst.r / 100, b: dst.b / 100, l: dst.l / 100 }, over: over / 100 }
+}
+
+/** The frames' outer silhouettes (.harness/_awardsilhouettes.mjs): outside transparent, everything inside opaque. */
+const SILHOUETTE_URLS = Object.fromEntries(Object.entries(import.meta.glob('../../assets/frames/silhouette/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
+  .map(([p, url]) => [p.split('/').pop()!.replace(/\.webp$/, ''), url])) as Partial<Record<AwardFrameId, string>>
+
+/**
+ * The card's front face cut to its frame's outer silhouette (the user, 04/12: « LE CADRE DOIT ÊTRE LA BORDURE DE LA
+ * CARTE »): some frames' rails curve inward (the triple: 40 px of 720 at mid-height), and the card's body showed beside
+ * them. The same 9-slice as the frame, as a mask (its centre filled), raised by the crown's overflow like the frame.
+ */
+export function frameFaceMask(frame: AwardFrameId): CSSProperties | undefined {
+  const url = SILHOUETTE_URLS[frame]
+  if (!url) return undefined
+  const { dst, src, over } = slice9(frame)
+  const v = `url("${url}") ${src.t} ${src.r} ${src.b} ${src.l} fill / ${dst.t}cqw ${dst.r}cqw ${dst.b}cqw ${dst.l}cqw / ${over}cqw 0 0 0 stretch`
+  return { WebkitMaskBoxImage: v, maskBorder: v } as CSSProperties
 }
 
 export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?: number }) {
@@ -105,7 +126,8 @@ export function AwardFrame({ frame, streak = 0 }: { frame: AwardFrameId; streak?
   }
   return (
     <div aria-hidden data-award-frame={frame} data-flame-streak={streak >= 1 ? streak : undefined} data-outline={`${o.x0},${o.y0},${o.x1},${o.y1}`} className="pointer-events-none absolute inset-[-10%]">
-      <div className="absolute inset-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]">
+      {/* Its shadow only without the fire: on a burning card it would lay a dark band over the aura (the user, 04/12). */}
+      <div className={streak >= 1 ? "absolute inset-0" : "absolute inset-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]"}>
         <div style={box} className="select-none" />
         {/* The MVP's sweeping light, on every frame that includes the MVP, masked by the same 9-slice. */}
         {frame.startsWith('mvp') || frame === 'triple' ? (

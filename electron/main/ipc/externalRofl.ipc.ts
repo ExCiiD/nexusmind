@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { validatedHandle, id } from './validate'
 import * as ext from '../externalRofl'
 import { MAX_DROPPED_FILES } from '../externalRoflCore'
-import { REPLAY_LAUNCH_ENABLED } from '../../../src/lib/featureFlags'
+import { replayLaunchOn } from '../../../src/lib/featureFlags'
 
 const name = z.string().trim().min(1).max(80)
 const riotKey = z.string().trim().min(2).max(64).regex(/^[^#]+#[^#]*$/)
@@ -33,7 +33,7 @@ export function registerExternalRoflHandlers(): void {
   validatedHandle('external:delete-game', z.tuple([id]), (_e, gameId) => ext.deleteExternalGame(gameId))
   validatedHandle('external:delete', z.tuple([id]), (_e, seriesId) => ext.deleteExternalSeries(seriesId))
   // Not shipped in beta.36 (src/lib/featureFlags.ts).
-  if (REPLAY_LAUNCH_ENABLED) validatedHandle('external:watch', z.tuple([id]), (event, gameId) => ext.watchExternalGame(gameId, BrowserWindow.fromWebContents(event.sender)))
+  if (replayLaunchOn()) validatedHandle('external:watch', z.tuple([id]), (event, gameId) => ext.watchExternalGame(gameId, BrowserWindow.fromWebContents(event.sender)))
   validatedHandle('external:export-csv', z.tuple([id]), (event, seriesId) => ext.exportExternalCsv(seriesId, BrowserWindow.fromWebContents(event.sender)))
   validatedHandle('external:export-pdf', z.tuple([id, pdfOptions.optional()]),
     (event, seriesId, opts) => ext.exportExternalPdf(seriesId, BrowserWindow.fromWebContents(event.sender), opts))

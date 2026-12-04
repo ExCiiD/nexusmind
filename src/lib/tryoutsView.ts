@@ -1,10 +1,12 @@
-import type { GroupRole, StaffRole } from './collab'
+import type { CoachLevel, GroupRole, StaffRole } from './collab'
+import { canManageTrials } from './permissions'
 import type { GuestGame, TrialCandidate, TrialStatus } from './trials'
 import { gamesInPeriod, winRateOf } from './tryoutsLogic'
 
 /** docs/contracts/tryouts.md: owner, coach and manager write; the analyst reads only; a player sees nothing. */
 const held = (role: GroupRole, staff: readonly StaffRole[], wanted: readonly string[]) => [role, ...staff].some((r) => wanted.includes(r))
-export const canWriteTryouts = (role: GroupRole, staff: readonly StaffRole[] = []): boolean => held(role, staff, ['owner', 'coach', 'manager'])
+/** Lot 25: the trials (files, evaluations, guests) — permissions.canManageTrials, the assistant coach included. */
+export const canWriteTryouts = (role: GroupRole, staff: readonly StaffRole[] = [], coachLevel?: CoachLevel | null): boolean => canManageTrials(role, staff, coachLevel)
 export const canReadTryouts = (role: GroupRole, staff: readonly StaffRole[] = []): boolean => held(role, staff, ['owner', 'coach', 'manager', 'analyst'])
 
 /** List order: in trial, invited, kept, rejected (the last one collapsed). */

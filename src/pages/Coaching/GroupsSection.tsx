@@ -12,7 +12,7 @@ import { ToastAction } from '@/components/ui/toast'
 import { isChannelStaffRole } from '@/lib/discordBotCore'
 import { collabErrorKey, type Group, type GroupKind, type GroupRole, type StaffRole } from '@/lib/collab'
 import { cn } from '@/lib/utils'
-import { ASSIGNABLE_ROLES, ASSIGNABLE_STAFF_ROLES, canChangeRoles, canEditCalendar, effectiveRoles, isLegacyStaff } from '@/lib/permissions'
+import { ASSIGNABLE_ROLES, ASSIGNABLE_STAFF_ROLES, canChangeRoles, canEditCalendar, effectiveRoles, isFullStaff } from '@/lib/permissions'
 import { GroupLogo, GroupLogoEditor } from '@/components/Coaching/GroupLogo'
 import { RiotIdChecks } from '@/components/Coaching/RiotIdChecks'
 import { useActiveGroupStore } from '@/store/useActiveGroupStore'
@@ -22,6 +22,8 @@ import { useWellbeingConsent } from '@/hooks/useWellbeingConsent'
 import { WellbeingConsentDialog } from '@/components/Wellbeing/WellbeingConsentDialog'
 import { DiscordUnlinkButton } from '@/components/team/DiscordUnlinkButton'
 import { PovConsentBlock } from '@/components/TeamSession/sessionPov'
+import { StaffTagMenu, WhoCanWhatCard, hasStaffTags } from '@/components/team/StaffTagMenu'
+import { isHeadCoach, lot25ErrorKey, type StaffTag } from '@/lib/planningStaffView'
 
 interface Props {
   groups: Group[]
@@ -104,6 +106,23 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
     } finally { setBusy(null) }
   }
+  // Lot 25: the owner sets a member's staff tag (a coach's level, the group's referent manager).
+  const tagsEditable = !!window.api.collabSetMemberCoachLevel && !!window.api.collabSetReferentManager
+  const setTag = async (g: Group, m: Group['members'][number], choice: StaffTag | 'none') => {
+    setBusy(`tag-${m.userId}`)
+    try {
+      if (choice === 'referent') await window.api.collabSetReferentManager!(g.id, m.userId)
+      else {
+        if (choice === 'head' || choice === 'assistant') await window.api.collabSetMemberCoachLevel!(g.id, m.userId, choice)
+        // The referent tag shows first: another tag (or none) takes it back.
+        if (g.referentManager === m.userId) await window.api.collabSetReferentManager!(g.id, null)
+      }
+      await reload()
+      toast({ title: t('staffTags.changed', { name: (m.displayName || m.riotId || '—').split('#')[0], tag: t(`staffTags.option.${choice}.label`) }) })
+    } catch (err) {
+      toast({ title: t(lot25ErrorKey(err)), variant: 'destructive' })
+    } finally { setBusy(null) }
+  }
 
   const create = () => run('create', async () => {
     await window.api.collabCreateGroup(name.trim(), kind)
@@ -182,9 +201,9 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
       {/* The group picked (here or in the page header) in detail. */}
       {active && [active].map((g) => {
         // Inviting (create_group_invite RPC) is still is_group_staff-gated —
-        // a manager would see this UI but get a server-side 403 otherwise.
-        const staff = isLegacyStaff(g.myRole, g.myStaffRoles)
-        const management = canEditCalendar(g.myRole, !!g.members.find((m) => m.userId === myUserId)?.isCaptain, g.myStaffRoles)
+        // a manager would see this UI but get a server-side 403 otherwise. Lot 25: is_full_staff (not the assistant coach).
+        const staff = isFullStaff(g.myRole, g.myStaffRoles, g.myCoachLevel)
+        const management = canEditCalendar(g.myRole, !!g.members.find((m) => m.userId === myUserId)?.isCaptain, g.myStaffRoles, g.myCoachLevel)
         return (
           <Card key={g.id}>
             <CardHeader className="pb-2 pt-4">
@@ -237,6 +256,16 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                     : undefined}
                 />
               )}
+              {g.myRole === 'owner' && g.kind === 'team' && hasStaffTags(g) && (() => {
+                const heads = g.members.filter((m) => isHeadCoach(m)).map((m) => (m.displayName || m.riotId || '—').split('#')[0])
+                const ref = g.members.find((m) => m.userId === g.referentManager)
+                return (
+                  <p className="rounded-lg border border-hextech-gold/50 bg-hextech-gold/5 px-3 py-2 text-xs text-hextech-text-bright" data-testid="staff-tags-banner">
+                    {heads.length > 0 && <>{t('staffTags.bannerHeads', { count: heads.length, names: heads.join(', ') })} </>}
+                    {ref ? t('staffTags.bannerReferent', { name: (ref.displayName || ref.riotId || '—').split('#')[0] }) : t('staffTags.bannerNoReferent')}
+                  </p>
+                )
+              })()}
               <ul className="divide-y divide-hextech-border-dim rounded-lg border border-hextech-border-dim text-sm">
                 {g.members.map((m) => (
                   <li key={m.userId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1">
@@ -268,6 +297,11 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                           </SelectContent>
                         </Select>
                       ) : roleLabel(m.role)}
+                      {/* Lot 25: the staff tag (owner: « Changer »). */}
+                      {g.kind === 'team' && hasStaffTags(g) && (
+                        <StaffTagMenu group={g} member={m} canEdit={g.myRole === 'owner' && tagsEditable} busy={busy === `tag-${m.userId}`}
+                          onPick={(c) => { void setTag(g, m, c) }} />
+                      )}
                       {/* #48: an owner who also plays. */}
                       {m.role === 'owner' && m.alsoPlays && (
                         <span className="rounded bg-hextech-elevated px-1.5 py-0.5 text-[10px] text-hextech-text">{roleLabel('player')}</span>
@@ -423,6 +457,7 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
       })}
       </div>
       <div className="space-y-3 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-16.5rem)] xl:overflow-y-auto xl:pr-1">
+      {active && active.kind === 'team' && hasStaffTags(active) && <WhoCanWhatCard />}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

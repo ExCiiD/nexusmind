@@ -15,6 +15,7 @@ import type { ReportApi } from './report'
 import type { AnalystApi } from './analyst'
 import type { TrialsApi } from './trials'
 import type { TeamFollowupApi } from './teamFollowup'
+import type { TournamentsApi } from './tournaments'
 import type { SessionPovsApi } from './sessionPovs'
 import type { ExternalRoflApi } from './externalRofl'
 import type { ReplayKeepApi } from './replayKeep'
@@ -396,7 +397,7 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & SessionPovsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & SessionPovsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
   /**
    * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through

@@ -31,6 +31,7 @@ export default {
     teams: 'Pour les équipes',
     faq: 'FAQ',
     access: "Demander l'accès",
+    login: 'Connexion',
     menu: 'Menu',
   },
   hero: {

@@ -97,11 +97,13 @@ import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
 import { registerTeamFollowupHandlers } from './ipc/teamFollowup.ipc'
+import { registerTournamentsHandlers } from './ipc/tournaments.ipc'
 import { registerSessionPovsHandlers } from './ipc/sessionPovs.ipc'
 import { registerExternalRoflHandlers } from './ipc/externalRofl.ipc'
 import { registerReplayKeepHandlers } from './ipc/replayKeep.ipc'
 import { resumeReplayKeep } from './replayKeep'
-import { REPLAY_KEEP_ENABLED } from '../../src/lib/featureFlags'
+import { replayKeepOn, replayLaunchOn } from '../../src/lib/featureFlags'
+import { replayLog } from './replayLog'
 import { registerCollectiveStatsHandlers } from './ipc/collectiveStats.ipc'
 import { registerRefonteDataHandlers } from './ipc/refonte.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
@@ -694,11 +696,13 @@ async function bootstrap() {
   registerCollabHandlers()
   registerTryoutsHandlers()
   registerTeamFollowupHandlers()
+  registerTournamentsHandlers()
   registerSessionPovsHandlers()
   registerExternalRoflHandlers()
   // 03/12: « Garder en vidéo »: a queue left with waiting replays goes on (one at a time, only with an idle client).
   // Not shipped in beta.36 (src/lib/featureFlags.ts).
-  if (REPLAY_KEEP_ENABLED) {
+  if (replayLaunchOn() || replayKeepOn()) replayLog(`features: replay-launch ${replayLaunchOn() ? 'on' : 'off'}, replay-keep ${replayKeepOn() ? 'on' : 'off'}${process.env.ASCEND_FEATURES ? ' (ASCEND_FEATURES)' : ''}`)
+  if (replayKeepOn()) {
     registerReplayKeepHandlers()
     setTimeout(() => resumeReplayKeep(), 60_000)
   }

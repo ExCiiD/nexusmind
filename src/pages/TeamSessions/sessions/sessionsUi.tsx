@@ -42,6 +42,15 @@ export function useMomentLabel() {
     : t(`sessionsPage.moment.${m.kind}`))
 }
 
+/** 05/12: the lanes of our team in a lost fight, LoL words (« Bot · Jungle »). */
+export const lostLanes = (lanes: readonly string[]) => lanes.map((l) => l.charAt(0).toUpperCase() + l.slice(1)).join(' · ')
+/** 05/12: why the fight counts as lost: the kills, 2 enemy plates or more right after, or an objective given up. */
+export function lostWhy(t: (k: string, o?: Record<string, unknown>) => string, l: NonNullable<Moment['lost']>): string {
+  if (l.lostBy === 'plates') return t('sessionsPage.lostBy.plates', { count: l.enemyPlates })
+  if (l.lostBy === 'objective') return t('sessionsPage.lostBy.objective')
+  return t('sessionsPage.lostBy.kills')
+}
+
 /** The short reading after the label (« bot river · tué par Vi + 1 »), only from what Engine gave. */
 export function useMomentDetail() {
   const { t } = useTranslation()
@@ -54,6 +63,7 @@ export function useMomentDetail() {
         d.reason && d.reason !== 'alone' ? t(`teamCollective.deathReason.${d.reason}`) : null,
       ].filter(Boolean).join(' · ')
     }
+    if (m.lost) return [lostLanes(m.lost.lanes), t('sessionsPage.detail.fight', { kills: m.lost.kills, deaths: m.lost.deaths }), lostWhy(t, m.lost)].filter(Boolean).join(' · ')
     if (m.fight) return t('sessionsPage.detail.fight', { kills: m.fight.kills, deaths: m.fight.deaths })
     if (m.objective) {
       const o = m.objective
@@ -96,12 +106,16 @@ export function MomentLine({ m, recordingId, where, who, selected, onSelect, com
     <div className={cn('flex min-h-10 min-w-0 items-center gap-2 border-b border-rule/70 pl-1.5 text-[13px] md:h-[34px] md:min-h-0 md:gap-3', selected && 'border-l-2 border-l-brand bg-raised/70')} data-moment={m.id}>
       <RevoirButton recordingId={recordingId} seekSec={m.seekSec} />
       <button type="button" onClick={onSelect} disabled={!onSelect} aria-pressed={onSelect ? !!selected : undefined}
-        className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default md:gap-3">
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default md:gap-3',
+          // 05/12: from 1280 px the list's columns spread over its whole width, aligned row to row; the detail stretches.
+          !compact && 'xl:grid xl:grid-cols-[2.75rem_minmax(6.75rem,0.7fr)_minmax(4.5rem,0.6fr)_minmax(8.75rem,0.8fr)_minmax(12rem,2.2fr)]')}>
         <span className="w-11 shrink-0 tabular-nums text-ink-low">{clockOf(m.atSec)}</span>
-        <span className={cn('shrink-0 truncate text-[12px] text-ink-low', compact ? 'w-7' : 'hidden w-[7.5rem] sm:inline')}>{where}</span>
-        <span className="w-14 shrink-0 truncate font-semibold text-ink-hi md:w-16">{who}</span>
-        <span className={cn('min-w-0 truncate font-medium md:shrink-0', momentTone(m.kind), compact ? '' : 'md:w-[10.5rem]')}>{label(m)}</span>
-        <span className="hidden min-w-0 flex-1 truncate text-[12px] text-ink-low sm:inline">{detail(m)}</span>
+        <span className={cn('shrink-0 truncate text-[12px] text-ink-low', compact ? 'w-7' : 'hidden w-[7.5rem] xl:block xl:w-auto')}>{where}</span>
+        <span className={cn('w-14 shrink-0 truncate font-semibold text-ink-hi md:w-16', !compact && 'xl:w-auto')}>{who}</span>
+        <span className={cn('min-w-0 truncate font-medium md:shrink-0', momentTone(m.kind), compact ? '' : 'md:w-[10.5rem] xl:w-auto xl:block')}>{label(m)}</span>
+        {/* 05/12: under 1280 px the list shares the row with the minimap: where and the detail are in the card beside it. */}
+        {/* 05/12: a long detail wraps onto 2 lines (whole words), never cut in the middle of a word. */}
+        <span className={cn('hidden min-w-0 flex-1 text-[12px] text-ink-low', compact ? 'truncate sm:inline' : 'xl:line-clamp-2 xl:block xl:leading-[14px]')}>{detail(m)}</span>
       </button>
     </div>
   )

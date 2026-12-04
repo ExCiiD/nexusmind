@@ -34,6 +34,12 @@ import {
   weekResultOf,
   weekStartFromKey,
   weekStartOf,
+  zonedTime,
+  AWARD_WEEK_TZ,
+  rosterKey,
+  encodeStoredRace,
+  decodeStoredRace,
+  storedWeekCurrent,
   type AwardRaceEntry,
   type LobbyPlayer,
   type RankPoint,
@@ -42,20 +48,20 @@ import {
 } from '../../src/lib/weeklyAwardsCore'
 import { ladderScore, type QueueRank } from '../../src/lib/rankCore'
 
-// Thursday 19 November 2026, 15:00 local: current week 2026-11-16.
-const NOW = new Date(2026, 10, 19, 15, 0).getTime()
+// Thursday 19 November 2026, 15:00 in AWARD_WEEK_TZ (Paris): current week 2026-11-16.
+const NOW = zonedTime(2026, 10, 19, 15, 0).getTime()
 
 describe('weeks', () => {
-  it('start on Monday 00:00 local, Sunday night belongs to the week before', () => {
-    expect(weekStartOf(new Date(2026, 10, 19, 15)).getTime()).toBe(new Date(2026, 10, 16).getTime())
-    expect(weekStartOf(new Date(2026, 10, 16, 0, 0, 0)).getTime()).toBe(new Date(2026, 10, 16).getTime())
-    expect(weekKeyOf(new Date(2026, 10, 22, 23, 59, 59))).toBe('2026-11-16')
-    expect(weekKeyOf(new Date(2026, 10, 23, 0, 0, 0))).toBe('2026-11-23')
+  it('start on Monday 00:00 (Paris), Sunday night belongs to the week before', () => {
+    expect(weekStartOf(zonedTime(2026, 10, 19, 15)).getTime()).toBe(zonedTime(2026, 10, 16).getTime())
+    expect(weekStartOf(zonedTime(2026, 10, 16, 0, 0, 0)).getTime()).toBe(zonedTime(2026, 10, 16).getTime())
+    expect(weekKeyOf(zonedTime(2026, 10, 22, 23, 59, 59))).toBe('2026-11-16')
+    expect(weekKeyOf(zonedTime(2026, 10, 23, 0, 0, 0))).toBe('2026-11-23')
   })
 
   it('are named by their Monday and shift by calendar weeks', () => {
     expect(weekKeyOf(NOW)).toBe('2026-11-16')
-    expect(weekStartFromKey('2026-11-16').getTime()).toBe(new Date(2026, 10, 16).getTime())
+    expect(weekStartFromKey('2026-11-16').getTime()).toBe(zonedTime(2026, 10, 16).getTime())
     expect(shiftWeekKey('2026-11-16', -1)).toBe('2026-11-09')
     expect(shiftWeekKey('2026-12-28', 1)).toBe('2027-01-04')
     expect(shiftWeekKey('2027-01-04', -2)).toBe('2026-12-21')
@@ -68,8 +74,8 @@ describe('weeks', () => {
     expect(shiftWeekKey('2026-03-23', 1)).toBe('2026-03-30')
     expect(shiftWeekKey('2026-03-30', -1)).toBe('2026-03-23')
     const { start, end } = weekRange('2026-03-23')
-    expect(new Date(end).getDay()).toBe(1)
-    expect(new Date(end).getHours()).toBe(0)
+    expect(weekKeyOf(end)).toBe('2026-03-30')
+    expect(end).toBe(zonedTime(2026, 2, 30).getTime())
     expect(Math.abs(end - start - 7 * DAY_MS)).toBeLessThanOrEqual(HOUR_MS)
   })
 
@@ -84,10 +90,62 @@ describe('weeks', () => {
     expect(pendingWeeks(NOW, none)).toHaveLength(BACKFILL_WEEKS)
     expect(pendingWeeks(NOW, new Set(['2026-10-19', '2026-11-02'])).map((w) => w.key)).toEqual(['2026-10-26', '2026-11-09'])
     // Monday 01:00: last week ended an hour ago, still in its grace period.
-    const mondayNight = new Date(2026, 10, 16, 1, 0).getTime()
+    const mondayNight = zonedTime(2026, 10, 16, 1, 0).getTime()
     expect(pendingWeeks(mondayNight, none).pop()).toEqual({ key: '2026-11-09', finalizable: false })
     const afterGrace = weekStartFromKey('2026-11-16').getTime() + FINALIZE_GRACE_MS
     expect(pendingWeeks(afterGrace, none).pop()).toEqual({ key: '2026-11-09', finalizable: true })
+  })
+})
+
+describe('weeks in one time zone (04/12)', () => {
+  it('are the same whatever the PC clock: Paris weeks', () => {
+    expect(AWARD_WEEK_TZ).toBe('Europe/Paris')
+    // Sunday 22 November, 22:00 in Paris (21:00 UTC; Monday 01:00 on a PC set to Mauritius): still the week of the 16th.
+    expect(weekKeyOf(Date.UTC(2026, 10, 22, 21, 0))).toBe('2026-11-16')
+    // Monday 23 November, 00:30 in Paris (Sunday 23:30 UTC): the new week.
+    expect(weekKeyOf(Date.UTC(2026, 10, 22, 23, 30))).toBe('2026-11-23')
+    expect(weekStartFromKey('2026-11-23').getTime()).toBe(Date.UTC(2026, 10, 22, 23, 0))
+  })
+
+  it('start at Paris midnight in summer time too', () => {
+    // CET (UTC+1) until Sunday 29 March 2026, CEST (UTC+2) after.
+    expect(weekStartFromKey('2026-03-23').getTime()).toBe(Date.UTC(2026, 2, 22, 23, 0))
+    expect(weekStartFromKey('2026-03-30').getTime()).toBe(Date.UTC(2026, 2, 29, 22, 0))
+    expect(weekRange('2026-03-23').end - weekRange('2026-03-23').start).toBe(7 * DAY_MS - HOUR_MS)
+    expect(weekStartOf(Date.UTC(2026, 9, 25, 12)).toISOString()).toBe('2026-10-18T22:00:00.000Z')
+  })
+
+  it('zonedTime reads a wall-clock time of the zone', () => {
+    expect(zonedTime(2026, 10, 19, 15).toISOString()).toBe('2026-11-19T14:00:00.000Z')
+    expect(zonedTime(2026, 6, 1, 0, 0, 0, 'Indian/Mauritius').toISOString()).toBe('2026-06-30T20:00:00.000Z')
+  })
+})
+
+describe('stored weeks and their roster (04/12)', () => {
+  it('fingerprints a roster whatever its order and repeats', () => {
+    expect(rosterKey(['pb', 'pa', 'pb', ''])).toBe('pa,pb')
+    expect(rosterKey([])).toBe('')
+  })
+
+  it('reads back the 04/12 object and the older bare ranking', () => {
+    const race = [{ memberId: 'm1', value: 61.2, games: 4 }]
+    expect(decodeStoredRace(encodeStoredRace({ race, roster: 'pa,pb', source: 'shared' }))).toEqual({ race, roster: 'pa,pb', source: 'shared' })
+    expect(decodeStoredRace(JSON.stringify(race))).toEqual({ race, roster: null, source: 'local' })
+    expect(decodeStoredRace('not json')).toEqual({ race: [], roster: null, source: 'local' })
+    expect(decodeStoredRace(null)).toEqual({ race: [], roster: null, source: 'local' })
+    expect(decodeStoredRace(JSON.stringify({ race: [{ memberId: 1 }], roster: 3, source: 'x' }))).toEqual({ race: [], roster: null, source: 'local' })
+  })
+
+  it('computes a week again when its roster is not today\'s, never a shared one', () => {
+    expect(storedWeekCurrent({ roster: 'pa,pb', source: 'local' }, 'pa,pb')).toBe(true)
+    // The week of 23/11 frozen without a player who joined since: computed again.
+    expect(storedWeekCurrent({ roster: 'pa,pb', source: 'local' }, 'pa,pb,pc')).toBe(false)
+    // Stored before 04/12: the roster is unknown, computed again.
+    expect(storedWeekCurrent({ roster: null, source: 'local' }, 'pa')).toBe(false)
+    // The group could not be read: nothing to compare with, kept.
+    expect(storedWeekCurrent({ roster: 'pa', source: 'local' }, null)).toBe(true)
+    // The group's result is final.
+    expect(storedWeekCurrent({ roster: 'pa', source: 'shared' }, 'pa,pb')).toBe(true)
   })
 })
 
@@ -492,8 +550,8 @@ describe('buildWeeklyAwards', () => {
       race: { mvp: [{ memberId: 'm-jg', value: 70, games: 4 }], grinder: [{ memberId: 'm-top', value: 50, games: 6 }] },
     })
     expect(awards.holders).toEqual([
-      { kind: 'mvp', memberId: 'm-mid', weekStart: new Date(2026, 10, 9).toISOString(), live: false, value: 66.2, games: 7, streak: 3 },
-      { kind: 'grinder', memberId: 'm-adc', weekStart: new Date(2026, 10, 9).toISOString(), live: false, value: 85, games: 11, streak: 1 },
+      { kind: 'mvp', memberId: 'm-mid', weekStart: zonedTime(2026, 10, 9).toISOString(), live: false, value: 66.2, games: 7, streak: 3 },
+      { kind: 'grinder', memberId: 'm-adc', weekStart: zonedTime(2026, 10, 9).toISOString(), live: false, value: 85, games: 11, streak: 1 },
     ])
     expect(awards.totals['m-mid']).toEqual({ mvp: 3, grinder: 0, addicted: 0 })
     expect(awards.totals['m-top']).toEqual({ mvp: 0, grinder: 1, addicted: 0 })
@@ -512,8 +570,8 @@ describe('buildWeeklyAwards', () => {
       },
     })
     expect(awards.holders).toEqual([
-      { kind: 'mvp', memberId: 'm-jg', weekStart: new Date(2026, 10, 16).toISOString(), live: true, value: 71.5, games: 3, streak: 1 },
-      { kind: 'grinder', memberId: 'm-adc', weekStart: new Date(2026, 10, 16).toISOString(), live: true, value: 45, games: 6, streak: 1 },
+      { kind: 'mvp', memberId: 'm-jg', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 71.5, games: 3, streak: 1 },
+      { kind: 'grinder', memberId: 'm-adc', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 45, games: 6, streak: 1 },
     ])
     expect(Object.values(awards.totals).every((t) => t.mvp === 0 && t.grinder === 0)).toBe(true)
   })
@@ -538,7 +596,7 @@ describe('buildWeeklyAwards', () => {
       race: { mvp: [{ memberId: 'm-top', value: 58, games: 5 }, { memberId: 'gone', value: 80, games: 9 }], grinder: [] },
     })
     expect(awards.holders).toEqual([
-      { kind: 'mvp', memberId: 'm-top', weekStart: new Date(2026, 10, 16).toISOString(), live: true, value: 58, games: 5, streak: 1 },
+      { kind: 'mvp', memberId: 'm-top', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 58, games: 5, streak: 1 },
     ])
     expect(awards.race.mvp.map((e) => e.memberId)).toEqual(['m-top'])
   })
@@ -614,7 +672,7 @@ describe('Addicted, award sets and streaks per award (30/11)', () => {
       now: NOW, roster: ROSTER, history: [],
       race: { mvp: [], grinder: [], addicted: [{ memberId: 'm-jg', value: 6, games: 2 }] },
     })
-    expect(live.holders).toEqual([{ kind: 'addicted', memberId: 'm-jg', weekStart: new Date(2026, 10, 16).toISOString(), live: true, value: 6, games: 2, streak: 1 }])
+    expect(live.holders).toEqual([{ kind: 'addicted', memberId: 'm-jg', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 6, games: 2, streak: 1 }])
     expect(live.sets['m-jg']).toEqual({ kinds: ['addicted'], combo: null })
     const older = buildWeeklyAwards({ now: NOW, roster: ROSTER, history: [], race: { mvp: [], grinder: [] } })
     expect(older.race.addicted).toEqual([])

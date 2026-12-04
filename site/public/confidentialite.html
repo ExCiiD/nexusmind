@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=78cc264dc2">
+<link rel="stylesheet" href="/assets/site.css?v=130a4ec32d">
 <script src="/assets/site.js?v=fd012e2a69" defer></script>
 </head>
 <body class="is-legal">
@@ -28,6 +28,7 @@
     </nav>
     <div class="top-tools">
       <div class="lang"><span class="lang-on" aria-current="true">FR</span><a href="/en/privacy" hreflang="en" lang="en" aria-label="EN, English version">EN</a></div>
+      <a class="btn btn-ghost btn-sm top-login" href="https://app.asc3nd.app">Connexion</a>
       <a class="btn btn-primary btn-sm top-cta" href="/#acces">Demander l’accès</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span class="vh">Menu</span></button>
     </div>
@@ -84,6 +85,7 @@
 <ul>
   <li><strong>Les vidéos</strong> de vos parties, clips et miniatures, sauf celles que vous publiez sur YouTube (§ 4 bis).</li>
   <li><strong>Le cache des matchs Riot</strong> et les statistiques détaillées calculées à partir de celui-ci.</li>
+  <li><strong>Les replays extérieurs</strong> (.rofl d'autres équipes ou de tournois) que vous importez pour en faire une fiche : Ascend n'en copie pas le fichier, garde sur votre PC les statistiques de fin de partie, le chemin, la taille et l'empreinte du fichier, et n'envoie rien à Ascend ni à personne. Les exports CSV et PDF sont enregistrés là où vous le choisissez.</li>
   <li><strong>L'audio des débriefs</strong> : la transcription est faite par un modèle qui tourne sur votre PC.</li>
   <li>Les webhooks Discord personnels et les réglages propres à chaque PC (dossier d'enregistrement, qualité, apparence).</li>
 </ul>
@@ -91,7 +93,7 @@
 <h2>4 bis. YouTube (si vous le connectez)</h2>
 <ul>
   <li><strong>Une seule autorisation.</strong> Ascend ne demande qu'une autorisation : publier sur votre chaîne les vidéos que vous choisissez de partager (autorisation Google « youtube.upload ») : un clip, la vidéo d'une partie, ou l'enregistrement d'une réunion d'équipe. Si vous activez l'upload YouTube automatique dans les réglages, chaque partie enregistrée et chaque clip sont publiés automatiquement, avec la visibilité que vous avez choisie (publique, non répertoriée ou privée), jusqu'à ce que vous le désactiviez. Ces vidéos sont publiées sans relecture : elles peuvent contenir votre micro et la voix d'autres personnes (par exemple un vocal Discord). Le micro est mélangé au son de la partie : le réglage du son (avec audio ou sans audio, « sans audio » par défaut) s'applique à tous vos PC, car il est synchronisé avec votre compte. Ne publiez la voix d'autres personnes qu'avec leur accord. Ascend ne lit rien de votre compte YouTube : ni vos vidéos, ni le nom de votre chaîne, ni vos statistiques. L'autorisation est chiffrée par le trousseau de Windows sur votre PC ; sans ce chiffrement, Ascend refuse la connexion. L'envoi se fait directement de votre PC vers YouTube, sans passer par un serveur Ascend.</li>
-  <li><strong>POV des sessions d'équipe (désactivé par défaut).</strong> Dans chaque groupe, vous pouvez choisir de partager votre POV des parties jouées en session d'équipe. Ascend publie alors sur votre chaîne l'enregistrement de chaque partie de session que votre compte Riot vérifié a jouée, même si l'upload automatique est désactivé, et toujours en <strong>non répertorié</strong> : la vidéo n'apparaît ni dans les recherches ni sur votre chaîne, mais <strong>toute personne qui a son lien peut la regarder</strong>. Le son est <strong>activé par défaut</strong>, micro compris ; vous pouvez le couper pour chaque groupe. Si l'upload automatique est réglé sans son, ou si plusieurs de vos groupes partagent la même partie, le choix le plus strict s'applique, et une vidéo avec son n'est jamais liée dans un groupe qui a choisi sans son. Votre choix est relu juste avant l'envoi : si vous désactivez le partage entre-temps, la vidéo ne part pas pour ce groupe.</li>
+  <li><strong>POV des sessions d'équipe (désactivé par défaut).</strong> Dans chaque groupe, vous pouvez choisir de partager votre POV des parties jouées en session d'équipe. Ascend publie alors sur votre chaîne l'enregistrement de chaque partie de session que votre compte Riot vérifié a jouée, même si l'upload automatique est désactivé, et toujours en <strong>non répertorié</strong> : la vidéo n'apparaît ni dans les recherches ni sur votre chaîne, mais <strong>toute personne qui a son lien peut la regarder</strong>. Le son est <strong>activé par défaut</strong> : la vidéo contient alors votre micro et <strong>la voix de vos coéquipiers</strong> captée par votre vocal (Discord par exemple) ; vous pouvez le couper pour chaque groupe. Si l'upload automatique est réglé sans son, ou si plusieurs de vos groupes partagent la même partie, le choix le plus strict s'applique, et une vidéo avec son n'est jamais liée dans un groupe qui a choisi sans son. Votre choix est relu juste avant l'envoi : si vous désactivez le partage entre-temps, la vidéo ne part pas pour ce groupe.</li>
   <li><strong>Ce qu'Ascend garde.</strong> Ascend garde l'adresse de la vidéo publiée. Pour un clip, elle reste sur votre PC. Pour la vidéo d'une partie, elle est synchronisée avec votre compte Ascend et visible du staff de vos groupes si vous partagez vos reviews. Pour l'enregistrement d'une réunion d'équipe, elle est visible des membres du groupe. Pour la POV d'une partie de session d'équipe, Ascend garde l'identifiant de la vidéo, son décalage avec le chrono de la partie et si le son a été gardé : vous et le staff du groupe (propriétaire, coach, manager, analyste) les voyez. Désactiver le partage dans un groupe, ou quitter ce groupe, efface ces liens ; les vidéos restent sur votre chaîne, où vous pouvez les supprimer. Ascend ne garde aucune autre donnée YouTube.</li>
 </ul>
 

@@ -6,9 +6,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   KEEP_MAX_ATTEMPTS, KEEP_WAIT_MS, cancelKeep, enqueueKeep, failKeep, finishKeep, keepPatchStatus, keepTick, maxWallMs, nextKeep, parseKeepQueue,
-  patchOf, retryKeep, startKeep, stopAtSec, type KeepCandidate,
+  patchOf, requeueKeep, retryKeep, startKeep, stopAtSec, trashableOf, type KeepCandidate,
 } from '../../electron/main/replayKeepCore'
 import { isReplayPlayback, setReplayPlayback } from '../../electron/main/replayPlayback'
+import { featuresFromEnv, replayKeepOn, replayLaunchOn, REPLAY_KEEP_ENABLED, REPLAY_LAUNCH_ENABLED } from '../../src/lib/featureFlags'
 
 const T0 = Date.UTC(2026, 11, 3, 20, 0, 0)
 const cand = (key: string, gameVersion: string, recorded = false): KeepCandidate => ({
@@ -118,5 +119,37 @@ describe('one replay being recorded', () => {
     setReplayPlayback(true, T0)
     setReplayPlayback(false)
     expect(isReplayPlayback(T0)).toBe(false)
+  })
+})
+
+describe('ASCEND_FEATURES: testing on one PC before the release', () => {
+  it('unset or empty: the shipped flags decide (off in beta.36)', () => {
+    expect(replayLaunchOn(undefined)).toBe(REPLAY_LAUNCH_ENABLED)
+    expect(replayKeepOn('')).toBe(REPLAY_KEEP_ENABLED)
+  })
+  it('a comma list turns the named features on; unknown names are ignored; case and spaces do not matter', () => {
+    expect([...featuresFromEnv(' Replay-Launch , replay-keep,foo')].sort()).toEqual(['replay-keep', 'replay-launch'])
+    expect(replayLaunchOn('replay-launch')).toBe(true)
+    expect(replayKeepOn('replay-launch')).toBe(REPLAY_KEEP_ENABLED)
+    expect(replayKeepOn('replay-keep')).toBe(true)
+    expect(featuresFromEnv('all,*,1').size).toBe(0)
+  })
+})
+
+describe('lot 23: pause and the Recycle Bin', () => {
+  it('« Pause »: the replay that was playing waits again from its start, no attempt used, still first in line', () => {
+    let q = enqueueKeep([], ['match:A', 'match:B'], T0)
+    q = startKeep(q, 'match:A')
+    q = requeueKeep(q, 'match:A')
+    expect(q[0]).toMatchObject({ state: 'pending', attempts: 0, nextAt: null })
+    expect(nextKeep(q, T0)?.key).toBe('match:A')
+    // A replay that was not running is left alone.
+    expect(requeueKeep(finishKeep(q, 'match:B'), 'match:B')[1].state).toBe('done')
+  })
+
+  it('only Replays-folder files already kept as a video may go to the Bin; an outside series never', () => {
+    const list = [cand('match:EUW1_1', '16.23.1.1', true), cand('match:EUW1_2', '16.23.1.1', false), cand('ext:g1', '16.23.1.1', true), cand('match:EUW1_0', '16.22.1.1', true)]
+    expect(trashableOf(list).map((c) => c.key)).toEqual(['match:EUW1_1', 'match:EUW1_0'])
+    expect(trashableOf(list, '16.23').map((c) => c.key)).toEqual(['match:EUW1_1'])
   })
 })

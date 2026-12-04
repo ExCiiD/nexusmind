@@ -2025,3 +2025,324 @@ Relus : `droppedPathProblem` et `importExternalPaths` (`externalRoflCore.ts`, `e
 - **Bouton « Vérifier » : corrigé** (30 s entre deux appels, côté main).
 - **Secours Njörd : garde-fous en place** (2 rapporteurs au moins, un seul puuid, aucun autre détenteur). Il renvoie 0
   ligne aujourd'hui : on attend sa mise à jour, ce qui est la bonne option.
+
+## 04/12/2026 · Cadres hebdo partagés (`20261204120000_group_weekly_awards`) : OK avec W2 et W3
+
+Relu : migration, rollback, `docs/notes/RAPPORT_CADRES_HEBDO_04-12.md`. Prod lue en lecture seule (policies de
+`group_guest_players`, `group_members`, `trial_candidates`, `private.can_read_trials`).
+
+Solide : fonctions `security definer` avec `search_path = ''`, roster serveur non exécutable par les clients, tables en
+lecture seule pour les membres (revoke all puis grant select, policy `private.group_role`), anon exclu, JSON typé et
+borné, classement reconstruit côté serveur, rollback dans le bon ordre. 27 cas testés par Back dans un bloc annulé.
+
+- **W1 (accepté, à noter dans DECISIONS)** : le roster partagé compte les invités en essai. Un joueur simple ne peut pas
+  lire les essais (`can_read_trials` = owner, coach, manager, analyst), mais il lit déjà les invités et leur puuid. Il
+  peut donc déduire qu'un invité sans lineup est en essai : un bit, sans statut ni notes. Acceptable, car les cadres
+  doivent être identiques pour tous.
+- **W2 (à corriger)** : `rule_version` vient du client (1 à 1000). Un membre envoie un faux résultat avec 1000 et le
+  fige pour toujours, même contre une vraie nouvelle règle. Correctif : un maximum côté serveur
+  (`private.weekly_awards_rule_max()`, relevé par migration à chaque nouvelle règle), sinon `BAD_RULE`.
+- **W3 (à corriger)** : `group_rank_readings` peut grossir sans limite. 200 lignes par appel, appels illimités, et
+  chaque état distinct fait une ligne. Un membre peut remplir la base (plafond de coût de 2 €). Correctif : après la
+  purge, refuser au-delà d'un plafond par groupe (environ 10 000 lignes, contre environ 4 200 en usage normal sur
+  42 jours).
+- **W4 (conseillé)** : si le roster est vide un instant (`v_roster` null), la purge efface tous les relevés du groupe.
+  Il en va de même pour le point (c) : un joueur repassé non vérifié perd son historique. Mieux : ne purger que les
+  puuids absents de `group_members` et de `group_guest_players`, et filtrer par roster à la lecture.
+- **(a)** Une RPC de remise à zéro n'est pas nécessaire une fois W2 fait, car une nouvelle règle remplace le faux
+  résultat. En option, un `reset_weekly_awards(group, week)` réservé à l'owner.
+- **(b)** M1 est respecté : ce sont les mêmes puuids API que `group_members.puuid`, déjà lisibles par les membres.
+- **Disponibilité (hors sécurité)** : un seul joueur non vérifié bloque les cadres de tout le groupe
+  (`ROSTER_INCOMPLETE`). L'app doit garder son calcul local dans ce cas.
+
+## 04/12/2026 · `redeem-invite` sans codes de groupe (bêta fermée) et lien « Demande l'accès » : OK
+
+Relu : `supabase/functions/redeem-invite/index.ts`, `CloudGate.tsx` (lien), `accessCore.accessRequestUrl`, la fonction
+`setWindowOpenHandler` de `electron/main/index.ts`.
+
+- Un code de groupe suit le chemin d'un code inconnu : `fail()`, 400 `invalid_invite`, et il est compté dans
+  `access_invite_attempts`. Réponse et coût identiques, donc pas d'oracle. La regex de 10 à 16 caractères est gardée
+  exprès : c'est correct.
+- Seul `access_invites` crée un compte (non révoqué, non expiré, `uses < max_uses`, e-mail lié respecté). Inscription
+  publique fermée (`disable_signup`), OTP sans création de compte, `join_group` inchangé.
+- Lien CloudGate : l'URL est une constante (`INVITE_LINK_SITE`) avec `rel=noreferrer`, et Electron ne l'ouvre qu'en
+  http(s) avec `shell.openExternal`. OK.
+- **Le trou reste ouvert en prod** (version 4) jusqu'au redéploiement : c'est l'étape 1 de `docs/prod/LIEN_INVITATION.md`.
+  Le redéploiement attend le go de l'utilisateur.
+- **E1 (déjà présent, faible)** : le code est consommé après `createUser`, avec un `update uses = lu + 1 where
+  uses < max`. Deux requêtes simultanées sur un code à usage unique lisent `uses = 0` et créent deux comptes. Correctif :
+  consommer d'abord par compare-and-set (`.eq('uses', access.uses)` puis vérifier qu'une ligne a changé), puis
+  `createUser`, et rendre l'usage si la création échoue. Ou une RPC atomique. À vérifier aussi dans `redeem-invite-link`.
+
+## 04/12/2026 · E1 (`redeem-invite`, double usage d'un code) : corrigé
+
+L'usage est pris avant `createUser`, par compare-and-set : `update uses + 1 where uses = lu`, puis `.select`. Si aucune
+ligne ne change, la requête suit `fail()`, comme un code déjà usé ; une erreur de requête donne 503. En cas d'échec de
+`createUser` (compte existant ou erreur Auth), l'usage est rendu par compare-and-set inverse, sans jamais aller sous la
+valeur lue. Si l'usage ne peut pas être rendu, il reste consommé : c'est le côté sûr. La réponse 200 pour un compte
+déjà existant ne change pas, donc pas d'oracle. `redeem-invite-link` était déjà atomique (`claim_invite_link`, puis
+`release_invite_link`).
+Détail sans risque : la mise à jour ne revérifie ni `revoked` ni `expires_at`. Un code révoqué pendant les quelques
+millisecondes entre la lecture et l'écriture peut encore servir une fois. On peut ajouter `.eq('revoked', false)` sur
+la mise à jour ; ce n'est pas requis.
+
+## 04/12/2026 · Téléchargement de `@electric-sql/pglite` (test de migration, dossier scratchpad de Back) : OK
+
+Vérifié dans le registre npm, sans télécharger le paquet.
+- **Paquet** : Electric SQL, licence Apache-2.0, dépôt `github.com/electric-sql/pglite`, publié par GitHub Actions
+  (OIDC) avec une attestation de provenance SLSA v1 et des signatures du registre.
+- **Contenu** : aucune dépendance, aucun script `preinstall`, `install`, `postinstall` ou `prepare`. Environ 27 Mo
+  (Postgres compilé en WebAssembly).
+- **Avis de sécurité** : aucun dans la base GitHub Advisories.
+- **Version retenue : 0.5.17** (19/11, au moins 2 semaines d'ancienneté), intégrité
+  `sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g==`. La 0.6.1 (27/11) est
+  trop récente, sauf besoin précis.
+- **Conditions** : installer dans un dossier vide du scratchpad, avec `--ignore-scripts` et la version épinglée, sans
+  rien ajouter au `package.json` du projet. Garder le script de test dans un autre dossier. Aucune chaîne de connexion
+  prod et aucune donnée prod dans le test.
+
+## 04/12/2026 · Lot 25, rôles du staff et planning (`20261204150000_planning_staff_roles`) : OK avec L1 et L2, NON TESTÉ
+
+Relu sans exécution : la migration (800 lignes), le rollback, et les policies `calendar_events` et
+`calendar_event_attendees` dans `20261128120000_rls_performance`. Aucune requête prod (consigne du Chief).
+
+Solide :
+- les nouvelles RPC sont `security definer` avec `search_path = ''`, réservées à authenticated, avec `for update` et
+  `ALREADY_HANDLED` ;
+- `coach_level` n'est pas modifiable par les clients ;
+- un référent qui n'est plus manager n'a plus aucun droit, et il est effacé quand il quitte le groupe ;
+- l'insertion d'une demande est durcie (pending, rien de traité, participants membres du groupe) ;
+- le rollback tient en une transaction : les demandes `cancelled` passent en `declined` et les nouvelles
+  notifications sont supprimées avant la remise des anciennes contraintes.
+
+Constats :
+- **(b) OK.** `schedule_event_request` est plus strict que la RLS de `calendar_events`, qui ne demande que
+  `can_edit_calendar` et ne vérifie pas que les participants sont membres. Pas d'élévation.
+- **(c) OK.** Le schéma `private` n'est pas exposé par PostgREST, donc l'`execute` accordé à authenticated ne sert
+  qu'aux policies.
+- **L1 (à corriger)** : l'assistant coach garde la main sur les invités du lineup par deux autres chemins :
+  - `remove_group_guest` lui laisse supprimer un invité titulaire ou remplaçant, ce qui change le lineup sans
+    passer par le garde-fou ;
+  - `update_group_guest` lui laisse modifier le Riot ID d'un invité du lineup, ce qui remet son puuid à null et
+    bloque les cadres du groupe.
+  Correctif : exiger `can_manage_roster` quand `v_row.lineup is not null`, dans les deux RPC.
+- **L2 (à corriger, réponse à (a))** : la policy UPDATE du staff porte sur toute la ligne. Un membre du staff peut
+  écrire `event_id` (un événement d'un autre groupe : la clé étrangère ne vérifie que son existence), `handled_by`
+  (un autre membre), `decline_reason`, `group_id` (vers un autre groupe où il est staff), ou remettre `pending` une
+  demande acceptée, puis la planifier une deuxième fois.
+  Correctif : garder la policy pour la beta.36, mais limiter l'UPDATE client aux colonnes qu'elle écrit vraiment
+  (`revoke update` sur la table, puis `grant update (status, …)`). Un statut traité ne revient jamais à `pending`
+  (trigger `before update`). Les nouvelles colonnes ne passent que par les RPC.
+- **L3 (faible)** : un coach rétrogradé puis remis coach redevient head (la valeur repasse à null puis à 'head'),
+  et un code d'invitation coach donne un head. Seul l'owner peut faire ces deux actions : acceptable, à indiquer dans
+  l'écran de l'owner.
+- **L4 (déjà présent, faible)** : dans `tasks_update`, `with check (… or assignee_id = auth.uid())` laisse
+  l'assigné changer `group_id` de sa tâche vers n'importe quel groupe. À fermer un jour, par exemple avec un
+  `group_id` fixe (trigger) ou `private.group_role(group_id) is not null` dans le `with check`.
+- **Résidus acceptés** :
+  - plafond du 1:1 : deux ajouts simultanés peuvent donner 3 participants (staff seulement, aucun enjeu) ;
+  - `referent_manager` est modifiable directement par l'owner, sans effet grâce au contrôle du rôle.
+- **Avant le go** :
+  - relire en prod les corps des RPC copiées (`pg_get_functiondef`) ;
+  - vérifier que `coach_level` est lisible par l'app : si `group_members` a des grants SELECT par colonne, il en
+    faut un ;
+  - exécuter le tout au moins une fois sur une base jetable, PGlite par exemple.
+
+## 04/12/2026 · Lot 25, L1 et L2 corrigés : OK pour le go
+
+- **L1** : `update_group_guest` refuse l'assistant coach dès que l'invité a un lineup ou que la modification en change
+  un. `remove_group_guest` exige `can_manage_roster` pour un titulaire ou un remplaçant.
+- **L2** : `revoke update` sur la table, puis `grant update (status)`. Le trigger `calendar_event_requests_status_guard`
+  n'est pas `security definer`, donc `current_user` vaut bien `authenticated` pour un client et le propriétaire dans
+  les RPC. Un statut traité ne change plus ; un client ne peut écrire que accepted ou declined. Le bouton
+  « Accepter » de la beta.36 marche toujours.
+- **Rollback** : le trigger est retiré avant de passer `cancelled` à `declined`, et l'UPDATE sur toute la table est
+  rendu à authenticated (pas à anon, ce qui est plus strict qu'avant et sans effet).
+- **Tests PGlite** : 71 sur 71, sans connexion ni donnée de la prod.
+- **Reste avant le go** : relire en lecture seule les corps des RPC copiées et les comparer à la prod
+  (`pg_get_functiondef`), et vérifier que l'app peut lire `coach_level`. L3 est passé à Front ; L4 est un suivi du
+  Chief.
+
+## 04/12/2026 · Lot 26, tournois et salle des trophées (`20261204170000_tournaments`) : OK
+
+Relu : la migration (942 lignes) et le rollback (cron retiré, types de notification rendus, une seule transaction).
+Le bucket `group-logos` est public (`20261119032543`). Aucune requête prod. Back : 53 tests PGlite passés, rollback
+et deux réapplications compris.
+
+Solide :
+- 7 tables en lecture seule pour les clients (revoke all puis grant select) ; les 15 RPC sont `security definer`
+  avec `search_path = ''`, sans accès pour anon ;
+- chaque écriture revérifie le groupe de la ligne visée : série, équipe adverse, créneau du même groupe et de type
+  `tournament`, logo sous le préfixe du groupe ;
+- l'URL OP.GG est limitée à 7 domaines en https, avec une regex ancrée ;
+- `for update` sur le résultat et sur la fin du tournoi ;
+- les deux jobs cron sont désactivés, et leurs fonctions ne sont pas exécutables par les clients.
+
+Réponses :
+- **(a) group_name public : accepté**, car c'est l'utilisateur qui l'active, et c'est désactivé par défaut. Le texte
+  du réglage doit dire ce qui devient visible : les noms de ses groupes et de ses tournois, ses places et ses parties,
+  pour tout utilisateur connecté.
+- **(b) Réponse du responsable de session : acceptée.** Il est membre du groupe, il ne répond qu'une fois tant que
+  le résultat est inconnu, `result_source = 'session_lead'` le trace, et un manager peut corriger.
+- **(c) Pas d'oracle** : un uuid inconnu et un joueur privé répondent tous les deux FORBIDDEN. Seul le fait qu'un
+  joueur a rendu son palmarès public est visible, et c'est voulu.
+
+Constats (aucun ne bloque) :
+- **T1 (données, P8)** : `refresh_tournament_records` supprime les fiches des puuids absents du roster *actuel*. Un
+  joueur qui quitte le groupe pendant le tournoi perd ses parties, et il les perd aussi après une réouverture puis
+  une nouvelle fin. Mieux : ne pas supprimer une fiche `user:` dont des parties ont été comptées, et garder les
+  puuids des parties plutôt que ceux du roster du moment.
+- **T2 (faible)** : un palmarès public affiche des places déclarées par le staff et des résultats tirés de parties
+  envoyées par les apps des membres, sans vérification Riot. Les présenter comme « déclarés », pas comme officiels.
+- **T3 (faible, staff seulement)** : il n'y a pas de plafond sur le nombre de séries, de tournois, d'équipes ou de
+  matchs. Il en faudrait un par groupe et par tournoi (par exemple 200 équipes et 500 matchs par tournoi, 100
+  tournois par groupe).
+- **T4 (détail)** : `private.forbid_unless` est déclarée `immutable` alors qu'elle lève une exception. La passer en
+  `volatile`, pour qu'elle ne soit jamais évaluée à l'avance.
+- **Ordre d'application** : 20261204120000, puis 20261204150000, puis 20261204170000.
+
+## 04/12/2026 · Lot 26, T1, T3 et T4 corrigés : OK pour le go
+
+Vérifié dans le code :
+- **T1** : la suppression ne touche plus qu'une fiche sans `user_id` ou sans partie comptée (ligne 318).
+- **T3** : plafonds `LIMIT` de 100 séries et 300 tournois par groupe, 128 équipes et 128 matchs par tournoi.
+- **T4** : `forbid_unless` est passée en `volatile`.
+
+Back annonce 55 tests PGlite sur 55. (a) et T2 sont confiés à Front, pour le texte des écrans. Ordre d'application :
+120000, puis 150000, puis 170000.
+
+## 04/12/2026 · Lot 26, delta `played_at` et `tournament_other_matches` : OK
+
+- La nouvelle table suit le même modèle que les autres : lecture seule pour les membres, ajoutée aux listes revoke et
+  grant, clé étrangère composite vers le tournoi et son groupe.
+- Les deux RPC sont `security definer` avec `search_path = ''`, protégées par `can_manage_tournaments`. Les deux
+  équipes doivent appartenir au tournoi : la clé étrangère seule ne porte que sur l'id, la RPC le vérifie. Une équipe
+  ne peut pas jouer contre elle-même. Plafond `LIMIT` de 512 matchs par tournoi, et toutes deux sont dans la boucle
+  des grants.
+- Une date invalide donne INVALID. Le rollback supprime les deux fonctions et la table.
+- Back annonce 61 tests PGlite sur 61. Rien ne lit cette table pour calculer un résultat, donc pas d'effet sur les
+  palmarès.
+
+## 04/12/2026 · Dépendance `three` (inspection 3D des trophées, Lot 26) : OK sous conditions
+
+Vérifié dans le registre npm, sans téléchargement, et dans `docs/notes/RAPPORT_3D_TROPHEES_04-12.md`.
+- **three 0.187.0** (30/10, 5 semaines) : MIT, publié par mrdoob (le mainteneur historique, sans attestation de
+  provenance, comme toujours pour three). Aucune dépendance, aucun script d'installation, environ 21 Mo non
+  compressés. Deux avis de sécurité GitHub existent, pour les versions < 0.137 et < 0.125 : ils ne concernent pas
+  celle-ci.
+- **@types/three 0.187.0** (dev) : MIT (DefinitelyTyped). Il installe 6 paquets : fflate, meshoptimizer, tween.js,
+  rapier3d-compat, @types/webxr et @types/stats.js. Aucun script d'installation ; ils ne servent qu'aux types et ne
+  sont pas importés.
+- **Placement** : `devDependencies`, comme react et recharts. Vite l'intègre au bundle du renderer, et
+  electron-builder n'embarque pas une seconde copie dans l'asar.
+- **Chargements externes** : le cœur de three ne fait aucune requête. Conditions sur le code de Front, à relire avec
+  son diff :
+  1. imports limités à `three` et à `three/addons/` : `loaders/GLTFLoader.js`, `controls/OrbitControls.js`,
+     `environments/RoomEnvironment.js`. Aucun appel à `setDRACOLoader`, `setKTX2Loader` ou `setMeshoptDecoder`, aucun
+     HDR distant. GLTFLoader refuse alors tout modèle compressé.
+  2. modèles uniquement depuis le bundle (`'self'`), jamais une URL venue de la base ou d'un utilisateur. Côté web, pas
+     de textures intégrées au GLB (`blob:` est absent de `img-src`).
+  3. logo : URL construite à partir de `logo_path` (validé par regex en base) sur l'hôte Supabase déjà autorisé,
+     chargée avec `crossOrigin = 'anonymous'`. Vérifier une fois avec `curl -I` que le bucket public `group-logos`
+     renvoie `Access-Control-Allow-Origin`.
+  4. pseudo gravé par `fillText` sur un canvas : aucun HTML.
+  5. `dispose()` du renderer et des textures au démontage.
+  Aucune ligne de CSP ne change.
+- **Commande** : `npm install -D --save-exact --ignore-scripts three@0.187.0 @types/three@0.187.0`. Vérifier ensuite
+  l'intégrité de three dans `package-lock.json` :
+  `sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==`.
+
+## 04/12/2026 · Module 3D des trophées (Front, `src/lib/trophy3d/`, `src/components/Trophies3D/`) : OK
+
+Relu : les imports des 7 fichiers, `spec.ts`, `thumbCache.ts`, `textures.ts` (logo et texte), `stage.ts` (libération)
+et `tournamentLogoUrl`. Les 5 conditions sont tenues.
+1. **Imports** : `three` et deux modules de `three/addons` seulement (`RoomEnvironment`, `OrbitControls`). Aucun
+   loader, aucun décodeur, aucun worker : tout est généré en code, et three est chargé à la demande dans son propre
+   chunk (`import()` de `stage.ts`).
+2. **Modèles** : aucune URL de modèle.
+3. **Logo** : `tournamentLogoUrl` revalide `logo_path` avec la même regex que la base, puis construit l'URL sur l'hôte
+   Supabase autorisé. L'image est chargée avec `crossOrigin = 'anonymous'`, et le bucket répond
+   `Access-Control-Allow-Origin: *` (vérifié par Front).
+4. **Texte** : pseudo et nom dessinés par `fillText`, couleur filtrée par `safeColor` (regex hexadécimale).
+5. **Libération** : `dispose()` des modèles à chaque rendu, puis du renderer, de l'environnement et du contexte WebGL
+   (`forceContextLoss`) 15 s après le dernier usage.
+- Le cache IndexedDB n'accepte que des chaînes `data:image/`, affichées dans une `<img>`, où un SVG ne peut pas
+  exécuter de script. Il est plafonné à 200 entrées.
+- **Point d'attention** : aucun écran ne construit encore de `TrophySpec` avec un logo. Le futur écran devra passer par
+  `tournamentLogoUrl`, jamais par une URL brute. La CSP ne change pas, et la démo `.harness/` n'est pas livrée.
+- Complément, à la demande du Chief :
+  - `three` et `@types/three` 0.187.0 sont en `devDependencies`, absents de `dependencies`.
+  - La CSP de la démo `.harness/trophies3d.html` reprend `img-src 'self' data:` sans `blob:`, `worker-src 'self'` et
+    pas de `wasm-unsafe-eval`. Elle garde `script-src 'unsafe-inline'`, nécessaire au serveur de dev de Vite : la
+    prod reste à `'self'`, et three n'a besoin ni de code inline ni d'eval.
+  - Son `img-src` n'inclut pas l'hôte Supabase : le chargement du logo n'y est donc pas exercé. Le CORS a été
+    vérifié à part, avec `curl -I`.
+  - Captures : `docs/audits/lot26-3d/`.
+
+## 05/12/2026 · « Garder en vidéo » (replays .rofl, .37) : OK avec R1 et R3, les flags peuvent passer à true
+
+Relu : `ipc/replayKeep.ipc.ts`, `replayKeep.ts`, `replayKeepCore.ts`, `replayPlayback.ts`, `replayLog.ts`, l'usage de la
+marque dans `gameDetector.ts` et `replayWatch.ts`, `featureFlags.ts`, le preload et le modèle Prisma `ReplayVideo`.
+
+Solide :
+- **IPC** : six canaux validés par zod. Les clés suivent `^(match|ext):[\w-]{1,64}$`, le patch `^\d{1,3}\.\d{1,3}$`, et
+  aucun chemin ne vient du renderer. Le preload n'expose les canaux que si `replayKeepOn()`.
+- **Corbeille** : `trashableOf` ne garde que la source `replays`, jamais une série extérieure. Le nom de fichier
+  vient de `readdir` du dossier Replays, pas de l'IPC. Le fichier doit être un fichier ordinaire, pas un lien, dont
+  le dossier réel (`realpathSync.native`) est le dossier Replays, et la vidéo doit exister sur le disque. Le fichier
+  part à la Corbeille avec `shell.trashItem`, donc la suppression est réversible.
+- **Scan** : `lstat` par fichier, les 300 plus récents, lectures bornées (`readRoflFile`). Le lancement passe par
+  `launchReplay`, déjà relu (RP1 à RP6) : un seul POST LCU, copie exclusive revérifiée.
+- **Micro** : forcé à off (`audioMicEnabled: false`), quel que soit le réglage de l'utilisateur.
+- **Flags** : `ASCEND_FEATURES` vient de l'environnement du processus (main ou preload), jamais du renderer. Il faut
+  un accès local à la machine pour s'en servir : acceptable.
+- **Base** : `ReplayVideo` est locale, absente de `syncSchema` et de la sauvegarde cloud.
+- **Journal** : lignes coupées à 400 caractères, sans saut de ligne, rotation à 1 Mo. Il contient des clés (matchId,
+  id local), des noms de fichier de base (`lol_<ts>.mp4`, `<platform>-<id>.rofl`) et des codes, sans Riot ID.
+
+Constats :
+- **R1 (à corriger avant la .37)** : la marque de lecture n'est retirée que lorsque le détecteur voit la fenêtre du
+  replay se fermer, ou au bout de 4 h. Si le POST LCU répond ok mais que la fenêtre ne s'ouvre jamais (`no-start`
+  après 180 s), la marque reste posée. Une vraie partie lancée dans les 4 h suivantes est alors prise pour un replay :
+  pas de session, pas d'enregistrement, pas de partie. Correctif :
+  - `setReplayPlayback(false)` sur `no-start` ;
+  - le détecteur retire la marque dès que la phase LCU passe à ChampSelect, GameStart ou InProgress, puisqu'une
+    vraie partie passe forcément par l'une d'elles.
+- **R3 (à corriger)** : `replayWatch.ts:155` écrit `err.message` dans `replay.log`. Une erreur de fichier de Node y
+  met le chemin complet, et donc le nom d'utilisateur Windows. N'écrire que `err.code`, ou le message sans chemin.
+- **R2 (détail)** : `enqueueKeep` accepte des clés inconnues et la file grandit sans limite entre deux redémarrages.
+  `parseKeepQueue` la coupe à 200 au rechargement, ce qui peut faire perdre des éléments. Mieux : ne mettre en file
+  que les clés des candidats connus, avec un plafond de 200.
+- **Résidus acceptés** :
+  - fin de la série extérieure : son `filePath` vient de la base locale, il a été écrit à l'import par la boîte de
+    dialogue ou le glisser-déposer (DP1) ;
+  - attente de fermeture de la fenêtre : boucle bornée à 6 h, sur localhost uniquement.
+
+## 05/12/2026 · Peak de saison lu dans le LCU pour l'annonce LFT (`lcuMyRankedStats`, `seasonPeak.ts`, `20261205120000_group_season_peaks`) : OK
+
+Relu : la fin de `lcuClient.ts`, `seasonPeak.ts`, la migration, et le message de Back (30 tests PGlite, 3 fichiers de
+tests unitaires). Aucune requête prod.
+
+Solide :
+- **LCU** : deux GET fixes sur 127.0.0.1, hors de la liste blanche de `lcuGet`, donc aucun appelant ne peut choisir
+  un puuid. Le puuid brut du client est contrôlé par une regex UUID, reste dans la fonction et n'est jamais renvoyé,
+  journalisé ni stocké (M1 respecté).
+- **Compte du client** : le peak n'est gardé que si le Riot ID du compte connecté est celui du joueur de l'app (NFKC,
+  sans casse). Lecture au plus une fois toutes les 10 minutes, journaux limités à des codes.
+- **RPC** : `security definer` avec `search_path = ''`, sans accès pour anon. Le puuid écrit est celui des lignes
+  `group_members` vérifiées de l'appelant, jamais une valeur du client : un membre n'écrit que son propre peak. Le
+  JSON est strict (clés solo et flex, tier et division seulement, division nulle si et seulement si le tier est
+  apex). La saison est fixée par le serveur. Les anciennes saisons et les joueurs partis sont purgés dans les groupes
+  de l'appelant.
+- **Table** : lecture seule pour les membres du groupe, tier et division seulement.
+
+Constats (aucun ne bloque) :
+- **S1 (affichage)** : le peak est déclaré par l'app du joueur. N'importe quel membre peut appeler la RPC avec
+  CHALLENGER. Riot n'expose pas le peak, donc rien ne peut le vérifier côté serveur. L'annonce doit dire « peak
+  déclaré » ou « lu dans le client », pas « vérifié ».
+- **S2 (faible)** : le peak lu vient du compte dont le Riot ID est celui du joueur actif *local*. Le serveur l'écrit
+  sous le puuid *vérifié* du membre. Si ces deux comptes diffèrent (joueur actif local réglé sur un autre compte), le
+  peak d'un compte part sous l'autre. Mieux : ne publier que si le Riot ID local correspond au `riot_id` vérifié du
+  membre, ou montrer la source dans l'annonce.
+- **S3 (produit, pas sécurité)** : la saison est l'année UTC, alors que la saison de Riot ne commence pas le 1er
+  janvier. Les peaks de fin décembre peuvent compter pour la mauvaise année.

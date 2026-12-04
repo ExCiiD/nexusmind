@@ -101,6 +101,10 @@ p { text-wrap: pretty; }
 .btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { background: #F8E7A6; color: var(--on-accent); }
 .btn-primary:focus-visible { outline-color: var(--accent); }
+/* 04/12/2026: « Connexion » in the top bar, next to the gold call to action: outlined, so the CTA stays the one gold button. */
+.btn-ghost { background: transparent; color: var(--text-hi); border-color: var(--rule-strong); }
+.btn-ghost:hover { background: var(--raised); color: var(--text-hi); }
+.btn-ghost:focus-visible { outline-color: var(--accent); }
 .btn-sm { min-height: 2.25rem; padding: 0.4375rem 1rem; font-size: 0.875rem; }
 
 /* A text the publisher still has to provide: shown as such, never as a claim (build.mjs refuses them unless --draft). */

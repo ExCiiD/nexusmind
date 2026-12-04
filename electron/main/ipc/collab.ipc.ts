@@ -40,6 +40,10 @@ export function registerCollabHandlers() {
     (_e, groupId, userId, roles) => collab.setMemberStaffRoles(groupId, userId, roles))
   // An owner who also plays, for themself only (the RPC checks the owner).
   validatedHandle('collab:set-my-also-plays', z.tuple([uuid, z.boolean()]), (_e, groupId, plays) => collab.setMyAlsoPlays(groupId, plays))
+  // Lot 25, owner only (the RPCs check): a coach's level, the group's referent manager (null: none).
+  validatedHandle('collab:set-member-coach-level', z.tuple([uuid, uuid, z.enum(['head', 'assistant'])]),
+    (_e, groupId, userId, level) => collab.setMemberCoachLevel(groupId, userId, level))
+  validatedHandle('collab:set-referent-manager', z.tuple([uuid, uuid.nullable()]), (_e, groupId, userId) => collab.setReferentManager(groupId, userId))
   validatedHandle('collab:set-sharing', z.tuple([uuid, z.object({ shareReviews: z.boolean(), shareStats: z.boolean(), shareTeam: z.boolean(), shareWellbeing: z.boolean() })]),
     (_e, groupId, s) => collab.setSharing(groupId, s))
 
@@ -117,10 +121,13 @@ export function registerCollabHandlers() {
   const isoDate = z.string().datetime({ offset: true })
   const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   const eventKind = z.enum(['tournament', 'team_review', 'one_on_one', 'soloq_block', 'rest', 'other', 'scrim', 'flex', 'meeting', 'warmup_draft'])
+  const oneOnOneKind = z.enum(['coaching', 'interview'])
   const attendeeScope = z.enum(['whole_team', 'all_players', 'all_staff', 'custom'])
   const eventInput = z.object({
     kind: eventKind, title: z.string().trim().min(1).max(120), startsAt: isoDate, endsAt: isoDate, notes: z.string().max(2000).nullable().optional(),
     linkedScrimId: uuid.nullable().optional(), attendeeScope: attendeeScope.optional(), attendeeUserIds: z.array(uuid).max(50).optional(),
+    // Lot 25: on a 1:1 only.
+    oneOnOneKind: oneOnOneKind.nullable().optional(),
   })
 
   validatedHandle('calendar:list-events', z.tuple([uuid, isoDate, isoDate]), (_e, groupId, from, to) => collab.calendarListEvents(groupId, from, to))
@@ -167,11 +174,22 @@ export function registerCollabHandlers() {
   const eventRequestInput = z.object({
     eventName: z.string().trim().min(1).max(120), peopleConcerned: z.array(z.string().trim().min(1).max(80)).max(30),
     preferredStart: isoDate.nullable().optional(), preferredEnd: isoDate.nullable().optional(),
+    // Lot 25 (the server checks the members and the 1:1's 2 people).
+    kind: eventKind.nullable().optional(), oneOnOneKind: oneOnOneKind.nullable().optional(),
+    attendeeUserIds: z.array(uuid).max(20).optional(), notes: z.string().max(2000).nullable().optional(),
+  })
+  const scheduleInput = z.object({
+    kind: eventKind, oneOnOneKind: oneOnOneKind.nullable().optional(), title: z.string().trim().min(1).max(120),
+    startsAt: isoDate, endsAt: isoDate, notes: z.string().max(2000).nullable().optional(),
+    attendeeScope: attendeeScope.optional(), attendeeUserIds: z.array(uuid).max(50),
   })
   validatedHandle('calendar:create-request', z.tuple([uuid, eventRequestInput]), (_e, groupId, input) => collab.calendarCreateRequest(groupId, input))
   validatedHandle('calendar:list-requests', z.tuple([uuid]), (_e, groupId) => collab.calendarListRequests(groupId))
   validatedHandle('calendar:set-request-status', z.tuple([uuid, z.enum(['accepted', 'declined'])]), (_e, id, status) => collab.calendarSetRequestStatus(id, status))
   validatedHandle('calendar:delete-request', z.tuple([uuid]), (_e, id) => collab.calendarDeleteRequest(id))
+  validatedHandle('calendar:schedule-request', z.tuple([uuid, scheduleInput]), (_e, id, event) => collab.calendarScheduleRequest(id, event))
+  validatedHandle('calendar:decline-request', z.tuple([uuid, z.string().max(300).nullable().optional()]), (_e, id, reason) => collab.calendarDeclineRequest(id, reason))
+  validatedHandle('calendar:cancel-request', z.tuple([uuid]), (_e, id) => collab.calendarCancelRequest(id))
 
   // "24:00" accepted as an end time only (21/11/2026, electron/main/availabilityTime.ts).
   const ruleInput = availabilityRuleInput

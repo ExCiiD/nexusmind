@@ -13,8 +13,8 @@
  * stored history, the schedule) is electron/main/weeklyAwards.ts.
  *
  * ## Weeks
- * Monday 00:00 to the next Monday 00:00, local time. A week is named by its
- * Monday, "2026-11-16" (its key). Games belong to the week they started in.
+ * Monday 00:00 to the next Monday 00:00 in AWARD_WEEK_TZ (Europe/Paris, 04/12: the same on every PC). A week is
+ * named by its Monday, "2026-11-16" (its key). Games belong to the week they started in.
  *
  * ## MVP score of one game (0–100), `scoreLobby`
  * Six stats, each read against the lobby:
@@ -156,9 +156,11 @@ export const MVP_MIN_GAMES = 3
 export const MVP_MIN_TOGETHER = 3
 /**
  * Bumped when the MVP rule changes: the weeks stored under an older rule are computed again (electron/main/
- * weeklyAwards.ts). 2: team games only (#46).
+ * weeklyAwards.ts). 2: team games only (#46). 3 (04/12): weeks in AWARD_WEEK_TZ, computed with the group's roster and
+ * stored only when it is complete (the weeks frozen with a partial roster are computed again). A bump needs a migration raising
+ * private.weekly_awards_rule_max() (Cyber W2): the shared table refuses a higher rule.
  */
-export const MVP_RULE_VERSION = 2
+export const MVP_RULE_VERSION = 3
 export const GRINDER_MIN_LP = 1
 /** Addicted: games of the week, every queue, needed to win. */
 export const ADDICTED_MIN_GAMES = 5
@@ -182,34 +184,77 @@ export const BACKFILL_WEEKS = 4
 
 // ── Weeks ──────────────────────────────────────────────────────────────────
 
+/**
+ * 04/12/2026 (DECISIONS 04/12, docs/notes/RAPPORT_CADRES_HEBDO_04-12.md): the time zone of the award weeks, the same on
+ * every PC of a group. Before, each PC used its own clock: a game played on Sunday at 22:00 in France fell in the next
+ * week on a PC set to Mauritius (UTC+4). One line to change; the shared table checks the same zone
+ * (private.award_week_end in supabase/migrations/20261204120000_group_weekly_awards.sql): change both together.
+ */
+export const AWARD_WEEK_TZ = 'Europe/Paris'
+
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-/** Local Monday 00:00 of the week `t` falls in. */
-export function weekStartOf(t: number | Date): Date {
-  const d = new Date(t)
-  d.setHours(0, 0, 0, 0)
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-  return d
+const wallFormats = new Map<string, Intl.DateTimeFormat>()
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/** The wall clock of instant `t` in `tz`: year, month 1–12, day, time, and the weekday (0 = Monday). */
+function wallClock(t: number, tz: string): { y: number; m: number; d: number; h: number; mi: number; s: number; dow: number } {
+  let f = wallFormats.get(tz)
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', weekday: 'short',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    })
+    wallFormats.set(tz, f)
+  }
+  const p: Record<string, string> = {}
+  for (const part of f.formatToParts(new Date(t))) p[part.type] = part.value
+  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), h: Number(p.hour) % 24, mi: Number(p.minute), s: Number(p.second), dow: WEEKDAYS.indexOf(p.weekday) }
 }
 
-/** "2026-11-16": the local Monday of the week `t` falls in. */
+/** How far `tz` is ahead of UTC at instant `t`, ms. */
+function zoneOffset(t: number, tz: string): number {
+  const w = wallClock(t, tz)
+  return Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s) - Math.floor(t / 1000) * 1000
+}
+
+/** The instant of a wall-clock time in `tz` (month 0–11, like Date). Daylight-saving changes included. */
+export function zonedTime(y: number, month0: number, d: number, h = 0, mi = 0, s = 0, tz: string = AWARD_WEEK_TZ): Date {
+  const wall = Date.UTC(y, month0, d, h, mi, s)
+  const first = wall - zoneOffset(wall, tz)
+  return new Date(wall - zoneOffset(first, tz))
+}
+
+const keyOfUtcDate = (u: Date) => `${u.getUTCFullYear()}-${pad2(u.getUTCMonth() + 1)}-${pad2(u.getUTCDate())}`
+
+/** "2026-11-16": the Monday (AWARD_WEEK_TZ) of the week `t` falls in. */
 export function weekKeyOf(t: number | Date): string {
-  const d = weekStartOf(t)
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  const w = wallClock(new Date(t).getTime(), AWARD_WEEK_TZ)
+  return keyOfUtcDate(new Date(Date.UTC(w.y, w.m - 1, w.d - w.dow)))
 }
 
-/** Local Monday 00:00 of a week key. */
-export function weekStartFromKey(key: string): Date {
+/** Monday 00:00 (AWARD_WEEK_TZ) of the week `t` falls in. */
+export function weekStartOf(t: number | Date): Date {
+  return weekStartFromKey(weekKeyOf(t))
+}
+
+function parseWeekKey(key: string): [number, number, number] {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key)
   if (!m) throw new Error(`Invalid week key: ${key}`)
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return [Number(m[1]), Number(m[2]) - 1, Number(m[3])]
+}
+
+/** Monday 00:00 (AWARD_WEEK_TZ) of a week key. */
+export function weekStartFromKey(key: string): Date {
+  const [y, m, d] = parseWeekKey(key)
+  return zonedTime(y, m, d)
 }
 
 /** The week `n` weeks after (before, when negative) `key`. Calendar days, so
  *  a daylight-saving change never shifts the Monday. */
 export function shiftWeekKey(key: string, n: number): string {
-  const d = weekStartFromKey(key)
-  return weekKeyOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n, 12))
+  const [y, m, d] = parseWeekKey(key)
+  return keyOfUtcDate(new Date(Date.UTC(y, m, d + 7 * n)))
 }
 
 /** [start, end) of a week in ms. */
@@ -674,4 +719,52 @@ export function buildWeeklyAwards(input: {
     }
   }
   return { holders, totals: awardTotals(history, roster), ...awardSetsAndStreaks(holders, roster), race, computedAt: new Date(now).toISOString() }
+}
+
+// ── Stored weeks: the roster they were computed with (04/12) ───────────────
+// DECISIONS 04/12 (docs/notes/RAPPORT_CADRES_HEBDO_04-12.md): a week frozen with the roster of the day stayed frozen
+// when the roster changed (the MVP of the week of 23/11 went to a different player on each PC). Each stored week now
+// records the roster it was computed with, and where it comes from: computed here, or the group's shared result.
+
+/** A roster's fingerprint: its players' puuids, once each, sorted. */
+export function rosterKey(puuids: readonly string[]): string {
+  return [...new Set(puuids.filter(Boolean))].sort().join(',')
+}
+
+export interface StoredRace {
+  race: AwardRaceEntry[]
+  /** rosterKey of the roster the week was computed with; null: stored before 04/12 (unknown). */
+  roster: string | null
+  /** local: computed on this PC · shared: the group's result (group_weekly_awards), the same on every PC. */
+  source: 'local' | 'shared'
+}
+
+export function encodeStoredRace(r: StoredRace): string {
+  return JSON.stringify({ v: 2, race: r.race, roster: r.roster, source: r.source })
+}
+
+/** TeamWeeklyAward.raceJson read back: the 04/12 object, or the older bare ranking (roster unknown). */
+export function decodeStoredRace(raw: string | null | undefined): StoredRace {
+  let v: unknown = null
+  try { v = raw ? JSON.parse(raw) : null } catch { /* unreadable: an empty ranking */ }
+  const entries = (list: unknown): AwardRaceEntry[] => (Array.isArray(list) ? list : [])
+    .filter((e): e is AwardRaceEntry => !!e && typeof e === 'object' && typeof (e as AwardRaceEntry).memberId === 'string'
+      && typeof (e as AwardRaceEntry).value === 'number' && typeof (e as AwardRaceEntry).games === 'number')
+  if (Array.isArray(v)) return { race: entries(v), roster: null, source: 'local' }
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return {
+    race: entries(o.race),
+    roster: typeof o.roster === 'string' ? o.roster : null,
+    source: o.source === 'shared' ? 'shared' : 'local',
+  }
+}
+
+/**
+ * A stored week is kept as it is when it is the group's shared result (final, the same everywhere), when today's
+ * roster is not known (a group team offline: nothing to compare with), or when it was computed with today's roster.
+ * Otherwise (another roster, or stored before 04/12) it is computed again, as far back as BACKFILL_WEEKS.
+ */
+export function storedWeekCurrent(stored: Pick<StoredRace, 'roster' | 'source'>, currentRoster: string | null): boolean {
+  if (stored.source === 'shared' || currentRoster === null) return true
+  return stored.roster === currentRoster
 }

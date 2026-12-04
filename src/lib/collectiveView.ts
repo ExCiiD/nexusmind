@@ -119,9 +119,10 @@ const sumKnown = (vals: Array<number | null | undefined>): number | null => {
 
 export function conversionOf(s: CollectiveScope): ConversionView {
   const games = scopeGames(s).filter((g) => g.fightConversion)
-  const items: ConversionItem[] = games.flatMap((g) => g.fightConversion!.items.map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId })))
-  items.sort((a, b) => Number(a.converted) - Number(b.converted) || a.gameIndex - b.gameIndex || a.atSec - b.atSec)
-  const fightsWon = games.reduce((n, g) => n + g.fightConversion!.fightsWon, 0), converted = games.reduce((n, g) => n + g.fightConversion!.converted, 0)
+  // A sheet from before 03/12 (cache) may hold a partial conversion: what's missing counts as nothing, never a crash.
+  const items: ConversionItem[] = games.flatMap((g) => (g.fightConversion!.items ?? []).map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId })))
+  items.sort((a, b) => Number(!!a.converted) - Number(!!b.converted) || a.gameIndex - b.gameIndex || a.atSec - b.atSec)
+  const fightsWon = games.reduce((n, g) => n + (g.fightConversion!.fightsWon ?? 0), 0), converted = games.reduce((n, g) => n + (g.fightConversion!.converted ?? 0), 0)
   return {
     fightsWon, converted, ratePct: fightsWon > 0 ? (converted / fightsWon) * 100 : null, items, known: games.length > 0, games: games.length,
     enemyCampsTaken: sumKnown(games.map((g) => g.fightConversion!.enemyCampsTaken)), platesTaken: sumKnown(games.map((g) => g.fightConversion!.platesTaken)),
@@ -130,7 +131,7 @@ export function conversionOf(s: CollectiveScope): ConversionView {
 
 export interface SetupRow extends SetupItem { gameIndex: number; gameId: string }
 /** A row whose ward count can be read: false for a custom game read by the LoL client (no ward event) — « — », never 0. */
-export const wardsRead = (r: SetupRow) => r.wardsKnown
+export const wardsRead = (r: SetupRow) => r.wardsKnown === true
 export interface SetupView {
   rows: SetupRow[]
   taken: number
@@ -156,7 +157,7 @@ export const WARDS_THRESHOLD = 3
 export function setupOf(s: CollectiveScope): SetupView {
   const games = scopeGames(s)
   const withSetup = games.filter((g) => g.setup)
-  const rows: SetupRow[] = withSetup.flatMap((g) => g.setup!.items.map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId }))).sort((a, b) => a.gameIndex - b.gameIndex || a.atSec - b.atSec)
+  const rows: SetupRow[] = withSetup.flatMap((g) => (g.setup!.items ?? []).map((i) => ({ ...i, gameIndex: g.gameIndex, gameId: g.gameId }))).sort((a, b) => a.gameIndex - b.gameIndex || a.atSec - b.atSec)
   // Ward figures only over the rows that have ward events: a custom game's « — » is not a 0.
   const read = rows.filter(wardsRead)
   const split = (pred: (r: SetupRow) => boolean) => { const l = read.filter(pred); return { taken: l.filter((r) => r.outcome === 'taken').length, total: l.length } }
@@ -179,7 +180,8 @@ export function deathsOf(s: CollectiveScope): DeathBreakdown | null {
 
 /** « 23 deaths · 9 isolated · 7 after 25′ ». */
 export function deathsSummary(d: DeathBreakdown): { total: number; isolated: number; late: number } {
-  return { total: d.total, isolated: d.early.isolated + d.mid.isolated + d.late.isolated, late: d.late.isolated + d.late.grouped + d.late.unknown }
+  const n = (x: number | undefined) => x ?? 0
+  return { total: n(d.total), isolated: n(d.early?.isolated) + n(d.mid?.isolated) + n(d.late?.isolated), late: n(d.late?.isolated) + n(d.late?.grouped) + n(d.late?.unknown) }
 }
 
 export interface KpRow { memberId: string; displayName: string; kpPct: number; gapPct: number }

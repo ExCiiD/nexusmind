@@ -7,6 +7,12 @@ export type { CardChampion, CardSkin, CardSkinLocale } from './cardSkinsCore'
 export type GroupRole = 'owner' | 'coach' | 'manager' | 'analyst' | 'player'
 /** #39: the staff roles a member may hold on top of their main role (group_members.staff_roles). */
 export type StaffRole = 'coach' | 'manager' | 'analyst'
+
+/**
+ * Lot 25 (04/12/2026): a coach's level. 'head' has the coach's rights of before; 'assistant' sees Management but only
+ * changes Tasks and Trials (no event: he asks for one). A coach without a level is a head coach.
+ */
+export type CoachLevel = 'head' | 'assistant'
 export type GroupKind = 'team' | 'coaching'
 /** #38: the server's check of a member's declared Riot ID (verify-member-puuid). */
 export type PuuidStatus = 'verified' | 'not_found' | 'conflict'
@@ -42,6 +48,8 @@ export interface GroupMember {
    * before the member_staff_roles migration. "Does this member play?" goes through `playsInGroup` (permissions.ts).
    */
   alsoPlays?: boolean
+  /** Lot 25: the coach's level, null when not a coach. Absent before the planning_staff_roles migration. */
+  coachLevel?: CoachLevel | null
   joinedAt: string
 }
 
@@ -75,6 +83,13 @@ export interface Group {
   myStaffRoles?: StaffRole[]
   /** Whether I, as an owner, also play (see GroupMember.alsoPlays). Absent before the migration. */
   myAlsoPlays?: boolean
+  /** Lot 25: my coach level (see GroupMember.coachLevel). Absent before the migration. */
+  myCoachLevel?: CoachLevel | null
+  /**
+   * Lot 25: the group's referent manager (user id): preselected for an interview, writes the Coaching page. One per
+   * group, set by the owner. Null without one; absent before the migration. Rights still check they are a manager.
+   */
+  referentManager?: string | null
   members: GroupMember[]
   sharing: GroupSharing
   /** The team's logo (public URL in the group-logos bucket), set by the
@@ -178,6 +193,13 @@ export interface CollabApi extends DevPlanApi {
    * Errors: FORBIDDEN (not an owner of the group). Optional: absent on an app or web build without it.
    */
   collabSetMyAlsoPlays?: (groupId: string, plays: boolean) => Promise<boolean>
+  /**
+   * Lot 25, owner only: a coach's level, head or assistant (the member must be a coach). Errors: FORBIDDEN, NOT_A_COACH,
+   * INVALID. Optional: absent on a build without it.
+   */
+  collabSetMemberCoachLevel?: (groupId: string, userId: string, level: CoachLevel) => Promise<void>
+  /** Lot 25, owner only: the group's referent manager (a manager of the group), null for none. Errors: FORBIDDEN, NOT_A_MANAGER. */
+  collabSetReferentManager?: (groupId: string, userId: string | null) => Promise<void>
   collabSetSharing: (groupId: string, s: GroupSharing) => Promise<void>
   collabPlayerSessions: (playerId: string) => Promise<PlayerSessionView[]>
   /** Shares my profile icon and banner with my groups; false when signed out or refused. */

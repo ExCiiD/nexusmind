@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ErrorState } from '@/components/ui/data-state'
 import { useToast } from '@/hooks/useToast'
-import { isLegacyStaff } from '@/lib/permissions'
+import { isFullStaff } from '@/lib/permissions'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import type { Group } from '@/lib/collab'
 import type { SharedRosterMember } from '@/lib/team'
@@ -30,7 +30,7 @@ export function rosterLinkErrorKey(err: unknown): string {
 export function RosterLinkButton({ group }: { group: Group }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  if (!window.api.teamLinkRosterMember || !isLegacyStaff(group.myRole, group.myStaffRoles)) return null
+  if (!window.api.teamLinkRosterMember || !isFullStaff(group.myRole, group.myStaffRoles, group.myCoachLevel)) return null
   return (
     <>
       <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setOpen(true)}>

@@ -92,8 +92,8 @@ export function useImporter(team: Team, onImported: () => void) {
   const button = canImport() ? (
     <>
       <Button size="sm" variant="outline" onClick={() => input.current?.click()} disabled={importing} title={t('team.collective.imports.hint')}>
-        {importing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
-        {t('team.collective.imports.button')}
+        {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin xl:mr-1.5" /> : <Upload className="h-3.5 w-3.5 xl:mr-1.5" />}
+        <span className="sr-only xl:not-sr-only">{t('team.collective.imports.button')}</span>
       </Button>
       <input ref={input} type="file" accept=".csv,text/csv,.rofl" multiple className="hidden"
         onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) void run(files) }} />
@@ -122,7 +122,9 @@ export function ImportedGamesButton({ count, onOpen }: { count: number | null; o
   return (
     <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-md border border-rule px-2 py-1 text-xs text-ink hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" data-imported-open>
       <FolderOpen className="h-3.5 w-3.5" aria-hidden />
-      {t('team.collective.imports.list', { count: count ?? 0 })}
+      {/* Under 1280 px the tab row holds 4 tabs: the count alone (the full label in the tooltip). */}
+      <span className="hidden xl:inline">{t('team.collective.imports.list', { count: count ?? 0 })}</span>
+      <span className="xl:hidden" title={t('team.collective.imports.list', { count: count ?? 0 })}>{count ?? 0}<span className="sr-only"> · {t('team.collective.imports.list', { count: count ?? 0 })}</span></span>
     </button>
   )
 }

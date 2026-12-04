@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
-import { PASSWORD_MAX, PASSWORD_MIN, isAcceptablePassword } from '@/lib/accessCore'
+import { PASSWORD_MAX, PASSWORD_MIN, accessRequestUrl, isAcceptablePassword } from '@/lib/accessCore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -99,7 +99,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * the previous screen stays: code, password, invite code, setting a password after the first code, legal documents.
  */
 export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudStatus['user']) => void; footer?: ReactNode }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [email, setEmail] = useState(() => readPref(LAST_EMAIL_KEY) ?? '')
   const [code, setCode] = useState('')
   const [password, setPasswordValue] = useState('')
@@ -252,6 +252,8 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
                     <Input id="cloud-invite" autoComplete="off" spellCheck={false} maxLength={20} value={invite}
                       onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="ABCD-EFGH-JKMN" className="h-11 tabular-nums" />
                     <p className="text-xs font-medium text-ink-low">{t('cloud.login.inviteHint')}</p>
+                    {/* 04/12/2026, closed beta: no invite, no account; a team code only joins a group once signed in. */}
+                    <a href={accessRequestUrl(i18n.language)} target="_blank" rel="noreferrer" className={textBtn}>{t('cloud.login.requestAccess')}</a>
                   </div>
                 ) : null}
 

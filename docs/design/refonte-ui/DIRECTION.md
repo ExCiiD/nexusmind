@@ -2196,3 +2196,322 @@ dans le client LoL et les enregistre en vidéo avec l'enregistreur existant. Il 
 
 **Pour Front** : la source « Replays extérieurs » suppose le nom retenu pour le Lot 21. Il est encore à trancher
 (« Scouting » existe déjà dans l'app).
+
+## Lot 24 · Cadres MVP / Grinder / Addicted : le calcul et la course de chaque joueur
+
+Demande : « mvp xx pts sur x parties » doit dire comment c'est calculé, et chaque carte doit montrer ses points même sans
+cadre. Générateur `v2/50-awards-course.mjs`, 6 vues × 3 tailles (1440, 1024, 1920) : 0 scroll, 16 px en bas.
+Données : `WeeklyAwards.race` (valeur, parties, ordre) et `totals` ; rien à ajouter côté Back.
+
+**Ce que la maquette fixe** :
+- le cadre porté est celui de la **semaine dernière**, et l'encart montre la course de **cette semaine** ; la bande et
+  l'en-tête de l'encart le disent (« cadre : sem. du 23/11 ») ;
+- sous chaque carte, un encart **« Cette semaine »** avec trois lignes, MVP, Grinder et Addicted, chacune sur trois
+  niveaux :
+  - le badge et le rang (« en tête », « 2ᵉ », « hors course ») ;
+  - la valeur et les parties (« 61,2 pts · 2 parties d'équipe », « +41 LP · 9 Solo/Duo », « 22 parties · dont 11
+    classées ») ;
+  - des points de progression vers le minimum (3 parties d'équipe, 5 parties) et ce qui manque (« encore 1 partie
+    d'équipe », « encore 19 LP pour entrer », « pas encore de Solo/Duo ») ou l'écart (« à 4,3 pts de Nyra ») ;
+- pour un joueur hors course, la valeur reste affichée : 61,2 pts sur 2 parties reste visible, même au-dessus du
+  leader.
+
+**Vues** :
+- `-1-cartes` : la bande « Course de la semaine », le leader de chaque course avec un « ? », et les 5 cartes avec
+  leur encart.
+- `-2-survol` : l'infobulle de ta ligne MVP hors course. Elle dit ce qui manque, ce qu'est une partie d'équipe, ta
+  place avec ce score et le calcul en une phrase, puis donne le lien « Comment ça se calcule ».
+- `-3-aide-mvp`, `-4-aide-grinder`, `-5-aide-addicted` : le panneau « ? », avec un onglet par cadre. Chaque onglet
+  contient :
+  - la règle en « tu », 4 ou 5 lignes ;
+  - pour le MVP, le tableau du poids de chaque stat par rôle (`ROLE_WEIGHTS`), avec ton rôle encadré ;
+  - un exemple chiffré pour le Grinder (Émeraude II 34 LP → Émeraude I 20 LP = +86) et pour l'Addicted (19 + 12 =
+    31), avec pour l'Addicted les files comptées ;
+  - le classement : rang, valeur, parties, où il en est, « Déjà gagné » (`totals`) et une barre par joueur. Le trait de
+    la barre marque le repère : 45 = joueur moyen pour le MVP, 0 LP pour le Grinder, 5 parties minimum pour l'Addicted.
+- `-6-lundi` : la course vient de commencer. Personne n'est en course, chaque ligne dit ce qu'il faut.
+
+**Pour Front** :
+- les textes de l'encart viennent de `race` et des seuils de `weeklyAwardsCore` (`MVP_MIN_GAMES`,
+  `ADDICTED_MIN_GAMES`, `GRINDER_MIN_LP`) ;
+- l'écart se compte par rapport au premier joueur en course ;
+- un joueur absent de `race.grinder` affiche « pas encore de Solo/Duo » ;
+- le nombre de parties de l'Addicted qui s'affiche est `value`, et `games` est le nombre de classées.
+
+### Lot 24 · Révision 1 (retours du Chief)
+
+1. **Le pied de carte « Forme » reste** (`LobbyCardFooter` : 2 champions, 5 derniers V/D, KDA) :
+   - à partir de 1200 px, il passe en tête de l'encart, compact, et « Cette semaine » vient dessous. Tout se voit sans
+     clic ; les cartes perdent 24 px de large à 1440 ;
+   - sous 1200 px, les deux ne tiennent pas ensemble. Un choix « Sous les cartes : Forme · Cette semaine », à droite des
+     onglets, bascule les 5 encarts d'un coup ;
+   - quand « Forme » est choisi sous 1200 px, l'encart remplit sa hauteur avec les champions, en portrait, leurs parties
+     et leur WR, les V/D, puis le KDA et K / D / A. Ce sont les champs de `LobbyPlayerForm` ; vue `-7-forme` (1024).
+2. **Panneau « ? » : plus aucun texte tronqué.**
+   - Les parties passent sous la valeur, et la colonne « Où il en est » passe à la ligne au lieu de couper.
+   - Le rang est un chiffre.
+   - Sous 1200 px, l'onglet MVP masque les barres pour garder des lignes lisibles.
+3. **« Cadres portés : semaine du 23/11 »** est maintenant dans la première colonne du bandeau, à toutes les tailles.
+   Les colonnes de course y gagnent de la largeur.
+
+## Lot 25 · Planning, types et rôles du staff
+
+Décision : DECISIONS 04/12 « Planning, types et rôles du staff ». Générateur : `v2/51-planning-staff.mjs`.
+12 vues × 3 tailles (1440, 1024, 1920) : 0 scroll, 16 px en bas, aucun débordement.
+Coaching › Joueurs n'est pas touché.
+
+**1. Formulaire d'événement** (`-1-scrim`, `-2-coaching`, `-3-entretien`). C'est le panneau actuel, en deux colonnes :
+- à gauche : Quand (Jour, Début, Fin), puis Type d'activité ;
+- à droite : les champs propres au type, Intitulé et Notes.
+
+Types :
+- « Scrim » remplace « Scrim BO3 ». Le format BO1 / BO3 / BO5 se choisit à part et propose la durée. Dans la
+  grille, l'événement s'affiche « Scrim · BO3 ».
+- « Coaching 1:1 » remplace « 1:1 ».
+- Nouveau type « Entretien 1:1 », marqué « nouveau » dans les puces.
+- Ces deux types ont un bloc « Avec qui · 2 personnes au plus ». La première personne est présélectionnée : le head
+  coach pour un coaching, le manager référent pour un entretien. Elle a un ✕ pour la remplacer.
+- La seconde personne se choisit dans une liste en ligne (radio), avec la dispo de chaque joueur sur le créneau.
+- Le texte sous les horaires dit qui est libre.
+- L'entretien propose 30 min, et ses notes ne sont visibles que de ces deux personnes.
+
+**2. Format d'heure** (`-4-format-heure`, `-5-grille-ampm`) :
+- le réglage va dans Paramètres › Apparence, ligne « Format d'heure » : « 0-23 h · 19:30 » ou « AM/PM · 7:30 PM » ;
+- par défaut, il suit la langue : 0-23 h en français, AM/PM en anglais ;
+- il s'applique au Planning, aux fiches de session, aux rappels et aux exports .ics ;
+- l'aperçu montre les champs Début et Fin (7:00 PM, pas de 15 min) et la grille, dont les heures et les créneaux
+  changent ;
+- la vue 5 montre le Planning complet en AM/PM.
+
+**3. Tags de staff** (`-6-tags-groupes`) :
+- ils se donnent dans Management › Groupes, colonne « Tag de staff », avec un menu par membre : Manager référent,
+  Head coach, Assistant coach ou Aucun tag. Chaque option dit ses droits ;
+- donner « Manager référent » à un membre le retire à l'ancien, puisqu'il n'y en a qu'un par groupe ;
+- la carte « Qui peut quoi » décrit en une phrase ce que permet chaque tag, et le rôle Joueur ;
+- un bandeau dit qu'un coach existant devient head coach ;
+- les tags reviennent aussi dans les listes de personnes du formulaire.
+
+**4. Demandes d'événement** (`-8-demande-joueur`, `-9-demandes-staff`, `-10-placer-demande`) :
+- sans le droit de créer, le bouton devient « Demander un événement ». Il ouvre le même formulaire : type, quand, avec
+  qui, pourquoi, puis « Envoyer la demande ». Il remplace l'ancien formulaire en texte libre ;
+- la demande apparaît en pointillés dans la grille du joueur, avec « en attente du staff » ;
+- côté staff, le bouton « Demandes 3 » ouvre une colonne : qui demande, le type, le créneau voulu, la raison, et un
+  contrôle (« Kael dispo · aucun conflit », « chevauche le Créneau SoloQ », « jour de Repos ») ;
+- chaque demande a trois actions : Confirmer, Modifier et Refuser ;
+- dans la grille, la demande est en pointillés jusqu'à la réponse. Si elle chevauche un événement, la colonne du jour
+  se partage en deux ;
+- « Modifier » ouvre « Placer la demande » : le formulaire déjà rempli, avec ce que le joueur voulait. Le bouton
+  « Confirmer et prévenir Rook » le prévient du créneau retenu.
+
+**5. Mes dispos** (`-11-dispos-vide`, `-12-dispos-habitudes`) :
+- la fenêtre a deux onglets, « Cette semaine » et « Mes habitudes » ;
+- sans habitudes, un bandeau dit que les jours en « Habituel » ne disent rien au staff, avec le bouton « Définir mes
+  habitudes ». Chaque jour en Habituel affiche « rien de défini · Définir › » ;
+- « Mes habitudes » donne un ou plusieurs créneaux par jour, un bouton « + créneau » et « Copier lundi sur les jours de
+  semaine ». Ce sont les mêmes données que Management › Mon espace.
+
+**À confirmer** :
+- un coach existant devient head coach ;
+- « 2 personnes » = 2 participants : recommandation de Back, en attente de la décision de l'utilisateur (voir Révision 1).
+
+### Lot 25 · Révision 1 (retours du Chief)
+
+- Vue 7 retirée : le Lobby ne change pas (décision 04/12), donc pas de bande Staff. Les tags se voient dans Management › Groupes et dans le formulaire 1:1.
+- « 2 personnes » veut dire 2 participants ; l'organisateur n'en fait pas forcément partie. La vue 2 le montre déjà.
+- Grille : un mot n'est jamais coupé. Si l'intitulé ne tient pas, il devient un libellé court (Scrim, Review, Officiel, Draft, 1:1, Entretien, Réunion, SoloQ, Repos). Si ce libellé ne tient pas non plus, il devient une icône : point de la couleur du type, ou « ? » en pointillés pour une demande. L'horaire passe à l'heure de début seule, puis disparaît. Le détail complet s'affiche au survol (title).
+
+## Lot 26 · Tournois et salle des trophées
+
+Source : `docs/notes/DEMANDE_TOURNOIS_04-12.md`. Générateur `v2/52-tournois-trophees.mjs`, 13 vues × 3 tailles
+(`v2/52-*.png`). Aux 3 tailles : 0 scroll de page, 16 px en bas, pas de texte coupé, aucune courbe décorative.
+
+**1. Formulaire Tournoi** (`-tournoi-1-nom`, `-2-nouveau-regulier`, `-3-type-match`) :
+- « Officiel » devient « Tournoi » : tuile, libellé court de la grille, total de la semaine ;
+- le nom a un bouton « Sauvegarder ». En tapant, les noms sauvegardés s'affichent avec leur logo et leur état (en cours,
+  terminé). Un nom sauvegardé affiche « ✓ sauvegardé » ;
+- Régulier / One-shot, avec le lien « + Nouveau tournoi régulier ». Pour un régulier choisi, une ligne rappelle ses dates,
+  le nombre de games par semaine et le jour du rappel ;
+- Format BO1/BO3/BO5 et Type de match (menu de la phase de poule à la finale, sur 2 colonnes), suivi du choix Winner
+  bracket / Loser bracket. Les deux portent la pastille « pré-rempli ». Un bandeau explique d'où vient le pré-remplissage ;
+- « Nouveau tournoi régulier » demande :
+  - le nom (sauvegardé) ;
+  - le logo (sa couleur teinte le trophée) ;
+  - les dates de début et de fin ;
+  - les games par semaine et le format ;
+  - le bracket après les poules (le manager choisit son type) ;
+  - le jour et l'heure du rappel au manager référent.
+
+**2. Rappel hebdo** (`-4-rappel`) :
+- une carte sur la droite du Planning : « Match de Ligue Nova · Div 2 cette semaine ? ». « Oui, le planifier » ouvre le
+  formulaire déjà rempli ; « Non » n'ajoute rien ;
+- la liste « Tournois réguliers » montre le jour du rappel de chaque tournoi, réglable dans un menu (lundi → dimanche) ;
+- un tournoi déjà au Planning cette semaine affiche « pas de rappel cette semaine ».
+
+**3. One-shot** (`-5-oneshot`, `-6-organiser`) :
+- Format : élimination directe, ou poule + bracket avec le type de bracket ;
+- la boîte « Équipe adverse » est un carrousel :
+  - les flèches gauche et droite passent d'une équipe à l'autre (« équipe 3 sur 8 ») ;
+  - chaque joueur a son rôle, son Riot ID, son rang et un lien OP.GG ;
+  - il y a aussi l'OP.GG de l'équipe ;
+- horaires : un seul bloc ou plusieurs jours, avec une ligne par jour. Puis les personnes concernées (titulaires, sub, staff) ;
+- « Organiser les games plus tard » crée un bloc par jour. « Organiser les games » ouvre un tableau (match, jour, heure,
+  adversaire, format) ; les adversaires du bracket se remplissent avec la poule.
+
+**4. Bracket** (`-7-bracket`) :
+- une grande fenêtre ouverte depuis le tournoi. La mise en page reprend l'exemple (winner bracket en haut, loser bracket
+  en bas, grande finale à droite), avec nos plaques bronze, les en-têtes Big Shoulders et des liaisons orthogonales ;
+- le chemin de SLAY est en or. La suite pré-remplie est en pointillés : « SLAY si victoire » en finale du winner bracket,
+  « SLAY si défaite » en quarts du loser bracket ;
+- « Corriger : clique un match » rend le match modifiable sur place (gagnant et score, puis Appliquer). Sans popover, rien
+  ne se cache ;
+- une légende en bas à gauche.
+
+**5. Résultat inconnu** (`-8-resultat`) :
+- « La game de tournoi a-t-elle été gagnée ? » s'adresse au responsable de la session, le lendemain ;
+- il répond Oui / Non, avec le score du BO3 en option, et voit ce que la réponse change dans le bracket ;
+- sans réponse, la question passe au manager référent (« Je ne sais pas » aussi).
+
+**6. Salle des trophées** (`-trophees-1-salle`) :
+- c'est un nouvel onglet du Lobby, « Roster · Salle des trophées » : l'exception voulue par l'utilisateur. Le roster ne
+  change pas ;
+- plaques 5 × 2. Chacune donne le logo, le nom, le type et la date, puis la récompense, puis le classement (« 2e place sur
+  16 », « sur 32 équipes ») ;
+- un top 1 teinte sa plaque à la couleur du logo ;
+- au survol : qui a joué et qui était sub ;
+- les filtres Tout / Régulier / One-shot et Par classement / Par date, plus les totaux.
+
+**7. Palmarès** (`-3-profil`, `-4-dos-carte`, `-5-palmares`) :
+- l'onglet « Salle des trophées perso » du profil a un résumé (trophées, médailles, tops, tournois, games, équipes) et une
+  carte « Joués en sub » avec la part de games. Les plaques portent l'équipe et « 14/14 games » ou « sub 2/5 games » ;
+- au dos des cartes du Lobby : un aperçu de 4 récompenses et le bouton « Palmarès ». Il ouvre une grande fenêtre de toutes
+  les récompenses du joueur ;
+- transparence : opacité = 30 % + 70 % × part des games jouées. Elle s'applique à la récompense seule, le texte reste
+  lisible.
+
+**Assets** (`-trophees-2-assets`, fichiers `v2/assets-lot26/*.svg`) :
+- dessinés à la main en polygones à facettes, sans courbe et sans téléchargement. La teinte vient de `currentColor` ;
+- trophée régulier : une coupe à anses anguleuses sur un socle ;
+- trophée one-shot : un cristal serti sur un socle ;
+- médailles top 2 (argent) et top 3 (bronze) :
+  - régulier : disque hexagonal et ruban en V ;
+  - one-shot : disque octogonal et ruban fanion ;
+  - le ruban prend la couleur du logo ;
+- tag « TOP x » au-delà du top 3 ;
+- dans l'app, un trophée prend la couleur du logo mêlée à 28 % d'or.
+
+**Questions** : toutes tranchées le 04/12 (voir Révision 2).
+
+### Lot 26 · Révision 1 (les 12 décisions du 04/12)
+
+42 rendus (14 vues × 3 tailles), mesures vertes aux 3 tailles.
+
+- **Identité** : par défaut, un nom et une couleur choisie parmi 8. La pastille hexagonale aux initiales prend cette couleur, qui teinte le trophée et le ruban des médailles. « Logo officiel facultatif, si tu l'obtiens · Importer » est sous la couleur, dans les deux formulaires.
+  - Un logo importé (carré) remplace la pastille partout. Dans la maquette, Ligue Nova et Nova Open #3 en ont un.
+  - Les trophées et médailles ont un emplacement pour le logo : sur la coupe à la place du losange, sur le cristal, sur le ruban des médailles.
+  - Fichiers `assets-lot26/*-logo.svg` : l'emplacement `#logo-slot` y est en pointillés.
+- **Rappel** : le manager référent règle le jour et l'heure (« Rappel lundi à 10:00 »). Sans manager référent, ce sont les managers, sinon l'owner.
+- **Bracket** :
+  - interrupteurs « Reset de grande finale » et « Match pour la 3e place » (sinon Top 3-4), désactivés par défaut, dans le régulier et le one-shot ;
+  - la grande finale affiche « sans reset » ;
+  - la légende rappelle les ex aequo (Top 5-6, Top 7-8).
+- **Poules** (nouvelle vue `-tournoi-9-poule`) :
+  - onglet Poule de la fenêtre du tournoi, avec nos matchs seulement (date, adversaire, résultat, score) et le bilan ;
+  - le manager indique « Qualifiée » ou « Éliminée », et la place s'il la connaît ;
+  - la qualification ouvre et pré-remplit le bracket ;
+  - le bracket et la question du résultat ne parlent plus de « 1re de la poule ».
+- **Question du résultat** : posée en fin de session, ou le lendemain à 10:00 si la session finit après 23:00. Le manager référent la reçoit après 24 h.
+- **Palmarès perso** : interrupteur « Rendre mon palmarès public », fermé par défaut (« Fermé : seuls toi et tes groupes le voient »). La fenêtre Palmarès indique « visible par ses groupes ».
+- **OP.GG adverses** : « visible par toute l'équipe » dans le carrousel.
+- **Classements** : Arena Cup sans match pour la 3e place = Top 3-4 ; Open des Gaules = Top 5-6 ; Nova Open #2 = Top 7-8.
+
+### Lot 26 · Révision 2 (« Lot 26, maquette : précisions », 04/12)
+
+45 rendus (15 vues × 3 tailles), mesures vertes aux 3 tailles.
+
+- **« Notre parcours » par défaut** (`-tournoi-7-parcours`) : la fenêtre du tournoi ouvre sur notre chemin, pas sur le bracket.
+  - En haut, les étapes reliées par des traits droits : poule (qualifiée, bilan), quart gagné (adversaire, score, date, « Corriger »), prochain match en or, étape suivante (si victoire / si défaite), grande finale.
+  - Au centre, le prochain match : l'adversaire avec ses 5 joueurs, leurs rangs et leurs OP.GG (visibles par toute l'équipe), la date, puis « Voir au Planning » et « Préparer le draft ».
+  - À droite, deux cartes « Si victoire » et « Si défaite » : l'étape pré-remplie, sa date et l'adversaire « à indiquer quand tu le connais ».
+  - Une carte en pointillés « Bracket complet · facultatif » propose « Compléter le bracket (facultatif) ». Les onglets sont « Poule · Notre parcours ».
+- **Bracket complet** (`-tournoi-7b-bracket-complet`, l'ancienne vue 7) : il ne s'affiche que si le manager l'a rempli. Les onglets deviennent alors « Poule · Notre parcours · Bracket complet », et le bandeau dit « rempli par Mira (facultatif) ».
+- **Vues qui en dépendent** :
+  - Poule : onglets « Poule · Notre parcours », « Valider et ouvrir notre parcours » ;
+  - Type de match : « Pré-rempli d'après notre parcours ».
+- **Couleur** : le trophée et le ruban prennent la couleur du tournoi, la médaille reste argent ou bronze (déjà le cas).
+- **Sub** : 30 % + 70 % × part des games jouées, donc 30 % au minimum et 100 % seulement si toutes les games ont été jouées (déjà le cas).
+- **Ligue** : « Top 4 ». **Libellé** : « Organiser les games plus tard ». Les deux étaient déjà dans les maquettes.
+
+### Lot 26 · Trophées, révision « vibe Lobby » (DECISIONS 04/12 « partie Tournois validée, trophées à refaire »)
+
+La partie Tournois (`v2/52-tournoi-*`) est validée : je n'y touche plus.
+
+Les anciennes vues trophées sont remplacées, et la planche d'assets 2D est retirée : les objets viennent maintenant du module 3D de Front. Générateur `v2/52-trophees.mjs` ; 15 rendus, sans vide ni scroll de page aux 3 tailles.
+
+**Règle :** une carte du Lobby ne change jamais sans demande explicite.
+- `-trophees-4-dos-carte` est une **capture du vrai Lobby** : harness `cadres.html`, vrai `PlayerCard`, cadres, flammes et verso de Kaito, faite par `v2/52-trophees-4-capture.mjs`.
+- Seul ajout : un bouton « Palmarès ». C'est un clone du bouton « Modifier » existant (même composant, mêmes classes, icône Trophy de lucide), placé juste au-dessus de lui et entouré de pointillés pour qu'on le repère.
+- Tout le reste est identique au rendu réel.
+- Le harness affiche les cartes sans le cadre de l'app. Il a besoin de `?theme=cendre-or&lang=fr` : le thème `or` qu'il demande par défaut n'existe plus.
+
+**Cartes de récompense** : la même anatomie que la carte du Lobby (`PlayerCard.tsx`, mesures en cqw).
+- Fond violet radial, motif `topo` et rayures (`src/assets/cards`), légère teinte à la couleur du tournoi, cadre par défaut « asiatique ».
+- En haut, l'écusson du tournoi : son logo, sinon le blason du Lobby à ses initiales. Dessous, le libellé doré cerné (« 1re place », « 2e place », « 3e place », « Classement »), puis la série en mono (« Régulier », « One-shot », « Bague · … »).
+- Au centre, l'objet : le **vrai rendu** de `src/lib/trophy3d` (`renderThumbnail`), dans `v2/assets-lot26/3d/`. Pour un Top x, une plaque gravée « TOP 3-4 ».
+- À droite, le nom du tournoi en lettres verticales, comme le pseudo.
+- En bas à gauche, des pastilles comme celles des récompenses du Lobby : date et nombre d'équipes, équipe, « 14/14 games » ou « sub · 2/5 games ».
+- Le métal donne la teinte : liseré et libellé or, argent ou bronze ; un Top x est sourd.
+- Un sub a l'objet transparent : 30 % + 70 % × la part des games jouées.
+
+**Survol et inspection** :
+- Au survol, la carte s'incline (comme `TiltCard`, ±9°). Un reflet glisse, un halo prend la couleur du tournoi et la pastille « ⟲ 3D » apparaît. La vue 1 montre une carte dans cet état.
+- Au clic, l'inspection 3D s'ouvre (vue 2). C'est le composant de Front **`TrophyInspector`** : rotation, zoom, Remettre, raccourcis clavier.
+- Elle s'ouvre depuis la Salle des trophées, l'onglet du profil et la fenêtre Palmarès. Les grilles n'affichent que des images fixes (`TrophyThumb`) : jamais une 3D en direct par carte.
+
+**Vues** :
+- `-1-salle` : Lobby › Salle des trophées, 6 × 2 cartes (5 × 2 à 1024). Les récompenses sont celles de l'équipe (trophées, médailles, tops), jamais de bague.
+- `-2-inspection` : l'inspection du trophée Ascend Cup.
+- `-3-profil` : Salle des trophées perso de Kaito.
+  - Résumé : interrupteur « Rendre mon palmarès public » fermé, totaux et légende des subs.
+  - Grille de 4 × 2 cartes (3 × 2 à 1024, 5 × 2 à 1920). Les bagues de champion remplacent le trophée pour les 1res places jouées en entier ; une 1re place jouée en sub garde le trophée, transparent.
+- `-4-dos-carte` : la capture réelle avec « Palmarès ».
+- `-5-palmares` : la fenêtre « Palmarès de Kaito » par-dessus cette même capture, en 5 × 2 cartes.
+
+### Lot 26 · Trophées, correction (vrai Lobby, objets sculptés)
+
+- **Dos de carte** (`-trophees-4-dos-carte`, 3 tailles) : capture de la **vraie page** du Lobby (harness `#/team-space` : TeamSpacePage, RosterTab, PlayerCard).
+  - On y voit les cartes portrait à taille fixe, la forme d'équipe, le bandeau « Prochain », les boutons « Apparence des cartes », « Relier les comptes » et « Annonce LFT », et le pied de chaque carte (2 champions, V/D, KDA).
+  - Seul ajout : « Palmarès » au verso de Kaito, en pointillés. J'ai comparé à la page sans ajout, à la même taille : rien d'autre ne change.
+  - Script : `52-trophees-4-capture.mjs`. La fenêtre Palmarès (`-5`) est refaite par-dessus cette capture.
+- **Objets** : les silhouettes voulues par l'utilisateur (`docs/notes/PROMPTS_MIDJOURNEY_TROPHEES.md`, références `docs/notes/lot26-trophees-refs/`), dessinées en vectoriel dans le générateur.
+  - Régulier : une coupe ailée élancée (anses en lames, pied torsadé, filigrane).
+  - One-shot : un halo d'orbites, dressé sur un pied torsadé.
+  - Médailles : un blason à petites ailes ou un halo, en argent ou en bronze, avec un ruban de lumière.
+  - Bagues : épaules en lames ou chaton entouré d'orbites, pseudo gravé.
+  - Toutes : argent chromé irisé, pierres et halo à la couleur du tournoi, médaillon pour le logo.
+  - Ce sont des illustrations de maquette : les images Midjourney de l'utilisateur, ou les modèles de Front refaits sur ces silhouettes, les remplaceront. Les rendus à facettes du module 3D actuel ne sont plus utilisés (`assets-lot26/3d` est supprimé).
+
+### Lot 26 · Salle des trophées : carrousel par défaut et 3 autres vues (DECISIONS 04/12)
+
+Générateur `v2/53-salle-vues.mjs`. Il ouvre la **vraie page** (harness `#/team-space?view=trophies`), clone le recto et le verso de chaque vraie carte (`RewardCard`, ratio 4/7, cadres entiers) et remplace seulement la grille. L'en-tête, les onglets, les filtres et les totaux restent ceux de l'app ; le Roster n'est pas touché.
+- 15 rendus (`53-salle-*`, 1440, -1024, -1920) : aucun scroll de page, aucune carte rognée ni déformée, plus grand vide 31 px.
+- Un choix de vue est ajouté en tête de la barre : **Carrousel** (par défaut) · Podium · Vitrine · Frise · Grille. En 1024, seule la vue active garde son libellé.
+
+**Nouveau cadre de la 1re place** (l'utilisateur, 04/12) : `v2/assets-lot26/cadres/or.webp` (800 × 1400, fond noir, en screen) et `or-cut.webp` (silhouette extérieure, intérieur plein), à mettre à la place de `src/assets/cards/reward-frames/or.webp` et `cut/or.webp`.
+- Sa fenêtre est noire, sans verre irisé : plus besoin de découpe. Elle est plus basse : `FRAME_ART.gold.hole` ≈ `{ x: 28.5, y: 65, w: 42.5, h: 76, r: 5 }` (viewBox 100 × 175).
+- L'emblème, la lueur et le centre des rayons passent de 47 % à **59 %** de la hauteur. Les maquettes simulent déjà ces réglages.
+
+**1. Carrousel** (`-1-carrousel`, `-1b-carrousel-verso`), d'après le croquis :
+- Les 5 meilleurs résultats dans l'ordre de l'app : le N°1 au centre, en grand ; N°2 à gauche et N°3 à droite à 70 %, un peu plus hauts, tournés vers le centre (rotateY ±24°) ; N°4 et N°5 aux extrémités à 50 %, plus hauts, en retrait (assombris, ±34°, derrière les N°2/3 si la place manque).
+- Sous chaque carte latérale, son reflet au sol puis sa légende (N°, place, tournoi) ; sous la carte centrale, le détail : rareté, place et tournoi, série, date, nombre d'équipes.
+- Navigation : flèches, « 1 / 5 » et points ; clavier ← → ; glisser. La carte centrale s'inspecte sur place : elle s'incline avec la souris (le vrai `Sheen`) et « Retourner » ou Espace montre le verso (`-1b`).
+- La liste complète est à droite : toutes les récompenses avec vignette, place, tournoi et date, le N° pour le top 5, et « Ouvrir en grille ». En 1024, elle devient un rail de vignettes.
+
+**2. Podium** (`-2-podium`) : trois marches 2-1-3 **par place**. Sur chaque marche, la pile en éventail des cartes de cette place (1res, 2es, 3es), avec leur nombre et la plus récente. Dessous, les classements (Top x) en colonnes égales avec leur légende.
+
+**3. Vitrine** (`-3-vitrine`) : l'équipe **choisit** jusqu'à 4 cartes à exposer (épingle). Elles sont en grand dans une vitrine, sous un faisceau de spot à la couleur du tournoi, sur une étagère, chacune avec sa plaque gravée. Dessous, la réserve : toute la collection, les cartes exposées marquées d'une épingle.
+
+**4. Frise** (`-4-frise`) : un axe des 12 mois avec un losange par récompense à sa date (couleur du métal). Dessous, 4 saisons alignées sur leurs trimestres ; dans chacune, la meilleure carte en grand et les autres en petit, par date.
+
+### Aura électrique d'équipe : abandonnée (05/12)
+
+L'utilisateur l'a abandonnée après 3 révisions (« ça fait moche, supprime »). La maquette `v2/54-aura-electrique.*` et ses captures sont supprimées. Rien à coder.

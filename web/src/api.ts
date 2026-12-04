@@ -12,6 +12,7 @@ import { myTeamWebApi } from './myTeamWeb'
 import { organisationWebApi } from './organisationWeb'
 import { tryoutsWebApi } from './tryoutsWeb'
 import { teamFollowupWebApi } from './teamFollowupWeb'
+import { tournamentsWebApi } from './tournamentsWeb'
 import { sessionPovsWebApi } from './sessionPovsWeb'
 import { refonteDataWebApi } from './refonteDataWeb'
 import { realtimeWebApi } from './realtimeWeb'
@@ -288,6 +289,9 @@ export const webApi = {
     core.setMemberStaffRoles(sb, groupId, userId, roles),
   // #48: the owner can also be one of the group's players.
   collabSetMyAlsoPlays: (groupId: string, plays: boolean) => core.setMyAlsoPlays(sb, groupId, plays),
+  // Lot 25: the owner's staff tags.
+  collabSetMemberCoachLevel: (groupId: string, userId: string, level: Parameters<typeof core.setMemberCoachLevel>[3]) => core.setMemberCoachLevel(sb, groupId, userId, level),
+  collabSetReferentManager: (groupId: string, userId: string | null) => core.setReferentManager(sb, groupId, userId),
   collabDeleteGroup: (groupId: string) => core.deleteGroup(sb, groupId),
   collabRemoveMember: (groupId: string, userId: string) => core.removeMember(sb, groupId, userId),
   collabSetCaptain: (groupId: string, userId: string, isCaptain: boolean) => core.setCaptain(sb, groupId, userId, isCaptain),
@@ -403,6 +407,10 @@ export const webApi = {
   calendarListRequests: (groupId: string) => calendarCore.listEventRequests(sb, groupId),
   calendarSetRequestStatus: (id: string, status: Parameters<typeof calendarCore.setEventRequestStatus>[2]) => calendarCore.setEventRequestStatus(sb, id, status),
   calendarDeleteRequest: (id: string) => calendarCore.deleteEventRequest(sb, id),
+  // Lot 25: placing, refusing and withdrawing a request.
+  calendarScheduleRequest: (id: string, event: Parameters<typeof calendarCore.scheduleEventRequest>[2]) => calendarCore.scheduleEventRequest(sb, id, event),
+  calendarDeclineRequest: (id: string, reason?: string | null) => calendarCore.declineEventRequest(sb, id, reason),
+  calendarCancelRequest: (id: string) => calendarCore.cancelEventRequest(sb, id),
 
   // ── E7 v2: discussion threads (scrim/draft) ──
   discussionList: (subjectType: Parameters<typeof discussionCore.listDiscussion>[1], subjectId: string) => discussionCore.listDiscussion(sb, subjectType, subjectId),
@@ -476,6 +484,7 @@ export const webApi = {
   ...tryoutsWebApi,
   // 03/12 Lot 19: Coaching › Suivi équipe
   ...teamFollowupWebApi,
+  ...tournamentsWebApi,
   // 03/12: POV of the team session games
   ...sessionPovsWebApi,
   ...refonteDataWebApi,

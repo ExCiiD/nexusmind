@@ -1,0 +1,76 @@
+/**
+ * Lot 26 (04/12/2026): tournaments and trophy rooms (src/lib/tournaments.ts). The rights are checked server side (the
+ * RPCs of 20261204170000_tournaments.sql); these handlers validate the shapes, then call the shared core
+ * (src/lib/tournamentsCore.ts), the same calls as the web.
+ */
+import { z } from 'zod'
+import { validatedHandle } from './validate'
+import { getSupabase, requireSessionUserId } from '../cloud/supabase'
+import * as core from '../../../src/lib/tournamentsCore'
+
+const uuid = z.string().uuid()
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const logoPath = z.string().regex(/^[0-9a-f-]{36}\/tournaments\/[0-9a-f-]{36}\.(webp|png|jpg)$/).nullable().optional()
+const bo = z.enum(['bo1', 'bo3', 'bo5'])
+const name = z.string().trim().min(1).max(80)
+
+const seriesInput = z.object({ name, color, logoPath })
+const tournamentInput = z.object({
+  seriesId: uuid.nullable().optional(), name: name.nullable().optional(), color: color.nullable().optional(), logoPath,
+  kind: z.enum(['regular', 'oneshot']), format: z.enum(['single_elim', 'double_elim', 'pools_single', 'pools_double', 'league']),
+  bracketSize: z.union([z.literal(4), z.literal(8), z.literal(16), z.literal(32), z.literal(64), z.literal(128)]).nullable().optional(),
+  grandFinalReset: z.boolean().optional(), thirdPlaceMatch: z.boolean().optional(), startsOn: day, endsOn: day,
+  gamesPerWeek: z.number().int().min(1).max(7).nullable().optional(), defaultBo: bo.optional(),
+  reminderWeekday: z.number().int().min(1).max(7).nullable().optional(), reminderHour: z.number().int().min(0).max(23).nullable().optional(),
+  status: z.enum(['planned', 'ongoing', 'cancelled']).optional(),
+})
+const teamInput = z.object({
+  name, opponentKey: z.string().trim().max(80).nullable().optional(), opggUrl: z.string().trim().max(1000).nullable().optional(),
+  players: z.array(z.object({ riotId: z.string().trim().regex(/^[^#]{1,32}#[^#]{1,8}$/), role: z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT', 'SUB']) })).max(10),
+  poolName: z.string().trim().max(40).nullable().optional(), seed: z.number().int().min(1).max(512).nullable().optional(),
+})
+const stage = z.union([
+  z.object({ phase: z.literal('pool'), pool: z.string().trim().max(40).nullable().optional() }),
+  z.object({ phase: z.enum(['single', 'upper', 'lower']), roundFromEnd: z.number().int().min(0).max(12) }),
+  z.object({ phase: z.literal('third_place') }),
+  z.object({ phase: z.literal('grand_final'), fromLower: z.boolean(), reset: z.boolean() }),
+])
+const when = z.string().datetime({ offset: true }).nullable().optional()
+const matchInput = z.object({ calendarEventId: uuid.nullable().optional(), stage: stage.nullable().optional(), opponentTeamId: uuid.nullable().optional(), bo: bo.optional(), playedAt: when })
+const otherMatchInput = z.object({
+  stage: stage.nullable().optional(), teamAId: uuid.nullable().optional(), teamBId: uuid.nullable().optional(),
+  scoreA: z.number().int().min(0).max(3).nullable().optional(), scoreB: z.number().int().min(0).max(3).nullable().optional(), playedAt: when,
+})
+const result = z.enum(['win', 'loss', 'forfeit_win', 'forfeit_loss']).nullable()
+const logoImage = z.object({
+  bytes: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= core.TOURNAMENT_LOGO_MAX_BYTES, 'logo too large'),
+  contentType: z.enum(['image/webp', 'image/png', 'image/jpeg']),
+})
+const score = z.number().int().min(0).max(3).nullable().optional()
+const place = z.number().int().min(1).max(512)
+
+export function registerTournamentsHandlers(): void {
+  const sb = () => getSupabase()
+  validatedHandle('tournaments:list', z.tuple([uuid]), (_e, groupId) => core.listTournaments(sb(), groupId))
+  validatedHandle('tournaments:save-series', z.tuple([uuid, uuid.nullable(), seriesInput]), (_e, g, id, input) => core.saveSeries(sb(), g, id, input))
+  validatedHandle('tournaments:delete-series', z.tuple([uuid]), (_e, id) => core.deleteSeries(sb(), id))
+  validatedHandle('tournaments:upload-logo', z.tuple([uuid, logoImage]), (_e, g, image) => core.uploadTournamentLogo(sb(), g, image))
+  validatedHandle('tournaments:save', z.tuple([uuid, uuid.nullable(), tournamentInput]), (_e, g, id, input) => core.saveTournament(sb(), g, id, input))
+  validatedHandle('tournaments:delete', z.tuple([uuid]), (_e, id) => core.deleteTournament(sb(), id))
+  validatedHandle('tournaments:set-reminder', z.tuple([uuid, z.number().int().min(1).max(7), z.number().int().min(0).max(23)]),
+    (_e, id, weekday, hour) => core.setReminder(sb(), id, weekday, hour))
+  validatedHandle('tournaments:save-team', z.tuple([uuid, uuid.nullable(), teamInput]), (_e, t, id, input) => core.saveTeam(sb(), t, id, input))
+  validatedHandle('tournaments:delete-team', z.tuple([uuid]), (_e, id) => core.deleteTeam(sb(), id))
+  validatedHandle('tournaments:save-match', z.tuple([uuid, uuid.nullable(), matchInput]), (_e, t, id, input) => core.saveMatch(sb(), t, id, input))
+  validatedHandle('tournaments:delete-match', z.tuple([uuid]), (_e, id) => core.deleteMatch(sb(), id))
+  validatedHandle('tournaments:save-other-match', z.tuple([uuid, uuid.nullable(), otherMatchInput]), (_e, t, id, input) => core.saveOtherMatch(sb(), t, id, input))
+  validatedHandle('tournaments:delete-other-match', z.tuple([uuid]), (_e, id) => core.deleteOtherMatch(sb(), id))
+  validatedHandle('tournaments:set-result', z.tuple([uuid, result, score, score]), (_e, id, r, ours, theirs) => core.setResult(sb(), id, r, ours, theirs))
+  validatedHandle('tournaments:compute-result', z.tuple([uuid]), (_e, id) => core.computeResult(sb(), id))
+  validatedHandle('tournaments:skip-week', z.tuple([uuid, day.nullable().optional()]), (_e, id, week) => core.skipWeek(sb(), id, week))
+  validatedHandle('tournaments:finish', z.tuple([uuid, place, place.nullable().optional()]), (_e, id, from, to) => core.finishTournament(sb(), id, from, to))
+  validatedHandle('trophies:of', z.tuple([uuid]), (_e, userId) => core.trophiesOf(sb(), userId))
+  validatedHandle('trophies:set-public', z.tuple([z.boolean()]), (_e, isPublic) => core.setTrophiesPublic(sb(), isPublic))
+  validatedHandle('trophies:get-public', z.tuple([]), async () => core.getTrophiesPublic(sb(), await requireSessionUserId()))
+}

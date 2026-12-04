@@ -29,7 +29,10 @@ export interface LobbyPlayerForm {
   matchIds: string[]
   /** Team games of the season for this player. */
   games: number
-  /** Most played first (ties: most wins, then name). Data Dragon ids (MonkeyKing for Wukong). */
+  /**
+   * Most played first; ties: the one played most recently (04/12/2026: alphabetical ties showed Ambessa · Caitlyn for a
+   * player whose 25 champions were all played once). Data Dragon ids (MonkeyKing for Wukong).
+   */
   champions: Array<{ champion: string; games: number; wins: number }>
   /** The last LOBBY_RECENT team games, newest first. */
   lastResults: Result[]
@@ -128,10 +131,11 @@ export function lobbyForm(
 
   const out: LobbyPlayerForm[] = players.map((p) => {
     const games = (lines.get(p.puuid) ?? []).sort((a, b) => b.at - a.at)
-    const champs = new Map<string, { champion: string; games: number; wins: number }>()
+    // `games` is newest first: a champion's first line is its most recent game (`recent`, lower = more recent).
+    const champs = new Map<string, { champion: string; games: number; wins: number; recent: number }>()
     for (const g of games) {
       if (!g.champion) continue
-      const c = champs.get(g.champion) ?? { champion: g.champion, games: 0, wins: 0 }
+      const c = champs.get(g.champion) ?? { champion: g.champion, games: 0, wins: 0, recent: champs.size }
       c.games++
       if (g.win) c.wins++
       champs.set(g.champion, c)
@@ -142,7 +146,8 @@ export function lobbyForm(
     return {
       key: p.key, kind: p.kind, userId: p.userId, guestId: p.guestId,
       games: games.length,
-      champions: [...champs.values()].sort((x, y) => y.games - x.games || y.wins - x.wins || x.champion.localeCompare(y.champion)).slice(0, LOBBY_TOP_CHAMPIONS),
+      champions: [...champs.values()].sort((x, y) => y.games - x.games || x.recent - y.recent)
+        .slice(0, LOBBY_TOP_CHAMPIONS).map(({ champion, games, wins }) => ({ champion, games, wins })),
       lastResults: games.slice(0, LOBBY_RECENT).map((g) => (g.win ? 'W' : 'L')),
       kda: kdaGames.length ? Math.round(((k + a) / Math.max(1, d)) * 10) / 10 : null,
       kills: k, deaths: d, assists: a,

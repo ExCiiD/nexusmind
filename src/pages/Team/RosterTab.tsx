@@ -29,6 +29,7 @@ import { CARD_FRAMES, isCardFrameId, type CardFrameId } from '@/lib/cardFrameCor
 import { useCardFrameChoice } from '@/components/team/cardBackgrounds'
 import { frameReach, SLOT_RESERVE, type FrameReach } from '@/components/team/AwardFrame'
 import { LobbyFlames } from '@/components/team/LobbyFlames'
+import { useTeamAuraTier } from '@/components/team/useTeamAura'
 import { awardStreak } from '@/lib/cardAwardCore'
 import { awardFrameOf } from '@/lib/cardAwardCore'
 const NO_LOOKS: MemberLook[] = []
@@ -52,7 +53,7 @@ interface RosterTabProps {
    *  shrink to fit the window's height (a 1 : 1.75 card under the header and the action row). */
   fill?: boolean
   /** 29/11 tryouts: starters and subs. With a starter set, only the starters get a card; the others are listed under the cards. */
-  lineup?: { roster: RosterEntry[]; panel: ReactNode }
+  lineup?: { roster: RosterEntry[]; panel?: ReactNode }
   /**
    * Refonte v2 (v2/27): what shows under a starter's card (champions, last 5 results, KDA). The Lobby passes it; until
    * Back serves that data it returns null and nothing is drawn (no empty boxes, no fake numbers).
@@ -60,6 +61,8 @@ interface RosterTabProps {
   cardFooter?: (member: TeamMember) => ReactNode
   /** Lot 9: the status frames a member holds (lineup, captain, trial, new, review streak); the awards are added here. */
   framesOf?: (member: TeamMember) => CardFrameId[]
+  /** Lot 26: « Palmarès » on a card's back (the Lobby passes it for members with an account). */
+  onPalmares?: (member: TeamMember) => (() => void) | undefined
 }
 
 /** Looks the members of my cloud groups shared (empty when signed out). */
@@ -73,7 +76,7 @@ function useMemberLooks(): MemberLook[] {
   return q.data ?? NO_LOOKS
 }
 
-export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = false, lineup, cardFooter, framesOf }: RosterTabProps) {
+export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = false, lineup, cardFooter, framesOf, onPalmares }: RosterTabProps) {
   const { t } = useTranslation()
   const [editingId, setEditingId] = useState<string | null>(null)
   /** #46.2: the card whose first champions (masteries, a few seconds) are being read. */
@@ -110,6 +113,8 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
   // Weekly awards: reloaded when the roster changes.
   const rosterKey = (team?.members ?? []).map((m) => m.id).join(',')
   const awards = useWeeklyAwards(team?.id, rosterKey)
+  // The team aura (DECISIONS 05/12): one tier for the whole roster.
+  const auraTier = useTeamAuraTier(team?.groupId)
   const holdersOf = useMemo(() => {
     const by = new Map<string, AwardHolder[]>()
     for (const h of awards?.holders ?? []) by.set(h.memberId, [...(by.get(h.memberId) ?? []), h])
@@ -206,6 +211,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
         key={member.id}
         member={member}
         role={role}
+        onPalmares={onPalmares?.(member)}
         look={lookForMember(member, lookSources)}
         champions={best}
         team={{ name: team.name, tag: team.tag, logoUrl }}
@@ -218,6 +224,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
         totals={awards?.totals[member.id]}
         frames={heldOf(member)}
         frameChoice={own ? frameChoice : null}
+        auraTier={auraTier}
         nameOf={nameOf}
         fetching={fetching || quickId === member.id}
         onFetch={canFetch ? () => { void fetchChampions(member) } : null}
@@ -262,19 +269,24 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
 
   return (
     <TooltipProvider delayDuration={150}>
-      <div className={fill ? 'flex flex-1 flex-col gap-3' : 'space-y-3'}>
+      <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-hextech-text-dim">{t('team.roster.fromGroup')}</p>
           <div className="flex flex-wrap gap-2">{actions}</div>
         </div>
 
+        {/* In a page that fills the window (DECISIONS 05/12: no page scroll), the cards and the subs share the room
+            left: the subs' panel takes what the cards leave (its own scroll); when the cards themselves need more
+            (two rows at 1024), this whole area scrolls inside, never the page. The cards keep their size. */}
+        <div className={fill ? 'relative min-h-0 flex-1' : 'contents'}>
+        <div className={fill ? 'absolute inset-0 flex flex-col gap-3 overflow-y-auto overflow-x-hidden' : 'contents'} data-testid={fill ? 'roster-area' : undefined}>
         {/* Room for the award frames (30/11): each card sits in a slot as wide as its OWN frame reaches past it
             (frameReach), and as tall as its own crown above plus the deepest frame of this Lobby below; the slots wrap,
             bottoms aligned. So the cards keep their 250 px, two frames never touch, and a tall crown (the triple) only
             raises its own row. */}
         <div
           ref={flamesRoot}
-          className={cn('relative flex flex-wrap items-end justify-center gap-x-4 gap-y-4 [container-type:inline-size] [--cols:2] sm:[--cols:3] lg:[--cols:4] xl:[--cols:5]', fill && 'my-auto w-full')}
+          className={cn('relative flex flex-wrap items-end justify-center gap-x-4 gap-y-4 [container-type:inline-size] [--cols:2] sm:[--cols:3] lg:[--cols:4] xl:[--cols:5]', fill && 'my-auto w-full shrink-0')}
           style={{
             // Under 18.5rem of header, tabs, actions and the flames' headroom, a card is 1.75 times as tall as it is wide.
             ...(fill ? { ['--card-max' as string]: 'min(250px, calc((100dvh - 18.5rem) / 1.75))' } : {}),
@@ -299,7 +311,14 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
             </div>
           ))}
         </div>
-        {lineup?.panel}
+        {/* The subs and trials: in a page that fills the window, their own scrolling panel under the cards. */}
+        {lineup?.panel && (fill ? (
+          <div className="relative min-h-[52px] flex-1" data-testid="lineup-scroll">
+            <div className="absolute inset-0 overflow-y-auto pr-1">{lineup.panel}</div>
+          </div>
+        ) : lineup.panel)}
+        </div>
+        </div>
         {picking && (() => {
           const member = members.find((m) => m.id === picking.memberId)
           if (!member) return null

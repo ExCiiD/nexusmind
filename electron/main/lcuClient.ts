@@ -125,3 +125,24 @@ export const lcuGameflowPhase = async (): Promise<string | null> => {
   return typeof phase === 'string' && /^[A-Za-z]{1,32}$/.test(phase) ? phase : null
 }
 export const lcuRecentGames = (count = 20) => lcuGet(`/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=${Math.min(Math.max(1, count), 50)}`)
+
+// ── 05/12/2026 · The player's own season peak (DECISIONS 05/12, LFT announcement) ──────────────────────────────────
+// Two fixed GETs, outside the lcuGet whitelist so no caller can name a puuid: the logged-in summoner, then the
+// ranked-stats of THAT puuid only. The client's raw puuid stays in this function: never returned, logged or stored
+// (Cyber M1). The caller gets the Riot ID (to check it is the app's player) and the raw answer to parse.
+const CURRENT_SUMMONER_PATH = '/lol-summoner/v1/current-summoner'
+const LCU_PUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** The logged-in player's Riot ID and their ranked-stats answer; null when the client does not answer. */
+export async function lcuMyRankedStats(lock: Lockfile | null = readLockfile()): Promise<{ gameName: string; tagLine: string; stats: unknown } | null> {
+  if (!lock) return null
+  const me = await send(lock, 'GET', CURRENT_SUMMONER_PATH, null)
+  const s = me && me.status === 200 ? me.json : null
+  if (!s || typeof s !== 'object') return null
+  const puuid = typeof s.puuid === 'string' ? s.puuid.toLowerCase() : ''
+  const gameName = typeof s.gameName === 'string' ? s.gameName.slice(0, 64) : ''
+  const tagLine = typeof s.tagLine === 'string' ? s.tagLine.slice(0, 16) : ''
+  if (!LCU_PUUID.test(puuid) || !gameName || !tagLine) return null
+  const r = await send(lock, 'GET', `/lol-ranked/v1/ranked-stats/${puuid}`, null)
+  return r && r.status === 200 && r.json ? { gameName, tagLine, stats: r.json } : null
+}

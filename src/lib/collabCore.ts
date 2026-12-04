@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { CUSTOM_OBJECTIVE_ID } from './collab'
 import type {
   AssignedObjective,
+  CoachLevel,
   Group,
   GroupKind,
   GroupLogoImage,
@@ -64,12 +65,14 @@ export async function listMyGroups(sb: SupabaseClient, uid: string): Promise<Gro
       name: g.name,
       kind: g.kind as GroupKind,
       logoUrl: g.logo_url ?? null,
+      ...(g.referent_manager !== undefined ? { referentManager: g.referent_manager ?? null } : {}),
       myRole: memberships!.find((m) => m.group_id === g.id)!.role as GroupRole,
       ...staffRolesField('myStaffRoles', memberships!.find((m) => m.group_id === g.id)!.staff_roles),
       ...alsoPlaysField('myAlsoPlays', memberships!.find((m) => m.group_id === g.id)!.also_plays),
+      ...coachLevelField('myCoachLevel', memberships!.find((m) => m.group_id === g.id)!.coach_level),
       members: (members.data ?? [])
         .filter((m) => m.group_id === g.id)
-        .map((m) => ({ userId: m.user_id, role: m.role as GroupRole, isCaptain: !!m.is_captain, displayName: m.display_name, riotId: m.riot_id, ...(m.puuid !== undefined ? { puuid: m.puuid, puuidStatus: m.puuid_status ?? null } : {}), ...staffRolesField('staffRoles', m.staff_roles), ...alsoPlaysField('alsoPlays', m.also_plays), joinedAt: m.joined_at })),
+        .map((m) => ({ userId: m.user_id, role: m.role as GroupRole, isCaptain: !!m.is_captain, displayName: m.display_name, riotId: m.riot_id, ...(m.puuid !== undefined ? { puuid: m.puuid, puuidStatus: m.puuid_status ?? null } : {}), ...staffRolesField('staffRoles', m.staff_roles), ...alsoPlaysField('alsoPlays', m.also_plays), ...coachLevelField('coachLevel', m.coach_level), joinedAt: m.joined_at })),
       sharing: {
         shareReviews: share?.share_reviews ?? true,
         shareStats: share?.share_stats ?? true,
@@ -82,7 +85,7 @@ export async function listMyGroups(sb: SupabaseClient, uid: string): Promise<Gro
   })
 }
 
-type MemberRow = { group_id: string; user_id: string; role: string; is_captain: boolean; display_name: string | null; riot_id: string | null; puuid?: string | null; puuid_status?: PuuidStatus | null; staff_roles?: string[] | null; also_plays?: boolean | null; joined_at: string }
+type MemberRow = { group_id: string; user_id: string; role: string; is_captain: boolean; display_name: string | null; riot_id: string | null; puuid?: string | null; puuid_status?: PuuidStatus | null; staff_roles?: string[] | null; also_plays?: boolean | null; coach_level?: string | null; joined_at: string }
 const MEMBER_SELECT = 'group_id, user_id, role, is_captain, display_name, riot_id, joined_at'
 type DbResult<T> = { data: T | null; error: { message: string; code?: string } | null }
 
@@ -95,12 +98,18 @@ function staffRolesField<K extends string>(key: K, raw: string[] | null | undefi
   return { [key]: roles } as { [P in K]?: StaffRole[] }
 }
 
+/** Lot 25: `{ [key]: level }` when the coach_level column was read (null for a member who is not a coach), {} before. */
+function coachLevelField<K extends string>(key: K, raw: string | null | undefined): { [P in K]?: CoachLevel | null } {
+  if (raw === undefined) return {}
+  return { [key]: raw === 'head' || raw === 'assistant' ? raw : null } as { [P in K]?: CoachLevel | null }
+}
+
 /** `{ [key]: flag }` when the also_plays column was read, {} before the migration (field left out). */
 function alsoPlaysField<K extends string>(key: K, raw: boolean | null | undefined): { [P in K]?: boolean } {
   return (raw === undefined ? {} : { [key]: raw === true }) as { [P in K]?: boolean }
 }
 
-type MembershipRow = { group_id: string; role: string; staff_roles?: string[] | null; also_plays?: boolean | null }
+type MembershipRow = { group_id: string; role: string; staff_roles?: string[] | null; also_plays?: boolean | null; coach_level?: string | null }
 
 /**
  * A select whose newest columns may not exist yet on the database (migration not applied). A missing column answers
@@ -125,7 +134,7 @@ async function selectWithOptionalColumns<T>(
 /** My memberships, with my staff roles and also_plays once the #39 migration is in (before it the columns are missing). */
 function selectMemberships(sb: SupabaseClient, uid: string): Promise<DbResult<MembershipRow[]>> {
   return selectWithOptionalColumns<MembershipRow[]>((cols) => sb.from('group_members').select(cols).eq('user_id', uid),
-    'group_id, role', [['staff_roles'], ['also_plays']])
+    'group_id, role', [['staff_roles'], ['also_plays'], ['coach_level']])
 }
 
 /** The groups' members, with the newest columns the database has: puuid (#38, member_puuid) and staff_roles
@@ -133,17 +142,16 @@ function selectMemberships(sb: SupabaseClient, uid: string): Promise<DbResult<Me
  *  stable key: a Riot ID changes when the player renames. */
 async function selectMembers(sb: SupabaseClient, ids: string[]): Promise<DbResult<MemberRow[]>> {
   return selectWithOptionalColumns<MemberRow[]>((cols) => sb.from('group_members').select(cols).in('group_id', ids),
-    MEMBER_SELECT, [['puuid', 'puuid_status'], ['staff_roles'], ['also_plays']])
+    MEMBER_SELECT, [['puuid', 'puuid_status'], ['staff_roles'], ['also_plays'], ['coach_level']])
 }
 
-type GroupRow = { id: string; name: string; kind: string; logo_url?: string | null }
+type GroupRow = { id: string; name: string; kind: string; logo_url?: string | null; referent_manager?: string | null }
 
 /** The groups' rows, with their logo once the group_logos migration is in
  *  (before it the column is missing: list them without). */
 async function selectGroups(sb: SupabaseClient, ids: string[]): Promise<{ data: GroupRow[] | null; error: { message: string; code?: string } | null }> {
-  const withLogo = await sb.from('groups').select('id, name, kind, logo_url').in('id', ids)
-  if (withLogo.error?.code === '42703') return sb.from('groups').select('id, name, kind').in('id', ids)
-  return withLogo
+  // Lot 25: the referent manager once 20261204150000_planning_staff_roles is in.
+  return selectWithOptionalColumns<GroupRow[]>((cols) => sb.from('groups').select(cols).in('id', ids), 'id, name, kind', [['logo_url'], ['referent_manager']])
 }
 
 // ── Team logos (Coaching → Groupes, player cards) ───────────────────────────
@@ -372,6 +380,24 @@ export async function setMemberStaffRoles(sb: SupabaseClient, groupId: string, u
     fail(error, 'set member staff roles failed')
   }
   return ((data as string[] | null) ?? []).filter((r): r is StaffRole => (STAFF_ROLE_VALUES as readonly string[]).includes(r))
+}
+
+/** Lot 25, owner only: a coach's level (set_member_coach_level). Errors: FORBIDDEN, NOT_A_COACH, INVALID. */
+export async function setMemberCoachLevel(sb: SupabaseClient, groupId: string, userId: string, level: CoachLevel): Promise<void> {
+  const { error } = await sb.rpc('set_member_coach_level', { p_group: groupId, p_user: userId, p_level: level })
+  if (error) {
+    for (const code of ['NOT_A_COACH', 'INVALID']) if (error.message?.includes(code)) throw new Error(code)
+    fail(error, 'set coach level failed')
+  }
+}
+
+/** Lot 25, owner only: the group's referent manager, null for none (set_referent_manager). Errors: FORBIDDEN, NOT_A_MANAGER. */
+export async function setReferentManager(sb: SupabaseClient, groupId: string, userId: string | null): Promise<void> {
+  const { error } = await sb.rpc('set_referent_manager', { p_group: groupId, p_user: userId })
+  if (error) {
+    if (error.message?.includes('NOT_A_MANAGER')) throw new Error('NOT_A_MANAGER')
+    fail(error, 'set referent manager failed')
+  }
 }
 
 /** An owner says whether they also play, for themself only (enforced by the `set_my_also_plays` RPC). */

@@ -6,15 +6,15 @@
  * their counts). Each line has « ▶ Revoir » at the exact timer; the chosen moment shows on the minimap with what
  * Engine read, « Revoir à 12:30 » and, for the coach, « Ajouter à l'ordre du jour ».
  */
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/useToast'
 import { MiniMap } from '@/components/MicroReview/MiniMap'
 import { BARON_PIT, DRAGON_PIT, type Point } from '@/lib/microReview/geometry'
-import { Choice, MenuFilter, MomentLine, Panel, RevoirButton, momentTone, useMomentLabel } from './sessionsUi'
-import { MOMENT_KINDS, clockOf, filterMoments, type Moment, type MomentKind } from './sessionsView'
+import { Choice, MenuFilter, MomentLine, Panel, RevoirButton, lostLanes, lostWhy, momentTone, useMomentLabel } from './sessionsUi'
+import { MOMENT_KINDS, clockOf, filterMoments, lostFightsMissing, type Moment, type MomentKind } from './sessionsView'
 import { addToNextAgenda } from './useSessionsData'
 import type { SessionsCtx } from './sessionsCtx'
 
@@ -92,15 +92,32 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
   }, [ctx.review, ctx.me, t])
   const sessionsCount = new Set(list.map((m) => m.sessionId)).size
   const who = (m: Moment) => (m.memberId == null ? t('sessionsPage.team') : m.memberId === ctx.me ? t('sessionsPage.you') : m.playerName ?? '—')
+  // 05/12: the detail column is as wide as the minimap needs to fill its height (a square), between 19 rem and 55 % of the
+  // row; the list takes the rest. No empty band around the map, none at the right of the page.
+  const grid = useRef<HTMLDivElement>(null)
+  const [want, setWant] = useState<number | null>(null)
+  const [gridW, setGridW] = useState(0)
+  useLayoutEffect(() => {
+    const el = grid.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setGridW(el.clientWidth))
+    ro.observe(el)
+    setGridW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
+  // 05/12: games whose summary predates the lost-fights block: their fights are unknown, not zero.
+  const missing = lostFightsMissing(ctx.review, f.session)
+  const side = want && gridW ? Math.round(Math.min(gridW * 0.55, Math.max(304, want))) : null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="sessions-moments">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2">
         <MenuFilter label={t('sessionsPage.moments.player')} value={f.player ?? 'all'}
           options={[{ id: 'all', label: t('sessionsPage.moments.everyone') }, { id: 'team', label: t('sessionsPage.team') }, ...players]}
           onChange={(v) => f.setPlayer(v === 'all' ? null : v)} />
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label={t('sessionsPage.moments.kind')}>
-          <span className="text-[12px] text-ink-low">{t('sessionsPage.moments.kind')}</span>
+        {/* 05/12: the pills flow on the Joueur line (6 kinds now): one line less at 1024. */}
+        <span className="contents" role="group" aria-label={t('sessionsPage.moments.kind')}>
+          <span className="ml-2.5 text-[12px] text-ink-low">{t('sessionsPage.moments.kind')}</span>
           {MOMENT_KINDS.map((k) => {
             const on = f.kinds.has(k)
             const n = base.filter((m) => m.kind === k).length
@@ -111,9 +128,15 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
               </button>
             )
           })}
+          {missing > 0 && (
+            <span className="text-[12px] text-ink-low" title={t('sessionsPage.moments.reextractHint')}>
+              {t('sessionsPage.moments.reextract', { count: missing })}
+            </span>
+          )}
         </span>
       </div>
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(19rem,1fr)]">
+      <div ref={grid} className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_var(--moment-side)]"
+        style={{ ['--moment-side' as string]: side ? `${side}px` : 'minmax(19rem,0.6fr)' }}>
         <Panel title={t('sessionsPage.moments.title')} meta={t('sessionsPage.moments.meta', { count: list.length, sessions: sessionsCount })} testId="moments-list" className="min-h-[24rem] lg:min-h-0">
           {ctx.reviewLoading && ctx.moments.length === 0 ? <p className="text-[13px] text-ink-low">{t('sessionsPage.loading')}</p>
             : list.length === 0 ? <p className="text-[13px] text-ink-low">{t('sessionsPage.moments.none')}</p> : (
@@ -125,7 +148,7 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
             </div>
           )}
         </Panel>
-        {selected ? <MomentCard ctx={ctx} m={selected} title={`${who(selected)} · ${label(selected)}`} /> : <Panel title={t('sessionsPage.moments.pick')}><p className="text-[13px] text-ink-low">—</p></Panel>}
+        {selected ? <MomentCard ctx={ctx} m={selected} title={`${who(selected)} · ${label(selected)}`} onWidth={setWant} /> : <Panel title={t('sessionsPage.moments.pick')}><p className="text-[13px] text-ink-low">—</p></Panel>}
       </div>
     </div>
   )
@@ -134,12 +157,33 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
 /** Where the moment shows on the map: the death's position, the objective's pit, nothing for a fight (Engine gives no spot). */
 function pointOf(m: Moment): Point | null {
   if (m.death && m.death.x != null && m.death.y != null) return { x: m.death.x, y: m.death.y }
+  if (m.lost && m.lost.x != null && m.lost.y != null) return { x: m.lost.x, y: m.lost.y }
   if (m.objective) return m.objective.kind === 'dragon' || m.objective.kind === 'elder' ? DRAGON_PIT : BARON_PIT
   return null
 }
 
-function MomentCard({ ctx, m, title }: { ctx: SessionsCtx; m: Moment; title: string }) {
+/** The minimap's box: the card's width that makes the map (a square, 8 px inside the box) as tall as the box. */
+function useSquareWidth(onWidth?: (w: number) => void) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    const card = el?.closest('[data-testid="moment-card"]') as HTMLElement | null
+    if (!el || !card || !onWidth) return
+    const measure = () => {
+      const square = el.clientHeight - 16
+      if (square > 0) onWidth(card.offsetWidth - el.clientWidth + square + 16)
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    measure()
+    return () => ro.disconnect()
+  }, [onWidth])
+  return box
+}
+
+function MomentCard({ ctx, m, title, onWidth }: { ctx: SessionsCtx; m: Moment; title: string; onWidth?: (w: number) => void }) {
   const { t } = useTranslation()
+  const mapBox = useSquareWidth(onWidth)
   const { toast } = useToast()
   const [adding, setAdding] = useState(false)
   const where = `${ctx.sessionShort(m.sessionId)} · G${m.gameIndex} · ${clockOf(m.atSec)}`
@@ -152,6 +196,13 @@ function MomentCard({ ctx, m, title }: { ctx: SessionsCtx; m: Moment; title: str
     rows.push([t('sessionsPage.card.reading'), d.reason ? t(`teamCollective.deathReason.${d.reason}`) : '—'])
     rows.push([t('sessionsPage.card.phase'), d.early ? t('sessionsPage.card.before14') : t('sessionsPage.card.after14')])
   }
+  if (m.lost) {
+    const l = m.lost
+    rows.push([t('sessionsPage.card.lanes'), l.lanes.length ? lostLanes(l.lanes) : '—'])
+    rows.push([t('sessionsPage.card.balance'), t('sessionsPage.detail.fight', { kills: l.kills, deaths: l.deaths })])
+    rows.push([t('sessionsPage.card.players'), t('sessionsPage.card.playersValue', { ours: l.involvedOurs, theirs: l.involvedTheirs })])
+    rows.push([t('sessionsPage.card.lostBy'), lostWhy(t, l)])
+  }
   if (m.fight) {
     rows.push([t('sessionsPage.card.fight'), t('sessionsPage.detail.fight', { kills: m.fight.kills, deaths: m.fight.deaths })])
     rows.push([t('sessionsPage.card.after'), t('sessionsPage.card.nothingTaken')])
@@ -160,8 +211,8 @@ function MomentCard({ ctx, m, title }: { ctx: SessionsCtx; m: Moment; title: str
   if (m.objective) {
     const o = m.objective
     rows.push([t('sessionsPage.card.objective'), t(`sessionsPage.objective.${o.kind}`)])
-    rows.push([t('sessionsPage.card.wards'), o.wardsKnown ? t('sessionsPage.card.wardsValue', { placed: o.wardsPlaced, cleared: o.wardsCleared }) : '—'])
-    if (o.prio) rows.push([t('sessionsPage.card.prio'), `${t(`sessionsPage.prio.${o.prio.side.state}`)} · ${t('sessionsPage.card.mid')} ${t(`sessionsPage.prio.${o.prio.mid.state}`)}`])
+    rows.push([t('sessionsPage.card.wards'), o.wardsKnown === true ? t('sessionsPage.card.wardsValue', { placed: o.wardsPlaced ?? 0, cleared: o.wardsCleared ?? 0 }) : '—'])
+    if (o.prio?.side && o.prio?.mid) rows.push([t('sessionsPage.card.prio'), `${t(`sessionsPage.prio.${o.prio.side.state}`)} · ${t('sessionsPage.card.mid')} ${t(`sessionsPage.prio.${o.prio.mid.state}`)}`])
     rows.push([t('sessionsPage.card.crossmap'), o.verdict ? t(`sessionsPage.verdict.${o.verdict}`) : '—'])
   }
   const add = async () => {
@@ -173,7 +224,7 @@ function MomentCard({ ctx, m, title }: { ctx: SessionsCtx; m: Moment; title: str
   }
   return (
     <Panel title={title} meta={where} testId="moment-card" className="min-h-[26rem] lg:min-h-0">
-      <div className="relative min-h-[12rem] flex-1 overflow-hidden rounded-md border border-rule">
+      <div ref={mapBox} className="relative min-h-[12rem] flex-1 lg:min-h-[8rem] overflow-hidden rounded-md border border-rule">
         <div className="absolute inset-0 flex items-center justify-center p-2">
           <div className="aspect-square h-full max-h-full max-w-full"><MiniMap position={point} team={m.side === 'red' ? 200 : 100} /></div>
         </div>

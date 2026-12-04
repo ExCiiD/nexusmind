@@ -36,6 +36,8 @@ export interface QueueRank {
   lp: number
   wins: number
   losses: number
+  /** 05/12: the client's season peak has no LP, wins or losses (0 here, never shown). */
+  lpUnknown?: boolean
 }
 
 export interface PlayerRanks {
@@ -174,7 +176,7 @@ export function rankLabel(
   if (!rank) return opts.unranked ?? 'Unranked'
   const name = (opts.tierName ?? ((t: Tier) => TIER_NAMES_EN[t]))(rank.tier)
   const head = rank.division ? `${name} ${rank.division}` : name
-  return opts.lp ? `${head} · ${rank.lp} LP` : head
+  return opts.lp && !rank.lpUnknown ? `${head} · ${rank.lp} LP` : head
 }
 
 /** Riot's emblem of the tier, as the client shows it (Community Dragon).
@@ -188,8 +190,10 @@ export function rankEmblemUrl(tier: Tier): string {
 /** The highest rank read in a queue since the season started, and the day
  *  the readings start (« peak depuis le 12/11 »). */
 export interface PeakRank extends QueueRank {
-  /** First reading of the season kept for this queue, ms. */
+  /** First reading of the season kept for this queue, ms (for a client season peak: when it was read). */
   since: number
+  /** 05/12: the peak of the season read in the League client (tier and division only), not from the readings. */
+  season?: boolean
 }
 
 export interface PlayerPeaks {

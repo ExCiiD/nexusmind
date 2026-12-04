@@ -4,11 +4,12 @@
  * - the top band (sessions, V–D record WITHOUT percentage, session objectives held, reviews) from the rows;
  * - the moments to rewatch, read from Engine's figures as they are (no second computation): our deaths (player
  *   events: early / isolated as the player sheet groups them), fights won without conversion (fightConversion items),
- *   objectives lost (setup items, with the crossmap verdict when Engine gave one for that objective).
+ *   objectives lost (setup items, with the crossmap verdict when Engine gave one for that objective);
+ * - 05/12: the teamfights and skirmishes lost (review.team.events.lostFights, Engine's grouping of 15 s / 3 000 u).
  */
 import type { HistoryPeriod, SessionKind, TeamSessionHistoryRow } from '@/lib/teamSessionHistory'
 import type { ReviewPeriod, ReviewPlayerEvent, SessionsReview } from '@/lib/sessionsReviewCore'
-import type { SetupKind, SetupPrio } from '@/lib/teamCollectiveStatsCore'
+import type { LostFightItem, SetupKind, SetupPrio } from '@/lib/teamCollectiveStatsCore'
 import type { DeathReason, MapZone } from '@/lib/playerSessionStatsCore'
 import type { CrossVerdict } from '@/lib/microReview/objectiveRules'
 
@@ -69,7 +70,7 @@ export function bandOf(rows: readonly TeamSessionHistoryRow[]): SessionsBand {
 
 // ── Moments ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const MOMENT_KINDS = ['isolated', 'early', 'fight', 'objective'] as const
+export const MOMENT_KINDS = ['isolated', 'early', 'teamfight', 'skirmish', 'fight', 'objective'] as const
 export type MomentKind = (typeof MOMENT_KINDS)[number]
 
 export interface Moment {
@@ -90,12 +91,20 @@ export interface Moment {
   death?: { champion: string | null; killer: string | null; assisters: number; zone: MapZone | null; reason: DeathReason | null; early: boolean; x: number | null; y: number | null }
   fight?: { kills: number; deaths: number; enemyCampsTaken: number | null; platesTaken: number | null }
   objective?: { kind: SetupKind; verdict: CrossVerdict | null; wardsPlaced: number; wardsCleared: number; wardsKnown: boolean; prio: SetupPrio | null }
+  /** 05/12: a teamfight or a skirmish we lost (its time is its first kill). */
+  lost?: Pick<LostFightItem, 'type' | 'kills' | 'deaths' | 'lanes' | 'involvedOurs' | 'involvedTheirs' | 'lostBy' | 'enemyPlates' | 'enemyObjective' | 'x' | 'y'>
 }
 
 /** Seconds of lead before a moment that has no Engine seek time (same as VOD_LEAD_SEC). */
 const LEAD_SEC = 10
 /** A crossmap verdict belongs to the lost objective of the same game and kind taken within this many seconds. */
 const SAME_OBJECTIVE_SEC = 5
+
+/** 05/12: the games of the review (in a session, or all) whose stored summary has no lost-fights block yet: « à ré-extraire ». */
+export function lostFightsMissing(review: SessionsReview | null, sessionId: string | null = null): number {
+  if (!review) return 0
+  return review.games.filter((g) => (!sessionId || g.sessionId === sessionId) && !g.remake && g.blocks.lostFights !== true).length
+}
 
 export function momentsOf(review: SessionsReview | null): Moment[] {
   if (!review) return []
@@ -120,6 +129,17 @@ export function momentsOf(review: SessionsReview | null): Moment[] {
         id: `f:${f.gameId}:${f.atSec}`, kind: 'fight', sessionId: f.sessionId, gameId: f.gameId, gameIndex: f.gameIndex, playedAt: f.playedAt,
         atSec: f.atSec, seekSec: Math.max(0, f.atSec - LEAD_SEC), memberId: null, playerName: null, side: sideOf.get(f.gameId) ?? null,
         fight: { kills: f.kills, deaths: f.deaths, enemyCampsTaken: f.enemyCampsTaken, platesTaken: f.platesTaken },
+      })
+    }
+    // A game whose summary has no fight block gives no lost fight here: « unknown », said apart (lostFightsMissing).
+    for (const f of team.events.lostFights ?? []) {
+      out.push({
+        id: `l:${f.gameId}:${f.startSec}`, kind: f.type === 'teamfight' ? 'teamfight' : 'skirmish', sessionId: f.sessionId, gameId: f.gameId, gameIndex: f.gameIndex, playedAt: f.playedAt,
+        atSec: f.startSec, seekSec: Math.max(0, f.startSec - LEAD_SEC), memberId: null, playerName: null, side: sideOf.get(f.gameId) ?? null,
+        lost: {
+          type: f.type, kills: f.kills, deaths: f.deaths, lanes: f.lanes ?? [], involvedOurs: f.involvedOurs, involvedTheirs: f.involvedTheirs,
+          lostBy: f.lostBy, enemyPlates: f.enemyPlates ?? 0, enemyObjective: !!f.enemyObjective, x: f.x ?? null, y: f.y ?? null,
+        },
       })
     }
     for (const s of team.events.setups) {

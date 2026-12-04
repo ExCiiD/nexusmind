@@ -19,7 +19,7 @@ import {
 } from './playerSessionStatsCore'
 import type { LaneRead, PrioContext, PrioProof, PrioState } from './microReview/objectiveRules'
 import type { PrioTally } from './objectiveRuleFigures'
-import { JUNGLE_CS_PER_CAMP, enemyJungleCsIn } from './microReview/sessionSheetRules'
+import { JUNGLE_CS_PER_CAMP, enemyJungleCsIn, type FightLane, type FightLoss } from './microReview/sessionSheetRules'
 import { matchParticipantToMember, participantName, type RiotIdMember, type RiotMatchParticipant } from './teamSessionStatsCore'
 import { loadSessionMembers, sideIdentity } from './sessionRosterCore'
 
@@ -155,6 +155,8 @@ export interface GameCollective {
   goldLead: GoldLead | null
   /** « Conversion fight » (ex « conversion », renamed 03/12). */
   fightConversion: Conversion | null
+  /** 05/12: lost teamfights and skirmishes. Null without the summary's fight block. */
+  lostFights?: LostFightItem[] | null
   /** Null without a timeline. 03/12: built without ward events too (`wardsKnown` false), for the prio. */
   setup: Setup | null
   deaths: DeathBreakdown | null
@@ -273,23 +275,31 @@ const teamOfPid = (tp: TimelinePlayers, pid: number): number | null => tp.player
  * (when the source logs them) and enemy jungle camps (when the summary has the enemy jungle CS of our players).
  */
 export function buildConversion(tp: TimelinePlayers, us: 100 | 200): Conversion {
-  const kills = [...tp.kills].sort((a, b) => a.t - b.t)
-  const fights: TimelineKillEvent[][] = []
-  for (const k of kills) {
-    const last = fights[fights.length - 1]
-    if (last && k.t - last[last.length - 1].t <= FIGHT_GAP_MS) last.push(k)
-    else fights.push([k])
+  // 05/12 (user's choice): the won fights of the summary's fight block (sessionSheetRules.fightReads: time + distance
+  // grouping, one status per fight, a fight lost by plates is not « won »). Older summaries: the time-only grouping.
+  const won: Array<{ end: number; kills: number; deaths: number }> = []
+  if (Array.isArray(tp.fights)) {
+    for (const f of tp.fights) if (f.status === 'won') won.push({ end: f.t1, kills: f.kills, deaths: f.deaths })
+  } else {
+    const kills = [...tp.kills].sort((a, b) => a.t - b.t)
+    const fights: TimelineKillEvent[][] = []
+    for (const k of kills) {
+      const last = fights[fights.length - 1]
+      if (last && k.t - last[last.length - 1].t <= FIGHT_GAP_MS) last.push(k)
+      else fights.push([k])
+    }
+    for (const f of fights) {
+      const ourKills = f.filter((k) => teamOfPid(tp, k.victim) !== us && teamOfPid(tp, k.victim) !== null).length
+      const ourDeaths = f.filter((k) => teamOfPid(tp, k.victim) === us).length
+      if (ourKills - ourDeaths >= FIGHT_WON_NET_KILLS) won.push({ end: f[f.length - 1].t, kills: ourKills, deaths: ourDeaths })
+    }
   }
   const ours = (tp.objectives ?? []).filter((o) => o.teamId === us)
   const platesKnown = !!tp.sources?.plates && Array.isArray(tp.plates)
   const ourSeries = tp.players.filter((p) => p.teamId === us)
   const campSeries = ourSeries.length > 0 && ourSeries.every((p) => Array.isArray(p.ejcs)) ? ourSeries.map((p) => p.ejcs!) : null
   const items: FightItem[] = []
-  for (const f of fights) {
-    const ourKills = f.filter((k) => teamOfPid(tp, k.victim) !== us && teamOfPid(tp, k.victim) !== null).length
-    const ourDeaths = f.filter((k) => teamOfPid(tp, k.victim) === us).length
-    if (ourKills - ourDeaths < FIGHT_WON_NET_KILLS) continue
-    const end = f[f.length - 1].t
+  for (const { end, kills: ourKills, deaths: ourDeaths } of won) {
     const inWindow = (t: number) => t > end - 1 && t <= end + CONVERSION_WINDOW_MS
     const taken = ours.filter((o) => inWindow(o.t))
     const next = taken[0]
@@ -307,6 +317,35 @@ export function buildConversion(tp: TimelinePlayers, us: 100 | 200): Conversion 
     fightsWon: items.length, converted: items.filter((i) => i.converted).length, byObjective: items.filter((i) => i.objective).length,
     enemyCampsTaken: campSeries ? total((i) => i.enemyCampsTaken) : null, platesTaken: platesKnown ? total((i) => i.platesTaken) : null, items,
   }
+}
+
+/** 05/12: a fight lost by our team, teamfight or skirmish (« À revoir », docs/notes/RAPPORT_FIGHTS_A_REVOIR_05-12.md). */
+export interface LostFightItem {
+  /** First and last kill (s). */
+  startSec: number
+  atSec: number
+  type: 'teamfight' | 'skirmish'
+  kills: number
+  deaths: number
+  lanes: FightLane[]
+  involvedOurs: number
+  involvedTheirs: number
+  lostBy: FightLoss
+  enemyPlates: number
+  enemyObjective: boolean
+  x: number | null
+  y: number | null
+}
+
+/** The lost teamfights and skirmishes of a game; null when the summary has no fight block (older summary). */
+export function buildLostFights(tp: TimelinePlayers): LostFightItem[] | null {
+  if (!Array.isArray(tp.fights)) return null
+  return tp.fights
+    .filter((f) => f.status === 'lost' && f.lostBy && (f.type === 'teamfight' || f.type === 'skirmish'))
+    .map((f) => ({
+      startSec: Math.round(f.t0 / 1000), atSec: Math.round(f.t1 / 1000), type: f.type as 'teamfight' | 'skirmish', kills: f.kills, deaths: f.deaths, lanes: f.lanes,
+      involvedOurs: f.involvedOurs, involvedTheirs: f.involvedTheirs, lostBy: f.lostBy!, enemyPlates: f.enemyPlates, enemyObjective: f.enemyObjective, x: f.x, y: f.y,
+    }))
 }
 
 const lanePrioOf = (r: LaneRead, lane: LanePrio['lane'], window: [number, number]): LanePrio =>
@@ -426,6 +465,7 @@ export function buildGameCollective(g: PlayerGameInput, gameIndex: number, membe
     objectives: ready ? fromTimeline(ready, teams, us) : fromMatchTotals(teams, us),
     goldLead: ready ? buildGoldLead(ready, us, win) : null,
     fightConversion: ready ? buildConversion(ready, us) : null,
+    lostFights: ready ? buildLostFights(ready) : null,
     setup: ready ? buildSetup(ready, us, teamVisionOf(ours as unknown as Array<Record<string, unknown>>)) : null,
     deaths: ready && ready.players.some((p) => p.x) ? buildDeathBreakdown(ready, ourPids, new Map(ours.map((p) => [p.participantId as number, { player: matchParticipantToMember(p, members)?.displayName ?? participantName(p), champion: String((p as { championName?: unknown }).championName ?? '') }])), gameIndex, { gameId: g.id, matchId: g.matchId }) : null,
     rules: ready ? ruleCountsOf(ready.objectiveRules, null, contextOfQueue((match as { info?: { queueId?: unknown } } | null)?.info?.queueId)) : null,

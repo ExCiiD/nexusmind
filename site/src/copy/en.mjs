@@ -27,6 +27,7 @@ export default {
     teams: 'For teams',
     faq: 'FAQ',
     access: 'Request access',
+    login: 'Log in',
     menu: 'Menu',
   },
   hero: {

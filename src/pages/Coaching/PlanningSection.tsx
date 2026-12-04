@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { planCopyLastWeek, type CopyPlan } from '@/lib/planningCopyCore'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslation } from 'react-i18next'
-import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
+import { useRealtimeRefresh, useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, Link2, Loader2, Pencil, Plus, RotateCw, Trash2, Users, X } from 'lucide-react'
+import { CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, Link2, Loader2, Pencil, Plus, RotateCw, Send, Trash2, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey, type Group } from '@/lib/collab'
-import { canEditCalendar as canEditCalendarRole, isLegacyStaff } from '@/lib/permissions'
+import { isLegacyStaff } from '@/lib/permissions'
+import { canEditPlanning, pendingRequests, requestBlocks, type EventRequestV2 } from '@/lib/planningStaffView'
 import { isMatchKind } from '@/lib/matchEvent'
 import { MatchInspector } from '@/components/Planning/MatchInspector'
 import { eventsToICS, type AvailabilityException, type AvailabilityRule, type CalendarEvent, type CalendarSubscription, type CommonFreeWindow, type EventResponseStatus } from '@/lib/calendar'
@@ -23,8 +24,17 @@ import {
 import type { CalendarEventKind } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
 import { EventPopup, SESSION_KINDS } from '@/components/Planning/EventPopup'
-import { RequestEventDialog } from '@/components/Planning/RequestEventDialog'
-import { EventRequestsQueue } from '@/components/Planning/EventRequestsQueue'
+import { RequestsColumn } from '@/components/Planning/RequestsColumn'
+import type { Stage } from '@/lib/bracketCore'
+import type { Tournament } from '@/lib/tournaments'
+import { canManageTournaments } from '@/lib/tournamentView'
+import { useTournaments } from '@/components/Tournaments/useTournaments'
+import { TournamentPanel } from '@/components/Tournaments/TournamentPanel'
+import { TournamentWindow } from '@/components/Tournaments/TournamentWindow'
+import { ResultQuestionDialog } from '@/components/Tournaments/ResultQuestionDialog'
+import { RegularTournamentDialog } from '@/components/Tournaments/RegularTournamentDialog'
+import { OneshotTournamentDialog } from '@/components/Tournaments/OneshotTournamentDialog'
+import { OrganizeGamesDialog, type PlayDay } from '@/components/Tournaments/OrganizeGamesDialog'
 import { AnnouncementsCard } from '@/components/Planning/AnnouncementsCard'
 import { MyAvailabilityDialog } from '@/components/Planning/MyAvailabilityDialog'
 import { hmToMin } from '@/components/Planning/TimeSelect'
@@ -76,9 +86,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   const { toast } = useToast()
   const groupId = groups[0]?.id ?? null
   const group = groups.find((g) => g.id === groupId)
-  const myMember = group?.members.find((m) => m.userId === myUserId)
-  // The captain has the manager's hand on the planning (permissions.ts).
-  const canEdit = !!group && canEditCalendarRole(group.myRole, myMember?.isCaptain ?? false, group.myStaffRoles)
+  // The captain has the manager's hand on the planning (permissions.ts); Lot 25: not the assistant coach, who requests.
+  const canEdit = !!group && canEditPlanning(group, myUserId)
 
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const weekEnd = useMemo(() => { const d = new Date(weekStart); d.setDate(d.getDate() + 7); return d }, [weekStart])
@@ -138,9 +147,46 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   const [newSlot, setNewSlot] = useState<{ day: Date; startMin: number; endMin: number } | null>(null)
   const [myAvailOpen, setMyAvailOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
+  // Lot 25: « Demander un événement » (the same form, request mode), the staff's « Demandes » column and « Placer la demande ».
+  const [asking, setAsking] = useState(false)
+  const [placing, setPlacing] = useState<EventRequestV2 | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [showRequests, setShowRequests] = useState(false)
+  // Lot 26: tournaments (maquettes 52-tournoi-*): the column, the tournament's window, the result question, the dialogs.
+  const { bundle: tournaments } = useTournaments(groupId)
+  const manageTournaments = !!group && canManageTournaments(group)
+  const [tournamentPreset, setTournamentPreset] = useState<{ tournamentId: string; stage: Stage | null } | null>(null)
+  const [windowTid, setWindowTid] = useState<string | null>(null)
+  const [resultMatchId, setResultMatchId] = useState<string | null>(searchParams.get('tournamentResult'))
+  const [regularFor, setRegularFor] = useState<string | null>(null)
+  const [oneshotFor, setOneshotFor] = useState<string | null>(null)
+  const [organize, setOrganize] = useState<{ tid: string; days: PlayDay[]; attendees: string[] } | null>(null)
+  const [tourEvents, setTourEvents] = useState<Map<string, { startsAt: string; endsAt: string }>>(new Map())
+  const weekEventMap = useMemo(() => new Map((events ?? []).map((e) => [e.id, { startsAt: e.startsAt, endsAt: e.endsAt }])), [events])
+  const tournamentMatchOf = (eventId: string | null | undefined) => (eventId && tournaments ? tournaments.matches.find((m) => m.calendarEventId === eventId) ?? null : null)
+  // The tournament's own slots (its dates may cover other weeks), for « Notre parcours ».
+  useEffect(() => {
+    const tour = tournaments?.tournaments.find((x) => x.id === windowTid)
+    if (!tour || !groupId) return
+    let alive = true
+    const end = new Date(`${tour.endsOn}T23:59:59`)
+    window.api.calendarListEvents(groupId, new Date(`${tour.startsOn}T00:00:00`).toISOString(), end.toISOString())
+      .then((list) => { if (alive) setTourEvents(new Map(list.map((e) => [e.id, { startsAt: e.startsAt, endsAt: e.endsAt }]))) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [windowTid, tournaments, groupId])
+  const [focusRequest, setFocusRequest] = useState<string | null>(null)
+  const [requests, setRequests] = useState<EventRequestV2[]>([])
+  const loadRequests = useCallback(() => {
+    if (!groupId) { setRequests([]); return }
+    window.api.calendarListRequests(groupId).then(setRequests).catch(() => setRequests([]))
+  }, [groupId])
+  useEffect(() => { loadRequests() }, [loadRequests])
+  useSharedDataRefresh(['calendar'], loadRequests, { groupId, enabled: !!groupId })
+  // The requester sees theirs, the staff all of them (RLS returns what each may read).
+  const pending = useMemo(() => pendingRequests(canEdit ? requests : requests.filter((r) => r.requestedBy === myUserId)), [requests, canEdit, myUserId])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // #49: ?event=<id> (the old /scrims?scrim= links) opens that slot: its week, its panel.
-  const [searchParams, setSearchParams] = useSearchParams()
   const eventParam = searchParams.get('event')
   useEffect(() => {
     if (!eventParam) return
@@ -287,6 +333,11 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
   }
 
   /** "+ New event": the next common free slot of the shown week (≤ 1 h), else today 20:00–21:00. */
+  const openRequest = () => { setAsking(true); openNewEvent() }
+  // Lot 26: « Oui, le planifier » / « Planifier »: the pop-up on that tournament and stage.
+  const planTournament = (tour: Tournament, stage: Stage | null = null) => { setWindowTid(null); setTournamentPreset({ tournamentId: tour.id, stage }); openNewEvent() }
+  const teamName = group?.name ?? ''
+  const resultMatch = resultMatchId && tournaments ? tournaments.matches.find((m) => m.id === resultMatchId) ?? null : null
   const openNewEvent = () => {
     const todayKey = toDateKey(new Date())
     const next = windows.find((w) => !w.busy && w.date >= todayKey)
@@ -353,8 +404,12 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
             <span className="hidden 2xl:inline">{starterIds.length > 0 ? ' · ' : ''}{t('planning.hint')}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!canEdit && groupId && <RequestEventDialog groupId={groupId} onSent={load} />}
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+          {!canEdit && groupId && (
+            <Button size="sm" variant="outline" onClick={openRequest} title={t('planning.requests.button')}>
+              <Send className="mr-1 h-3.5 w-3.5 max-xl:mr-0" aria-hidden /><span className="max-xl:sr-only">{t('planning.requests.button')}</span>
+            </Button>
+          )}
           {groupId && (
             <Button size="sm" variant="outline" onClick={() => setMyAvailOpen(true)} title={t('planning.myAvailability.button')}>
               <CalendarCheck className="mr-1 h-3.5 w-3.5 max-xl:mr-0" aria-hidden /><span className="max-xl:sr-only">{t('planning.myAvailability.button')}</span>
@@ -363,6 +418,12 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           <Button size="sm" variant="outline" onClick={downloadICS}>
             <Download className="mr-1 h-3.5 w-3.5 max-xl:mr-0" aria-hidden /><span className="max-xl:sr-only">{t('planning.exportIcs', { defaultValue: 'Export .ics' })}</span>
           </Button>
+          {canEdit && groupId && (pending.length > 0 || showRequests) && (
+            <Button size="sm" variant="outline" aria-pressed={showRequests} onClick={() => { setShowRequests((v) => !v); setFocusRequest(null); setNarrowView('side') }}
+              className={cn(showRequests && 'border-brand text-brand')}>
+              {t('planning.requests.column')}<span className="ml-1.5 rounded-full bg-brand px-1.5 text-[11px] font-bold tabular-nums text-ground">{pending.length}</span>
+            </Button>
+          )}
           {canEdit && groupId && (
             <Button size="sm" onClick={openNewEvent}>
               <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />{t('planning.newEvent')}
@@ -410,8 +471,6 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
             onConfirm={() => { const p = copyPlan; setCopyPlan(null); if (p) void runCopy(p) }}
           />
 
-          {canEdit && groupId && <EventRequestsQueue groupId={groupId} nameOf={nameOf} />}
-
           {events === null ? (
             <Loader2 className="h-5 w-5 animate-spin text-ink-low" />
           ) : (
@@ -438,6 +497,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
               onEventClick={(e) => setSelectedId((cur) => (cur === e.id ? null : e.id))}
               onEventMove={canEdit && groupId ? (e, to) => { void moveEvent(e, to) } : undefined}
               selectedEventId={selectedId}
+              requests={requestBlocks(pending, (id) => nameOf(id).split('#')[0], canEdit ? t('planning.requests.toConfirm') : t('planning.requests.waiting'))}
+              onRequestClick={canEdit ? (id) => { setShowRequests(true); setFocusRequest(id); setNarrowView('side') } : undefined}
             />
             </div>
             </>
@@ -449,6 +510,17 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
         <div className={cn('relative xl:col-span-3 xl:self-stretch', narrowView === 'week' && 'max-xl:hidden')}>
         {/* Under 1280 px (its own tab) the panels scroll inside the window's height too. */}
         <aside className="space-y-3 max-xl:relative max-xl:max-h-[calc(100vh-26.5rem)] max-xl:overflow-y-auto xl:absolute xl:inset-0 xl:overflow-y-auto xl:pr-1">
+          {showRequests && canEdit && groupId ? (
+            <RequestsColumn groupId={groupId} requests={pending} events={events ?? []} rules={rules} exceptions={exceptions} starterIds={starterIds}
+              nameOf={nameOf} focusId={focusRequest} onPlace={(r) => setPlacing(r)} onChanged={() => { loadRequests(); load() }}
+              onClose={() => { setShowRequests(false); setFocusRequest(null) }} />
+          ) : (<>
+          {/* Lot 26: the week's tournament reminder, the results to give, the live tournaments. */}
+          {tournaments && group && (
+            <TournamentPanel group={group} myUserId={myUserId} bundle={tournaments} events={weekEventMap} canManage={manageTournaments}
+              onPlan={(tour) => planTournament(tour)} onOpen={setWindowTid} onAnswer={setResultMatchId}
+              onNew={(kind) => (kind === 'regular' ? setRegularFor('') : setOneshotFor(''))} />
+          )}
           {/* Common windows */}
           <section className="panel-surface rounded-xl border border-rule p-4">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 border-b border-rule pb-2">
@@ -484,6 +556,12 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
             )}
           </section>
 
+          {/* Lot 26: a « Tournoi » slot opens its tournament's window (« Notre parcours »). */}
+          {selected && tournamentMatchOf(selected.id) && (
+            <Button size="sm" variant="outline" className="w-full border-brand/60 text-brand" onClick={() => setWindowTid(tournamentMatchOf(selected.id)!.tournamentId)}>
+              {t('tournament.panel.openPath')}
+            </Button>
+          )}
           {/* Selected event inspector */}
           <section className="panel-surface rounded-xl border border-rule p-4">
             {!selected ? (
@@ -545,6 +623,7 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
               </li>
             </ul>
           </section>
+          </>)}
         </aside>
         </div>
       </div>
@@ -554,6 +633,9 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           groupId={groupId}
           members={group?.members ?? []}
           myUserId={myUserId}
+          group={group}
+          mode={placing ? 'place' : asking ? 'request' : 'create'}
+          request={placing}
           roster={roster}
           starterIds={starterIds}
           rules={rules}
@@ -566,9 +648,38 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
           starterCount={starterIds.length}
           editingEvent={editingEvent}
           canDelete={canEdit}
-          onClose={() => { setCreatingRange(null); setEditingEvent(null); setNewSlot(null) }}
-          onSaved={load}
+          onClose={() => { setCreatingRange(null); setEditingEvent(null); setNewSlot(null); setAsking(false); setPlacing(null); setTournamentPreset(null) }}
+          onSaved={() => { load(); loadRequests() }}
+          tournaments={tournaments}
+          tournamentPreset={tournamentPreset}
+          tournamentEvents={weekEventMap}
+          canManageTournaments={manageTournaments}
+          teamName={teamName}
+          onNewTournament={(kind, name) => (kind === 'regular' ? setRegularFor(name) : setOneshotFor(name))}
         />
+      )}
+      {groupId && group && tournaments && (
+        <>
+          <TournamentWindow open={!!windowTid} onOpenChange={(o) => { if (!o) setWindowTid(null) }} group={group} bundle={tournaments} tournamentId={windowTid}
+            events={tourEvents} teamName={teamName} canManage={manageTournaments} onPlan={planTournament}
+            onShowEvent={(id) => { setWindowTid(null); setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set('event', id); return n }, { replace: true }) }} />
+          <ResultQuestionDialog open={!!resultMatch} onOpenChange={(o) => {
+            if (o) return
+            setResultMatchId(null)
+            if (searchParams.get('tournamentResult')) setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('tournamentResult'); return n }, { replace: true })
+          }}
+            group={group} bundle={tournaments} match={resultMatch} endedAt={resultMatch?.calendarEventId ? weekEventMap.get(resultMatch.calendarEventId)?.endsAt ?? null : resultMatch?.playedAt ?? null} teamName={teamName} />
+          <RegularTournamentDialog open={regularFor !== null} onOpenChange={(o) => { if (!o) setRegularFor(null) }} group={group} initialName={regularFor ?? ''}
+            onCreated={(id) => { if (creatingRange || newSlot) setTournamentPreset({ tournamentId: id, stage: null }) }} />
+          <OneshotTournamentDialog open={oneshotFor !== null} onOpenChange={(o) => { if (!o) setOneshotFor(null) }} group={group} initialName={oneshotFor ?? ''}
+            initialDay={days.find((d) => toDateKey(d) >= toDateKey(new Date())) ?? days[0]} starterIds={starterIds}
+            members={group.members.map((m) => ({ userId: m.userId, name: (m.displayName || m.riotId || '—').split('#')[0], tag: m.role === 'player' ? null : m.role }))}
+            onCreated={(id, playDays, attendees, doOrganize) => { if (doOrganize) setOrganize({ tid: id, days: playDays, attendees }) }} />
+          <OrganizeGamesDialog open={!!organize} onOpenChange={(o) => { if (!o) setOrganize(null) }} groupId={groupId}
+            tournament={organize ? tournaments.tournaments.find((x) => x.id === organize.tid) ?? null : null}
+            teams={organize ? tournaments.teams.filter((x) => x.tournamentId === organize.tid) : []}
+            days={organize?.days ?? []} attendeeIds={organize?.attendees ?? []} onSaved={load} />
+        </>
       )}
       {groupId && (
         <MyAvailabilityDialog

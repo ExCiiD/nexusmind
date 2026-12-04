@@ -3,8 +3,8 @@ import type { DraftLogInput, DraftLogPatch, OpponentDossierInput, TeamObjectives
 import type { ProgressQuery } from '../../src/lib/playerProgressCore'
 import type { StatsNightQuery } from '../../src/lib/statsNightCore'
 import type { RosterRole } from '../../src/lib/trials'
-import type { ReplayKeepView } from '../../src/lib/replayKeep'
-import { REPLAY_KEEP_ENABLED, REPLAY_LAUNCH_ENABLED } from '../../src/lib/featureFlags'
+import type { KeepRunning, ReplayKeepView } from '../../src/lib/replayKeep'
+import { replayKeepOn, replayLaunchOn } from '../../src/lib/featureFlags'
 
 const api = {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) =>
@@ -150,6 +150,8 @@ const api = {
   collabSetMemberRole: (groupId: string, userId: string, role: 'coach' | 'manager' | 'analyst' | 'player') => ipcRenderer.invoke('collab:set-member-role', groupId, userId, role),
   collabSetMemberStaffRoles: (groupId: string, userId: string, roles: Array<'coach' | 'manager' | 'analyst'>) => ipcRenderer.invoke('collab:set-member-staff-roles', groupId, userId, roles),
   collabSetMyAlsoPlays: (groupId: string, plays: boolean) => ipcRenderer.invoke('collab:set-my-also-plays', groupId, plays),
+  collabSetMemberCoachLevel: (groupId: string, userId: string, level: 'head' | 'assistant') => ipcRenderer.invoke('collab:set-member-coach-level', groupId, userId, level),
+  collabSetReferentManager: (groupId: string, userId: string | null) => ipcRenderer.invoke('collab:set-referent-manager', groupId, userId),
   teamSessionGetByEvent: (calendarEventId: string) => ipcRenderer.invoke('team-session:get-by-event', calendarEventId),
   teamSessionStart: (id: string, responsibleUserIds: string[], queueFilter: string | null) => ipcRenderer.invoke('team-session:start', id, responsibleUserIds, queueFilter),
   teamSessionEnd: (id: string) => ipcRenderer.invoke('team-session:end', id),
@@ -287,6 +289,9 @@ const api = {
   calendarListRequests: (groupId: string) => ipcRenderer.invoke('calendar:list-requests', groupId),
   calendarSetRequestStatus: (id: string, status: string) => ipcRenderer.invoke('calendar:set-request-status', id, status),
   calendarDeleteRequest: (id: string) => ipcRenderer.invoke('calendar:delete-request', id),
+  calendarScheduleRequest: (id: string, event: unknown) => ipcRenderer.invoke('calendar:schedule-request', id, event),
+  calendarDeclineRequest: (id: string, reason?: string | null) => ipcRenderer.invoke('calendar:decline-request', id, reason ?? null),
+  calendarCancelRequest: (id: string) => ipcRenderer.invoke('calendar:cancel-request', id),
   discussionList: (subjectType: string, subjectId: string) => ipcRenderer.invoke('discussion:list', subjectType, subjectId),
   discussionAdd: (groupId: string, subjectType: string, subjectId: string, body: string) => ipcRenderer.invoke('discussion:add', groupId, subjectType, subjectId, body),
   discussionDelete: (id: string) => ipcRenderer.invoke('discussion:delete', id),
@@ -347,6 +352,29 @@ const api = {
   trialsInvite: (groupId: string, input: unknown) => ipcRenderer.invoke('trials:invite', groupId, input),
   trialsSoloqGames: (candidateId: string, opts?: { offset?: number; refresh?: boolean }) => ipcRenderer.invoke('trials:soloq-games', candidateId, opts),
   trialsTeamStats: (candidateId: string) => ipcRenderer.invoke('trials:team-stats', candidateId),
+  // 04/12 Lot 26: tournaments and trophy rooms (src/lib/tournaments.ts, TournamentsApi)
+  tournamentsList: (groupId: string) => ipcRenderer.invoke('tournaments:list', groupId),
+  tournamentSaveSeries: (groupId: string, seriesId: string | null, input: unknown) => ipcRenderer.invoke('tournaments:save-series', groupId, seriesId, input),
+  tournamentDeleteSeries: (seriesId: string) => ipcRenderer.invoke('tournaments:delete-series', seriesId),
+  tournamentUploadLogo: (groupId: string, image: { bytes: Uint8Array; contentType: 'image/webp' | 'image/png' | 'image/jpeg' }) =>
+    ipcRenderer.invoke('tournaments:upload-logo', groupId, image),
+  tournamentSave: (groupId: string, tournamentId: string | null, input: unknown) => ipcRenderer.invoke('tournaments:save', groupId, tournamentId, input),
+  tournamentDelete: (tournamentId: string) => ipcRenderer.invoke('tournaments:delete', tournamentId),
+  tournamentSetReminder: (tournamentId: string, weekday: number, hour: number) => ipcRenderer.invoke('tournaments:set-reminder', tournamentId, weekday, hour),
+  tournamentSaveTeam: (tournamentId: string, teamId: string | null, input: unknown) => ipcRenderer.invoke('tournaments:save-team', tournamentId, teamId, input),
+  tournamentDeleteTeam: (teamId: string) => ipcRenderer.invoke('tournaments:delete-team', teamId),
+  tournamentSaveMatch: (tournamentId: string, matchId: string | null, input: unknown) => ipcRenderer.invoke('tournaments:save-match', tournamentId, matchId, input),
+  tournamentDeleteMatch: (matchId: string) => ipcRenderer.invoke('tournaments:delete-match', matchId),
+  tournamentSaveOtherMatch: (tournamentId: string, matchId: string | null, input: unknown) => ipcRenderer.invoke('tournaments:save-other-match', tournamentId, matchId, input),
+  tournamentDeleteOtherMatch: (matchId: string) => ipcRenderer.invoke('tournaments:delete-other-match', matchId),
+  tournamentSetResult: (matchId: string, result: string | null, ourScore?: number | null, theirScore?: number | null) =>
+    ipcRenderer.invoke('tournaments:set-result', matchId, result, ourScore ?? null, theirScore ?? null),
+  tournamentComputeResult: (matchId: string) => ipcRenderer.invoke('tournaments:compute-result', matchId),
+  tournamentSkipWeek: (tournamentId: string, weekKey?: string | null) => ipcRenderer.invoke('tournaments:skip-week', tournamentId, weekKey ?? null),
+  tournamentFinish: (tournamentId: string, placeFrom: number, placeTo?: number | null) => ipcRenderer.invoke('tournaments:finish', tournamentId, placeFrom, placeTo ?? null),
+  trophiesOf: (userId: string) => ipcRenderer.invoke('trophies:of', userId),
+  trophiesSetPublic: (isPublic: boolean) => ipcRenderer.invoke('trophies:set-public', isPublic),
+  trophiesGetPublic: () => ipcRenderer.invoke('trophies:get-public'),
   // 03/12 Lot 19: Coaching › Suivi équipe (src/lib/teamFollowup.ts, TeamFollowupApi)
   followupAccess: (groupId: string) => ipcRenderer.invoke('followup:access', groupId),
   followupOverview: (groupId: string) => ipcRenderer.invoke('followup:overview', groupId),
@@ -521,7 +549,7 @@ const api = {
   importRofl: (gameId: string, queueType: string) => ipcRenderer.invoke('replay:import-rofl', gameId, queueType),
   // 03/12: launch League's replay player from an imported scrim / tournament game (codes only).
   // Not shipped in beta.36 (src/lib/featureFlags.ts): absent from the API, so no button shows.
-  ...(REPLAY_LAUNCH_ENABLED ? {
+  ...(replayLaunchOn() ? {
     replayWatchStatus: (ids: string[]) => ipcRenderer.invoke('replay:watch-status', ids),
     replayWatch: (id: string) => ipcRenderer.invoke('replay:watch', id),
   } : {}),
@@ -535,7 +563,7 @@ const api = {
   externalSetSide: (gameId: string, side: 100 | 200 | null) => ipcRenderer.invoke('external:set-side', gameId, side),
   externalDeleteGame: (gameId: string) => ipcRenderer.invoke('external:delete-game', gameId),
   externalDelete: (seriesId: string) => ipcRenderer.invoke('external:delete', seriesId),
-  ...(REPLAY_LAUNCH_ENABLED ? { externalWatch: (gameId: string) => ipcRenderer.invoke('external:watch', gameId) } : {}),
+  ...(replayLaunchOn() ? { externalWatch: (gameId: string) => ipcRenderer.invoke('external:watch', gameId) } : {}),
   externalExportCsv: (seriesId: string) => ipcRenderer.invoke('external:export-csv', seriesId),
   externalExportPdf: (seriesId: string, opts?: { followed: boolean; opponent: boolean; perGame: boolean; champions: boolean; colors: 'theme' | 'mono' }) =>
     ipcRenderer.invoke('external:export-pdf', seriesId, opts),
@@ -544,11 +572,18 @@ const api = {
   externalImportPaths: (seriesId: string | null, paths: string[], seriesName?: string | null) => ipcRenderer.invoke('external:import-paths', seriesId, paths, seriesName),
   // 03/12 « Garder en vidéo avant la mise à jour » (electron/main/replayKeep.ts).
   // Not shipped in beta.36 (src/lib/featureFlags.ts).
-  ...(REPLAY_KEEP_ENABLED ? {
+  ...(replayKeepOn() ? {
     replayKeepStatus: () => ipcRenderer.invoke('replay-keep:status'),
     replayKeepEnqueue: (keys: string[]) => ipcRenderer.invoke('replay-keep:enqueue', keys),
     replayKeepCancel: () => ipcRenderer.invoke('replay-keep:cancel'),
     replayKeepRetry: (key: string) => ipcRenderer.invoke('replay-keep:retry', key),
+  replayKeepSetPaused: (on: boolean) => ipcRenderer.invoke('replay-keep:set-paused', on),
+  replayKeepTrash: (patch: string) => ipcRenderer.invoke('replay-keep:trash', patch),
+  onReplayKeepProgress: (cb: (running: KeepRunning) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, data: KeepRunning) => cb(data)
+    ipcRenderer.on('replay-keep:progress', handler)
+    return () => ipcRenderer.removeListener('replay-keep:progress', handler)
+  },
     onReplayKeepChanged: (cb: (view: ReplayKeepView) => void) => {
       const handler = (_e: Electron.IpcRendererEvent, data: ReplayKeepView) => cb(data)
       ipcRenderer.on('replay-keep:changed', handler)

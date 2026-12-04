@@ -1,10 +1,11 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
 import { sessionSummaryOf } from '../sessionUnits'
-import { getAutoYoutube, getPlayerFilters, getReviewPanel, setAutoYoutube, setPlayerFilters, setReviewPanel } from './preferences.ipc'
+import { getAutoYoutube, getClockFormat, getPlayerFilters, getReviewPanel, setAutoYoutube, setClockFormat, setPlayerFilters, setReviewPanel } from './preferences.ipc'
 import { DEFAULT_PLAYER_FILTERS } from '../../../src/lib/playerFilters'
 import { DEFAULT_REVIEW_PANEL } from '../../../src/lib/reviewPanelPref'
 import { DEFAULT_AUTO_YOUTUBE } from '../../../src/lib/autoYoutubePref'
+import { DEFAULT_CLOCK_FORMAT } from '../../../src/lib/clockFormatPref'
 import { invalidateMediaAccessCache } from '../mediaAccess'
 import { z } from 'zod'
 import { validatedHandle, userUpdateSchema } from './validate'
@@ -181,6 +182,8 @@ export function registerAuthHandlers() {
       playerFilters: await getPlayerFilters().catch(() => null),
       reviewPanel: await getReviewPanel().catch(() => null),
       autoYoutubeUpload: await getAutoYoutube().catch(() => null),
+      // Lot 25: 12 h / 24 h, same synced storage.
+      clockFormat: await getClockFormat().catch(() => null),
     }
   })
 
@@ -194,7 +197,7 @@ export function registerAuthHandlers() {
     if (Object.keys(safeData).length === 0) throw new Error('No allowed fields provided')
 
     // The timeline filters live in the synced UserPreference table (User is not synced); null = back to the default.
-    const { playerFilters, reviewPanel, autoYoutubeUpload, ...columns } = safeData
+    const { playerFilters, reviewPanel, autoYoutubeUpload, clockFormat, ...columns } = safeData
     let filters: unknown = undefined
     if (playerFilters !== undefined) filters = await setPlayerFilters(playerFilters === null ? DEFAULT_PLAYER_FILTERS : { ...DEFAULT_PLAYER_FILTERS, ...playerFilters })
     // The review panel's place (21/11/2026), same synced storage; null = back to the default.
@@ -203,6 +206,9 @@ export function registerAuthHandlers() {
     // « Upload YouTube automatique » (21/11/2026), same synced storage; null = back to the default (off).
     let autoYt: unknown = undefined
     if (autoYoutubeUpload !== undefined) autoYt = await setAutoYoutube(autoYoutubeUpload === null ? DEFAULT_AUTO_YOUTUBE : autoYoutubeUpload)
+    // Lot 25: the clock format; null = back to the default (the language's).
+    let clock: unknown = undefined
+    if (clockFormat !== undefined) clock = await setClockFormat(clockFormat ?? DEFAULT_CLOCK_FORMAT)
     const updated = Object.keys(columns).length ? await prisma.user.update({ where: { id: user.id }, data: columns }) : user
     if ('recordingPath' in safeData || 'externalRecordingPath' in safeData) invalidateMediaAccessCache()
     return {
@@ -210,6 +216,7 @@ export function registerAuthHandlers() {
       playerFilters: filters ?? await getPlayerFilters().catch(() => null),
       reviewPanel: panel ?? await getReviewPanel().catch(() => null),
       autoYoutubeUpload: autoYt ?? await getAutoYoutube().catch(() => null),
+      clockFormat: clock ?? await getClockFormat().catch(() => null),
     }
   })
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bandOf, filterMoments, inPeriod, listPeriodOf, matchIdsOf, mineFirst, momentsOf, periodStartMs, reviewPeriodOf, MOMENT_KINDS,
+  bandOf, filterMoments, lostFightsMissing, inPeriod, listPeriodOf, matchIdsOf, mineFirst, momentsOf, periodStartMs, reviewPeriodOf, MOMENT_KINDS,
 } from '../../src/pages/TeamSessions/sessions/sessionsView'
 import type { SessionsReview } from '../../src/lib/sessionsReviewCore'
 import type { TeamSessionHistoryRow } from '../../src/lib/teamSessionHistory'
@@ -109,5 +109,32 @@ describe('Lot 20 · moments from Engine', () => {
   it('reads the match ids of the games from the deaths (the recordings\' key)', () => {
     expect(matchIdsOf(review())).toMatchObject({ 'new-g1': 'M-new-1', 'old-g1': 'M-old-1' })
     expect(momentsOf(null)).toEqual([])
+  })
+})
+
+describe('05/12 · lost teamfights and skirmishes', () => {
+  const withLost = (): SessionsReview => {
+    const r = review() as unknown as { games: Array<Record<string, unknown>>; team: { events: Record<string, unknown> } }
+    r.games.push({ ...ref('old', 1), source: 'scrim', win: false, remake: false, durationSec: 1700, side: 'blue', timeline: 'ready', goldLead: null, blocks: { conversion: true, setup: true, deaths: true } })
+    r.games[0].blocks = { conversion: true, setup: true, deaths: true, lostFights: true }
+    r.team.events.lostFights = [
+      { ...ref('new', 1), startSec: 1215, atSec: 1240, type: 'teamfight', kills: 2, deaths: 4, lanes: ['top', 'jungle', 'mid', 'bot'], involvedOurs: 5, involvedTheirs: 5, lostBy: 'objective', enemyPlates: 0, enemyObjective: true, x: 9800, y: 4400 },
+      { ...ref('new', 1), startSec: 610, atSec: 618, type: 'skirmish', kills: 2, deaths: 2, lanes: ['mid', 'jungle'], involvedOurs: 2, involvedTheirs: 3, lostBy: 'plates', enemyPlates: 2, enemyObjective: false, x: null, y: null },
+    ]
+    return r as unknown as SessionsReview
+  }
+  it('gives each lost fight its kind, its first kill as its time and Revoir 10 s before', () => {
+    const lost = momentsOf(withLost()).filter((m) => m.lost)
+    expect(lost.map((m) => m.kind)).toEqual(['skirmish', 'teamfight'])
+    const tf = lost.find((m) => m.kind === 'teamfight')!
+    expect(tf).toMatchObject({ atSec: 1215, seekSec: 1205, memberId: null })
+    expect(tf.lost).toMatchObject({ lostBy: 'objective', x: 9800, y: 4400, involvedOurs: 5 })
+    expect(lost[0].lost?.x).toBeNull()
+  })
+  it('counts the games without the block as « à ré-extraire », not zero fights', () => {
+    expect(lostFightsMissing(withLost())).toBe(1)
+    expect(lostFightsMissing(withLost(), 'new')).toBe(0)
+    expect(lostFightsMissing(review())).toBe(1)
+    expect(lostFightsMissing(null)).toBe(0)
   })
 })

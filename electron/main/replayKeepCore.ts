@@ -129,6 +129,19 @@ export function cancelKeep(queue: readonly KeepItem[]): KeepItem[] {
   return queue.map((q) => (q.state === 'pending' || q.state === 'running' ? { ...q, state: 'canceled', nextAt: null } : q))
 }
 
+/** « Pause » (or a stop the player did not ask for): the replay that was playing waits again, from its start, no attempt used. */
+export function requeueKeep(queue: readonly KeepItem[], key: string): KeepItem[] {
+  return update(queue, key, (q) => (q.state === 'running' ? { ...q, state: 'pending', attempts: Math.max(0, q.attempts - 1), nextAt: null } : q))
+}
+
+/**
+ * The replays whose .rofl may go to the Recycle Bin: from the client's Replays folder only (an outside series' file
+ * belongs to the user, never touched), and kept as a video. `patch`: only those of that patch.
+ */
+export function trashableOf(candidates: readonly KeepCandidate[], patch: string | null = null): KeepCandidate[] {
+  return candidates.filter((c) => c.source === 'replays' && c.recorded && (patch === null || patchOf(c.gameVersion) === patch))
+}
+
 /** « Réessayer » on a given-up or canceled replay. */
 export function retryKeep(queue: readonly KeepItem[], key: string, now: number): KeepItem[] {
   return update(queue, key, (q) => (q.state === 'failed' || q.state === 'canceled' ? { ...q, state: 'pending', attempts: 0, lastError: null, nextAt: null, addedAt: now } : q))

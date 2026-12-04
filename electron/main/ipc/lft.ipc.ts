@@ -10,6 +10,8 @@ import { recordRankSnapshots } from '../weeklyAwards'
 import { validatedHandle, id } from './validate'
 import { parseLeagueEntries, peakFromReadings, type MemberRankResult, type PlayerPeaks, type PlayerRanks } from '../../../src/lib/rankCore'
 import { seasonStartMs } from '../../../src/lib/lobbyFormCore'
+import { mergeSeasonPeaks, type StoredSeasonPeak } from '../../../src/lib/seasonPeakCore'
+import { mySeasonPeak, sharedSeasonPeaks } from '../seasonPeak'
 import { isLftSize, soloPoolFromGames, soloRole, type SoloLftMember } from '../../../src/lib/lftCore'
 
 /**
@@ -158,18 +160,28 @@ export async function readMyRank(force: boolean): Promise<MemberRankResult | nul
 /**
  * Lot 22 (DECISIONS 03/12): the peak of the season of each player, from the rank readings this PC stored
  * (RankSnapshot, recorded whenever the app reads ranks). A player never read this season has no peak.
+ * 05/12 (DECISIONS 05/12): merged with the season peak of the League client: the player's own (read here, their
+ * account only) and the teammates' (shared by their apps). The higher one shows; a client peak has no LP.
  */
 export async function readPeakRanks(puuids: string[]): Promise<Record<string, PlayerPeaks>> {
   const ids = [...new Set(puuids.filter(Boolean))]
   if (!ids.length) return {}
   const season = seasonStartMs()
-  const rows = await getPrisma().rankSnapshot.findMany({
-    where: { puuid: { in: ids }, takenAt: { gte: new Date(season) } },
-    select: { puuid: true, queue: true, tier: true, division: true, lp: true, wins: true, losses: true, takenAt: true },
-  })
+  const me = await getPrisma().user.findFirst({ where: { isActive: true }, select: { puuid: true } })
+  const myPuuid = me?.puuid && ids.includes(me.puuid) ? me.puuid : null
+  const [rows, mine, shared] = await Promise.all([
+    getPrisma().rankSnapshot.findMany({
+      where: { puuid: { in: ids }, takenAt: { gte: new Date(season) } },
+      select: { puuid: true, queue: true, tier: true, division: true, lp: true, wins: true, losses: true, takenAt: true },
+    }),
+    myPuuid ? mySeasonPeak().catch(() => null) : Promise.resolve(null),
+    sharedSeasonPeaks(ids.filter((p) => p !== myPuuid)).catch((): Record<string, StoredSeasonPeak> => ({})),
+  ])
   const out: Record<string, PlayerPeaks> = {}
   for (const id of ids) {
-    out[id] = peakFromReadings(rows.filter((r) => r.puuid === id).map((r) => ({ ...r, takenAt: r.takenAt.getTime() })), season)
+    const readings = peakFromReadings(rows.filter((r) => r.puuid === id).map((r) => ({ ...r, takenAt: r.takenAt.getTime() })), season)
+    const client = id === myPuuid ? mine : shared[id] ?? null
+    out[id] = mergeSeasonPeaks(readings, client, client?.readAt ?? 0)
   }
   return out
 }

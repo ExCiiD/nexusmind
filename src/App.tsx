@@ -43,11 +43,14 @@ const ManagementPage = lazy(() => import('@/pages/Management/ManagementPage').th
 const TeamSpacePage = lazy(() => import('@/pages/TeamSpace/TeamSpacePage').then((m) => ({ default: m.TeamSpacePage })))
 const TeamSessionPage = lazy(() => import('@/pages/TeamSession/TeamSessionPage').then((m) => ({ default: m.TeamSessionPage })))
 // Lot 21 « Replays extérieurs » (desktop only: the web build has neither the route nor the menu entry).
+// Lot 23 « Garder en vidéo » (off while REPLAY_KEEP_ENABLED is false: the page then says so).
+const KeepPage = lazy(() => import('@/pages/Record/keep/KeepPage').then((m) => ({ default: m.KeepPage })))
 const ExternalReplaysPage = lazy(() => import('@/pages/External/ExternalReplaysPage').then((m) => ({ default: m.ExternalReplaysPage })))
 const ExternalSetup = lazy(() => import('@/pages/External/ExternalSetup').then((m) => ({ default: m.ExternalSetup })))
 const ExternalPdf = lazy(() => import('@/pages/External/ExternalPdf').then((m) => ({ default: m.ExternalPdf })))
 const ExternalSheet = lazy(() => import('@/pages/External/ExternalSheet').then((m) => ({ default: m.ExternalSheet })))
 const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.TeamSessionsPage })))
+const IndividualRedirect = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.IndividualRedirect })))
 const SoloSessionSheetPage = lazy(() => import('@/pages/History/SoloSessionSheetPage').then((m) => ({ default: m.SoloSessionSheetPage })))
 const PlayerSheetPage = lazy(() => import('@/pages/TeamSessions/PlayerSheetPage').then((m) => ({ default: m.PlayerSheetPage })))
 const TrialSheetPage = lazy(() => import('@/pages/Trials/TrialSheetPage').then((m) => ({ default: m.TrialSheetPage })))
@@ -97,6 +100,7 @@ export function App() {
             <Route path="/plan" element={<MyPlanPage />} />
             <Route path="/session" element={<SessionPage />} />
             <Route path="/record" element={<RecordPage />} />
+            <Route path="/record/keep" element={<PanelErrorBoundary label="Keep replays"><KeepPage /></PanelErrorBoundary>} />
             <Route path="/record/:recordingId" element={<RecordPlayerPage />} />
             <Route path="/review" element={<ReviewHub />} />
             <Route path="/external-review/:id" element={<ExternalReviewPage />} />
@@ -118,9 +122,9 @@ export function App() {
             <Route path="/external/import/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSetup /></PanelErrorBoundary>} />
             <Route path="/external/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSheet /></PanelErrorBoundary>} />
             <Route path="/external/:seriesId/pdf" element={<PanelErrorBoundary label="External replays"><ExternalPdf /></PanelErrorBoundary>} />
-            {/* Lot 20: « Sessions d'équipe › Fiche individuelle » on a player (Stats collectives links here). */}
-            <Route path="/team-sessions/individuel" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
-            <Route path="/team-sessions/individuel/:memberId" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
+            {/* 03/12: the player sheet moved to Stats collectives › Fiche joueur; its old address redirects there. */}
+            <Route path="/team-sessions/individuel" element={<IndividualRedirect />} />
+            <Route path="/team-sessions/individuel/:memberId" element={<IndividualRedirect />} />
             <Route path="/team-sessions/:sessionId" element={<PanelErrorBoundary label="Team session"><TeamSessionByIdPage /></PanelErrorBoundary>} />
             <Route path="/sessions-review" element={<PanelErrorBoundary label="Sessions review"><SessionsReviewPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId/player/:userId" element={<PanelErrorBoundary label="Player sheet"><PlayerSheetPage /></PanelErrorBoundary>} />

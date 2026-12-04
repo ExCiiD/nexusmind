@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   AttendeeScope, AvailabilityException, AvailabilityRule, CalendarEvent, CalendarEventRequest, CalendarSubscription,
   CommonFreeWindow, EventRequestStatus, EventResponse, EventResponseStatus, NewAvailabilityExceptionInput, NewAvailabilityRuleInput,
-  NewEventInput, NewEventRequestInput,
+  NewEventInput, NewEventRequestInput, OneOnOneKind, ScheduleEventInput,
 } from './calendar'
 import { generateCalendarSubscriptionToken } from './calendar'
 import type { GroupMember } from './collab'
@@ -19,24 +19,54 @@ interface EventRow {
   id: string; group_id: string; kind: CalendarEvent['kind']; title: string; starts_at: string; ends_at: string
   notes: string | null; linked_scrim_id: string | null; attendee_scope: AttendeeScope
   created_by: string | null; created_at: string; updated_at: string
+  one_on_one_kind?: OneOnOneKind | null
 }
 interface RuleRow { id: string; group_id: string; user_id: string; weekday: number; start_time: string; end_time: string }
 interface ExceptionRow { id: string; group_id: string; user_id: string; date: string; available: boolean; start_time: string | null; end_time: string | null; note: string | null }
 interface EventRequestRow {
   id: string; group_id: string; requested_by: string | null; event_name: string; people_concerned: string[]
   preferred_start: string | null; preferred_end: string | null; status: EventRequestStatus; created_at: string
+  kind?: CalendarEvent['kind'] | null; one_on_one_kind?: OneOnOneKind | null; attendee_user_ids?: string[] | null; notes?: string | null
+  event_id?: string | null; handled_by?: string | null; handled_at?: string | null; decline_reason?: string | null
 }
 
 const EVENT_SELECT = 'id, group_id, kind, title, starts_at, ends_at, notes, linked_scrim_id, attendee_scope, created_by, created_at, updated_at'
+const REQUEST_SELECT = 'id, group_id, requested_by, event_name, people_concerned, preferred_start, preferred_end, status, created_at'
+/** Lot 25 (20261204150000_planning_staff_roles): read when the database has them. */
+const EVENT_SELECT_V25 = `${EVENT_SELECT}, one_on_one_kind`
+const REQUEST_SELECT_V25 = `${REQUEST_SELECT}, kind, one_on_one_kind, attendee_user_ids, notes, event_id, handled_by, handled_at, decline_reason`
+
+type Res<T> = { data: T | null; error: { message: string; code?: string } | null }
+/** A missing column (42703 on a select, PGRST204 on a write): the migration is not applied yet. */
+const missingColumn = (e: { code?: string } | null | undefined) => e?.code === '42703' || e?.code === 'PGRST204'
+/** The select with Lot 25's columns, again without them while the database lacks them. */
+async function withV25<T>(run: (columns: string) => PromiseLike<unknown>, v25: string, base: string): Promise<Res<T>> {
+  const res = (await run(v25)) as Res<T>
+  return missingColumn(res.error) ? ((await run(base)) as Res<T>) : res
+}
+
+/** The RPC errors of Lot 25 the screens tell apart. */
+const LOT25_CODES = ['ALREADY_HANDLED', 'ONE_ON_ONE_MAX_2', 'NOT_FOUND', 'INVALID', 'FORBIDDEN', 'NOT_A_COACH', 'NOT_A_MANAGER'] as const
+function failLot25(error: { message: string; code?: string }, fallback: string): never {
+  const hit = LOT25_CODES.find((c) => error.message?.includes(c))
+  if (hit) throw new Error(hit)
+  if (error.code === '42501') throw new Error('FORBIDDEN')
+  fail(error, fallback)
+}
 
 const toEvent = (r: EventRow, attendeeUserIds: string[]): CalendarEvent => ({
   id: r.id, groupId: r.group_id, kind: r.kind, title: r.title, startsAt: r.starts_at, endsAt: r.ends_at,
   notes: r.notes, linkedScrimId: r.linked_scrim_id, attendeeScope: r.attendee_scope, attendeeUserIds,
+  ...(r.one_on_one_kind !== undefined ? { oneOnOneKind: r.kind === 'one_on_one' ? r.one_on_one_kind ?? 'coaching' : null } : {}),
   createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
 })
 const toEventRequest = (r: EventRequestRow): CalendarEventRequest => ({
   id: r.id, groupId: r.group_id, requestedBy: r.requested_by, eventName: r.event_name, peopleConcerned: r.people_concerned,
   preferredStart: r.preferred_start, preferredEnd: r.preferred_end, status: r.status, createdAt: r.created_at,
+  ...(r.kind !== undefined ? {
+    kind: r.kind ?? null, oneOnOneKind: r.one_on_one_kind ?? null, attendeeUserIds: r.attendee_user_ids ?? [], notes: r.notes ?? null,
+    eventId: r.event_id ?? null, handledBy: r.handled_by ?? null, handledAt: r.handled_at ?? null, declineReason: r.decline_reason ?? null,
+  } : {}),
 })
 const toRule = (r: RuleRow): AvailabilityRule => ({
   id: r.id, groupId: r.group_id, userId: r.user_id, weekday: r.weekday,
@@ -95,10 +125,10 @@ export async function matchSummariesByEvent(sb: SupabaseClient, eventIds: string
 }
 
 export async function listEvents(sb: SupabaseClient, groupId: string, fromISO: string, toISO: string): Promise<CalendarEvent[]> {
-  const { data, error } = await sb.from('calendar_events')
-    .select(EVENT_SELECT).eq('group_id', groupId).gte('starts_at', fromISO).lt('starts_at', toISO).order('starts_at')
+  const { data, error } = await withV25<EventRow[]>((cols) => sb.from('calendar_events')
+    .select(cols).eq('group_id', groupId).gte('starts_at', fromISO).lt('starts_at', toISO).order('starts_at'), EVENT_SELECT_V25, EVENT_SELECT)
   if (error) fail(error, 'list events')
-  const rows = data as EventRow[]
+  const rows = (data ?? []) as EventRow[]
   const ids = rows.map((r) => r.id)
   const matchIds = rows.filter((r) => isMatchKind(r.kind)).map((r) => r.id)
   const [byEvent, answers, matches] = await Promise.all([attendeesByEvent(sb, ids), responsesByEvent(sb, ids), matchSummariesByEvent(sb, matchIds)])
@@ -125,7 +155,7 @@ export async function respondToEvent(sb: SupabaseClient, eventId: string, status
  *  range in hand (TeamSessionPage, opened by calendarEventId alone, e.g.
  *  from a direct link or after a page reload). */
 export async function getEvent(sb: SupabaseClient, id: string): Promise<CalendarEvent | null> {
-  const { data, error } = await sb.from('calendar_events').select(EVENT_SELECT).eq('id', id).maybeSingle()
+  const { data, error } = await withV25<EventRow>((cols) => sb.from('calendar_events').select(cols).eq('id', id).maybeSingle(), EVENT_SELECT_V25, EVENT_SELECT)
   if (error) fail(error, 'get event')
   if (!data) return null
   const row = data as EventRow
@@ -136,12 +166,18 @@ export async function getEvent(sb: SupabaseClient, id: string): Promise<Calendar
   return { ...toEvent(row, byEvent.get(row.id) ?? []), responses: answers.get(row.id) ?? [], ...(match ? { match } : {}) }
 }
 
+/** Lot 25: the 1:1's kind, sent only on a 1:1 that says one (a database before the migration lacks the column). */
+const oneOnOneField = (input: Pick<NewEventInput, 'kind' | 'oneOnOneKind'>) =>
+  input.kind === 'one_on_one' && input.oneOnOneKind ? { one_on_one_kind: input.oneOnOneKind } : {}
+
 export async function createEvent(sb: SupabaseClient, groupId: string, input: NewEventInput): Promise<string> {
-  const { data, error } = await sb.from('calendar_events').insert({
+  const row = {
     group_id: groupId, kind: input.kind, title: input.title, starts_at: input.startsAt, ends_at: input.endsAt,
     notes: input.notes ?? null, linked_scrim_id: input.linkedScrimId ?? null, attendee_scope: input.attendeeScope ?? 'custom',
-  }).select('id').single()
-  if (error) fail(error, 'create event')
+  }
+  let { data, error } = await sb.from('calendar_events').insert({ ...row, ...oneOnOneField(input) }).select('id').single()
+  if (missingColumn(error)) ({ data, error } = await sb.from('calendar_events').insert(row).select('id').single())
+  if (error || !data) fail(error, 'create event')
   const attendeeUserIds = input.attendeeUserIds ?? []
   if (attendeeUserIds.length > 0) {
     const { error: attErr } = await sb.from('calendar_event_attendees').insert(attendeeUserIds.map((userId) => ({ event_id: data.id, user_id: userId })))
@@ -151,20 +187,33 @@ export async function createEvent(sb: SupabaseClient, groupId: string, input: Ne
 }
 
 export async function updateEvent(sb: SupabaseClient, id: string, input: NewEventInput): Promise<void> {
-  const { error } = await sb.from('calendar_events').update({
+  const row = {
     kind: input.kind, title: input.title, starts_at: input.startsAt, ends_at: input.endsAt, notes: input.notes ?? null,
     linked_scrim_id: input.linkedScrimId ?? null, attendee_scope: input.attendeeScope ?? 'custom',
-  }).eq('id', id)
-  if (error) fail(error, 'update event')
-  // Attendees aren't part of this row — replace the snapshot wholesale when
-  // the caller provides one (omitting attendeeUserIds leaves it untouched).
-  if (input.attendeeUserIds) {
-    const { error: delErr } = await sb.from('calendar_event_attendees').delete().eq('event_id', id)
-    if (delErr) fail(delErr, 'clear event attendees')
-    if (input.attendeeUserIds.length > 0) {
-      const { error: attErr } = await sb.from('calendar_event_attendees').insert(input.attendeeUserIds.map((userId) => ({ event_id: id, user_id: userId })))
-      if (attErr) fail(attErr, 'set event attendees')
-    }
+  }
+  const writeRow = async () => {
+    let { error } = await sb.from('calendar_events').update({ ...row, ...oneOnOneField(input) }).eq('id', id)
+    if (missingColumn(error)) ({ error } = await sb.from('calendar_events').update(row).eq('id', id))
+    if (error) failLot25(error, 'update event')
+  }
+  // Lot 25: an event becoming a 1:1 gets its 2 participants first (the server counts them when the kind changes);
+  // any other event changes its row first (a 1:1 growing past 2 participants must stop being one before).
+  if (input.kind === 'one_on_one' && input.attendeeUserIds) {
+    await replaceAttendees(sb, id, input.attendeeUserIds)
+    await writeRow()
+    return
+  }
+  await writeRow()
+  if (input.attendeeUserIds) await replaceAttendees(sb, id, input.attendeeUserIds)
+}
+
+/** Attendees aren't part of the event's row: the snapshot is replaced wholesale when the caller provides one. */
+async function replaceAttendees(sb: SupabaseClient, id: string, attendeeUserIds: string[]): Promise<void> {
+  const { error: delErr } = await sb.from('calendar_event_attendees').delete().eq('event_id', id)
+  if (delErr) fail(delErr, 'clear event attendees')
+  if (attendeeUserIds.length > 0) {
+    const { error: attErr } = await sb.from('calendar_event_attendees').insert(attendeeUserIds.map((userId) => ({ event_id: id, user_id: userId })))
+    if (attErr) failLot25(attErr, 'set event attendees')
   }
 }
 
@@ -191,20 +240,54 @@ export function resolveAttendeeScope(scope: AttendeeScope, members: GroupMember[
 // calendar_events row. ───────────────────────────────────────────────────
 
 export async function createEventRequest(sb: SupabaseClient, groupId: string, input: NewEventRequestInput): Promise<string> {
-  const { data, error } = await sb.from('calendar_event_requests').insert({
+  const base = {
     group_id: groupId, event_name: input.eventName, people_concerned: input.peopleConcerned,
     preferred_start: input.preferredStart ?? null, preferred_end: input.preferredEnd ?? null,
-  }).select('id').single()
-  if (error) fail(error, 'create event request')
+  }
+  // Lot 25: sent only when set, so a request without them still works before the migration.
+  const v25 = {
+    ...(input.kind ? { kind: input.kind } : {}),
+    ...(input.kind === 'one_on_one' && input.oneOnOneKind ? { one_on_one_kind: input.oneOnOneKind } : {}),
+    ...(input.attendeeUserIds?.length ? { attendee_user_ids: input.attendeeUserIds } : {}),
+    ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+  }
+  let { data, error } = await sb.from('calendar_event_requests').insert({ ...base, ...v25 }).select('id').single()
+  if (missingColumn(error) && Object.keys(v25).length > 0) ({ data, error } = await sb.from('calendar_event_requests').insert(base).select('id').single())
+  if (error || !data) fail(error, 'create event request')
   return data.id
 }
 
 export async function listEventRequests(sb: SupabaseClient, groupId: string): Promise<CalendarEventRequest[]> {
-  const { data, error } = await sb.from('calendar_event_requests')
-    .select('id, group_id, requested_by, event_name, people_concerned, preferred_start, preferred_end, status, created_at')
-    .eq('group_id', groupId).order('created_at', { ascending: false })
+  const { data, error } = await withV25<EventRequestRow[]>((cols) => sb.from('calendar_event_requests')
+    .select(cols).eq('group_id', groupId).order('created_at', { ascending: false }), REQUEST_SELECT_V25, REQUEST_SELECT)
   if (error) fail(error, 'list event requests')
-  return (data as EventRequestRow[]).map(toEventRequest)
+  return (data ?? []).map(toEventRequest)
+}
+
+/** Lot 25: places a request in the planning (schedule_event_request): the event as edited, its id returned. */
+export async function scheduleEventRequest(sb: SupabaseClient, id: string, event: ScheduleEventInput): Promise<string> {
+  const { data, error } = await sb.rpc('schedule_event_request', {
+    p_request: id,
+    p_event: {
+      kind: event.kind, one_on_one_kind: event.kind === 'one_on_one' ? event.oneOnOneKind ?? 'coaching' : null,
+      title: event.title, starts_at: event.startsAt, ends_at: event.endsAt, notes: event.notes ?? null,
+      attendee_scope: event.attendeeScope ?? 'custom', attendee_user_ids: event.attendeeUserIds,
+    },
+  })
+  if (error) failLot25(error, 'schedule event request')
+  return data as string
+}
+
+/** Lot 25: refuses a request (decline_event_request), with an optional reason. */
+export async function declineEventRequest(sb: SupabaseClient, id: string, reason?: string | null): Promise<void> {
+  const { error } = await sb.rpc('decline_event_request', { p_request: id, p_reason: reason?.trim() || null })
+  if (error) failLot25(error, 'decline event request')
+}
+
+/** Lot 25: the requester withdraws their pending request (cancel_event_request). */
+export async function cancelEventRequest(sb: SupabaseClient, id: string): Promise<void> {
+  const { error } = await sb.rpc('cancel_event_request', { p_request: id })
+  if (error) failLot25(error, 'cancel event request')
 }
 
 export async function setEventRequestStatus(sb: SupabaseClient, id: string, status: Exclude<EventRequestStatus, 'pending'>): Promise<void> {

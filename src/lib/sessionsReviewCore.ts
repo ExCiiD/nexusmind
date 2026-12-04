@@ -11,7 +11,7 @@
  *    count; a section with no game is null, never 0).
  * No Riot call: the stored match and timeline summary only.
  */
-import { buildSessionCollective, type SessionCollective, type DeathEvent, type FightItem, type SetupItem, type GameCollective, type GoldLead } from './teamCollectiveStatsCore'
+import { buildSessionCollective, type SessionCollective, type DeathEvent, type FightItem, type LostFightItem, type SetupItem, type GameCollective, type GoldLead } from './teamCollectiveStatsCore'
 import {
   buildPlayerSessionStats,
   type ObjectiveEvent, type PlayerEvent, type PlayerGameStats, type PlayerSessionTotals, type RadarAxis, type Highlights,
@@ -44,6 +44,8 @@ export interface GameRef { sessionId: string; gameIndex: number; gameId: string;
 
 export type ReviewDeathEvent = Omit<DeathEvent, 'gameIndex'> & GameRef
 export type ReviewFight = FightItem & GameRef
+/** 05/12: a lost teamfight or skirmish of a counted game (« À revoir »). */
+export type ReviewLostFight = LostFightItem & GameRef
 export type ReviewSetup = SetupItem & GameRef
 export type ReviewCrossmapExample = Omit<CrossmapExample, 'gameId'> & GameRef
 export type ReviewPlayerEvent = Omit<PlayerEvent, 'gameIndex' | 'gameId'> & GameRef
@@ -66,7 +68,7 @@ export interface ReviewGame extends GameRef {
   /** The game's gold lead at 10 / 15 / 20 min (the sheet's per-game row); null without a timeline. */
   goldLead: GoldLead | null
   /** The game's stored summary has the block (a block with zero items is still « present »). */
-  blocks: { conversion: boolean; setup: boolean; deaths: boolean }
+  blocks: { conversion: boolean; setup: boolean; deaths: boolean; lostFights?: boolean }
 }
 
 /** The team sheet summed over the period: SessionCollective without its per-game list (`games` below). */
@@ -88,6 +90,8 @@ export interface ReviewTeam {
     objectivesTimeline: Coverage
     goldLead: Coverage
     conversion: Coverage
+    /** 05/12: games whose summary carries the fight block (lost fights known). */
+    lostFights: Coverage
     setup: Coverage
     deaths: Coverage
     rules: Coverage
@@ -96,6 +100,8 @@ export interface ReviewTeam {
   events: {
     deaths: ReviewDeathEvent[]
     fights: ReviewFight[]
+    /** 05/12: lost teamfights and skirmishes; games whose summary has no fight block give none (see n.lostFights). */
+    lostFights: ReviewLostFight[]
     setups: ReviewSetup[]
     /** Crossmap examples of every game (the engine keeps up to 2 per verdict and per game). */
     crossmap: ReviewCrossmapExample[]
@@ -200,7 +206,7 @@ export function buildSessionsReview(
   const games: ReviewGame[] = (collective?.games ?? []).map((g) => ({
     ...refByIndex.get(g.gameIndex)!, source: sourceOf.get(g.gameId) ?? 'scrim',
     win: g.win, remake: g.remake, durationSec: g.durationSec, side: g.side, timeline: g.timeline,
-    goldLead: g.goldLead, blocks: { conversion: g.fightConversion != null, setup: g.setup != null, deaths: g.deaths != null },
+    goldLead: g.goldLead, blocks: { conversion: g.fightConversion != null, setup: g.setup != null, deaths: g.deaths != null, lostFights: g.lostFights != null },
   }))
   const sessions: ReviewSession[] = sessionOrder.map((id) => {
     const list = bySession.get(id)!
@@ -231,12 +237,13 @@ function reviewTeam(c: SessionCollective, refOf: Map<number, GameRef>): ReviewTe
     },
     n: {
       counted: cov(() => true), objectives: cov(() => true), objectivesTimeline: withTimeline,
-      goldLead: cov((g) => g.goldLead), conversion: cov((g) => g.fightConversion), setup: cov((g) => g.setup),
+      goldLead: cov((g) => g.goldLead), conversion: cov((g) => g.fightConversion), lostFights: cov((g) => g.lostFights), setup: cov((g) => g.setup),
       deaths: cov((g) => g.deaths), rules: cov((g) => g.rules), kp: cov((g) => (g.kp.length ? true : null)),
     },
     events: {
       deaths: (c.deaths?.events ?? []).map(({ gameIndex, ...e }) => ({ ...e, ...refOf.get(gameIndex)! })),
       fights: counted.flatMap((g) => (g.fightConversion?.items ?? []).map((i) => tag(g.gameIndex, i))),
+      lostFights: counted.flatMap((g) => (g.lostFights ?? []).map((i) => tag(g.gameIndex, i))),
       setups: counted.flatMap((g) => (g.setup?.items ?? []).map((i) => tag(g.gameIndex, i))),
       crossmap: counted.flatMap((g) => (g.rules?.crossmap.examples ?? []).map(({ gameId: _id, ...e }) => tag(g.gameIndex, e))),
     },

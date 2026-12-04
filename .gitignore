@@ -38,3 +38,6 @@ docs/audits/**/*.jpg
 assets/hd-a-faire/
 assets/hd-fait/
 src/assets/cards-backs/*.png
+
+# 05/12/2026: Midjourney originals (sorted copies live in src/assets/cards)
+assets/sources/

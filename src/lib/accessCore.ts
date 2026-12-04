@@ -3,7 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 /**
  * Invite-only access (shared by the desktop main process and the web app).
  * Public sign-ups are disabled: a new e-mail must first redeem an access
- * invite (or a coach / team invite) through the `redeem-invite` Edge Function.
+ * invite through the `redeem-invite` Edge Function, or open a single-use invite link.
+ * 04/12/2026, closed beta (DECISIONS 04/12): a team / coaching code no longer creates an account (it still lets
+ * someone who has one join the group); without an invite, the access request on the site (accessRequestUrl).
  */
 
 export interface AccessInvite {
@@ -23,7 +25,7 @@ export interface AccessInvite {
  */
 export const DEFAULT_WEB_URL = 'https://app.asc3nd.app'
 
-/** Same bounds as the redeem-invite function (#44): codes are 10 or 12 characters, a shorter one is never sent. */
+/** Same bounds as the redeem-invite function (#44): a shorter code is never sent (access codes are 12 characters). */
 export const INVITE_CODE = /^[A-Z0-9]{10,16}$/
 
 /** Normalises what the user typed (spaces, dashes, lower case). */
@@ -325,6 +327,11 @@ export async function createAccessInvite(
 
 /** The showcase site's address: the link opens its /invite page. */
 export const INVITE_LINK_SITE = 'https://asc3nd.app'
+
+/** 04/12/2026 (closed beta): the site's « Demander l'accès » form, in the app's language (site/src/copy, access.id). */
+export function accessRequestUrl(language: string | undefined): string {
+  return /^en\b/i.test(language ?? '') ? `${INVITE_LINK_SITE}/en/#access` : `${INVITE_LINK_SITE}/#acces`
+}
 
 export interface AccessInviteLink {
   id: string

@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation } from 'react-router-dom'
+import { individualHref } from './sessionLinks'
 import { Loader2 } from 'lucide-react'
 import { EmptyState, ErrorState } from '@/components/ui/data-state'
 import { GuestTag, useGuestMarks } from '@/components/team/GuestMark'
@@ -103,7 +104,8 @@ export function useFillHeight(deps: unknown[], min = 320) {
   return { ref, style: height ? { height } : undefined }
 }
 
-/** The old address: the « Sessions d'équipe » page, its filters carried over (source → type, split → season). */
+/** The old address: the « Sessions d'équipe » page, its filters carried over (source → type, split → season); the
+ *  player tab goes to Stats collectives › Fiche joueur (03/12). */
 export function SessionsReviewPage() {
   const { search } = useLocation()
   const p = new URLSearchParams(search)
@@ -112,7 +114,7 @@ export function SessionsReviewPage() {
   const period = p.get('period'); n.set('period', period === 'split' ? 'season' : period === '30d' ? '30d' : 'all')
   if (n.get('period') === '30d') n.delete('period')
   const player = p.get('player')
-  if (p.get('tab') === 'player') return <Navigate to={`${player ? `/team-sessions/individuel/${encodeURIComponent(player)}` : '/team-sessions/individuel'}?${n.toString()}`} replace />
+  if (p.get('tab') === 'player') return <Navigate to={individualHref(player)} replace />
   return <Navigate to={`/team-sessions?${n.toString()}`} replace />
 }
 

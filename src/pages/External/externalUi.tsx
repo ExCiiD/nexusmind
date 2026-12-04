@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/useToast'
 import type { ExternalRoflApi } from '@/lib/externalRofl'
 import type { ReplayWatchCode } from '@/lib/ipc'
-import { REPLAY_LAUNCH_ENABLED } from '@/lib/featureFlags'
 
 export const extApi = (): ExternalRoflApi => (typeof window !== 'undefined' ? (window.api as unknown as ExternalRoflApi) : {})
 /** Desktop only: the web build has none of these (its menu has no entry). */
@@ -43,7 +42,8 @@ export function Panel({ title, meta, action, className, bodyClassName, children,
 /** « ▶ Lancer le replay » / « ▶ Replay ». */
 /** `short`: « ▶ Replay », the icon alone under 1200 px (the sheet's score pills). */
 export function ReplayButton({ gameId, short, className }: { gameId: string; short?: boolean; className?: string }) {
-  if (!REPLAY_LAUNCH_ENABLED) return null
+  // Shown when the preload exposes the launch (src/lib/featureFlags.ts: shipped, or ASCEND_FEATURES on this PC).
+  if (typeof extApi().externalWatch !== 'function') return null
   return <ReplayButtonOn gameId={gameId} short={short} className={className} />
 }
 

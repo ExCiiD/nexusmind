@@ -10,13 +10,14 @@
  */
 import { BrowserWindow, dialog } from 'electron'
 import { constants, copyFileSync, existsSync, lstatSync, realpathSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { getPrisma } from './database'
 import { getSupabase, isCloudConfigured } from './cloud/supabase'
 import { defaultReplayDir, readRoflFile } from './roflImport'
 import { lcuGameflowPhase, lcuReplayConfiguration, lcuWatchReplay, readLockfile } from './lcuClient'
 import { phaseAllowsWatch, replayTargetOf, samePatch, scoreboardMatches, type ReplayWatchCode } from './replayWatchCore'
-import { setReplayPlayback } from './replayPlayback'
+import { setReplayPlayback, errorCode } from './replayPlayback'
+import { replayLog } from './replayLog'
 
 /** What a replay is checked against: the imported game's scoreboard (and, for a team game, its stored file name). */
 export interface StoredGame { sourceFile: string | null; durationSec: number; participantsJson: string }
@@ -66,9 +67,11 @@ const isPlainFile = (p: string): boolean => { try { return lstatSync(p).isFile()
 /** A replay file checked against the client's patch and the imported game. */
 function checkFile(path: string, game: StoredGame, clientVersion: string): ReplayWatchCode {
   let parsed: ReturnType<typeof readRoflFile>
-  try { parsed = readRoflFile(path) } catch { return 'bad-file' }
-  if (!samePatch(parsed.header.gameVersion, clientVersion)) return 'old-patch'
-  return scoreboardMatches(parsed.meta, game) ? 'ok' : 'mismatch'
+  try { parsed = readRoflFile(path) } catch (err) { replayLog(`check ${basename(path)}: bad-file (${errorCode(err)})`); return 'bad-file' }
+  if (!samePatch(parsed.header.gameVersion, clientVersion)) { replayLog(`check ${basename(path)}: old-patch (replay ${parsed.header.gameVersion}, client ${clientVersion})`); return 'old-patch' }
+  const ok = scoreboardMatches(parsed.meta, game)
+  replayLog(`check ${basename(path)}: ${ok ? 'ok' : 'mismatch (not the imported game)'} (patch ${parsed.header.gameVersion})`)
+  return ok ? 'ok' : 'mismatch'
 }
 
 /** What the button of each game can do now: 'ok' (watch), 'pick' (choose the file first), or why it cannot. */
@@ -102,32 +105,37 @@ export async function watchReplay(id: string, parent: BrowserWindow | null): Pro
  * the dialog of case (b) and goes through the same checks before and after the copy.
  */
 export async function launchReplay(game: StoredGame | null, parent: BrowserWindow | null, preferredSource: string | null): Promise<ReplayWatchCode> {
-  if (running) return 'busy'
+  if (running) { replayLog('launch: busy (another launch running)'); return 'busy' }
   running = true
   try {
     const target = replayTargetOf(game?.sourceFile)
-    if (!game || !target) return 'no-file-name'
+    if (!game || !target) { replayLog('launch: no-file-name (the game has no replay name)'); return 'no-file-name' }
+    replayLog(`launch ${target.fileName}: start`)
     const client = await clientState()
-    if (client.block || !client.version) return client.block ?? 'client-closed'
+    if (client.block || !client.version) { replayLog(`launch ${target.fileName}: client ${client.block ?? 'client-closed'}`); return client.block ?? 'client-closed' }
+    replayLog(`launch ${target.fileName}: client ${client.version}`)
     const dir = replayDir()
-    if (!dir) return 'no-replay-dir'
+    if (!dir) { replayLog('launch: no-replay-dir'); return 'no-replay-dir' }
     const file = join(dir, target.fileName)
 
     if (isPlainFile(file)) {
+      replayLog(`launch ${target.fileName}: case (a), already in the Replays folder`)
       const check = checkFile(file, game, client.version)
       if (check !== 'ok') return check
     } else {
       if (existsSync(file)) return 'bad-file' // something that is not a plain file holds the name: never replaced
       let source = preferredSource
+      replayLog(`launch ${target.fileName}: case (b), ${source ? 'original file of the outside series' : 'file dialog'}`)
       if (!source) {
         const opts = { properties: ['openFile' as const], filters: [{ name: 'League of Legends replay', extensions: ['rofl'] }] }
         const pick = parent ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts)
-        if (pick.canceled || pick.filePaths.length !== 1) return 'canceled'
+        if (pick.canceled || pick.filePaths.length !== 1) { replayLog(`launch ${target.fileName}: canceled in the dialog`); return 'canceled' }
         source = pick.filePaths[0]
       }
       const before = checkFile(source, game, client.version)
       if (before !== 'ok') return before
-      try { copyFileSync(source, file, constants.COPYFILE_EXCL) } catch { return existsSync(file) ? 'exists' : 'failed' }
+      try { copyFileSync(source, file, constants.COPYFILE_EXCL) } catch { replayLog(`launch ${target.fileName}: copy failed`); return existsSync(file) ? 'exists' : 'failed' }
+      replayLog(`launch ${target.fileName}: copied into the Replays folder`)
       // The COPY is what the client will read: checked again, removed if it is not the game (Cyber RP2).
       const after = checkFile(file, game, client.version)
       if (after !== 'ok') {
@@ -141,8 +149,10 @@ export async function launchReplay(game: StoredGame | null, parent: BrowserWindo
     const res = await lcuWatchReplay(target.gameId)
     if (res !== 'ok') setReplayPlayback(false)
     console.log(`[replay] watch: ${res}`)
+    replayLog(`launch ${target.fileName}: LCU watch → ${res}`)
     return res === 'ok' ? 'ok' : res
-  } catch {
+  } catch (err) {
+    replayLog(`launch: failed (${errorCode(err)})`)
     return 'failed'
   } finally {
     running = false

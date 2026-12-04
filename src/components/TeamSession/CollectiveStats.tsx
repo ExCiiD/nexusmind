@@ -522,7 +522,7 @@ function SetupSection({ setup, t, rec }: { setup: ReturnType<typeof setupOf>; t:
               ) : <span className="w-[68px] font-mono text-hextech-text-dim" title={t('teamCollective.wardsUnknownTip')}>—<span className="sr-only"> · {t('teamCollective.wardsUnknownTip')}</span></span>}
               <span className="sr-only">{t('teamCollective.wardsBefore')}</span>
             </span>
-            {r.prio && <span className="inline-flex gap-1">{([r.prio.side, r.prio.mid] as const).map((p, k) => <PrioChip key={k} p={p} t={t} />)}</span>}
+            {r.prio && <span className="inline-flex gap-1">{([r.prio.side, r.prio.mid] as const).map((p, k) => (p ? <PrioChip key={k} p={p} t={t} /> : null))}</span>}
             <Pill tone={tone[r.outcome]}>{t(`teamCollective.outcome.${r.outcome}`)}</Pill>
             <span className="ml-auto"><ReviewButton recordingId={rec[r.gameId]} seekSec={r.atSec - 30} clock={mmss(r.atSec)} game={r.gameIndex} /></span>
           </li>
@@ -561,9 +561,10 @@ function DeathsSection({ deaths, t, rec, gameIdOf }: { deaths: NonNullable<Retur
   const gl = useGameLabel()
   const phases = [['early', '0 – 14′'], ['mid', '14 – 25′'], ['late', '25′ +']] as const
   // 03/12: « dont en fight » under « Groupées » (a subset), when Engine counts it.
-  const hasFight = phases.some(([p]) => deaths[p].fight !== undefined)
+  const hasFight = phases.some(([p]) => deaths[p]?.fight !== undefined)
   const rows: ReadonlyArray<readonly ['isolated' | 'grouped' | 'fight' | 'unknown', string]> = [['isolated', t('teamCollective.isolated')], ['grouped', t('teamCollective.grouped')], ...(hasFight ? [['fight', t('teamCollective.fightRow')] as const] : []), ['unknown', t('teamCollective.unknownPos')]]
-  const cnt = (p: 'early' | 'mid' | 'late', r: 'isolated' | 'grouped' | 'fight' | 'unknown') => (r === 'fight' ? deaths[p].fight ?? 0 : deaths[p][r])
+  // A sheet from before 03/12 may miss a phase or a count: 0 there, never a crash.
+  const cnt = (p: 'early' | 'mid' | 'late', r: 'isolated' | 'grouped' | 'fight' | 'unknown') => (r === 'fight' ? deaths[p]?.fight ?? 0 : deaths[p]?.[r] ?? 0)
   const max = Math.max(1, ...phases.flatMap(([p]) => rows.map(([r]) => cnt(p, r))))
   const weight = (n: number) => (n === 0 ? '' : n / max > 0.66 ? 'bg-hextech-red/30' : n / max > 0.33 ? 'bg-hextech-red/20' : 'bg-hextech-red/10')
   const picked = pick ? (deaths.events ?? []).filter((e) => (pick.zone === 'fight' ? e.reason === 'fight' : e.zone === pick.zone) && (pick.phase === 'all' || e.phase === pick.phase)).sort((a, b) => a.gameIndex - b.gameIndex || a.tSec - b.tSec) : []

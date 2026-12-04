@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, LayoutDashboard, Loader2, Target } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, Loader2, Target, UserRound } from 'lucide-react'
 import type { Team } from '@/lib/ipc'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
@@ -26,10 +26,12 @@ export function TeamPage() {
   const { available, loading, group } = section
   const groupMode = available && !!group
 
-  // Lot 20 (DIRECTION « Lot 20 » + rév. 2): Stats · Fiches de session · Objectifs, one filter bar for the three.
+  // Lot 20 (DIRECTION « Lot 20 » + rév. 2): Stats · Fiches de session · Objectifs, one filter bar for all. 03/12: the
+  // player sheet (Sessions d'équipe › Fiche individuelle) joins them as « Fiche joueur », after the team's sheets.
   const tabs = [
     { id: 'dashboard' as const, label: t('team.lot20.tabs.stats'), icon: LayoutDashboard },
     { id: 'sheets' as const, label: t('team.lot20.tabs.sheets'), icon: ClipboardList },
+    { id: 'player' as const, label: t('team.lot20.tabs.player'), icon: UserRound },
     { id: 'objectives' as const, label: t('team.lot20.tabs.objectives'), icon: Target },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
@@ -40,7 +42,7 @@ export function TeamPage() {
 
   const content = (team: Team) => (
     <PanelErrorBoundary key={team.id} label={tab}>
-      <CollectiveStatsTab team={team} view={tab === 'sheets' ? 'sheets' : tab === 'objectives' ? 'objectives' : 'stats'} />
+      <CollectiveStatsTab team={team} view={tab === 'sheets' ? 'sheets' : tab === 'player' ? 'player' : tab === 'objectives' ? 'objectives' : 'stats'} />
     </PanelErrorBoundary>
   )
 

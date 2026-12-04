@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/hooks/useToast'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
@@ -14,13 +14,15 @@ import { LobbyCardFooter, LobbyCardUnverified, useLobbyForm } from '@/components
 import { statsPlayerKeys } from '@/lib/tryoutsLogic'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupTryouts } from '@/lib/groupQueries'
-import { canReadTryouts, canWriteTryouts } from '@/lib/tryoutsView'
+import { canReadTryouts } from '@/lib/tryoutsView'
 import type { RosterEntry, TrialCandidate } from '@/lib/trials'
 import type { Team, TeamMember } from '@/lib/ipc'
 import { useCollab } from '@/hooks/useCollab'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useWeeklyAwards } from '@/hooks/useWeeklyAwards'
 import { CARD_FRAMES, isCardFrameId, heldFrames, type CardFrameId } from '@/lib/cardFrameCore'
+import { canManageRoster } from '@/lib/permissions'
+import { PalmaresDialog } from '@/components/Rewards/TrophyRooms'
 
 /**
  * Espace d'équipe: the roster of the selected group. Its players are the
@@ -29,9 +31,12 @@ import { CARD_FRAMES, isCardFrameId, heldFrames, type CardFrameId } from '@/lib/
  * each player's lane, edit the cards and fetch champions. Staff edits are
  * published to the group, so other staff devices and the web see the same.
  */
-export function TeamSpaceSection({ group }: { group: Group }) {
+/** `view`: the Lobby tab — « Roster » (the form, the next event, the actions and the cards) or « Subs & essais » (DECISIONS 05/12). */
+export function TeamSpaceSection({ group, view = 'roster' }: { group: Group; view?: 'roster' | 'subs' }) {
   const { t } = useTranslation()
   const { toast } = useToast()
+  // Lot 26: « Palmarès » on a card's back opens the player's trophy room.
+  const [palmares, setPalmares] = useState<{ userId: string; name: string; role: string } | null>(null)
   const publishTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(publishTimer.current), [])
 
@@ -84,7 +89,19 @@ export function TeamSpaceSection({ group }: { group: Group }) {
 
   return (
     // Refonte v2 (v2/27): the next match above the cards.
-    <div className="flex flex-1 flex-col gap-6">
+    view === 'subs' ? (
+      // « Subs & essais »: the lineup panel over the whole height, scrolling inside only when it is longer.
+      <div className="relative min-h-0 flex-1" data-testid="lobby-subs">
+        <div className="absolute inset-0 overflow-y-auto pr-1">
+          <GroupTeamGate group={group}>
+            {(team) => rosterQ.data
+              ? <LineupPanel group={group} teamMembers={team.members ?? []} roster={rosterQ.data.filter((r) => r.lineup !== 'starter')} trials={(trialsQ.data ?? []).filter((c) => c.status === 'trialing')} canEdit={canManageRoster(group.myRole, group.myStaffRoles, group.myCoachLevel)} onChanged={reloadLineup} />
+              : null}
+          </GroupTeamGate>
+        </div>
+      </div>
+    ) : (
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
     {form && form.team.lastResults.length > 0 && (
       <p className="-mb-2 text-[13px] font-medium text-ink" data-testid="lobby-team-form">
         {t('teamV2.form.line', { wins: form.team.lastResults.filter((r) => r === 'W').length, count: form.team.lastResults.length })}
@@ -100,8 +117,15 @@ export function TeamSpaceSection({ group }: { group: Group }) {
           fill
           onChange={() => { void reload(); publishSoon(team.id) }}
           logoUrl={group.logoUrl}
-          lineup={rosterQ.data ? { roster: rosterQ.data.filter((r) => r.plays !== false), panel: <LineupPanel group={group} teamMembers={team.members ?? []} roster={rosterQ.data.filter((r) => r.lineup !== 'starter')} trials={(trialsQ.data ?? []).filter((c) => c.status === 'trialing')} canEdit={canWriteTryouts(group.myRole, group.myStaffRoles)} onChanged={reloadLineup} /> } : undefined}
+          lineup={rosterQ.data ? { roster: rosterQ.data.filter((r) => r.plays !== false) } : undefined}
           framesOf={framesOf}
+          onPalmares={(m) => {
+            const keys = statsPlayerKeys(m)
+            const entry = (rosterQ.data ?? []).find((r) => (r.key && keys.includes(r.key)) || statsPlayerKeys(r).some((k) => keys.includes(k)))
+            if (!entry?.userId) return undefined
+            const userId = entry.userId
+            return () => setPalmares({ userId, name: m.displayName || entry.riotId || '?', role: m.role })
+          }}
           actions={<><LobbyCardLookButton team={team} me={myMemberOf(team)} framesOf={framesOf} /><RosterLinkButton group={group} /><LftExportButton team={team} /></>}
           // v2/27: champions, last 5 results and KDA under each card, once Back serves them (asked by the Chief, 29/11).
           cardFooter={(m) => {
@@ -118,7 +142,10 @@ export function TeamSpaceSection({ group }: { group: Group }) {
         />
       )}
     </GroupTeamGate>
+    <PalmaresDialog open={!!palmares} onOpenChange={(o) => { if (!o) setPalmares(null) }} userId={palmares?.userId ?? null} name={palmares?.name ?? ''}
+      subtitle={palmares ? [t(`team.roster.roles.${palmares.role}`, { defaultValue: palmares.role }), group.name].join(' · ') : undefined} />
     </div>
+    )
   )
 }
 

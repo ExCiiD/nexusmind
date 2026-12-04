@@ -9,7 +9,7 @@ import { Toaster } from '@/components/ui/toaster'
 import { CoachingPage } from '@/pages/Coaching/CoachingPage'
 import { ManagementPage } from '@/pages/Management/ManagementPage'
 import { TeamSessionPage } from '@/pages/TeamSession/TeamSessionPage'
-import { TeamSessionsPage } from '@/pages/TeamSessions/TeamSessionsPage'
+import { IndividualRedirect, TeamSessionsPage } from '@/pages/TeamSessions/TeamSessionsPage'
 import { TeamSessionByIdPage } from '@/pages/TeamSessions/TeamSessionByIdPage'
 import { SessionsReviewPage } from '@/pages/TeamSessions/SessionsReviewPage'
 import { WebLayout } from './WebLayout'
@@ -53,8 +53,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/management" element={<ManagementPage />} />
             <Route path="/coaching" element={<CoachingPage />} />
             <Route path="/team-sessions" element={<TeamSessionsPage />} />
-            <Route path="/team-sessions/individuel" element={<TeamSessionsPage />} />
-            <Route path="/team-sessions/individuel/:memberId" element={<TeamSessionsPage />} />
+            <Route path="/team-sessions/individuel" element={<IndividualRedirect />} />
+            <Route path="/team-sessions/individuel/:memberId" element={<IndividualRedirect />} />
             <Route path="/team-sessions/:sessionId" element={<TeamSessionByIdPage />} />
             <Route path="/sessions-review" element={<SessionsReviewPage />} />
             <Route path="/team-session/:calendarEventId" element={<TeamSessionPage />} />

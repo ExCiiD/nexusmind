@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=78cc264dc2">
+<link rel="stylesheet" href="/assets/site.css?v=130a4ec32d">
 <script src="/assets/site.js?v=fd012e2a69" defer></script>
 </head>
 <body class="is-legal">
@@ -28,6 +28,7 @@
     </nav>
     <div class="top-tools">
       <div class="lang"><a href="/confidentialite" hreflang="fr" lang="fr" aria-label="FR, Version française">FR</a><span class="lang-on" aria-current="true">EN</span></div>
+      <a class="btn btn-ghost btn-sm top-login" href="https://app.asc3nd.app">Log in</a>
       <a class="btn btn-primary btn-sm top-cta" href="/en/#access">Request access</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span class="vh">Menu</span></button>
     </div>
@@ -84,6 +85,7 @@
 <ul>
   <li><strong>Videos</strong> of your games, clips and thumbnails, except the ones you publish on YouTube (§ 4a).</li>
   <li><strong>The Riot match cache</strong> and detailed statistics computed from it.</li>
+  <li><strong>Outside replays</strong> (.rofl files of other teams or tournaments) you import to build a sheet: Ascend does not copy the file, keeps on your PC the end-of-game statistics and the file's path, size and fingerprint, and sends nothing to Ascend or anyone else. CSV and PDF exports are saved where you choose.</li>
   <li><strong>Debrief audio</strong>: transcription is done by a model running on your PC.</li>
   <li>Personal Discord webhooks and per-PC settings (recording folder, quality, appearance).</li>
 </ul>
@@ -91,7 +93,7 @@
 <h2>4a. YouTube (if you connect it)</h2>
 <ul>
   <li><strong>One permission only.</strong> Ascend asks for one permission only: to publish on your channel the videos you choose to share (Google scope "youtube.upload"): a clip, a full game video, or a team meeting recording. If you turn on automatic YouTube upload in the settings, every recorded game and every clip is published automatically, with the visibility you chose (public, unlisted or private), until you turn it off. These videos are published without review: they may contain your microphone and other people's voices (a Discord call, for example). The microphone is mixed into the game sound: the sound setting (with audio or no audio, "no audio" by default) applies to all your PCs, as it is synced with your account. Only publish other people's voices with their consent. Ascend does not read anything from your YouTube account: not your videos, not your channel name, not your statistics. The authorization is encrypted by Windows' credential store on your PC; without that encryption, Ascend refuses to connect. The upload goes straight from your PC to YouTube, never through an Ascend server.</li>
-  <li><strong>Team session POVs (off by default).</strong> In each group, you can choose to share your POV of the games played in team sessions. Ascend then publishes on your channel the recording of every session game your verified Riot account played, even with automatic upload turned off, and always as <strong>unlisted</strong>: the video does not show in searches or on your channel, but <strong>anyone who has its link can watch it</strong>. Sound is <strong>on by default</strong>, microphone included; you can turn it off for each group. If automatic upload is set to no audio, or if several of your groups share the same game, the strictest choice applies, and a video with sound is never linked in a group that chose no audio. Your choice is read again just before the upload: if you turn sharing off in the meantime, the video is not sent for that group.</li>
+  <li><strong>Team session POVs (off by default).</strong> In each group, you can choose to share your POV of the games played in team sessions. Ascend then publishes on your channel the recording of every session game your verified Riot account played, even with automatic upload turned off, and always as <strong>unlisted</strong>: the video does not show in searches or on your channel, but <strong>anyone who has its link can watch it</strong>. Sound is <strong>on by default</strong>: the video then contains your microphone and <strong>your teammates' voices</strong> picked up from your voice chat (Discord, for example); you can turn it off for each group. If automatic upload is set to no audio, or if several of your groups share the same game, the strictest choice applies, and a video with sound is never linked in a group that chose no audio. Your choice is read again just before the upload: if you turn sharing off in the meantime, the video is not sent for that group.</li>
   <li><strong>What Ascend keeps.</strong> Ascend keeps the link of the published video. For a clip, it stays on your PC. For a full game video, it is synced with your Ascend account and visible to your groups' staff if you share your reviews. For a team meeting recording, it is visible to the group's members. For the POV of a team session game, Ascend keeps the video's id, its offset from the game clock and whether the sound was kept: you and the group's staff (owner, coach, manager, analyst) can see them. Turning sharing off in a group, or leaving that group, erases these links; the videos stay on your channel, where you can delete them. Ascend stores no other YouTube data.</li>
 </ul>
 
