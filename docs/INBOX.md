@@ -11,6 +11,13 @@ Claude checks this file at the start of each session and will ask about any
 
 ## Pending
 
+- [ ] (2026-12-05, nuit) **beta.37 publiée pendant que tu dormais** (ta demande : « commit push et release la .37 ensuite éteins le PC »).
+  - Fait : migrations prod appliquées (planning_staff_roles, tournaments avec jobs pg_cron OFF, group_season_peaks) ; correctif NFC déployé (verify-member-puuid v4, resolve-guest-puuid v3) ; commit d1ff653 poussé sur main ; release v1.0.0-beta.37 publiée sur GitHub (installeur + latest.yml, auto-update).
+  - **À faire par toi** : le test du lecteur de replays sur ton vrai client (`docs/prod/TEST_REPLAY_CLIENT_03-12.md`, 11 étapes, ~40 min, dont l'étape 11 « peak de saison vs split »). La .37 est partie avec « Lancer le replay » et « Garder en vidéo » activés SANS ce test (corrections Cyber R1-R3 faites).
+  - **Décisions produit laissées ouvertes (Cyber S3)** : la saison du peak = année UTC (le 1er janvier) alors que la saison Riot ne commence pas le 1er janvier ; si le client donne le peak du split, le peak affiché sera celui du split.
+  - Les originaux Midjourney (`assets/sources/`, 73 Mo) sont exclus de git (`.gitignore`), ils restent sur ton disque.
+  - Les teamfights/skirmishes perdus n'apparaissent qu'après ré-extraction des parties par l'app .37.
+
 - [ ] (2026-11-27) **Retours joueur sur l'app (lot UI + stats + session auto)**, confiés par le Chief à Front-End (UI) et Back-end (données, session auto) :
   1. Conseil du Codex (résumé hebdo + Mistake Lab) : bloc dépliable.
   2. Stats de session, tableau « Objective participation » : réduit par défaut, bouton pour tout dérouler.
