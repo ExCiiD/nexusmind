@@ -3814,8 +3814,7 @@
             "grinder": "Semaine du {{week}}. LP Solo/Duo gagnés entre le premier et le dernier relevé de rang de la semaine.",
             "addicted": "Semaine du {{week}}. Parties jouées, toutes files, sans les remakes ; 5 minimum."
           },
-          "mvpLine_one": "MVP {{pts}} pts · {{count}} partie",
-          "mvpLine_other": "MVP {{pts}} pts · {{count}} parties",
+          "mvpLine": "Score de performance d’équipe cette semaine : {{pts}} pts",
           "mvpGap": "à {{gap}} du MVP",
           "mvpMin": "3 parties min.",
           "mvpLineHint": "Score MVP moyen sur 100 de ses parties d’équipe de la semaine (au moins 3 joueurs du roster du même côté) : KDA, KP, part des dégâts, gold, CS et vision comparés à la lobby et au rôle, +10 par victoire. Le MVP a la meilleure moyenne avec 3 parties minimum.",

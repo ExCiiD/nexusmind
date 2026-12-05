@@ -425,21 +425,18 @@ function Inset({ inset, children }: { inset: { l: number; r: number; t: number; 
 /**
  * The award badges on the front: 05/12 (user: « grinder attribué à 3 personnes différentes ») only the awards the player
  * HOLDS now, « ×N » when they won it N weeks in all (before, a past week's win showed a badge too, so three players read
- * « Grinder »). And under them, on every card, the player's MVP points for the shown week and how far from the MVP
- * (user: « à combien de points ils sont du MVP », on the other cards, not only the MVP's).
+ * « Grinder »). The team performance score is on the back only (CardMvpScore).
  */
-function AwardBadges({ holders, totals, mvp }: { holders: AwardHolder[]; totals?: { mvp: number; grinder: number }; mvp?: CardMvpStat | null }) {
-  const { t, i18n } = useTranslation()
+function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { mvp: number; grinder: number } }) {
   const holds = (kind: string) => holders.some((h) => (h.kind as string) === kind)
   const badges = [
     { kind: 'mvp' as const, count: totals?.mvp ?? 0, held: holds('mvp') },
     { kind: 'grinder' as const, count: totals?.grinder ?? 0, held: holds('grinder') },
     { kind: 'addicted' as const, count: (totals as { addicted?: number } | undefined)?.addicted ?? 0, held: holds('addicted') },
   ].filter((b) => b.held)
-  if (badges.length === 0 && !mvp) return null
-  const pts = (v: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: 1 })
+  if (badges.length === 0) return null
   return (
-    <div className="absolute bottom-[max(16px,16cqw)] left-[max(16px,8cqw)] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
+    <div aria-hidden className="absolute bottom-[max(16px,16cqw)] left-[max(16px,8cqw)] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
       {badges.map((b) => (
         <span
           key={b.kind}
@@ -451,19 +448,29 @@ function AwardBadges({ holders, totals, mvp }: { holders: AwardHolder[]; totals?
           {AWARD_LABEL[b.kind]}{b.count > 1 ? ` ×${b.count}` : ''}
         </span>
       ))}
-      {mvp && (
-        <span data-testid="card-mvp-points" title={t('team.roster.card.award.mvpLineHint')}
-          // Narrow, on two lines: it never runs under the vertical name on the right of the card.
-          className="flex max-w-[58cqw] flex-col gap-[0.6cqw] rounded-[3px] border border-white/15 bg-black/70 px-[2cqw] py-[1cqw] font-mono text-[4cqw] font-semibold leading-tight text-hextech-text-bright shadow">
-          <span>{t('team.roster.card.award.mvpLine', { pts: pts(mvp.value), count: mvp.games })}</span>
-          {(!mvp.holder && mvp.gap > 0) || !mvp.qualified ? (
-            <span className="text-hextech-text-dim">
-              {[!mvp.holder && mvp.gap > 0 ? t('team.roster.card.award.mvpGap', { gap: pts(mvp.gap) }) : null, !mvp.qualified ? t('team.roster.card.award.mvpMin') : null].filter(Boolean).join(' · ')}
-            </span>
-          ) : null}
-        </span>
-      )}
     </div>
+  )
+}
+
+/**
+ * 05/12 (user: « le score doit apparaître sur le dos de carte uniquement »): the player's team performance score for the
+ * MVP's week, on the back of every card, the gap to the MVP under it; framed on the MVP's own card.
+ */
+function CardMvpScore({ mvp }: { mvp: CardMvpStat }) {
+  const { t, i18n } = useTranslation()
+  const pts = (v: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: 1 })
+  return (
+    <span data-testid="card-mvp-points" title={t('team.roster.card.award.mvpLineHint')}
+      // 05/12 (user): the same words for everyone, « Score de performance d'équipe cette semaine : xx pts »; the MVP's is framed.
+      className={cn('mt-[2cqw] flex flex-col gap-[0.6cqw] rounded-[3px] bg-black/70 px-[2cqw] py-[1cqw] text-[4cqw] font-semibold leading-tight text-hextech-text-bright shadow',
+        mvp.holder ? cn('border-2', AWARD_BADGE.mvp) : 'border border-white/15')}>
+      <span>{t('team.roster.card.award.mvpLine', { pts: pts(mvp.value) })}</span>
+      {(!mvp.holder && mvp.gap > 0) || !mvp.qualified ? (
+        <span className="text-hextech-text-dim">
+          {[!mvp.holder && mvp.gap > 0 ? t('team.roster.card.award.mvpGap', { gap: pts(mvp.gap) }) : null, !mvp.qualified ? t('team.roster.card.award.mvpMin') : null].filter(Boolean).join(' · ')}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
@@ -635,7 +642,7 @@ export function PlayerCard({
             {/* The player's liseré, just inside the award frame's opening: visible with every frame, over the art, under the name. */}
             {awardFrame && <DefaultFrame frame={cardLook.defaultFrame} trim={cardLook.trim} />}
             <CardName name={member.displayName.trim() || member.ign || '?'} />
-            <AwardBadges holders={holders} totals={totals} mvp={mvp} />
+            <AwardBadges holders={holders} totals={totals} />
           </Inset>
         </>
       )}
@@ -699,6 +706,7 @@ export function PlayerCard({
             ) : (
               <>
                 <AwardLines holders={holders} memberName={memberName} />
+                {mvp && <CardMvpScore mvp={mvp} />}
                 <ChampionsSection
                   data={champions}
                   nameOf={nameOf}

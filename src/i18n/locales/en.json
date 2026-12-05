@@ -3814,8 +3814,7 @@
             "grinder": "Week of {{week}}. Solo/Duo LP won between the first and the last rank reading of the week.",
             "addicted": "Week of {{week}}. Games played, every queue, remakes left out; 5 minimum."
           },
-          "mvpLine_one": "MVP {{pts}} pts · {{count}} game",
-          "mvpLine_other": "MVP {{pts}} pts · {{count}} games",
+          "mvpLine": "Team performance score this week: {{pts}} pts",
           "mvpGap": "{{gap}} behind the MVP",
           "mvpMin": "3 games min.",
           "mvpLineHint": "Average MVP score out of 100 over their team games of the week (3+ roster players on the same side): KDA, KP, damage share, gold, CS and vision against the lobby and the role, +10 per win. The MVP has the best average with 3 games minimum.",
