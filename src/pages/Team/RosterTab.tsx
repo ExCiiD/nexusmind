@@ -17,7 +17,8 @@ import { useAllChampions } from '@/hooks/useAllChampions'
 import { useProfilePrefs } from '@/components/Profile/ProfileCard'
 import { useUserStore } from '@/store/useUserStore'
 import { useBackgroundJobsStore } from '@/store/useBackgroundJobsStore'
-import { EmptySlotCard, PlayerCard } from './PlayerCard'
+import { EmptySlotCard, PlayerCard, type CardMvpStat } from './PlayerCard'
+import { awardRaceRows } from '@/lib/weeklyAwardsCore'
 import { AwardCardUploader } from './AwardCardUploader'
 import { ROLES, type Role } from '@/lib/championRoles'
 import { cn } from '@/lib/utils'
@@ -131,6 +132,14 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
     return (memberId: string) => names.get(memberId) ?? null
   }, [team?.members])
   const [frameChoice] = useCardFrameChoice()
+  // 05/12 (user, 3rd ask: « à combien de points ils sont du MVP »): every card shows its player's MVP points for the
+  // MVP's week and the gap to the MVP. Read from the MVP holder's ranking (the same week as the frame).
+  const mvpOf = useMemo(() => {
+    const holder = awards?.holders.find((h) => h.kind === 'mvp')
+    const rows = holder ? awardRaceRows(holder) : []
+    const by = new Map<string, CardMvpStat>(rows.map((r) => [r.memberId, { value: r.value, games: r.games, gap: r.gap, holder: r.holder, qualified: r.qualified }]))
+    return (memberId: string): CardMvpStat | null => by.get(memberId) ?? null
+  }, [awards])
   // 05/12: my card's look is shared with my groups, so a teammate's app draws my weekly award card as I see it.
   const [myCardLook] = useCardLook()
   const myCardLookKey = JSON.stringify(myCardLook)
@@ -240,6 +249,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
           ? { shownKey: front?.championId ?? null, onPick: (championId) => setPicking({ memberId: member.id, championId }) }
           : undefined}
         holders={holdersOf(member.id)}
+        mvp={mvpOf(member.id)}
         memberName={memberName}
         totals={awards?.totals[member.id]}
         frames={heldOf(member)}
@@ -413,6 +423,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
                   artChampion={picking.championId}
                   artSkin={skinNum}
                   holders={holdersOf(member.id)}
+                  mvp={mvpOf(member.id)}
                   memberName={memberName}
                   totals={awards?.totals[member.id]}
                   frames={heldOf(member)}

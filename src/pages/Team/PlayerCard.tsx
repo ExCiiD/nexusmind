@@ -422,16 +422,24 @@ function Inset({ inset, children }: { inset: { l: number; r: number; t: number; 
  * flame (30/11): the user's frame art reaches into the card (Addicted's embers, the triple's ornaments), and no art may
  * hide a badge, whatever frame comes next.
  */
-function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { mvp: number; grinder: number } }) {
+/**
+ * The award badges on the front: 05/12 (user: « grinder attribué à 3 personnes différentes ») only the awards the player
+ * HOLDS now, « ×N » when they won it N weeks in all (before, a past week's win showed a badge too, so three players read
+ * « Grinder »). And under them, on every card, the player's MVP points for the shown week and how far from the MVP
+ * (user: « à combien de points ils sont du MVP », on the other cards, not only the MVP's).
+ */
+function AwardBadges({ holders, totals, mvp }: { holders: AwardHolder[]; totals?: { mvp: number; grinder: number }; mvp?: CardMvpStat | null }) {
+  const { t, i18n } = useTranslation()
   const holds = (kind: string) => holders.some((h) => (h.kind as string) === kind)
   const badges = [
     { kind: 'mvp' as const, count: totals?.mvp ?? 0, held: holds('mvp') },
     { kind: 'grinder' as const, count: totals?.grinder ?? 0, held: holds('grinder') },
     { kind: 'addicted' as const, count: (totals as { addicted?: number } | undefined)?.addicted ?? 0, held: holds('addicted') },
-  ].filter((b) => b.count > 0 || b.held)
-  if (badges.length === 0) return null
+  ].filter((b) => b.held)
+  if (badges.length === 0 && !mvp) return null
+  const pts = (v: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: 1 })
   return (
-    <div aria-hidden className="absolute bottom-[max(16px,16cqw)] left-[max(16px,8cqw)] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
+    <div className="absolute bottom-[max(16px,16cqw)] left-[max(16px,8cqw)] flex flex-col items-start gap-[1.5cqw]" style={{ transform: parallax(-6) }}>
       {badges.map((b) => (
         <span
           key={b.kind}
@@ -443,8 +451,29 @@ function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { m
           {AWARD_LABEL[b.kind]}{b.count > 1 ? ` ×${b.count}` : ''}
         </span>
       ))}
+      {mvp && (
+        <span data-testid="card-mvp-points" title={t('team.roster.card.award.mvpLineHint')}
+          // Narrow, on two lines: it never runs under the vertical name on the right of the card.
+          className="flex max-w-[58cqw] flex-col gap-[0.6cqw] rounded-[3px] border border-white/15 bg-black/70 px-[2cqw] py-[1cqw] font-mono text-[4cqw] font-semibold leading-tight text-hextech-text-bright shadow">
+          <span>{t('team.roster.card.award.mvpLine', { pts: pts(mvp.value), count: mvp.games })}</span>
+          {(!mvp.holder && mvp.gap > 0) || !mvp.qualified ? (
+            <span className="text-hextech-text-dim">
+              {[!mvp.holder && mvp.gap > 0 ? t('team.roster.card.award.mvpGap', { gap: pts(mvp.gap) }) : null, !mvp.qualified ? t('team.roster.card.award.mvpMin') : null].filter(Boolean).join(' · ')}
+            </span>
+          ) : null}
+        </span>
+      )}
     </div>
   )
+}
+
+/** 05/12: a player's MVP points for the shown week: their average, their team games, the gap to the MVP. */
+export interface CardMvpStat {
+  value: number
+  games: number
+  gap: number
+  holder: boolean
+  qualified: boolean
 }
 
 /**
@@ -484,8 +513,7 @@ function AwardLines({ holders, memberName }: { holders: AwardHolder[]; memberNam
               <span className="font-semibold">{t(`team.roster.card.award.${h.kind}`)}</span>
               {h.live && <span className="text-hextech-text-dim"> · {t('team.roster.card.award.live')}</span>}
               <span className="block font-mono text-[4cqw] text-hextech-text-dim">
-                {t(`team.roster.card.award.${h.kind}Value`, { count: h.games, value: Math.round(h.value) })}
-                {h.streak > 1 && ` · ${t('team.roster.card.award.streak', { count: h.streak })}`}
+                {/* 05/12 (user): Addicted shows the games played alone (its plural follows them, not the ranked count). */}{t(`team.roster.card.award.${h.kind}Value`, { count: h.kind === 'addicted' ? Math.round(h.value) : h.games, value: Math.round(h.value) })}
                 <Info aria-hidden className="ml-[1cqw] inline h-[3.6cqw] w-[3.6cqw] align-[-0.4cqw]" />
               </span>
             </button>
@@ -551,6 +579,8 @@ interface PlayerCardProps {
   memberName?: (memberId: string) => string | null
   /** Completed weeks this player won, per award. */
   totals?: { mvp: number; grinder: number }
+  /** 05/12: the player's MVP points for the shown week and their gap to the MVP (every card, the MVP's included). */
+  mvp?: CardMvpStat | null
   /** Lot 9: the frames the player holds, highest first (cardFrameCore.heldFrames); the awards are added from `holders`. */
   frames?: CardFrameId[]
   /** My own card: the frame I picked among the ones I hold. */
@@ -573,7 +603,7 @@ interface PlayerCardProps {
 }
 
 export function PlayerCard({
-  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], memberName, totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen, onPalmares, auraTier = 0,
+  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], memberName, totals, mvp, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen, onPalmares, auraTier = 0,
 }: PlayerCardProps) {
   const { t } = useTranslation()
   const [turned, setTurned] = useState(false)
@@ -605,7 +635,7 @@ export function PlayerCard({
             {/* The player's liseré, just inside the award frame's opening: visible with every frame, over the art, under the name. */}
             {awardFrame && <DefaultFrame frame={cardLook.defaultFrame} trim={cardLook.trim} />}
             <CardName name={member.displayName.trim() || member.ign || '?'} />
-            <AwardBadges holders={holders} totals={totals} />
+            <AwardBadges holders={holders} totals={totals} mvp={mvp} />
           </Inset>
         </>
       )}

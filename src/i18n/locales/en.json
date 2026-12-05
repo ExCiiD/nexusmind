@@ -3799,8 +3799,8 @@
           "grinderValue_one": "+{{value}} LP over {{count}} game",
           "grinderValue_other": "+{{value}} LP over {{count}} games",
           "addicted": "Addicted of the week",
-          "addictedValue_one": "{{value}} games played, {{count}} ranked",
-          "addictedValue_other": "{{value}} games played, {{count}} ranked",
+          "addictedValue_one": "{{value}} game played",
+          "addictedValue_other": "{{value}} games played",
           "combo": {
             "mvp+grinder": "MVP + Grinder",
             "mvp+addicted": "MVP + Addicted",
@@ -3814,6 +3814,11 @@
             "grinder": "Week of {{week}}. Solo/Duo LP won between the first and the last rank reading of the week.",
             "addicted": "Week of {{week}}. Games played, every queue, remakes left out; 5 minimum."
           },
+          "mvpLine_one": "MVP {{pts}} pts · {{count}} game",
+          "mvpLine_other": "MVP {{pts}} pts · {{count}} games",
+          "mvpGap": "{{gap}} behind the MVP",
+          "mvpMin": "3 games min.",
+          "mvpLineHint": "Average MVP score out of 100 over their team games of the week (3+ roster players on the same side): KDA, KP, damage share, gold, CS and vision against the lobby and the role, +10 per win. The MVP has the best average with 3 games minimum.",
           "mvpGames_one": "{{count}} game",
           "mvpGames_other": "{{count}} games",
           "showRace": "See the ranking",

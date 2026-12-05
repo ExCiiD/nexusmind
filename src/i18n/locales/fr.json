@@ -3799,8 +3799,8 @@
           "grinderValue_one": "+{{value}} LP sur {{count}} partie",
           "grinderValue_other": "+{{value}} LP sur {{count}} parties",
           "addicted": "Addicted de la semaine",
-          "addictedValue_one": "{{value}} parties jouées, dont {{count}} classée",
-          "addictedValue_other": "{{value}} parties jouées, dont {{count}} classées",
+          "addictedValue_one": "{{value}} partie jouée",
+          "addictedValue_other": "{{value}} parties jouées",
           "combo": {
             "mvp+grinder": "MVP + Grinder",
             "mvp+addicted": "MVP + Addicted",
@@ -3814,6 +3814,11 @@
             "grinder": "Semaine du {{week}}. LP Solo/Duo gagnés entre le premier et le dernier relevé de rang de la semaine.",
             "addicted": "Semaine du {{week}}. Parties jouées, toutes files, sans les remakes ; 5 minimum."
           },
+          "mvpLine_one": "MVP {{pts}} pts · {{count}} partie",
+          "mvpLine_other": "MVP {{pts}} pts · {{count}} parties",
+          "mvpGap": "à {{gap}} du MVP",
+          "mvpMin": "3 parties min.",
+          "mvpLineHint": "Score MVP moyen sur 100 de ses parties d’équipe de la semaine (au moins 3 joueurs du roster du même côté) : KDA, KP, part des dégâts, gold, CS et vision comparés à la lobby et au rôle, +10 par victoire. Le MVP a la meilleure moyenne avec 3 parties minimum.",
           "mvpGames_one": "{{count}} partie",
           "mvpGames_other": "{{count}} parties",
           "showRace": "Voir le classement",
