@@ -39,9 +39,19 @@ function runningClient(): { dir: string; lock: Lockfile } | null {
   return null
 }
 
-/** 05/12: the running client's install folder (« C:\\Riot Games\\League of Legends »), null when it is closed. */
-export function leagueInstallDir(): string | null {
-  return runningClient()?.dir ?? null
+/**
+ * 05/12 (user: « ça demande d'ouvrir le client LoL pour lancer le replay alors que ReplayBook n'en a pas besoin »): the
+ * game executable of an installed League, from Riot's install list, client open or not (« Game\\League of Legends.exe »).
+ */
+export function leagueGameExe(): string | null {
+  let dirs: string[] = []
+  try { if (existsSync(INSTALLS_FILE)) dirs = leagueDirsFromInstalls(JSON.parse(readFileSync(INSTALLS_FILE, 'utf-8'))) } catch { /* defaults */ }
+  const running = runningClient()?.dir
+  for (const dir of [...(running ? [running] : []), ...dirs, ...DEFAULT_DIRS]) {
+    const exe = join(dir, 'Game', 'League of Legends.exe')
+    try { if (lstatSync(exe).isFile()) return exe } catch { /* next */ }
+  }
+  return null
 }
 
 /** Paths this module may read (a whitelist: nothing else of the client is ever asked). */

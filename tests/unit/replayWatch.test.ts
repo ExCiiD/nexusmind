@@ -7,6 +7,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const m = vi.hoisted(() => ({
   platform: 'EUW1' as string | null,
+  exe: null as string | null,
+  exeVersion: '16.23.735.1234' as string | null,
+  spawned: [] as unknown[][],
   files: new Map<string, { version: string; meta: unknown }>(),
   phase: 'None' as string | null,
   conf: { gameVersion: '16.23.735.1234', patching: false } as { gameVersion: string | null; patching: boolean } | null,
@@ -33,6 +36,9 @@ vi.mock('node:fs', async (orig) => ({
   },
   unlinkSync: (p: string) => { m.unlink(p); m.files.delete(p) },
 }))
+// 05/12: the game executable started with the replay (client closed or another server), and its own version.
+vi.mock('node:child_process', () => ({ spawn: (...a: unknown[]) => { m.spawned.push(a); return { on: () => undefined, unref: () => undefined } } }))
+vi.mock('../../electron/main/exeVersion', () => ({ exeFileVersion: () => m.exeVersion }))
 vi.mock('../../electron/main/database', () => ({ getPrisma: () => ({ customGame: { findMany: async () => [m.game] } }) }))
 vi.mock('../../electron/main/cloud/supabase', () => ({ isCloudConfigured: () => false, getSupabase: () => ({}) }))
 vi.mock('../../electron/main/roflImport', () => ({
@@ -49,7 +55,7 @@ vi.mock('../../electron/main/lcuClient', () => ({
   lcuReplayConfiguration: async () => m.conf,
   lcuWatchReplay: (...a: unknown[]) => (m.watch as any)(...a),
   lcuPlatformId: async () => m.platform,
-  leagueInstallDir: () => null,
+  leagueGameExe: () => m.exe,
 }))
 
 import { phaseAllowsWatch, replayTargetOf, samePatch, scoreboardMatches } from '../../electron/main/replayWatchCore'
@@ -69,7 +75,7 @@ const meta = (kills = 3): RoflMetadata => ({
 const IN_FOLDER = join('C:/Replays', 'EUW1-8062676277.rofl')
 
 beforeEach(() => {
-  m.files.clear(); m.platform = 'EUW1'; m.phase = 'None'; m.conf = { gameVersion: '16.23.735.1234', patching: false }
+  m.files.clear(); m.platform = 'EUW1'; m.exe = null; m.exeVersion = '16.23.735.1234'; m.spawned = []; m.phase = 'None'; m.conf = { gameVersion: '16.23.735.1234', patching: false }
   m.watch.mockClear(); m.pick.mockClear(); m.copy.mockClear(); m.unlink.mockClear()
   m.game = { id: 'cg1', sourceFile: 'EUW1-8062676277.rofl', durationSec: 1792, participantsJson: JSON.stringify(participantsFromRofl(meta())) }
 })
@@ -102,6 +108,34 @@ describe('watchReplay', () => {
     m.platform = 'SG2'
     expect(await watchReplay('cg1', null)).toBe('failed')
     expect(m.watch).not.toHaveBeenCalled()
+  })
+
+  // 05/12 (user: « ReplayBook n'a pas besoin du client ») : client closed, the game executable opens the checked replay.
+  it('client closed: the game executable opens the replay, its own version checked', async () => {
+    m.files.set(IN_FOLDER, { version: '16.23.735.1234', meta: meta() })
+    m.phase = null
+    m.exe = 'D:/lol/Game/League of Legends.exe'
+    m.files.set(m.exe, { version: '', meta: null })
+    expect(await replayWatchStatus(['cg1'])).toEqual({ cg1: 'ok' })
+    expect(await watchReplay('cg1', null)).toBe('ok')
+    expect(m.watch).not.toHaveBeenCalled()
+    expect(m.spawned[0]?.[0]).toBe(m.exe)
+    expect(m.spawned[0]?.[1]).toEqual([IN_FOLDER])
+  })
+
+  it('client closed and no game installed: still « client closed »', async () => {
+    m.files.set(IN_FOLDER, { version: '16.23.735.1234', meta: meta() })
+    m.phase = null
+    expect(await watchReplay('cg1', null)).toBe('client-closed')
+  })
+
+  it('client closed, replay of another patch than the game: refused before anything starts', async () => {
+    m.files.set(IN_FOLDER, { version: '16.22.700.1', meta: meta() })
+    m.phase = null
+    m.exe = 'D:/lol/Game/League of Legends.exe'
+    m.files.set(m.exe, { version: '', meta: null })
+    expect(await watchReplay('cg1', null)).toBe('old-patch')
+    expect(m.spawned).toHaveLength(0)
   })
 
   it('(a) in the replay folder: checked, then the one POST with the game id', async () => {

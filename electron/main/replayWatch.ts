@@ -15,7 +15,8 @@ import { basename, join } from 'node:path'
 import { getPrisma } from './database'
 import { getSupabase, isCloudConfigured } from './cloud/supabase'
 import { defaultReplayDir, readRoflFile } from './roflImport'
-import { lcuGameflowPhase, lcuPlatformId, lcuReplayConfiguration, lcuWatchReplay, leagueInstallDir, readLockfile } from './lcuClient'
+import { lcuGameflowPhase, lcuPlatformId, lcuReplayConfiguration, lcuWatchReplay, leagueGameExe, readLockfile } from './lcuClient'
+import { exeFileVersion } from './exeVersion'
 import { phaseAllowsWatch, replayTargetOf, samePatch, scoreboardMatches, type ReplayWatchCode } from './replayWatchCore'
 import { setReplayPlayback, errorCode } from './replayPlayback'
 import { replayLog } from './replayLog'
@@ -65,7 +66,27 @@ function replayDir(): string | null {
 
 const isPlainFile = (p: string): boolean => { try { return lstatSync(p).isFile() } catch { return false } }
 
-/** A replay file checked against the client's patch and the imported game. */
+/**
+ * 05/12: the version to check a replay against: the client's when it is open, else the game executable's own (read in
+ * the file, as ReplayBook does), so a replay opens with the client closed. Null when neither is known.
+ */
+async function gameVersion(): Promise<{ client: Awaited<ReturnType<typeof clientState>>; version: string | null; exe: string | null }> {
+  const client = await clientState()
+  const exe = leagueGameExe()
+  const version = client.version ?? (exe ? exeFileVersion(exe) : null)
+  return { client, version, exe }
+}
+
+/** Whether a launch can go on: the client never blocks it any more when the game executable is there. */
+function blockOf(client: Awaited<ReturnType<typeof clientState>>, exe: string | null, version: string | null): ReplayWatchCode | null {
+  // In a game or patching: never, client or not.
+  if (client.block === 'in-game' || client.block === 'patching') return client.block
+  if (!version) return exe ? 'failed' : (client.block ?? 'client-closed')
+  if (!exe && client.block) return client.block
+  return null
+}
+
+/** A replay file checked against the game's patch and the imported game. */
 function checkFile(path: string, game: StoredGame, clientVersion: string): ReplayWatchCode {
   let parsed: ReturnType<typeof readRoflFile>
   try { parsed = readRoflFile(path) } catch (err) { replayLog(`check ${basename(path)}: bad-file (${errorCode(err)})`); return 'bad-file' }
@@ -78,16 +99,17 @@ function checkFile(path: string, game: StoredGame, clientVersion: string): Repla
 /** What the button of each game can do now: 'ok' (watch), 'pick' (choose the file first), or why it cannot. */
 export async function replayWatchStatus(ids: string[]): Promise<Record<string, ReplayWatchCode>> {
   const out: Record<string, ReplayWatchCode> = {}
-  const [games, client] = await Promise.all([storedGames(ids), clientState()])
+  const [games, { client, version, exe }] = await Promise.all([storedGames(ids), gameVersion()])
   const dir = replayDir()
+  const block = blockOf(client, exe, version)
   for (const id of ids) {
     const game = games.get(id)
     const target = replayTargetOf(game?.sourceFile)
     if (!game || !target) { out[id] = 'no-file-name'; continue }
-    if (client.block || !client.version) { out[id] = client.block ?? 'client-closed'; continue }
+    if (block || !version) { out[id] = block ?? 'client-closed'; continue }
     if (!dir) { out[id] = 'no-replay-dir'; continue }
     const file = join(dir, target.fileName)
-    out[id] = isPlainFile(file) ? checkFile(file, game, client.version) : existsSync(file) ? 'bad-file' : 'pick'
+    out[id] = isPlainFile(file) ? checkFile(file, game, version) : existsSync(file) ? 'bad-file' : 'pick'
   }
   return out
 }
@@ -95,15 +117,14 @@ export async function replayWatchStatus(ids: string[]): Promise<Record<string, R
 let running = false
 
 /**
- * 05/12: « League of Legends.exe <replay> » from the running client's Game folder (never a path the renderer gives:
- * the install folder comes from the client's lockfile, the replay is the checked copy in the Replays folder).
+ * 05/12: « League of Legends.exe <replay> » from the installed game's folder, client open or closed, like ReplayBook
+ * (never a path the renderer gives: the executable comes from Riot's install list, the replay is the checked copy in
+ * the Replays folder).
  */
 function openWithGame(replayFile: string): boolean {
-  const dir = leagueInstallDir()
-  if (!dir) return false
-  const gameDir = join(dir, 'Game')
-  const exe = join(gameDir, 'League of Legends.exe')
-  if (!isPlainFile(exe)) return false
+  const exe = leagueGameExe()
+  if (!exe) return false
+  const gameDir = join(exe, '..')
   try {
     // visible-window: the game's own window must show (windowsHide would hide it); it is not a console program.
     const child = spawn(exe, [replayFile], { cwd: gameDir, detached: true, stdio: 'ignore', windowsHide: false })
@@ -133,16 +154,17 @@ export async function launchReplay(game: StoredGame | null, parent: BrowserWindo
     const target = replayTargetOf(game?.sourceFile)
     if (!game || !target) { replayLog('launch: no-file-name (the game has no replay name)'); return 'no-file-name' }
     replayLog(`launch ${target.fileName}: start`)
-    const client = await clientState()
-    if (client.block || !client.version) { replayLog(`launch ${target.fileName}: client ${client.block ?? 'client-closed'}`); return client.block ?? 'client-closed' }
-    replayLog(`launch ${target.fileName}: client ${client.version}`)
+    const { client, version, exe } = await gameVersion()
+    const block = blockOf(client, exe, version)
+    if (block || !version) { replayLog(`launch ${target.fileName}: blocked ${block ?? 'no-version'} (client ${client.block ?? 'open'}, game exe ${exe ? 'found' : 'missing'})`); return block ?? 'client-closed' }
+    replayLog(`launch ${target.fileName}: version ${version} from the ${client.version ? 'client' : 'game executable'}`)
     const dir = replayDir()
     if (!dir) { replayLog('launch: no-replay-dir'); return 'no-replay-dir' }
     const file = join(dir, target.fileName)
 
     if (isPlainFile(file)) {
       replayLog(`launch ${target.fileName}: case (a), already in the Replays folder`)
-      const check = checkFile(file, game, client.version)
+      const check = checkFile(file, game, version)
       if (check !== 'ok') return check
     } else {
       if (existsSync(file)) return 'bad-file' // something that is not a plain file holds the name: never replaced
@@ -154,12 +176,12 @@ export async function launchReplay(game: StoredGame | null, parent: BrowserWindo
         if (pick.canceled || pick.filePaths.length !== 1) { replayLog(`launch ${target.fileName}: canceled in the dialog`); return 'canceled' }
         source = pick.filePaths[0]
       }
-      const before = checkFile(source, game, client.version)
+      const before = checkFile(source, game, version)
       if (before !== 'ok') return before
       try { copyFileSync(source, file, constants.COPYFILE_EXCL) } catch { replayLog(`launch ${target.fileName}: copy failed`); return existsSync(file) ? 'exists' : 'failed' }
       replayLog(`launch ${target.fileName}: copied into the Replays folder`)
       // The COPY is what the client will read: checked again, removed if it is not the game (Cyber RP2).
-      const after = checkFile(file, game, client.version)
+      const after = checkFile(file, game, version)
       if (after !== 'ok') {
         try { unlinkSync(file) } catch { /* left: it is only a replay file of the folder */ }
         return after
@@ -171,10 +193,11 @@ export async function launchReplay(game: StoredGame | null, parent: BrowserWindo
     // 05/12 (« le bouton lancer le replay ne fonctionne pas »): the client's watch finds a replay by game number and
     // its OWN platform (EUW1-<id>.rofl): a replay of another server (SG2-<id>.rofl) answered « ok » and never opened.
     // Then the game itself opens the file, as a double-click on a .rofl does.
-    const platform = await lcuPlatformId()
-    if (platform && platform !== target.platform.toUpperCase()) {
+    // 05/12: client closed, or a replay of another server: the game opens the file itself (no client needed).
+    const platform = client.block ? null : await lcuPlatformId()
+    if (client.block || (platform && platform !== target.platform.toUpperCase())) {
       const opened = openWithGame(file)
-      replayLog(`launch ${target.fileName}: other server (client ${platform}) → game executable ${opened ? 'started' : 'not found'}`)
+      replayLog(`launch ${target.fileName}: ${client.block ? 'client closed' : `other server (client ${platform})`} → game executable ${opened ? 'started' : 'not found'}`)
       if (!opened) setReplayPlayback(false)
       return opened ? 'ok' : 'failed'
     }
