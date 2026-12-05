@@ -31,7 +31,11 @@ const check = (label, ok, detail = '') => {
 const section = (t) => console.log(`\n── ${t}`)
 
 const db = await openPglite(pgliteDir)
-const later = migrationFiles().filter((f) => f > M3)
+// 20261205210000_award_cards_any_member.sql replaces can_write_award_card(text) by (text, boolean) and changes who may
+// create and read a card: it has its own test (scripts/test-award-cards-any-member.mjs). This one checks the three
+// migrations of 05/12 as they were applied in production, so it stops before it.
+const M4 = '20261205210000_award_cards_any_member.sql'
+const later = migrationFiles().filter((f) => f > M3 && f < M4)
 await replay(db, migrationFiles().filter((f) => f < M1))
 // What the platform grants on storage.objects in production (the Storage API runs as authenticated).
 await db.exec('grant select, insert, update, delete on storage.objects to authenticated')

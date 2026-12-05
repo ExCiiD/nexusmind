@@ -15,6 +15,7 @@ import type {
   StaffRole,
 } from './collab'
 import { isCardChampion, type CardChampion } from './cardSkinsCore'
+import { sanitizeCardLook, type CardLook } from './cardLookCore'
 
 /**
  * Collaboration data access, shared by the desktop main process and the web
@@ -279,7 +280,9 @@ export async function listMemberLooks(sb: SupabaseClient, uid: string): Promise<
   // The card columns come with 20261120080011_member_card_champion: before it the select is refused (42703), and
   // the looks are read without them.
   type LooksRead = { data: Array<Record<string, unknown>> | null; error: { code?: string } | null }
-  let res: LooksRead = await sb.from('group_members').select(`${LOOK_COLUMNS}, ${CARD_COLUMNS}`).in('group_id', groupIds)
+  // 05/12: card_look comes with 20261205210000; before it, the read falls back to the columns before.
+  let res: LooksRead = await sb.from('group_members').select(`${LOOK_COLUMNS}, ${CARD_COLUMNS}, card_look`).in('group_id', groupIds)
+  if (res.error?.code === '42703') res = await sb.from('group_members').select(`${LOOK_COLUMNS}, ${CARD_COLUMNS}`).in('group_id', groupIds)
   if (res.error?.code === '42703') res = await sb.from('group_members').select(LOOK_COLUMNS).in('group_id', groupIds)
   const { data, error: looksError } = res
   if (looksError) return []
@@ -290,6 +293,7 @@ export async function listMemberLooks(sb: SupabaseClient, uid: string): Promise<
     const bannerId = typeof r.profile_banner === 'string' && LOOK_ID.test(r.profile_banner) ? r.profile_banner : null
     const choice = { championId: r.card_champion, skinNum: r.card_skin_num }
     const card = isCardChampion(choice) ? { championId: choice.championId, skinNum: choice.skinNum } : null
+    const cardLook = r.card_look && typeof r.card_look === 'object' ? sanitizeCardLook(r.card_look) : null
     // The app writes the same look and card on every membership: the first filled one found wins, each on its own.
     const known = byUser.get(userId)
     const keepLook = !!known && !!(known.iconId || known.bannerId)
@@ -299,6 +303,8 @@ export async function listMemberLooks(sb: SupabaseClient, uid: string): Promise<
       iconId: keepLook ? known!.iconId : iconId,
       bannerId: keepLook ? known!.bannerId : bannerId,
       card: known?.card ?? card,
+      // Only when shared (absent otherwise, like before 20261205210000).
+      ...((known?.cardLook ?? cardLook) ? { cardLook: known?.cardLook ?? cardLook } : {}),
     })
   }
   return [...byUser.values()]
@@ -315,6 +321,22 @@ export async function setMyCardChampion(sb: SupabaseClient, uid: string, choice:
     .update({ card_champion: choice?.championId ?? null, card_skin_num: choice?.skinNum ?? null })
     .eq('user_id', uid)
   return !error
+}
+
+/**
+ * 05/12: my Lobby card's look (background, liseré, tint…) on every membership, so teammates can draw my weekly award
+ * card as I see it. Written only where it differs (group_members is in the Realtime publication). False before the
+ * migration (20261205210000) or when refused.
+ */
+export async function setMyCardLook(sb: SupabaseClient, uid: string, look: CardLook): Promise<boolean> {
+  const clean = sanitizeCardLook(look)
+  const json = JSON.stringify(clean)
+  const { data, error } = await sb.from('group_members').select('group_id, card_look').eq('user_id', uid)
+  if (error || !data?.length) return false
+  const stale = (data as Array<{ group_id: string; card_look: unknown }>).filter((r) => JSON.stringify(r.card_look ? sanitizeCardLook(r.card_look) : null) !== json)
+  if (stale.length === 0) return true
+  const { error: writeError } = await sb.from('group_members').update({ card_look: clean }).eq('user_id', uid).in('group_id', stale.map((r) => r.group_id))
+  return !writeError
 }
 
 /**

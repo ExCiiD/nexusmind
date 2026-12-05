@@ -222,6 +222,7 @@ const api = {
   collabListMemberLooks: () => ipcRenderer.invoke('collab:list-member-looks'),
   collabVerifyMyPuuid: () => ipcRenderer.invoke('collab:verify-my-puuid'),
   collabSetMyCardChampion: (choice: { championId: string; skinNum: number } | null) => ipcRenderer.invoke('collab:set-my-card-champion', choice),
+  collabSetMyCardLook: (look: object) => ipcRenderer.invoke('collab:set-my-card-look', look),
   collabListCardSkins: (championId: string, locale?: 'fr_FR' | 'en_US') => ipcRenderer.invoke('collab:list-card-skins', championId, locale),
   collabSetGroupLogo: (groupId: string, image: { bytes: Uint8Array; contentType: 'image/webp' | 'image/png' | 'image/jpeg' } | null) =>
     ipcRenderer.invoke('collab:set-group-logo', groupId, image),
@@ -787,7 +788,7 @@ const api = {
   teamWeeklyAwards: (teamId: string) => ipcRenderer.invoke('team:weekly-awards', teamId),
   // 05/12: the winner's own card for the Discord bot's weekly announcement (electron/main/ipc/awardCard.ipc.ts)
   teamAwardCardPending: (teamId: string) => ipcRenderer.invoke('team:award-card-pending', teamId),
-  teamAwardCardUpload: (req: { teamId: string; markup: string; css: string }) => ipcRenderer.invoke('team:award-card-upload', req),
+  teamAwardCardUpload: (req: { teamId: string; puuid: string; markup: string; css: string }) => ipcRenderer.invoke('team:award-card-upload', req),
   // Looking-for-team announcements (src/components/lft)
   teamMemberRanks: (teamId: string, opts?: { force?: boolean }) => ipcRenderer.invoke('team:member-ranks', teamId, opts),
   lftExportPng: (req: { markup: string; css: string; width: number; height: number; fileName: string; action: 'save' | 'copy' }) =>

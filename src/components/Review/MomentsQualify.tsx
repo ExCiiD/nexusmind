@@ -65,7 +65,10 @@ export function MomentsQualify({ gameId, onRemaining, onSelect, compact = false 
           <span className="text-xs text-ink-low">{t('review.qualify.keys')}</span>
         </div>
       )}
-      {block && <GoldCurve curve={block.goldCurve} markers={data.map((m) => ({ tSec: m.tSec, level: m.level, label: m.label }))} className="mb-2" />}
+      {/* 05/12: the curve's points open their moment and move the video there (Laning phase analysis). */}
+      {block && <GoldCurve curve={block.goldCurve} markers={data.map((m) => ({ tSec: m.tSec, level: m.level, label: m.label }))} className="mb-2"
+        selected={selected ? data.findIndex((m) => m.key === selected) : null}
+        onMarker={(i) => { const m = data[i]; if (m.mistakeId) open(m.key, m.tSec); else onSelect?.(m.tSec) }} />}
       <ul className="border-t border-rule">
         {data.map((m) => {
           const on = selected === m.key

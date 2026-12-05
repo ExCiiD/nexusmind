@@ -167,6 +167,12 @@ export async function setMyCardChampion(choice: CardChampion | null): Promise<bo
   return uid ? core.setMyCardChampion(getSupabase(), uid, choice).catch(() => false) : false
 }
 
+/** 05/12: my Lobby card's look, on all my memberships (teammates draw my award card with it). */
+export async function setMyCardLook(look: import('../../../src/lib/cardLookCore').CardLook): Promise<boolean> {
+  const uid = await signedInUid()
+  return uid ? core.setMyCardLook(getSupabase(), uid, look).catch(() => false) : false
+}
+
 /** The skins of a champion with a hosted cut-out (manifest of ascend-cutouts, names from Data Dragon). */
 export const listCardSkins = (championId: string, locale?: CardSkinLocale) => cardSkins.listCardSkins(fetch, championId, locale)
 

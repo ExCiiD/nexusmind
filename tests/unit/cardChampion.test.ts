@@ -171,8 +171,9 @@ describe('listMemberLooks with cards', () => {
     ])
     expect(calls.filter((c) => c[0] === 'select').map((c) => c[1])).toEqual([
       'group_id',
+      // 05/12: card_look first (20261205210000), then the card columns, then the look alone.
+      'user_id, riot_id, profile_icon, profile_banner, card_champion, card_skin_num, card_look',
       'user_id, riot_id, profile_icon, profile_banner, card_champion, card_skin_num',
-      'user_id, riot_id, profile_icon, profile_banner',
     ])
   })
 })

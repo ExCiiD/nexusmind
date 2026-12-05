@@ -63,6 +63,8 @@ export interface MemberLook {
   /** Team Lobby card: the champion and skin the member picked (20261120080011_member_card_champion), null for the
    *  card's default champion. Absent on a build or a database without it. */
   card?: CardChampion | null
+  /** 05/12: the Lobby card's look the member picked (background, liseré, tint…), sanitized; null when never shared. */
+  cardLook?: import('./cardLookCore').CardLook | null
 }
 
 export interface GroupSharing {
@@ -214,6 +216,8 @@ export interface CollabApi extends DevPlanApi {
    * or before the migration. Optional: absent on an app or web build without it.
    */
   collabSetMyCardChampion?: (choice: CardChampion | null) => Promise<boolean>
+  /** 05/12: shares my Lobby card's look on my memberships (the award cards drawn by teammates use it). */
+  collabSetMyCardLook?: (look: import('./cardLookCore').CardLook) => Promise<boolean>
   /** The skins of a champion that have a hosted cut-out, base skin first; empty when none or offline. */
   collabListCardSkins?: (championId: string, locale?: CardSkinLocale) => Promise<CardSkin[]>
   /** Management only (owner, coach, manager, captain). Null clears the logo;

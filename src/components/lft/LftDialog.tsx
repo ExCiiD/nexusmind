@@ -21,7 +21,7 @@ import type { Team, TeamMember } from '@/lib/ipc'
 import {
   asLftRole, cleanLine, commonRegion, joinLobby, LFT_FORMATS, LFT_LIMITS, LFT_ROLES, wantedRoles, type LftMode, type LftRole,
 } from '@/lib/lftCore'
-import { pickShownRank, type Box } from '@/lib/lftEditorCore'
+import { cardRankSetting, pickShownRank, type Box } from '@/lib/lftEditorCore'
 import { sanitizeCardLook, type CardLook } from '@/lib/cardLookCore'
 import { awardFrameOf, type AwardFrameId } from '@/lib/cardAwardCore'
 import type { MemberRankResult, PlayerPeaks } from '@/lib/rankCore'
@@ -163,7 +163,8 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
   // Lot 22: each card's own choices (rank, Riot ID, liseré, background, champions) over the common ones.
   const players: LftPlayerView[] = useMemo(() => basePlayers.map((p) => {
     const opts = draft.cards[p.id] ?? {}
-    const setting = draft.mode === 'multi' ? opts.rank ?? draft.design.ranks : draft.design.ranks
+    // 05/12: a card's own rank mode, the common stats line (cardRankSetting).
+    const setting = draft.mode === 'multi' ? cardRankSetting(opts.rank, draft.design.ranks) : draft.design.ranks
     const r = ranks.results[p.id]
     const shown = pickShownRank(r?.status === 'ok' ? r.ranks : null, peaksOf(p.id), setting, draft.mode === 'solo' ? draft.design.queue : 'auto')
     return {

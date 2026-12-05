@@ -21,6 +21,16 @@ export interface LftRankSetting {
   games: boolean
 }
 
+/**
+ * 05/12 (user: « ça doit compter pour tout le monde dans l'annonce LFT multi search, pas uniquement la carte
+ * sélectionnée, car il n'y a aucun intérêt à mettre des stats que pour certains joueurs »): a card set apart keeps its
+ * own rank mode (current, peak, hidden), but the stats line (shown or not, LP, winrate, games) is always the common one.
+ */
+export function cardRankSetting(own: LftRankSetting | null | undefined, common: LftRankSetting): LftRankSetting {
+  if (!own) return common
+  return { ...own, stats: common.stats, lp: common.lp, winRate: common.winRate, games: common.games }
+}
+
 export const DEFAULT_RANK_SETTING: LftRankSetting = { mode: 'current', stats: true, lp: true, winRate: true, games: true }
 
 export type LftQueue = 'auto' | 'solo' | 'flex'

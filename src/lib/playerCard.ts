@@ -172,6 +172,26 @@ export function lookForMember(
   return match ? { iconId: match.iconId, bannerId: match.bannerId } : null
 }
 
+/**
+ * 05/12: the Lobby card look a roster member shared (matched like lookForMember: Riot ID, else the name alone when it
+ * is unique), null when they shared none. Used to draw a teammate's weekly award card as they see it.
+ */
+export function cardLookForMember(
+  member: { ign?: string | null; tagLine?: string | null },
+  looks: ReadonlyArray<{ riotId: string | null; cardLook?: import('./cardLookCore').CardLook | null }> | null | undefined,
+): import('./cardLookCore').CardLook | null {
+  const key = riotIdKey(member.ign, member.tagLine)
+  if (!key) return null
+  const shared = (looks ?? []).filter((l) => l.cardLook)
+  const exact = shared.find((l) => riotIdKeyOf(l.riotId) === key)
+  const match = exact ?? (() => {
+    if (member.tagLine?.trim()) return undefined
+    const byName = shared.filter((l) => riotIdKeyOf(l.riotId)?.split('#')[0] === key)
+    return byName.length === 1 ? byName[0] : undefined
+  })()
+  return match?.cardLook ?? null
+}
+
 /** Two letters for a player without a look: "Kaito" → "KA", "Le Chef" → "LC". */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean)

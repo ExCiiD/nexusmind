@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import type { AwardHolder, Team, TeamMember } from '@/lib/ipc'
 import type { CardChampion, MemberLook } from '@/lib/collab'
 import { cardChoiceOf, frontChampion, isOwnMember } from '@/lib/cardChampionView'
 import { CardSkinDialog } from '@/components/team/CardSkinDialog'
-import { bestChampions, lookForMember, mainChampion, type LookSources } from '@/lib/playerCard'
+import { bestChampions, cardLookForMember, lookForMember, mainChampion, type LookSources } from '@/lib/playerCard'
 import { useWeeklyAwards } from '@/hooks/useWeeklyAwards'
 import { useAllChampions } from '@/hooks/useAllChampions'
 import { useProfilePrefs } from '@/components/Profile/ProfileCard'
@@ -27,10 +27,13 @@ import { userKey } from '@/lib/groupQueries'
 import { statsPlayerKeys } from '@/lib/tryoutsLogic'
 import type { RosterEntry } from '@/lib/trials'
 import { CARD_FRAMES, isCardFrameId, type CardFrameId } from '@/lib/cardFrameCore'
-import { useCardFrameChoice } from '@/components/team/cardBackgrounds'
+import { CardLookOverrideContext, useCardFrameChoice, useCardLook } from '@/components/team/cardBackgrounds'
+import { DEFAULT_CARD_LOOK } from '@/lib/cardLookCore'
 import { frameReach, SLOT_RESERVE, type FrameReach } from '@/components/team/AwardFrame'
 import { LobbyFlames } from '@/components/team/LobbyFlames'
-import { useTeamAuraTier } from '@/components/team/useTeamAura'
+import { useTeamAura } from '@/components/team/useTeamAura'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { HelpCircle } from 'lucide-react'
 import { awardStreak } from '@/lib/cardAwardCore'
 import { awardFrameOf } from '@/lib/cardAwardCore'
 const NO_LOOKS: MemberLook[] = []
@@ -115,7 +118,8 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
   const rosterKey = (team?.members ?? []).map((m) => m.id).join(',')
   const awards = useWeeklyAwards(team?.id, rosterKey)
   // The team aura (DECISIONS 05/12): one tier for the whole roster.
-  const auraTier = useTeamAuraTier(team?.groupId)
+  const aura = useTeamAura(team?.groupId)
+  const auraTier = aura.tier
   const holdersOf = useMemo(() => {
     const by = new Map<string, AwardHolder[]>()
     for (const h of awards?.holders ?? []) by.set(h.memberId, [...(by.get(h.memberId) ?? []), h])
@@ -127,6 +131,15 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
     return (memberId: string) => names.get(memberId) ?? null
   }, [team?.members])
   const [frameChoice] = useCardFrameChoice()
+  // 05/12: my card's look is shared with my groups, so a teammate's app draws my weekly award card as I see it.
+  const [myCardLook] = useCardLook()
+  const myCardLookKey = JSON.stringify(myCardLook)
+  useEffect(() => {
+    const share = window.api.collabSetMyCardLook
+    if (!share) return
+    const timer = setTimeout(() => { void share(JSON.parse(myCardLookKey)).catch(() => false) }, 2000)
+    return () => clearTimeout(timer)
+  }, [myCardLookKey])
   /** Every frame a member holds, highest first: this week's awards plus the status frames. */
   const heldOf = (member: TeamMember): CardFrameId[] => {
     const held = new Set<CardFrameId>([...holdersOf(member.id).map((h) => h.kind).filter(isCardFrameId), ...(framesOf?.(member) ?? [])])
@@ -274,40 +287,62 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
   /** One reserve for every slot (framed or not): the largest of the Lobby, so all the slots are the same size and the gaps equal. */
   const reserve = { x: Math.max(SLOT_RESERVE.x, ...slots.map((x) => x.reach.x)), top: Math.max(SLOT_RESERVE.top, ...slots.map((x) => x.reach.top)) }
 
-  // 05/12: my own card, drawn off screen with the frame of the awards I won last week, for the Discord bot's post.
+  // 05/12: the weekly award cards of the winners, drawn off screen for the Discord bot's post (AwardCardUploader): each
+  // winner of this roster with the frame of the awards they won and their own shared look (mine: this PC's).
   const me = members.find((m) => isOwnMember(m, lookSources.me))
-  const awardCard = (kinds: AwardHolder['kind'][]) => {
-    if (!me) return null
-    const { best, front } = frontOf(me)
-    const role = (ROLES.includes(me.role as Role) ? me.role : 'TOP') as Role
-    const weekHolders: AwardHolder[] = kinds.map((kind) => ({ kind, memberId: me.id, weekStart: '', live: false, value: 0, games: 0, streak: 1, race: [] }))
-    return (
+  const awardCard = (puuid: string, kinds: AwardHolder['kind'][]) => {
+    const member = members.find((m) => m.puuid === puuid)
+    if (!member) return null
+    const { best, front } = frontOf(member)
+    const own = member.id === me?.id
+    const role = (ROLES.includes(member.role as Role) ? member.role : 'TOP') as Role
+    const weekHolders: AwardHolder[] = kinds.map((kind) => ({ kind, memberId: member.id, weekStart: '', live: false, value: 0, games: 0, streak: 1, race: [] }))
+    const card = (
       <PlayerCard
         preview
-        member={me}
+        member={member}
         role={role}
-        look={lookForMember(me, lookSources)}
+        look={lookForMember(member, lookSources)}
         champions={best}
         team={{ name: team.name, tag: team.tag, logoUrl }}
         artChampion={front?.championId ?? null}
         artSkin={front?.skinNum ?? 0}
         holders={weekHolders}
         frames={CARD_FRAMES.filter((f) => (kinds as string[]).includes(f))}
-        frameChoice={frameChoice}
+        frameChoice={own ? frameChoice : null}
         nameOf={nameOf}
         fetching={false}
         onFetch={null}
         onEdit={() => undefined}
       />
     )
+    // A teammate's card: their shared look, or the default one when they never shared it (never this PC's own).
+    return own ? card : <CardLookOverrideContext.Provider value={cardLookForMember(member, looks) ?? DEFAULT_CARD_LOOK}>{card}</CardLookOverrideContext.Provider>
   }
 
   return (
     <TooltipProvider delayDuration={150}>
-      {me && <AwardCardUploader teamId={team.id} renderCard={awardCard} />}
+      <AwardCardUploader teamId={team.id} renderCard={awardCard} />
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-hextech-text-dim">{t('team.roster.fromGroup')}</p>
+          {/* 05/12 (user): the roster's status line; how the roster is filled moved into the « ? ». */}
+          <p className="flex min-w-0 items-center gap-2 text-xs" data-testid="roster-status">
+            <span className="font-semibold text-hextech-text-bright">{t('team.roster.statusTitle', { team: team.name })}</span>
+            {aura.known && (
+              <span className="text-hextech-text-dim">
+                {aura.streak > 0 ? t('team.roster.statusStreak', { count: aura.streak }) : t('team.roster.statusNoStreak')}
+                {' · '}{t('team.roster.statusAura', { tier: aura.tier })}
+              </span>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" aria-label={t('team.roster.fromGroup')} className="text-hextech-text-dim hover:text-hextech-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                  <HelpCircle className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs text-xs">{t('team.roster.fromGroup')}</TooltipContent>
+            </Tooltip>
+          </p>
           <div className="flex flex-wrap gap-2">{actions}</div>
         </div>
 

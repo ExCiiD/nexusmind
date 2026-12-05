@@ -2,7 +2,7 @@
  * The card line patterns as files, and the look the user picked for the
  * player cards (kept on this device, shared live by every card on screen).
  */
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { DEFAULT_CARD_LOOK, sanitizeCardLook, type CardBackgroundId, type CardLook, type DefaultFrameId } from '@/lib/cardLookCore'
 import { sanitizeFrameChoice, type CardFrameId } from '@/lib/cardFrameCore'
 import frameStarter from '@/assets/cards/frames/starter.svg'
@@ -63,9 +63,17 @@ export function saveCardLook(look: CardLook): void {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: look }))
 }
 
+/**
+ * 05/12: a card drawn with someone else's look (the weekly award card of a teammate, for the Discord bot): the cards
+ * inside this provider read it instead of this PC's own look.
+ */
+export const CardLookOverrideContext = createContext<CardLook | null>(null)
+
 /** The player cards' look; every card follows a change at once. */
 export function useCardLook(): [CardLook, (patch: Partial<CardLook>) => void] {
-  const [look, setLook] = useState<CardLook>(loadCardLook)
+  const override = useContext(CardLookOverrideContext)
+  const [stored, setLook] = useState<CardLook>(loadCardLook)
+  const look = override ?? stored
   useEffect(() => {
     const on = (e: Event) => setLook(sanitizeCardLook((e as CustomEvent).detail))
     window.addEventListener(EVENT, on)

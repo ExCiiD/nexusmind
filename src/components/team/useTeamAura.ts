@@ -5,7 +5,7 @@
  * window.__ascendAuraTier (harness, captures) overrides it.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { teamAuraLevel } from '@/lib/scrimStreak'
+import { scrimStreak, teamAuraLevel } from '@/lib/scrimStreak'
 import { auraSessionsOf, type AuraRowLike } from '@/lib/teamAuraInput'
 import type { TeamSessionHistoryRow } from '@/lib/teamSessionHistory'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
@@ -28,6 +28,11 @@ async function rowsOf(groupId: string, kind: 'scrim' | 'tournament'): Promise<Au
 }
 
 export function useTeamAuraTier(groupId: string | null | undefined): number {
+  return useTeamAura(groupId).tier
+}
+
+/** 05/12: the aura tier and the current streak of scrims won (the Lobby's status line), from the same rows. */
+export function useTeamAura(groupId: string | null | undefined): { tier: number; streak: number; known: boolean } {
   const [rows, setRows] = useState<AuraRowLike[] | null>(null)
   const { bundle } = useTournaments(groupId ?? null)
   const load = useCallback(() => {
@@ -41,7 +46,9 @@ export function useTeamAuraTier(groupId: string | null | undefined): number {
   useEffect(() => load(), [load])
   useSharedDataRefresh(['calendar'], () => { load() }, { groupId: groupId ?? null, enabled: !!groupId })
   const sim = typeof window !== 'undefined' ? window.__ascendAuraTier : undefined
-  if (typeof sim === 'number' && Number.isFinite(sim)) return Math.max(0, Math.min(6, Math.floor(sim)))
-  if (!rows) return 0
-  return teamAuraLevel(auraSessionsOf(rows, bundle?.matches ?? [])).tier
+  const sessions = rows ? auraSessionsOf(rows, bundle?.matches ?? []) : []
+  const streak = rows ? scrimStreak(sessions).count : 0
+  if (typeof sim === 'number' && Number.isFinite(sim)) return { tier: Math.max(0, Math.min(6, Math.floor(sim))), streak, known: true }
+  if (!rows) return { tier: 0, streak: 0, known: false }
+  return { tier: teamAuraLevel(sessions).tier, streak, known: true }
 }

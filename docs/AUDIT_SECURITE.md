@@ -2451,3 +2451,54 @@ s'ouvre pas.
   `ProgramData\Riot Games` peut faire lancer son propre `League of Legends.exe` à l'utilisateur. C'est le même niveau de
   confiance que le lockfile et `gameLog.ts` déjà en place. Une vérification de la signature Authenticode de Riot
   fermerait ce point, si un jour on le souhaite.
+
+## 05/12/2026 · Cartes des cadres dessinées par n'importe quel membre (`20261205210000_award_cards_any_member`) : OK avec correction
+
+Relu : la migration et son rollback, `cardLookCore.sanitizeCardLook`, `collabCore.setMyCardLook` et la lecture des
+looks, l'IPC `collab:set-my-card-look`, `awardCard.ipc.ts` (pending et upload sans upsert), le bot
+(`awardAnnouncements.ts`). Aucune requête prod. **La migration n'est pas modifiée** ; seuls le rollback et le bot le
+sont.
+
+Solide :
+- `card_look` : objet JSON de 1 Ko au plus, écrit par le membre sur ses propres lignes seulement
+  (`members_update_self_profile` et un grant sur la colonne, comme `card_champion`). À la lecture, `sanitizeCardLook`
+  ne garde que des identifiants pris dans des listes fermées, une couleur `#rrggbb` et des nombres bornés : aucune URL,
+  aucun texte libre n'atteint le CSS du rendu.
+- `can_write_award_card(name, p_own)` garde AC1 (chemin canonique), la limite de 6 semaines, l'appartenance au groupe et
+  le vainqueur réel de la semaine. Le remplacement (UPDATE) reste au seul vainqueur, sur son puuid vérifié. Il n'y a
+  toujours pas de delete client. La lecture par les membres ne montre que des cartes destinées à être postées.
+- L'app crée sans upsert ; le chemin vient du processus main (`pendingPaths` par puuid), jamais du renderer.
+
+Constats :
+- **AM1 (rollback cassé, corrigé)** : le rollback créait la version à un argument, qui appelait celle à deux arguments,
+  puis recréait les policies avec `can_write_award_card(name)`. Tant que les deux versions existent, cet appel à un
+  argument est ambigu à cause du default de `p_own` (« function is not unique »), et le rollback échoue. Le rollback
+  supprime maintenant la version à deux arguments d'abord, recrée celle à un argument avec le corps complet de
+  20261205150000 (AC1 compris), et tient en une transaction. Ordre en cas de retour arrière : 210000, puis 150000.
+- **AM2 (le risque nommé par le Chief : moyen, accepté avec une garde ajoutée)** : un membre peut déposer en premier
+  un PNG de son choix comme carte d'un coéquipier vainqueur, avec son propre jeton et sans passer par l'app. Le bot le
+  poste dès la fin de la semaine, et le vainqueur n'a pas le temps de le remplacer.
+  - **Garde ajoutée au bot** : en plus de la signature, l'en-tête IHDR doit donner exactement 480 × 840
+    (`AWARD_CARD_SIZE`, la taille que `renderPoster` produit toujours). Sinon, le bot poste le texte seul. Une image
+    quelconque ne passe donc plus telle quelle : il faut la fabriquer exprès au bon format.
+  - **Pourquoi c'est acceptable** : il faut être membre du groupe et écrire un script exprès ; l'image n'arrive que
+    dans le salon Discord du groupe, à ses propres membres ; une fois par vainqueur et par semaine ; et les admins du
+    serveur peuvent effacer le message. C'est le même niveau de confiance que les annonces et les titres d'événements
+    que le bot relaie déjà.
+  - **Ce que je déconseille** : un plafond de taille plus bas, inutile puisque ce n'est pas la taille qui fait le tort.
+    « Premier déposant enregistré » seul ne sert à rien si personne ne le lit, et le bot efface la carte, donc
+    `storage.objects.owner_id`, après l'envoi.
+  - **Option si l'utilisateur veut plus (décision produit, non faite)** : une fonction réservée à `service_role`
+    (`award_card_uploader(name)`, qui lit `owner_id`) permettrait au bot d'ajouter « carte envoyée par X » quand le
+    déposant n'est pas le vainqueur. On saurait alors qui a déposé, et l'abus serait dissuadé. Cela demande une ligne de
+    migration et change le texte de l'annonce.
+- **AM3 (faible, cosmétique)** : les niveaux de déblocage des liserés et des fonds ne sont vérifiés que dans l'app. Un
+  membre peut écrire dans `card_look` un liseré qu'il n'a pas encore débloqué, et sa carte le montrera chez les autres.
+  C'est sans enjeu de sécurité ; un contrôle serveur demanderait de connaître le niveau Ascend côté base.
+- **AM4 (information)** : `awardCardPending` dessine encore après l'attente de 48 h, alors que le bot a déjà posté le
+  texte seul et ne reposte pas (la marque est posée). Ces cartes ne servent à rien : `purgeOldAwardCards` les efface la
+  semaine suivante. Le coût reste minime ; mieux vaut ne plus dessiner après `end + CARD_WAIT_MS`, sauf si un « repost
+  avec cartes » est prévu côté bot.
+
+**Verdict : OK à appliquer** (migration inchangée). Le rollback corrigé (AM1) et la garde du bot (AM2) sont faits.
+Le tsc du bot ne signale aucune erreur ; Back doit rejouer le rollback dans PGlite.

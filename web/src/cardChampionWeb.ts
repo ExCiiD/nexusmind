@@ -9,7 +9,7 @@ import type { CardChampion, CardSkinLocale, CollabApi } from '@/lib/collab'
  * The web's CSP already allows ascend-cutouts (images and connect) and Data Dragon (connect).
  * Spread into the web's window.api (web/src/api.ts) like analystWebApi.
  */
-export const cardChampionWebApi: Pick<CollabApi, 'collabListMemberLooks' | 'collabSetMyCardChampion' | 'collabListCardSkins'> = {
+export const cardChampionWebApi: Pick<CollabApi, 'collabListMemberLooks' | 'collabSetMyCardChampion' | 'collabSetMyCardLook' | 'collabListCardSkins'> = {
   collabListMemberLooks: async () => {
     const uid = await currentUserId().catch(() => null)
     return uid ? core.listMemberLooks(sb, uid) : []
@@ -17,6 +17,10 @@ export const cardChampionWebApi: Pick<CollabApi, 'collabListMemberLooks' | 'coll
   collabSetMyCardChampion: async (choice: CardChampion | null) => {
     const uid = await currentUserId().catch(() => null)
     return uid ? core.setMyCardChampion(sb, uid, choice).catch(() => false) : false
+  },
+  collabSetMyCardLook: async (look) => {
+    const uid = await currentUserId().catch(() => null)
+    return uid ? core.setMyCardLook(sb, uid, look).catch(() => false) : false
   },
   collabListCardSkins: (championId: string, locale?: CardSkinLocale) =>
     cardSkins.listCardSkins((url) => fetch(url), championId, locale),

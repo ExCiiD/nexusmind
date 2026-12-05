@@ -852,9 +852,9 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   findGameByMatch?: (matchId: string) => Promise<{ gameId: string; recordingId: string | null; hasVideo: boolean; onYoutube: boolean } | null>
   /** 05/12: the awards the signed-in player won last week whose card the Discord bot still waits for (null: nothing
    *  to draw). Desktop only. */
-  teamAwardCardPending?: (teamId: string) => Promise<{ weekKey: string; kinds: AwardKind[] } | null>
+  teamAwardCardPending?: (teamId: string) => Promise<{ weekKey: string; cards: Array<{ puuid: string; kinds: AwardKind[] }> } | null>
   /** 05/12: renders the card's markup off screen and stores the PNG for the bot. Desktop only. */
-  teamAwardCardUpload?: (req: { teamId: string; markup: string; css: string }) => Promise<{ ok: boolean }>
+  teamAwardCardUpload?: (req: { teamId: string; puuid: string; markup: string; css: string }) => Promise<{ ok: boolean }>
   /** Renders a looking-for-team announcement at its format's size and copies it; `save` also asks where to save
    *  the PNG (filePath null when cancelled). Desktop only: the web app has no export. */
   lftExportPng?: (req: { markup: string; css: string; width: number; height: number; fileName: string; action: 'save' | 'copy' }) =>

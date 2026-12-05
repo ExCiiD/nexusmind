@@ -10,6 +10,7 @@ import { validatedHandle, id as idSchema } from './validate'
 import { getPrisma } from '../database'
 import { getSupabase, isCloudConfigured } from '../cloud/supabase'
 import type { RecordingSessionContext } from '../../../src/lib/recordingSessionContext'
+import { OFF_SESSION_OBJECTIVE_ID } from '../offSessionGames'
 
 export type { RecordingSessionContext }
 
@@ -40,8 +41,10 @@ export async function recordingSessionContext(gameId: string): Promise<Recording
   const game = await prisma.game.findUnique({ where: { id: gameId }, select: { sessionId: true, matchId: true } })
   if (!game) return { solo: null, team: [] }
   let solo: RecordingSessionContext['solo'] = null
-  const session = await prisma.session.findUnique({ where: { id: game.sessionId }, select: { id: true, date: true, autoStarted: true } })
-  if (session) {
+  const session = await prisma.session.findUnique({ where: { id: game.sessionId }, select: { id: true, date: true, autoStarted: true, objectiveId: true } })
+  // 05/12 (user: « pourquoi ça a tagué session solo ? ça a été dans une session d'équipe »): a game played outside any
+  // session sits in the off-session container (objectiveId '__review_only__', offSessionGames.ts), which is no session.
+  if (session && session.objectiveId !== OFF_SESSION_OBJECTIVE_ID) {
     const list = await prisma.game.findMany({ where: { sessionId: session.id }, select: { id: true }, orderBy: { gameEndAt: 'asc' } })
     const i = list.findIndex((g) => g.id === gameId)
     if (i >= 0) solo = { sessionId: session.id, date: session.date.toISOString(), gameNumber: i + 1, games: list.length, auto: session.autoStarted }

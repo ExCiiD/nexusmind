@@ -3827,6 +3827,11 @@
         "lane": "Lane"
       },
       "fromGroup": "Les joueurs viennent du groupe : un joueur qui le rejoint apparaît ici, un joueur qui le quitte disparaît. Choisis la lane de chacun avec « Modifier ».",
+      "statusTitle": "{{team}} · Roster Titulaire",
+      "statusStreak_one": "Série active : {{count}} Scrim gagné",
+      "statusStreak_other": "Série active : {{count}} Scrims gagnés",
+      "statusNoStreak": "Pas de série en cours",
+      "statusAura": "Aura Niv. {{tier}}",
       "emptyFromGroup": "Invite un joueur dans le groupe pour remplir ce slot."
     },
     "import": {
@@ -4562,6 +4567,7 @@
         "rank": "Rang",
         "stats": "Stats",
         "show": "Afficher",
+        "statsForAll": "Pour tous les joueurs de l’annonce.",
         "rankCurrent": "Actuel",
         "rankPeak": "Peak",
         "noRank": "Rang inconnu",

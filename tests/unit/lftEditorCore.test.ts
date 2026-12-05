@@ -97,3 +97,14 @@ describe('settings and helpers', () => {
     expect(minutesAgo(null)).toBeNull()
   })
 })
+
+// 05/12: the stats line is common to every card of a multi announcement; a card set apart keeps only its rank mode.
+describe('cardRankSetting', () => {
+  it('keeps the card own mode and takes the common stats', async () => {
+    const { cardRankSetting } = await import('../../src/lib/lftEditorCore')
+    const common = { mode: 'current' as const, stats: true, lp: true, winRate: false, games: true }
+    expect(cardRankSetting(undefined, common)).toBe(common)
+    expect(cardRankSetting({ mode: 'peak', stats: false, lp: false, winRate: true, games: false }, common))
+      .toEqual({ mode: 'peak', stats: true, lp: true, winRate: false, games: true })
+  })
+})

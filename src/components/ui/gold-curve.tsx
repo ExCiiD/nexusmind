@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { SEVERITY, type SeverityLevel } from '@/lib/severity'
 import type { GoldPoint } from '@/lib/microReview/gameMoments'
 
@@ -16,42 +17,79 @@ function goldAtCurve(curve: readonly GoldPoint[], tSec: number): number | null {
   return curve[curve.length - 1].gap
 }
 
+const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+
 /**
- * The team's gold-lead curve (us − them, gold only), one point per minute, with the moments' glyphs set on it at their
- * time (mock-up 1). No detail is drawn between two minutes. `showGlyphs` follows Settings › Apparence.
+ * The team's gold-lead curve (us − them, gold only), one point per minute, with the moments set on it at their time
+ * (mock-up 1). No detail is drawn between two minutes. `showGlyphs` follows Settings › Apparence.
+ * 05/12 (user, « le changement de couleur (bleu positif et rouge négatif) est important »): the line is blue above zero
+ * (we lead) and red below (we trail), with a light fill on each side; each moment is a point on the curve with its glyph
+ * and timer above, clickable like the Laning phase analysis (`onMarker`: open the moment, move the video there).
  */
-export function GoldCurve({ curve, markers, width = 520, height = 120, showGlyphs = typeof document === 'undefined' || document.documentElement.getAttribute('data-curve-glyphs') !== 'off', className }: {
+export function GoldCurve({ curve, markers, width = 520, height = 132, showGlyphs = typeof document === 'undefined' || document.documentElement.getAttribute('data-curve-glyphs') !== 'off', className, onMarker, selected = null }: {
   curve: readonly GoldPoint[]
   markers: readonly CurveMarker[]
   width?: number
   height?: number
   showGlyphs?: boolean
   className?: string
+  /** A click on a moment's point (its index in `markers`). */
+  onMarker?: (index: number) => void
+  /** The index of the moment opened (drawn larger). */
+  selected?: number | null
 }) {
+  const id = useId().replace(/:/g, '')
   if (curve.length < 2) return null
   const dur = Math.max(1, curve[curve.length - 1].tSec)
   const max = Math.max(500, ...curve.map((p) => Math.abs(p.gap)))
-  const padTop = 18, padBottom = 16
-  const x = (t: number) => (t / dur) * width
+  const padTop = 24, padBottom = 16, padX = 8
+  const x = (t: number) => padX + (t / dur) * (width - 2 * padX)
   const y = (g: number) => padTop + ((max - g) / (2 * max)) * (height - padTop - padBottom)
+  const zero = y(0)
   const d = curve.map((p, i) => `${i ? 'L' : 'M'}${x(p.tSec).toFixed(1)} ${y(p.gap).toFixed(1)}`).join(' ')
-  const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+  const area = `${d} L${x(curve[curve.length - 1].tSec).toFixed(1)} ${zero.toFixed(1)} L${x(curve[0].tSec).toFixed(1)} ${zero.toFixed(1)} Z`
+  const above = `${id}-above`, below = `${id}-below`
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="gold" style={{ width: '100%', height: 'auto' }}>
-      <line x1="0" x2={width} y1={y(0)} y2={y(0)} stroke="var(--rule-strong)" strokeWidth="1" />
-      <path d={d} fill="none" stroke="var(--text-hi)" strokeWidth="1.5" />
-      {showGlyphs && markers.map((m, i) => {
+      <defs>
+        <clipPath id={above}><rect x="0" y="0" width={width} height={zero} /></clipPath>
+        <clipPath id={below}><rect x="0" y={zero} width={width} height={height - zero} /></clipPath>
+      </defs>
+      <path d={area} fill="var(--blue)" opacity="0.12" clipPath={`url(#${above})`} />
+      <path d={area} fill="var(--fatale)" opacity="0.12" clipPath={`url(#${below})`} />
+      <line x1="0" x2={width} y1={zero} y2={zero} stroke="var(--rule-strong)" strokeWidth="1" />
+      <path d={d} fill="none" stroke="var(--blue)" strokeWidth="2" strokeLinejoin="round" clipPath={`url(#${above})`} />
+      <path d={d} fill="none" stroke="var(--fatale)" strokeWidth="2" strokeLinejoin="round" clipPath={`url(#${below})`} />
+      {markers.map((m, i) => {
         const g = goldAtCurve(curve, m.tSec)
         if (g == null) return null
         const def = SEVERITY[m.level]
-        return (
-          <text key={`${m.tSec}-${i}`} x={x(m.tSec)} y={y(g) - 7} textAnchor="middle" fontSize="13" fontWeight="700" fill={def.color}>
-            {m.label && <title>{m.label}</title>}{def.glyph}
-          </text>
+        const cx = x(m.tSec), cy = y(g)
+        const on = selected === i
+        // A fatal moment is a filled point, the others a ring; the opened one is larger.
+        const filled = m.level === 'fatale'
+        const point = (
+          <>
+            {m.label && <title>{`${mm(m.tSec)} · ${m.label}`}</title>}
+            {showGlyphs && (
+              <text x={cx} y={Math.max(11, cy - 10)} textAnchor="middle" fontSize="11" fontWeight="700" fill={def.color}>
+                {def.glyph} {mm(m.tSec)}
+              </text>
+            )}
+            <circle cx={cx} cy={cy} r={on ? 7 : 5} fill={filled ? def.color : 'var(--ground)'} stroke={def.color} strokeWidth={on ? 2.5 : 2} />
+          </>
         )
+        return onMarker ? (
+          <g key={`${m.tSec}-${i}`} role="button" tabIndex={0} aria-label={`${mm(m.tSec)}${m.label ? ` · ${m.label}` : ''}`} style={{ cursor: 'pointer' }}
+            onClick={() => onMarker(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMarker(i) } }}>
+            {/* A larger invisible target: the point alone is small to hit. */}
+            <circle cx={cx} cy={cy} r={11} fill="transparent" />
+            {point}
+          </g>
+        ) : <g key={`${m.tSec}-${i}`}>{point}</g>
       })}
-      <text x="0" y={height - 3} fontSize="11" fill="var(--text-low)">0:00</text>
-      <text x={width} y={height - 3} fontSize="11" textAnchor="end" fill="var(--text-low)">{mm(dur)}</text>
+      <text x={padX} y={height - 3} fontSize="11" fill="var(--text-low)">0:00</text>
+      <text x={width - padX} y={height - 3} fontSize="11" textAnchor="end" fill="var(--text-low)">{mm(dur)}</text>
     </svg>
   )
 }

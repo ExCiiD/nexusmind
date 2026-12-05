@@ -14,56 +14,53 @@ import { validatedHandle, id as idSchema } from './validate'
 import { getPrisma } from '../database'
 import { getSupabase, isCloudConfigured, requireSessionUserId } from '../cloud/supabase'
 import { renderPoster } from '../lftPoster'
-import { AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardCardPath, CARD_WAIT_MS } from '../../../src/lib/awardAnnouncementCore'
-import { weekRange, type AwardKind } from '../../../src/lib/weeklyAwardsCore'
+import { AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardCardPath } from '../../../src/lib/awardAnnouncementCore'
+import type { AwardKind } from '../../../src/lib/weeklyAwardsCore'
 
+/**
+ * 05/12 (user: « il faut que le bot affiche les cartes des joueurs cités avec les bons cadres »): every winner of the
+ * group's last completed week whose card is not stored yet, drawn by ANY member's app (migration 20261205210000: a
+ * member may create a winner's card; only the winner may replace it). Each card is drawn with its player's shared look.
+ */
 export interface AwardCardPending {
   weekKey: string
-  /** The awards won that week, MVP, Grinder, Addicted order: the card's frame. */
-  kinds: AwardKind[]
+  cards: Array<{ puuid: string; kinds: AwardKind[] }>
 }
 
-/** The last pending answer per team: the upload writes exactly there. */
-const pendingPaths = new Map<string, string>()
-
-async function myPuuids(groupId: string, uid: string): Promise<string[]> {
-  const sb = getSupabase()
-  const out: string[] = []
-  const { data } = await sb.from('group_members').select('puuid, puuid_status').eq('group_id', groupId).eq('user_id', uid).maybeSingle()
-  if (data?.puuid && data.puuid_status === 'verified') out.push(String(data.puuid))
-  // Linked accounts (20261202160000), when the table exists: an error just leaves the main account.
-  const linked = await sb.from('member_riot_accounts').select('puuid').eq('user_id', uid).eq('puuid_status', 'verified').then((r) => r.data ?? [], () => [])
-  for (const r of linked as Array<{ puuid: string | null }>) if (r.puuid && !out.includes(r.puuid)) out.push(r.puuid)
-  return out
-}
+/** The last pending answer per team: puuid → the path the upload writes (never a path from the renderer). */
+const pendingPaths = new Map<string, Map<string, string>>()
 
 export async function awardCardPending(teamId: string, now = Date.now()): Promise<AwardCardPending | null> {
   pendingPaths.delete(teamId)
   if (!isCloudConfigured()) return null
   const team = await getPrisma().team.findUnique({ where: { id: teamId }, select: { groupId: true, isOpponent: true } })
   if (!team?.groupId || team.isOpponent) return null
-  const weekKey = announcedWeekKey(now)
-  if (now >= weekRange(weekKey).end + CARD_WAIT_MS) return null
   const uid = await requireSessionUserId().catch(() => null)
   if (!uid) return null
-  const puuids = await myPuuids(team.groupId, uid)
-  if (puuids.length === 0) return null
+  // The week the bot announces; drawn even after its 48 h wait (an announcement can be posted again with its cards).
+  const weekKey = announcedWeekKey(now)
   const sb = getSupabase()
-  const { data } = await sb.from('group_weekly_awards').select('kind, winner_puuid').eq('group_id', team.groupId).eq('week_key', weekKey).in('winner_puuid', puuids)
+  const { data } = await sb.from('group_weekly_awards').select('kind, winner_puuid').eq('group_id', team.groupId).eq('week_key', weekKey).not('winner_puuid', 'is', null)
   const rows = (data ?? []) as Array<{ kind: AwardKind; winner_puuid: string }>
   if (rows.length === 0) return null
-  const puuid = rows[0].winner_puuid
-  const kinds = (['mvp', 'grinder', 'addicted'] as AwardKind[]).filter((k) => rows.some((r) => r.kind === k && r.winner_puuid === puuid))
-  const path = awardCardPath(team.groupId, weekKey, puuid)
-  // Already stored (this PC or another of the player's): nothing to draw.
-  const listed = await sb.storage.from(AWARD_CARDS_BUCKET).list(`${team.groupId}/${weekKey}`, { search: `${puuid}.png` }).then((r) => r.data ?? [], () => [])
-  if (listed.some((f) => f.name === `${puuid}.png`)) return null
-  pendingPaths.set(teamId, path)
-  return { weekKey, kinds }
+  // Already stored (by any member's app): not drawn again.
+  const listed = await sb.storage.from(AWARD_CARDS_BUCKET).list(`${team.groupId}/${weekKey}`, { limit: 20 }).then((r) => r.data ?? [], () => [])
+  const stored = new Set(listed.map((f) => f.name))
+  const paths = new Map<string, string>()
+  const cards: AwardCardPending['cards'] = []
+  for (const puuid of [...new Set(rows.map((r) => r.winner_puuid))]) {
+    if (stored.has(`${puuid}.png`)) continue
+    paths.set(puuid, awardCardPath(team.groupId, weekKey, puuid))
+    cards.push({ puuid, kinds: (['mvp', 'grinder', 'addicted'] as AwardKind[]).filter((k) => rows.some((r) => r.kind === k && r.winner_puuid === puuid)) })
+  }
+  if (cards.length === 0) return null
+  pendingPaths.set(teamId, paths)
+  return { weekKey, cards }
 }
 
 const uploadInput = z.object({
   teamId: idSchema,
+  puuid: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
   markup: z.string().min(1).max(2_000_000),
   css: z.string().max(4_000_000),
 }).strict()
@@ -71,14 +68,15 @@ const uploadInput = z.object({
 export function registerAwardCardHandlers(): void {
   validatedHandle('team:award-card-pending', z.tuple([idSchema]), (_e, teamId: string) => awardCardPending(teamId))
   validatedHandle('team:award-card-upload', z.tuple([uploadInput]), async (event, req) => {
-    const path = pendingPaths.get(req.teamId)
+    const path = pendingPaths.get(req.teamId)?.get(req.puuid)
     if (!path) return { ok: false as const }
     const baseUrl = new URL('.', event.sender.getURL()).href
     const image = await renderPoster({ markup: req.markup, css: req.css, width: AWARD_CARD_SIZE.width, height: AWARD_CARD_SIZE.height, baseUrl })
     const { error } = await getSupabase().storage.from(AWARD_CARDS_BUCKET)
-      .upload(path, new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }), { contentType: 'image/png', upsert: true })
+      // No upsert: a teammate creates a missing card, never replaces one (only the winner may: the server checks).
+      .upload(path, new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }), { contentType: 'image/png', upsert: false })
     if (error) return { ok: false as const }
-    pendingPaths.delete(req.teamId)
+    pendingPaths.get(req.teamId)?.delete(req.puuid)
     return { ok: true as const }
   })
 }

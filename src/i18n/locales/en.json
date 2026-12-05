@@ -3827,6 +3827,11 @@
         "lane": "Lane"
       },
       "fromGroup": "Players come from the group: someone who joins it shows up here, someone who leaves disappears. Set each player’s lane with “Edit”.",
+      "statusTitle": "{{team}} · Starting roster",
+      "statusStreak_one": "Active streak: {{count}} scrim won",
+      "statusStreak_other": "Active streak: {{count}} scrims won",
+      "statusNoStreak": "No streak going",
+      "statusAura": "Aura lvl {{tier}}",
       "emptyFromGroup": "Invite a player to the group to fill this slot."
     },
     "import": {
@@ -4562,6 +4567,7 @@
         "rank": "Rank",
         "stats": "Stats",
         "show": "Show",
+        "statsForAll": "For every player of the announcement.",
         "rankCurrent": "Current",
         "rankPeak": "Peak",
         "noRank": "Rank unknown",

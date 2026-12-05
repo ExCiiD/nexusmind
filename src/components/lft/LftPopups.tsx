@@ -21,7 +21,7 @@ import {
 } from '@/lib/lftCore'
 import { CARD_BACKGROUNDS, CARD_LOOK_LIMITS, DEFAULT_FRAMES, sanitizeCardLook, type CardLook } from '@/lib/cardLookCore'
 import { APEX_TIERS, DIVISIONS, rankEmblemUrl, rankLabel, TIERS, type PlayerPeaks, type PlayerRanks, type QueueRank, type Tier } from '@/lib/rankCore'
-import { addFreeTrait, minutesAgo, pickShownRank, type LftQueue, type LftRankSetting } from '@/lib/lftEditorCore'
+import { addFreeTrait, cardRankSetting, minutesAgo, pickShownRank, type LftQueue, type LftRankSetting } from '@/lib/lftEditorCore'
 import { skinLocale, skinTiles, type SkinTile } from '@/lib/cardChampionView'
 import type { AwardFrameId } from '@/lib/cardAwardCore'
 import type { TeamMember } from '@/lib/ipc'
@@ -420,7 +420,9 @@ export function CardPopup({ anchor, ctx, memberId, onClose }: { anchor: Box; ctx
   const opts: CardOptions = draft.cards[memberId] ?? {}
   const setOpts = (patch: Partial<CardOptions>) => ctx.update((d) => ({ ...d, cards: { ...d.cards, [memberId]: { ...(d.cards[memberId] ?? {}), ...patch } } }))
   const account = ctx.hasAccount(memberId)
-  const setting = opts.rank ?? draft.design.ranks
+  const setting = cardRankSetting(opts.rank, draft.design.ranks)
+  // 05/12: the stats line is the same on every card: changed here, it changes for all of them.
+  const setStats = (s: LftRankSetting) => ctx.setDesign({ ranks: { ...draft.design.ranks, stats: s.stats, lp: s.lp, winRate: s.winRate, games: s.games } })
   const apex = !!player.rank && APEX_TIERS.has(player.rank.tier)
   const seat = draft.seats[memberId] ?? player.role
   const traits = draft.traits[memberId] ?? { strengths: [], weaknesses: [] }
@@ -484,8 +486,9 @@ export function CardPopup({ anchor, ctx, memberId, onClose }: { anchor: Box; ctx
       <Row label={t('team.lft.editor.rank')} aside={<Toggle label={t('team.lft.editor.show')} checked={setting.mode !== 'hidden'} onChange={(v) => setOpts({ rank: { ...setting, mode: v ? 'current' : 'hidden' } })} />}>
         {setting.mode !== 'hidden' && <RankChoice ctx={ctx} memberId={memberId} setting={setting} onSetting={(rank) => setOpts({ rank })} />}
       </Row>
-      <Row label={t('team.lft.editor.stats')} aside={<Toggle label={t('team.lft.editor.show')} checked={setting.stats} onChange={(stats) => setOpts({ rank: { ...setting, stats } })} />}>
-        <StatsChoice setting={setting} onSetting={(rank) => setOpts({ rank })} apex={apex} />
+      <Row label={t('team.lft.editor.stats')} aside={<Toggle label={t('team.lft.editor.show')} checked={setting.stats} onChange={(stats) => setStats({ ...setting, stats })} />}>
+        <StatsChoice setting={setting} onSetting={setStats} apex={apex} />
+        <p className="mt-1 text-[11px] text-hextech-text-dim">{t('team.lft.editor.statsForAll')}</p>
       </Row>
       <Row label={t('team.lft.editor.champions')}>
         <Seg label={t('team.lft.editor.champions')} value={String(opts.champions ?? 3) as '0' | '1' | '2' | '3'} onChange={(v) => setOpts({ champions: Number(v) })}

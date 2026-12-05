@@ -5,7 +5,7 @@
  * Posted once (discord_notifications_sent, key award:<week>:<puuid>); the card is deleted once posted. Never pings.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AWARD_CARDS_BUCKET, announcedWeekKey, awardAnnouncementText, awardCardPath, shouldAnnounce, winnersOf, type WeekAwardRow } from '../../../src/lib/awardAnnouncementCore'
+import { AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardAnnouncementText, awardCardPath, shouldAnnounce, winnersOf, type WeekAwardRow } from '../../../src/lib/awardAnnouncementCore'
 import { markNotifiedOnce } from '../../../src/lib/discordBotCore'
 import { postChannelMessage, postChannelMessageWithFile } from './discordApi'
 
@@ -50,9 +50,18 @@ export async function announceWeeklyAwards(
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+/**
+ * A real PNG (signature) of exactly the card's size (Cyber AM2, 05/12: since 20261205210000 any member may store a
+ * winner's card; the app always draws AWARD_CARD_SIZE, so anything else was not drawn by the app). The IHDR chunk is
+ * always first: its width and height are big-endian at bytes 16 and 20.
+ */
 function isPng(bytes: ArrayBuffer): boolean {
-  const head = new Uint8Array(bytes, 0, Math.min(8, bytes.byteLength))
-  return head.length === 8 && PNG_SIGNATURE.every((b, i) => head[i] === b)
+  if (bytes.byteLength < 24) return false
+  const head = new Uint8Array(bytes, 0, 24)
+  if (!PNG_SIGNATURE.every((b, i) => head[i] === b)) return false
+  if (String.fromCharCode(head[12], head[13], head[14], head[15]) !== 'IHDR') return false
+  const view = new DataView(bytes, 16, 8)
+  return view.getUint32(0) === AWARD_CARD_SIZE.width && view.getUint32(4) === AWARD_CARD_SIZE.height
 }
 
 /**

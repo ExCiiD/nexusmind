@@ -56,6 +56,9 @@ export function registerCollabHandlers() {
   validatedHandle('collab:set-my-card-champion',
     z.tuple([z.object({ championId, skinNum: z.number().int().min(0).max(999) }).strict().nullable()]),
     (_e, choice) => collab.setMyCardChampion(choice))
+  // 05/12: my Lobby card's look (sanitized again in the core: ids of the app's own art, colours, numbers).
+  validatedHandle('collab:set-my-card-look', z.tuple([z.record(z.string().max(32), z.union([z.string().max(40), z.number(), z.null()]))]),
+    (_e, look) => collab.setMyCardLook(look as never))
   validatedHandle('collab:list-card-skins', z.tuple([championId, z.enum(CARD_SKIN_LOCALES).optional()]),
     (_e, id, locale) => collab.listCardSkins(id, locale))
   const logoImage = z.object({
