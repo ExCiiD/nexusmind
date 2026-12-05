@@ -88,7 +88,8 @@ describe('the sign-up (/api/invite/redeem)', () => {
 })
 
 describe('server side (migration and Edge Function, static)', () => {
-  const src = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8')
+  // 05/12: line endings normalized: a checkout with CRLF (a release worktree) reads the same as one with LF.
+  const src = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8').replace(/\r\n/g, '\n')
   const sql = src('supabase/migrations/20261202170000_access_invite_links.sql')
 
   it('only the hash is stored; consumption is one conditional update', () => {
