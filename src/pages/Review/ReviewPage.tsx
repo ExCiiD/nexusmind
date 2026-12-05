@@ -40,8 +40,6 @@ import { useToast } from '@/hooks/useToast'
 import { formatGameTime, formatKDA, formatCSPerMin, cn } from '@/lib/utils'
 import { GameRecordingPanel } from '@/components/Recording/GameRecordingPanel'
 import { CoachFeedbackPanel } from '@/components/Coaching/CoachFeedbackPanel'
-import { MomentsQualify } from '@/components/Review/MomentsQualify'
-import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
 import { ObjectiveAutoCheck } from '@/components/MicroReview/ObjectiveAutoCheck'
 import { Skeleton } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -49,6 +47,7 @@ import { invalidateCached } from '@/lib/queryCache'
 import { gameContextKey } from '@/lib/pageQueries'
 import { CustomObjectiveResults } from '@/components/Session/CustomObjectiveResults'
 import { DetectedMistakesButton } from '@/components/Review/DetectedMistakesDialog'
+import { RequestReviewButton } from '@/components/Review/RequestReviewButton'
 import { RoflImportCard } from '@/components/Review/RoflImportCard'
 import { allObjectivesAnswered, parseObjectives, parseResults, type CustomObjectiveResult } from '@/lib/customObjectives'
 import { ReviewSidePanel } from '@/components/Review/ReviewSidePanel'
@@ -60,12 +59,13 @@ import { tabArrows } from '@/components/Recording/RecordSidePanel'
 
 /** Layout audit 02/12 (docs/audits/LAYOUT_ESPACE_02-12.md, 43-revue-*.png): the review in 3 tabs. « Vidéo » first and
  *  opened by default when the game has a recording (01/12, user: the replay is reached without scrolling). */
-type ReviewTab = 'video' | 'moments' | 'scores'
-const REVIEW_TABS: readonly ReviewTab[] = ['video', 'moments', 'scores']
+// 05/12 (user): no « Moments » tab any more: the moments to qualify are in the right panel, beside the video.
+type ReviewTab = 'video' | 'scores'
+const REVIEW_TABS: readonly ReviewTab[] = ['video', 'scores']
 
 /** `embedded`: shown inside the Revue hub (ReviewHub), whose tab bar already offers the external reviews. */
 export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const [qualifyLeft, setQualifyLeft] = useState(0)
+  const qualifyLeft = useReviewPlayerStore((s) => s.momentsLeft) ?? 0
   const { t } = useTranslation()
   const [showExternalWizard, setShowExternalWizard] = useState(false)
   const [activeTab, setActiveTab] = useState<'review' | 'external'>('review')
@@ -333,19 +333,8 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   const selfReview = !!user?.selfReview
   const panelOpen = useReviewPlayerStore((s) => s.panelOpen)
   const panelSide = useReviewPlayerStore((s) => s.panelSide)
-  // Whether this game has a recording: the « Vidéo » tab opens by default only then (else « Moments »).
-  const [hasVideo, setHasVideo] = useState<boolean | null>(null)
-  const gameIdForVideo = latestGame?.id ?? null
-  useEffect(() => {
-    if (!gameIdForVideo) return
-    let alive = true
-    const get = window.api?.getRecording
-    if (!get) { setHasVideo(false); return }
-    get(gameIdForVideo).then((r) => { if (alive) setHasVideo(!!r) }).catch(() => { if (alive) setHasVideo(false) })
-    return () => { alive = false }
-  }, [gameIdForVideo])
   const [tabParam, setTab] = useUrlParam<ReviewTab | ''>('part', '', ['', ...REVIEW_TABS])
-  const tab: ReviewTab = tabParam || (hasVideo === false ? 'moments' : 'video')
+  const tab: ReviewTab = tabParam || 'video'
 
   const biasWarningsByObjective = useMemo(() => {
     const warnings: Record<string, string[]> = {}
@@ -676,7 +665,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   ].filter(Boolean).join(' · ')
 
   return (
-    <div className="w-full max-w-[1280px] space-y-3 animate-fade-in">
+    <div className="w-full max-w-[1760px] space-y-3 animate-fade-in">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="font-condensed text-[26px] font-extrabold leading-none tracking-[0.02em] text-ink-hi">{t('review.title')}</h1>
         {latestGame.champion && <span className="shrink-0 text-[13px] text-ink"><ChampName id={latestGame.champion} size={24} /></span>}
@@ -688,6 +677,8 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="ml-auto flex items-center gap-2">
           {/* Hidden for « Je tague mes erreurs moi-même » (spec § 19 point 1). */}
           {!user?.selfTagMistakes && <DetectedMistakesButton gameId={latestGame.id} />}
+          {/* 05/12: ask the coach to review this game (a task for them). */}
+          <RequestReviewButton gameId={latestGame.id} />
           <ShareButton
             data={{
               title: latestGame.champion
@@ -752,33 +743,22 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
             onClick={() => setTab(x)} onKeyDown={tabArrows(REVIEW_TABS, tab, setTab, 'review-tab-')}
             className={cn('-mb-px h-9 border-b-2 px-3 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
               tab === x ? 'border-[var(--series-gold)] font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
-            {x === 'moments' && qualifyLeft > 0 ? t('review.tabs.momentsCount', { count: qualifyLeft }) : t(`review.tabs.${x}`)}
+            {t(`review.tabs.${x}`)}
           </button>
         ))}
       </div>
 
-      {/* Moments: the gold curve and the moments to qualify, the micro-review beside (equal heights). Always mounted, so the
-          tab's « N à qualifier » is known from any tab. */}
-      <div id="review-panel-moments" role="tabpanel" aria-labelledby="review-tab-moments" hidden={tab !== 'moments'}>
-        <div className="grid items-start gap-3 lg:grid-cols-12 lg:items-stretch">
-          <div className="min-w-0 self-start rounded-lg border border-rule bg-surface/60 px-3.5 py-3 lg:col-span-7">
-            {partial
-              ? <div className="space-y-1"><PartialBadge /><PartialNote /></div>
-              : <MomentsQualify gameId={latestGame.id} onRemaining={setQualifyLeft} />}
-          </div>
-          {tab === 'moments' && <div className="relative min-w-0 lg:col-span-5 lg:min-h-[420px]"><div className="lg:absolute lg:inset-0"><ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} onAnswered={() => setVerifyKey((k) => k + 1)} /></div></div>}
-        </div>
-      </div>
 
       {tab === 'video' && (
       <div id="review-panel-video" role="tabpanel" aria-labelledby="review-tab-video">
       {/* Recording panel — passes notes for video markers + receives new video-timestamped notes */}
       {/* The single player + its right panel « Micro-review · Notes marquées » (DECISIONS 21/11, spec § 19 point 3). */}
-      <div className={cn('grid items-start gap-4', panelOpen && (panelSide === 'left' ? 'lg:grid-cols-[360px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'))}
+      <div className={cn('grid items-start gap-4', panelOpen && (panelSide === 'left' ? 'lg:grid-cols-[clamp(360px,38%,640px)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_clamp(360px,38%,640px)]'))}
         data-testid="review-player-row" data-panel-side={panelSide}>
-      {panelOpen && panelSide === 'left' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} onAnswered={() => setVerifyKey((k) => k + 1)} />}
+      {panelOpen && panelSide === 'left' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
       <GameRecordingPanel
         shared
+        fullscreenAside={<ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
         gameId={latestGame.id}
         hasReview={!!latestGame.review}
         onReviewDeleted={refreshSession}
@@ -795,7 +775,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
           setTimelineNotes((prev) => prev.filter((_, i) => i !== index))
         }
       />
-      {panelOpen && panelSide === 'right' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} onAnswered={() => setVerifyKey((k) => k + 1)} />}
+      {panelOpen && panelSide === 'right' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
       </div>
       </div>
       )}

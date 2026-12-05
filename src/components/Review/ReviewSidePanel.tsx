@@ -5,6 +5,7 @@ import { formatMs } from '@/lib/mediaCore'
 import { fmtClock } from '@/lib/mistakeInsights'
 import { isMicroReviewBookmark } from '@/lib/playerLayers'
 import { MicroReviewPanel } from '@/components/MicroReview/MicroReviewPanel'
+import { MomentsQualify } from '@/components/Review/MomentsQualify'
 import { useReviewPlayerStore, type ReviewPanelTab } from '@/store/useReviewPlayerStore'
 
 /**
@@ -14,7 +15,8 @@ import { useReviewPlayerStore, type ReviewPanelTab } from '@/store/useReviewPlay
  * the marked notes only.
  */
 /** `fill` (Revue › Moments, 02/12): as tall as its grid cell, scrolling inside, beside the moments (equal heights). */
-export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false }: { gameId: string; selfReview: boolean; onAnswered: () => void; fill?: boolean }) {
+/** `noMoments` (05/12): a partial replay has no moments to qualify. */
+export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false, noMoments = false }: { gameId: string; selfReview: boolean; onAnswered: () => void; fill?: boolean; noMoments?: boolean }) {
   const { t } = useTranslation()
   const bookmarks = useReviewPlayerStore((s) => s.bookmarks)
   const count = useReviewPlayerStore((s) => s.microReviewCount)
@@ -28,11 +30,16 @@ export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false }
   const setTab = useReviewPlayerStore((s) => s.setPanelTab)
   const requestVideoSeek = useReviewPlayerStore((s) => s.requestVideoSeek)
   const reloadBookmarks = useReviewPlayerStore((s) => s.reloadBookmarks)
+  const momentsLeft = useReviewPlayerStore((s) => s.momentsLeft)
   // A new game: back to the default choice.
-  useEffect(() => { useReviewPlayerStore.setState({ panelTab: null, microReviewCount: null }) }, [gameId])
+  useEffect(() => { useReviewPlayerStore.setState({ panelTab: null, microReviewCount: null, momentsLeft: null }) }, [gameId])
 
-  const defaultTab: ReviewPanelTab = !selfReview && (!count || count.done < count.total) ? 'microReview' : 'notes'
-  const current: ReviewPanelTab = selfReview ? 'notes' : tab ?? defaultTab
+  // 05/12: the moments to qualify sit here, beside the video (they had a tab of their own that hid it).
+  const hasMoments = !noMoments && momentsLeft != null
+  const microPending = !selfReview && (!count || count.done < count.total)
+  const defaultTab: ReviewPanelTab = microPending ? 'microReview' : hasMoments && momentsLeft > 0 ? 'moments' : 'notes'
+  const wanted: ReviewPanelTab = tab ?? defaultTab
+  const current: ReviewPanelTab = (wanted === 'microReview' && selfReview) || (wanted === 'moments' && !hasMoments) ? defaultTab : wanted
   const notes = [...bookmarks].sort((a, b) => a.videoTimeMs - b.videoTimeMs)
   // The player's micro-review mode follows the tab shown (spec § 19: back to 100 % when leaving the micro-review).
   useEffect(() => { useReviewPlayerStore.setState({ activeTab: current }) }, [current])
@@ -53,10 +60,17 @@ export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false }
       className={cn('flex max-h-[80vh] min-h-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-hextech-dark px-3.5 py-3',
         fill ? 'lg:h-full lg:max-h-none' : playerHeight && 'lg:h-[var(--player-h)] lg:max-h-none',
         current === 'microReview' ? 'border-hextech-gold' : 'border-hextech-border-dim')}>
-      {!selfReview && (
-        <div role="tablist" aria-label={t('review.panel.label')} className="flex w-full max-w-[328px] gap-1 rounded-lg border border-hextech-border-dim bg-hextech-black p-1">
-          {segment('microReview', t('review.panel.microReview'), count ? `${count.done} / ${count.total}` : '')}
+      {(!selfReview || hasMoments) && (
+        <div role="tablist" aria-label={t('review.panel.label')} className="flex w-full max-w-[460px] gap-1 rounded-lg border border-hextech-border-dim bg-hextech-black p-1">
+          {!selfReview && segment('microReview', t('review.panel.microReview'), count ? `${count.done} / ${count.total}` : '')}
+          {hasMoments && segment('moments', t('review.panel.moments'), String(momentsLeft))}
           {segment('notes', t('review.panel.notes'), String(notes.length))}
+        </div>
+      )}
+      {/* Kept mounted: it reports how many are left (the tab's count) and keeps its choices across a switch. */}
+      {!noMoments && (
+        <div className={cn(current !== 'moments' && 'hidden')} data-testid="panel-moments">
+          <MomentsQualify gameId={gameId} compact onRemaining={(n) => useReviewPlayerStore.setState({ momentsLeft: n })} onSelect={requestSeek} />
         </div>
       )}
       {/* Kept mounted: its answers, extras and the player's window survive a switch to the notes. */}

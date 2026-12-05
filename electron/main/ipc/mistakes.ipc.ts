@@ -28,6 +28,7 @@ import { ensureGameTiers, ensureTiersForGames, tierFields } from '../mistakeTier
 import { nextTuning } from '../mistakeTuning'
 import { loadGameMoments } from '../gameMoments'
 import { engineFiguresGet } from '../engineFigures'
+import { tempoFiguresGet } from '../tempoFigures'
 import { rankReferenceGet } from '../localRankReference'
 import { minimapBackfill, minimapStatus } from '../minimap/minimapReader'
 import { noteReviewAction } from '../reviewProgress'
@@ -134,6 +135,11 @@ export function registerMistakeHandlers() {
     role: z.enum(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']).nullable().optional(),
     window: z.number().int().min(5).max(50).optional(),
   }).strict().optional()]), async (_e, query) => engineFiguresGet(query ?? {}))
+  // 05/12 (docs/moteur/RAPPORT_TEMPO_05-12.md): zone times, silent and dead tempo of the last games (local cache).
+  validatedHandle('engine:tempo', z.tuple([z.object({
+    queue: z.enum(['soloq', 'flex', 'both']).optional(),
+    window: z.number().int().min(5).max(50).optional(),
+  }).strict().optional()]), async (_e, query) => tempoFiguresGet(query ?? {}))
   validatedHandle('mistake:dismiss-detected', z.tuple([id, correctionSchema.optional()]), async (_e, mistakeId, opts) => {
     const m = await getPrisma().mistake.findUnique({ where: { id: mistakeId }, select: { autoDetected: true } })
     if (!m?.autoDetected) throw new Error('NOT_FOUND')

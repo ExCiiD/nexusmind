@@ -6,14 +6,14 @@
  * null when a game has none (the figure is then unknown, never 0).
  */
 import {
-  OBJECTIVE_RULES_SPEC, type BlockedReason, type BotlaneLate, type CrossVerdict, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind, type TopLate,
+  OBJECTIVE_RULES_SPEC, isReadableObjectiveRules, type BlockedReason, type BotlaneLate, type CrossVerdict, type DuoDeath, type DuoFault, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type RuleKind, type TopLate,
 } from './microReview/objectiveRules'
 import type { WinconDeathKind, WinconTag } from './microReview/winCondition'
 
 export const RULE_KINDS: readonly RuleKind[] = ['dragon', 'elder', 'grubs', 'herald', 'baron']
 const FAULTS: readonly DuoFault[] = ['support', 'adc', 'shared', 'none']
 
-/** How the prio of one lane read over a set of objectives (`oursProven`: of `ours`, those proven or probable, the rest being suggested). */
+/** How the prio of one lane read over a set of objectives (`oursProven`: of `ours`, those proven; the rest, probable or suggested, are estimates — 05/12, RAPPORT_REVUE_MOTEUR_05-12.md § 3: « probable » agreed with the minimap 24 times out of 46). */
 export interface PrioTally { ours: number; oursProven: number; even: number; theirs: number; unknown: number }
 export interface DuoSplit {
   /** Our ADC's deaths (or our support's) while the partner was away, by who is at fault. */
@@ -185,7 +185,7 @@ export function emptyRuleCounts(): RuleCounts {
 }
 
 function put(t: PrioTally, l: ObjectiveRuleEntry['mid']): void {
-  if (l.state === 'ours') { t.ours++; if (l.proof === 'proven' || l.proof === 'probable') t.oursProven++ } else t[l.state]++
+  if (l.state === 'ours') { t.ours++; if (l.proof === 'proven') t.oursProven++ } else t[l.state]++
 }
 
 const OWN_LANE: Record<string, 'TOP' | 'MID' | 'BOT'> = { TOP: 'TOP', MIDDLE: 'MID', BOTTOM: 'BOT' }
@@ -195,7 +195,7 @@ const OWN_LANE: Record<string, 'TOP' | 'MID' | 'BOT'> = { TOP: 'TOP', MIDDLE: 'M
  * Null when the game has no block (or one of an older version).
  */
 export function ruleCountsOf(block: ObjectiveRulesBlock | null | undefined, pid: number | null, context: GameContext = 'team', gameId: string | null = null): RuleCounts | null {
-  if (!block || block.v !== OBJECTIVE_RULES_SPEC.version) return null
+  if (!isReadableObjectiveRules(block)) return null
   const P = OBJECTIVE_RULES_SPEC.prio
   const role = pid == null ? null : block.roles.find((r) => r.pid === pid)?.role ?? null
   if (pid != null && role == null) return null

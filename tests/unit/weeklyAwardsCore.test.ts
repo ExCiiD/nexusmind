@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+// 05/12: holders and week results carry their week's ranking (race); the older assertions compare the rest.
+const withoutRace = <T>(v: T): T => JSON.parse(JSON.stringify(v, (k, x) => (k === 'race' ? undefined : x)))
 import {
   BACKFILL_WEEKS,
   BASELINE_MAX_AGE_MS,
@@ -526,17 +528,19 @@ describe('history', () => {
 
   it("builds a week's result from its ranking", () => {
     const race = mvpRace([{ memberId: 'm-adc', score: 70 }, { memberId: 'm-adc', score: 64 }, { memberId: 'm-adc', score: 61 }])
-    expect(weekResultOf('mvp', '2026-11-09', race, ROSTER)).toEqual({
+    expect(withoutRace(weekResultOf('mvp', '2026-11-09', race, ROSTER))).toEqual({
       kind: 'mvp', weekKey: '2026-11-09', memberId: 'm-adc', puuid: 'p-adc', value: 65, games: 3,
     })
-    expect(weekResultOf('grinder', '2026-11-09', [], ROSTER)).toEqual({
+    expect(withoutRace(weekResultOf('grinder', '2026-11-09', [], ROSTER))).toEqual({
       kind: 'grinder', weekKey: '2026-11-09', memberId: null, puuid: null, value: null, games: null,
     })
   })
 })
 
 describe('buildWeeklyAwards', () => {
-  it("shows last week's winners with their streak", () => {
+  // 05/12 (user: frames in real time): a qualified leader of the current week takes the frame, live; last week's
+  // winner keeps it only while nobody qualifies (here the MVP race leader has 2 games of the 3 needed).
+  it("shows the live leaders, and last week's winners with their streak while nobody qualifies", () => {
     const awards = buildWeeklyAwards({
       now: NOW,
       roster: ROSTER,
@@ -547,15 +551,15 @@ describe('buildWeeklyAwards', () => {
         result('grinder', '2026-11-02', 'm-top', 120, 14),
         result('grinder', '2026-11-09', 'm-adc', 85, 11),
       ],
-      race: { mvp: [{ memberId: 'm-jg', value: 70, games: 4 }], grinder: [{ memberId: 'm-top', value: 50, games: 6 }] },
+      race: { mvp: [{ memberId: 'm-jg', value: 70, games: 2 }], grinder: [{ memberId: 'm-top', value: 50, games: 6 }] },
     })
-    expect(awards.holders).toEqual([
+    expect(withoutRace(awards.holders)).toEqual([
       { kind: 'mvp', memberId: 'm-mid', weekStart: zonedTime(2026, 10, 9).toISOString(), live: false, value: 66.2, games: 7, streak: 3 },
-      { kind: 'grinder', memberId: 'm-adc', weekStart: zonedTime(2026, 10, 9).toISOString(), live: false, value: 85, games: 11, streak: 1 },
+      { kind: 'grinder', memberId: 'm-top', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 50, games: 6, streak: 1 },
     ])
     expect(awards.totals['m-mid']).toEqual({ mvp: 3, grinder: 0, addicted: 0 })
     expect(awards.totals['m-top']).toEqual({ mvp: 0, grinder: 1, addicted: 0 })
-    expect(awards.race.mvp).toEqual([{ memberId: 'm-jg', value: 70, games: 4 }])
+    expect(awards.race.mvp).toEqual([{ memberId: 'm-jg', value: 70, games: 2 }])
     expect(awards.computedAt).toBe(new Date(NOW).toISOString())
   })
 
@@ -569,7 +573,7 @@ describe('buildWeeklyAwards', () => {
         grinder: [{ memberId: 'm-adc', value: 45, games: 6 }],
       },
     })
-    expect(awards.holders).toEqual([
+    expect(withoutRace(awards.holders)).toEqual([
       { kind: 'mvp', memberId: 'm-jg', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 71.5, games: 3, streak: 1 },
       { kind: 'grinder', memberId: 'm-adc', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 45, games: 6, streak: 1 },
     ])
@@ -595,7 +599,7 @@ describe('buildWeeklyAwards', () => {
       history: [left],
       race: { mvp: [{ memberId: 'm-top', value: 58, games: 5 }, { memberId: 'gone', value: 80, games: 9 }], grinder: [] },
     })
-    expect(awards.holders).toEqual([
+    expect(withoutRace(awards.holders)).toEqual([
       { kind: 'mvp', memberId: 'm-top', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 58, games: 5, streak: 1 },
     ])
     expect(awards.race.mvp.map((e) => e.memberId)).toEqual(['m-top'])
@@ -672,7 +676,7 @@ describe('Addicted, award sets and streaks per award (30/11)', () => {
       now: NOW, roster: ROSTER, history: [],
       race: { mvp: [], grinder: [], addicted: [{ memberId: 'm-jg', value: 6, games: 2 }] },
     })
-    expect(live.holders).toEqual([{ kind: 'addicted', memberId: 'm-jg', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 6, games: 2, streak: 1 }])
+    expect(withoutRace(live.holders)).toEqual([{ kind: 'addicted', memberId: 'm-jg', weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 6, games: 2, streak: 1 }])
     expect(live.sets['m-jg']).toEqual({ kinds: ['addicted'], combo: null })
     const older = buildWeeklyAwards({ now: NOW, roster: ROSTER, history: [], race: { mvp: [], grinder: [] } })
     expect(older.race.addicted).toEqual([])
@@ -680,9 +684,28 @@ describe('Addicted, award sets and streaks per award (30/11)', () => {
 
   it('equal streaks: the longest goes by MVP, Grinder, Addicted order', () => {
     const { streaks } = awardSetsAndStreaks([
-      { kind: 'addicted', memberId: 'm-a', weekStart: '', live: false, value: 6, games: 1, streak: 2 },
-      { kind: 'grinder', memberId: 'm-a', weekStart: '', live: false, value: 30, games: 9, streak: 2 },
+      { kind: 'addicted', memberId: 'm-a', weekStart: '', live: false, value: 6, games: 1, streak: 2, race: [] },
+      { kind: 'grinder', memberId: 'm-a', weekStart: '', live: false, value: 30, games: 9, streak: 2, race: [] },
     ], [{ id: 'm-a', puuid: null }])
     expect(streaks['m-a'].longest).toEqual({ kind: 'grinder', weeks: 2 })
+  })
+})
+
+// 05/12: the card explains a holder's value and shows how far the others are.
+describe('award ranking of the holder\'s week', () => {
+  it('keeps the stored ranking on the holder and gives each gap', async () => {
+    const { buildWeeklyAwards, awardRaceRows, weekKeyOf, shiftWeekKey } = await import('../../src/lib/weeklyAwardsCore')
+    const now = Date.parse('2026-12-05T12:00:00Z')
+    const last = shiftWeekKey(weekKeyOf(now), -1)
+    const roster = [{ id: 'k', puuid: 'pk' }, { id: 'a', puuid: 'pa' }, { id: 'n', puuid: 'pn' }]
+    const race = [{ memberId: 'k', value: 48.5, games: 3 }, { memberId: 'p:pa', value: 44.7, games: 3 }, { memberId: 'n', value: 37.2, games: 2 }, { memberId: 'gone', value: 30, games: 3 }]
+    const out = buildWeeklyAwards({
+      now, roster, race: { mvp: [], grinder: [] },
+      history: [{ kind: 'mvp', weekKey: last, memberId: 'k', puuid: 'pk', value: 48.5, games: 3, race }],
+    })
+    const mvp = out.holders.find((h) => h.kind === 'mvp')!
+    expect(mvp.race.map((e) => e.memberId)).toEqual(['k', 'a', 'n'])
+    const rows = awardRaceRows(mvp)
+    expect(rows.map((r) => [r.memberId, r.gap, r.qualified, r.holder])).toEqual([['k', 0, true, true], ['a', 3.8, true, false], ['n', 11.3, false, false]])
   })
 })

@@ -287,6 +287,14 @@ export function registerCollabHandlers() {
   validatedHandle('tasks:create', z.tuple([uuid, taskInput]), (_e, groupId, input) => collab.tasksCreate(groupId, input))
   validatedHandle('tasks:set-status', z.tuple([uuid, taskStatus]), (_e, id, status) => collab.tasksSetStatus(id, status))
   validatedHandle('tasks:delete', z.tuple([uuid]), (_e, id) => collab.tasksDelete(id))
+  // 05/12: POV / review requests and the task opening mark (migration 20261205170000).
+  const matchId = z.string().regex(/^[A-Z0-9]{2,6}_[0-9]{4,20}$/)
+  validatedHandle('tasks:request-pov', z.tuple([uuid, uuid, z.object({ matchId, label: z.string().min(1).max(120) }).strict()]),
+    (_e, groupId, playerId, req) => collab.tasksRequestPov(groupId, playerId, req))
+  validatedHandle('tasks:request-review', z.tuple([uuid, z.object({ matchId, label: z.string().max(120), message: z.string().min(1).max(2000) }).strict()]),
+    (_e, groupId, req) => collab.tasksRequestReview(groupId, req))
+  validatedHandle('tasks:mark-opened', z.tuple([uuid]), (_e, id) => collab.tasksMarkOpened(id))
+  validatedHandle('game-vods:list', z.tuple([uuid, z.array(matchId).max(200)]), (_e, playerId, ids) => collab.gameVodLinks(playerId, ids))
 
   validatedHandle('staffnotes:list', z.tuple([uuid, uuid]), (_e, groupId, playerId) => collab.staffNotesList(groupId, playerId))
   validatedHandle('staffnotes:add', z.tuple([uuid, uuid, z.string().trim().min(1).max(4000)]), (_e, groupId, playerId, body) => collab.staffNotesAdd(groupId, playerId, body))

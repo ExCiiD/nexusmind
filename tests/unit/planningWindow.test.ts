@@ -9,8 +9,10 @@ describe('planning windows (Soirée 18h–6h, Matinée 6h–18h)', () => {
     expect(readGridMode('esport')).toBe('evening')
     expect(readGridMode('day')).toBe('morning')
     expect(readGridMode('morning')).toBe('morning')
-    expect(readGridMode(null)).toBe('evening')
-    expect(readGridMode('junk')).toBe('evening')
+    expect(readGridMode('evening')).toBe('evening')
+    // 05/12: « Globale » by default.
+    expect(readGridMode(null)).toBe('global')
+    expect(readGridMode('junk')).toBe('global')
   })
 
   it('labels 12 rows from the window start, across midnight', () => {
@@ -63,5 +65,20 @@ describe('planning windows (Soirée 18h–6h, Matinée 6h–18h)', () => {
     // Never past the window's end.
     const last = rangeFromGrid(D, 'evening', 11, 14)
     expect([last.day.getTime(), last.startHour, last.endHour]).toEqual([new Date(2026, 11, 3).getTime(), 5, 6])
+  })
+})
+
+// 05/12: « Globale », the default view, 06:00 → 05:00 the next morning.
+describe('« Globale » window', () => {
+  it('spans 23 hours across midnight', () => {
+    const day = new Date(2026, 11, 7)
+    const w = windowOf(day, 'global')
+    expect(new Date(w.startMs).getHours()).toBe(6)
+    expect((w.endMs - w.startMs) / 3_600_000).toBe(23)
+    expect(windowHours('global')).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4])
+    const parts = windowParts(day, 'global')
+    expect(parts.map((p) => [p.date.getDate(), p.fromClock, p.toClock])).toEqual([[7, 360, 1440], [8, 0, 300]])
+    // A scrim 23:00 → 01:30 is one block in its evening's column.
+    expect(placeInterval(new Date(2026, 11, 7, 23).getTime(), new Date(2026, 11, 8, 1, 30).getTime(), w)).toEqual({ fromMin: 1020, toMin: 1170, clippedStart: false, clippedEnd: false })
   })
 })

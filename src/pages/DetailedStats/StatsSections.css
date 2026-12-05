@@ -72,6 +72,10 @@ h1.st-h1.st-h1 {
   background: color-mix(in srgb, var(--series-gold) 12%, transparent);
 }
 .st-tab:focus-visible { outline: 2px solid var(--link, var(--series-gold)); outline-offset: 2px; }
+/* 05/12 (8th tab, Tempo): under 1280 px the pills tighten so the bar stays on one line at 1024. */
+@media (max-width: 1279px) {
+  .st-tabs .st-tab { padding: 4px 9px; font-size: 12.5px; }
+}
 
 /* Compact tables (the page is read on one screen). */
 .st-v table td { padding-top: 2px; padding-bottom: 2px; }
@@ -117,4 +121,29 @@ h1.st-h1.st-h1 {
   .st-v { --row-h: 26px; }
   .st-v .st-panel { font-size: 12.5px; }
   .st-v .st-verdict { font-size: 22px; line-height: 26px; }
+}
+
+/* Tempo tab (05/12): the ten measures as a table whose rows are the selector. */
+.st-v .tempo-table { display: grid; }
+.st-v .tempo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) 64px minmax(0, 1.1fr) 70px 46px;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 27px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  text-align: right;
+}
+.st-v .tempo-row > span:first-child { text-align: left; }
+.st-v .tempo-head { min-height: 22px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-low); }
+.st-v button.tempo-row:hover { border-color: var(--st-bronze); }
+.st-v .tempo-row.tempo-on { border-color: var(--series-gold); background: color-mix(in srgb, var(--series-gold) 12%, transparent); }
+.st-v button.tempo-row:focus-visible { outline: 2px solid var(--link, var(--series-gold)); outline-offset: 1px; }
+/* Under 1280 px the reliability column leaves (it stays as the row's title) so that names and ranges are read whole. */
+@media (max-width: 1279px) {
+  .st-v .tempo-row { grid-template-columns: minmax(0, 1.7fr) 46px minmax(96px, 1fr) 30px; column-gap: 8px; padding: 0 6px; }
+  .st-v .tempo-row > span:nth-child(4) { display: none; }
 }

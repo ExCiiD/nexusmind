@@ -18,6 +18,7 @@ import { useProfilePrefs } from '@/components/Profile/ProfileCard'
 import { useUserStore } from '@/store/useUserStore'
 import { useBackgroundJobsStore } from '@/store/useBackgroundJobsStore'
 import { EmptySlotCard, PlayerCard } from './PlayerCard'
+import { AwardCardUploader } from './AwardCardUploader'
 import { ROLES, type Role } from '@/lib/championRoles'
 import { cn } from '@/lib/utils'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -120,6 +121,11 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
     for (const h of awards?.holders ?? []) by.set(h.memberId, [...(by.get(h.memberId) ?? []), h])
     return (memberId: string) => by.get(memberId) ?? []
   }, [awards])
+  /** 05/12: the names in the award rankings (card back). */
+  const memberName = useMemo(() => {
+    const names = new Map((team?.members ?? []).map((m) => [m.id, m.displayName]))
+    return (memberId: string) => names.get(memberId) ?? null
+  }, [team?.members])
   const [frameChoice] = useCardFrameChoice()
   /** Every frame a member holds, highest first: this week's awards plus the status frames. */
   const heldOf = (member: TeamMember): CardFrameId[] => {
@@ -221,6 +227,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
           ? { shownKey: front?.championId ?? null, onPick: (championId) => setPicking({ memberId: member.id, championId }) }
           : undefined}
         holders={holdersOf(member.id)}
+        memberName={memberName}
         totals={awards?.totals[member.id]}
         frames={heldOf(member)}
         frameChoice={own ? frameChoice : null}
@@ -267,8 +274,37 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
   /** One reserve for every slot (framed or not): the largest of the Lobby, so all the slots are the same size and the gaps equal. */
   const reserve = { x: Math.max(SLOT_RESERVE.x, ...slots.map((x) => x.reach.x)), top: Math.max(SLOT_RESERVE.top, ...slots.map((x) => x.reach.top)) }
 
+  // 05/12: my own card, drawn off screen with the frame of the awards I won last week, for the Discord bot's post.
+  const me = members.find((m) => isOwnMember(m, lookSources.me))
+  const awardCard = (kinds: AwardHolder['kind'][]) => {
+    if (!me) return null
+    const { best, front } = frontOf(me)
+    const role = (ROLES.includes(me.role as Role) ? me.role : 'TOP') as Role
+    const weekHolders: AwardHolder[] = kinds.map((kind) => ({ kind, memberId: me.id, weekStart: '', live: false, value: 0, games: 0, streak: 1, race: [] }))
+    return (
+      <PlayerCard
+        preview
+        member={me}
+        role={role}
+        look={lookForMember(me, lookSources)}
+        champions={best}
+        team={{ name: team.name, tag: team.tag, logoUrl }}
+        artChampion={front?.championId ?? null}
+        artSkin={front?.skinNum ?? 0}
+        holders={weekHolders}
+        frames={CARD_FRAMES.filter((f) => (kinds as string[]).includes(f))}
+        frameChoice={frameChoice}
+        nameOf={nameOf}
+        fetching={false}
+        onFetch={null}
+        onEdit={() => undefined}
+      />
+    )
+  }
+
   return (
     <TooltipProvider delayDuration={150}>
+      {me && <AwardCardUploader teamId={team.id} renderCard={awardCard} />}
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-hextech-text-dim">{t('team.roster.fromGroup')}</p>
@@ -342,6 +378,7 @@ export function RosterTab({ team, loading, onChange, logoUrl, actions, fill = fa
                   artChampion={picking.championId}
                   artSkin={skinNum}
                   holders={holdersOf(member.id)}
+                  memberName={memberName}
                   totals={awards?.totals[member.id]}
                   frames={heldOf(member)}
                   frameChoice={frameChoice}

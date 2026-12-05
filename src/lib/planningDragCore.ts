@@ -3,7 +3,7 @@
  * keeping its length. Pure: positions in grid minutes (from the column's window start, lib/planningWindow), dates in
  * local time. An event that ends the next day keeps its « +1 »: the length is kept in milliseconds.
  */
-import { GRID_MODES, WINDOW_MIN, timeAt, type GridMode } from './planningWindow'
+import { GRID_MODES, timeAt, windowMin, type GridMode } from './planningWindow'
 
 export const DRAG_STEP_MIN = 5
 /** The pointer must travel this far before a press becomes a drag (a plain click still opens the card). */
@@ -28,7 +28,7 @@ export function movedTimes(
   grabMin: number,
 ): { startsAt: string; endsAt: string } {
   const length = Date.parse(event.endsAt) - Date.parse(event.startsAt)
-  const startMin = Math.min(WINDOW_MIN - DRAG_STEP_MIN, Math.max(0, snapMinutes(pointerMin - grabMin)))
+  const startMin = Math.min(windowMin(mode) - DRAG_STEP_MIN, Math.max(0, snapMinutes(pointerMin - grabMin)))
   const start = timeAt(day, mode, startMin)
   return { startsAt: start.toISOString(), endsAt: new Date(start.getTime() + length).toISOString() }
 }

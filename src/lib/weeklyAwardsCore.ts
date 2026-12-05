@@ -76,9 +76,9 @@
  * (PlayerGameScore, the other queues with a null score).
  *
  * ## Holders, `buildWeeklyAwards`
- * Each award goes to the winner of the last completed week. While that week
- * has none (the first days of use), the current week's leader holds it,
- * marked live. Streak = consecutive weeks won, ending with the one shown; a
+ * 05/12: each award goes to the current week's qualified leader, live (the frame
+ * follows the week as it is played). Until someone qualifies, last week's
+ * winner keeps it. Streak = consecutive weeks won, ending with the one shown; a
  * week without a result breaks it. Results are matched to today's roster by
  * member, else by PUUID (a player removed then added back keeps their history).
  */
@@ -121,6 +121,11 @@ export interface AwardHolder {
   games: number
   /** Consecutive weeks won, ending with this one (≥ 1). */
   streak: number
+  /**
+   * 05/12 (« explique 49 pts sur 3 parties, et à combien de points les autres sont du MVP »): the ranking of the award's
+   * week, best first, roster members only (the holder included). Empty when the stored week kept none.
+   */
+  race: AwardRaceEntry[]
 }
 
 export interface AwardRaceEntry {
@@ -573,6 +578,27 @@ export function raceLeader(kind: AwardKind, race: readonly AwardRaceEntry[]): Aw
   return qualifies ? top : null
 }
 
+/** 05/12: one row of an award's ranking as the card shows it: how far from the holder, and whether it could have won. */
+export interface AwardRaceRow extends AwardRaceEntry {
+  /** The holder's row. */
+  holder: boolean
+  /** The holder's value minus this one (0 for the holder), one decimal. */
+  gap: number
+  /** Meets the award's minimum (MVP: 3 team games · Grinder: +1 LP · Addicted: 5 games). */
+  qualified: boolean
+}
+
+/** The ranking of a holder's week, best first, the holder first even when the stored order differs. */
+export function awardRaceRows(holder: Pick<AwardHolder, 'kind' | 'memberId' | 'value' | 'race'>): AwardRaceRow[] {
+  const qualifies = (e: AwardRaceEntry) => holder.kind === 'mvp' ? e.games >= MVP_MIN_GAMES
+    : holder.kind === 'grinder' ? e.value >= GRINDER_MIN_LP : e.value >= ADDICTED_MIN_GAMES
+  const rows = (holder.race ?? []).map((e) => ({
+    ...e, holder: e.memberId === holder.memberId, gap: Math.round((holder.value - e.value) * 10) / 10, qualified: qualifies(e),
+  }))
+  if (!rows.some((r) => r.holder)) return rows
+  return [...rows.filter((r) => r.holder), ...rows.filter((r) => !r.holder)]
+}
+
 // ── History, holders, streaks ──────────────────────────────────────────────
 
 /** The result of one award for one completed week (stored, or computed while
@@ -584,6 +610,8 @@ export interface WeekResult {
   puuid: string | null
   value: number | null
   games: number | null
+  /** 05/12: the week's ranking (stored with the result), shown with the holder. */
+  race?: readonly AwardRaceEntry[]
 }
 
 export interface RosterRef {
@@ -601,6 +629,7 @@ export function weekResultOf(kind: AwardKind, weekKey: string, race: readonly Aw
     puuid: leader ? roster.find((m) => m.id === leader.memberId)?.puuid ?? null : null,
     value: leader?.value ?? null,
     games: leader?.games ?? null,
+    race: [...race],
   }
 }
 
@@ -689,8 +718,30 @@ export function buildWeeklyAwards(input: {
     grinder: input.race.grinder.filter((e) => onRoster.has(e.memberId)),
     addicted: (input.race.addicted ?? []).filter((e) => onRoster.has(e.memberId)),
   }
+  // A stored ranking names the players this PC did not know as `p:<puuid>`: matched to today's roster by puuid.
+  const onRosterRace = (list: readonly AwardRaceEntry[] | undefined): AwardRaceEntry[] => (list ?? []).flatMap((e) => {
+    const id = e.memberId.startsWith('p:') ? roster.find((m) => m.puuid === e.memberId.slice(2))?.id : e.memberId
+    return id && onRoster.has(id) ? [{ ...e, memberId: id }] : []
+  })
   const holders: AwardHolder[] = []
   for (const kind of AWARD_KINDS) {
+    // 05/12 (user: « ne met pas à jour uniquement à la clôture, il faut la mettre à jour en temps réel »): the current
+    // week's qualified leader holds the frame as soon as there is one; last week's winner only until then (a Monday
+    // without 3 team games yet keeps last week's MVP). The weekly announcement is the Discord bot's job.
+    const leader = raceLeader(kind, race[kind])
+    if (leader) {
+      holders.push({
+        kind,
+        memberId: leader.memberId,
+        weekStart: weekStartFromKey(currentKey).toISOString(),
+        live: true,
+        value: leader.value,
+        games: leader.games,
+        streak: 1 + streakEnding(history, kind, leader.memberId, lastKey, roster),
+        race: race[kind],
+      })
+      continue
+    }
     const last = history.find((r) => r.kind === kind && r.weekKey === lastKey)
     const winner = last ? resolveWinner(last, roster) : null
     if (last && winner) {
@@ -702,19 +753,7 @@ export function buildWeeklyAwards(input: {
         value: last.value ?? 0,
         games: last.games ?? 0,
         streak: streakEnding(history, kind, winner, lastKey, roster),
-      })
-      continue
-    }
-    const leader = raceLeader(kind, race[kind])
-    if (leader) {
-      holders.push({
-        kind,
-        memberId: leader.memberId,
-        weekStart: weekStartFromKey(currentKey).toISOString(),
-        live: true,
-        value: leader.value,
-        games: leader.games,
-        streak: 1 + streakEnding(history, kind, leader.memberId, lastKey, roster),
+        race: onRosterRace(last.race),
       })
     }
   }

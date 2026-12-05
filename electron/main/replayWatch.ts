@@ -9,12 +9,13 @@
  * One launch at a time; the LCU module spaces its POSTs 10 s apart. Only a code leaves this module: no path, no secret.
  */
 import { BrowserWindow, dialog } from 'electron'
+import { spawn } from 'node:child_process'
 import { constants, copyFileSync, existsSync, lstatSync, realpathSync, unlinkSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { getPrisma } from './database'
 import { getSupabase, isCloudConfigured } from './cloud/supabase'
 import { defaultReplayDir, readRoflFile } from './roflImport'
-import { lcuGameflowPhase, lcuReplayConfiguration, lcuWatchReplay, readLockfile } from './lcuClient'
+import { lcuGameflowPhase, lcuPlatformId, lcuReplayConfiguration, lcuWatchReplay, leagueInstallDir, readLockfile } from './lcuClient'
 import { phaseAllowsWatch, replayTargetOf, samePatch, scoreboardMatches, type ReplayWatchCode } from './replayWatchCore'
 import { setReplayPlayback, errorCode } from './replayPlayback'
 import { replayLog } from './replayLog'
@@ -93,6 +94,27 @@ export async function replayWatchStatus(ids: string[]): Promise<Record<string, R
 
 let running = false
 
+/**
+ * 05/12: « League of Legends.exe <replay> » from the running client's Game folder (never a path the renderer gives:
+ * the install folder comes from the client's lockfile, the replay is the checked copy in the Replays folder).
+ */
+function openWithGame(replayFile: string): boolean {
+  const dir = leagueInstallDir()
+  if (!dir) return false
+  const gameDir = join(dir, 'Game')
+  const exe = join(gameDir, 'League of Legends.exe')
+  if (!isPlainFile(exe)) return false
+  try {
+    // visible-window: the game's own window must show (windowsHide would hide it); it is not a console program.
+    const child = spawn(exe, [replayFile], { cwd: gameDir, detached: true, stdio: 'ignore', windowsHide: false })
+    child.on('error', () => setReplayPlayback(false))
+    child.unref()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Launches the replay of one imported game (see the header). Never throws: a code. */
 export async function watchReplay(id: string, parent: BrowserWindow | null): Promise<ReplayWatchCode> {
   const game = (await storedGames([id]).catch(() => new Map<string, StoredGame>())).get(id)
@@ -146,6 +168,16 @@ export async function launchReplay(game: StoredGame | null, parent: BrowserWindo
 
     // 03/12: marked BEFORE the client opens the window, so the game detector never takes the replay for a game.
     setReplayPlayback(true)
+    // 05/12 (« le bouton lancer le replay ne fonctionne pas »): the client's watch finds a replay by game number and
+    // its OWN platform (EUW1-<id>.rofl): a replay of another server (SG2-<id>.rofl) answered « ok » and never opened.
+    // Then the game itself opens the file, as a double-click on a .rofl does.
+    const platform = await lcuPlatformId()
+    if (platform && platform !== target.platform.toUpperCase()) {
+      const opened = openWithGame(file)
+      replayLog(`launch ${target.fileName}: other server (client ${platform}) → game executable ${opened ? 'started' : 'not found'}`)
+      if (!opened) setReplayPlayback(false)
+      return opened ? 'ok' : 'failed'
+    }
     const res = await lcuWatchReplay(target.gameId)
     if (res !== 'ok') setReplayPlayback(false)
     console.log(`[replay] watch: ${res}`)

@@ -57,13 +57,15 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
     const seen = new Map<string, PlayerRef>()
     for (const g of staffGroups) {
       for (const m of g.members) {
-        if (playsInGroup(m) && m.userId !== myUserId && !seen.has(m.userId)) {
+        // 05/12 (user): a member who plays is listed even when it is me (the owner or a coach who also plays): I can set
+        // myself goals and a development plan (the server already allows the staff to, for any member of the group).
+        if (playsInGroup(m) && !seen.has(m.userId)) {
           seen.set(m.userId, { userId: m.userId, groupId: g.id, name: m.displayName || m.riotId || '—', group: g.name })
         }
       }
     }
     return [...seen.values()]
-  }, [staffGroups, myUserId])
+  }, [staffGroups])
   const [selected, setSelected] = useState<string>('')
 
   useEffect(() => {
@@ -377,6 +379,16 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
 /* ─── Session journal ─── */
 
 type DayFilter = 'all' | 'incomplete' | 'complete'
+/** 05/12 (user): a period filter, « le dernier mois » by default, « Tout » shows every day. */
+type DayPeriod = 'month' | 'quarter' | 'all'
+const PERIOD_DAYS: Record<Exclude<DayPeriod, 'all'>, number> = { month: 30, quarter: 90 }
+
+/** The journal's days within the period (ending now). */
+function daysInPeriod(days: SessionDay[], period: DayPeriod, now = Date.now()): SessionDay[] {
+  if (period === 'all') return days
+  const from = now - PERIOD_DAYS[period] * 86_400_000
+  return days.filter((d) => d.date >= from)
+}
 
 function SessionJournal({ days, label, player, myUserId, nameOf }: {
   days: SessionDay[]
@@ -387,10 +399,11 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
 }) {
   const { t, i18n } = useTranslation()
   const [filter, setFilter] = useState<DayFilter>('all')
+  const [period, setPeriod] = useState<DayPeriod>('month')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<string | null>(days[0]?.key ?? null)
 
-  const shown = days.filter((d) => {
+  const shown = daysInPeriod(days, period).filter((d) => {
     if (filter === 'incomplete' && d.status === 'complete') return false
     if (filter === 'complete' && d.status !== 'complete') return false
     const q = query.trim().toLowerCase()
@@ -404,6 +417,14 @@ function SessionJournal({ days, label, player, myUserId, nameOf }: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className={h3}>{t('coaching.journal.kicker')} <span className="font-medium text-ink-low">· {t('coaching.journal.title', { count: shown.length })}</span></h3>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-md border border-rule-strong p-0.5" role="group" aria-label={t('coaching.journal.period.label')}>
+            {(['month', 'quarter', 'all'] as DayPeriod[]).map((p) => (
+              <button key={p} type="button" onClick={() => setPeriod(p)} aria-pressed={period === p}
+                className={cn('h-7 rounded px-2.5 text-xs font-medium', period === p ? 'bg-raised font-semibold text-ink-hi' : 'text-ink hover:text-ink-hi')}>
+                {t(`coaching.journal.period.${p}`)}
+              </button>
+            ))}
+          </div>
           <div className="flex rounded-md border border-rule-strong p-0.5" role="group" aria-label={t('coaching.journal.kicker')}>
             {(['all', 'incomplete', 'complete'] as DayFilter[]).map((f) => (
               <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}

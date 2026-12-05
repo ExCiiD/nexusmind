@@ -12,8 +12,8 @@ export interface ReviewClip {
   endSec: number
 }
 
-/** The right panel of the Review player (spec § 19): micro-review or the marked notes. */
-export type ReviewPanelTab = 'microReview' | 'notes'
+/** The right panel of the Review player (spec § 19): micro-review, the moments to qualify (05/12) or the marked notes. */
+export type ReviewPanelTab = 'microReview' | 'moments' | 'notes'
 
 interface ReviewPlayerState {
   /** The recording's bookmarks (« Notes marquées »: micro-review moments and « Prise de note »), loaded by the player. */
@@ -30,6 +30,8 @@ interface ReviewPlayerState {
   panelSide: 'left' | 'right'
   toggleSide: () => void
   panelTab: ReviewPanelTab | null
+  /** 05/12: the moments left to qualify (the panel's « À qualifier » tab reports it), null while unknown or none. */
+  momentsLeft: number | null
   /** The tab the right panel shows (its default included): micro-review mode only while it is the micro-review. */
   activeTab: ReviewPanelTab | null
   togglePanel: () => void
@@ -84,6 +86,7 @@ export const useReviewPlayerStore = create<ReviewPlayerState>((set, get) => ({
     persistPanel()
   },
   panelTab: null,
+  momentsLeft: null,
   activeTab: null,
   togglePanel: () => { set({ panelOpen: !get().panelOpen }); persistPanel() },
   setPanelTab: (panelTab) => { const reopen = !get().panelOpen; set({ panelTab, panelOpen: true }); if (reopen) persistPanel() },

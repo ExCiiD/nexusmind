@@ -19,7 +19,7 @@ import { fail } from './supabaseErrors'
 import { mergePlayerStats } from './teamSessionHistoryCore'
 import { zoneOf, type Zone } from './microReview/geometry'
 import { sumWardFigures, type WardFigures } from './microReview/wardReads'
-import { OBJECTIVE_RULES_SPEC, type CrossVerdict, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type PrioProof, type PrioState } from './microReview/objectiveRules'
+import { isReadableObjectiveRules, type CrossVerdict, type ObjectiveRuleEntry, type ObjectiveRulesBlock, type PrioProof, type PrioState } from './microReview/objectiveRules'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
 import { SESSION_SHEET_SPEC, inFight, type DeathReason, type FightRead } from './microReview/sessionSheetRules'
 export type { DeathReason, FightLane, FightLoss, FightRead, FightStatus, FightType } from './microReview/sessionSheetRules'
@@ -640,7 +640,7 @@ const pillOf = (l: ObjectiveRuleEntry['mid']): PrioPill => ({ state: l.state, pr
 
 /** The block's reading of an objective event: same kind, taken at the same second (grubs: the camp, within 90 s). */
 export function ruleEntryOf(block: ObjectiveRulesBlock | undefined, kind: ObjectiveKind, atSec: number): ObjectiveRuleEntry | null {
-  if (!block || block.v !== OBJECTIVE_RULES_SPEC.version) return null
+  if (!isReadableObjectiveRules(block)) return null
   const slack = kind === 'grubs' ? 90 : 5
   let best: ObjectiveRuleEntry | null = null
   for (const o of block.objectives) if (o.kind === kind && Math.abs(o.atSec - atSec) <= slack && (!best || Math.abs(o.atSec - atSec) < Math.abs(best.atSec - atSec))) best = o

@@ -78,7 +78,7 @@ function Band({ band, empty }: { band: SessionsBand | null; empty: boolean }) {
   return (
     <div className="grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border border-rule bg-surface lg:grid-cols-4" role="group" aria-label={t('sessionsPage.band.label')} data-testid="sessions-band">
       <Tile label={t('sessionsPage.band.sessions')} value={b ? String(b.sessions) : '—'} foot={kinds || undefined} />
-      <Tile label={t('sessionsPage.band.record')} value={none || !b || b.wins + b.losses === 0 ? '—' : t('sessionsPage.band.recordValue', { wins: b.wins, losses: b.losses })} foot={none ? undefined : t('sessionsPage.band.recordFoot')} />
+      <Tile label={t('sessionsPage.band.record')} value={none || !b || b.wins + b.losses === 0 ? '—' : t('sessionsPage.band.recordValue', { wins: b.wins, losses: b.losses })} foot={none || !b || b.wins + b.losses === 0 ? undefined : t('sessionsPage.band.recordFoot', { pct: Math.round((b.wins / (b.wins + b.losses)) * 100) })} />
       <Tile label={t('sessionsPage.band.objectives')} value={none || !b || !b.objectivesTotal ? '—' : t('sessionsPage.band.objectivesValue', { held: b.objectivesHeld, total: b.objectivesTotal })} />
       <Tile label={t('sessionsPage.band.reviews')} value={none || !b ? '—' : `${b.reviewed} / ${b.reviewable}`}
         foot={b && b.reviewable > b.reviewed ? t('sessionsPage.band.withoutReview', { count: b.reviewable - b.reviewed }) : undefined} footTone="text-brand" />

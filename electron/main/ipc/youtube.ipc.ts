@@ -28,6 +28,7 @@ import { youtubeErrorCode, clipVideoText, pkcePair, uploadVerdict, YOUTUBE_SCOPE
 import { recordingVideoText } from '../youtubeQueueCore'
 import { isInsideDirs } from '../clipCore'
 import { getPrisma } from '../database'
+import { shareRecordingVod } from '../gameVodShare'
 import { recordingManager } from '../recorder'
 import { isMediaPathAllowed } from '../mediaAccess'
 import { stripAudioCopy } from '../recorder'
@@ -403,12 +404,14 @@ export async function uploadRecordingToYoutube(recordingId: string, run: UploadR
     const rec = await prisma.recording.findUnique({ where: { id: recordingId }, select: { filePath: true, youtubeUrl: true, gameId: true } })
     if (!rec) throw new Error('NOT_FOUND')
     run = { ...run, logTag: run.logTag ?? `recording:${recordingId}` }
-    if (rec.youtubeUrl) return { videoId: rec.youtubeUrl.split('v=')[1] ?? '', url: rec.youtubeUrl, reused: true }
+    if (rec.youtubeUrl) { void shareRecordingVod(recordingId); return { videoId: rec.youtubeUrl.split('v=')[1] ?? '', url: rec.youtubeUrl, reused: true } }
     if (!rec.filePath || !existsSync(rec.filePath)) throw new Error('FILE_NOT_FOUND')
     const game = rec.gameId ? await prisma.game.findUnique({ where: { id: rec.gameId }, select: { champion: true, opponentChampion: true, win: true, gameEndAt: true } }) : null
     const text = recordingVideoText(game)
     const result = await uploadVideo(run.sender ?? null, { filePath: rec.filePath, title: text.title, description: text.description, visibility: run.visibility }, run)
     await prisma.recording.update({ where: { id: recordingId }, data: { youtubeUrl: result.url } })
+    // 05/12: the coach sees the game's video on the diagnostics (and their POV request of it closes).
+    void shareRecordingVod(recordingId)
     return { ...result, reused: false }
   } finally {
     inFlight.delete(key)

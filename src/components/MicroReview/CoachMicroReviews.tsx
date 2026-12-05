@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Loader2, Pencil, ShieldCheck, Timer } from 'lucide-react'
+import { Check, ExternalLink, Loader2, Pencil, ShieldCheck, Timer, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -23,6 +23,8 @@ import { championLabel } from '@/lib/statsInsights'
 import { summaryText, tagLabel } from './text'
 import { fmtDate } from '@/lib/format'
 import { laneLabel } from '@/lib/laneLabel'
+import type { GameVodLink, Task } from '@/lib/teamOps'
+import { youtubeAt } from '@/lib/taskRequestsCore'
 
 const panel = 'panel-surface rounded-xl border border-hextech-border-dim p-5'
 const kicker = 'font-mono text-xs font-bold uppercase tracking-[0.14em] text-hextech-gold'
@@ -38,7 +40,8 @@ function useAnswerLabel() {
   ), [t])
 }
 
-function AnswerLine({ a }: { a: CloudMicroAnswer }) {
+/** `videoId` (05/12): the game's video the player shared; the VOD time opens it at that moment. */
+function AnswerLine({ a, videoId }: { a: CloudMicroAnswer; videoId?: string | null }) {
   const { t } = useTranslation()
   const label = useAnswerLabel()
   const s = a.summary ? summaryText(t, a.summary) : null
@@ -48,7 +51,12 @@ function AnswerLine({ a }: { a: CloudMicroAnswer }) {
     <div className="min-w-0">
       <p className="text-xs text-hextech-text-bright">
         <span className="font-mono font-semibold text-hextech-gold">{fmtClock(clipWindow(a).headerSec)}</span>
-        <span className="ml-1.5 font-mono text-xs text-hextech-text-dim">{t('coachMicro.vodAt', { time: fmtClock(vod) })}</span>
+        {videoId ? (
+          <a href={youtubeAt(videoId, vod)} target="_blank" rel="noreferrer" title={t('coachMicro.openAt')}
+            className="ml-1.5 font-mono text-xs text-link underline-offset-2 hover:underline">{t('coachMicro.vodAt', { time: fmtClock(vod) })}</a>
+        ) : (
+          <span className="ml-1.5 font-mono text-xs text-hextech-text-dim">{t('coachMicro.vodAt', { time: fmtClock(vod) })}</span>
+        )}
         {s && <span className="text-hextech-text"> — {s.zone ? `${s.zone}, ` : ''}{s.line}</span>}
       </p>
       <p className="mt-0.5 text-xs">
@@ -82,6 +90,32 @@ export function PlayerMicroReviewsCard({ playerId, groupId, bare }: { playerId: 
     try { await window.api.microReviewCloudSetVerdict({ answerId: a.id, groupId, status: 'validated' }); await load() } catch (err) {
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
     } finally { setBusy(null) }
+  }
+
+  // 05/12 (user: « il faut un lien vers la vod youtube car le coach ne peut pas corriger alors qu'il ne peut pas voir
+  // de quelle action il s'agit »): the videos the player shared for these games, and the POV requests still open.
+  const [vods, setVods] = useState<Map<string, GameVodLink>>(new Map())
+  const [povAsked, setPovAsked] = useState<Set<string>>(new Set())
+  const [asking, setAsking] = useState<string | null>(null)
+  const matchIds = useMemo(() => [...new Set((rows ?? []).map((r) => r.matchId).filter((m): m is string => !!m))], [rows])
+  const loadRequests = useCallback(async () => {
+    if (matchIds.length === 0) return
+    const [links, tasks] = await Promise.all([
+      window.api.gameVodLinks(playerId, matchIds).catch(() => [] as GameVodLink[]),
+      window.api.tasksList(groupId).catch(() => [] as Task[]),
+    ])
+    setVods(new Map(links.map((l) => [l.matchId, l])))
+    setPovAsked(new Set(tasks.filter((x) => x.kind === 'pov_request' && x.status === 'open' && x.assigneeId === playerId && x.payload?.matchId).map((x) => x.payload!.matchId)))
+  }, [groupId, matchIds, playerId])
+  useEffect(() => { void loadRequests() }, [loadRequests])
+  const askPov = async (matchId: string, label: string) => {
+    setAsking(matchId)
+    try {
+      await window.api.tasksRequestPov(groupId, playerId, { matchId, label })
+      setPovAsked((s) => new Set(s).add(matchId))
+      toast({ title: t('coachMicro.povAsked') })
+    } catch (err) { toast({ title: t(collabErrorKey(err)), variant: 'destructive' }) }
+    finally { setAsking(null) }
   }
 
   // Group by game (match id), newest first, moments in game order.
@@ -118,16 +152,38 @@ export function PlayerMicroReviewsCard({ playerId, groupId, bare }: { playerId: 
         <div className="mt-3 space-y-3">
           {games.map((g) => (
             <div key={g.key} className="rounded-lg border border-hextech-border-dim">
-              <div className="border-b border-hextech-border-dim/60 px-3 py-1.5 text-[11px] text-hextech-text-dim">
-                {championLabel(g.list[0].champion)} · {laneLabel(g.list[0].role) ?? '—'} · {fmtDate(g.list[0].createdAt)}
-              </div>
+              {(() => {
+                const first = g.list[0]
+                const label = `${championLabel(first.champion)} · ${laneLabel(first.role) ?? '—'} · ${fmtDate(first.createdAt)}`
+                const vod = first.matchId ? vods.get(first.matchId) : undefined
+                return (
+                  <div className="flex items-center gap-2 border-b border-hextech-border-dim/60 px-3 py-1.5 text-[11px] text-hextech-text-dim">
+                    <span className="min-w-0 truncate">{label}</span>
+                    <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                      {vod ? (
+                        <a href={youtubeAt(vod.youtubeVideoId, null)} target="_blank" rel="noreferrer" data-testid="game-vod-link"
+                          className="inline-flex items-center gap-1 font-semibold text-link hover:underline">
+                          <Video className="h-3 w-3" />{t('coachMicro.vodLink')}<ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : first.matchId && povAsked.has(first.matchId) ? (
+                        <span className="rounded-full bg-hextech-gold/15 px-2 py-0.5 font-semibold text-hextech-gold-bright">{t('coachMicro.povPending')}</span>
+                      ) : first.matchId ? (
+                        <Button size="sm" variant="outline" className="h-6 gap-1 px-2 text-[11px]" data-testid="request-pov"
+                          disabled={asking === first.matchId} onClick={() => askPov(first.matchId!, label)}>
+                          {asking === first.matchId ? <Loader2 className="h-3 w-3 animate-spin" /> : <Video className="h-3 w-3" />}{t('coachMicro.requestPov')}
+                        </Button>
+                      ) : null}
+                    </span>
+                  </div>
+                )
+              })()}
               <ul className="divide-y divide-hextech-border-dim/50">
                 {g.list.map((a) => {
                   const v = a.verdicts[0]
                   return (
                     <li key={a.id} className="px-3 py-2">
                       <div className="flex items-start gap-3">
-                        <AnswerLine a={a} />
+                        <AnswerLine a={a} videoId={a.matchId ? vods.get(a.matchId)?.youtubeVideoId : null} />
                         <div className="ml-auto flex shrink-0 gap-1.5">
                           {v ? (
                             <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', v.status === 'validated' ? 'bg-hextech-green/15 text-hextech-green' : 'bg-hextech-gold/15 text-hextech-gold-bright')}>

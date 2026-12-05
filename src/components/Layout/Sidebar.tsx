@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   UserCircle,
-  UserSearch,
+  CalendarDays,
   LayoutDashboard,
   Swords,
   TrendingUp,
@@ -41,8 +41,6 @@ import { tierForLevel } from '@/lib/profile'
 import { useShareProfileLook } from '@/hooks/useShareProfileLook'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
 import { useCollab } from '@/hooks/useCollab'
-import { useActiveGroupStore, resolveActiveGroup } from '@/store/useActiveGroupStore'
-import { canReadTryouts } from '@/lib/tryoutsView'
 
 export function Sidebar() {
   const { t } = useTranslation()
@@ -146,14 +144,12 @@ export function Sidebar() {
   })()
 
   const path = location.pathname
-  const onTrials = new URLSearchParams(location.search).get('tab') === 'trials'
+  // 05/12 (user): « Planning » has its own entry (it replaced « Essais », which stays a tab of Management).
+  const onPlanning = new URLSearchParams(location.search).get('tab') === 'planning'
   const endedSessionOpen = useSessionNavStore((s) => s.endedSessionOpen)
   // § 18.2: without a group, the team section is one « Équipe » entry (/team: « Rejoins une équipe »).
   const collab = useCollab()
   const noGroup = collab.available && !collab.loading && collab.groups.length === 0
-  const storedGroupId = useActiveGroupStore((s) => s.groupId)
-  const activeGroup = resolveActiveGroup(collab.groups, storedGroupId)
-  const canTryouts = !!activeGroup && canReadTryouts(activeGroup.myRole, activeGroup.myStaffRoles)
   const navGroups: NavGroup[] = [
     {
       id: 'practice',
@@ -186,13 +182,13 @@ export function Sidebar() {
         // The Team Lobby first (user request, 21/11/2026).
         { to: '/team-space', icon: Shield, label: t('nav.teamSpace') },
         // A finished session's page lights « Sessions d'équipe »; a scheduled or live one, Management.
-        { to: '/management', icon: Briefcase, label: t('nav.management'), active: (path.startsWith('/management') && !onTrials) || (path.startsWith('/team-session/') && !endedSessionOpen) },
+        { to: '/management', icon: Briefcase, label: t('nav.management'), active: (path.startsWith('/management') && !onPlanning) || (path.startsWith('/team-session/') && !endedSessionOpen) },
         { to: '/coaching', icon: GraduationCap, label: t('nav.coaching') },
         { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
         // 02/12: « Bilan des sessions » is inside « Sessions d'équipe » (/sessions-review redirects there).
-        ...(canTryouts ? [{ to: '/management?tab=trials', icon: UserSearch, label: t('nav.trials'), active: path.startsWith('/management') && onTrials }] : []),
+        { to: '/management?tab=planning', icon: CalendarDays, label: t('nav.planning'), active: path.startsWith('/management') && onPlanning },
       ],
     },
     {

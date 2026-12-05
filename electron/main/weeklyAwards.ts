@@ -617,7 +617,7 @@ async function computeAwards(teamId: string): Promise<WeeklyAwards> {
   const rows = await prisma.teamWeeklyAward.findMany({ where: { teamId } })
   const history: WeekResult[] = rows
     .filter((r) => (AWARD_KINDS as readonly string[]).includes(r.kind))
-    .map((r) => ({ kind: r.kind as AwardKind, weekKey: r.weekKey, memberId: r.memberId, puuid: r.puuid, value: r.value, games: r.games }))
+    .map((r) => ({ kind: r.kind as AwardKind, weekKey: r.weekKey, memberId: r.memberId, puuid: r.puuid, value: r.value, games: r.games, race: decodeStoredRace(r.raceJson).race }))
 
   // Last week, until its result is stored (grace period, Riot not read yet):
   // computed from what is in the database.

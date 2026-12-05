@@ -293,7 +293,8 @@ export function hasWardEvents(v: TeamGameTimeline): boolean {
 export function hasObjectiveRules(v: TeamGameTimeline): boolean {
   // 02/12: a summary without the ward reads is read again too (from the local raw timeline, never Riot). 03/12: and
   // without the sources / death reads of the session sheets. 05/12: and without the fights (lost teamfights / skirmishes). The
-  // rules version stays 6: the server refuses newer ones (migration 20261203150000, applied), so the block itself is the marker.
+  // block itself is the marker. 05/12: the rules went to version 7 (side-lane prio); the server accepts it once
+  // 20261205190000_objective_rules_v7.sql is applied (it capped at 6, migration 20261203150000), not before.
   return hasCurrentObjectiveRules(v.players?.objectiveRules) && !!v.players?.wardFigures && !!v.players?.sources && Array.isArray(v.players?.fights)
 }
 
@@ -303,6 +304,16 @@ export function hasObjectiveRules(v: TeamGameTimeline): boolean {
  */
 export function wantsMinimapReread(v: TeamGameTimeline | null | undefined, matchId: string | null | undefined): boolean {
   return !!v?.players && v.players.positions !== 'minimap' && !!minimapPointsOf(matchId)
+}
+
+/**
+ * 05/12: a game whose cached summary lacks something this code reads (players block, ward events, rules, sources, the
+ * fights) or could gain this PC's minimap reading: re-extract it from the local raw timeline. Shared by the session's
+ * collective stats and the « Bilan des sessions » (which read the database only before, so the lost fights never came).
+ */
+export function needsLocalReread(v: unknown, matchId: string | null | undefined): boolean {
+  if (!isCurrentTimeline(v)) return true
+  return !(hasCurrentPlayers(v) && hasWardEvents(v) && hasObjectiveRules(v) && !wantsMinimapReread(v, matchId))
 }
 
 /** A cached summary still valid for this code (else it is extracted again). */

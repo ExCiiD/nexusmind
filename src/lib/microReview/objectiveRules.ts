@@ -26,8 +26,13 @@ import { SESSION_SHEET_SPEC, lineHold, type LineHold } from './sessionSheetRules
 export const OBJECTIVE_RULES_SPEC = {
   /** Bump when the output changes: stored blocks with an older version are computed again. v5 (02/12): positions read
    *  with their confidence radius (positionTrack.ts), an uncertain one proves nothing. v6 (03/12): the lane prio is the
-   *  user's median line rule (sessionSheetRules.ts), read in the minute before every objective. */
-  version: 6,
+   *  user's median line rule (sessionSheetRules.ts), read in the minute before every objective. v7 (05/12): the corner of
+   *  the side lanes is the lane (geometry.onLane), a quarter to a third of the held instants were not read. The server
+   *  accepts a version up to private.max_objective_rules_version() (7 in migration 20261205190000, tested). */
+  version: 7,
+  /** Blocks from this version on have the same shape and can still be SHOWN (the web has no raw timeline to read again,
+   *  and the server refuses a v7 write until its migration is applied). They are read again where the raw timeline is. */
+  readableFrom: 6,
   /** The Mistake Lab tags stay off until the video review (phase 3). The figures are always computed. */
   tagsEnabled: { prio: false, crossmap: false, duo: false, lateGame: false, wincon: false },
   prio: {
@@ -1052,5 +1057,11 @@ export function objectiveRules(match: any, timeline: any, ourTeamId: TeamId, tra
   }
 }
 
+/** A block this code can show: the current version, or an older one of the same shape (readableFrom). */
+export const isReadableObjectiveRules = (b: unknown): b is ObjectiveRulesBlock =>
+  !!b && typeof b === 'object' && Number.isInteger((b as ObjectiveRulesBlock).v) && (b as ObjectiveRulesBlock).v >= OBJECTIVE_RULES_SPEC.readableFrom
+  && (b as ObjectiveRulesBlock).v <= OBJECTIVE_RULES_SPEC.version && Array.isArray((b as ObjectiveRulesBlock).objectives)
+
+/** A block of the current version (an older one is computed again where the raw timeline is at hand). */
 export const hasCurrentObjectiveRules = (b: unknown): b is ObjectiveRulesBlock =>
   !!b && typeof b === 'object' && (b as ObjectiveRulesBlock).v === OBJECTIVE_RULES_SPEC.version && Array.isArray((b as ObjectiveRulesBlock).objectives)

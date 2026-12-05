@@ -374,6 +374,11 @@ export const announcementsDismiss = async (announcementId: string) => announceme
 export const tasksList = (groupId: string) => teamOps.listTasks(getSupabase(), groupId)
 export const tasksCreate = (groupId: string, input: NewTaskInput) => teamOps.createTask(getSupabase(), groupId, input)
 export const tasksSetStatus = (id: string, status: TaskStatus) => teamOps.setTaskStatus(getSupabase(), id, status)
+// 05/12: POV / review requests (migration 20261205170000).
+export const tasksRequestPov = (groupId: string, playerId: string, req: { matchId: string; label: string }) => teamOps.createPovRequest(getSupabase(), groupId, playerId, req)
+export const tasksRequestReview = (groupId: string, req: { matchId: string; label: string; message: string }) => teamOps.requestReview(getSupabase(), groupId, req)
+export const tasksMarkOpened = (id: string) => teamOps.markTaskOpened(getSupabase(), id)
+export const gameVodLinks = (playerId: string, matchIds: string[]) => teamOps.listGameVodLinks(getSupabase(), playerId, matchIds)
 export const tasksDelete = (id: string) => teamOps.deleteTask(getSupabase(), id)
 
 export const staffNotesList = (groupId: string, playerId: string) => teamOps.listStaffNotes(getSupabase(), groupId, playerId)

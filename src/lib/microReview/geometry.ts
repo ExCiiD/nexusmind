@@ -141,6 +141,23 @@ export const TURRETS: Record<TeamId, Point[]> = {
   ],
 }
 
+/**
+ * 05/12 (RAPPORT_REVUE_MOTEUR_05-12.md § 7.2): a side lane cuts its corner. The wave meets on the straight line between the
+ * two outer turrets, outside the edge corridor of laneOf: on 474 games, 18-20 % of the exact snapshots of top and bot
+ * laners before 10:00 stood there. A point within LANE_LINE_RADIUS of that line is on the lane.
+ */
+export const LANE_LINE_RADIUS = 1200
+/** Distance from `p` to the segment [a, b]. */
+export function distToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x, dy = b.y - a.y
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy)
+}
+/** On `lane`: in its corridor (laneOf), or on the straight line between its two outer turrets. */
+export function onLane(p: Point, lane: 'TOP' | 'MID' | 'BOT'): boolean {
+  return laneOf(p) === lane || distToSegment(p, OUTER_TURRETS[100][lane], OUTER_TURRETS[200][lane]) <= LANE_LINE_RADIUS
+}
+
 /** Index of a BUILDING_KILL turret in TURRETS[team] (position first, else lane + tower type), or -1. */
 function turretIndexOf(e: { position?: Point; laneType?: string; towerType?: string }, owner: TeamId): number {
   if (e.position && typeof e.position.x === 'number' && typeof e.position.y === 'number') {

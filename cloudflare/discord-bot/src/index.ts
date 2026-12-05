@@ -1,6 +1,8 @@
 import { verifyDiscordRequest } from './verify'
 import { deleteChannelMessage, jsonResponse, postChannelMessage, sendDirectMessage } from './discordApi'
 import { relayAccessRequests } from './accessRequests'
+import { announceWeeklyAwards, purgeOldAwardCards } from './awardAnnouncements'
+import { remindUnopenedTasks } from './taskReminders'
 import { adminClient } from './supabaseAdmin'
 import { missingConfig } from './config'
 import {
@@ -114,6 +116,21 @@ export default {
       }
     }
 
+    // 05/12: tasks still unopened 72 h after they were sent: one reminder each (taskReminders.ts).
+    try {
+      const channelOf = new Map(guilds.filter((g) => g.notifyChannelId).map((g) => [g.groupId, g.notifyChannelId as string]))
+      await remindUnopenedTasks(sb, env.DISCORD_BOT_TOKEN, (groupId) => channelOf.get(groupId) ?? null, now)
+    } catch (err) {
+      console.error('[discord-bot] task reminders failed', (err as Error)?.message)
+    }
+
+    // 05/12 (Cyber AC3): award cards never posted (no linked server, a week missed) do not pile up in Storage.
+    try {
+      await purgeOldAwardCards(sb, now)
+    } catch (err) {
+      console.error('[discord-bot] award cards purge failed', (err as Error)?.message)
+    }
+
     for (const guild of guilds) {
       if (!guild.notifyChannelId) continue
       try {
@@ -145,6 +162,14 @@ export default {
         for (const a of announcements) {
           if (!(await markNotifiedOnce(sb, guild.guildId, 'notification', `announcement:${a.id}`))) continue
           await postChannelMessage(env.DISCORD_BOT_TOKEN, guild.notifyChannelId, `📣 **${a.title}**\n${a.body}`)
+        }
+
+        // 05/12: the weekly award winners, one post each with their card (awardAnnouncements.ts). Its own try: a
+        // failure there never blocks the reminders below.
+        try {
+          await announceWeeklyAwards(sb, env.DISCORD_BOT_TOKEN, { guildId: guild.guildId, groupId: guild.groupId, notifyChannelId: guild.notifyChannelId }, now)
+        } catch (err) {
+          console.error('[discord-bot] weekly awards failed for guild', guild.guildId, (err as Error)?.message)
         }
 
         // WSC-06: only the roster's linked accounts (service role: no RLS here).

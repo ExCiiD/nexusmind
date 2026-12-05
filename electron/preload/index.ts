@@ -328,6 +328,12 @@ const api = {
   tasksList: (groupId: string) => ipcRenderer.invoke('tasks:list', groupId),
   tasksCreate: (groupId: string, input: unknown) => ipcRenderer.invoke('tasks:create', groupId, input),
   tasksSetStatus: (id: string, status: 'open' | 'done') => ipcRenderer.invoke('tasks:set-status', id, status),
+  tasksRequestPov: (groupId: string, playerId: string, req: { matchId: string; label: string }) => ipcRenderer.invoke('tasks:request-pov', groupId, playerId, req),
+  tasksRequestReview: (groupId: string, req: { matchId: string; label: string; message: string }) => ipcRenderer.invoke('tasks:request-review', groupId, req),
+  tasksMarkOpened: (id: string) => ipcRenderer.invoke('tasks:mark-opened', id),
+  findGameByMatch: (matchId: string) => ipcRenderer.invoke('games:find-by-match', matchId),
+  recordingSessionContext: (gameId: string) => ipcRenderer.invoke('recording:session-context', gameId),
+  gameVodLinks: (playerId: string, matchIds: string[]) => ipcRenderer.invoke('game-vods:list', playerId, matchIds),
   tasksDelete: (id: string) => ipcRenderer.invoke('tasks:delete', id),
   staffNotesList: (groupId: string, playerId: string) => ipcRenderer.invoke('staffnotes:list', groupId, playerId),
   staffNotesAdd: (groupId: string, playerId: string, body: string) => ipcRenderer.invoke('staffnotes:add', groupId, playerId, body),
@@ -682,6 +688,7 @@ const api = {
   minimapBackfill: () => ipcRenderer.invoke('minimap:backfill'),
   // 30/11, « Moteur nuit »: timeline figures of the last games (lane @10/@15, recalls, vision before objectives).
   engineFiguresGet: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: string | null; window?: number }) => ipcRenderer.invoke('engine:figures', query),
+  tempoFiguresGet: (query?: { queue?: 'soloq' | 'flex' | 'both'; window?: number }) => ipcRenderer.invoke('engine:tempo', query),
   dismissDetectedMistake: (mistakeId: string, opts?: { reason?: string | null; note?: string | null }) => ipcRenderer.invoke('mistake:dismiss-detected', mistakeId, opts),
   // 21/11/2026: « Annuler » a removal or a retag (while the app runs, 6 h at most; NOT_UNDOABLE otherwise).
   undoMistakeCorrection: (mistakeId: string) => ipcRenderer.invoke('mistake:undo-correction', mistakeId),
@@ -778,6 +785,9 @@ const api = {
   teamCardChampions: (memberId: string) => ipcRenderer.invoke('team:card-champions', memberId),
   // Weekly MVP / Grinder awards (src/lib/weeklyAwardsCore.ts, electron/main/weeklyAwards.ts)
   teamWeeklyAwards: (teamId: string) => ipcRenderer.invoke('team:weekly-awards', teamId),
+  // 05/12: the winner's own card for the Discord bot's weekly announcement (electron/main/ipc/awardCard.ipc.ts)
+  teamAwardCardPending: (teamId: string) => ipcRenderer.invoke('team:award-card-pending', teamId),
+  teamAwardCardUpload: (req: { teamId: string; markup: string; css: string }) => ipcRenderer.invoke('team:award-card-upload', req),
   // Looking-for-team announcements (src/components/lft)
   teamMemberRanks: (teamId: string, opts?: { force?: boolean }) => ipcRenderer.invoke('team:member-ranks', teamId, opts),
   lftExportPng: (req: { markup: string; css: string; width: number; height: number; fileName: string; action: 'save' | 'copy' }) =>

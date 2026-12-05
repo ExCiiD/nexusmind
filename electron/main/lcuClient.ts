@@ -21,6 +21,11 @@ const TIMEOUT_MS = 5_000
 
 /** The running client's lockfile, or null (client closed / not installed where expected). */
 export function readLockfile(): Lockfile | null {
+  return runningClient()?.lock ?? null
+}
+
+/** The running client's install folder and lockfile (the folder holding a readable lockfile). */
+function runningClient(): { dir: string; lock: Lockfile } | null {
   let dirs: string[] = []
   try { if (existsSync(INSTALLS_FILE)) dirs = leagueDirsFromInstalls(JSON.parse(readFileSync(INSTALLS_FILE, 'utf-8'))) } catch { /* defaults */ }
   for (const dir of [...dirs, ...DEFAULT_DIRS]) {
@@ -28,10 +33,15 @@ export function readLockfile(): Lockfile | null {
     try {
       if (!existsSync(f) || lstatSync(f).size > 512) continue
       const lock = parseLockfile(readFileSync(f, 'utf8'))
-      if (lock) return lock
+      if (lock) return { dir, lock }
     } catch { /* next */ }
   }
   return null
+}
+
+/** 05/12: the running client's install folder (« C:\\Riot Games\\League of Legends »), null when it is closed. */
+export function leagueInstallDir(): string | null {
+  return runningClient()?.dir ?? null
 }
 
 /** Paths this module may read (a whitelist: nothing else of the client is ever asked). */
@@ -40,7 +50,9 @@ const ALLOWED = [/^\/lol-match-history\/v1\/games\/\d{5,15}$/, /^\/lol-match-his
   // never restarts to update while a game is about to start.
   /^\/lol-gameflow\/v1\/gameflow-phase$/,
   // 03/12/2026 (launch a replay): the client's game version and whether it is patching, and one replay's state.
-  /^\/lol-replays\/v1\/configuration$/, /^\/lol-replays\/v1\/metadata\/\d{5,15}$/]
+  /^\/lol-replays\/v1\/configuration$/, /^\/lol-replays\/v1\/metadata\/\d{5,15}$/,
+  // 05/12/2026 (a replay of another server): the client's own platform (« EUW1 »), a single string.
+  /^\/lol-platform-config\/v1\/namespaces\/LoginDataPacket\/platformId$/]
 
 /** GET a whitelisted path; null on 404, client closed, timeout or anything unexpected. Never throws. */
 export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Promise<any | null> {
@@ -115,6 +127,12 @@ export async function lcuReplayConfiguration(): Promise<{ gameVersion: string | 
   if (!c || typeof c !== 'object') return null
   const v = typeof c.gameVersion === 'string' && /^\d{1,3}\.\d{1,3}(\.\d{1,6}){0,2}$/.test(c.gameVersion) ? c.gameVersion : null
   return { gameVersion: v, patching: c.isPatching === true }
+}
+
+/** 05/12: the client's platform (« EUW1 », « SG2 »…), null when it does not answer. */
+export async function lcuPlatformId(): Promise<string | null> {
+  const p = await lcuGet('/lol-platform-config/v1/namespaces/LoginDataPacket/platformId')
+  return typeof p === 'string' && /^[A-Za-z0-9]{2,6}$/.test(p) ? p.toUpperCase() : null
 }
 
 export const lcuGame = (gameId: number | string) => lcuGet(`/lol-match-history/v1/games/${gameId}`)

@@ -2346,3 +2346,108 @@ Constats (aucun ne bloque) :
   membre, ou montrer la source dans l'annonce.
 - **S3 (produit, pas sécurité)** : la saison est l'année UTC, alors que la saison de Riot ne commence pas le 1er
   janvier. Les peaks de fin décembre peuvent compter pour la mauvaise année.
+
+## 05/12/2026 · Cartes des cadres, demandes POV et review, règles v7, bot Discord, replays d'un autre serveur : OK après corrections
+
+Relu sans exécution SQL (aucune requête prod) : `20261205150000_award_cards`, `20261205170000_task_requests`,
+`20261205190000_objective_rules_v7` et leurs rollbacks ; la RPC `set_team_game_timeline_summary` (20261203150000) ;
+`awardCard.ipc.ts`, `lftPoster.renderPoster`, `awardAnnouncementCore.ts`, `taskRequestsCore.ts`, `teamOpsCore.ts`,
+`gameVodShare.ts`, `taskRequests.ipc.ts`, `TaskRequestDetails.tsx` ; le bot (`awardAnnouncements.ts`, `taskReminders.ts`,
+`discordApi.ts`, `index.ts`) ; `replayWatch.openWithGame`, `lcuClient` (liste blanche, `leagueInstallDir`).
+Corrections faites par Cyber dans ces fichiers (rien de commité) : AC1 à AC4, TR1 à TR3. Tests unitaires liés :
+13 sur 13, et tsc du bot sans erreur. **Les migrations corrigées n'ont pas été rejouées** : Back doit relancer sa
+suite PGlite sur 150000 et 170000 avant le go.
+
+### Verdicts
+| Migration | Verdict |
+|---|---|
+| `20261205150000_award_cards` | **OK à appliquer, après les corrections AC1 et AC4** (faites) |
+| `20261205170000_task_requests` | **OK à appliquer, après les corrections TR1 et TR3** (faites) |
+| `20261205190000_objective_rules_v7` | **OK à appliquer telle quelle** |
+
+Bot et app : à livrer avec AC2, AC3 et TR2 (faites). Lancement de replays : OK.
+
+### 1. Cartes des cadres (bucket `award-cards`)
+Solide : bucket privé (PNG, 2 Mo) ; `can_write_award_card` en `security definer` avec `search_path = ''`, uid requis,
+membre du groupe, puuid vérifié de l'appelant (compte principal ou lié), vainqueur réel de la semaine dans
+`group_weekly_awards` (lundi imposé par la table), semaine de 6 semaines au plus ; pas de delete client. Le chemin
+d'upload vient du processus main (`pendingPaths`), le rendu se fait hors écran, sans JavaScript, sandboxé, sans
+navigation ni popup.
+- **AC1 (moyen, coût, corrigé)** : les casts `::uuid` et `::date` acceptent d'autres écritures (`{UUID}`, hexadécimal
+  en majuscules, `20261130`…). Un vainqueur pouvait stocker un nombre illimité de copies de 2 Mo sous d'autres chemins,
+  que le bot ne lit ni n'efface (plafond de coût de 2 €). La fonction exige maintenant l'écriture canonique
+  (`v_group::text = parts[1]`, `to_char(v_week, 'YYYY-MM-DD') = parts[2]`).
+- **AC2 (moyen, anti-phishing, corrigé)** : `awardAnnouncementText` n'échappait que `*_~`|\>` : un nom affiché comme
+  `[Clique ici](https://…)` devenait un lien masqué posté par le bot. Il passe maintenant par `plainDiscordText(name, 40)`
+  (la règle beta.14). Le test existant (`A\_b`) passe toujours.
+- **AC3 (faible, corrigé)** : (a) Storage ne contrôle que le type déclaré : le bot vérifie maintenant la signature PNG
+  avant de joindre le fichier, sinon il poste le texte seul ; (b) une carte restait pour toujours si l'envoi échouait
+  (la marque était posée) ; elle est maintenant effacée quel que soit le résultat de l'envoi ; (c) les cartes d'un
+  groupe sans serveur Discord lié, ou d'une semaine manquée, s'accumulaient. `purgeOldAwardCards` vide à chaque passage
+  du cron les semaines plus anciennes que la semaine annoncée, sur 5 dossiers de groupe à tour de rôle (moins d'une
+  quinzaine de sous-requêtes, sous la limite de 50 du plan gratuit). **Résidu accepté** : le contenu de l'image reste
+  choisi par le vainqueur (son app ou un appel direct à l'API avec son jeton). Il peut donc faire poster par le bot une
+  image de son choix, une fois par semaine gagnée, dans le salon de son propre groupe. Le nom est affiché et la
+  modération Discord s'applique.
+- **AC4 (rollback, corrigé dans le commentaire)** : Supabase refuse maintenant un `delete` SQL direct sur
+  `storage.objects`, et ce delete laisserait les fichiers de toute façon. Il faut vider le bucket par l'API Storage
+  (bouton « Empty bucket ») avant le rollback.
+
+### 2. Demandes POV et review, `game_vod_links`
+Solide : `request_review` (`security definer`, `search_path = ''`, joueur du groupe seulement, match id et longueurs
+validés, 10 demandes ouvertes au plus) ; `mark_task_opened` réservée à l'assigné ; `game_vod_links` (id YouTube de 11
+caractères validé, écriture sur ses propres lignes seulement, lecture par le staff seulement avec le consentement
+`share_reviews`, lien construit par `youtubeAt` sur youtube.com, sans HTML) ; `close_pov_requests` ne ferme que les
+tâches du joueur lui-même ; la garde par `current_user = 'authenticated'` laisse passer les fonctions `security definer`.
+- **TR1 (moyen, corrigé)** : sans rattrapage, au premier passage du bot après la migration, toutes les tâches ouvertes
+  jamais « ouvertes » de plus de 72 h (donc toutes les anciennes, puisque `opened_at` n'existait pas) recevaient un
+  rappel, par paquets de 50 tous les quarts d'heure. Maintenant, `discord_reminded_at` est ajoutée avec `default now()`
+  (valeur constante : aucune réécriture de la table ni aucun trigger), puis le default est retiré. Les tâches
+  existantes comptent comme déjà rappelées.
+- **TR2 (moyen, anti-phishing et confidentialité, corrigé)** : le titre de la tâche, écrit par le staff (ou par le
+  joueur, à travers le libellé de `request_review`) et le nom du groupe partaient sans échappement dans un DM ou dans le
+  salon. Ils passent maintenant par `plainDiscordText`, avec le nom de l'assigné. De plus, **le salon du groupe ne
+  reçoit plus le titre** (seulement « Tâche », « Demande de POV » ou « Demande de review ») : il est lu par tout le
+  serveur Discord, et un titre (« Entretien 1:1 », une review demandée) ne regarde que l'assigné. Le DM garde le titre.
+  À signaler à Front et au Chief : c'est un changement de texte visible.
+- **TR3 (moyen, intégrité, corrigé)** : `created_by` n'était qu'un default. Un gestionnaire de tâches (manager, staff)
+  pouvait insérer une tâche « créée par » un joueur, ou réécrire `created_by`, `kind` ou `payload` plus tard (l'assigné
+  aussi, pour sa tâche). Il pouvait donc fabriquer une fausse « Review demandée par X », et `TaskRequestDetails` lisait
+  le joueur dans `payload.playerId`. `tasks_guard_marks` impose maintenant, pour authenticated : `created_by` égal à
+  l'appelant à l'insertion ; aucun insert `review_request` (seule `request_review` en crée) ; `created_by`, `kind` et
+  `payload` figés à la mise à jour (l'app ne met à jour que `status`). `TaskRequestDetails` lit `task.createdBy`.
+  Effet sans gravité avant ce correctif : le coach ne voyait de toute façon que des VOD qu'il pouvait déjà lire.
+- **TR4 (information, consentement)** : au démarrage, `shareExistingVods` publie rétroactivement les 60 dernières vidéos
+  YouTube du joueur. La lecture reste soumise à `share_reviews` (activé par défaut), et une vidéo YouTube privée reste
+  illisible malgré son id, mais une vidéo **non répertoriée** devient visible au staff de tous ses groupes. C'est
+  conforme à la décision du 05/12 (« lien vers la VOD YouTube »). Le texte du réglage « Partager mes reviews » devrait
+  citer les vidéos YouTube liées.
+- **TR5 (faible, non corrigé)** : L4 du 04/12 reste ouvert (`tasks_update` laisse l'assigné déplacer sa tâche vers
+  un autre `group_id`). `tasks_guard_marks` pourrait aussi figer `group_id` à la mise à jour : c'est une ligne, au choix
+  du Chief.
+
+### 3. Règles v7 (`max_objective_rules_version` = 7)
+Le changement ne porte que sur la constante. **Faut-il resserrer la RPC ? Ce n'est pas requis pour la sécurité** :
+l'exception « moteur plus récent » ne sert qu'au staff, qui peut de toute façon tout remplacer avec `p_force`. Côté
+intégrité, seuls les builds v7 peuvent écrire en v7, et tous portent la garde `keepsStoredSummary`. Un joueur non staff
+ne peut écrire qu'un résumé minimap. **Conseillé** au prochain passage sur cette RPC : retirer l'exception « moteur plus
+récent », pour que seul `p_force` remplace un résumé minimap par un résumé timeline. La garde client deviendrait alors
+une simple optimisation. Ce point ne bloque pas.
+
+### 4. Bot Discord
+- Annonces : `allowed_mentions` vide, nom inerte (AC2), PNG vérifié et carte effacée (AC3), marque posée avant l'envoi.
+- Rappels : marque posée avant l'envoi par compare-and-set (`.is('discord_reminded_at', null)`), DM toujours sans
+  mention, salon sans titre (TR2), 50 au plus par passage, rattrapage des anciennes tâches (TR1).
+- Rien de nouveau dans les secrets ni dans les routes HTTP.
+
+### 5. Lancement d'un replay d'un autre serveur
+OK. `spawn` sans shell avec un argument unique, le fichier `<platform>-<id>.rofl` étant la copie vérifiée du dossier
+Replays (RP1 à RP6) ; l'exécutable doit être un fichier ordinaire, pas un lien (`lstat`). Le nouveau chemin LCU est une
+chaîne fixe, et sa réponse est filtrée par `^[A-Za-z0-9]{2,6}$`. L'exception `windowsHide: false` est annotée et
+acceptée par le test. Le marquage de lecture est retiré sur une erreur de spawn, et R1 couvre une fenêtre qui ne
+s'ouvre pas.
+- **Résidu accepté (faible)** : le dossier d'installation vient de `C:/ProgramData/Riot Games/RiotClientInstalls.json`
+  ou du dossier par défaut, là où se trouve un lockfile lisible. Sur un PC partagé, quelqu'un qui peut écrire dans
+  `ProgramData\Riot Games` peut faire lancer son propre `League of Legends.exe` à l'utilisateur. C'est le même niveau de
+  confiance que le lockfile et `gameLog.ts` déjà en place. Une vérification de la signature Authenticode de Riot
+  fermerait ce point, si un jour on le souhaite.

@@ -18,6 +18,8 @@ import { MIN_GAMES } from '@/lib/trialStatsView'
 import { ChampName } from '@/components/ChampName'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey } from '@/lib/groupQueries'
+import { Link } from 'react-router-dom'
+import { individualHref } from '@/pages/TeamSessions/sessionLinks'
 import { teammateNames } from '@/lib/tryoutsView'
 import type { Lineup, TrialCandidate, TrialStatus } from '@/lib/trials'
 
@@ -118,12 +120,18 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
         <h2 ref={titleRef} tabIndex={-1} className="font-display text-2xl font-bold normal-case text-ink-hi focus:outline-none">{guest ? `${guest.gameName}#${guest.tagLine}` : c.displayName}</h2>
         <p className="mt-1 text-xs text-ink-low">{guest ? t('tryouts.detail.guestLine', { region, state: accountState }) : t('tryouts.detail.nameOnly')}</p>
       </div>
-      {canWrite && (
-        <div className="flex items-center gap-4 text-sm">
-          <button className="font-semibold text-ink-hi hover:text-brand" onClick={onEdit}>{t('tryouts.edit.action')}</button>
-          <button className="text-fatale hover:underline" onClick={() => setConfirmRemove(true)}>{t('tryouts.remove.action')}</button>
-        </div>
-      )}
+      <div className="flex items-center gap-4 text-sm">
+        {/* 05/12 (user): the player's sheet of team sessions (Stats collectives › Fiche joueur), the merged account's or the guest's. */}
+        {(guest?.mergedUserId || c.guestId) && (
+          <Link to={individualHref(guest?.mergedUserId ?? `guest:${c.guestId}`)} className="font-semibold text-link hover:underline" data-testid="trial-player-sheet">{t('tryouts.detail.playerSheet')}</Link>
+        )}
+        {canWrite && (
+          <>
+            <button className="font-semibold text-ink-hi hover:text-brand" onClick={onEdit}>{t('tryouts.edit.action')}</button>
+            <button className="text-fatale hover:underline" onClick={() => setConfirmRemove(true)}>{t('tryouts.remove.action')}</button>
+          </>
+        )}
+      </div>
       </div>
 
       {/* Lot 12 § 1: a file created with a name only gets a Riot ID here (v2/37). */}

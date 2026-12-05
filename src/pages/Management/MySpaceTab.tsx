@@ -26,6 +26,7 @@ import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { canEditPlanning, lot25ErrorKey, pendingRequests, type EventRequestV2 } from '@/lib/planningStaffView'
 import { formatTime } from '@/lib/clockFormat'
 import { useClockMode } from '@/hooks/useClockFormat'
+import { TaskRequestDetails, useMarkTasksOpened } from '@/components/team/TaskRequestDetails'
 
 const SESSION_KINDS: CalendarEventKind[] = ['scrim', 'flex', 'tournament', 'meeting']
 const DAY = 86_400_000
@@ -380,6 +381,8 @@ function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
   // Perf gain 3: the group's tasks, cached per group (shared with Team ops); mine are filtered here.
   const tasksQ = useCachedResource<Task[]>(groupKey(groupId, 'tasks'), () => window.api.tasksList(groupId))
   const items = useMemo(() => tasksQ.data?.filter((x) => x.assigneeId === myUserId) ?? null, [tasksQ.data, myUserId])
+  // 05/12: seen here = opened (no Discord reminder).
+  useMarkTasksOpened(items, myUserId)
   const failed = tasksQ.failed
   const load = tasksQ.load
 
@@ -408,9 +411,12 @@ function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
       ) : (
         <ul className="space-y-1.5">
           {list.map((task) => (
-            <li key={task.id} className="flex items-center gap-2 text-sm">
+            <li key={task.id} className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={task.status === 'done'} onChange={() => { void toggle(task) }} aria-label={t('mySpace.markDone', { title: task.title })} className="accent-hextech-gold" />
-              <span className={cn('min-w-0 flex-1 truncate', task.status === 'done' ? 'text-hextech-text-dim line-through' : 'text-hextech-text-bright')}>{task.title}</span>
+              <div className="min-w-0 flex-1">
+                <span className={cn('block truncate', task.status === 'done' ? 'text-hextech-text-dim line-through' : 'text-hextech-text-bright')}>{task.title}</span>
+                <TaskRequestDetails task={task} myUserId={myUserId} />
+              </div>
               {task.dueDate && (
                 <span className={cn('shrink-0 font-mono text-[11px]', task.status === 'open' && task.dueDate < today ? 'text-hextech-red' : 'text-hextech-text-dim')}>
                   {new Date(`${task.dueDate}T12:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })}

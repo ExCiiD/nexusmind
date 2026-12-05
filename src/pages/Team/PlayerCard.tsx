@@ -40,6 +40,7 @@ import {
   type CardChampion, type CardChampions, type Look,
 } from '@/lib/playerCard'
 import type { AwardHolder, TeamMember } from '@/lib/ipc'
+import { AWARD_WEEK_TZ, awardRaceRows } from '@/lib/weeklyAwardsCore'
 import { cn } from '@/lib/utils'
 import { CARD_PATTERN_URLS, scratchesUrl, useCardLook } from '@/components/team/cardBackgrounds'
 import { CARD_PATTERN_OPACITY, cardLookStyle } from '@/lib/cardLookCore'
@@ -446,28 +447,79 @@ function AwardBadges({ holders, totals }: { holders: AwardHolder[]; totals?: { m
   )
 }
 
-/** One line per award the player holds, on the back of the card. */
-function AwardLines({ holders }: { holders: AwardHolder[] }) {
-  const { t } = useTranslation()
+/**
+ * One line per award the player holds, on the back of the card. 05/12 (« explique 49 pts sur 3 parties, et à combien de
+ * points les autres sont du MVP »): a click opens how the award is counted and the week's ranking, each player's value
+ * and how far behind the holder.
+ */
+function AwardLines({ holders, memberName }: { holders: AwardHolder[]; memberName?: (memberId: string) => string | null }) {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState<AwardHolder['kind'] | null>(null)
   if (holders.length === 0) return null
+  const num = (v: number, kind: AwardHolder['kind']) =>
+    v.toLocaleString(i18n.language, { maximumFractionDigits: kind === 'mvp' ? 1 : 0 })
+  const weekOf = (iso: string) =>
+    new Date(iso).toLocaleDateString(i18n.language, { day: '2-digit', month: '2-digit', timeZone: AWARD_WEEK_TZ })
   return (
     <ul className="mt-[2cqw] space-y-[1cqw]">
-      {holders.map((h) => (
-        <li
-          key={h.kind}
-          className={cn(
-            'rounded-[4px] border px-[2.5cqw] py-[1.2cqw] text-center text-[4.4cqw] leading-snug',
-            AWARD_LINE[h.kind] ?? AWARD_LINE.grinder,
-          )}
-        >
-          <span className="font-semibold">{t(`team.roster.card.award.${h.kind}`)}</span>
-          {h.live && <span className="text-hextech-text-dim"> · {t('team.roster.card.award.live')}</span>}
-          <span className="block font-mono text-[4cqw] text-hextech-text-dim">
-            {t(`team.roster.card.award.${h.kind}Value`, { count: h.games, value: Math.round(h.value) })}
-            {h.streak > 1 && ` · ${t('team.roster.card.award.streak', { count: h.streak })}`}
-          </span>
-        </li>
-      ))}
+      {holders.map((h) => {
+        const shown = open === h.kind
+        const rows = shown ? awardRaceRows(h) : []
+        const unit = t(`team.roster.card.award.unit.${h.kind}`)
+        return (
+          <li
+            key={h.kind}
+            className={cn(
+              'rounded-[4px] border text-center text-[4.4cqw] leading-snug',
+              AWARD_LINE[h.kind] ?? AWARD_LINE.grinder,
+            )}
+          >
+            <button
+              type="button"
+              aria-expanded={shown}
+              title={shown ? t('team.roster.card.award.hideRace') : t('team.roster.card.award.showRace')}
+              onClick={() => setOpen(shown ? null : h.kind)}
+              className="w-full rounded-[4px] px-[2.5cqw] py-[1.2cqw] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
+            >
+              <span className="font-semibold">{t(`team.roster.card.award.${h.kind}`)}</span>
+              {h.live && <span className="text-hextech-text-dim"> · {t('team.roster.card.award.live')}</span>}
+              <span className="block font-mono text-[4cqw] text-hextech-text-dim">
+                {t(`team.roster.card.award.${h.kind}Value`, { count: h.games, value: Math.round(h.value) })}
+                {h.streak > 1 && ` · ${t('team.roster.card.award.streak', { count: h.streak })}`}
+                <Info aria-hidden className="ml-[1cqw] inline h-[3.6cqw] w-[3.6cqw] align-[-0.4cqw]" />
+              </span>
+            </button>
+            {shown && (
+              <div className="max-h-[70cqw] overflow-y-auto border-t border-white/10 px-[2.5cqw] py-[1.5cqw] text-left text-[3.8cqw] leading-snug text-hextech-text-dim">
+                {/* The ranking first (« à combien de points ils sont du MVP »), then how the award is counted. */}
+                {rows.length === 0 ? (
+                  <p className="italic">{t('team.roster.card.award.raceEmpty')}</p>
+                ) : (
+                  <ol className="space-y-[0.8cqw]">
+                    {rows.map((r, i) => (
+                      <li key={r.memberId} className={cn(r.holder && 'text-hextech-text-bright')}>
+                        <span className="flex items-baseline gap-[1.5cqw]">
+                          <span className="w-[4cqw] shrink-0 text-right font-mono">{i + 1}.</span>
+                          <span className="min-w-0 flex-1 truncate">{memberName?.(r.memberId) ?? t('team.roster.card.award.unknownPlayer')}</span>
+                          <span className="shrink-0 font-mono">{num(r.value, h.kind)} {unit}</span>
+                        </span>
+                        <span className="block pl-[5.5cqw] font-mono text-[3.3cqw] text-hextech-text-dim">
+                          {[
+                            h.kind === 'mvp' ? t('team.roster.card.award.mvpGames', { count: r.games }) : null,
+                            r.holder ? null : t('team.roster.card.award.gap', { gap: `${num(r.gap, h.kind)} ${unit}` }),
+                            !r.holder && !r.qualified ? t('team.roster.card.award.notQualified') : null,
+                          ].filter(Boolean).join(' · ')}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <p className="mt-[1.5cqw] border-t border-white/10 pt-[1.2cqw] text-[3.4cqw]">{t(`team.roster.card.award.explain.${h.kind}`, { week: weekOf(h.weekStart) })}</p>
+              </div>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -495,6 +547,8 @@ interface PlayerCardProps {
   preview?: boolean
   /** The weekly awards this player holds (at most one per kind). */
   holders?: AwardHolder[]
+  /** 05/12: a roster member's name, for the award rankings on the back. */
+  memberName?: (memberId: string) => string | null
   /** Completed weeks this player won, per award. */
   totals?: { mvp: number; grinder: number }
   /** Lot 9: the frames the player holds, highest first (cardFrameCore.heldFrames); the awards are added from `holders`. */
@@ -519,7 +573,7 @@ interface PlayerCardProps {
 }
 
 export function PlayerCard({
-  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen, onPalmares, auraTier = 0,
+  member, role, look, champions, nameOf, team, artChampion, artSkin = 0, picker, preview = false, holders = [], memberName, totals, fetching, onFetch, onEdit, onRemove, editForm, onRenameSeen, onPalmares, auraTier = 0,
 }: PlayerCardProps) {
   const { t } = useTranslation()
   const [turned, setTurned] = useState(false)
@@ -614,7 +668,7 @@ export function PlayerCard({
               <div className="mt-[3cqw]">{editForm}</div>
             ) : (
               <>
-                <AwardLines holders={holders} />
+                <AwardLines holders={holders} memberName={memberName} />
                 <ChampionsSection
                   data={champions}
                   nameOf={nameOf}

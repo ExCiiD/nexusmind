@@ -32,7 +32,7 @@ import type {
   CoachExperimentState,
   CoachObjectiveCheck,
 } from '../components/Assistant/types'
-import type { WeeklyAwards } from './weeklyAwardsCore'
+import type { AwardKind, WeeklyAwards } from './weeklyAwardsCore'
 import type { GameReviewProgress, ReviewRateScope, ReviewRateSummary } from './reviewStatusCore'
 
 /** Weekly MVP / Grinder awards of a team roster (team:weekly-awards); rules in weeklyAwardsCore.ts. */
@@ -694,6 +694,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   getGameMoments?: (gameId: string) => Promise<import('./microReview/gameMoments').GameMomentsBlock | null>
   /** 30/11, « Moteur nuit » (refonte-v2-data.md § Moteur nuit): timeline figures of the last games, local cache only. Desktop only. */
   engineFiguresGet?: (query?: { queue?: 'soloq' | 'flex' | 'both'; role?: 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | null; window?: number }) => Promise<import('./engineFiguresCore').EngineFigures>
+  /** 05/12: tempo calculator of the last games (desktop, local cache; docs/moteur/RAPPORT_TEMPO_05-12.md). */
+  tempoFiguresGet?: (query?: { queue?: 'soloq' | 'flex' | 'both'; window?: number }) => Promise<import('./microReview/tempoFigures').TempoFigures>
   /** 21/11: a wrong detection, deleted and never detected again for this game. Desktop only. */
   dismissDetectedMistake?: (mistakeId: string, opts?: MistakeCorrection) => Promise<{ success: boolean }>
   /** 21/11: « Annuler » a removal or a retag: the mistake comes back as it was (same id). NOT_UNDOABLE: hide the button. Desktop only. */
@@ -844,6 +846,15 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
    *  (bounded wait) when the team's data is over 30 minutes old, else answers from the local database.
    *  Desktop only: the web app has no implementation. */
   teamWeeklyAwards?: (teamId: string) => Promise<WeeklyAwards>
+  /** 05/12: the local game of a Riot match id (a POV request's link), null when it is not on this PC. Desktop only. */
+  /** 05/12: the solo session and the team sessions a recorded game belongs to, with its game number. Desktop only. */
+  recordingSessionContext?: (gameId: string) => Promise<import('./recordingSessionContext').RecordingSessionContext>
+  findGameByMatch?: (matchId: string) => Promise<{ gameId: string; recordingId: string | null; hasVideo: boolean; onYoutube: boolean } | null>
+  /** 05/12: the awards the signed-in player won last week whose card the Discord bot still waits for (null: nothing
+   *  to draw). Desktop only. */
+  teamAwardCardPending?: (teamId: string) => Promise<{ weekKey: string; kinds: AwardKind[] } | null>
+  /** 05/12: renders the card's markup off screen and stores the PNG for the bot. Desktop only. */
+  teamAwardCardUpload?: (req: { teamId: string; markup: string; css: string }) => Promise<{ ok: boolean }>
   /** Renders a looking-for-team announcement at its format's size and copies it; `save` also asks where to save
    *  the PNG (filePath null when cancelled). Desktop only: the web app has no export. */
   lftExportPng?: (req: { markup: string; css: string; width: number; height: number; fileName: string; action: 'save' | 'copy' }) =>

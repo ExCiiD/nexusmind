@@ -161,8 +161,20 @@ export async function loadTeamGameTimeline(sb: SupabaseClient, gameId: string, r
   // Best effort, through the RPC (CyberSecurity S19-13: the staff, the session's managers or the game's author). Any
   // other reader, or a failed write, just returns the summary: the next allowed reader caches it.
   // p_force only when asked: the other calls stay valid against the RPC before 20261203150000.
+  // 05/12: a PC without this game's minimap never replaces a summary read on the minimap. The RPC lets a newer engine
+  // through (rules v7 over a v6 minimap summary): the guard is here, and only the staff's « Relire » (force) passes it.
+  if (keepsStoredSummary(game.timeline_summary, summary, !!opts.force)) return summary
   await sb.rpc('set_team_game_timeline_summary', { p_game: gameId, p_summary: summary, ...(opts.force ? { p_force: true } : {}) }).then(() => undefined, () => undefined)
   return summary
+}
+
+/**
+ * Whether a freshly extracted summary must NOT be written over the stored one: the stored one was read on a minimap and
+ * the new one on the timeline alone (this PC has no recording of the game), unless the staff forces it.
+ */
+export function keepsStoredSummary(stored: unknown, next: unknown, force: boolean): boolean {
+  const pos = (v: unknown) => (v as { players?: { positions?: unknown } } | null | undefined)?.players?.positions
+  return !force && pos(stored) === 'minimap' && pos(next) !== 'minimap'
 }
 
 /**

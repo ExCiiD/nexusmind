@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const m = vi.hoisted(() => ({
+  platform: 'EUW1' as string | null,
   files: new Map<string, { version: string; meta: unknown }>(),
   phase: 'None' as string | null,
   conf: { gameVersion: '16.23.735.1234', patching: false } as { gameVersion: string | null; patching: boolean } | null,
@@ -47,6 +48,8 @@ vi.mock('../../electron/main/lcuClient', () => ({
   lcuGameflowPhase: async () => m.phase,
   lcuReplayConfiguration: async () => m.conf,
   lcuWatchReplay: (...a: unknown[]) => (m.watch as any)(...a),
+  lcuPlatformId: async () => m.platform,
+  leagueInstallDir: () => null,
 }))
 
 import { phaseAllowsWatch, replayTargetOf, samePatch, scoreboardMatches } from '../../electron/main/replayWatchCore'
@@ -66,7 +69,7 @@ const meta = (kills = 3): RoflMetadata => ({
 const IN_FOLDER = join('C:/Replays', 'EUW1-8062676277.rofl')
 
 beforeEach(() => {
-  m.files.clear(); m.phase = 'None'; m.conf = { gameVersion: '16.23.735.1234', patching: false }
+  m.files.clear(); m.platform = 'EUW1'; m.phase = 'None'; m.conf = { gameVersion: '16.23.735.1234', patching: false }
   m.watch.mockClear(); m.pick.mockClear(); m.copy.mockClear(); m.unlink.mockClear()
   m.game = { id: 'cg1', sourceFile: 'EUW1-8062676277.rofl', durationSec: 1792, participantsJson: JSON.stringify(participantsFromRofl(meta())) }
 })
@@ -93,6 +96,14 @@ describe('pure rules', () => {
 })
 
 describe('watchReplay', () => {
+  // 05/12: a replay of another server is never asked to the client (it answers ok and opens nothing): the game opens it.
+  it('another server: not through the client watch (the game executable, here not installed)', async () => {
+    m.files.set(IN_FOLDER, { version: '16.23.735.1234', meta: meta() })
+    m.platform = 'SG2'
+    expect(await watchReplay('cg1', null)).toBe('failed')
+    expect(m.watch).not.toHaveBeenCalled()
+  })
+
   it('(a) in the replay folder: checked, then the one POST with the game id', async () => {
     m.files.set(IN_FOLDER, { version: '16.23.735.1234', meta: meta() })
     expect(await replayWatchStatus(['cg1'])).toEqual({ cg1: 'ok' })

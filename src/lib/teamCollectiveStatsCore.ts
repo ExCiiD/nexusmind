@@ -9,7 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fail } from './supabaseErrors'
 import { resolveOurTeamId } from './matchSide'
-import { isCurrentTimeline, hasCurrentPlayers, hasWardEvents, hasObjectiveRules, wantsMinimapReread } from './teamTimelineCore'
+import { isCurrentTimeline, hasCurrentPlayers, needsLocalReread } from './teamTimelineCore'
 import { contextOfQueue, ruleCountsOf, sumRuleCounts, type RuleCounts } from './objectiveRuleFigures'
 import { MIN_GAME_SECONDS } from './weeklyAwardsCore'
 import type { TeamGameTimeline } from './analyst'
@@ -525,7 +525,7 @@ export function buildSessionCollective(inputs: PlayerGameInput[], members: RiotI
   const kinds: SetupKind[] = ['dragon', 'elder', 'grubs', 'herald', 'baron']
   const tally = (reads: LanePrio[]): PrioTally => {
     const t: PrioTally = { ours: 0, oursProven: 0, even: 0, theirs: 0, unknown: 0 }
-    for (const r of reads) { t[r.state]++; if (r.state === 'ours' && (r.proof === 'proven' || r.proof === 'probable')) t.oursProven++ }
+    for (const r of reads) { t[r.state]++; if (r.state === 'ours' && r.proof === 'proven') t.oursProven++ }
     return t
   }
   const visions = setups.map((s) => s.vision).filter((v): v is TeamVision => !!v)
@@ -601,7 +601,7 @@ export async function getSessionCollective(
   if (enrichLocal) {
     for (const g of rows as any[]) {
       const sum = g.timeline_summary as TeamGameTimeline
-      if (!g.match_json || (isCurrentTimeline(sum) && hasCurrentPlayers(sum) && hasWardEvents(sum) && hasObjectiveRules(sum) && !wantsMinimapReread(sum, g.match_id))) continue
+      if (!g.match_json || !needsLocalReread(sum, g.match_id)) continue
       try {
         const fresh = await enrichLocal(g.id)
         if (fresh && typeof fresh === 'object' && !('unavailable' in fresh)) g.timeline_summary = fresh

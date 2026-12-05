@@ -29,7 +29,9 @@ import { objectiveRules, type ObjectiveRulesBlock } from './objectiveRules'
 import { precisionOf, type PositionPrecision } from './positionTrack'
 import { teamCall } from './timelineState'
 
-export const WARD_READS_VERSION = 3
+/** v4 (05/12, RAPPORT_REVUE_MOTEUR_05-12.md § 4): the territory, the stance and a bad ward are claimed only when the whole
+ *  confidence disc of the placer agrees — at zone precision the territory was right 72 % of the time. */
+export const WARD_READS_VERSION = 4
 
 export const WARD_SPEC = {
   /** A ward counts on a spot within its vision (~910) + the cast range (~600) of the spot's centre (02/12, user map). */
@@ -115,7 +117,17 @@ export function wardReads(match: any, timeline: any, opts: { track?: LedgerTrack
     const near = at ? nearestSpot(at) : null
     const onSpot = near && near.d <= S.spotRadius ? near.spot : null
     const zone: WardZone = !at ? 'uncertain' : onSpot ? onSpot.objective : 'other'
-    const terr = at ? territoryOf(at, team) : null
+    // The value of `f` when the centre and 8 points of the confidence circle all give it; null when they disagree.
+    const settled = <T,>(f: (p: Point) => T): T | null => {
+      if (!at || !est) return null
+      const v = f(at)
+      for (let j = 0; j < 8 && est.radius > 0; j++) {
+        const a = (j * Math.PI) / 4
+        if (f({ x: at.x + est.radius * Math.cos(a), y: at.y + est.radius * Math.sin(a) }) !== v) return null
+      }
+      return v
+    }
+    const terr = settled((p) => territoryOf(p, team))
     const territory = terr
     const inJungle = !!at && (terr === 'own' || terr === 'enemy') && !isLane(at)
     const deep = inJungle ? (terr === 'enemy' ? 'offensive' : 'defensive') : null
@@ -128,11 +140,13 @@ export function wardReads(match: any, timeline: any, opts: { track?: LedgerTrack
     const river: WardStance = call === 'ahead' || (withKills === 'ahead' && killGap > 0) ? 'offensive'
       : call === 'behind' || (withKills === 'behind' && killGap < 0) ? 'defensive'
         : call === 'uncertain' || withKills === 'uncertain' ? 'uncertain' : 'neutral'
-    const stance: WardStance = !at ? 'uncertain' : terr === 'enemy' ? 'offensive' : terr === 'own' ? 'defensive' : river
+    const stance: WardStance = !at || !terr ? 'uncertain' : terr === 'enemy' ? 'offensive' : terr === 'own' ? 'defensive' : river
     const setupObj = zone === 'other' || zone === 'uncertain' ? null : objectives.find((o) => o.atSec >= tSec && o.atSec <= tSec + S.setupSec && (zone === 'dragon') === (o.kind === 'dragon' || o.kind === 'elder'))
     const play = at ? plays.find((p) => p.atSec >= tSec && p.atSec <= tSec + S.playWithinSec) : undefined
     let bad: WardRead['bad'] = null
-    if (play && at && halfOf(play.at) !== halfOf(at)) {
+    // A ward « opposite to the play » only when the whole disc is on the other half.
+    const half = settled(halfOf)
+    if (play && at && half && halfOf(play.at) !== half) {
       // The placer during the play: read at zone level only; uncertain, the ward is not called bad.
       const t = tr.posInfoAt(e.creatorId, play.atSec * 1000)
       const there = t && (t.kind === 'dead' || precisionOf(t.radius) !== 'uncertain') ? t.pos : null

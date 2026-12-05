@@ -127,6 +127,7 @@
     "toReviewBadge_one": "{{count}} en attente",
     "toReviewBadge_other": "{{count}} en attente",
     "trials": "Essais",
+    "planning": "Planning",
     "auto": "Auto",
     "external": "Replays extérieurs"
   },
@@ -762,7 +763,7 @@
       },
       "record": "Bilan des parties",
       "recordValue": "{{wins}} V – {{losses}} D",
-      "recordFoot": "le winrate est dans Stats collectives",
+      "recordFoot": "{{pct}} % de victoires",
       "objectives": "Objectifs de session tenus",
       "objectivesValue": "{{held}} sur {{total}}",
       "reviews": "Reviews faites",
@@ -2500,6 +2501,7 @@
       "label": "Panneau du lecteur",
       "microReview": "Micro-review",
       "notes": "Notes marquées",
+      "moments": "À qualifier",
       "notesEmpty": "Pas encore de note marquée : utilise « Prise de note » (N) pendant la vidéo.",
       "sourceMicroReview": "MICRO-REVIEW",
       "detectedTitle": "Erreurs détectées",
@@ -2511,6 +2513,7 @@
       "keys": "Touches 1 à 4 pour qualifier, flèches pour changer de moment",
       "what": "C’était quoi ?",
       "toQualify": "À qualifier",
+      "panelHint": "Clique un moment : la vidéo y va, puis choisis ce que c'était (touches 1 à 4).",
       "remaining_one": "{{count}} moment reste à qualifier.",
       "remaining_other": "{{count}} moments restent à qualifier.",
       "done": "Tous les moments sont qualifiés.",
@@ -2786,6 +2789,7 @@
       "profil": "Profil",
       "champions": "Champions",
       "habitudes": "Habitudes et matchs",
+      "tempo": "Tempo",
       "moyennes": "Moyennes"
     },
     "week": {
@@ -2805,6 +2809,127 @@
     },
     "habits": {
       "none": "Tes habitudes de jeu apparaissent après quelques parties classées."
+    }
+  },
+  "statsTempo": {
+    "title": "Tempo calculator",
+    "pick": "Mesure",
+    "loading": "Lecture des timelines…",
+    "desktopOnly": "Le tempo calculator lit les timelines en cache sur l’application desktop.",
+    "none": "Aucune partie de la saison avec une timeline en cache ({{count}} sans timeline).",
+    "pickGames": "Coche au moins une partie.",
+    "notApplicable": "Cette mesure ne s’applique à aucune des parties cochées (rôle, ou partie trop courte).",
+    "exact": "exact",
+    "col": {
+      "measure": "Mesure",
+      "value": "Moyenne",
+      "range": "Fourchette",
+      "trust": "Fiabilité",
+      "games": "Parties"
+    },
+    "trust": {
+      "exact": "exacte",
+      "good": "bonne",
+      "estimated": "estimée"
+    },
+    "measure": {
+      "downTime": "Temps mort",
+      "deadTempo": "Dead tempo",
+      "forcedResets": "Resets subis",
+      "objectivePresence": "Présence à l’objectif",
+      "jungleDiff": "Jungle face à l’adverse",
+      "river": "River avant 14:00",
+      "enemyJungle": "Jungle ennemie avant 14:00",
+      "offLane": "Hors de sa lane avant 14:00",
+      "productiveLate": "Productif après 25:00",
+      "badRecalls": "Backs avant un spawn"
+    },
+    "def": {
+      "downTime": "Part de la partie passée mort, depuis 1:30. Chaque mort coûte sa réapparition, puis le trajet.",
+      "deadTempo": "Part du temps actif sans XP ni gold pris, hors combat, qui ne prépare rien : aucun trajet vers la ressource suivante, aucun flank, aucune ward, aucun objectif, aucune récompense dans les 20 s. C’est une borne basse : la timeline ne dit pas quand, dans la minute, le CS a été pris.",
+      "forcedResets": "Part de tes passages en base qui suivent une mort plutôt qu’un back choisi. Un back forcé par des PV bas compte comme choisi.",
+      "objectivePresence": "Part des monstres épiques (dragon, larves, Herald, Baron, Ancestral) où tu es à portée de la fosse quand il tombe, toi vivant. La fourchette couvre les fois où ta position ne permet pas de trancher. Ne dit pas si y être était le bon choix.",
+      "jungleDiff": "Ton CS de jungle moins celui du jungler adverse à 15:00. Parties jouées jungle seulement. L’ordre des camps n’est pas lisible dans la timeline.",
+      "river": "Part du temps vivant hors base passée dans la river, de 1:30 à 14:00. Jungle et support.",
+      "enemyJungle": "Part du temps vivant hors base passée dans la jungle adverse, de 1:30 à 14:00. Jungle et support. Après 14:00, ce temps mesure surtout qui gagne.",
+      "offLane": "Part du temps vivant hors base passée hors de ta lane, de 1:30 à 14:00. Top, mid, ADC et support.",
+      "productiveLate": "Part du temps vivant hors base passée à prendre des ressources ou à combattre, après 25:00. Seulement les parties assez longues.",
+      "badRecalls": "Part de tes backs choisis lancés dans les 35 s avant l’apparition d’un monstre épique : tu n’es pas là à son ouverture. Ce n’est pas toujours une faute (personne ne le conteste, PV trop bas)."
+    },
+    "basis": {
+      "time": "{{time}} par partie, sur {{count}} parties.",
+      "count": "{{num}} sur {{den}}, sur {{count}} parties.",
+      "diff": "Moyenne sur {{count}} parties jouées jungle. La fourchette est celle de la moyenne.",
+      "frames": "{{time}} par partie, sur {{count}} parties. Lu sur les positions exactes de la timeline (une par minute) : la fourchette vient de la taille de l’échantillon.",
+      "minimap": "{{time}} par partie, sur {{count}} parties. Lu sur la minimap de tes enregistrements, toutes les 5 s.",
+      "mixed": "{{time}} par partie, sur {{count}} parties : {{frames}} sur les positions exactes de la timeline, {{minimap}} sur la minimap."
+    },
+    "cls": {
+      "resource": "Ressources",
+      "combat": "Combat",
+      "silent": "Silent tempo",
+      "idle": "Dead tempo",
+      "base": "Base",
+      "down": "Mort"
+    },
+    "silentBy": "Silent tempo :",
+    "reason": {
+      "transit": "trajet vers la ressource",
+      "flank": "flank",
+      "objective": "mise en place d’objectif",
+      "vision": "vision",
+      "reward": "attente récompensée",
+      "setup": "préparation",
+      "gap": "battements"
+    },
+    "stretch": {
+      "title": "Séries à revoir, les plus longues d’abord",
+      "none": "Aucune série de dead tempo dans les parties cochées.",
+      "later": "récompense {{sec}} s après",
+      "uncertain": "position incertaine"
+    },
+    "zone": {
+      "own-base": "ta base",
+      "enemy-base": "base adverse",
+      "top-lane": "top",
+      "mid-lane": "mid",
+      "bot-lane": "bot",
+      "top-river": "river top",
+      "bot-river": "river bot",
+      "own-jungle": "ta jungle",
+      "enemy-jungle": "jungle adverse",
+      "unknown": "lieu inconnu"
+    },
+    "recall": {
+      "none": "Aucun back lancé juste avant un spawn dans les parties cochées.",
+      "line": "back {{sec}} s avant {{objective}} ({{clock}})"
+    },
+    "objective": {
+      "dragon": "le dragon",
+      "elder": "l’Ancestral",
+      "grubs": "les larves",
+      "herald": "le Herald",
+      "baron": "le Baron"
+    },
+    "jungle": {
+      "at10": "Écart de CS de jungle à 10:00",
+      "camps": "Camps adverses pris par partie"
+    },
+    "games": "Parties ({{picked}} / {{total}})",
+    "all": "Toutes",
+    "noneBtn": "Aucune",
+    "w": "V",
+    "l": "D",
+    "minimap": "minimap",
+    "minimapHint": "Positions lues sur la minimap de ton enregistrement (une par seconde).",
+    "withoutTimeline": "{{count}} parties récentes sans timeline en cache ne sont pas comptées.",
+    "role": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MIDDLE": "Mid",
+      "BOTTOM": "ADC",
+      "UTILITY": "Support",
+      "NONE": "—"
     }
   },
   "statsAvg": {
@@ -3669,8 +3794,8 @@
           "mvp": "MVP de la semaine",
           "grinder": "Grinder de la semaine",
           "live": "en tête cette semaine",
-          "mvpValue_one": "{{value}} pts sur {{count}} partie",
-          "mvpValue_other": "{{value}} pts sur {{count}} parties",
+          "mvpValue_one": "{{value}} pts de moyenne sur {{count}} partie d’équipe",
+          "mvpValue_other": "{{value}} pts de moyenne sur {{count}} parties d’équipe",
           "grinderValue_one": "+{{value}} LP sur {{count}} partie",
           "grinderValue_other": "+{{value}} LP sur {{count}} parties",
           "addicted": "Addicted de la semaine",
@@ -3683,7 +3808,21 @@
             "all": "MVP + Grinder + Addicted"
           },
           "streak_one": "{{count}} semaine d’affilée",
-          "streak_other": "{{count}} semaines d’affilée"
+          "streak_other": "{{count}} semaines d’affilée",
+          "explain": {
+            "mvp": "Semaine du {{week}}. Chaque partie d’équipe (au moins 3 joueurs du roster du même côté, Solo/Duo ou Flex) reçoit un score sur 100 : KDA, KP, part des dégâts, gold, CS et vision, chacun comparé à la lobby et au rôle joué, plus 10 en cas de victoire. Le MVP a la meilleure moyenne, avec 3 parties d’équipe minimum.",
+            "grinder": "Semaine du {{week}}. LP Solo/Duo gagnés entre le premier et le dernier relevé de rang de la semaine.",
+            "addicted": "Semaine du {{week}}. Parties jouées, toutes files, sans les remakes ; 5 minimum."
+          },
+          "mvpGames_one": "{{count}} partie",
+          "mvpGames_other": "{{count}} parties",
+          "showRace": "Voir le classement",
+          "hideRace": "Masquer le classement",
+          "raceEmpty": "Aucun classement gardé pour cette semaine.",
+          "unit": { "mvp": "pts", "grinder": "LP", "addicted": "parties" },
+          "gap": "à {{gap}}",
+          "notQualified": "pas assez pour gagner",
+          "unknownPlayer": "Ancien joueur"
         },
         "lane": "Lane"
       },
@@ -5490,6 +5629,12 @@
         "incomplete": "Incomplètes",
         "complete": "100 % review"
       },
+      "period": {
+        "label": "Période",
+        "month": "Dernier mois",
+        "quarter": "3 derniers mois",
+        "all": "Tout"
+      },
       "search": "Date ou objectif…",
       "noMatch": "Aucune session ne correspond.",
       "autopilot": "Sans objectif de session (autopilote)",
@@ -6328,8 +6473,9 @@
       "todayAvail": "Dispo {{free}}/{{total}} titulaires :",
       "hours": "Plage horaire",
       "mode": {
+        "global": "Globale (6h–5h)",
         "evening": "Soirée (18h–6h)",
-        "morning": "Matinée (6h–18h)"
+        "morning": "Journée (6h–18h)"
       },
       "hoverAdd": "+ Ajouter ({{h}}h)",
       "hoverFree": "+ Poser",
@@ -8884,6 +9030,11 @@
     "unavailable": "Le partage des micro-reviews avec le staff n'est pas encore activé sur le serveur.",
     "empty": "Aucune micro-review partagée pour l'instant.",
     "vodAt": "VOD {{time}}",
+    "openAt": "Ouvrir la VOD YouTube à ce moment",
+    "vodLink": "VOD YouTube",
+    "requestPov": "Demander la POV",
+    "povPending": "POV demandée",
+    "povAsked": "Demande de POV ajoutée aux tâches du joueur",
     "validate": "Valider",
     "correct": "Corriger",
     "validated": "Validé par le coach",
@@ -9897,6 +10048,13 @@
     "exampleLineIcon": "cédé : {{verdict}}"
   },
   "recordPlayer": {
+    "sessions": {
+      "solo": "Session solo du {{date}}",
+      "team": "Session d’équipe",
+      "game": "game {{n}}/{{total}}",
+      "openSolo": "Ouvrir la session solo",
+      "openTeam": "Ouvrir la session d’équipe"
+    },
     "vs": "vs {{champion}}",
     "recordedBy": "enregistré par {{source}}",
     "noOpponent": "Enregistrement non lié à une partie",
@@ -10119,6 +10277,7 @@
       "action": "Modifier la fiche"
     },
     "detail": {
+      "playerSheet": "Voir sa fiche joueur",
       "guestLine": "Invité, sans compte Ascend · {{region}} · {{state}}",
       "nameOnly": "Candidat sans compte Riot lié",
       "found": "compte Riot trouvé",
@@ -11214,5 +11373,24 @@
       "prevYear": "Année précédente",
       "nextYear": "Année suivante"
     }
+  },
+  "requestReview": {
+    "button": "Demander une review",
+    "title": "Demander une review · {{game}}",
+    "desc": "Ton coach reçoit une tâche avec ta demande ; il est notifié dans Ascend, puis rappelé sur Discord au bout de 72 h.",
+    "group": "Groupe",
+    "moments": "Clique sur une erreur ou un événement tagué pour l’ajouter avec son timer :",
+    "auto": "auto",
+    "question": "Qu’est-ce que tu veux que le coach revoie en particulier, et à quel timer de la game ?",
+    "placeholder": "ex. 13:19 — mon trade au niveau 6, j’aurais dû reculer ?",
+    "send": "Envoyer au coach",
+    "cancel": "Annuler",
+    "sent_one": "Demande envoyée à ton coach",
+    "sent_other": "Demande envoyée à tes {{count}} coachs"
+  },
+  "taskRequests": {
+    "openGame": "Ouvrir la partie (Fichier, clips et YouTube pour l’envoyer)",
+    "notOnPc": "Cette partie n’est plus sur ce PC.",
+    "video": "VOD YouTube de la partie"
   }
 }

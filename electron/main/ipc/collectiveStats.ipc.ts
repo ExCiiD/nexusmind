@@ -11,13 +11,14 @@ import { getPrisma } from '../database'
 import { getAccountByRiotId, getMatchIdsPage } from '../riotClient'
 import { getMatchesBulkCached, customGamesOf } from './team.ipc'
 import { inBackground } from '../riotPriority'
-import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames, type CollectiveRosterMember, type CollectiveStatsDeps } from '../../../src/lib/collectiveStatsData'
+import { loadCollectiveStats, loadSessionsReview, readSessionSheetGames, rereadLocalSummaries, type CollectiveRosterMember, type CollectiveStatsDeps } from '../../../src/lib/collectiveStatsData'
 import { currentReference } from '../../../src/lib/rankReference'
 import { getSupabase, isCloudConfigured } from '../cloud/supabase'
 import { listGuests } from '../../../src/lib/tryoutsCore'
 import { riotIdKey } from '../../../src/lib/rosterLinkCore'
 import { attachLinkedAccounts } from '../../../src/lib/linkedAccountsCore'
 import { groupLinkedAccounts } from '../cloud/linkedAccounts'
+import { teamGameTimelineLocal } from '../cloud/analyst'
 
 /** Id list pages per account (100 ids each): the whole period, never fewer games than the 100 the page read before. */
 const LIST_PAGES = 10
@@ -132,12 +133,13 @@ export function registerCollectiveStatsHandlers(): void {
   }))
 
   // « Bilan des sessions » (02/12, docs/contracts/bilan-sessions.md): every team session sheet of the group, from the
-  // database only (team_session_games under RLS: any member of the group), no Riot call.
+  // database only (team_session_games under RLS: any member of the group), no Riot call. 05/12: the summaries that lack
+  // the fights (written before beta.37) are extracted again from this PC's raw timelines, then written for the group.
   validatedHandle('team:compute-sessions-review', z.tuple([idSchema, reviewOptsSchema]), async (e, groupId: string, opts: z.infer<typeof reviewOptsSchema>) => {
     if (!isCloudConfigured()) throw new Error('CLOUD_NOT_CONFIGURED')
     const sender = e.sender
     return loadSessionsReview(groupId, opts, {
-      read: (onProgress) => readSessionSheetGames(getSupabase(), groupId, 0, onProgress),
+      read: async (onProgress) => rereadLocalSummaries(await readSessionSheetGames(getSupabase(), groupId, 0, onProgress), teamGameTimelineLocal, onProgress),
       onProgress: (done, total) => { try { sender.send('team:sessions-review-progress', { groupId, done, total }) } catch { /* window closed */ } },
     })
   })

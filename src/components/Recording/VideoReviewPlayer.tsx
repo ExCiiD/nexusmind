@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { useRef, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { gameIconGlyph } from '@/components/GameIcon'
 import { deriveOffsetSec, gameTimeToVideoTime } from '@/lib/eventSync'
 import { useTranslation } from 'react-i18next'
@@ -242,6 +242,11 @@ interface VideoReviewPlayerProps {
    * right / left / hidden with « Panneau » and P. The Review keeps the page's right panel instead.
    */
   sidePanel?: boolean
+  /**
+   * 05/12 (user: « je veux pouvoir voir le sidepannel en plein écran »): the Review's right panel, shown inside the
+   * player in fullscreen (the page's own panel stays out of the fullscreen element). Follows panelOpen / panelSide.
+   */
+  fullscreenAside?: ReactNode
   /** « Replay instantané » (29/11): what has arrived; drives the status line and the « … » placeholders. */
   loadState?: PlayerLoadState
 }
@@ -258,7 +263,7 @@ export function VideoReviewPlayer({
   clipping, clipRange, onClipRangeChange,
   videoMaxHeight = 'max-h-[480px]',
   gameEvents, gameMeta, seekToGameTimeSec, seekNonce, clip, layers, onTimeChange, onDurationKnown, loopRange, seekVideo, onClip, clipRecordingId, clipOpen, onClipModeChange, onClipSaved,
-  onLayersChange, hideMistakes, onTakeNote, onTogglePanel, panelOpen, panelSide = 'right', onToggleSide, panelTabLabel, barExtra,
+  onLayersChange, hideMistakes, onTakeNote, onTogglePanel, panelOpen, panelSide = 'right', onToggleSide, panelTabLabel, barExtra, fullscreenAside,
   mistakes, mistakeTags, onAddMistake, onDeleteMistake,
   bookmarks, onAddBookmark, onDeleteBookmark, sidePanel, loadState,
 }: VideoReviewPlayerProps) {
@@ -1869,6 +1874,12 @@ export function VideoReviewPlayer({
           <div className={cn('relative min-w-0 flex-1 overflow-hidden bg-black', isFullscreen ? 'flex flex-col' : 'rounded-md')}>
             {videoArea}
           </div>
+          {/* 05/12: the Review's panel in fullscreen, beside the video, scrolling inside. */}
+          {isFullscreen && fullscreenAside && panelOpen && (
+            <div className={cn('relative w-[360px] shrink-0 min-[1600px]:w-[440px]', panelSide === 'left' && 'order-first')} data-testid="fullscreen-review-panel">
+              <div className="absolute inset-0 overflow-y-auto">{fullscreenAside}</div>
+            </div>
+          )}
           {/* The panel takes the video's height and scrolls inside: its rows never push the bar (no layout jump). */}
           {panelShown && (
             <div className={cn('relative w-[248px] shrink-0 min-[1440px]:w-[280px]', sidebarPosition === 'left' && 'order-first')}>

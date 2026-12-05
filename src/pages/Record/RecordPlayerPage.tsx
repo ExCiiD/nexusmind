@@ -1,4 +1,6 @@
 import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react'
+import { RequestReviewButton } from '@/components/Review/RequestReviewButton'
+import { RecordSessionChips } from './RecordSessionChips'
 import { championDisplayName } from '@/lib/championDisplay'
 import { ChampName } from '@/components/ChampName'
 import { useTranslation } from 'react-i18next'
@@ -763,9 +765,13 @@ function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, review
       </button>
       <div className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-display normal-case text-[30px] font-bold leading-[36px] text-ink-hi"><ChampName id={recording.champion} size={32} /></h1>
-            {recording.opponentChampion && <span className="text-[15px] text-ink">{t('recordPlayer.vs', { champion: recording.opponentChampion })}</span>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* 05/12 (user): the matchup with both champions' icons, then the sessions the game belongs to. */}
+            <h1 className="flex items-center gap-2.5 font-display normal-case text-[26px] font-bold leading-[34px] text-ink-hi">
+              <ChampName id={recording.champion} size={32} inline />
+              {recording.opponentChampion && <><span className="text-[15px] font-normal text-ink-low">vs</span><ChampName id={recording.opponentChampion} size={32} inline /></>}
+            </h1>
+            <RecordSessionChips gameId={recording.gameId} />
           </div>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-[13px] text-ink">
             {linked
@@ -776,6 +782,8 @@ function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, review
         </div>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {/* 05/12: ask the coach to review this game (a task for them, RequestReviewButton). */}
+          {recording.gameId && <RequestReviewButton gameId={recording.gameId} className="h-9" />}
           {/* An orphan recording: look the game up in Riot's match history. */}
           {recording.isOrphaned && (
             <HeaderBtn onClick={onTryLink} disabled={tryingLink} title={t('record.card.tryLinkHint')} tone="var(--accent)" testid="record-try-link">

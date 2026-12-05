@@ -27,6 +27,9 @@ describe('main-process child processes', () => {
         const call = src.slice(m.index!, m.index! + 400)
         const end = call.indexOf('})')
         const body = end >= 0 ? call.slice(0, end + 2) : call
+        // 05/12: a GUI program whose window must show (the game opening a replay) is marked « visible-window: » just above.
+        const before = src.slice(Math.max(0, m.index! - 300), m.index!)
+        if (/visible-window:/.test(before) && /windowsHide:\s*false/.test(body)) continue
         if (!/windowsHide:\s*true/.test(body)) {
           const line = src.slice(0, m.index).split('\n').length
           offenders.push(`${file.replace(MAIN, 'electron/main')}:${line}`)

@@ -5,6 +5,8 @@
  * and what team:weekly-awards returns.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+// 05/12: holders carry their week's ranking (race); this assertion compares the rest.
+const noRace = <T>(v: T): T => JSON.parse(JSON.stringify(v, (k, x) => (k === 'race' ? undefined : x)))
 import { readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 
@@ -139,12 +141,13 @@ describe('team:weekly-awards', () => {
     expect(awards.holders).toHaveLength(2)
     expect(awards.holders[0]).toMatchObject({ kind: 'mvp', memberId: ids.a, weekStart: lastMonday, live: false, games: 3, streak: 1 })
     expect(awards.holders[0].value).toBeGreaterThan(90)
-    // Gold I 60 → Platinum IV 20: 40 LP to promote, then 20.
-    expect(awards.holders[1]).toEqual({ kind: 'grinder', memberId: ids.b, weekStart: lastMonday, live: false, value: 60, games: 8, streak: 1 })
+    // 05/12 (frames in real time): Bee won last week's Grinder (Gold I 60 → Platinum IV 20: 40 LP to promote, then 20,
+    // counted in totals), but Ana leads this week with +20 LP: she wears it now, live.
+    expect(noRace(awards.holders[1])).toEqual({ kind: 'grinder', memberId: ids.a, weekStart: zonedTime(2026, 10, 16).toISOString(), live: true, value: 20, games: 3, streak: 1 })
     expect(awards.totals).toEqual({ [ids.a]: { mvp: 1, grinder: 0, addicted: 0 }, [ids.b]: { mvp: 0, grinder: 1, addicted: 0 }, [ids.c]: { mvp: 0, grinder: 0, addicted: 0 } })
     // Nobody played ADDICTED_MIN_GAMES games in a week: no Addicted. Award sets and streaks follow the holders.
-    expect(awards.sets[ids.a]).toEqual({ kinds: ['mvp'], combo: null })
-    expect(awards.streaks[ids.b]).toEqual({ byKind: { mvp: 0, grinder: 1, addicted: 0 }, longest: { kind: 'grinder', weeks: 1 } })
+    expect(awards.sets[ids.a]).toEqual({ kinds: ['mvp', 'grinder'], combo: 'mvp+grinder' })
+    expect(awards.streaks[ids.b]).toEqual({ byKind: { mvp: 0, grinder: 0, addicted: 0 }, longest: null })
     expect(awards.streaks[ids.c].longest).toBeNull()
 
     // This week: only Solo/Duo games, none played together: no MVP race (#46,

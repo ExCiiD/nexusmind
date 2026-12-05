@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Youtube, Link2, Trash2, Loader2, ExternalLink, RefreshCw, Unlink, FileX2, ChevronDown, AlertTriangle } from 'lucide-react'
 import { clockOf, isTruncatedRecording } from '@/lib/recordingCoverage'
@@ -59,9 +59,11 @@ interface GameRecordingPanelProps {
    * useReviewPlayerStore (seek, the moment's window and markers), with the layer toggles.
    */
   shared?: boolean
+  /** 05/12: the Review's right panel, shown inside the player in fullscreen. */
+  fullscreenAside?: ReactNode
 }
 
-export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDeleted, timelineNotes = [], gameMeta, onAddNote, onEditNote, onDeleteNote, shared = false }: GameRecordingPanelProps) {
+export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDeleted, timelineNotes = [], gameMeta, onAddNote, onEditNote, onDeleteNote, shared = false, fullscreenAside }: GameRecordingPanelProps) {
   const { toast } = useToast()
   const { t } = useTranslation()
   const [recording, setRecording] = useState<Recording | null>(null)
@@ -478,6 +480,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 panelSide={panelSide}
                 onToggleSide={shared ? toggleSide : undefined}
                 panelTabLabel={panelTabLabel}
+                fullscreenAside={shared ? fullscreenAside : undefined}
                 barExtra={shared ? (
                   <button type="button" onClick={() => navigate(`/lane-phase/${gameId}?rec=${recording.id}`)} data-testid="laning-phase-button"
                     title={t('record.player.lanePhaseHint')}

@@ -22,6 +22,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DatedSessionGame, GameSource } from './collectiveStatsCore'
 import type { RiotIdMember } from './teamSessionStatsCore'
 import { loadSessionMembers } from './sessionRosterCore'
+import { needsLocalReread } from './teamTimelineCore'
 import { buildSessionsReview, type ReviewSessionMeta, type SessionsReview, type SessionsReviewOptions } from './sessionsReviewCore'
 import type { SessionGameRow } from './sessionCustomGames'
 
@@ -280,6 +281,38 @@ export interface SessionsReviewDeps {
   read: (onProgress: (done: number, total: number) => void) => Promise<SessionSheetData>
   onProgress?: (done: number, total: number) => void
   now?: () => number
+}
+
+/**
+ * 05/12 (« les teamfights / skirmishes perdus ne fonctionnent pas »): the review read the summaries as stored, and a
+ * summary written before beta.37 has no fight block, so no lost fight ever showed. On the desktop, each game whose summary
+ * needs it (needsLocalReread) is extracted again from the raw timeline kept on this PC, never from Riot, and written for
+ * the group by `enrich` (loadTeamGameTimeline, the RPC decides who may write). A game this PC cannot read keeps its summary.
+ * A few games at a time; progress counts them after the pages.
+ */
+export async function rereadLocalSummaries(
+  data: SessionSheetData,
+  enrich: (gameId: string) => Promise<unknown>,
+  onProgress?: (done: number, total: number) => void,
+  parallel = 3,
+): Promise<SessionSheetData> {
+  const todo = data.games.filter((g) => g.input.matchJson && needsLocalReread(g.input.timelineSummary, g.input.matchId))
+  if (todo.length === 0) return data
+  let next = 0
+  let done = 0
+  onProgress?.(0, todo.length)
+  const worker = async () => {
+    while (next < todo.length) {
+      const g = todo[next++]
+      try {
+        const fresh = await enrich(g.input.id)
+        if (fresh && typeof fresh === 'object' && !('unavailable' in fresh)) g.input = { ...g.input, timelineSummary: fresh }
+      } catch { /* this game keeps its stored summary */ }
+      onProgress?.(++done, todo.length)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, worker))
+  return data
 }
 
 const reviewRaw = new Map<string, { at: number; data: Promise<SessionSheetData> }>()

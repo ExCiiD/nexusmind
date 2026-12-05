@@ -26,6 +26,14 @@ _Dernière mise à jour : 26/11/2026. Base : `main` = merge Electron 45 (`21ec21
 
 ---
 
+## 1 bis. État au 05/12 (sessions rafraîchies après la beta.37)
+
+- **Publié** : v1.0.0-beta.37 (commit `d1ff653`, release GitHub, auto-update). Migrations prod appliquées : `planning_staff_roles`, `tournaments` (jobs pg_cron OFF : `private.tournament_jobs_enabled()` = false), `group_season_peaks`. Edge : `verify-member-puuid` v4, `resolve-guest-puuid` v3 (NFC).
+- **Contenu .37** : Lot 25 (planning, rôles staff) ; Lot 26 (tournois, Palmarès en grille, Salle des trophées carrousel + frise, cartes recto/verso de taille unique) ; Lobby (cadre = bordure, aura d'équipe pilotée par scrims et matchs de tournoi, masquable ; onglet « Subs & essais ») ; Sessions d'équipe (pleine largeur, teamfights/skirmishes perdus) ; Stats collectives (crash Objectifs, filtre « Min. du roster ») ; lecteur de replays .rofl + « Garder en vidéo » activés ; peak de saison LFT lu dans le client LoL ; déblocage des liserés/fonds par niveau.
+- **En attente de l'utilisateur** : test client réel `prod/TEST_REPLAY_CLIENT_03-12.md` (11 étapes) ; décisions Cyber S3 sur le peak (saison = année UTC ; peak de split possible) ; activer les jobs tournois dans une future migration.
+- **Abandonné** : aura électrique (05/12). **Mis de côté** : résumés IA (D8), déplacement d'une tâche vers un autre groupe.
+- Toutes les décisions : `DECISIONS.md` (lignes 04/12 et 05/12).
+
 ## 2. En cours et bloqué (au 26/11)
 
 | Sujet | Responsable | Statut | Prochaine action |

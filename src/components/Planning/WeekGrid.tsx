@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent, CommonFreeWindow } from '@/lib/calendar'
 import type { ScrimSummary } from '@/lib/scrims'
 import { KIND_STYLE, attendanceOf, availableAnyTime, kindTint, localDateKey } from '@/lib/planningView'
-import { GRID_MODES, columnAt, placeClock, placeInterval, rangeFromGrid, timeAt, windowHours, windowOf, type GridMode } from '@/lib/planningWindow'
+import { GLOBAL_MIN_ROW, GRID_MODES, columnAt, placeClock, placeInterval, rangeFromGrid, timeAt, windowHours, windowOf, type GridMode } from '@/lib/planningWindow'
 import { DRAG_THRESHOLD_PX, fillRowHeight, grabOffsetMin, gridMinuteAt, movedTimes } from '@/lib/planningDragCore'
 import { MatchBadge } from './MatchBadge'
 
@@ -31,7 +31,7 @@ const clockOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3,
  * starters are shaded behind the events; each event shows how many of its
  * attendees are free at that time.
  *
- * 02/12 (user): two 12-hour views, « Soirée » 18:00 → 06:00 and « Matinée » 06:00 → 18:00 (src/lib/planningWindow.ts). A
+ * 02/12 (user): two 12-hour views, « Soirée » 18:00 → 06:00 and « Journée » (« Matinée » until 05/12) 06:00 → 18:00 (src/lib/planningWindow.ts). A
  * day column shows the window that starts on that day: in « Soirée », 01:00 on Thursday is in Wednesday's column.
  */
 interface Props {
@@ -96,7 +96,7 @@ export function WeekGrid({
         scrolled = root.scrollTop
       }
       // 03/12: down to 18 px an hour (1024 × 768 holds the 12 hours without a page scroll).
-      const next = fillRowHeight(bottom - (top + scrolled) - 2 - Math.max(0, scrollbar), mode, 18)
+      const next = fillRowHeight(bottom - (top + scrolled) - 2 - Math.max(0, scrollbar), mode, mode === 'global' ? GLOBAL_MIN_ROW : 18)
       setFitRow((cur) => (cur === next ? cur : next))
     }
     measure()

@@ -17,11 +17,12 @@ import { ProgressBlock, ProfileFootprint } from '@/pages/Analytics/AnalyseFromDa
 import { DaypartBlock, DurationBlock, IndicatorTable, InsightFilters, InsightsLoading, LeadPanel, TiltBlock, dec, enoughGames, useInsightGames } from './StatsInsightsTab'
 import { EngineView, ObjectivesView, PoolView, RolesView, SittingView, SynergyView, TimeView, useEngineFigures, useStatsNight } from './StatsSeason'
 import { StatsTimelineFigures } from './StatsTimelineFigures'
+import { TempoSection } from './StatsTempo'
 import { AveragesTab, useAutoSnapshot } from './StatsLandingPage'
 import './StatsSections.css'
 
 /** The 7 section tabs of Statistiques › Analyse (DIRECTION « Lot 16, révision 2 »), in reading order. */
-export const STATS_SECTIONS = ['semaine', 'gagner', 'leviers', 'profil', 'champions', 'habitudes', 'moyennes'] as const
+export const STATS_SECTIONS = ['semaine', 'gagner', 'leviers', 'profil', 'champions', 'habitudes', 'tempo', 'moyennes'] as const
 export type StatsSection = (typeof STATS_SECTIONS)[number]
 export const isStatsSection = (v: string | null | undefined): v is StatsSection => !!v && (STATS_SECTIONS as readonly string[]).includes(v)
 
@@ -66,6 +67,7 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
         {section === 'profil' && <ProfileSection queue={queue} />}
         {section === 'champions' && <ChampionsSection queue={queue} patch={patch} />}
         {section === 'habitudes' && <HabitsSection queue={queue} patch={patch} />}
+        {section === 'tempo' && <TempoSection />}
         {section === 'moyennes' && <AveragesTab />}
       </div>
     </div>

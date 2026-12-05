@@ -14,7 +14,11 @@ const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec 
  * The moments of a game to qualify (mock-up 15): each annotated line, « C'était quoi ? » with four causes under the
  * selected one, keys 1 to 4. Arrow keys move between moments. Reports how many are left (« 2 moments restent à qualifier »).
  */
-export function MomentsQualify({ gameId, onRemaining }: { gameId: string; onRemaining?: (n: number) => void }) {
+/**
+ * 05/12 (user: « les moments à qualifier doivent se faire à côté du replay, ça ne doit pas le remplacer »): `onSelect`
+ * (the Review's right panel) moves the video to the moment opened; `compact` drops the title row (the panel's tab says it).
+ */
+export function MomentsQualify({ gameId, onRemaining, onSelect, compact = false }: { gameId: string; onRemaining?: (n: number) => void; onSelect?: (gameSec: number) => void; compact?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { rows, block } = useMomentRows(gameId, t)
@@ -34,6 +38,7 @@ export function MomentsQualify({ gameId, onRemaining }: { gameId: string; onRema
 
   const remaining = askable.filter((m) => !causes[m.key]).length
   useEffect(() => { if (data.length > 0) onRemaining?.(remaining) }, [data.length, remaining, onRemaining])
+  const open = (key: string, tSec: number) => { setSelected(key); onSelect?.(tSec) }
 
   const choose = useCallback((id: string, cause: Cause) => {
     setCauses((c) => { const next = c[id] === cause ? null : cause; writeCause(id, next); return { ...c, [id]: next } })
@@ -52,10 +57,14 @@ export function MomentsQualify({ gameId, onRemaining }: { gameId: string; onRema
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys 1-4 and arrows act on the moment buttons inside this group
     <section ref={root} aria-label={t('review.qualify.title')} onKeyDown={onKey} className="space-y-1">
-      <div className="flex items-baseline justify-between">
-        <h2 className="t-section">{t('review.qualify.title')}</h2>
-        <span className="text-xs text-ink-low">{t('review.qualify.keys')}</span>
-      </div>
+      {compact ? (
+        <p className="text-xs text-ink-low">{t('review.qualify.panelHint')}</p>
+      ) : (
+        <div className="flex items-baseline justify-between">
+          <h2 className="t-section">{t('review.qualify.title')}</h2>
+          <span className="text-xs text-ink-low">{t('review.qualify.keys')}</span>
+        </div>
+      )}
       {block && <GoldCurve curve={block.goldCurve} markers={data.map((m) => ({ tSec: m.tSec, level: m.level, label: m.label }))} className="mb-2" />}
       <ul className="border-t border-rule">
         {data.map((m) => {
@@ -64,14 +73,14 @@ export function MomentsQualify({ gameId, onRemaining }: { gameId: string; onRema
           const asks = !!m.mistakeId
           return (
             <li key={m.key} className={cn('border-b border-rule', on && asks && 'bg-raised')}>
-              <AnnotatedLine time={clock(m.tSec)} level={m.level} fact={m.label} onOpen={asks ? () => setSelected(m.key) : undefined} selected={on && asks}
+              <AnnotatedLine time={clock(m.tSec)} level={m.level} fact={m.label} onOpen={asks ? () => open(m.key, m.tSec) : onSelect ? () => onSelect(m.tSec) : undefined} selected={on && asks}
                 consequence={<span className="flex items-center gap-4">
                   {m.gold != null && m.gold !== 0 && <span className={m.gold > 0 ? 'text-win' : undefined}>{formatGold(m.gold)}</span>}
                   {asks && (cause ? <span className="text-ink">{t(`review.qualify.cause.${cause}`)}</span> : <span className="text-grave">{t('review.qualify.toQualify')}</span>)}
                 </span>}
                 action={m.clip ? <button type="button" onClick={() => navigate(m.clip as string)} className="text-[13px] font-medium text-ink hover:text-ink-hi hover:underline">{t('moments.clip')}</button> : undefined} />
               {on && asks && (
-                <div className="px-2 pb-3 pl-[4.5rem]">
+                <div className={cn('px-2 pb-3', compact ? 'pl-2' : 'pl-[4.5rem]')}>
                   <p className="mb-1.5 text-xs text-ink-low">{t('review.qualify.what')}</p>
                   <div role="group" aria-label={t('review.qualify.what')} className="flex flex-wrap gap-2">
                     {CAUSES.map((c, i) => (

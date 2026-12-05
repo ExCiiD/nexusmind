@@ -73,7 +73,8 @@ function isoWeek(d: Date): number {
   const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1))
   return Math.ceil(((t.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7)
 }
-const MODE_KEY = 'ascend_planning_mode'
+// 05/12: a new key, so every device opens on « Globale » once (the new default), then keeps its own choice.
+const MODE_KEY = 'ascend_planning_mode_v2'
 const toTimeKey = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`
 
 interface Props { groups: Group[]; myUserId: string; nameOf: NameOf }
@@ -200,8 +201,8 @@ export function PlanningSection({ groups, myUserId, nameOf }: Props) {
     })
     return () => { alive = false }
   }, [eventParam, setSearchParams])
-  // « Soirée » (18h–6h) by default; the old stored « esport » / « day » map to « Soirée » / « Matinée » (02/12).
-  const [mode, setModeState] = useState<GridMode>(() => { try { return readGridMode(localStorage.getItem(MODE_KEY)) } catch { return 'evening' } })
+  // « Soirée » (18h–6h) by default; the old stored « esport » / « day » map to « Soirée » / « Journée » (02/12).
+  const [mode, setModeState] = useState<GridMode>(() => { try { return readGridMode(localStorage.getItem(MODE_KEY)) } catch { return 'global' } })
   const setMode = (m: GridMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* per-device preference */ } }
   // 03/12 (no page scroll at 1024 × 768): under 1280 px the week and the side panels (windows, players) are two tabs.
   const [narrowView, setNarrowView] = useState<'week' | 'side'>('week')

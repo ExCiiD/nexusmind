@@ -67,6 +67,37 @@ export async function postChannelMessage(botToken: string, channelId: string, co
   return typeof body.id === 'string' ? body.id : ''
 }
 
+/**
+ * 05/12: a message with one attached picture (the weekly award card), shown inline by Discord. Same answer as
+ * postChannelMessage: the message id, '' when posted without one, null on failure (logged, never thrown).
+ */
+export async function postChannelMessageWithFile(
+  botToken: string,
+  channelId: string,
+  content: string,
+  file: { name: string; type: string; bytes: ArrayBuffer },
+  opts: { noMentions?: boolean } = {},
+): Promise<string | null> {
+  const form = new FormData()
+  form.append('payload_json', JSON.stringify({
+    content,
+    attachments: [{ id: 0, filename: file.name }],
+    ...(opts.noMentions ? { allowed_mentions: { parse: [] } } : {}),
+  }))
+  form.append('files[0]', new Blob([file.bytes], { type: file.type }), file.name)
+  const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bot ${botToken}` },
+    body: form,
+  })
+  if (!res.ok) {
+    console.error('[discord-bot] postChannelMessageWithFile failed', res.status, await res.text().catch(() => ''))
+    return null
+  }
+  const body = await res.json().catch(() => ({})) as { id?: unknown }
+  return typeof body.id === 'string' ? body.id : ''
+}
+
 /** Deletes one of the bot's messages. True when it is gone, including when it was already deleted (404). */
 export async function deleteChannelMessage(botToken: string, channelId: string, messageId: string): Promise<boolean> {
   const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {

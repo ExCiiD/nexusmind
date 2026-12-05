@@ -127,6 +127,7 @@
     "toReviewBadge_one": "{{count}} pending",
     "toReviewBadge_other": "{{count}} pending",
     "trials": "Tryouts",
+    "planning": "Planning",
     "auto": "Auto",
     "external": "Outside replays"
   },
@@ -762,7 +763,7 @@
       },
       "record": "Games record",
       "recordValue": "{{wins}} W – {{losses}} L",
-      "recordFoot": "the win rate is in Team stats",
+      "recordFoot": "{{pct}}% win rate",
       "objectives": "Session objectives held",
       "objectivesValue": "{{held}} of {{total}}",
       "reviews": "Reviews done",
@@ -2500,6 +2501,7 @@
       "label": "Player panel",
       "microReview": "Micro-review",
       "notes": "Marked notes",
+      "moments": "To qualify",
       "notesEmpty": "No marked note yet: use « Take a note » (N) while watching.",
       "sourceMicroReview": "MICRO-REVIEW",
       "detectedTitle": "Detected mistakes",
@@ -2511,6 +2513,7 @@
       "keys": "Keys 1 to 4 to qualify, arrows to change moment",
       "what": "What was it?",
       "toQualify": "To qualify",
+      "panelHint": "Click a moment: the video goes there, then pick what it was (keys 1 to 4).",
       "remaining_one": "{{count}} moment left to qualify.",
       "remaining_other": "{{count}} moments left to qualify.",
       "done": "Every moment is qualified.",
@@ -2786,6 +2789,7 @@
       "profil": "Profile",
       "champions": "Champions",
       "habitudes": "Habits and matches",
+      "tempo": "Tempo",
       "moyennes": "Averages"
     },
     "week": {
@@ -2805,6 +2809,127 @@
     },
     "habits": {
       "none": "Your play habits show up after a few ranked games."
+    }
+  },
+  "statsTempo": {
+    "title": "Tempo calculator",
+    "pick": "Measure",
+    "loading": "Reading the timelines…",
+    "desktopOnly": "The tempo calculator reads the cached timelines in the desktop app.",
+    "none": "No game this season with a cached timeline ({{count}} without one).",
+    "pickGames": "Tick at least one game.",
+    "notApplicable": "This measure applies to none of the ticked games (role, or game too short).",
+    "exact": "exact",
+    "col": {
+      "measure": "Measure",
+      "value": "Average",
+      "range": "Range",
+      "trust": "Reliability",
+      "games": "Games"
+    },
+    "trust": {
+      "exact": "exact",
+      "good": "good",
+      "estimated": "estimated"
+    },
+    "measure": {
+      "downTime": "Time dead",
+      "deadTempo": "Dead tempo",
+      "forcedResets": "Forced resets",
+      "objectivePresence": "Presence at the objective",
+      "jungleDiff": "Jungle vs the opponent",
+      "river": "River before 14:00",
+      "enemyJungle": "Enemy jungle before 14:00",
+      "offLane": "Off lane before 14:00",
+      "productiveLate": "Productive after 25:00",
+      "badRecalls": "Backs before a spawn"
+    },
+    "def": {
+      "downTime": "Share of the game spent dead, from 1:30. Each death costs its respawn, then the walk.",
+      "deadTempo": "Share of active time with no XP or gold taken, out of combat, preparing nothing: no walk to the next resource, no flank, no ward, no objective, no reward within 20 s. A lower bound: the timeline does not say when, in the minute, the CS was taken.",
+      "forcedResets": "Share of your visits to the base that follow a death rather than a chosen back. A back forced by low HP counts as chosen.",
+      "objectivePresence": "Share of the epic monsters (dragon, grubs, Herald, Baron, Elder) where you are in range of the pit when it falls, alive. The range covers the times your position cannot tell. It does not say whether being there was the right call.",
+      "jungleDiff": "Your jungle CS minus the opposing jungler’s at 15:00. Games played jungle only. The order of the camps cannot be read from the timeline.",
+      "river": "Share of time alive out of base spent in the river, from 1:30 to 14:00. Jungle and support.",
+      "enemyJungle": "Share of time alive out of base spent in the enemy jungle, from 1:30 to 14:00. Jungle and support. After 14:00 this time mostly measures who is winning.",
+      "offLane": "Share of time alive out of base spent out of your lane, from 1:30 to 14:00. Top, mid, ADC and support.",
+      "productiveLate": "Share of time alive out of base spent taking resources or fighting, after 25:00. Long enough games only.",
+      "badRecalls": "Share of your chosen backs started within 35 s before an epic monster spawns: you are not there when it opens. Not always a mistake (nobody contests it, HP too low)."
+    },
+    "basis": {
+      "time": "{{time}} per game, over {{count}} games.",
+      "count": "{{num}} out of {{den}}, over {{count}} games.",
+      "diff": "Average over {{count}} games played jungle. The range is that of the average.",
+      "frames": "{{time}} per game, over {{count}} games. Read on the exact positions of the timeline (one per minute): the range comes from the size of the sample.",
+      "minimap": "{{time}} per game, over {{count}} games. Read on the minimap of your recordings, every 5 s.",
+      "mixed": "{{time}} per game, over {{count}} games: {{frames}} on the exact positions of the timeline, {{minimap}} on the minimap."
+    },
+    "cls": {
+      "resource": "Resources",
+      "combat": "Combat",
+      "silent": "Silent tempo",
+      "idle": "Dead tempo",
+      "base": "Base",
+      "down": "Dead"
+    },
+    "silentBy": "Silent tempo:",
+    "reason": {
+      "transit": "walk to the resource",
+      "flank": "flank",
+      "objective": "objective set-up",
+      "vision": "vision",
+      "reward": "wait that paid off",
+      "setup": "set-up",
+      "gap": "beats"
+    },
+    "stretch": {
+      "title": "Stretches to review, longest first",
+      "none": "No dead tempo stretch in the ticked games.",
+      "later": "reward {{sec}} s later",
+      "uncertain": "uncertain position"
+    },
+    "zone": {
+      "own-base": "your base",
+      "enemy-base": "enemy base",
+      "top-lane": "top",
+      "mid-lane": "mid",
+      "bot-lane": "bot",
+      "top-river": "top river",
+      "bot-river": "bot river",
+      "own-jungle": "your jungle",
+      "enemy-jungle": "enemy jungle",
+      "unknown": "unknown place"
+    },
+    "recall": {
+      "none": "No back started just before a spawn in the ticked games.",
+      "line": "back {{sec}} s before {{objective}} ({{clock}})"
+    },
+    "objective": {
+      "dragon": "the dragon",
+      "elder": "the Elder",
+      "grubs": "the grubs",
+      "herald": "the Herald",
+      "baron": "the Baron"
+    },
+    "jungle": {
+      "at10": "Jungle CS gap at 10:00",
+      "camps": "Enemy camps taken per game"
+    },
+    "games": "Games ({{picked}} / {{total}})",
+    "all": "All",
+    "noneBtn": "None",
+    "w": "W",
+    "l": "L",
+    "minimap": "minimap",
+    "minimapHint": "Positions read on the minimap of your recording (one per second).",
+    "withoutTimeline": "{{count}} recent games without a cached timeline are not counted.",
+    "role": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MIDDLE": "Mid",
+      "BOTTOM": "ADC",
+      "UTILITY": "Support",
+      "NONE": "—"
     }
   },
   "statsAvg": {
@@ -3669,8 +3794,8 @@
           "mvp": "MVP of the week",
           "grinder": "Grinder of the week",
           "live": "leading this week",
-          "mvpValue_one": "{{value}} pts over {{count}} game",
-          "mvpValue_other": "{{value}} pts over {{count}} games",
+          "mvpValue_one": "{{value}} pts average over {{count}} team game",
+          "mvpValue_other": "{{value}} pts average over {{count}} team games",
           "grinderValue_one": "+{{value}} LP over {{count}} game",
           "grinderValue_other": "+{{value}} LP over {{count}} games",
           "addicted": "Addicted of the week",
@@ -3683,7 +3808,21 @@
             "all": "MVP + Grinder + Addicted"
           },
           "streak_one": "{{count}} week in a row",
-          "streak_other": "{{count}} weeks in a row"
+          "streak_other": "{{count}} weeks in a row",
+          "explain": {
+            "mvp": "Week of {{week}}. Each team game (3+ roster players on the same side, Solo/Duo or Flex) gets a score out of 100: KDA, KP, damage share, gold, CS and vision, each compared with the lobby and with the role played, plus 10 for a win. The MVP has the best average, with 3 team games minimum.",
+            "grinder": "Week of {{week}}. Solo/Duo LP won between the first and the last rank reading of the week.",
+            "addicted": "Week of {{week}}. Games played, every queue, remakes left out; 5 minimum."
+          },
+          "mvpGames_one": "{{count}} game",
+          "mvpGames_other": "{{count}} games",
+          "showRace": "See the ranking",
+          "hideRace": "Hide the ranking",
+          "raceEmpty": "No ranking kept for that week.",
+          "unit": { "mvp": "pts", "grinder": "LP", "addicted": "games" },
+          "gap": "{{gap}} behind",
+          "notQualified": "not enough to win",
+          "unknownPlayer": "Former player"
         },
         "lane": "Lane"
       },
@@ -5491,6 +5630,12 @@
         "complete": "100% reviewed"
       },
       "search": "Date or objective…",
+      "period": {
+        "label": "Period",
+        "month": "Last month",
+        "quarter": "Last 3 months",
+        "all": "All"
+      },
       "noMatch": "No session matches.",
       "autopilot": "No session objective (autopilot)",
       "counts": "{{games}} games · {{reviews}} reviews",
@@ -6329,7 +6474,8 @@
       "hours": "Time range",
       "mode": {
         "evening": "Evening (6 pm–6 am)",
-        "morning": "Morning (6 am–6 pm)"
+        "morning": "Daytime (6 am–6 pm)",
+        "global": "All day (6 am–5 am)"
       },
       "hoverAdd": "+ Add ({{h}}h)",
       "hoverFree": "+ Book",
@@ -8884,6 +9030,11 @@
     "unavailable": "Sharing micro-reviews with staff is not enabled on the server yet.",
     "empty": "No shared micro-review yet.",
     "vodAt": "VOD {{time}}",
+    "openAt": "Open the YouTube VOD at this moment",
+    "vodLink": "YouTube VOD",
+    "requestPov": "Ask for the POV",
+    "povPending": "POV requested",
+    "povAsked": "POV request added to the player's tasks",
     "validate": "Validate",
     "correct": "Correct",
     "validated": "Validated by the coach",
@@ -9897,6 +10048,13 @@
     "exampleLineIcon": "given up: {{verdict}}"
   },
   "recordPlayer": {
+    "sessions": {
+      "solo": "Solo session of {{date}}",
+      "team": "Team session",
+      "game": "game {{n}}/{{total}}",
+      "openSolo": "Open the solo session",
+      "openTeam": "Open the team session"
+    },
     "vs": "vs {{champion}}",
     "recordedBy": "recorded by {{source}}",
     "noOpponent": "Recording not linked to a game",
@@ -10119,6 +10277,7 @@
       "action": "Edit the file"
     },
     "detail": {
+      "playerSheet": "See their player sheet",
       "guestLine": "Guest, no Ascend account · {{region}} · {{state}}",
       "nameOnly": "Candidate with no linked Riot account",
       "found": "Riot account found",
@@ -11214,5 +11373,24 @@
       "prevYear": "Previous year",
       "nextYear": "Next year"
     }
+  },
+  "requestReview": {
+    "button": "Ask for a review",
+    "title": "Ask for a review · {{game}}",
+    "desc": "Your coach gets a task with your request; they are notified in Ascend, then reminded on Discord after 72 h.",
+    "group": "Group",
+    "moments": "Click a tagged mistake or event to add it with its timer:",
+    "auto": "auto",
+    "question": "What do you want the coach to review in particular, and at which timer of the game?",
+    "placeholder": "e.g. 13:19 — my trade at level 6, should I have backed off?",
+    "send": "Send to the coach",
+    "cancel": "Cancel",
+    "sent_one": "Request sent to your coach",
+    "sent_other": "Request sent to your {{count}} coaches"
+  },
+  "taskRequests": {
+    "openGame": "Open the game (File, clips and YouTube to upload it)",
+    "notOnPc": "This game is no longer on this PC.",
+    "video": "YouTube VOD of the game"
   }
 }

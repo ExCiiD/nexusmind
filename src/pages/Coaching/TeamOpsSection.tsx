@@ -12,6 +12,7 @@ import type { Task } from '@/lib/teamOps'
 import type { NameOf } from '@/hooks/useCollab'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupTasks } from '@/lib/groupQueries'
+import { TaskRequestDetails, useMarkTasksOpened } from '@/components/team/TaskRequestDetails'
 const NO_TASKS: Task[] = []
 
 interface Props { groups: Group[]; myUserId: string; nameOf: NameOf }
@@ -57,6 +58,8 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
   // Perf gain 3: the group's tasks, cached per group (shared with My space). A change here refetches every copy.
   const tasksQ = useCachedResource<Task[]>(groupKey(groupId, 'tasks'), () => window.api.tasksList(groupId))
   const items: Task[] | null = tasksQ.data ?? (tasksQ.failed ? NO_TASKS : null)
+  // 05/12: the tasks assigned to me that I see here count as opened (no Discord reminder).
+  useMarkTasksOpened(items, myUserId)
   const tasksError = tasksQ.error
   useEffect(() => { if (tasksError) toast({ title: t(collabErrorKey(tasksError)), variant: 'destructive' }) }, [tasksError]) // eslint-disable-line react-hooks/exhaustive-deps
   const reloadTasks = tasksQ.load
@@ -162,12 +165,15 @@ function TasksPanel({ groupId, isStaff, myUserId, nameOf, members }: {
                   const canToggle = isStaff || tsk.assigneeId === myUserId
                   const isDone = tsk.status === 'done'
                   return (
-                    <li key={tsk.id} className="group flex items-center gap-3 border-b border-rule px-3 py-2 last:border-b-0 hover:bg-raised">
+                    <li key={tsk.id} className="group flex items-start gap-3 border-b border-rule px-3 py-2 last:border-b-0 hover:bg-raised">
                       <button type="button" aria-pressed={isDone} aria-label={isDone ? t('teamOps.reopen') : t('teamOps.markDone')} disabled={!canToggle} onClick={() => canToggle && toggleStatus(tsk)}
                         className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors disabled:cursor-default', isDone ? 'border-win bg-win text-ground' : 'border-rule-strong hover:border-[var(--series-gold)]')}>
                         {isDone && <Check className="h-3 w-3" aria-hidden />}
                       </button>
-                      <span className={cn('min-w-0 flex-1 truncate text-[14px]', isDone ? 'text-ink-low line-through' : 'text-ink-hi')}>{tsk.title}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className={cn('block truncate text-[14px]', isDone ? 'text-ink-low line-through' : 'text-ink-hi')}>{tsk.title}</span>
+                        <TaskRequestDetails task={tsk} myUserId={myUserId} />
+                      </div>
                       {dueBadge(tsk)}
                       {tsk.assigneeId
                         ? <span title={nameOf(tsk.assigneeId)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[color-mix(in_oklab,var(--series-gold)_45%,var(--rule))] bg-raised text-[11px] font-bold text-ink-hi">{initials(tsk.assigneeId)}</span>

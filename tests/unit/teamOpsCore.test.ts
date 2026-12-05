@@ -18,7 +18,7 @@ describe('tasks', () => {
       error: null,
     })) } as never
     const out = await listTasks(sb, 'g1')
-    expect(out).toEqual([{ id: 't1', groupId: 'g1', title: 'Scout Rival', assigneeId: 'u2', dueDate: '2026-11-20', status: 'open', createdBy: 'u1', createdAt: 't', updatedAt: 't' }])
+    expect(out).toEqual([{ id: 't1', groupId: 'g1', title: 'Scout Rival', assigneeId: 'u2', dueDate: '2026-11-20', status: 'open', createdBy: 'u1', createdAt: 't', updatedAt: 't', kind: null, payload: null, openedAt: null }])
   })
 
   it('createTask inserts with null defaults for optional fields', async () => {

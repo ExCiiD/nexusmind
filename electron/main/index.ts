@@ -105,6 +105,10 @@ import { resumeReplayKeep } from './replayKeep'
 import { replayKeepOn, replayLaunchOn } from '../../src/lib/featureFlags'
 import { replayLog } from './replayLog'
 import { registerCollectiveStatsHandlers } from './ipc/collectiveStats.ipc'
+import { registerAwardCardHandlers } from './ipc/awardCard.ipc'
+import { shareExistingVods } from './gameVodShare'
+import { registerTaskRequestHandlers } from './ipc/taskRequests.ipc'
+import { registerRecordingContextHandlers } from './ipc/recordingContext.ipc'
 import { registerRefonteDataHandlers } from './ipc/refonte.ipc'
 import { registerTeamSessionHandlers } from './ipc/teamSession.ipc'
 import { registerTeamSessionReviewHandlers } from './ipc/teamSessionReview.ipc'
@@ -685,6 +689,11 @@ async function bootstrap() {
   registerBackupHandlers()
   registerTeamHandlers()
   registerCollectiveStatsHandlers()
+  registerAwardCardHandlers()
+  registerTaskRequestHandlers()
+  registerRecordingContextHandlers()
+  // 05/12: the games already on YouTube are shared with the staff once the app has settled (gameVodShare.ts).
+  setTimeout(() => { void shareExistingVods() }, 3 * 60_000)
   registerWeeklyAwardsHandlers()
   registerLaunchAtLoginHandlers()
   registerMistakeHandlers()
