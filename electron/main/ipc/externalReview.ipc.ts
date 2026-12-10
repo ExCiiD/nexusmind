@@ -6,7 +6,7 @@ import { homedir } from 'os'
 import { join } from 'path'
 import { existsSync, unlinkSync } from 'fs'
 import { z } from 'zod'
-import { validatedHandle, id as idSchema, localPath, shortText } from './validate'
+import { validatedHandle, id as idSchema, localPath, shortText, youtubeUrl } from './validate'
 import { isPersistablePath, rememberUserPickedFile, normalizeMediaPath, isUnderRoot } from '../mediaAccess'
 import { recordingManager } from '../recorder'
 
@@ -105,6 +105,7 @@ export function registerExternalReviewHandlers() {
         filePath: linkablePath,
         playerName: shortText(100).optional(),
         matchData: z.string().max(2_000_000).optional(),
+        youtubeUrl: youtubeUrl.optional(),
       }),
     ]),
     async (_event, data) => {
@@ -116,8 +117,8 @@ export function registerExternalReviewHandlers() {
       const now = new Date().toISOString()
 
       await prisma.$executeRawUnsafe(
-        `INSERT INTO "ExternalReview" (id, userId, title, objectiveId, objectiveIds, selectedKpiIds, filePath, playerName, matchData, timelineNotes, createdAt, updatedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+        `INSERT INTO "ExternalReview" (id, userId, title, objectiveId, objectiveIds, selectedKpiIds, filePath, youtubeUrl, playerName, matchData, timelineNotes, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
         id,
         user.id,
         data.title,
@@ -125,6 +126,7 @@ export function registerExternalReviewHandlers() {
         data.objectiveIds ?? '[]',
         data.selectedKpiIds ?? '[]',
         data.filePath || null,
+        data.youtubeUrl ?? null,
         data.playerName ?? null,
         data.matchData ?? null,
         now,
@@ -155,6 +157,8 @@ export function registerExternalReviewHandlers() {
         freeText: z.string().max(50_000).optional(),
         filePath: linkablePath,
         kpiScores: z.string().max(50_000).optional(),
+        /** '' clears it. */
+        youtubeUrl: z.union([z.literal(''), youtubeUrl]).optional(),
       }),
     ]),
     async (_event, id, data) => {
@@ -167,6 +171,7 @@ export function registerExternalReviewHandlers() {
       if (data.freeText !== undefined) { setClauses.push('freeText = ?'); values.push(data.freeText) }
       if (data.filePath !== undefined) { setClauses.push('filePath = ?'); values.push(data.filePath || null) }
       if (data.kpiScores !== undefined) { setClauses.push('kpiScores = ?'); values.push(data.kpiScores) }
+      if (data.youtubeUrl !== undefined) { setClauses.push('youtubeUrl = ?'); values.push(data.youtubeUrl || null) }
 
       values.push(id)
       await prisma.$executeRawUnsafe(

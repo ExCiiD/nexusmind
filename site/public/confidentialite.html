@@ -13,8 +13,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=130a4ec32d">
-<script src="/assets/site.js?v=fd012e2a69" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=c6d8b1ec88">
+<script src="/assets/site.js?v=ef2163ef80" defer></script>
 </head>
 <body class="is-legal">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -37,7 +37,7 @@
 <main id="main" tabindex="-1">
 <article class="legal wrap">
 <h1>Politique de confidentialité</h1>
-<p class="meta">Version 0.4 · mise à jour le 29 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
+<p class="meta">Version 0.5 · mise à jour le 6 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
 
 <h2>1. Qui est responsable de vos données</h2>
 <p>Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
@@ -66,12 +66,14 @@
     <tr><td>Check-ins de bien-être (énergie, humeur, sommeil, note facultative)</td><td>Uniquement si vous en remplissez <strong>et</strong> que vous avez accepté leur enregistrement (voir § 3 bis)</td><td>Votre suivi personnel ; partagés avec le staff d'un groupe <strong>seulement</strong> si vous l'activez pour ce groupe. Le staff peut recevoir une alerte si votre charge de jeu est élevée et que votre humeur baisse plusieurs jours de suite, uniquement si vous partagez vos statistiques <strong>et</strong> votre bien-être avec ce groupe.</td></tr>
     <tr><td>Notifications</td><td>Selon votre activité de groupe</td><td>Vous prévenir (commentaire reçu, objectif assigné, rappel de scrim).</td></tr>
     <tr><td>Signalements de bug et suggestions</td><td>Quand vous en envoyez un</td><td>Corriger et améliorer l'app. Le diagnostic technique n'est joint que si vous cochez la case ; il est expurgé des données personnelles.</td></tr>
-    <tr><td>Identifiant Discord et salon lié</td><td>Si votre équipe utilise le bot Discord et que vous liez votre compte</td><td>Répondre aux commandes du bot (planning, disponibilités, scrims). Si vous êtes membre du staff et avez lié votre compte, le bot peut aussi vous envoyer en message privé les absences et retours des joueurs. Les commandes de planning du bot sont visibles par les membres du serveur Discord lié à l'équipe.</td></tr>
+    <tr><td>Identifiant Discord et salon lié</td><td>Si votre équipe utilise le bot Discord et que vous liez votre compte</td><td>Répondre aux commandes du bot (planning, disponibilités, scrims). Si vous êtes membre du staff et avez lié votre compte, le bot peut aussi vous envoyer en message privé les absences et retours des joueurs, et les possibles indisponibilités signalées dans les check-ins de bien-être (jamais l'état ni sa valeur). Un joueur qui a lié son compte peut recevoir en message privé la question « Tu vas mieux ? » (§ 3 bis). Les commandes de planning du bot sont visibles par les membres du serveur Discord lié à l'équipe.</td></tr>
     <tr><td>Demande d'accès à la bêta : Riot ID, région, rôle principal, contact (pseudo Discord ou adresse e-mail), message facultatif, date de votre accord</td><td>Quand vous remplissez le formulaire « Demander l'accès » de ce site</td><td>Vous répondre et vous envoyer un code d'invitation, sur la base de votre consentement (case à cocher). Un avis est publié dans un salon Discord privé de l'équipe Ascend avec votre Riot ID, votre région et votre rôle seulement ; votre contact et votre message restent dans notre base. Pour limiter les abus, nous gardons une empreinte chiffrée (HMAC) de votre adresse IP (pour une adresse IPv6, de son préfixe /64), jamais l'adresse elle-même.</td></tr>
     <tr><td>Requêtes vers l'API Riot (Riot ID, identifiants de match)</td><td>À chaque récupération de données de jeu</td><td>Transmises par notre relais, qui ajoute la clé d'API et limite le volume par compte.</td></tr>
+    <tr><td>Tournois de l'équipe et leurs adversaires : nom des équipes, scores, tableau et poules, et pour les équipes que votre équipe peut rencontrer, le Riot ID et le rôle de leurs joueurs</td><td>Si le staff importe un tournoi depuis une page publique (Toornament, Leamateur ou un autre site : par le lien de la page, lu par notre relais Cloudflare, par l'extension de navigateur Ascend ou par un copier-coller) ou le saisit à la main</td><td>Préparer les matchs de l'équipe (adversaire du jour, OP.GG, scouting). Ces informations sont déjà publiées par l'organisateur du tournoi. Ascend ne les lit qu'à la demande du staff, page par page, et, à chaque import, ne garde le roster que des équipes que la vôtre peut encore croiser à ce moment-là.</td></tr>
   </tbody>
 </table>
 <p>Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD). Pour les check-ins de bien-être, qui sont des données de santé, leur <strong>enregistrement</strong> comme leur <strong>partage</strong> avec un groupe reposent sur votre consentement explicite (article 9.2.a), retirable à tout moment.</p>
+<p>Pour les joueurs adverses d'un tournoi, qui n'ont pas forcément de compte Ascend, la base légale est l'intérêt légitime de l'équipe à préparer ses matchs (article 6.1.f du RGPD). Ces données viennent des pages publiques du tournoi ; un joueur peut demander leur suppression à exciid501@gmail.com.</p>
 
 <h2>3 bis. Check-ins de bien-être : votre consentement</h2>
 <ul>
@@ -79,6 +81,7 @@
   <li>Le partage avec le staff d'un groupe est un <strong>second</strong> accord, distinct, à donner groupe par groupe (<em>Réglages de partage</em>).</li>
   <li>Vous pouvez retirer votre accord à tout moment dans <em>Réglages → Confidentialité</em> : vos check-ins sont alors <strong>supprimés</strong> de votre compte et cessent immédiatement d'être visibles par les groupes.</li>
   <li>Ascend n'utilise jamais ces données pour autre chose que votre suivi et celui de votre staff, quand vous l'avez choisi.</li>
+  <li><strong>Alertes sur le planning.</strong> L'échelle va de 0 (au plus bas) à 5. Si vous indiquez 2 ou moins, le coach et les managers des groupes avec lesquels vous <strong>partagez</strong> votre bien-être reçoivent une suggestion (par exemple décaler un scrim) qui nomme l'état concerné et sa valeur. Si vous indiquez 0 dans les 48 heures avant un événement auquel vous participez, cet événement est grisé dans le planning et le coach et les managers (le propriétaire s'il n'y a pas de manager) sont prévenus : avec l'état et sa valeur si vous partagez votre bien-être avec ce groupe, sinon <strong>seulement « possible indisponibilité »</strong>, sans aucun détail. Les messages qui suivent (annulation, remplacement, retour) ne disent jamais au staff si vous allez mieux : seulement que vous restez indisponible, n'avez pas confirmé votre présence ou êtes de nouveau disponible. La veille, Ascend vous demande si vous allez mieux, dans l'app et, si vous avez lié Discord, par message privé. Si vous répondez « Oui », l'événement redevient normal aussitôt. Si vous répondez « Non » ou ne répondez pas avant l'heure indiquée, un scrim est annulé (le staff est prévenu avant et peut le garder) et, quel que soit l'événement, le staff est prévenu qu'il faut un remplaçant. Les messages Discord ne contiennent jamais l'état ni sa valeur. Avant d'enregistrer un 0, l'app vous montre ce que le staff de chaque groupe verra. Ces alertes sont supprimées 30 jours après l'événement ; retirer votre consentement les supprime aussitôt, avec toutes les notifications de ces alertes, et désactiver le partage avec un groupe supprime celles de ce groupe.</li>
 </ul>
 
 <h2>4. Ce qui ne quitte jamais votre ordinateur</h2>
@@ -86,6 +89,7 @@
   <li><strong>Les vidéos</strong> de vos parties, clips et miniatures, sauf celles que vous publiez sur YouTube (§ 4 bis).</li>
   <li><strong>Le cache des matchs Riot</strong> et les statistiques détaillées calculées à partir de celui-ci.</li>
   <li><strong>Les replays extérieurs</strong> (.rofl d'autres équipes ou de tournois) que vous importez pour en faire une fiche : Ascend n'en copie pas le fichier, garde sur votre PC les statistiques de fin de partie, le chemin, la taille et l'empreinte du fichier, et n'envoie rien à Ascend ni à personne. Les exports CSV et PDF sont enregistrés là où vous le choisissez.</li>
+  <li><strong>L'extension de navigateur Ascend</strong> lit uniquement l'onglet que vous lui demandez de lire, au moment du clic, et transmet le résultat à l'application installée sur votre ordinateur. Elle n'a accès à aucun autre site ni onglet, n'envoie rien à Ascend ni à personne et écarte les adresses e-mail et numéros de téléphone visibles sur la page. Rien n'est enregistré dans le groupe avant que le staff confirme.</li>
   <li><strong>L'audio des débriefs</strong> : la transcription est faite par un modèle qui tourne sur votre PC.</li>
   <li>Les webhooks Discord personnels et les réglages propres à chaque PC (dossier d'enregistrement, qualité, apparence).</li>
 </ul>
@@ -101,7 +105,9 @@
 <ul>
   <li><strong>Vous seul</strong>, par défaut.</li>
   <li><strong>Le staff d'un groupe</strong> (coach, analyste, manager) voit vos reviews, micro-reviews et statistiques seulement si vous partagez ces catégories avec ce groupe.</li>
+  <li><strong>Groupes créés par un lien d'équipe (bêta).</strong> Le compte de l'équipe Ascend qui a créé le groupe en reste membre pendant la bêta, avec un rôle de staff (analyste par défaut), même après avoir transmis le rôle de propriétaire. Comme le reste du staff, il voit ce que vous partagez avec le staff (bien-être, reviews, notes et statistiques), selon vos réglages de partage. L'app vous en prévient dans ce groupe ; vous pouvez retirer ce partage à tout moment, et le propriétaire du groupe peut retirer ce compte.</li>
   <li><strong>Vos coéquipiers</strong> voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine) et les Riot ID de vos comptes secondaires liés, jamais vos reviews personnelles.</li>
+  <li><strong>Les membres du groupe</strong> voient les tournois de l'équipe, y compris les rosters adverses importés, jamais en dehors du groupe.</li>
   <li><strong>Sans connexion</strong> : toute personne qui a le lien d'un rapport partagé, l'adresse d'abonnement au calendrier ou l'adresse du logo de l'équipe. Le staff peut révoquer les deux premiers à tout moment.</li>
   <li>Vous pouvez quitter un groupe ou retirer un partage à tout moment ; l'accès cesse immédiatement.</li>
 </ul>
@@ -109,7 +115,7 @@
 <h2>6. Hébergeurs et destinataires</h2>
 <ul>
   <li><strong>Supabase</strong> : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés et calendriers. Hébergement Union européenne / Suisse (région Zurich).</li>
-  <li><strong>Cloudflare</strong> : relais vers l'API Riot Games, app web, bot Discord et ce site (réseau mondial).</li>
+  <li><strong>Cloudflare</strong> : relais vers l'API Riot Games, lecture des pages publiques de tournoi (Leamateur, Toornament) quand le staff importe un tournoi par son lien, app web, bot Discord et ce site (réseau mondial).</li>
   <li><strong>Riot Games</strong> : reçoit les requêtes d'API nécessaires, selon sa propre politique de confidentialité.</li>
   <li><strong>Discord</strong> : si vous utilisez cette intégration, et pour les demandes d'accès à la bêta : un avis (Riot ID, région, rôle) dans un salon privé de l'équipe Ascend.</li>
   <li><strong>YouTube (Google)</strong> : uniquement si vous connectez YouTube et y publiez une vidéo (§ 4 bis).</li>
@@ -127,6 +133,9 @@
   <li>Check-ins de bien-être : jusqu'au retrait de votre consentement ou à la suppression de votre compte.</li>
   <li>Rapports partagés et adresses de calendrier : jusqu'à leur révocation par le staff, ou la suppression du groupe.</li>
   <li>Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.</li>
+  <li>Rosters des équipes adverses d'un tournoi (Riot ID et rôles) : supprimés 6 mois après la fin du tournoi ; les noms d'équipes et les résultats restent dans l'historique du groupe.</li>
+  <li>Scouting des équipes adverses (fiches, rosters et champions scoutés) et dossiers adverses : supprimés automatiquement 1 mois après leur dernière modification ; un scrim prévu contre l'équipe garde sa fiche jusqu'à un mois après ce scrim.</li>
+  <li>Lien reçu de l'extension de navigateur : gardé 10 minutes au plus sur votre ordinateur, puis effacé, qu'il ait été utilisé ou non.</li>
   <li>Cache des parties Riot du relais : 90 jours.</li>
   <li>Signalements de bug : jusqu'à leur traitement, puis supprimés sur simple demande.</li>
   <li>Demandes d'accès à la bêta : 6 mois, puis supprimées automatiquement ; l'empreinte de l'adresse IP est effacée au bout de 2 jours. L'avis Discord (Riot ID, région, rôle) est supprimé automatiquement par notre bot avant la demande elle-même. Vous pouvez demander leur suppression plus tôt.</li>
@@ -151,7 +160,7 @@
 <p>Connexions chiffrées (HTTPS), session de l'application de bureau protégée par le trousseau de Windows, accès aux données contrôlé ligne par ligne côté serveur (chacun ne lit que ce qui lui est destiné ou partagé), clé d'API Riot jamais présente dans l'application. Les liens publics (rapports, calendrier) reposent sur des jetons longs et aléatoires : ne les partagez qu'avec les personnes concernées.</p>
 
 <h2>11. Modifications</h2>
-<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.3 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
+<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.5 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
 
 <h2>Mentions Riot Games</h2>
 <p lang="en">Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
@@ -159,7 +168,7 @@
 
 
 </main>
-<footer class="foot">
+<footer class="foot foot-art">
   <div class="wrap">
     <div class="foot-row">
       <p class="brand" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></p>

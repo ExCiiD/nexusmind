@@ -5,6 +5,22 @@ import { join } from 'path'
 import { ensureRecordingsDir, getFfmpegBinaryPath, getFileSize, QUALITY_HEIGHT, type RecordingSettings } from './recorder'
 import { concatArgs, concatListText, remuxArgs, type RecordingSegment, type RemuxMode } from './remuxCore'
 import { trackChild } from './busyWork'
+import { DEFAULT_MIC_PROCESSING } from '../../src/lib/micProcessingPref'
+
+/**
+ * 10/12: the mic part of the capture window's start message. The WGC capture used to open the default mic whatever
+ * the settings said (switch off and chosen device ignored); it now gets the switch, the device name and the
+ * « Traitement du micro » setting (gate + compressor, src/wgc-capture.ts).
+ */
+function micPayload(settings: RecordingSettings) {
+  return {
+    micEnabled: settings.audioMicEnabled ?? true,
+    micDeviceName: settings.audioMicDevice ?? null,
+    micProcessing: settings.micProcessing ?? DEFAULT_MIC_PROCESSING,
+    // 10/12 (team replay review): the PC's sound left out when the coach chose « Micro seul ».
+    desktopAudio: settings.captureDesktopAudio !== false,
+  }
+}
 
 /**
  * 29/11/2026: the recorder's events also go to `<userData>/logs/recording.log` (the main console is not kept): the 0:08
@@ -159,6 +175,8 @@ export class WgcRecorder {
       if (!this.isRecording) return null
       const chosen = await this.pickSource().catch(() => null)
       // Only the game window: never fall back to the whole screen in the middle of a game.
+      // 10/12: a whole-display review capture asks for its display again.
+      if (this.lastSettings.captureDisplayId) return chosen?.kind === 'screen' ? chosen.source.id : null
       return chosen?.kind === 'window' ? chosen.source.id : null
     })
 
@@ -270,6 +288,7 @@ export class WgcRecorder {
       bitrateKbps,
       sourceId: chosenSource.id,
       mainWindowId: win.webContents.id,
+      ...micPayload(settings),
     })
     this.lastSourceName = chosenSource.name
 
@@ -296,6 +315,13 @@ export class WgcRecorder {
     // survives those transitions (same technique OBS uses for "Window Capture
     // (WGC)" on FSE games).
     const primary = screen.getPrimaryDisplay()
+    // 10/12 (team replay review): the whole display the coach chose, never the game window.
+    const wanted = this.lastSettings.captureDisplayId
+    if (wanted) {
+      const screens = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      const display = screens.find((s) => String(s.display_id) === String(wanted))
+      return display ? { source: display, kind: 'screen' } : null
+    }
     const [screenSources, windowSources] = await Promise.all([
       desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }),
       desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }),
@@ -330,8 +356,9 @@ export class WgcRecorder {
       for (let attempt = 1; attempt <= RESUME_TRIES; attempt++) {
         if (!this.isRecording || this.isStopping) break
         // 01/12/2026: only the game window, never the whole screen (it filmed the desktop for ~2 s at a game's end).
+        // 10/12: except a whole-display review capture, which resumes on its display.
         const picked = await this.pickSource().catch(() => null)
-        const chosen = picked?.kind === 'window' ? picked : null
+        const chosen = picked?.kind === (this.lastSettings.captureDisplayId ? 'screen' : 'window') ? picked : null
         const win = await this.ensureCaptureWindow().catch(() => null)
         if (chosen && win && this.isRecording && !this.isStopping) {
           const first = this.segments[0]?.path ?? this.currentFilePath ?? ''
@@ -350,6 +377,7 @@ export class WgcRecorder {
             bitrateKbps: ENCODER_BITRATE_KBPS[recordQuality] ?? 8000,
             sourceId: chosen.source.id,
             mainWindowId: win.webContents.id,
+            ...micPayload(this.lastSettings),
           })
           if (await started) {
             recLog(`capture resumed (try ${attempt}) → ${path} source="${chosen.source.name}"${chosen.source.name !== this.lastSourceName ? ' (new source)' : ''}`)
@@ -375,7 +403,30 @@ export class WgcRecorder {
     }
   }
 
+  /** 10/12 (team replay review): paused, the recording keeps its file; the paused time is left out of it. */
+  private paused = false
+
+  pauseRecording(): boolean {
+    if (!this.isRecording || this.isStopping || this.paused || !this.segmentActive) return false
+    this.captureWindow?.webContents.send('wgc:pause')
+    this.paused = true
+    recLog('pause')
+    return true
+  }
+
+  resumeRecording(): boolean {
+    if (!this.isRecording || this.isStopping || !this.paused) return false
+    this.captureWindow?.webContents.send('wgc:resume')
+    this.paused = false
+    recLog('resume')
+    return true
+  }
+
+  isPaused(): boolean { return this.isRecording && this.paused }
+
   stopRecording(): string | null {
+    // A paused recorder stops as usual (MediaRecorder flushes from the paused state).
+    this.paused = false
     this.isStopping = true
 
     if (!this.isRecording) {

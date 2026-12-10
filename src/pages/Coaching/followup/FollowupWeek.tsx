@@ -1,3 +1,4 @@
+import { HeatmapCarousel } from '@/components/team/HeatmapCarousel'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -142,7 +143,7 @@ function AgendaCard({ ctx }: { ctx: FollowupCtx }) {
       {!next ? (
         <div className="space-y-2">
           <p className="text-[13px] text-ink">{t('followup.empty.session')}</p>
-          <Button size="sm" variant="outline" className="h-8" onClick={() => navigate('/management?tab=planning')}>{t('followup.empty.openPlanning')}</Button>
+          <Button size="sm" variant="outline" className="h-8" onClick={() => navigate('/planning')}>{t('followup.empty.openPlanning')}</Button>
         </div>
       ) : !agenda || agenda.items.length === 0 ? (
         <div className="space-y-2">
@@ -151,8 +152,9 @@ function AgendaCard({ ctx }: { ctx: FollowupCtx }) {
         </div>
       ) : (
         <>
-          <FitList more={(n) => t('followup.agenda.moreItems', { n })}>
-            {agenda.items.map((it) => <AgendaRow key={it.id} item={it} />)}
+          {/* 07/12 audit (1024: the first line was cut under « +3 autres éléments »): one-line rows, room for one at least. */}
+          <FitList className="min-h-16" more={(n) => t('followup.agenda.moreItems', { n })}>
+            {agenda.items.map((it) => <AgendaRow key={it.id} item={it} oneLine />)}
           </FitList>
           <p className={'hidden shrink-0 pt-1.5 text-[12px] text-ink-low min-[1200px]:block'}>
             {agenda.visibleToPlayers
@@ -242,14 +244,33 @@ export function PulseCard({ ctx }: { ctx: FollowupCtx }) {
   )
 }
 
+type KpisView = 'kpis' | 'maps'
+const KPIS_VIEW_KEY = 'ascend.followup.kpisView'
+
 function KpisCard({ ctx }: { ctx: FollowupCtx }) {
   const { t } = useTranslation()
   const fmt = useKpiFormat()
   const kpis = ctx.data.kpis.slice(0, 2)
+  // 10/12: the heatmap carousel (the same as Stats collectives › Récap), this week against the weeks before, as a second
+  // view of this panel: the page keeps one screen at 1024 and 1440.
+  const heats = ctx.data.heats
+  const [view, setViewState] = useState<KpisView>(() => { try { return localStorage.getItem(KPIS_VIEW_KEY) === 'maps' ? 'maps' : 'kpis' } catch { return 'kpis' } })
+  const setView = (v: KpisView) => { setViewState(v); try { localStorage.setItem(KPIS_VIEW_KEY, v) } catch { /* convenience */ } }
+  const shown: KpisView = heats ? view : 'kpis'
+  const switcher = heats && (
+    <div role="tablist" aria-label={t('followup.kpis.views')} className="flex overflow-hidden rounded-md border border-rule">
+      {(['kpis', 'maps'] as const).map((v) => (
+        <button key={v} type="button" role="tab" aria-selected={shown === v} onClick={() => setView(v)}
+          className={cn('h-7 px-2.5 text-[12px] font-medium', shown === v ? 'bg-[var(--series-gold)]/15 text-ink-hi' : 'text-ink-low hover:text-ink')}>
+          {t(`followup.kpis.view.${v}`)}
+        </button>
+      ))}
+    </div>
+  )
   return (
-    <Panel grow title={t('followup.kpis.title')} meta={t('followup.kpis.meta')} testId="followup-kpis"
-      action={ctx.data.kpis.length > 0 && <Button size="sm" variant="outline" className="h-7" onClick={() => ctx.goTab('points')}>{t('followup.kpis.all')}</Button>}>
-      {kpis.length === 0 ? (
+    <Panel grow title={shown === 'maps' ? t('followup.kpis.mapsTitle') : t('followup.kpis.title')} meta={shown === 'maps' ? t('followup.kpis.mapsMeta') : t('followup.kpis.meta')} testId="followup-kpis"
+      action={<>{switcher}{shown === 'kpis' && ctx.data.kpis.length > 0 && <Button size="sm" variant="outline" className="h-7" onClick={() => ctx.goTab('points')}>{t('followup.kpis.all')}</Button>}</>}>
+      {shown === 'maps' && heats ? <HeatmapCarousel heats={heats.thisWeek} compare={heats.before} bare className="min-h-0 flex-1" /> : kpis.length === 0 ? (
         <KpiEmpty ctx={ctx} />
       ) : kpis.map((k, i) => (
         <div key={k.id} className={cn('flex min-h-0 flex-1 flex-col', i > 0 && 'mt-2 hidden min-[1200px]:flex')}>
@@ -324,7 +345,7 @@ function FollowupWeekEmpty({ ctx }: { ctx: FollowupCtx }) {
       <Panel title={t('followup.agenda.nextShort')} action={<ExampleTag />} className="md:min-h-0">
         <p className="text-[14px] font-medium text-ink-hi">{t('followup.empty.sessionTitle')}</p>
         <p className="mt-1 text-[12px] text-ink-low">{t('followup.empty.sessionWhy')}</p>
-        <Button size="sm" variant="outline" className="mt-2 h-8 self-start" onClick={() => navigate('/management?tab=planning')}>{t('followup.empty.openPlanning')}</Button>
+        <Button size="sm" variant="outline" className="mt-2 h-8 self-start" onClick={() => navigate('/planning')}>{t('followup.empty.openPlanning')}</Button>
         <div className="mt-2 min-h-0 flex-1 overflow-hidden opacity-[.38]" aria-hidden>
           {(['vod', 'point', 'resource', 'text', 'vod'] as const).map((kind, i) => (
             <div key={i} className={ghostRow}><KindChip kind={kind} /><span className="flex-1 text-ink-hi">{t(`followup.ex.a${i + 1}`)}</span></div>

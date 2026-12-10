@@ -5,6 +5,7 @@ import { Hourglass } from 'lucide-react'
 import { EmptyState } from '@/components/ui/data-state'
 import type { TeamGameSource, TeamGameTimeline } from '@/lib/analyst'
 import { summarizeTeamObjectives } from '@/lib/teamTimelineCore'
+import { timelineOfRecord, type TeamGameRecord } from '@/lib/teamRecapCore'
 import { DEFAULT_OBJECTIVES_FILTERS, toTeamObjectivesFilters, type ObjectivesFilterState } from '@/lib/analystViews'
 import { ObjectivesView, type ObjectivesState } from './ObjectivesView'
 import { analystErrorText, isMissingTableError } from './analystErrors'
@@ -15,11 +16,19 @@ import { analystErrorText, isMissingTableError } from './analystErrors'
  * them up with summarizeTeamObjectives. Summaries already read stay in memory while the tab is open, so changing a
  * filter only reads the games not seen yet.
  */
-export function TeamObjectivesTab({ groupId, page, aside }: {
+export function TeamObjectivesTab({ groupId, page, aside, records, lead, onOpenGame, onOpenEvent }: {
   groupId: string
   /** Lot 20: the Stats collectives filter bar (source, period); the tab then keeps only its side switch. */
   page?: { source: 'all' | TeamGameSource; period: '7d' | '30d' | 'split' | 'season' }
   aside?: ReactNode
+  /**
+   * v2 (10/12): the page's games (every game played together, flex before Ascend included, after the shared filters).
+   * Given, the tab sums them instead of listing the team sessions' games; null while they load.
+   */
+  records?: TeamGameRecord[] | null
+  lead?: { label: string; node: ReactNode }
+  onOpenGame?: (gameId: string) => void
+  onOpenEvent?: (gameId: string, atSec: number) => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -36,7 +45,16 @@ export function TeamObjectivesTab({ groupId, page, aside }: {
 
   useEffect(() => { cache.current.clear() }, [groupId])
 
+  const fromRecords = records !== undefined
   useEffect(() => {
+    if (!fromRecords) return
+    if (!records) { setState({ kind: 'loading', done: 0, total: 0 }); return }
+    const read = records.filter((r) => r.hasTimeline).map(timelineOfRecord)
+    setState({ kind: 'ready', summary: summarizeTeamObjectives(read, { sources: ['flex', 'scrim', 'tournament'], side: filters.side }), unavailable: records.length - read.length })
+  }, [fromRecords, records, filters.side])
+
+  useEffect(() => {
+    if (fromRecords) return
     let alive = true
     setState({ kind: 'loading', done: 0, total: 0 })
     ;(async () => {
@@ -65,7 +83,7 @@ export function TeamObjectivesTab({ groupId, page, aside }: {
       }
     })()
     return () => { alive = false }
-  }, [groupId, teamFilters, attempt, t])
+  }, [groupId, teamFilters, attempt, t, fromRecords])
 
   if (missingTable) {
     return <EmptyState icon={Hourglass} title={t('analyst.common.notDeployedTitle')} description={t('analyst.common.notDeployed')} />
@@ -77,9 +95,12 @@ export function TeamObjectivesTab({ groupId, page, aside }: {
       onFiltersChange={setFilters}
       onRetry={() => setAttempt((n) => n + 1)}
       onWiden={() => setFilters((f) => ({ ...f, period: '30d' }))}
-      onOpenPlanning={() => navigate('/management?tab=planning')}
+      onOpenPlanning={() => navigate('/planning')}
       embedded={!!page}
       aside={aside}
+      lead={lead}
+      onOpenGame={onOpenGame}
+      onOpenEvent={onOpenEvent}
     />
   )
 }

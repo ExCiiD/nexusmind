@@ -18,14 +18,16 @@
  *   SUPABASE_JWT_SECRET  secret — only if the project still signs JWTs with
  *                                 the legacy shared secret (HS256)
  *   RIOT_APP_LIMITS, INTERACTIVE_RESERVE  vars — the budget (budgetObject.ts)
+ *   TOORNAMENT_API_KEY   secret — Tournois v2: the bracket import's Toornament key (bracketRoute.ts, /bracket/...)
  */
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 import { handleRequest, type BudgetGate, type R2CostGuard, type ResponseStore, type HandlerEnv } from './handler'
 import { R2_GUARD_NAME, type BudgetObjectEnv } from './budgetObject'
+import { BRACKET_PREFIX, handleBracket, type BracketEnv } from './bracketRoute'
 
 export { RiotBudgetObject } from './budgetObject'
 
-export interface Env extends HandlerEnv, BudgetObjectEnv {
+export interface Env extends HandlerEnv, BudgetObjectEnv, BracketEnv {
   SUPABASE_URL: string
   SUPABASE_JWT_SECRET?: string
   MATCH_STORE?: R2Bucket
@@ -95,6 +97,13 @@ function budgetGate(ns: DurableObjectNamespace): BudgetGate {
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Tournois v2: the external-bracket import (read-only, its own limit; docs/notes/IMPORT_BRACKET_05-12.md).
+    if (req.method !== 'OPTIONS' && new URL(req.url).pathname.startsWith(BRACKET_PREFIX)) {
+      return handleBracket(req, env, {
+        verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean } | null>,
+        fetchUpstream: (url, init) => fetch(url, init),
+      })
+    }
     return handleRequest(req, env, {
       verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean } | null>,
       fetchRiot: (url, init) => fetch(url, init),

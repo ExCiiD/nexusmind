@@ -22,6 +22,7 @@ import { pickNewest, PICK_CONCURRENCY, PICK_DEADLINE_MS } from '../matchHistoryP
 import { isOffSessionSession } from '../offSessionGames'
 import { liveTeamSessions } from '../teamRoutingCore'
 import { soloSessionPlayerStats } from '../soloPlayerStats'
+import { personalReviewSessionGoals } from './personalReview.ipc'
 
 /**
  * Completes a session: status, optional conclusion/summary, XP, session-count
@@ -31,6 +32,8 @@ import { soloSessionPlayerStats } from '../soloPlayerStats'
 export async function endSessionCore(id: string, manualSummary?: string, sessionConclusion?: string, opts: { completedAssignmentIds?: string[] } = {}) {
   const prisma = getPrisma()
 
+  // 10/12: a session turned into an unplanned team session ends it too (never blocks the local end).
+  void import('../unplannedTeamSession').then((m) => m.endLinkedTeamSession(id)).catch(() => {})
   const session = await prisma.session.update({
     where: { id },
     data: {
@@ -103,7 +106,21 @@ export async function startAutoSession(): Promise<{ id: string; created: boolean
       console.log('[session] team session live: no automatic solo session')
       return null
     }
-    const created = await prisma.session.create({ data: { userId: user.id, objectiveId: '', autoStarted: true } })
+    // 10/12/2026 (« Faire mon propre bilan »): the latest finished personal review gives the session its objectives,
+    // the fundamentals and KPIs of the plan running today and the free KPIs of its focus.
+    const goals = await personalReviewSessionGoals(user.id).catch(() => null)
+    const created = await prisma.session.create({
+      data: {
+        userId: user.id, objectiveId: '', autoStarted: true,
+        ...(goals ? {
+          objectiveId: goals.objectiveIds[0] ?? '',
+          objectiveIds: JSON.stringify(goals.objectiveIds),
+          selectedKpiIds: JSON.stringify(goals.selectedKpiIds),
+          customObjectives: JSON.stringify(normalizeCustomObjectives(goals.customObjectives)),
+          personalReviewId: goals.reviewId,
+        } : {}),
+      },
+    })
     console.log(`[session] started automatically (${created.id})`)
     return { id: created.id, created: true }
   } catch (err) {
@@ -166,7 +183,7 @@ export function registerSessionHandlers() {
     }
     const include = { games: { include: { review: true } } }
     const session = adopted
-      ? await prisma.session.update({ where: { id: adopted.id }, data: { ...sessionFields, autoStarted: false }, include })
+      ? await prisma.session.update({ where: { id: adopted.id }, data: { ...sessionFields, autoStarted: false, personalReviewId: null }, include })
       : await prisma.session.create({
         data: {
           userId: user.id,
@@ -563,6 +580,10 @@ export function registerSessionHandlers() {
     }
     if (data.customNote !== undefined) {
       updateData.customNote = data.customNote || null
+    }
+    // 10/12/2026: the player changed the objectives the personal review gave: they are his own now.
+    if (data.objectiveIds !== undefined || data.customObjectives !== undefined || data.selectedKpiIds !== undefined) {
+      updateData.personalReviewId = null
     }
 
     const session = await prisma.session.update({

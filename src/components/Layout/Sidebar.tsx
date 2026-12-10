@@ -19,7 +19,9 @@ import {
   Briefcase,
   Shield,
   History as HistoryIcon,
+  ShieldAlert,
   FolderInput,
+  ScrollText,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
@@ -144,59 +146,67 @@ export function Sidebar() {
   })()
 
   const path = location.pathname
-  // 05/12 (user): « Planning » has its own entry (it replaced « Essais », which stays a tab of Management).
-  const onPlanning = new URLSearchParams(location.search).get('tab') === 'planning'
+  // 05/12 (user): « Planning » has its own entry (it replaced « Essais », which stays a tab of Management); since 06/12
+  // it is its own page, /planning.
   const endedSessionOpen = useSessionNavStore((s) => s.endedSessionOpen)
   // § 18.2: without a group, the team section is one « Équipe » entry (/team: « Rejoins une équipe »).
   const collab = useCollab()
   const noGroup = collab.available && !collab.loading && collab.groups.length === 0
+  // Lot 21 (desktop only). 10/12 (user: « outside replays ne sert que pour les rofl. les reviews externes de lien youtube
+  // se font sur review externes »): an external review (/external-review/…) lights « Revue » (its « Reviews externes »
+  // tab), never « Replays extérieurs », which is for the .rofl replays only.
+  const hasExternal = typeof (window.api as { externalList?: unknown }).externalList === 'function'
   const navGroups: NavGroup[] = [
     {
       id: 'practice',
       items: [
-        { to: '/', icon: LayoutDashboard, label: t('nav.dashboard'), active: path === '/' },
+        { to: '/', icon: LayoutDashboard, label: t('nav.dashboard'), active: path === '/', tour: 'dashboard' },
         { to: '/plan', icon: ListTodo, label: t('nav.plan'), badge: planObjectives > 0 ? { text: t('nav.objBadge', { count: planObjectives }), tone: 'dim' } : undefined },
+        // 10/12/2026 « Fiches matchup »: the player's boards, one per champion and lane.
+        ...(typeof (window.api as { matchupsList?: unknown }).matchupsList === 'function' ? [{ to: '/matchups', icon: ScrollText, label: t('nav.matchups') }] : []),
         { to: '/session', icon: Swords, label: t('nav.session'), dot: activeSession ? 'live' : undefined },
-        { to: '/record', icon: Film, label: t('nav.record'), status: isRecording ? 'rec' : user?.autoRecord ? 'auto' : undefined },
+        { to: '/record', icon: Film, label: t('nav.record'), tour: 'record', status: isRecording ? 'rec' : user?.autoRecord ? 'auto' : undefined },
       ],
     },
     {
       id: 'analysis',
       items: [
-        { to: '/review', icon: FileSearch, label: t('nav.review'), active: path.startsWith('/review') || path.startsWith('/external-review'), badge: badges.toReview > 0 ? { text: t('nav.toReviewBadge', { count: badges.toReview }), tone: 'dim' } : undefined },
+        { to: '/review', icon: FileSearch, label: t('nav.review'), tour: 'review', active: path.startsWith('/review') || path.startsWith('/external-review'), badge: badges.toReview > 0 ? { text: t('nav.toReviewBadge', { count: badges.toReview }), tone: 'dim' } : undefined },
         { to: '/history', icon: ClipboardList, label: t('nav.history') },
         // "Statistiques" covers the stats page, per-game stats, lane phase and fundamentals progression.
-        { to: '/stats', icon: TrendingUp, label: t('nav.statistics'), active: (path.startsWith('/stats') && !path.startsWith('/stats/mistakes')) || path.startsWith('/analytics') || path.startsWith('/lane-phase') },
+        { to: '/stats', icon: TrendingUp, label: t('nav.statistics'), tour: 'stats', active: (path.startsWith('/stats') && !path.startsWith('/stats/mistakes')) || path.startsWith('/analytics') || path.startsWith('/lane-phase') },
         { to: '/stats/mistakes', icon: AlertTriangle, label: t('nav.mistakeLab') },
         // Lot 21: outside games' sheets (.rofl of pros, tournaments, an opponent), desktop only.
-        ...(typeof (window.api as { externalList?: unknown }).externalList === 'function' ? [{ to: '/external', icon: FolderInput, label: t('nav.external') }] : []),
+        ...(hasExternal ? [{ to: '/external', icon: FolderInput, label: t('nav.external'), active: path.startsWith('/external') && !path.startsWith('/external-review') }] : []),
       ],
     },
     {
       id: 'team',
       items: noGroup ? [
-        { to: '/team', icon: Users, label: t('nav.joinTeam'), active: path === '/team' },
+        { to: '/team', icon: Users, label: t('nav.joinTeam'), active: path === '/team', tour: 'join-team' },
       ] : [
         // One group drives these four pages (the switcher in each header).
-        // Team sessions are launched from Management's planning and return there.
+        // Team sessions are launched from the Planning and return there.
         // The Team Lobby first (user request, 21/11/2026).
-        { to: '/team-space', icon: Shield, label: t('nav.teamSpace') },
-        // A finished session's page lights « Sessions d'équipe »; a scheduled or live one, Management.
-        { to: '/management', icon: Briefcase, label: t('nav.management'), active: (path.startsWith('/management') && !onPlanning) || (path.startsWith('/team-session/') && !endedSessionOpen) },
+        { to: '/team-space', icon: Shield, label: t('nav.teamSpace'), tour: 'team-space' },
+        // A finished session's page lights « Sessions d'équipe »; a scheduled or live one, the Planning (06/12).
+        { to: '/management', icon: Briefcase, label: t('nav.management'), active: path.startsWith('/management'), tour: 'management' },
         { to: '/coaching', icon: GraduationCap, label: t('nav.coaching') },
-        { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' },
+        { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team', tour: 'team-stats' },
         // § 15: the history of the group's team sessions, under Stats collectives.
-        { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
+        { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), tour: 'team-sessions', active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
+        // 05/12: the Team Mistake Lab (games played by 5 players of the roster).
+        { to: '/team-lab', icon: ShieldAlert, label: t('nav.teamLab') },
         // 02/12: « Bilan des sessions » is inside « Sessions d'équipe » (/sessions-review redirects there).
-        { to: '/management?tab=planning', icon: CalendarDays, label: t('nav.planning'), active: path.startsWith('/management') && onPlanning },
+        { to: '/planning', icon: CalendarDays, label: t('nav.planning'), tour: 'planning', active: path.startsWith('/planning') || (path.startsWith('/team-session/') && !endedSessionOpen) },
       ],
     },
     {
       id: 'account',
       items: [
         { to: '/profile', icon: UserCircle, label: t('nav.profile') },
-        { to: '/settings', icon: Settings, label: t('nav.settings') },
-        { to: '/help', icon: HelpCircle, label: t('nav.help') },
+        { to: '/settings', icon: Settings, label: t('nav.settings'), tour: 'settings' },
+        { to: '/help', icon: HelpCircle, label: t('nav.help'), tour: 'help' },
       ],
     },
   ]
@@ -299,6 +309,8 @@ interface NavItem {
   badge?: { text: string; tone: 'dim' | 'strong' }
   dot?: 'live'
   status?: 'rec' | 'auto'
+  /** 10/12: the guided tour's anchor (src/components/Tour), a stable `data-tour` attribute with no style of its own. */
+  tour?: string
 }
 interface NavGroup { id: 'practice' | 'analysis' | 'team' | 'account'; items: NavItem[] }
 
@@ -309,11 +321,15 @@ function SidebarLink({ item }: { item: NavItem }) {
     <NavLink
       to={item.to}
       end={item.to === '/'}
+      data-tour={item.tour}
       className={({ isActive }) => {
         const on = item.active ?? isActive
         return cn(
           'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-          on ? 'bg-sidebar-active font-semibold text-sidebar-active-text before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-brand' : 'font-medium text-ink hover:bg-sidebar-hover hover:text-ink-hi',
+          // 10/12 final check (« Coque »: gold text on an opaque gold-brown block on Obsidian): the active tint is
+          // the palette's active colour thinned into the sidebar's ground on dark palettes, so its text keeps a strong
+          // contrast; light palettes keep their tint (thinned, it would match the hover grey).
+          on ? 'bg-[light-dark(var(--sidebar-active),color-mix(in_srgb,var(--sidebar-active)_45%,var(--sidebar-bg)))] font-semibold text-sidebar-active-text before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-brand' : 'font-medium text-ink hover:bg-sidebar-hover hover:text-ink-hi',
         )
       }}
     >

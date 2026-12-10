@@ -20,6 +20,15 @@ export const AWARD_CARDS_BUCKET = 'award-cards'
 export const CARD_WAIT_MS = 48 * 3_600_000
 /** The card picture's size (the Lobby card's 4:7 box, sharp on Discord). */
 export const AWARD_CARD_SIZE = { width: 480, height: 840 } as const
+/**
+ * 10/12 (user: « l'image doit être UNIQUEMENT la carte »): the picture is the card alone, at AWARD_CARD_SIZE.width,
+ * transparent outside its silhouette. The award frame's crown rises above the card (AwardFrame « over », up to ~19 % of
+ * the card's width for the triple frame), so the height is the card's 840 plus that crown: 840 to this.
+ */
+export const AWARD_CARD_MAX_HEIGHT = 960
+/** Whether a stored picture has the size the app draws (the bot posts nothing else). */
+export const isAwardCardSize = (width: number, height: number) =>
+  width === AWARD_CARD_SIZE.width && height >= AWARD_CARD_SIZE.height && height <= AWARD_CARD_MAX_HEIGHT
 
 export interface WeekAwardRow {
   kind: AwardKind

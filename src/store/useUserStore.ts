@@ -38,6 +38,8 @@ interface User {
   autoYoutubeUpload?: unknown
   /** Lot 25: 'auto' | '24h' | '12h' (src/lib/clockFormatPref.ts), synced. Absent on the web (localStorage there). */
   clockFormat?: unknown
+  /** 10/12: « Traitement du micro » { enabled, intensity } (src/lib/micProcessingPref.ts), synced. */
+  micProcessing?: unknown
   recordAudioDesktop: boolean
   recordAudioDesktopDevice: string | null
   recordAudioMic: boolean

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   computeResult, finishTournament, listTournaments, notReady, saveMatch, saveTournament, setResult, stageColumns, stageOfMatch,
-  tournamentLogoUrl, tournamentPayload, trophiesOf, uploadTournamentLogo,
+  hasTournamentsV2, legacyTournamentPayload, tournamentLogoUrl, tournamentPayload, trophiesOf, uploadTournamentLogo,
 } from '../../src/lib/tournamentsCore'
 import { canManageTournaments } from '../../src/lib/permissions'
 import type { Stage } from '../../src/lib/bracketCore'
@@ -52,7 +52,7 @@ describe('reads', () => {
     }
     const sb = { from: vi.fn((t: string) => chain({ data: rows[t], error: null })) } as never
     const b = await listTournaments(sb, 'g')
-    expect(b?.tournaments[0]).toMatchObject({ kind: 'regular', bracketSize: 8, reminderHour: 18 })
+    expect(b?.tournaments[0]).toMatchObject({ kind: 'regular', bracketSize: 8, reminderHour: 18, teamCount: null, boByPhase: null, importSource: null })
     expect(b?.matches[0].stage).toEqual({ phase: 'lower', roundFromEnd: 3 })
     expect(b?.teams[0].players).toEqual([{ riotId: 'A#EUW', role: 'MID' }])
     expect(b?.records[0]).toMatchObject({ gamesPlayed: 2, gamesTotal: 3 })
@@ -66,7 +66,42 @@ describe('writes', () => {
     const p = tournamentPayload({ kind: 'oneshot', format: 'league', bracketSize: 8, startsOn: '2026-01-01', endsOn: '2026-01-02', reminderWeekday: 3, reminderHour: 20, gamesPerWeek: 2 })
     expect(p).toMatchObject({ bracket_size: null, reminder_weekday: null, reminder_hour: null, games_per_week: null, status: 'planned', default_bo: 'bo3' })
     const r = tournamentPayload({ kind: 'regular', format: 'double_elim', bracketSize: 8, startsOn: '2026-01-01', endsOn: '2026-03-01', reminderWeekday: 3, reminderHour: 20 })
-    expect(r).toMatchObject({ bracket_size: 8, reminder_weekday: 3, reminder_hour: 20, games_per_week: 1 })
+    expect(r).toMatchObject({ bracket_size: 8, reminder_weekday: 3, reminder_hour: 20, games_per_week: null, team_count: null, bo_by_phase: null, import_source: null })
+  })
+
+  it('Tournois v2: a draft, the team count, the formats per phase and the import source', () => {
+    const draft = tournamentPayload({ kind: 'regular', name: ' Ligue ', startsOn: '2026-12-07', endsOn: '2027-02-14' })
+    expect(draft).toMatchObject({ name: 'Ligue', format: null, bracket_size: null, team_count: null, games_per_week: null, reminder_weekday: null, reminder_hour: null, default_bo: 'bo3' })
+    // A day without an hour is no reminder.
+    expect(tournamentPayload({ kind: 'regular', startsOn: '2026-12-07', endsOn: '2027-02-14', reminderWeekday: 2 })).toMatchObject({ reminder_weekday: null, reminder_hour: null })
+    const full = tournamentPayload({
+      kind: 'oneshot', format: 'pools_double', teamCount: 7, bracketSize: 4, startsOn: '2026-12-12', endsOn: '2026-12-13',
+      boByPhase: { pool: 'bo1', bracket: 'bo3', final: 'bo5', quarter: 'bo1' } as never, importSource: { provider: 'toornament', url: 'https://play.toornament.com/x', externalId: '42' },
+    })
+    expect(full).toMatchObject({ bracket_size: 8, team_count: 7, bo_by_phase: { pool: 'bo1', bracket: 'bo3', final: 'bo5' }, default_bo: 'bo3',
+      import_source: { provider: 'toornament', url: 'https://play.toornament.com/x', external_id: '42' } })
+    expect(tournamentPayload({ kind: 'oneshot', format: 'league', teamCount: 9, startsOn: '2026-12-12', endsOn: '2026-12-13' })).toMatchObject({ bracket_size: null, team_count: 9 })
+  })
+
+  it('before the v2 migration, a draft saves with the Lot 26 defaults', async () => {
+    const legacy = legacyTournamentPayload({ kind: 'regular', name: 'Ligue', startsOn: '2026-12-07', endsOn: '2027-02-14' })
+    expect(legacy).toMatchObject({ format: 'single_elim', bracket_size: 8, games_per_week: 1, reminder_weekday: 1, reminder_hour: 10 })
+    expect(legacy).not.toHaveProperty('team_count')
+    expect(legacy).not.toHaveProperty('bo_by_phase')
+    expect(legacyTournamentPayload({ kind: 'oneshot', format: 'single_elim', teamCount: 2, startsOn: '2026-12-12', endsOn: '2026-12-12' })).toMatchObject({ bracket_size: 4 })
+    expect(legacyTournamentPayload({ kind: 'oneshot', format: 'league', startsOn: '2026-12-12', endsOn: '2026-12-12' })).toMatchObject({ bracket_size: null, games_per_week: null })
+
+    const probe = (error: unknown) => ({ from: vi.fn(() => ({ select: () => ({ limit: () => Promise.resolve({ data: [], error }) }) })), rpc: vi.fn().mockResolvedValue({ data: 'id', error: null }) })
+    const old = probe({ code: '42703', message: 'column tournaments.team_count does not exist' })
+    expect(await hasTournamentsV2(old as never)).toBe(false)
+    await saveTournament(old as never, 'g', null, { kind: 'regular', name: 'Ligue', startsOn: '2026-12-07', endsOn: '2027-02-14' })
+    expect(old.rpc.mock.calls[0][1].p).toMatchObject({ format: 'single_elim', reminder_weekday: 1 })
+    const v2 = probe(null)
+    await saveTournament(v2 as never, 'g', null, { kind: 'regular', name: 'Ligue', startsOn: '2026-12-07', endsOn: '2027-02-14' })
+    expect(v2.rpc.mock.calls[0][1].p).toMatchObject({ format: null, reminder_weekday: null })
+    expect(v2.from).toHaveBeenCalledTimes(1)
+    await saveTournament(v2 as never, 'g', null, { kind: 'oneshot', name: 'Cup', startsOn: '2026-12-07', endsOn: '2026-12-07' })
+    expect(v2.from).toHaveBeenCalledTimes(1) // one probe a client
   })
 
   it('sends the RPCs their arguments, and reads their error codes', async () => {

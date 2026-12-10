@@ -157,31 +157,67 @@ export function markerOpacity(time: number, window: { start: number; end: number
 /** Pill glyph priority: Nashor > Drake > Héraut > Inhib > Larves > Tours, then the other layers. */
 const GLYPH_PRIORITY: PlayerLayer[] = ['baron', 'dragon', 'herald', 'inhibs', 'grubs', 'turrets', 'microReview', 'mistakes', 'deaths', 'notes', 'fights']
 
+/** A pill's smallest width (`min-w-[17px]` in PlayerBarV2) and the room kept between two pills. */
+const PILL_MIN_PX = 17
+const PILL_SPACE_PX = 3
+/** A pill's width in PlayerBarV2 (px-[3px] + border, glyphs up to 14 px, gap-1, the counter's digits), on the safe side. */
+function pillWidthPx(layers: number, count: number): number {
+  const glyphs = Math.min(PILL_GLYPHS, Math.max(1, layers))
+  const counter = count > 1 ? 4 + 6 * String(count).length : 0
+  return Math.max(PILL_MIN_PX, 8 + glyphs * 14 + (glyphs - 1) * 4 + counter)
+}
+
 /**
- * Markers less than `gapPx` apart (on a timeline `widthPx` wide showing `durationSec`) merge into one group: at its
- * first marker's time (a click jumps there), with up to 2 layers to draw by priority and the count.
+ * The markers of a row as pills (final check v2.0 F-3: chaining every marker closer than 26 px merged a whole game
+ * into one « 211 » pill at 0:00, which stuck out of the bar). Fixed windows instead: the timeline (`widthPx` wide,
+ * showing `durationSec`) is cut into windows of `gapPx`; the markers of one window are one pill, drawn at the window's
+ * centre (`time`; a click jumps to its first marker, `items[0]`), with up to 2 layers by priority and the count.
+ * A pill is never wider than its window minus the space between pills: when a row needs wider pills (2 glyphs and a
+ * counter), its windows widen to the widest one, so two pills never overlap and nothing chains. `widthPx` of each
+ * group: its pill's width, for the bar to keep it inside (pillLeft).
  */
 export function groupMarkers<T extends { time: number; layer: PlayerLayer }>(
   items: T[], durationSec: number, widthPx: number, gapPx = GROUP_GAP_PX,
-): Array<{ time: number; count: number; glyphs: PlayerLayer[]; items: T[] }> {
-  if (durationSec <= 0 || widthPx <= 0) return items.map((it) => ({ time: it.time, count: 1, glyphs: [it.layer], items: [it] }))
-  const secPerPx = durationSec / widthPx
+): Array<{ time: number; count: number; glyphs: PlayerLayer[]; items: T[]; widthPx: number }> {
+  const pill = (g: T[]) => pillWidthPx(new Set(g.map((x) => x.layer)).size, g.length)
+  if (durationSec <= 0 || widthPx <= 0) return items.map((it) => ({ time: it.time, count: 1, glyphs: [it.layer], items: [it], widthPx: pill([it]) }))
   const sorted = [...items].sort((a, b) => a.time - b.time)
-  const out: Array<{ time: number; count: number; glyphs: PlayerLayer[]; items: T[] }> = []
-  for (const it of sorted) {
-    const last = out[out.length - 1]
-    if (last && (it.time - last.items[last.items.length - 1].time) / secPerPx < gapPx) {
-      last.items.push(it)
-      last.count += 1
-    } else {
-      out.push({ time: it.time, count: 1, glyphs: [], items: [it] })
+  // A whole number of windows across the bar (each at least windowPx): every centre is inside, half a window from the ends.
+  const bucket = (windowPx: number) => {
+    const n = Math.max(1, Math.floor(widthPx / windowPx))
+    const windowSec = durationSec / n
+    const map = new Map<number, T[]>()
+    for (const it of sorted) {
+      const k = Math.min(n - 1, Math.max(0, Math.floor(it.time / windowSec)))
+      map.set(k, [...(map.get(k) ?? []), it])
     }
+    return { windowSec, groups: [...map.entries()].sort((a, b) => a[0] - b[0]) }
   }
-  for (const g of out) {
-    const layers = [...new Set(g.items.map((x) => x.layer))]
-    g.glyphs = layers.sort((a, b) => GLYPH_PRIORITY.indexOf(a) - GLYPH_PRIORITY.indexOf(b)).slice(0, PILL_GLYPHS)
+  let windowPx = gapPx
+  let b = bucket(windowPx)
+  // Widen the windows until every pill fits in its own (at most 3 passes: a pill's width is bounded).
+  for (let pass = 0; pass < 3; pass++) {
+    const need = Math.max(0, ...b.groups.map(([, g]) => pill(g))) + PILL_SPACE_PX
+    if (need <= windowPx) break
+    windowPx = need
+    b = bucket(windowPx)
   }
-  return out
+  return b.groups.map(([k, g]) => {
+    const layers = [...new Set(g.map((x) => x.layer))]
+    return {
+      time: (k + 0.5) * b.windowSec,
+      count: g.length,
+      glyphs: layers.sort((x, y) => GLYPH_PRIORITY.indexOf(x) - GLYPH_PRIORITY.indexOf(y)).slice(0, PILL_GLYPHS),
+      items: g,
+      widthPx: pill(g),
+    }
+  })
+}
+
+/** A pill's CSS left: its centre at `pct` %, kept inside the bar (half its width from each edge). */
+export function pillLeft(pct: number, pillPx: number): string {
+  const half = Math.ceil(pillPx / 2)
+  return `clamp(${half}px, ${pct}%, calc(100% - ${half}px))`
 }
 
 /** Colours of the bookmarks the micro-review creates (Back-end's, and the spec's micro-review colour). */
@@ -215,4 +251,69 @@ export function readPanelPrefs(store: Storage | null = storage()): ReviewPanelPr
 
 export function savePanelPrefs(p: ReviewPanelPrefs, store: Storage | null = storage()) {
   try { store?.setItem(PANEL_STORAGE_KEY, JSON.stringify(p)) } catch { /* per-device convenience */ }
+}
+
+/*
+ * 10/12 (user, relayed by the Chief: « la frise doit montrer où le saut commence et où est l'événement »): jumping to
+ * a detected event starts a few seconds before it. The timeline draws that lead-in as a band (seek point → event) and
+ * the event itself as a point, on the 3 px track: for the jump in progress, and always for a mistake's long lead-in (a
+ * long game holds hundreds of events: drawing every one would cover the track). Layering of the track, bottom to top (PlayerBarV2):
+ *   z-0 the rule line · z-[1] free for coloured timing windows (« Fiches matchup ») · z-[2] the played part ·
+ *   z-[3] the lead-in bands · z-[4] the event points · z-[5] the playhead knob.
+ */
+
+/** A detected game event plays from this many seconds before it (the moment's build-up is part of it). */
+export const EVENT_LEAD_SEC = 5
+/** Points closer than this (pixels) merge into one point; its hover lists them all. */
+export const EVENT_DOT_GAP_PX = 9
+/** A lead-in band is at least this wide (pixels), so a 5 s lead-in still shows on a long game. */
+export const LEAD_MIN_PX = 5
+
+export interface LeadInMarker { time: number; leadFrom?: number; label: string }
+
+/**
+ * The bands and points of the markers that have a lead-in, in the visible window [viewStart, viewStart + span] of a
+ * track `widthPx` wide, as percentages. Overlapping bands are joined (one band, never stacked shades); points closer
+ * than EVENT_DOT_GAP_PX merge (their labels kept, in time order). Pure.
+ */
+export function leadInLayout<T extends LeadInMarker>(markers: readonly T[], viewStart: number, span: number, widthPx: number): {
+  bands: Array<{ left: number; width: number }>
+  dots: Array<{ pct: number; time: number; items: T[] }>
+} {
+  if (span <= 0 || widthPx <= 0) return { bands: [], dots: [] }
+  const viewEnd = viewStart + span
+  const pct = (s: number) => ((s - viewStart) / span) * 100
+  const minPct = (LEAD_MIN_PX / widthPx) * 100
+  const led = markers.filter((m) => m.leadFrom != null && m.leadFrom < m.time && m.time >= viewStart && m.leadFrom <= viewEnd)
+    .sort((a, b) => a.time - b.time)
+  const raw = led.map((m) => {
+    const right = Math.min(100, pct(m.time))
+    const left = Math.max(0, Math.min(pct(m.leadFrom!), right - minPct))
+    return { left, right }
+  }).sort((a, b) => a.left - b.left)
+  const bands: Array<{ left: number; width: number }> = []
+  let cur: { left: number; right: number } | null = null
+  for (const b of raw) {
+    if (cur && b.left <= cur.right) cur.right = Math.max(cur.right, b.right)
+    else { if (cur) bands.push({ left: cur.left, width: cur.right - cur.left }); cur = { ...b } }
+  }
+  if (cur) bands.push({ left: cur.left, width: cur.right - cur.left })
+  const gapPct = (EVENT_DOT_GAP_PX / widthPx) * 100
+  const dots: Array<{ pct: number; time: number; items: T[] }> = []
+  for (const m of led) {
+    if (m.time > viewEnd) continue
+    const p = pct(m.time)
+    const last = dots[dots.length - 1]
+    if (last && p - last.pct < gapPct) last.items.push(m)
+    else dots.push({ pct: p, time: m.time, items: [m] })
+  }
+  return { bands, dots }
+}
+
+/** The point under the pointer (within half a merge gap), for the hover label. */
+export function dotAt<T>(dots: ReadonlyArray<{ pct: number; items: T[] }>, xPct: number, widthPx: number): { pct: number; items: T[] } | null {
+  const tol = ((EVENT_DOT_GAP_PX / 2 + 2) / Math.max(1, widthPx)) * 100
+  let best: { pct: number; items: T[] } | null = null
+  for (const d of dots) if (Math.abs(d.pct - xPct) <= tol && (!best || Math.abs(d.pct - xPct) < Math.abs(best.pct - xPct))) best = d
+  return best
 }

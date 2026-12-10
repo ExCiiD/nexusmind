@@ -9,6 +9,9 @@ import { Label } from '@/components/ui/label'
 import type { CloudStatus } from '@/lib/ipc'
 import { LegalDialog } from './LegalDialog'
 import { AuthLogo, LangSwitch, RiotNoticeLine } from './AuthChrome'
+import { LineArt } from '@/components/art/LineArt'
+import { DARK_INK } from '@/components/art/darkInk'
+import loginHero from '@/assets/art/login-hero.webp'
 
 /**
  * An Ascend account is required: it authenticates Riot calls (the Riot API
@@ -49,7 +52,8 @@ export function CloudGate({ children, loginFooter }: { children: ReactNode; logi
     // Error state (V6): what happened, what is kept, one action.
     return (
       <main className="flex h-screen items-center justify-center bg-ground p-4">
-        <div role="alert" className="w-full max-w-sm space-y-3">
+        <div role="alert" className="flex w-full max-w-sm flex-col items-center space-y-3 text-center">
+          <LineArt id="empty-offline" size={120} accent="var(--fatale)" />
           <h1 className="t-panel">{t('cloud.gate.unreachableTitle')}</h1>
           <p className="text-sm text-ink">{t('cloud.gate.unreachableDesc')}</p>
           <Button onClick={retry} autoFocus>{t('cloud.gate.retry')}</Button>
@@ -193,21 +197,22 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   const spinner = busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null
 
   return (
-    <div className="flex min-h-screen bg-ground" data-testid="login-screen">
-      {/* Left: the promise (large screens). */}
-      <section className="hidden flex-1 flex-col bg-surface px-16 py-12 lg:flex" aria-hidden={false}>
+    <div className="flex h-screen overflow-hidden bg-ground" data-testid="login-screen">
+      {/* Right: the promise (large screens), on the login hero (06/12: the form moved to the left, on the picture's dark side). */}
+      <section className="hidden min-h-0 flex-1 flex-col overflow-y-auto bg-[#07080C] bg-cover px-16 py-12 [@media(max-height:820px)]:py-6 lg:order-2 lg:flex" aria-hidden={false} data-testid="login-hero"
+        style={{ ...DARK_INK, backgroundImage: `linear-gradient(0deg, rgb(7 8 12 / 0.9) 0%, rgb(7 8 12 / 0.72) 50%, rgb(7 8 12 / 0.2) 85%), url("${loginHero}")`, backgroundPosition: '62% center' }}>
         <AuthLogo />
-        <div className="flex flex-1 items-center py-10"><LoginPromise /></div>
+        <div className="flex flex-1 items-end py-10 [@media(max-height:820px)]:py-4"><LoginPromise /></div>
       </section>
 
-      {/* Right: the form. */}
-      <main className="flex w-full flex-col px-6 py-8 sm:px-12 lg:w-[560px] lg:shrink-0 xl:w-[680px] xl:px-[120px]">
+      {/* Left: the form. */}
+      <main className="flex min-h-0 w-full flex-col overflow-y-auto px-6 py-8 [@media(max-height:820px)]:py-5 sm:px-12 lg:order-1 lg:w-[560px] lg:shrink-0 xl:w-[680px] xl:px-[120px]">
         <div className="flex items-center justify-between">
           <AuthLogo className="lg:invisible" />
           <LangSwitch />
         </div>
 
-        <div className="flex flex-1 flex-col justify-center py-10">
+        <div className="flex flex-1 flex-col justify-center py-10 [@media(max-height:820px)]:py-3">
           <div className="w-full max-w-[440px]">
             {/* A phone (lot 6, v2/30): the promise in two lines above the form. */}
             <p className="mb-8 font-condensed text-[34px] font-extrabold leading-[1.1] text-ink-hi [text-wrap:balance] lg:hidden" data-testid="login-promise-phone">{t('authV2.promise')}</p>
@@ -230,7 +235,7 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
                 <button type="button" className={textBtn} onClick={() => finish(pendingUser, 'code')}>{t('cloud.login.skipPassword')}</button>
               </form>
             ) : (
-              <form className="mt-8 space-y-5" noValidate
+              <form className="mt-8 space-y-5 [@media(max-height:820px)]:mt-5 [@media(max-height:820px)]:space-y-4" noValidate
                 onSubmit={(e) => { e.preventDefault(); if (busy) return; if (mode === 'password' && step === 'email') void signInPassword(); else if (step === 'email') void sendCode(); else void verify() }}>
                 <div className="space-y-2">
                   <Label htmlFor="cloud-email">{t('authV2.emailLabel')}</Label>
@@ -302,7 +307,7 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
 
             {footer && <div className="mt-8 border-t border-rule pt-6">{footer}</div>}
 
-            <details className="mt-8 text-xs text-ink-low">
+            <details className="mt-8 text-xs text-ink-low [@media(max-height:820px)]:mt-4">
               <summary className="cursor-pointer font-medium text-ink hover:text-ink-hi">{t('authV2.whyTitle')}</summary>
               <p className="mt-2 leading-relaxed">{t('cloud.login.why')}</p>
             </details>
@@ -365,13 +370,13 @@ function LoginPromise() {
   const steps = ['record', 'review', 'progress'] as const
   return (
     <div className="flex max-w-[640px] flex-col">
-      <p className="font-condensed text-[56px] font-extrabold leading-[1.05] text-ink-hi [text-wrap:balance] xl:text-[64px]">{t('authV2.promise')}</p>
-      <p className="mt-5 max-w-[520px] text-base leading-relaxed text-ink">{t('authV2.lead')}</p>
-      <ol className="mt-10 max-w-[632px]" aria-label={t('authV2.stepsLabel')}>
+      <p className="font-condensed text-[56px] font-extrabold leading-[1.05] text-ink-hi [text-wrap:balance] xl:text-[64px] [@media(max-height:820px)]:text-[44px]">{t('authV2.promise')}</p>
+      <p className="mt-5 max-w-[520px] text-base leading-relaxed text-ink [@media(max-height:820px)]:mt-3">{t('authV2.lead')}</p>
+      <ol className="mt-10 max-w-[632px] [@media(max-height:820px)]:mt-5" aria-label={t('authV2.stepsLabel')}>
         {steps.map((k, i) => (
           <li key={k} className="flex gap-5">
             <span aria-hidden className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rule-strong text-[13px] font-semibold tabular-nums text-brand">{i + 1}</span>
-            <div className={cn('min-w-0 flex-1 pb-6', i < steps.length - 1 && 'mb-6 border-b border-rule')}>
+            <div className={cn('min-w-0 flex-1 pb-6 [@media(max-height:820px)]:pb-3', i < steps.length - 1 && 'mb-6 border-b border-rule [@media(max-height:820px)]:mb-3')}>
               <p className="text-base font-semibold text-ink-hi">{t(`authV2.steps.${k}.title`)}</p>
               <p className="mt-1 text-sm text-ink">{t(`authV2.steps.${k}.body`)}</p>
             </div>

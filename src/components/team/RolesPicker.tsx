@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { ToggleChip } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
 import type { Group } from '@/lib/collab'
@@ -114,28 +115,29 @@ export function RolesPicker({ group, entry, onChanged }: { group: Group; entry: 
       // Rendered on <body> (02/12, user report: the popup was clipped inside the staff table's scroll box).
       <div ref={panelRef} role="dialog" aria-label={t('rosterRoles.change', { name: entry.displayName })}
         style={{ position: 'fixed', top: pos.top, left: pos.left, width: PANEL_W }}
-        className="z-[60] rounded-md border border-rule-strong bg-surface p-3 shadow-menu">
+        className="z-popover rounded-md border border-rule-strong bg-surface p-3 shadow-menu">
         <p className="mb-2 text-xs font-semibold text-ink-hi">{entry.displayName}</p>
-        <fieldset disabled={busy} className="space-y-1">
+        {/* 06/12 (« formulaires génériques »): the roles as toggle chips, the play roles and the staff roles on two lines. */}
+        <fieldset disabled={busy} className="space-y-2">
           <legend className="sr-only">{t('rosterRoles.change', { name: entry.displayName })}</legend>
           {entry.roles.includes('owner') && (
-            <label className="flex items-center gap-2 text-sm text-ink-low"><input type="checkbox" checked disabled /> {label('owner')} <span className="text-xs">({t('rosterRoles.ownerFixed')})</span></label>
+            <div className="flex items-center gap-2 text-xs text-ink-low"><ToggleChip pressed disabled onPressedChange={() => undefined}>{label('owner')}</ToggleChip>({t('rosterRoles.ownerFixed')})</div>
           )}
+          <div className="flex flex-wrap gap-1.5">
           {playRoles.map((r) => {
             const on = entry.roles.includes(r)
             const blocked = blockedByB1(r, !on)
             return (
-              <label key={r} className={cn('flex items-center gap-2 text-sm', blocked ? 'text-ink-low' : 'cursor-pointer text-ink-hi')}>
-                <input type="checkbox" checked={on} disabled={blocked} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
-              </label>
+              <ToggleChip key={r} pressed={on} disabled={blocked} onPressedChange={(next) => toggle(r, next)}>{label(r)}</ToggleChip>
             )
           })}
-          {staffRoles.length > 0 && <div className="my-1.5 border-t border-rule" role="separator" />}
+          </div>
+          {staffRoles.length > 0 && <div className="border-t border-rule" role="separator" />}
+          {staffRoles.length > 0 && <div className="flex flex-wrap gap-1.5">
           {staffRoles.map((r) => (
-            <label key={r} className={cn('flex items-center gap-2 text-sm', callerIsOwner ? 'cursor-pointer text-ink-hi' : 'text-ink-low')}>
-              <input type="checkbox" checked={entry.roles.includes(r)} disabled={!callerIsOwner} onChange={(e) => toggle(r, e.target.checked)} /> {label(r)}
-            </label>
+            <ToggleChip key={r} pressed={entry.roles.includes(r)} disabled={!callerIsOwner} onPressedChange={(next) => toggle(r, next)}>{label(r)}</ToggleChip>
           ))}
+          </div>}
           {callerIsOwner && entry.roles.includes('owner') && <p className="text-xs text-ink-low">{t('rosterRoles.ownerLabels')}</p>}
         </fieldset>
         {reasons.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink-low">{reasons.map((x) => <li key={x}>{x}</li>)}</ul>}

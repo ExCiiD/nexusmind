@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import { App } from './App'
+import { MatchupLiveWindow } from './pages/Matchups/MatchupLiveWindow'
 import { CloudGate } from './components/Cloud/CloudGate'
 import { installDiagnostics } from './lib/diagnostics'
 import { applyTheme, getStoredTheme } from './lib/theme'
@@ -13,7 +14,7 @@ import './index.css'
 installDiagnostics()
 
 // Before the first paint, so there's no flash of the default theme.
-applyTheme(getStoredTheme())
+applyTheme(getStoredTheme(), undefined, false)
 applyAppearance(getStoredAppearance(), false)
 // The user's own background lives in IndexedDB (async); shows once loaded.
 void loadCustomBackground()
@@ -30,7 +31,15 @@ window.addEventListener('unhandledrejection', (event) => {
   console.error('[unhandledrejection]', event.reason)
 })
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+// 10/12/2026 « Fiches matchup »: the second-screen window loads this bundle at #/matchup-live with its own small bridge
+// (electron/preload/matchupLive.ts): only its page, none of the app's shell, prompts or cloud gate.
+const liveSheet = window.location.hash.startsWith('#/matchup-live')
+
+ReactDOM.createRoot(document.getElementById('root')!).render(liveSheet ? (
+  <React.StrictMode>
+    <MatchupLiveWindow />
+  </React.StrictMode>
+) : 
   <React.StrictMode>
     <HashRouter>
       <CloudGate>

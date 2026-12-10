@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { TeamMember, TeamSynergyStats } from '@/lib/ipc'
 import { scopeToMatchCount, type FetchScope } from '@/lib/riotLimits'
 import { isRiotRateLimited } from '@/lib/riotErrors'
+import { isCancelled, isStallTimeout, raceCancellable } from '@/lib/cancellable'
 import type { ScoutEvent } from '@/lib/scoutEngine'
 import { createScoutLive, incompleteMemberIds, reduceScoutEvent, totalGames, totalProcessed, type ScoutLive } from './scoutLive'
 
@@ -71,7 +72,7 @@ interface BackgroundJobsState {
    * returns its job id). `run` does the calls and saves the result; it may report progress. `onDone` runs at the end,
    * even if the page was left meanwhile.
    */
-  runStats: (args: { key: string; label: string; run: (progress: (done: number, total: number) => void) => Promise<unknown>; onDone?: (r: { result?: unknown; error?: unknown; cancelled: boolean }) => void }) => Promise<string>
+  runStats: (args: { key: string; label: string; run: (progress: (done: number, total: number) => void) => Promise<unknown>; /** 10/12: the main-process work key « Annuler » stops (work:cancel). */ workKey?: string; onDone?: (r: { result?: unknown; error?: unknown; cancelled: boolean }) => void }) => Promise<string>
   /**
    * Computes an opponent team's synergy in the background (one call per team and threshold at a time: a second request
    * while one runs only returns its job id). `onDone` runs when it ends, even if the tab was left meanwhile.
@@ -135,6 +136,24 @@ function canScoutProgressively(): boolean {
  *  is purely in-memory, never persisted, never sent to the backend — so a
  *  prefix + timestamp + counter is more than enough. */
 let jobCounter = 0
+
+/**
+ * 10/12 « chargement infini »: a stats or synergy job is given up when nothing has moved for this long (no answer, no
+ * progress report). Long enough for a Riot rate-limit wait (2 min window), short enough that a stuck call never
+ * leaves the spinner turning until the app is quit.
+ */
+export const JOB_STALL_MS = 150_000
+/** The abort controller of each running stats / synergy job: « Annuler » ends its wait at once. */
+const jobAborts = new Map<string, { controller: AbortController; workKey?: string; alive?: () => void }>()
+
+/** 10/12: one IPC wait of a job (scout, auto-fill): ends on its answer, on « Annuler », or after JOB_STALL_MS stalled. */
+function guardJob<T>(id: string, work: Promise<T>): Promise<T> {
+  let entry = jobAborts.get(id)
+  if (!entry) { entry = { controller: new AbortController() }; jobAborts.set(id, entry) }
+  const race = raceCancellable(work, { signal: entry.controller.signal, stallMs: JOB_STALL_MS })
+  entry.alive = race.alive
+  return race.promise
+}
 function nextId(kind: BackgroundJobKind): string {
   jobCounter += 1
   return `${kind}-${Date.now()}-${jobCounter}`
@@ -150,6 +169,7 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
     }))
   }
   const removeJob = (id: string) => {
+    jobAborts.delete(id)
     set((s) => ({ jobs: s.jobs.filter((j) => j.id !== id) }))
   }
 
@@ -191,16 +211,19 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
     }
     const unsubscribe = window.api.onScoutProgress!((ev: ScoutEvent) => {
       if (ev.scoutId !== scoutId) return
+      jobAborts.get(id)?.alive?.()
       patchLive((l) => reduceScoutEvent(l, ev))
     })
     try {
-      const result = await window.api.scoutTeam!(args.members.map((m) => m.id), { count: scopeToMatchCount(args.scope), scoutId })
+      const result = await guardJob(id, window.api.scoutTeam!(args.members.map((m) => m.id), { count: scopeToMatchCount(args.scope), scoutId }))
       // The 'done' event normally arrived first; if it was lost, the result closes the scout the same way.
       patchLive((l) => l.phase === 'finished' ? l : { ...l, phase: 'finished', cancelled: result.cancelled, rateLimited: result.rateLimited, stats: result.stats, finishedAt: Date.now() })
     } catch (err) {
+      // 10/12: cancelled (the downloads were stopped by scoutCancel) or stalled: the scout closes, no spinner left.
+      if (isCancelled(err) || isStallTimeout(err)) void window.api.scoutCancel?.(scoutId)?.catch?.(() => {})
       console.warn('[background:scoutTeam] failed', err)
       const msg = err instanceof Error ? err.message : String(err)
-      patchLive((l) => ({ ...l, phase: 'finished', failure: msg, rateLimited: l.rateLimited || isRiotRateLimited(err), finishedAt: Date.now() }))
+      patchLive((l) => ({ ...l, phase: 'finished', failure: isCancelled(err) ? null : msg, cancelled: l.cancelled || isCancelled(err), rateLimited: l.rateLimited || isRiotRateLimited(err), finishedAt: Date.now() }))
     } finally {
       unsubscribe()
     }
@@ -226,7 +249,7 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
     scoutLive: {},
     synergyLive: {},
     statsLive: {},
-    runStats: async ({ key, label, run, onDone }) => {
+    runStats: async ({ key, label, run, workKey, onDone }) => {
       const running = get().jobs.find((j) => j.kind === 'stats' && j.scoutId === key)
       if (running && get().statsLive[key]?.status === 'running') return running.id // dedup: already on its way
       const id = nextId('stats')
@@ -237,13 +260,23 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       }))
       let result: unknown
       let error: unknown
+      // 10/12: the wait ends on the answer, on « Annuler » (the main-process work is stopped too) or after JOB_STALL_MS
+      // without progress — never a spinner left turning.
+      const controller = new AbortController()
+      jobAborts.set(id, { controller, workKey })
+      let alive = () => { /* set once the race starts */ }
       try {
-        result = await run((done, total) => updateJob(id, { done, total }))
+        const race = raceCancellable(run((done, total) => { alive(); updateJob(id, { done, total }) }), { signal: controller.signal, stallMs: JOB_STALL_MS })
+        alive = race.alive
+        result = await race.promise
       } catch (err) {
         error = err
+        if (!isCancelled(err) && workKey) void window.api.cancelWork?.(workKey)?.catch?.(() => {})
+      } finally {
+        jobAborts.delete(id)
       }
-      // Cancelled meanwhile: the call itself cannot be aborted, its answer is dropped (the last result stays).
-      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled
+      // Cancelled meanwhile: the last result stays.
+      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled || isCancelled(error)
       removeJob(id)
       const finishedAt = Date.now()
       set((st) => {
@@ -268,13 +301,17 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       }))
       let result: TeamSynergyStats | undefined
       let error: unknown
+      const controller = new AbortController()
+      jobAborts.set(id, { controller })
       try {
-        result = await window.api.computeTeamSynergyStats(teamId, { minTogether })
+        result = await raceCancellable(window.api.computeTeamSynergyStats(teamId, { minTogether }), { signal: controller.signal, stallMs: JOB_STALL_MS }).promise
       } catch (err) {
         error = err
+      } finally {
+        jobAborts.delete(id)
       }
-      // Cancelled meanwhile: the call itself cannot be aborted, its answer is dropped.
-      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled
+      // Cancelled meanwhile (10/12: the wait ends at once, the call's late answer is dropped).
+      const cancelled = !!get().jobs.find((j) => j.id === id)?.cancelled || isCancelled(error)
       removeJob(id)
       set((st) => ({ synergyLive: { ...st.synergyLive, [key]: cancelled ? { status: 'error', startedAt, error: 'cancelled' } : error ? { status: 'error', startedAt, error } : { status: 'done', startedAt, result } } }))
       onDone?.({ result: cancelled ? undefined : result, error: cancelled ? undefined : error, cancelled })
@@ -326,14 +363,15 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
         const m = eligible[i]
         updateJob(id, { currentName: m.displayName, done: i })
         try {
-          const res = await window.api.autoFillPool(m.id, {
+          const res = await guardJob(id, window.api.autoFillPool(m.id, {
             matchCount,
             masteryCount: 30,
             roleOnly: true,
-          })
+          }))
           totalUpserted += res.upserted
           totalMatches += res.matchesUsed
         } catch (err) {
+          if (isCancelled(err)) break
           console.warn('[background:autoFill] failed for', m.displayName, err)
           failed.push(m.displayName)
           if (isRiotRateLimited(err)) { rateLimited = err; failed.push(...eligible.slice(i + 1).map((x) => x.displayName)); break }
@@ -381,10 +419,11 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
         const m = eligible[i]
         updateJob(id, { currentName: m.displayName, done: i })
         try {
-          const res = await window.api.scoutMember(m.id, matchCount)
+          const res = await guardJob(id, window.api.scoutMember(m.id, matchCount))
           totalUpserted += res.upserted
           ok++
         } catch (err) {
+          if (isCancelled(err)) break
           console.warn('[background:scoutAll] failed for', m.displayName, err)
           failed.push(m.displayName)
           if (isRiotRateLimited(err)) { rateLimited = err; failed.push(...eligible.slice(i + 1).map((x) => x.displayName)); break }
@@ -423,11 +462,11 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       let failed = false
       let errorMessage: string | undefined
       try {
-        const res = await window.api.scoutMember(member.id, scopeToMatchCount(scope))
+        const res = await guardJob(id, window.api.scoutMember(member.id, scopeToMatchCount(scope)))
         upserted = res.upserted
       } catch (err) {
         console.warn('[background:scoutOne] failed for', member.displayName, err)
-        failed = true
+        failed = !isCancelled(err)
         errorMessage = err instanceof Error ? err.message : String(err)
         if (isRiotRateLimited(err)) rateLimited = err
       }
@@ -443,6 +482,12 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       // boundary. In-flight Riot requests still complete (we don't have
       // AbortController plumbing through IPC yet) but no new work starts.
       updateJob(id, { cancelled: true })
+      // 10/12: a stats / synergy job stops waiting now and its main-process work is stopped.
+      const abort = jobAborts.get(id)
+      if (abort) {
+        abort.controller.abort()
+        if (abort.workKey) void window.api.cancelWork?.(abort.workKey)?.catch?.(() => {})
+      }
       // Progressive scout: stop the downloads now (the ones in flight finish in a few seconds), the scout then closes by itself.
       const scoutId = get().jobs.find((j) => j.id === id)?.scoutId
       if (scoutId) {

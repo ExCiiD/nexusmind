@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { Group } from '../../src/lib/collab'
 import type { Tournament, TournamentMatch } from '../../src/lib/tournaments'
 import {
-  bracketConfig, branches, canManageTournaments, canSetReminder, initialsOf, opggPlayerUrl, ourMatches, parseOpggMulti, poolRecord,
+  boOf, bracketConfig, branches, canManageTournaments, isActiveTournament, missingFields, sortTournaments, canSetReminder, initialsOf, opggPlayerUrl, ourMatches, parseOpggMulti, poolRecord,
   prefillNext, reminderState, roundMenu, safeOpgg, stageFromMenu, stageLabel, weekKeyOf,
 } from '../../src/lib/tournamentView'
 
 const T = (over: Partial<Tournament> = {}): Tournament => ({
   id: 't1', groupId: 'g', seriesId: null, name: 'Ligue Nova · Div 2', color: '#e0607a', logoPath: null, kind: 'regular', format: 'pools_double',
-  bracketSize: 8, grandFinalReset: false, thirdPlaceMatch: false, startsOn: '2026-10-05', endsOn: '2026-12-20', gamesPerWeek: 1, defaultBo: 'bo3',
+  bracketSize: 8, teamCount: null, boByPhase: null, importSource: null, grandFinalReset: false, thirdPlaceMatch: false, startsOn: '2026-10-05', endsOn: '2026-12-20', gamesPerWeek: 1, defaultBo: 'bo3',
   reminderWeekday: 1, reminderHour: 10, status: 'ongoing', finalPlaceFrom: null, finalPlaceTo: null, finishedAt: null, ...over,
 })
 const M = (id: string, over: Partial<TournamentMatch> = {}): TournamentMatch => ({
@@ -115,5 +115,38 @@ describe('Lot 26 · tournaments, OP.GG', () => {
     expect(safeOpgg('javascript:alert(1)')).toBeNull()
     expect(safeOpgg('http://op.gg/x')).toBeNull()
     expect(opggPlayerUrl('Fenrir#IW1')).toBe('https://op.gg/lol/summoners/euw/Fenrir-IW1')
+  })
+})
+
+describe('Tournois v2: drafts, team count, formats per phase', () => {
+  it('a draft reads as a single-elimination bracket of 8 until it is completed', () => {
+    const draft = T({ format: null, bracketSize: null, gamesPerWeek: null, reminderWeekday: null, reminderHour: null })
+    expect(bracketConfig(draft)).toMatchObject({ format: 'single', size: 8 })
+    expect(missingFields(draft)).toEqual(['format', 'gamesPerWeek', 'reminder'])
+    expect(missingFields(T())).toEqual([])
+    expect(missingFields(T({ kind: 'oneshot', format: 'league', bracketSize: null, teamCount: null }))).toEqual(['teams'])
+    expect(missingFields(T({ format: 'double_elim', bracketSize: null }))).toEqual(['teams'])
+  })
+  it('the team count gives the bracket and its byes; 2 teams is a single final', () => {
+    expect(bracketConfig(T({ teamCount: 5, bracketSize: 8 }))).toMatchObject({ format: 'double', size: 8, teamCount: 5 })
+    expect(bracketConfig(T({ teamCount: 3, bracketSize: null }))).toMatchObject({ size: 4, teamCount: 3 })
+    expect(bracketConfig(T({ format: 'double_elim', teamCount: 2, bracketSize: 2 }))).toMatchObject({ format: 'single', size: 2 })
+  })
+  it('each match takes its phase format', () => {
+    const t = T({ boByPhase: { pool: 'bo1', bracket: 'bo3', final: 'bo5' }, defaultBo: 'bo3' })
+    expect(boOf(t, { phase: 'pool' })).toBe('bo1')
+    expect(boOf(t, { phase: 'upper', roundFromEnd: 2 })).toBe('bo3')
+    expect(boOf(t, { phase: 'grand_final', fromLower: true, reset: false })).toBe('bo5')
+    expect(boOf(T({ defaultBo: 'bo1' }), { phase: 'pool' })).toBe('bo1')
+  })
+  it('active first by start, then the past ones, last finished first', () => {
+    const list = [
+      T({ id: 'a', status: 'finished', endsOn: '2026-10-01' }), T({ id: 'b', status: 'ongoing', startsOn: '2026-11-01' }),
+      T({ id: 'c', status: 'planned', startsOn: '2026-10-15' }), T({ id: 'd', status: 'cancelled', endsOn: '2026-11-20' }),
+    ]
+    const { active, past } = sortTournaments(list)
+    expect(active.map((x) => x.id)).toEqual(['c', 'b'])
+    expect(past.map((x) => x.id)).toEqual(['d', 'a'])
+    expect(isActiveTournament({ status: 'finished' })).toBe(false)
   })
 })

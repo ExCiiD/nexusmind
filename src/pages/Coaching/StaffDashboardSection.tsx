@@ -16,6 +16,8 @@ import { problemLabel } from '@/lib/problemLabel'
 import { RoleBadges, RolesPicker } from '@/components/team/RolesPicker'
 import type { RosterEntry } from '@/lib/trials'
 import { canManageRoster } from '@/lib/permissions'
+import { ChamferBox } from '@/components/ui/chamfer-box'
+import './StaffDashboardSection.css'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
 function HelpHeader({ label, help }: { label: string; help: string }) {
@@ -37,7 +39,7 @@ function HelpHeader({ label, help }: { label: string; help: string }) {
   )
 }
 
-/** E2 (docs/PLAN_GESTION_EQUIPE.md): one row per player, shared by desktop + web. */
+/** E2 (docs/PLAN_GESTION_EQUIPE.md): one box per player (06/12), shared by desktop + web. */
 export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] }) {
   const { t } = useTranslation()
   const groupId = staffGroups[0]?.id ?? null
@@ -65,6 +67,16 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
 
   const alertLabel = (a: DashboardAlert) => t(`team.dashboard.alerts.${a}`)
 
+  // 06/12 (user: « au lieu de mettre juste un tableau avec des lignes, faire une boîte par joueur »): one box a player,
+  // all the same height, the columns aligned on one grid (the header row above the boxes), a chamfered corner. A line
+  // without figures says why (in trial, staff, no linked account) instead of a bare « Pas de données ».
+  const emptyReason = (entry: RosterEntry | null) => {
+    if (entry && !entry.userId) return t('team.dashboard.empty.noAccount')
+    if (entry?.roles.includes('tryout')) return t('team.dashboard.empty.tryout')
+    if (entry && !entry.roles.some((r) => r === 'starter' || r === 'sub')) return t('team.dashboard.empty.staff')
+    return t('team.dashboard.empty.noGames')
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -82,78 +94,71 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
           <p className="text-sm text-hextech-text-dim">{t('team.dashboard.noPlayers', { defaultValue: 'No players in this group yet.' })}</p>
         ) : (
           <TooltipProvider delayDuration={150}>
-          <div className="overflow-x-auto">
-            {/* Layout audit 02/12: 13 px, one line a player (the « vs team » and « pending » words in the tooltip). */}
-            <table className="w-full text-[13px] [&_td]:py-1 [&_th]:py-1.5">
-              <thead>
-                <tr className="border-b border-hextech-border-dim text-left text-xs uppercase tracking-wide text-hextech-text-dim">
-                  <th className="py-2 pr-3">{t('team.dashboard.col.player', { defaultValue: 'Player' })}</th>
-                  <th className="py-2 pr-3">
-                    <HelpHeader label={t('team.dashboard.col.form', { defaultValue: 'Form (10)' })} help={t('team.dashboard.colHelp.form')} />
-                  </th>
-                  <th className="py-2 pr-3">{t('team.dashboard.col.mood', { defaultValue: 'Mood' })}</th>
-                  <th className="py-2 pr-3">
-                    <HelpHeader label={t('team.dashboard.col.perfIndex', { defaultValue: 'Perf index' })} help={t('team.dashboard.colHelp.perfIndex')} />
-                  </th>
-                  <th className="py-2 pr-3">{t('team.dashboard.col.week', { defaultValue: 'This week' })}</th>
-                  <th className="py-2 pr-3">{t('team.dashboard.col.reviews', { defaultValue: 'Reviews' })}</th>
-                  <th className="py-2 pr-3">{t('team.dashboard.col.mistake', { defaultValue: 'Dominant mistake' })}</th>
-                  <th className="py-2 pr-3">{t('team.dashboard.col.objective', { defaultValue: 'Objective' })}</th>
-                  <th className="py-2">{t('team.dashboard.col.alerts', { defaultValue: 'Alerts' })}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map(({ entry, row: r, id, name }) => (
-                  <tr key={id} className="border-b border-hextech-border-dim/50">
-                    <td className="py-2 pr-3 font-medium text-hextech-text-bright">
-                      <span className="flex items-center gap-x-2 whitespace-nowrap">{name}{entry && <RoleBadges roles={entry.roles} />}{entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}</span>
-                    </td>
-                    {!r ? <td colSpan={8} className="py-2 text-ink-low">{t('rosterRoles.noData')}</td> : <>
-                    <td className="py-2 pr-3 text-hextech-text">
-                      {r.winrateLast10 === null ? '—' : `${r.winrateLast10}%`}
+          <div className="sd-wrap pb-1">
+            <div className="sd-grid text-[13px]" role="table" aria-label={t('team.dashboard.title', { defaultValue: 'Staff dashboard' })}>
+              <div className="sd-row sd-head" role="row">
+                <span role="columnheader">{t('team.dashboard.col.player', { defaultValue: 'Player' })}</span>
+                <span role="columnheader"><HelpHeader label={t('team.dashboard.col.form', { defaultValue: 'Form (10)' })} help={t('team.dashboard.colHelp.form')} /></span>
+                <span role="columnheader">{t('team.dashboard.col.mood', { defaultValue: 'Mood' })}</span>
+                <span role="columnheader"><HelpHeader label={t('team.dashboard.col.perfIndex', { defaultValue: 'Perf index' })} help={t('team.dashboard.colHelp.perfIndex')} /></span>
+                <span role="columnheader">{t('team.dashboard.col.week', { defaultValue: 'This week' })}</span>
+                <span role="columnheader">{t('team.dashboard.col.reviews', { defaultValue: 'Reviews' })}</span>
+                <span role="columnheader">{t('team.dashboard.col.mistake', { defaultValue: 'Dominant mistake' })}</span>
+                <span role="columnheader">{t('team.dashboard.col.objective', { defaultValue: 'Objective' })}</span>
+                <span role="columnheader">{t('team.dashboard.col.alerts', { defaultValue: 'Alerts' })}</span>
+              </div>
+              {lines.map(({ entry, row: r, id, name }) => (
+                <ChamferBox key={id} role="row" data-testid="staff-box" tone={!r ? 'muted' : r.alerts.length > 0 ? 'alert' : 'default'} innerClassName="sd-row sd-in">
+                    <span role="cell" className="flex min-w-0 items-center gap-x-2 whitespace-nowrap">
+                      <span className="truncate font-semibold text-ink-hi">{name}</span>
+                      {entry && <RoleBadges roles={entry.roles} className="truncate" />}
+                      {entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}
+                    </span>
+                    {!r ? (
+                      <span role="cell" className="sd-empty">
+                        <span className="sd-empty-mark" aria-hidden />
+                        {emptyReason(entry)}
+                      </span>
+                    ) : <>
+                    <span role="cell" className="tabular-nums text-ink">
+                      {r.winrateLast10 === null ? '—' : <span className="sd-num">{r.winrateLast10}%</span>}
                       {r.winrateVsTeamAvg !== null && r.winrateVsTeamAvg !== 0 && (
-                        <span className={cn('ml-1 whitespace-nowrap text-[11px]', r.winrateVsTeamAvg > 0 ? 'text-hextech-green' : 'text-[#E24C3A]')} title={t('team.dashboard.vsTeam', { defaultValue: 'vs team' })}>
+                        <span className={cn('ml-1 whitespace-nowrap text-[11px]', r.winrateVsTeamAvg > 0 ? 'text-win' : 'text-grave')} title={t('team.dashboard.vsTeam', { defaultValue: 'vs team' })}>
                           {r.winrateVsTeamAvg > 0 ? '+' : ''}{r.winrateVsTeamAvg}
                         </span>
                       )}
-                    </td>
-                    <td className="py-2 pr-3 text-hextech-text">
-                      {r.recentMood === null ? '—' : nf(r.recentMood, 1)}
-                    </td>
-                    <td className="py-2 pr-3 text-hextech-text">
-                      {r.perfIndex === null ? '—' : r.perfIndex}
-                    </td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-hextech-text">{t('team.dashboard.games', { count: r.gamesThisWeek })}</td>
-                    <td className="py-2 pr-3 text-hextech-text">
+                    </span>
+                    <span role="cell" className="tabular-nums text-ink">{r.recentMood === null ? '—' : nf(r.recentMood, 1)}</span>
+                    <span role="cell" className="flex items-center gap-2 text-ink">
+                      {r.perfIndex === null ? '—' : <>
+                        <span className="sd-num w-6 tabular-nums">{r.perfIndex}</span>
+                        <span className="sd-bar" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, r.perfIndex))}%` }} /></span>
+                      </>}
+                    </span>
+                    <span role="cell" className="whitespace-nowrap text-ink">{t('team.dashboard.games', { count: r.gamesThisWeek })}</span>
+                    <span role="cell" className="whitespace-nowrap tabular-nums text-ink">
                       {r.reviewsDone}/{r.reviewsDone + r.reviewsPending}
-                      {r.reviewsPending > 0 && <span className="ml-1 whitespace-nowrap text-hextech-gold" title={`${r.reviewsPending} ${t('team.dashboard.pending', { defaultValue: 'pending' })}`}>({r.reviewsPending})</span>}
-                    </td>
-                    <td className="max-w-[12rem] truncate py-2 pr-3 text-hextech-text" title={r.dominantMistake ? `${r.dominantMistake.label} (${r.dominantMistake.count})` : undefined}>
-                      {r.dominantMistake ? `${r.dominantMistake.label} (${r.dominantMistake.count})` : '—'}
-                    </td>
-                    <td className="max-w-[13rem] truncate py-2 pr-3 text-hextech-text">
+                      {r.reviewsPending > 0 && <span className="ml-1 text-brand" title={`${r.reviewsPending} ${t('team.dashboard.pending', { defaultValue: 'pending' })}`}>({r.reviewsPending})</span>}
+                    </span>
+                    <span role="cell" data-col="mistake" data-label={t('team.dashboard.col.mistake', { defaultValue: 'Dominant mistake' })} className="sd-clamp text-ink" title={r.dominantMistake ? `${r.dominantMistake.label} (${r.dominantMistake.count})` : undefined}>
+                      {r.dominantMistake ? <>{r.dominantMistake.label} <span className="text-ink-low">({r.dominantMistake.count})</span></> : <span className="text-ink-low">—</span>}
+                    </span>
+                    <span role="cell" data-col="objective" data-label={t('team.dashboard.col.objective', { defaultValue: 'Objective' })} className="sd-clamp text-ink" title={r.currentObjective ? problemLabel(t, r.currentObjective.problemId) : undefined}>
                       {r.currentObjective
                         ? `${problemLabel(t, r.currentObjective.problemId)}${r.currentObjective.verdict ? ` · ${t(`team.dashboard.verdict.${r.currentObjective.verdict}`)}` : ` · ${t('team.dashboard.verdict.active')}`}`
-                        : '—'}
-                    </td>
-                    <td className="py-2">
-                      {r.alerts.length === 0 ? (
-                        <span className="text-hextech-text-dim">—</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {r.alerts.map((a) => (
-                            <span key={a} className={cn('flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium', 'bg-[#E24C3A]/10 text-[#E24C3A]')}>
-                              <AlertTriangle className="h-3 w-3" />{alertLabel(a)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
+                        : <span className="text-ink-low">—</span>}
+                    </span>
+                    <span role="cell" data-col="alerts" data-label={t('team.dashboard.col.alerts', { defaultValue: 'Alerts' })} className="flex min-w-0 flex-wrap items-center gap-0.5">
+                      {r.alerts.length === 0 ? <span className="text-ink-low">—</span> : r.alerts.map((a) => (
+                        <span key={a} className="flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold bg-grave/10 text-grave">
+                          <AlertTriangle className="h-3 w-3" aria-hidden />{alertLabel(a)}
+                        </span>
+                      ))}
+                    </span>
                     </>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </ChamferBox>
+              ))}
+            </div>
           </div>
           </TooltipProvider>
         )}

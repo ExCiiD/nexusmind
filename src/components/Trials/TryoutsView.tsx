@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Hourglass, Loader2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ChamferBox } from '@/components/ui/chamfer-box'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useCollab } from '@/hooks/useCollab'
 import { EmptyState, ErrorState } from '@/components/ui/data-state'
-import { cn } from '@/lib/utils'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupTryouts } from '@/lib/groupQueries'
 import type { Group } from '@/lib/collab'
@@ -90,15 +90,17 @@ export function TryoutsView({ group }: { group: Group }) {
         : t('tryouts.list.period', { role: t(`tryouts.roles.${c.role}`), start: dayOf(c.periodStart), end: dayOf(c.periodEnd) })
     return (
       <li key={c.id}>
-        <button type="button" onClick={() => guarded(() => { setSelected(c.id); setPane({ kind: 'detail' }); setNotice((n) => (n?.id === c.id ? n : null)) })} aria-current={selected === c.id}
-          className={cn('flex w-full items-center justify-between gap-3 border-l-2 px-3 py-2 text-left transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-            selected === c.id && pane.kind !== 'add' ? 'border-brand bg-raised' : 'border-transparent')}>
+        {/* 07/12 (user: « boîtes avec coin biseauté également ici »): each candidate in the staff dashboard's box; the
+            selected one is the box's active state. */}
+        <ChamferBox onClick={() => guarded(() => { setSelected(c.id); setPane({ kind: 'detail' }); setNotice((n) => (n?.id === c.id ? n : null)) })}
+          aria-current={selected === c.id} active={selected === c.id && pane.kind !== 'add'} tone={c.status === 'rejected' ? 'muted' : 'default'}
+          innerClassName="flex w-full items-center justify-between gap-3 py-2 pl-4 pr-5 text-left">
           <span className="min-w-0">
             <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-ink-hi">{label}</span>{c.guestId && <span className="shrink-0 rounded border border-rule px-1.5 text-[10px] text-ink-low">{t('tryouts.guestBadge')}</span>}</span>
             <span className="block truncate text-xs text-ink-low">{sub}</span>
           </span>
           <span className="shrink-0 text-xs text-ink">{!c.guestId ? '' : f.games.length === 0 ? t('tryouts.list.noGame') : `${t('tryouts.list.games', { count: f.games.length })}${f.winRate != null ? ` · ${Math.round(f.winRate * 100)} %` : ''}`}</span>
-        </button>
+        </ChamferBox>
       </li>
     )
   }
@@ -126,13 +128,13 @@ export function TryoutsView({ group }: { group: Group }) {
                   {LIST_ORDER.filter((s) => s !== 'rejected').map((s: TrialStatus) => groups[s].length > 0 && (
                     <section key={s} aria-label={t(`tryouts.status.${s}`)}>
                       <h2 className="px-3 pb-1 text-xs normal-case text-ink-low">{t(`tryouts.group.${s}`, { count: groups[s].length })}</h2>
-                      <ul>{groups[s].map(row)}</ul>
+                      <ul className="space-y-2">{groups[s].map(row)}</ul>
                     </section>
                   ))}
                   {groups.rejected.length > 0 && (
                     <section aria-label={t('tryouts.status.rejected')}>
                       <button type="button" aria-expanded={showRejected} className="px-3 pb-1 text-xs text-ink-low hover:text-ink" onClick={() => setShowRejected((v) => !v)}>{t('tryouts.group.rejected', { count: groups.rejected.length })} {showRejected ? '⌃' : '›'}</button>
-                      {showRejected && <ul>{groups.rejected.map(row)}</ul>}
+                      {showRejected && <ul className="space-y-2">{groups.rejected.map(row)}</ul>}
                     </section>
                   )}
                   <p className="px-3 text-[11px] leading-relaxed text-ink-low">

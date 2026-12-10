@@ -158,12 +158,22 @@ export interface TeamFollowup {
   myProgress?: TrackedKpi | null
   /** A player's view: their own curves for each sheet KPI (« Ta progression », a chip each). */
   myCurves?: TrackedKpi[]
+  /** 10/12: every team KPI of the catalogue, weekly (6 weeks), for « Ajouter un KPI suivi » (absent before the series land). */
+  catalogWeekly?: Record<string, Array<number | null>>
+  /** 10/12: the heatmap carousel of « Cette semaine » (this week, and the weeks before for the zone change). */
+  heats?: import('@/lib/teamFollowup').FollowupKpiSeries['heats']
   /** Staff: the weekly share of players who opened the agenda before the session (0-100, null: no visible agenda). */
   openRates?: Array<number | null> | null
 }
 
 /** A KPI of the catalogue that can be followed (search in « Ajouter un KPI suivi »). */
-export interface KpiCatalogEntry { key: string; label: string; sources: Array<'collective' | 'sheet'> }
+export interface KpiCatalogEntry {
+  key: string; label: string; sources: Array<'collective' | 'sheet'>
+  /** 10/12 (searchable picker): its group, unit and how it reads (format, decimals, which way is better). */
+  category: import('@/lib/teamFollowup').FollowupKpiCategory
+  unit: import('@/lib/teamFollowup').FollowupKpiUnit
+  format: KpiFormat; decimals: 0 | 1 | 2; better: 'up' | 'down'
+}
 
 export const EMPTY_FOLLOWUP: TeamFollowup = {
   points: [], kpis: [], notes: [], resources: [], pulse: null, sessions: [], agendas: {}, attendance: {}, candidates: [],

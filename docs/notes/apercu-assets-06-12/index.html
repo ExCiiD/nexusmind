@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu des assets Midjourney · DA Obsidian Telemetry</title>
+<style>
+  @font-face { font-family: 'Sofia Sans'; src: url('./sofia-sans-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Big Shoulders Display'; src: url('./big-shoulders-display.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --void: #07080C; --slate: #0E1118; --raised: #161C28; --rule: #222A3A; --gold: #E5A93C; --ivory: #F4F6FA; --steel: #6E7891; --blue: #4DA3FF; --green: #2ED573; --red: #FF5E5B; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--void); color: var(--ivory); font: 14px/1.5 'Sofia Sans', system-ui, sans-serif; padding: 40px; }
+  h1, h2, .display { font-family: 'Big Shoulders Display', 'Sofia Sans', sans-serif; font-weight: 800; letter-spacing: .01em; }
+  h1 { font-size: 40px; text-transform: uppercase; }
+  .lead { color: var(--steel); margin: 6px 0 32px; max-width: 900px; }
+  section { margin-bottom: 48px; }
+  h2 { font-size: 24px; text-transform: uppercase; margin-bottom: 4px; }
+  .sub { color: var(--steel); font-size: 13px; margin-bottom: 16px; }
+  .mono { font-family: 'JetBrains Mono', Consolas, monospace; }
+  .card { background: var(--slate); border: 1px solid var(--rule); border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .grid { display: grid; gap: 16px; }
+  /* 1. Empty states */
+  .empties { grid-template-columns: repeat(3, 1fr); }
+  .empty { padding: 28px 24px; text-align: center; min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .empty img { width: 120px; height: 120px; object-fit: contain; margin-bottom: 14px; }
+  .empty b { font-size: 16px; display: block; }
+  .empty span { color: var(--steel); font-size: 13px; }
+  .btn { margin-top: 14px; display: inline-block; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--gold); color: var(--gold); font-weight: 600; font-size: 13px; }
+  /* 2. Achievements */
+  .achievements { grid-template-columns: repeat(9, 1fr); padding: 20px; }
+  .ach { text-align: center; }
+  .ach img { width: 100%; max-width: 110px; aspect-ratio: 1; object-fit: contain; }
+  .ach small { display: block; color: var(--steel); font-size: 12px; margin-top: 4px; }
+  .ach.locked img { filter: grayscale(1) brightness(.45); }
+  .ach.locked small { opacity: .6; }
+  .levelup { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: center; padding: 24px; margin-top: 16px; }
+  .burst { position: relative; width: 300px; height: 300px; }
+  .burst img { width: 100%; height: 100%; border-radius: 12px; }
+  .burst .lvl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 72px; color: var(--ivory); text-shadow: 0 0 24px rgba(229,169,60,.5); }
+  /* 3. Tournaments */
+  .tour-head { position: relative; height: 150px; overflow: hidden; border-radius: 14px 14px 0 0; }
+  .tour-head img { width: 100%; height: 100%; object-fit: cover; }
+  .tour-head .t { position: absolute; left: 24px; bottom: 18px; }
+  .tour-head .t div { font-size: 30px; }
+  .tour-head .t span { color: var(--steel); font-size: 13px; }
+  .teams { padding: 8px 24px 20px; }
+  .team { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .team:last-child { border-bottom: 0; }
+  .team img { width: 40px; height: 40px; object-fit: contain; }
+  .team .n { font-weight: 600; flex: 1; }
+  .team .s { color: var(--steel); font-size: 13px; }
+  .team.us .n { color: var(--gold); }
+  .team .ourcrest { width: 40px; height: 40px; border-radius: 8px; background: var(--raised); display: grid; place-items: center; color: var(--gold); font-weight: 800; border: 1px solid var(--gold); }
+  /* 4. Login */
+  .login { position: relative; height: 420px; overflow: hidden; border-radius: 14px; border: 1px solid var(--rule); }
+  .login > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .login form { position: absolute; left: 56px; top: 50%; transform: translateY(-50%); width: 340px; padding: 28px; background: rgba(14,17,24,.82); backdrop-filter: blur(6px); }
+  .login h3 { font-family: 'Big Shoulders Display'; font-size: 34px; text-transform: uppercase; }
+  .login .field { margin-top: 14px; height: 40px; border-radius: 8px; border: 1px solid var(--rule); background: var(--void); padding: 10px 12px; color: var(--steel); }
+  .login .cta { margin-top: 18px; height: 42px; border-radius: 8px; background: var(--gold); color: #1A1206; font-weight: 700; display: grid; place-items: center; }
+  /* 5. Site */
+  .site { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .og { position: relative; aspect-ratio: 1.91; border-radius: 14px; overflow: hidden; border: 1px solid var(--rule); }
+  .og img { width: 100%; height: 100%; object-fit: cover; }
+  .og .t { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); max-width: 46%; }
+  .og .t div { font-family: 'Big Shoulders Display'; font-weight: 800; font-size: 40px; line-height: 1; text-transform: uppercase; }
+  .og .t span { color: var(--gold); font-size: 13px; }
+  .sect { position: relative; height: 150px; border-radius: 14px; overflow: hidden; border: 1px solid var(--rule); }
+  .sect img { width: 100%; height: 100%; object-fit: cover; }
+  .sect .t { position: absolute; left: 24px; top: 22px; }
+  .sect .t div { font-family: 'Big Shoulders Display'; font-weight: 800; font-size: 26px; text-transform: uppercase; }
+  .sect .t span { color: var(--steel); font-size: 13px; }
+  /* 6. Discord */
+  .discord { background: #313338; border-radius: 10px; padding: 16px 18px; max-width: 640px; color: #dbdee1; }
+  .discord .who { font-weight: 600; color: #fff; }
+  .discord .who em { font-style: normal; background: #5865F2; color: #fff; font-size: 10px; padding: 1px 4px; border-radius: 3px; margin-left: 4px; }
+  .discord p { margin: 4px 0 10px; }
+  .discord .banner { position: relative; border-radius: 8px; overflow: hidden; }
+  .discord .banner img { width: 100%; display: block; }
+  .discord .banner div { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 16px; font-family: 'Big Shoulders Display'; font-weight: 800; font-size: 28px; color: var(--ivory); text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <h1>Aperçu des assets dans la DA</h1>
+  <p class="lead">Les images retenues (35 sur 128), détourées et posées dans des écrans types de la DA « Obsidian Telemetry &amp; Prestige ». Textes et données fictifs. Rien n'est encore branché dans l'app.</p>
+
+  <section>
+    <h2>1 · États vides</h2>
+    <p class="sub">Le pictogramme remplace l'écran vide en texte seul (120 px, sans fond).</p>
+    <div class="grid empties">
+      <div class="card empty"><img src="img/aucune-partie.webp" alt=""><b>Aucune partie enregistrée</b><span>Lance une partie : Ascend l'enregistre tout seul.</span><a class="btn">Voir les réglages</a></div>
+      <div class="card empty"><img src="img/aucun-tournoi.webp" alt=""><b>Aucun tournoi en cours</b><span>Crée un tournoi avec juste son nom et ses dates.</span><a class="btn">Nouveau tournoi</a></div>
+      <div class="card empty"><img src="img/tout-est-fait.webp" alt=""><b>Tout est fait</b><span>Aucune tâche ouverte dans le groupe.</span></div>
+      <div class="card empty"><img src="img/pas-d-equipe.webp" alt=""><b>Pas encore d'équipe</b><span>Rejoins un groupe ou crée le tien.</span><a class="btn">Créer un groupe</a></div>
+      <div class="card empty"><img src="img/aucun-resultat.webp" alt=""><b>Aucun résultat</b><span>Essaie un autre Riot ID ou un autre filtre.</span></div>
+      <div class="card empty"><img src="img/hors-ligne.webp" alt=""><b>Hors ligne</b><span>La synchronisation reprendra dès le retour du réseau.</span><a class="btn">Réessayer</a></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Succès et montée de niveau</h2>
+    <p class="sub">Les 9 médaillons dans la page Succès ; un succès verrouillé passe en gris.</p>
+    <div class="card grid achievements">
+      <div class="ach"><img src="img/medaillon-combat.webp" alt=""><small>Combat</small></div>
+      <div class="ach"><img src="img/medaillon-vision.webp" alt=""><small>Vision</small></div>
+      <div class="ach"><img src="img/medaillon-economie.webp" alt=""><small>Économie</small></div>
+      <div class="ach"><img src="img/medaillon-defense.webp" alt=""><small>Défense</small></div>
+      <div class="ach"><img src="img/medaillon-couronne.webp" alt=""><small>Titre</small></div>
+      <div class="ach"><img src="img/medaillon-serie.webp" alt=""><small>Série</small></div>
+      <div class="ach locked"><img src="img/medaillon-regularite.webp" alt=""><small>Régularité</small></div>
+      <div class="ach locked"><img src="img/medaillon-precision.webp" alt=""><small>Précision</small></div>
+      <div class="ach locked"><img src="img/medaillon-rotations.webp" alt=""><small>Rotations</small></div>
+    </div>
+    <div class="card levelup">
+      <div class="burst"><img src="img/montee-de-niveau.webp" alt=""><div class="lvl display">12</div></div>
+      <div><div class="display" style="font-size:34px;text-transform:uppercase">Niveau 12 atteint</div><p style="color:var(--steel)">+180 XP cette semaine · <span class="mono" style="color:var(--gold)">nouveau fond débloqué</span></p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · Tournois</h2>
+    <p class="sub">Bannière d'en-tête et blasons par défaut des équipes sans logo (l'or reste à notre équipe).</p>
+    <div class="card">
+      <div class="tour-head"><img src="img/banniere-tournoi.webp" alt=""><div class="t"><div class="display">LIGUE NOVA · DIV 2</div><span>Régulier · poules + double élimination · 8 équipes</span></div></div>
+      <div class="teams">
+        <div class="team us"><div class="ourcrest">AE</div><div class="n">Ascend Esport</div><div class="s mono">3V · 1D</div></div>
+        <div class="team"><img src="img/blason-bouclier.webp" alt=""><div class="n">Kryptos</div><div class="s mono">3V · 1D</div></div>
+        <div class="team"><img src="img/blason-chevron.webp" alt=""><div class="n">Obsidian Five</div><div class="s mono">2V · 2D</div></div>
+        <div class="team"><img src="img/blason-losange.webp" alt=""><div class="n">Team Poro</div><div class="s mono">1V · 3D</div></div>
+        <div class="team"><img src="img/blason-tour.webp" alt=""><div class="n">KCB Academy</div><div class="s mono">1V · 3D</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4 · Écran de connexion</h2>
+    <div class="login"><img src="img/hero-connexion.webp" alt=""><form class="card"><h3>Connexion</h3><div class="field">E-mail</div><div class="cta">Recevoir le code</div></form></div>
+  </section>
+
+  <section>
+    <h2>5 · Site vitrine</h2>
+    <p class="sub">Image de partage de lien, puis deux fonds de section (le site seulement).</p>
+    <div class="site">
+      <div class="og"><img src="img/partage-lien.webp" alt=""><div class="t"><div>Chaque défaite a une minute.</div><span>asc3nd.app</span></div></div>
+      <div class="grid" style="gap:16px">
+        <div class="sect"><img src="img/section-revue-bleu.webp" alt=""><div class="t"><div>Revue</div><span>La minute qui a fait basculer la partie.</span></div></div>
+        <div class="sect"><img src="img/section-stats-or.webp" alt=""><div class="t"><div>Statistiques</div><span>Ton empreinte, partie après partie.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>6 · Discord</h2>
+    <div class="discord"><div class="who">Ascend<em>BOT</em></div><p>SuoMa1 est le MVP de la semaine ! +86 LP et 49 pts de moyenne sur 3 parties d'équipe.</p><div class="banner"><img src="img/annonce-cadres.webp" alt=""><div>Cadres de la semaine</div></div></div>
+  </section>
+</body>
+</html>

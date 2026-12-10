@@ -14,7 +14,7 @@ import { validatedHandle, id as idSchema } from './validate'
 import { getPrisma } from '../database'
 import { getSupabase, isCloudConfigured, requireSessionUserId } from '../cloud/supabase'
 import { renderPoster } from '../lftPoster'
-import { AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardCardPath } from '../../../src/lib/awardAnnouncementCore'
+import { AWARD_CARD_MAX_HEIGHT, AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardCardPath } from '../../../src/lib/awardAnnouncementCore'
 import type { AwardKind } from '../../../src/lib/weeklyAwardsCore'
 
 /**
@@ -63,6 +63,8 @@ const uploadInput = z.object({
   puuid: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
   markup: z.string().min(1).max(2_000_000),
   css: z.string().max(4_000_000),
+  /** 10/12: the card plus its frame's crown (AwardCardUploader measures it); absent: the bare card. */
+  height: z.number().int().min(AWARD_CARD_SIZE.height).max(AWARD_CARD_MAX_HEIGHT).optional(),
 }).strict()
 
 export function registerAwardCardHandlers(): void {
@@ -71,7 +73,8 @@ export function registerAwardCardHandlers(): void {
     const path = pendingPaths.get(req.teamId)?.get(req.puuid)
     if (!path) return { ok: false as const }
     const baseUrl = new URL('.', event.sender.getURL()).href
-    const image = await renderPoster({ markup: req.markup, css: req.css, width: AWARD_CARD_SIZE.width, height: AWARD_CARD_SIZE.height, baseUrl })
+    // 10/12: the card alone, transparent around its silhouette (no black page behind it).
+    const image = await renderPoster({ markup: req.markup, css: req.css, width: AWARD_CARD_SIZE.width, height: req.height ?? AWARD_CARD_SIZE.height, baseUrl, transparent: true })
     const { error } = await getSupabase().storage.from(AWARD_CARDS_BUCKET)
       // No upsert: a teammate creates a missing card, never replaces one (only the winner may: the server checks).
       .upload(path, new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }), { contentType: 'image/png', upsert: false })

@@ -8,10 +8,11 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useBackNav } from '@/hooks/useBackNav'
 import { VideoReviewPlayer, type PlayerLoadState } from '@/components/Recording/VideoReviewPlayer'
 import { formatGameTime, cn } from '@/lib/utils'
-import { Loader2, ExternalLink, Check, Copy, Play, RefreshCw, ChevronLeft, MoreHorizontal } from 'lucide-react'
+import { Loader2, ExternalLink, Check, Copy, Play, RefreshCw, ChevronLeft, MoreHorizontal, Scissors, Share2, FolderInput, Trash2, X } from 'lucide-react'
 import type { Mistake, MistakeTag, Bookmark } from '@/lib/ipc'
 import { DATA_COLOR } from '@/components/Recording/annotation'
-import { tabArrows } from '@/components/Recording/RecordSidePanel'
+import type { SideExtraTab } from '@/components/Recording/RecordSidePanel'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useUserStore } from '@/store/useUserStore'
 import { ClipSharePanel } from '@/components/Share/ClipSharePanel'
 import i18n from '@/i18n/config'
@@ -22,10 +23,14 @@ import { useReviewWatchTime } from '@/hooks/useReviewWatchTime'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
 import { deriveOffsetSec } from '@/lib/eventSync'
 import { NOTE_BOOKMARK_COLOR } from '@/lib/playerLayers'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
+import { MatchupFillOffer, MatchupTimingPrompt, useMatchupReview } from '@/pages/Matchups/MatchupTimingPrompt'
+import { TimingStrip } from '@/pages/Matchups/TimingStrip'
+import { useYouTubePlayer } from '@/hooks/useYouTubePlayer'
+import { youTubeEmbedSrc } from '@/lib/youtubeEmbed'
 
 type YoutubeUploadState = 'idle' | 'uploading' | 'done' | 'error'
-type BottomTab = 'clips' | 'share'
-const BOTTOM_TABS: BottomTab[] = ['clips', 'share']
 
 interface RecordingDetail {
   id: string
@@ -101,7 +106,11 @@ export function RecordPlayerPage() {
   const [clips, setClips] = useState<ClipEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<BottomTab>('clips')
+  // « Fichier vidéo introuvable » (audit v2 07/12): the player says so and offers to relink or remove; no new clip.
+  const [fileMissing, setFileMissing] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [relinking, setRelinking] = useState(false)
+  useEffect(() => { setFileMissing(false) }, [activeClipId, recordingId])
   // Game timeline events (kills, dragons, towers…) for the player markers.
   // Skipped when playing a clip — events reference the full game's time
   // so they'd be misaligned against a trimmed clip file.
@@ -391,11 +400,15 @@ export function RecordPlayerPage() {
   // Also recomputes startOffsetSec on the backend, so we re-pull the
   // recording row to pick up the new offset (otherwise markers from a
   // bad-offset backfill would stay off-screen).
+  const eventsLoad = useCancellableLoad()
+  const eventsRun = eventsLoad.run
   const handleRefreshEvents = useCallback(async () => {
     if (!recording?.gameId) return
     setRefreshingEvents(true)
     try {
-      const res = await window.api.refreshGameEvents(recording.gameId, true)
+      // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+      const res = await eventsRun(() => window.api.refreshGameEvents(recording.gameId!, true))
+      if (res === undefined) return
       setGameEvents(res.events ?? [])
       setEventsDiag(res.diag ?? null)
       try {
@@ -418,7 +431,7 @@ export function RecordPlayerPage() {
     } finally {
       setRefreshingEvents(false)
     }
-  }, [recording, toast, t])
+  }, [recording, toast, t, eventsRun])
 
   const handleUnlink = useCallback(async () => {
     if (!recording?.gameId) return
@@ -521,6 +534,28 @@ export function RecordPlayerPage() {
   const rootRef = useRef<HTMLDivElement>(null)
   useReviewWatchTime(rootRef, recording?.gameId ?? null)
 
+  // « Fiches matchup » (DECISIONS 10/12): the card's strong-timing windows on the timeline, and the question when playback
+  // reaches one; the answer becomes a note of the review (a « Prise de note » bookmark at that moment).
+  const matchupReview = useMatchupReview(recording && !recording.isOrphaned ? recording.gameId : null)
+  const [timingPause, setTimingPause] = useState(0)
+  const feedMatchup = (videoSec: number) => {
+    const off = offsetSec()
+    if (matchupReview.feed(videoSec + (Number.isFinite(off) ? off : 0))) setTimingPause((n) => n + 1)
+  }
+  // The YouTube version of the recording (no local file): the same windows on a strip under the video, the same question.
+  // Its time comes from the embedded player (useYouTubePlayer); the YouTube upload is the recording, so the offset is the recording's.
+  const yt = useYouTubePlayer()
+  const ytOffset = () => { const off = offsetSec(); return Number.isFinite(off) ? off : 0 }
+  useEffect(() => {
+    if (!recording?.youtubeUrl || !yt.ready) return
+    if (matchupReview.feed(yt.time + ytOffset())) yt.pause()
+  }, [yt.time]) // eslint-disable-line react-hooks/exhaustive-deps -- once per second of the embedded player
+  const answerTiming = (a: Parameters<typeof matchupReview.answer>[0]) => {
+    const text = matchupReview.answer(a)
+    const videoSec = yt.ready ? yt.now() : timeRef.current.sec
+    if (text) void takeNote({ videoTimeMs: Math.round(videoSec * 1000), text, tagSlugs: [] }).catch(() => {})
+  }
+
   if (loading) return (
     <div className="flex items-center gap-3 px-1 py-16 text-[15px] text-ink-hi" data-testid="record-player-loading">
       <Loader2 className="h-4 w-4 animate-spin text-ink-low" /><span>{t('record.player.loading')}</span>
@@ -556,9 +591,53 @@ export function RecordPlayerPage() {
     setSearchParams(next, { replace: true })
   }
 
+  const linkedGameId = !recording.isOrphaned ? recording.gameId : null
+  const relinkFile = async () => {
+    if (!linkedGameId) return
+    setRelinking(true)
+    try {
+      const r = await window.api.linkRecordingFile(linkedGameId)
+      if (r?.error) throw new Error(r.message)
+      if (!r) return
+      setFileMissing(false)
+      await loadData()
+    } catch (err) {
+      toast({ title: t('recording.panel.linkFailed'), description: (err as Error)?.message ?? t('recording.panel.unknownError'), variant: 'destructive' })
+    } finally { setRelinking(false) }
+  }
+  const removeRecording = async () => {
+    try {
+      await window.api.deleteRecordingById(recording.id)
+      navigate('/record')
+    } catch (err) {
+      toast({ title: t('record.toast.deleteFailed'), description: (err as Error)?.message ?? String(err), variant: 'destructive' })
+    }
+  }
+  const canClip = !!videoSrc && !activeClip && !fileMissing
+  const sideTabs: SideExtraTab[] = [
+    {
+      id: 'clips', title: t('recordPlayer.clips.tab'), count: clips.length,
+      restContent: videoSrc && clips.length > 0
+        ? <ul>{clips.map((clip) => <ClipRow key={clip.id} clip={clip} onDelete={() => handleDeleteClip(clip.id)} onPlay={() => selectClip(clip.id)} isActive={clip.id === activeClipId} />)}</ul>
+        : undefined,
+      label: <><Scissors className="h-3.5 w-3.5" aria-hidden />{!videoSrc && <span>{t('recordPlayer.clips.tab')}</span>}<span className="tabular-nums">{clips.length}</span></>,
+      content: videoSrc
+        ? <ClipsTab clips={clips} canClip={canClip} creatingClip={creatingClip} onNewClip={openClipEditor} onDeleteClip={handleDeleteClip} onPlayClip={selectClip} activeClipId={activeClipId} />
+        : <YoutubeClipsTab linkedGameId={linkedGameId} onLinked={loadData} />,
+    },
+    {
+      id: 'share', title: t('record.share.tab'),
+      label: <><Share2 className="h-3.5 w-3.5" aria-hidden />{!videoSrc && <span>{t('record.share.tab')}</span>}</>,
+      content: recording.filePath
+        ? <ShareTab filePath={recording.filePath} champion={recording.champion} win={recording.win} isOrphaned={recording.isOrphaned}
+            ytState={ytState} ytProgress={ytProgress} ytUrl={ytUrl} ytError={ytError} ytConnected={ytConnected} onYtUpload={handleYtUpload} />
+        : recording.youtubeUrl ? <YoutubeShareTab url={recording.youtubeUrl} /> : null,
+    },
+  ]
+
   return (
     // Direction A « partie annotée » (DECISIONS 29/11, docs/design/refonte-ui/record-player-*.png).
-    <div ref={rootRef} className="flex flex-col gap-4 animate-fade-in pb-4" style={{ minHeight: 'calc(100vh - 3.25rem)' }} data-testid="record-player-page">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col gap-4 animate-fade-in" data-testid="record-player-page">
       <PageHeader
         recording={recording}
         backLabel={t(cameFromApp ? 'record.player.backPrev' : 'record.player.back')}
@@ -572,6 +651,7 @@ export function RecordPlayerPage() {
         eventsCount={gameEvents.length}
         eventsDiag={eventsDiag}
         onRefreshEvents={handleRefreshEvents}
+        onCancelRefreshEvents={eventsLoad.cancel}
         refreshingEvents={refreshingEvents}
         onAutoDetectMistakes={handleAutoDetect}
         autoDetectingMistakes={autoDetecting}
@@ -618,14 +698,23 @@ export function RecordPlayerPage() {
           sidePanel
           loadState={activeClip ? undefined : loadState}
           clipRecordingId={activeClip ? undefined : recording.id}
+          inputRecordingId={activeClip ? undefined : recording.id}
           clipOpen={clipOpen}
           onClipModeChange={setCreatingClip}
           onClipSaved={() => { void reloadClips() }}
           onTakeNote={activeClip ? undefined : takeNote}
-          onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec } }}
+          onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec }; if (!activeClip) feedMatchup(sec) }}
+          timingWindows={activeClip ? undefined : matchupReview.barWindows}
+          pauseRequest={timingPause}
+          videoOverlay={!activeClip && matchupReview.asking && matchupReview.ctx ? (
+            <MatchupTimingPrompt window={matchupReview.asking} champion={matchupReview.ctx.timeline.champion} opponent={matchupReview.ctx.timeline.opponent}
+              label={matchupReview.labelOf(matchupReview.asking)} opponentName={matchupReview.nameOf(matchupReview.ctx.timeline.opponent)} onAnswer={answerTiming} />
+          // User 10/12: the lane matchup has no card yet → « veux-tu la remplir maintenant ? » (the editor opens here).
+          ) : !activeClip && linkedGameId && matchupReview.missing ? <MatchupFillOffer gameId={linkedGameId} review={matchupReview} /> : undefined}
           // 03/12 (no page scroll at 1024 / 1440 / 1920): room left for the header, the bar and the clips tab row; the clips
-          // list and the share tab open over the video (BottomPanel), not under the fold. Clip mode no longer grows the bar (R-7).
-          videoMaxHeight={activeClip ? 'max-h-[calc(100vh-28rem)] min-h-[220px]' : 'max-h-[calc(100vh-25rem)] min-h-[220px]'}
+          // list and the share tab are side panel tabs since audit v2 (07/12). Clip mode no longer grows the bar (R-7).
+          // Audit v2 (07/12): the video box takes the height left (the picture letterboxed inside), no band under the bar.
+          videoMaxHeight={activeClip ? 'h-[calc(100vh-24.75rem)] max-[1199px]:h-[calc(100vh-30.5rem)] min-h-[200px]' : 'h-[calc(100vh-21.25rem)] max-[1199px]:h-[calc(100vh-27rem)] min-h-[200px]'}
           // Don't pass events when playing a clip — the gameTimeMs values
           // would be misaligned against the trimmed file.
           gameEvents={activeClip ? [] : gameEvents}
@@ -646,32 +735,56 @@ export function RecordPlayerPage() {
           bookmarks={activeClip ? [] : bookmarks}
           onAddBookmark={activeClip ? undefined : handleAddBookmark}
           onDeleteBookmark={handleDeleteBookmark}
+          sideExtraTabs={sideTabs}
+          onFileNotFound={() => setFileMissing(true)}
+          fileMissingActions={(
+            <>
+              {linkedGameId && (
+                <button type="button" disabled={relinking} onClick={() => void relinkFile()} data-testid="file-missing-relink"
+                  className="flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 text-[13px] font-semibold text-ground hover:bg-ink-hi disabled:opacity-60">
+                  {relinking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderInput className="h-3.5 w-3.5" />}{t('record.player.relinkFile')}
+                </button>
+              )}
+              <button type="button" onClick={() => setConfirmRemove(true)} data-testid="file-missing-remove"
+                className="flex h-9 items-center gap-1.5 rounded-md border border-rule-strong px-4 text-[13px] font-semibold text-ink-hi hover:border-brand">
+                <Trash2 className="h-3.5 w-3.5" />{t('record.player.removeRecording')}
+              </button>
+            </>
+          )}
         />
       ) : recording.youtubeUrl ? (
-        <div data-testid="record-player-youtube">
-          <div className="aspect-video max-h-[calc(100vh-22rem)] overflow-hidden rounded-md bg-black">
-            <iframe title={t('a11y.youtubePlayer')} src={`https://www.youtube.com/embed/${extractYtId(recording.youtubeUrl)}`} className="h-full w-full" allow="autoplay; encrypted-media" allowFullScreen />
+        // Audit v2 (07/12): the YouTube video and the same side panel as the file player (Clips · Partager), the row
+        // filling the page; under 1200 px the panel goes under the video.
+        // Follow-up 07/12: no tall panel holding two short blocks: the video takes the height, Clips and Partager sit side by
+        // side under it in a band sized to its content.
+        <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="record-player-youtube">
+          <div className="relative min-h-[200px] w-full flex-1 overflow-hidden rounded-md bg-black">
+            <iframe ref={yt.iframeRef} onLoad={yt.onLoad} title={t('a11y.youtubePlayer')} src={youTubeEmbedSrc(extractYtId(recording.youtubeUrl) ?? '', null, window.location.origin)} className="h-full w-full" allow="autoplay; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+            {matchupReview.asking && matchupReview.ctx && (
+              <div className="absolute left-3 top-3 z-20 max-w-[min(440px,calc(100%-24px))]">
+                <MatchupTimingPrompt window={matchupReview.asking} champion={matchupReview.ctx.timeline.champion} opponent={matchupReview.ctx.timeline.opponent}
+                  label={matchupReview.labelOf(matchupReview.asking)} opponentName={matchupReview.nameOf(matchupReview.ctx.timeline.opponent)} onAnswer={answerTiming} />
+              </div>
+            )}
+            {!matchupReview.asking && linkedGameId && matchupReview.missing && (
+              <div className="absolute left-3 top-3 z-20 max-w-[min(440px,calc(100%-24px))]"><MatchupFillOffer gameId={linkedGameId} review={matchupReview} /></div>
+            )}
           </div>
-          <p className="mt-1.5 text-[12px] text-ink-low">{t('recordPlayer.youtubeOnly')}</p>
+          {matchupReview.ctx && (
+            <TimingStrip windows={matchupReview.barWindows} gameSec={yt.time + ytOffset()} gameEndSec={matchupReview.ctx.timeline.gameEndSec} onSeek={(g) => yt.seekTo(Math.max(0, g - ytOffset()))} />
+          )}
+          <div className="grid shrink-0 grid-cols-2 divide-x divide-rule rounded-md border border-rule bg-surface" data-testid="record-player-youtube-band">
+            <YoutubeClipsTab linkedGameId={linkedGameId} onLinked={loadData} />
+            <YoutubeShareTab url={recording.youtubeUrl} />
+          </div>
         </div>
       ) : (
         <NoVideo gameId={recording.isOrphaned ? null : recording.gameId} onLinked={loadData} />
       )}
 
-      <BottomPanel
-        recording={recording}
-        clips={clips}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        onNewClip={openClipEditor}
-        creatingClip={creatingClip}
-        onDeleteClip={handleDeleteClip}
-        onPlayClip={selectClip}
-        activeClipId={activeClipId}
-        canClip={!!videoSrc && !activeClip}
-        ytState={ytState} ytProgress={ytProgress} ytUrl={ytUrl} ytError={ytError} ytConnected={ytConnected}
-        onYtUpload={handleYtUpload}
-      />
+      <ConfirmDialog open={confirmRemove} onOpenChange={setConfirmRemove}
+        title={t('record.player.removeConfirmTitle')} description={t('record.player.removeConfirmDesc')}
+        confirmLabel={t('record.player.removeRecording')} onConfirm={() => void removeRecording()} />
     </div>
   )
 }
@@ -691,6 +804,8 @@ interface HeaderProps {
   eventsCount: number
   eventsDiag: { reason: string; message?: string; frameCount?: number; playerResolvedVia?: string } | null
   onRefreshEvents: () => void
+  /** 10/12: stops a running events refresh. */
+  onCancelRefreshEvents?: () => void
   refreshingEvents: boolean
   onAutoDetectMistakes: () => void
   autoDetectingMistakes: boolean
@@ -744,7 +859,7 @@ function MoreMenu({ items }: { items: Array<{ key: string; label: string; title?
   )
 }
 
-function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, reviewLoading, onUnlink, onTryLink, tryingLink, eventsCount, eventsDiag, onRefreshEvents, refreshingEvents, onAutoDetectMistakes, autoDetectingMistakes, mistakeCount, mistakesPending }: HeaderProps) {
+function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, reviewLoading, onUnlink, onTryLink, tryingLink, eventsCount, eventsDiag, onRefreshEvents, onCancelRefreshEvents, refreshingEvents, onAutoDetectMistakes, autoDetectingMistakes, mistakeCount, mistakesPending }: HeaderProps) {
   const { t, i18n: { language } } = useTranslation()
   const ended = new Date(recording.gameEndAt)
   const dateStr = `${ended.toLocaleDateString(language, { day: 'numeric', month: 'short' })}, ${ended.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}`
@@ -800,10 +915,11 @@ function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, review
               <RefreshCw className={cn('h-3 w-3', refreshingEvents && 'animate-spin')} />
             </HeaderBtn>
           ) : (
-            <HeaderBtn wide onClick={onRefreshEvents} disabled={refreshingEvents} title={eventsDiag.message ?? t('record.events.retryHint')} tone={DATA_COLOR.loss} testid="record-events">
+            <HeaderBtn wide onClick={onRefreshEvents} disabled={refreshingEvents} title={eventsDiag.message ?? t('record.events.retryHint')} testid="record-events">
               {refreshingEvents ? t('record.events.refreshing') : t('record.events.noMarkers')}
             </HeaderBtn>
           ))}
+          {linked && onCancelRefreshEvents && <CancelLoadButton compact busy={refreshingEvents} onCancel={onCancelRefreshEvents} />}
 
           {linked && (
             <>
@@ -890,75 +1006,78 @@ function NoVideo({ gameId, onLinked }: { gameId: string | null; onLinked: () => 
   )
 }
 
-// ── Bottom tabs: Clips · Partager ─────────────────────────────────────────────
+// ── Side panel tabs: Clips · Partager (audit v2 07/12: in the side panel, never over the bar) ──────────────
 
-interface BottomPanelProps {
-  recording: RecordingDetail
-  clips: ClipEntry[]
-  activeTab: BottomTab
-  onTabChange: (t: BottomTab) => void
-  onNewClip: () => void
-  creatingClip: boolean
-  onDeleteClip: (id: string) => void
-  onPlayClip: (id: string) => void
-  activeClipId: string | null
-  canClip: boolean
-  ytState: YoutubeUploadState; ytProgress: number; ytUrl: string | null
-  ytError: string | null; ytConnected: boolean; onYtUpload: () => void
+function ClipsTab({ clips, canClip, creatingClip, onNewClip, onDeleteClip, onPlayClip, activeClipId }: {
+  clips: ClipEntry[]; canClip: boolean; creatingClip: boolean; onNewClip: () => void
+  onDeleteClip: (id: string) => void; onPlayClip: (id: string) => void; activeClipId: string | null
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col" data-testid="clips-tab">
+      {canClip && (
+        <button type="button" onClick={onNewClip} disabled={creatingClip} data-testid="new-clip"
+          className="mx-3 mb-1.5 mt-1 flex h-8 items-center justify-center gap-1.5 rounded-md border border-rule-strong text-[13px] font-semibold text-brand hover:border-brand disabled:opacity-50">
+          {creatingClip ? t('record.clips.clipping') : t('record.clips.new')}<kbd className="font-sans text-[11px] text-ink-low">C</kbd>
+        </button>
+      )}
+      {clips.length === 0
+        ? (
+          <div className="px-4 py-3">
+            <p className="text-[13px] font-semibold text-ink-hi">{t('record.clips.none')}</p>
+            <p className="mt-1 text-[12px] leading-[18px] text-ink">{t('record.clips.emptyDesc')}</p>
+          </div>
+        )
+        : <ul>{clips.map((clip) => <ClipRow key={clip.id} clip={clip} onDelete={() => onDeleteClip(clip.id)} onPlay={() => onPlayClip(clip.id)} isActive={clip.id === activeClipId} />)}</ul>}
+    </div>
+  )
 }
 
-function BottomPanel({ recording, clips, activeTab, onTabChange, onNewClip, creatingClip, onDeleteClip, onPlayClip, activeClipId, canClip, ytState, ytProgress, ytUrl, ytError, ytConnected, onYtUpload }: BottomPanelProps) {
+/** A YouTube-only recording: no local file, so no clip; relink the file to cut some. */
+function YoutubeClipsTab({ linkedGameId, onLinked }: { linkedGameId: string | null; onLinked: () => void }) {
   const { t } = useTranslation()
-  // 03/12: the tab row stays one line under the player; a tab opens its content in a panel over the video (no page
-  // height). The same tab again, Échap or a click outside closes it.
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
-    document.addEventListener('mousedown', close)
-    window.addEventListener('keydown', onKey, true)
-    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', onKey, true) }
-  }, [open])
-  const pick = (tab: BottomTab) => { if (open && tab === activeTab) setOpen(false); else { onTabChange(tab); setOpen(true) } }
+  const { toast } = useToast()
+  const [busy, setBusy] = useState(false)
   return (
-    <section ref={box} className="relative shrink-0" data-testid="record-bottom-panel">
-      {/* R-2 (29/11): « + Nouveau clip » sits next to the tablist, not in it; ← → move between the tabs. */}
-      <div className="flex items-end border-b border-rule">
-      <div className="flex items-end" role="tablist" aria-label={t('recordPlayer.clips.tabsLabel')}>
-        {BOTTOM_TABS.map((tab) => (
-          <button key={tab} id={`bottom-tab-${tab}`} type="button" role="tab" aria-selected={open && activeTab === tab} aria-expanded={open && activeTab === tab} aria-controls="bottom-tabpanel" tabIndex={activeTab === tab ? 0 : -1}
-            onClick={() => pick(tab)} onMouseDown={(e) => e.preventDefault()} onKeyDown={tabArrows(BOTTOM_TABS, activeTab, (x) => { onTabChange(x); setOpen(true) }, 'bottom-tab-')} data-testid={`bottom-tab-${tab}`}
-            className={cn('-mb-px mr-6 border-b-2 pb-2 text-[13px] transition-colors',
-              open && activeTab === tab ? 'border-brand font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
-            {tab === 'clips' ? <>{t('recordPlayer.clips.tab')} <span className="tabular-nums">{clips.length}</span></> : t('record.share.tab')}
-          </button>
-        ))}
-      </div>
-        {canClip && (
-          <button type="button" onClick={() => { setOpen(false); onNewClip() }} disabled={creatingClip} data-testid="new-clip"
-            className="mb-2 ml-auto text-[13px] font-semibold text-brand hover:text-ink-hi disabled:opacity-50">
-            {creatingClip ? t('record.clips.clipping') : t('record.clips.new')}
-          </button>
-        )}
-      </div>
+    <div className="px-4 py-3" data-testid="clips-tab">
+      <p className="text-[13px] font-semibold text-ink-hi">{t('record.clips.none')}</p>
+      <p className="mt-1 text-[12px] leading-[18px] text-ink">{t('record.clips.needsRecording')}</p>
+      <p className="mt-2 text-[12px] leading-[18px] text-ink-low">{t('recordPlayer.youtubeOnly')}</p>
+      {linkedGameId && (
+        <button type="button" disabled={busy} data-testid="yt-link-file"
+          onClick={async () => {
+            setBusy(true)
+            try { const r = await window.api.linkRecordingFile(linkedGameId); if (r?.error) throw new Error(r.message); onLinked() } catch (err) {
+              toast({ title: t('recording.panel.linkFailed'), description: (err as Error)?.message ?? t('recording.panel.unknownError'), variant: 'destructive' })
+            } finally { setBusy(false) }
+          }}
+          className="mt-3 flex h-8 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-[13px] font-semibold text-ink-hi hover:border-brand disabled:opacity-60">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderInput className="h-3.5 w-3.5" />}{t('recording.panel.linkFile')}
+        </button>
+      )}
+    </div>
+  )
+}
 
-      <div role="tabpanel" id="bottom-tabpanel" aria-labelledby={`bottom-tab-${activeTab}`} hidden={!open}
-        className="absolute inset-x-0 bottom-full z-30 mb-1 max-h-[45vh] overflow-y-auto rounded-md border border-rule-strong bg-surface px-3 shadow-lg">
-      {activeTab === 'clips' && (
-        clips.length === 0
-          ? <p className="py-3 text-[13px] text-ink-low">{t('record.clips.none')}</p>
-          : <ul>{clips.map((clip) => <ClipRow key={clip.id} clip={clip} onDelete={() => onDeleteClip(clip.id)} onPlay={() => onPlayClip(clip.id)} isActive={clip.id === activeClipId} />)}</ul>
-      )}
-      {activeTab === 'share' && recording.filePath && (
-        <ShareTab
-          filePath={recording.filePath} champion={recording.champion} win={recording.win} isOrphaned={recording.isOrphaned}
-          ytState={ytState} ytProgress={ytProgress} ytUrl={ytUrl} ytError={ytError} ytConnected={ytConnected} onYtUpload={onYtUpload}
-        />
-      )}
+/** A YouTube-only recording's Partager: its link, to copy or open. */
+function YoutubeShareTab({ url }: { url: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="px-4 py-3" data-testid="share-tab">
+      <p className="text-[13px] font-semibold text-ink-hi">{t('record.share.youtubeLink')}</p>
+      <p className="mt-1 truncate text-[12px] text-ink" title={url}>{url}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => { void navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+          className="flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 text-[13px] font-semibold text-ground hover:bg-ink-hi">
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? t('share.copied') : t('record.youtube.copy')}
+        </button>
+        <button type="button" onClick={() => window.open(url, '_blank')}
+          className="flex h-8 items-center gap-1.5 rounded-md border border-rule-strong px-3 text-[13px] font-semibold text-ink-hi hover:border-brand">
+          <ExternalLink className="h-3.5 w-3.5" />{t('record.youtube.open')}
+        </button>
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -967,13 +1086,16 @@ function BottomPanel({ recording, clips, activeTab, onTabChange, onNewClip, crea
 function ShareTab({ filePath, champion, win, isOrphaned, ytState, ytProgress, ytUrl, ytError, ytConnected, onYtUpload }: { filePath: string; champion: string; win: boolean; isOrphaned?: boolean; ytState: YoutubeUploadState; ytProgress: number; ytUrl: string | null; ytError: string | null; ytConnected: boolean; onYtUpload: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-start gap-8 py-3" data-testid="share-tab">
+    <div className="flex flex-col gap-5 px-4 py-3" data-testid="share-tab">
       {/* Discord — inline share panel */}
-      <ClipSharePanel filePath={filePath} fileSize={0} title={isOrphaned ? champion : `${champion} — ${win ? t('record.victory') : t('record.defeat')}`} />
+      <section>
+        <p className="mb-2 text-[13px] font-semibold text-ink-hi">{t('record.share.discord')}</p>
+        <ClipSharePanel filePath={filePath} fileSize={0} title={isOrphaned ? champion : `${champion} — ${win ? t('record.victory') : t('record.defeat')}`} />
+      </section>
 
       {/* YouTube, unlisted: progress, then copy / open the link (record-player-3 « Onglet Partager »). */}
       {ytConnected && (
-        <div className="min-w-[320px] flex-1" data-testid="share-youtube">
+        <section data-testid="share-youtube">
           <p className="text-[13px] font-semibold text-ink-hi">{t('record.youtube.upload')}</p>
           {ytState === 'idle' && (
             <button type="button" onClick={onYtUpload} className="mt-2 h-8 rounded-md border border-rule-strong px-3 text-[13px] font-semibold text-ink-hi hover:border-brand">
@@ -982,19 +1104,19 @@ function ShareTab({ filePath, champion, win, isOrphaned, ytState, ytProgress, yt
           )}
           {ytState === 'uploading' && (
             <div className="mt-2 flex items-center gap-3 text-[13px] text-ink">
-              <div className="h-[3px] max-w-[400px] flex-1 overflow-hidden rounded-full bg-rule"><div className="h-full bg-brand transition-[width] duration-300 ease-linear" style={{ width: `${ytProgress}%` }} /></div>
+              <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-rule"><div className="h-full bg-brand transition-[width] duration-300 ease-linear" style={{ width: `${ytProgress}%` }} /></div>
               <span className="tabular-nums text-ink-hi">{t('record.youtube.uploading', { pct: ytProgress })}</span>
             </div>
           )}
           {ytState === 'done' && ytUrl && (
-            <div className="mt-2 flex items-center gap-4 text-[13px]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
               <span className="flex items-center gap-1" style={{ color: DATA_COLOR.win }}><Check className="h-3.5 w-3.5" />{t('record.youtube.uploaded')}</span>
               <button type="button" onClick={() => navigator.clipboard.writeText(ytUrl)} className="flex items-center gap-1 text-ink hover:text-ink-hi"><Copy className="h-3.5 w-3.5" />{t('record.youtube.copy')}</button>
               <a href={ytUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-ink hover:text-ink-hi"><ExternalLink className="h-3.5 w-3.5" />{t('record.youtube.open')}</a>
             </div>
           )}
           {ytState === 'error' && <p className="mt-2 text-[13px]" style={{ color: DATA_COLOR.loss }}>{ytError}</p>}
-        </div>
+        </section>
       )}
     </div>
   )
@@ -1012,22 +1134,27 @@ function ClipRow({ clip, onDelete, onPlay, isActive }: {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const title = clip.title ?? t('record.clips.clip')
   return (
-    <li className={cn('flex h-9 items-center gap-6 border-b border-rule text-[13px]', isActive && 'bg-surface')} data-testid="clip-row">
+    <li className={cn('group relative mx-1.5 flex items-start gap-2 rounded-md px-2.5 py-2 text-[13px] hover:bg-raised', isActive && 'bg-raised')} data-testid="clip-row">
       <button type="button" onClick={onPlay} title={t('record.clips.playHint')} aria-label={t('recordPlayer.clips.play', { title })}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <Play className={cn('h-3 w-3 shrink-0 fill-current', isActive ? 'text-brand' : 'text-ink-hi')} />
-        <span className="w-48 truncate font-semibold text-ink-hi">{title}</span>
-        <span className="w-28 tabular-nums text-ink">{formatMs(clip.startMs)} → {formatMs(clip.endMs)}</span>
-        <span className="w-12 tabular-nums text-ink">{formatMs(clip.endMs - clip.startMs)}</span>
-        <span className="tabular-nums text-ink-low">{formatFileSize(clip.fileSize)}</span>
+        className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
+        <Play className={cn('mt-1 h-3 w-3 shrink-0 fill-current', isActive ? 'text-brand' : 'text-ink-hi')} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold text-ink-hi" title={title}>{title}</span>
+          <span className="mt-0.5 block text-[11px] tabular-nums text-ink-low">
+            {formatMs(clip.startMs)} → {formatMs(clip.endMs)} · {formatMs(clip.endMs - clip.startMs)}{clip.fileSize > 0 ? ` · ${formatFileSize(clip.fileSize)}` : ''}
+          </span>
+        </span>
       </button>
       {confirmDelete ? (
-        <span className="flex items-center gap-3">
+        <span className="flex shrink-0 flex-col items-end gap-0.5 text-[12px]">
           <button type="button" onClick={onDelete} className="font-semibold" style={{ color: DATA_COLOR.loss }}>{t('recordPlayer.clips.confirmDelete')}</button>
           <button type="button" onClick={() => setConfirmDelete(false)} className="text-ink hover:text-ink-hi">{t('common.cancel')}</button>
         </span>
       ) : (
-        <button type="button" onClick={() => setConfirmDelete(true)} className="h-7 px-1 text-ink-low hover:text-ink-hi">{t('recordPlayer.clips.delete')}</button>
+        <button type="button" onClick={() => setConfirmDelete(true)} aria-label={t('recordPlayer.clips.delete')} title={t('recordPlayer.clips.delete')}
+          className="-mr-1 -mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-low opacity-0 transition-opacity hover:text-fatale focus:opacity-100 group-hover:opacity-100">
+          <X className="h-3.5 w-3.5" />
+        </button>
       )}
     </li>
   )

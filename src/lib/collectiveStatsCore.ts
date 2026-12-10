@@ -19,6 +19,8 @@ import type { SynergyPlayerStats } from './synergyStats'
 import { buildSessionCollective, type SessionCollective } from './teamCollectiveStatsCore'
 import { RADAR_AXES, buildPlayerSessionStats, type PlayerGameInput, type PlayerSessionTotals, type RadarAxisKey } from './playerSessionStatsCore'
 import type { RiotIdMember } from './teamSessionStatsCore'
+import type { TeamGameTimeline } from './analyst'
+import { filterRecords, recordOfGame, rolesPlayed, type RecapFilters, type TeamGameRecord } from './teamRecapCore'
 
 export type CollectiveSource = 'all' | 'flex' | 'scrim' | 'tournament'
 /** Lot 20 (03/12): « Saison » joins the list (the same periods as Sessions d'équipe). */
@@ -30,6 +32,14 @@ export interface CollectiveStatsOptions {
   period: CollectivePeriod
   minTogether?: number
   refresh?: boolean
+  /**
+   * v2 (10/12), the page's shared filters, applied to every figure: « compter les sessions d'équipe non planifiées »
+   * (default true), the role chosen per player (row id → role; absent = every role) and the rows « Joueurs » unchecked
+   * (they no longer count toward « min du roster »).
+   */
+  unplanned?: boolean
+  roles?: Record<string, string>
+  excluded?: string[]
 }
 
 /** A team game with its date and source. `playedAt` ms, null for an imported game without date. */
@@ -38,6 +48,12 @@ export interface DatedMatch extends MatchLike {
   matchId?: string
   playedAt: number | null
   source: GameSource
+  /**
+   * v2: what the per-game figures read. `matchJson` the Riot match (absent for an imported game read from its file),
+   * `summary` its timeline summary (teamTimelineCore; null when no timeline could be read), `ourTeamId` our side,
+   * `sessionId` / `unplanned` the team session it belongs to.
+   */
+  raw?: { key: string; matchJson: any | null; summary: TeamGameTimeline | null; ourTeamId: 100 | 200 | null; sessionId: string | null; unplanned: boolean }
 }
 
 export interface Window { from: number; to: number }
@@ -75,7 +91,7 @@ export interface TeamReference {
 }
 
 /** A team session game (team_session_games) with its date and source, as the sheets read it. */
-export interface DatedSessionGame { playedAt: number | null; source: GameSource; sessionId: string; input: PlayerGameInput }
+export interface DatedSessionGame { playedAt: number | null; source: GameSource; sessionId: string; input: PlayerGameInput; /** v2: the session is an unplanned team session. */ unplanned?: boolean }
 
 /** The session sheets' team figures summed over the period (SessionCollective without its per-game list). */
 export type SheetTeamFigures = Omit<SessionCollective, 'games' | 'kp'>
@@ -127,6 +143,15 @@ export interface CollectiveStats {
   previousSessionSheets?: SessionSheets | null
   /** 02/12, source « all » only: the same shape without the flex games (« Exclure les flex »), no extra request. */
   withoutFlex: CollectiveStats | null
+  /** v2 (10/12): every game of the window the filters keep, reduced for the team figures (teamRecapCore). */
+  games?: TeamGameRecord[]
+  /** v2: the roles each row played in the team games of the window (before the role filter), most played first. */
+  rolesPlayed?: Record<string, Array<{ role: string; games: number }>>
+  /**
+   * v2: the session sheets' figures over EVERY game of the window with a timeline (flex before Ascend included), not
+   * only the team sessions' games. `sessions` counts the team sessions among them.
+   */
+  allSheets?: SessionSheets | null
 }
 
 export interface CollectiveMember {
@@ -295,27 +320,46 @@ export function collectiveStats(
     sessions?: { games: readonly DatedSessionGame[]; members: readonly RiotIdMember[] }
     /** Internal: the « Exclure les flex » pass does not nest another one. */
     noVariant?: boolean
+    /** v2: the shared filters (CollectiveStatsOptions). */
+    unplanned?: boolean
+    roles?: Record<string, string>
+    excluded?: string[]
   },
 ): CollectiveStats {
   const minTogether = Math.max(1, opts.minTogether ?? 3)
   const { window, previous } = periodWindows(opts.period, opts.now)
-  const bySource = all.filter((m) => ofSource(m, opts.source))
+  // v2: every game reduced to its record (our roster with the role played), then the shared filters pick the games.
+  const memberOf = matcher(members)
+  const recordOf = new Map<DatedMatch, TeamGameRecord>()
+  for (const m of all) { const r = toRecord(m, memberOf); if (r) recordOf.set(m, r) }
+  const excluded = new Set(opts.excluded ?? [])
+  const filters: RecapFilters = { minTogether, counted: (id) => !excluded.has(id), roleOf: opts.roles ?? {}, unplanned: opts.unplanned ?? true }
+  const kept = new Set(filterRecords([...recordOf.values()], filters))
+  // A game the records could not read (no side) keeps the old rule (aggregateMatchLike decides).
+  const keep = (m: DatedMatch) => { const r = recordOf.get(m); return !r || kept.has(r) }
+  // aggregateMatchLike drops the games a member played off his assigned role: v2 counts every role, or only the role
+  // chosen for that player (10/12, « ExCiiD supp / top »). The row keeps the member's own role for its display.
+  const roleMembers = members.map((m) => ({ ...m, role: opts.roles?.[m.id] ?? '' }))
+  const ownRole = new Map(members.map((m) => [m.id, m.role]))
+  const bySourceAll = all.filter((m) => ofSource(m, opts.source))
+  const bySource = bySourceAll.filter(keep)
   // Split: an imported game without date counts (it is of the season); 7 d / 30 d need a date.
   const current = bySource.filter((m) => inWindow(m, window) || ((opts.period === 'split' || opts.period === 'season') && m.playedAt == null))
   const prev = previous ? bySource.filter((m) => inWindow(m, previous)) : []
   const weeks = weekWindows(opts.now)
   const weekGames = weeks.map((w) => bySource.filter((m) => inWindow(m, w)))
 
-  const agg = aggregate(members, current, minTogether)
-  const prevAgg = previous ? aggregate(members, prev, minTogether) : null
-  const weekAggs = weekGames.map((g) => aggregate(members, g, minTogether))
-  const minutes = memberMinutes(members, current, minTogether)
+  const agg = aggregate(roleMembers, current, minTogether)
+  const prevAgg = previous ? aggregate(roleMembers, prev, minTogether) : null
+  const weekAggs = weekGames.map((g) => aggregate(roleMembers, g, minTogether))
+  const minutes = memberMinutes(roleMembers, current, minTogether)
   const guestOf = new Map(members.map((m) => [m.id, m.guestId ?? null]))
 
   const players: CollectivePlayer[] = agg.players.map((p) => {
     const mm = minutes.get(p.memberId)
     return {
       ...p,
+      role: ownRole.get(p.memberId) ?? p.role,
       visionPerMin: mm && mm.min > 0 ? mm.vision / mm.min : null,
       avgDurationSec: mm && mm.games > 0 ? (mm.min * 60) / mm.games : null,
       previous: prevAgg?.players.find((x) => x.memberId === p.memberId) ?? null,
@@ -328,7 +372,7 @@ export function collectiveStats(
   })
 
   const team = teamKpis(members, current, minTogether)
-  const bySourceSheets = (opts.sessions?.games ?? []).filter((g) => opts.source === 'all' || g.source === opts.source)
+  const bySourceSheets = (opts.sessions?.games ?? []).filter((g) => (opts.source === 'all' || g.source === opts.source) && (filters.unplanned || !g.unplanned))
   const sheetGames = bySourceSheets.filter((g) => inWindow(g as unknown as DatedMatch, window) || ((opts.period === 'split' || opts.period === 'season') && g.playedAt == null))
   // Lot 20: the sessions just before the window, the latest first (a session is dated by its last game).
   const lastOf = new Map<string, number>()
@@ -353,10 +397,59 @@ export function collectiveStats(
     }),
     players,
     reference: teamReference(opts.reference ?? null),
+    games: current.map((m) => recordOf.get(m)).filter((r): r is TeamGameRecord => !!r),
+    rolesPlayed: rolesPlayed(bySourceAll.filter((m) => inWindow(m, window) || ((opts.period === 'split' || opts.period === 'season') && m.playedAt == null)).map((m) => recordOf.get(m)).filter((r): r is TeamGameRecord => !!r)),
+    allSheets: opts.sessions ? allGameSheets(current, opts.sessions.members, members) : null,
     sessionSheets: opts.sessions ? sessionSheets(sheetGames, opts.sessions.members, members) : null,
     previousSessionSheets: opts.sessions ? sessionSheets(previousSheetGames, opts.sessions.members, members) : null,
     withoutFlex,
   }
+}
+
+/** v2: each match's record (null without a side), and the matches the shared filters keep (none given = all with a side). */
+export function recordsOfMatches(
+  members: readonly CollectiveMember[], matches: readonly DatedMatch[],
+  filters?: Partial<Pick<RecapFilters, 'minTogether' | 'unplanned'>> & { roles?: Record<string, string>; excluded?: readonly string[] },
+): Map<DatedMatch, TeamGameRecord> {
+  const memberOf = matcher(members)
+  const all = new Map<DatedMatch, TeamGameRecord>()
+  for (const m of matches) { const r = toRecord(m, memberOf); if (r) all.set(m, r) }
+  if (!filters) return all
+  const excluded = new Set(filters.excluded ?? [])
+  const kept = new Set(filterRecords([...all.values()], {
+    minTogether: filters.minTogether ?? 1, counted: (id) => !excluded.has(id), roleOf: filters.roles ?? {}, unplanned: filters.unplanned ?? true,
+  }))
+  return new Map([...all].filter(([, r]) => kept.has(r)))
+}
+
+/** A game's record (teamRecapCore), our side from `raw.ourTeamId` or the side with the most roster players; null without a side. */
+function toRecord(m: DatedMatch, memberOf: (p: any) => { id: string } | null | undefined): TeamGameRecord | null {
+  if (!m.participants?.length) return null
+  let side = m.raw?.ourTeamId ?? null
+  if (!side) {
+    const n = (tid: number) => m.participants.filter((p: any) => p.teamId === tid && memberOf(p)).length
+    side = n(100) === 0 && n(200) === 0 ? null : n(100) >= n(200) ? 100 : 200
+  }
+  if (!side) return null
+  return recordOfGame({
+    key: m.raw?.key ?? m.matchId ?? `${m.source}:${m.playedAt ?? 0}:${m.durationSec}`, matchId: m.matchId ?? m.raw?.summary?.matchId ?? null,
+    source: m.source, playedAt: m.playedAt, sessionId: m.raw?.sessionId ?? null, unplanned: !!m.raw?.unplanned,
+    participants: m.participants, durationSec: m.durationSec, ourTeamId: side, summary: m.raw?.summary ?? null,
+    memberOf: (p) => memberOf(p)?.id ?? null,
+  })
+}
+
+/** v2: the session sheets' builders over every game with a Riot match and a timeline summary (flex before Ascend too). */
+export function allGameSheets(games: readonly DatedMatch[], sheetMembers: readonly RiotIdMember[], rows: readonly CollectiveMember[]): SessionSheets | null {
+  const inputs: DatedSessionGame[] = []
+  for (const m of games) {
+    const r = m.raw
+    if (!r?.matchJson || !r.summary || !r.ourTeamId) continue
+    inputs.push({ playedAt: m.playedAt, source: m.source, sessionId: r.sessionId ?? `game:${r.key}`, input: { id: r.key, matchId: m.matchId ?? r.key, matchJson: r.matchJson, ourTeamId: r.ourTeamId, timelineSummary: r.summary } })
+  }
+  const out = sessionSheets(inputs, sheetMembers, rows)
+  if (out) out.sessions = new Set(inputs.filter((g) => !g.sessionId.startsWith('game:')).map((g) => g.sessionId)).size
+  return out
 }
 
 /** The date of a Riot body (end, else start). */

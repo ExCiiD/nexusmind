@@ -3,13 +3,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClipboardCopy, FileBarChart, Link2, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { DatePickerChip } from '@/components/ui/date-picker'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ChoiceRail } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey, type Group } from '@/lib/collab'
-import { reportToText } from '@/lib/reportCore'
+import { recurringMistakes, reportToText } from '@/lib/reportCore'
 import type { ReportShare, TeamWeeklyReport } from '@/lib/report'
 import type { CalendarEvent } from '@/lib/calendar'
 
@@ -149,14 +151,13 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
         <CardDescription>{t('weeklyReport.desc', { defaultValue: 'Volume, form, objectives, experiment verdicts, and mistake trends — computed on demand, not stored.' })}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Select value={mode} onValueChange={(v) => setMode(v as 'week' | 'tournament' | 'period')}>
-          <SelectTrigger aria-label={t('a11y.reportMode')} className="w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="week">{t('weeklyReport.modeWeek', { defaultValue: 'Weekly' })}</SelectItem>
-            <SelectItem value="period">{t('weeklyReport.modePeriod', { defaultValue: 'Period' })}</SelectItem>
-            <SelectItem value="tournament">{t('weeklyReport.modeTournament', { defaultValue: 'Post-tournament' })}</SelectItem>
-          </SelectContent>
-        </Select>
+        {/* 06/12 (« formulaires génériques »): the three report modes side by side. */}
+        <ChoiceRail label={t('a11y.reportMode')} value={mode} onChange={setMode}
+          options={[
+            { id: 'week' as const, label: t('weeklyReport.modeWeek', { defaultValue: 'Weekly' }) },
+            { id: 'period' as const, label: t('weeklyReport.modePeriod', { defaultValue: 'Period' }) },
+            { id: 'tournament' as const, label: t('weeklyReport.modeTournament', { defaultValue: 'Post-tournament' }) },
+          ]} />
 
         {mode === 'week' ? (
           <div className="flex items-center justify-between">
@@ -169,14 +170,14 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
         ) : mode === 'period' ? (
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-sm text-hextech-text-dim">
-              <label className="flex items-center gap-2">
+              <span className="flex items-center gap-2">
                 {t('weeklyReport.periodFrom', { defaultValue: 'From' })}
-                <Input type="date" value={periodFrom} max={periodTo} onChange={(e) => setPeriodFrom(e.target.value)} className="w-40" />
-              </label>
-              <label className="flex items-center gap-2">
+                <DatePickerChip value={periodFrom} onChange={setPeriodFrom} minToday={false} drop="down" label={t('weeklyReport.periodFrom', { defaultValue: 'From' })} />
+              </span>
+              <span className="flex items-center gap-2">
                 {t('weeklyReport.periodTo', { defaultValue: 'To' })}
-                <Input type="date" value={periodTo} min={periodFrom} onChange={(e) => setPeriodTo(e.target.value)} className="w-40" />
-              </label>
+                <DatePickerChip value={periodTo} onChange={setPeriodTo} minToday={false} drop="down" label={t('weeklyReport.periodTo', { defaultValue: 'To' })} />
+              </span>
             </div>
             {tournaments.length > 0 && (
               <Select value="" onValueChange={applyTournament}>
@@ -234,35 +235,23 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                 <Button size="sm" variant="ghost" onClick={revokeShare} className="text-hextech-text-dim">{t('weeklyReport.revokeLink', { defaultValue: 'Revoke' })}</Button>
               </div>
             )}
-            {mode === 'period' && (
-              <div className="rounded-lg border border-hextech-border-dim p-3">
-                <p className="mb-2 text-xs uppercase tracking-wide text-hextech-text-dim">{t('weeklyReport.recurring.title', { defaultValue: 'Recurring mistakes' })}</p>
-                {!report.recurringMistakes?.length ? (
-                  <p className="text-sm text-hextech-text-dim">{t('weeklyReport.recurring.none', { defaultValue: 'No mistake recorded over this period.' })}</p>
-                ) : (
-                  <ul className="space-y-1 text-sm text-hextech-text">
-                    {report.recurringMistakes.map((m) => (
-                      <li key={m.label} className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-hextech-text-bright">{m.label}</span>
-                        <span className="text-hextech-text-dim">
-                          {t('weeklyReport.recurring.line', { defaultValue: '{{count}} (before: {{previous}}) · {{players}} player(s)', count: m.count, previous: m.previousCount, players: m.players })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[40rem] table-fixed text-sm">
+                {/* 10/12 counter-audit (columns packed left, right half empty): numbers get a fixed share, the two text columns the rest.
+                    10/12 final check (headers cut « Winr… » at 1024): the number columns get a fixed width that fits their header,
+                    the two text columns share the rest. */}
+                <colgroup>
+                  <col className="w-[7rem]" /><col className="w-[4rem]" /><col className="w-[4.5rem]" /><col className="w-[4.5rem]" />
+                  <col /><col className="w-[5.25rem]" /><col />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-hextech-border-dim text-left text-xs uppercase tracking-wide text-hextech-text-dim">
-                    <th className="py-2 pr-3">{t('weeklyReport.col.player', { defaultValue: 'Player' })}</th>
-                    <th className="py-2 pr-3">{t('weeklyReport.col.games', { defaultValue: 'Games' })}</th>
-                    <th className="py-2 pr-3">{t('weeklyReport.col.winrate', { defaultValue: 'Winrate' })}</th>
-                    <th className="py-2 pr-3">{t('weeklyReport.col.reviews', { defaultValue: 'Reviews' })}</th>
-                    <th className="py-2 pr-3">{t('weeklyReport.col.topMistake', { defaultValue: 'Top mistake' })}</th>
-                    <th className="py-2 pr-3">{t('weeklyReport.col.objectives', { defaultValue: 'Objectives' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.player', { defaultValue: 'Player' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.games', { defaultValue: 'Games' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.winrate', { defaultValue: 'Winrate' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.reviews', { defaultValue: 'Reviews' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.topMistake', { defaultValue: 'Top mistake' })}</th>
+                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.objectives', { defaultValue: 'Objectives' })}</th>
                     <th className="py-2">{t('weeklyReport.col.experiments', { defaultValue: 'Experiments' })}</th>
                   </tr>
                 </thead>
@@ -272,14 +261,14 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                     const arrow = top ? (top.direction === 'up' ? '↑' : top.direction === 'down' ? '↓' : '→') : ''
                     return (
                       <tr key={p.playerId} className="border-b border-hextech-border-dim/50">
-                        <td className="py-2 pr-3 font-medium text-hextech-text-bright">{p.displayName}</td>
-                        <td className="py-2 pr-3 text-hextech-text">{p.gamesPlayed}</td>
-                        <td className="py-2 pr-3 text-hextech-text">{p.winrate === null ? '—' : `${p.winrate}%`}</td>
-                        <td className="py-2 pr-3 text-hextech-text">{p.reviewsDone}/{p.gamesPlayed}</td>
-                        <td className="py-2 pr-3 text-hextech-text">{top ? `${top.label} ${arrow} (${top.lastWeek}→${top.thisWeek})` : '—'}</td>
-                        <td className="py-2 pr-3 text-hextech-text">{p.objectivesAssigned > 0 ? `${p.objectivesCompleted}/${p.objectivesAssigned}` : '—'}</td>
+                        <td className="truncate py-2 pr-4 font-medium text-hextech-text-bright">{p.displayName}</td>
+                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.gamesPlayed}</td>
+                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.winrate === null ? '—' : `${p.winrate}%`}</td>
+                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.reviewsDone}/{p.gamesPlayed}</td>
+                        <td className="py-2 pr-4 text-hextech-text">{top ? `${top.label} ${arrow} (${top.lastWeek}→${top.thisWeek})` : '—'}</td>
+                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.objectivesAssigned > 0 ? `${p.objectivesCompleted}/${p.objectivesAssigned}` : '—'}</td>
                         <td className="py-2 text-hextech-text">
-                          {p.experimentVerdicts.length === 0 ? '—' : p.experimentVerdicts.map((e) => `${problemLabel(t, e.problemId)}: ${e.verdict ?? t('weeklyReport.inProgress', { defaultValue: 'in progress' })}`).join(', ')}
+                          {p.experimentVerdicts.length === 0 ? '—' : p.experimentVerdicts.map((e) => t('weeklyReport.verdictLine', { defaultValue: '{{problem}}: {{verdict}}', problem: problemLabel(t, e.problemId), verdict: e.verdict ? t(`team.dashboard.verdict.${e.verdict}`, { defaultValue: e.verdict }) : t('weeklyReport.inProgress', { defaultValue: 'in progress' }) })).join(', ')}
                         </td>
                       </tr>
                     )
@@ -287,6 +276,30 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                 </tbody>
               </table>
             </div>
+            {/* 10/12 counter-audit: the team's recurring mistakes in every mode (the week's own data, computed here when
+                the report does not carry them), under the table instead of an empty half page. */}
+            {(() => {
+              const recurring = report.recurringMistakes ?? recurringMistakes(report.players)
+              return (
+                <div className="rounded-lg border border-hextech-border-dim p-3">
+                  <p className="mb-2 text-xs uppercase tracking-wide text-hextech-text-dim">{t('weeklyReport.recurring.title', { defaultValue: 'Recurring mistakes' })}</p>
+                  {recurring.length === 0 ? (
+                    <p className="text-sm text-hextech-text-dim">{t('weeklyReport.recurring.none', { defaultValue: 'No mistake recorded over this period.' })}</p>
+                  ) : (
+                    <ul className="grid gap-x-8 gap-y-1 text-sm text-hextech-text xl:grid-cols-2">
+                      {recurring.map((m) => (
+                        <li key={m.label} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <span className="font-medium text-hextech-text-bright">{m.label}</span>
+                          <span className="text-hextech-text-dim">
+                            {t('weeklyReport.recurring.line', { defaultValue: '{{count}} (before: {{previous}}) · {{players}} player(s)', count: m.count, previous: m.previousCount, players: m.players })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })()}
             {mode === 'period' && (
               <div className="space-y-1">
                 <label htmlFor="period-conclusions" className="text-xs uppercase tracking-wide text-hextech-text-dim">{t('weeklyReport.conclusions.label', { defaultValue: 'Analyst conclusions' })}</label>

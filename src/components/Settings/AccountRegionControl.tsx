@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { PLATFORMS, type AccountRegionInfo } from '@/lib/riotRegionCore'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 /**
  * Each linked Riot account's server (decision of 20/11/2026, contract docs/contracts/account-region.md): « Auto »
@@ -23,11 +25,21 @@ export function useAccountRegions() {
   }, [])
   useEffect(() => { void load() }, [load])
 
+  // 10/12 « chargement infini »: the re-detection is cancellable and given up after a stall (useCancellableLoad).
+  const detector = useCancellableLoad()
   const redetect = async () => {
+    if (!window.api.listAccountRegions) return
     setDetecting(true)
-    await load(true)
-    setDetecting(false)
-    toast({ title: t('settings.region.redetected') })
+    try {
+      const next = await detector.run(() => window.api.listAccountRegions!({ force: true }))
+      if (next === undefined) return
+      setList(next)
+      toast({ title: t('settings.region.redetected') })
+    } catch {
+      toast({ title: t('settings.region.errors.generic'), variant: 'destructive' })
+    } finally {
+      setDetecting(false)
+    }
   }
   const setMode = async (accountId: string, mode: string) => {
     if (!window.api.setAccountRegionMode) return
@@ -41,7 +53,7 @@ export function useAccountRegions() {
     }
   }
   const byAccount = (accountId: string) => list?.find((x) => x.accountId === accountId) ?? null
-  return { available, list, byAccount, setMode, redetect, detecting }
+  return { available, list, byAccount, setMode, redetect, detecting, cancelRedetect: detector.cancel }
 }
 
 /** One account's server: « Auto (détecté : EUW1) » or a server; the previous one after a transfer. */
@@ -66,11 +78,14 @@ export function AccountRegionControl({ info, fallback, onChange }: { info: Accou
   )
 }
 
-export function RedetectButton({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+export function RedetectButton({ onClick, busy, onCancel }: { onClick: () => void; busy: boolean; onCancel?: () => void }) {
   const { t } = useTranslation()
   return (
+    <span className="inline-flex items-center gap-1">
     <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={onClick} disabled={busy}>
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}{t('settings.region.redetect')}
     </Button>
+    {onCancel && <CancelLoadButton busy={busy} onCancel={onCancel} />}
+    </span>
   )
 }

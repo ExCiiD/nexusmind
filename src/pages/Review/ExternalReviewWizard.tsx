@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/useToast'
 import { ExternalReviewModeStep } from './wizard/ExternalReviewModeStep'
 import { ExternalReviewCustomStep } from './wizard/ExternalReviewCustomStep'
 import { ExternalReviewPlayerStep } from './wizard/ExternalReviewPlayerStep'
 import { ExternalReviewGamesStep } from './wizard/ExternalReviewGamesStep'
+import { ExternalReviewYoutubeStep } from './wizard/ExternalReviewYoutubeStep'
+import { parseYouTubeUrl } from '@/lib/youtubeEmbed'
 import { ArrowLeft } from 'lucide-react'
 
-export type WizardMode = 'select' | 'custom' | 'player-input' | 'player-games'
+export type WizardMode = 'select' | 'custom' | 'youtube' | 'player-input' | 'player-games'
 
 export interface WizardState {
   title: string
@@ -22,6 +24,8 @@ export interface WizardState {
   fetchedGames: any[]
   selectedGame: any | null
   playerName: string
+  /** 07/12: « Vidéo YouTube » — the link the review is about (kept when a Riot game is linked too). */
+  youtubeUrl: string
 }
 
 interface Props {
@@ -49,6 +53,7 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
     fetchedGames: [],
     selectedGame: null,
     playerName: '',
+    youtubeUrl: '',
   })
 
   const patch = (partial: Partial<WizardState>) =>
@@ -88,6 +93,7 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
         fetchedGames: [],
         selectedGame: null,
         playerName: '',
+        youtubeUrl: '',
       })
     }, 300)
   }
@@ -95,6 +101,7 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
   const handleCreate = async (overrides?: Partial<WizardState>) => {
     const merged = { ...state, ...overrides }
     const isExternal = mode === 'player-games'
+    const youtubeUrl = parseYouTubeUrl(merged.youtubeUrl) ? merged.youtubeUrl.trim() : undefined
 
     const title = isExternal && merged.selectedGame
       ? `${merged.selectedGame.champion} — ${merged.playerName}`
@@ -116,6 +123,7 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
         matchData: isExternal && merged.selectedGame
           ? JSON.stringify(merged.selectedGame)
           : undefined,
+        youtubeUrl,
       })
       handleClose()
       navigate(`/external-review/${review.id}`)
@@ -130,7 +138,8 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
 
   const handleBack = () => {
     if (mode === 'custom') setMode('select')
-    else if (mode === 'player-input') setMode('select')
+    else if (mode === 'youtube') setMode('select')
+    else if (mode === 'player-input') setMode(state.youtubeUrl ? 'youtube' : 'select')
     else if (mode === 'player-games') setMode('player-input')
   }
 
@@ -146,12 +155,15 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
             )}
             {t('externalReview.wizard.title')}
           </DialogTitle>
+          {/* 07/12 (audit v2: Radix « Missing Description »): read by screen readers, not shown. */}
+          <DialogDescription className="sr-only">{t('externalReview.wizard.description')}</DialogDescription>
         </DialogHeader>
 
         {mode === 'select' && (
           <ExternalReviewModeStep
-            onCustom={() => setMode('custom')}
-            onExternal={() => setMode('player-input')}
+            onCustom={() => { patch({ youtubeUrl: '' }); setMode('custom') }}
+            onYoutube={() => setMode('youtube')}
+            onExternal={() => { patch({ youtubeUrl: '' }); setMode('player-input') }}
           />
         )}
 
@@ -161,6 +173,16 @@ export function ExternalReviewWizard({ open, onClose }: Props) {
             onChange={patch}
             creating={creating}
             onCreate={handleCreate}
+          />
+        )}
+
+        {mode === 'youtube' && (
+          <ExternalReviewYoutubeStep
+            state={state}
+            onChange={patch}
+            creating={creating}
+            onCreate={handleCreate}
+            onLinkGame={() => setMode('player-input')}
           />
         )}
 

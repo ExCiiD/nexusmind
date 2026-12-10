@@ -36,7 +36,7 @@ import { championLabel } from '@/lib/statsInsights'
 import { EmptyState, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { mistakeOccurrencesKey } from '@/lib/pageQueries'
-import { TierBar, TierLegend, TierPill, barLabel, tierLine } from './MistakeTierParts'
+import { LabFilterSelect, TierBar, TierLegend, TierPill, barLabel, tierLine } from './MistakeTierParts'
 import { mistakePlayFromSec } from '@/lib/microReview/playbackWindow'
 import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import {
@@ -144,13 +144,41 @@ export function MistakeStatsPage() {
     }
   }
 
-  const labTabs: Array<{ id: 'ranking' | 'trend' | 'detail'; label: string }> = [
+  // Audit v2 (10/12): from 1280 px the evolution sits under the ranking and stretches to the column's foot (the left
+  // column stood empty for 240-420 px), so the ranking needs no tab; under 1280 px ranking · evolution · detail stay tabs.
+  const labTabs: Array<{ id: 'ranking' | 'trend' | 'detail'; label: string }> = wideLab ? [] : [
     { id: 'ranking', label: t('mistakeLab.ranking.title') },
     { id: 'trend', label: t('mistakeLab.trend.title') },
-    ...(wideLab ? [] : [{ id: 'detail' as const, label: t('mistakeLab.inspector.title') }]),
+    { id: 'detail', label: t('mistakeLab.inspector.title') },
   ]
-  const shownLabTab = labTab === 'detail' && wideLab ? 'ranking' : labTab
-  const inspectorNode = (
+  const shownLabTab = wideLab ? 'ranking' : labTab
+  const trendBody = trend.points.length < 2 ? (
+    <p className="py-8 text-center text-xs text-hextech-text-dim">{t('mistakeLab.trend.notEnough')}</p>
+  ) : (
+    <>
+      <div className={cn('min-h-0', wideLab ? 'flex-1' : 'h-[220px]')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={trend.points.map((p) => ({ label: p.label, ...p.counts }))} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--hextech-border-dim)" />
+            <XAxis dataKey="label" tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
+            <YAxis allowDecimals={false} tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
+            <RTooltip contentStyle={{ background: 'var(--hextech-dark)', border: '1px solid var(--hextech-border-dim)', borderRadius: 8, fontSize: 12 }} />
+            {trendSlugs.map((slug, i) => {
+              const r = ranking.find((x) => x.slug === slug)
+              return <Line key={slug} type="linear" dataKey={slug} name={r?.label ?? slug} stroke={TREND_SERIES[i] ?? TREND_SERIES[0]} strokeWidth={i === 0 ? 2.5 : 1.5} dot={{ r: 2.5 }} />
+            })}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-1 flex shrink-0 flex-wrap gap-3 text-[11px] text-hextech-text">
+        {trendSlugs.map((slug, i) => {
+          const r = ranking.find((x) => x.slug === slug)
+          return <span key={slug} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ backgroundColor: TREND_SERIES[i] ?? TREND_SERIES[0] }} />{r?.label}</span>
+        })}
+      </div>
+    </>
+  )
+  const inspectorNode = () => (
     <>
           {focused ? (
             <Inspector
@@ -173,6 +201,9 @@ export function MistakeStatsPage() {
     </>
   )
 
+  // § 18.5 L3: the coach's verdicts on the mistakes shown (the focused one alone when one is picked).
+  const coachVerdicts = occ ? <CoachVerdictsLab days={windowDays} tags={new Map(occ.filter((o) => !focus || o.tag.slug === focus).map((o) => [o.tag.slug, t(`microReview.tag.${o.tag.slug}`, { defaultValue: o.tag.label })]))} /> : null
+
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-3 py-1">
       {/* Layout audit 02/12: the title on one line, one filter bar, then the verdict and the coach's verdicts side by side. */}
@@ -183,26 +214,16 @@ export function MistakeStatsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label={t('mistakeLab.period')} value={String(windowDays)} onChange={(v) => setWindowDays(Number(v) as (typeof WINDOWS)[number])}
           options={WINDOWS.map((d) => ({ id: String(d), label: t('mistakeLab.days', { count: d }) }))} />
-        <label className="sr-only" htmlFor="ml-role">{t('mistakeLab.role')}</label>
-        <select id="ml-role" value={role} onChange={(e) => setRole(e.target.value)}
-          className="h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi">
-          {ROLES.map((r) => <option key={r} value={r}>{t(`mistakeLab.roles.${r || 'any'}`)}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="ml-family">{t('mistakeLab.families')}</label>
-        <select id="ml-family" value={family} onChange={(e) => setFamily(e.target.value as typeof family)} className={SELECT_CLS}>
-          {(['all', ...FAMILIES] as const).map((f) => <option key={f} value={f}>{t(`mistakeLab.family.${f}`)}</option>)}
-        </select>
+        <LabFilterSelect id="ml-role" label={t('mistakeLab.role')} value={role} onChange={setRole}
+          options={ROLES.map((r) => ({ value: r, label: t(`mistakeLab.roles.${r || 'any'}`) }))} />
+        <LabFilterSelect id="ml-family" label={t('mistakeLab.families')} value={family} onChange={(v) => setFamily(v as typeof family)}
+          options={(['all', ...FAMILIES] as const).map((f) => ({ value: f, label: t(`mistakeLab.family.${f}`) }))} />
         {tiersKnown && (
           <>
-            <label className="sr-only" htmlFor="ml-tier">{t('mistakeLab.tier.filter')}</label>
-            <select id="ml-tier" value={activeTier} onChange={(e) => setTier(e.target.value as TierFilter)} className={SELECT_CLS}>
-              <option value="all">{t('mistakeLab.tier.all')}</option>
-              {(['fatal', 'critical', 'medium', 'trivial'] as const).filter((x) => x !== 'trivial' || chipCounts.trivial > 0 || activeTier === 'trivial').map((x) => <option key={x} value={x}>{`${t(`mistakeLab.tier.chip.${x}`)} (${chipCounts[x]})`}</option>)}
-            </select>
-            <label className="sr-only" htmlFor="ml-sort">{t('mistakeLab.sort.label')}</label>
-            <select id="ml-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={SELECT_CLS}>
-              {(['cost', 'severity', 'frequency'] as const).filter((k) => k !== 'cost' || costKnown).map((k) => <option key={k} value={k}>{`${t('mistakeLab.sort.label')} : ${t(`mistakeLab.sort.${k}`)}`}</option>)}
-            </select>
+            <LabFilterSelect id="ml-tier" label={t('mistakeLab.tier.filter')} value={activeTier} onChange={(v) => setTier(v as TierFilter)}
+              options={[{ value: 'all', label: t('mistakeLab.tier.all') }, ...(['fatal', 'critical', 'medium', 'trivial'] as const).filter((x) => x !== 'trivial' || chipCounts.trivial > 0 || activeTier === 'trivial').map((x) => ({ value: x, label: `${t(`mistakeLab.tier.chip.${x}`)} (${chipCounts[x]})` }))]} />
+            <LabFilterSelect id="ml-sort" label={t('mistakeLab.sort.label')} value={sort} onChange={(v) => setSort(v as typeof sort)}
+              options={(['cost', 'severity', 'frequency'] as const).filter((k) => k !== 'cost' || costKnown).map((k) => ({ value: k, label: `${t('mistakeLab.sort.label')} : ${t(`mistakeLab.sort.${k}`)}` }))} />
           </>
         )}
         <div className="relative">
@@ -228,16 +249,13 @@ export function MistakeStatsPage() {
               <p className="mt-1 text-sm text-ink-low">{t('mistakeLab.verdict.meta', { games, days: windowDays, total: occ.length })}{tiersKnown ? ` · ${t('mistakeLab.kpi.fatal')} ${fatalTotal}` : ''} · {t('mistakeLab.kpi.phase')} {t(`mistakeLab.phase.${worstPhase}`)}</p>
             </section>
           )}
-          {/* § 18.5 L3: the coach's verdicts on the mistakes shown (the focused one alone when one is picked). */}
-          <div className="min-w-0 empty:hidden xl:col-span-5">
-            <CoachVerdictsLab days={windowDays} tags={new Map(occ.filter((o) => !focus || o.tag.slug === focus).map((o) => [o.tag.slug, o.tag.label]))} />
-          </div>
+          {wideLab && <div className="min-w-0 empty:hidden xl:col-span-5">{coachVerdicts}</div>}
           </div>
 
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-12">
             {/* Left: ranking · trend (· the inspector under 1280 px) as tabs; the panel scrolls inside (03/12). */}
-            <div className="flex min-h-0 flex-col gap-2 xl:col-span-7">
-              <div role="tablist" aria-label={t('mistakeLab.tabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
+            <div className="flex min-h-0 flex-col gap-3 xl:col-span-7">
+              {labTabs.length > 0 && <div role="tablist" aria-label={t('mistakeLab.tabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
                 {labTabs.map((x) => (
                   <button key={x.id} type="button" role="tab" id={`lab-tab-${x.id}`} aria-selected={shownLabTab === x.id} aria-controls="lab-tabpanel" onClick={() => setLabTab(x.id)}
                     className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
@@ -245,12 +263,11 @@ export function MistakeStatsPage() {
                     {x.label}
                   </button>
                 ))}
-              </div>
-              <div id="lab-tabpanel" role="tabpanel" aria-labelledby={`lab-tab-${shownLabTab}`} className="relative min-h-0 flex-1 overflow-y-auto">
+              </div>}
+              <div id="lab-tabpanel" role={wideLab ? undefined : 'tabpanel'} aria-labelledby={wideLab ? undefined : `lab-tab-${shownLabTab}`} className={cn('relative min-h-0 overflow-y-auto rounded-lg', wideLab ? 'shrink' : 'flex-1')}>
               <section className={cn(panel, 'p-4')} hidden={shownLabTab !== 'ranking'}>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="t-section">{t('mistakeLab.ranking.title')}</h2>
-                </div>
+                {/* The heading only when no tab names the panel (from 1280 px). */}
+                {wideLab && <h2 className="t-section mb-3">{t('mistakeLab.ranking.title')}</h2>}
                 {visible.length === 0 ? (
                   activeTier !== 'all' ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hextech-border-dim bg-hextech-black/30 px-3 py-3 text-xs text-hextech-text-dim">
@@ -285,44 +302,35 @@ export function MistakeStatsPage() {
                 <p className="mt-2 text-[11px] text-hextech-text-dim">{t('mistakeLab.ranking.legend')}</p>
               </section>
 
-              <section className={cn(panel, 'p-4')} hidden={shownLabTab !== 'trend'}>
-                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="t-section">{t('mistakeLab.trend.title')}</h2>
-                  <span className="text-[11px] text-hextech-text-dim">{t(`mistakeLab.trend.mode.${trend.mode}`)}</span>
-                </div>
-                {trend.points.length < 2 ? (
-                  <p className="py-8 text-center text-xs text-hextech-text-dim">{t('mistakeLab.trend.notEnough')}</p>
-                ) : (
-                  <>
-                    <ResponsiveContainer width="100%" height={220}>
-                      <LineChart data={trend.points.map((p) => ({ label: p.label, ...p.counts }))} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hextech-border-dim)" />
-                        <XAxis dataKey="label" tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
-                        <YAxis allowDecimals={false} tick={{ fill: 'var(--hextech-text)', fontSize: 11 }} />
-                        <RTooltip contentStyle={{ background: 'var(--hextech-dark)', border: '1px solid var(--hextech-border-dim)', borderRadius: 8, fontSize: 12 }} />
-                        {trendSlugs.map((slug, i) => {
-                          const r = ranking.find((x) => x.slug === slug)
-                          return <Line key={slug} type="linear" dataKey={slug} name={r?.label ?? slug} stroke={i === 0 ? r?.color : ['var(--text-low)', 'var(--field)'][i - 1] ?? '#999'} strokeWidth={i === 0 ? 2.5 : 1.5} dot={{ r: 2.5 }} />
-                        })}
-                      </LineChart>
-                    </ResponsiveContainer>
-                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-hextech-text">
-                      {trendSlugs.map((slug, i) => {
-                        const r = ranking.find((x) => x.slug === slug)
-                        return <span key={slug} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ backgroundColor: i === 0 ? r?.color : ['var(--text-low)', 'var(--field)'][i - 1] }} />{r?.label}</span>
-                      })}
-                    </div>
-                  </>
-                )}
-              </section>
-              {shownLabTab === 'detail' && <section className={cn(panel, 'space-y-4 p-4')} aria-label={t('mistakeLab.inspector.title')}>{inspectorNode}</section>}
+              {!wideLab && (
+                <section className={cn(panel, 'p-4')} hidden={shownLabTab !== 'trend'}>
+                  <p className="mb-2 text-right text-[11px] text-hextech-text-dim">{t(`mistakeLab.trend.mode.${trend.mode}`)}</p>
+                  {trendBody}
+                </section>
+              )}
+              {shownLabTab === 'detail' && (
+                <section className={cn(panel, 'space-y-4 p-4')} aria-label={t('mistakeLab.inspector.title')}>
+                  {/* Under 1280 px the coach's verdicts open with the detail: the ranking keeps the height. */}
+                  <div className="min-w-0 empty:hidden">{coachVerdicts}</div>
+                  {inspectorNode()}
+                </section>
+              )}
               </div>
+              {wideLab && (
+                <section className={cn(panel, 'flex min-h-[14rem] flex-1 flex-col p-4')} aria-labelledby="lab-trend-title">
+                  <div className="mb-2 flex shrink-0 flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="lab-trend-title" className="t-section">{t('mistakeLab.trend.title')}</h2>
+                    <span className="text-[11px] text-hextech-text-dim">{t(`mistakeLab.trend.mode.${trend.mode}`)}</span>
+                  </div>
+                  {trendBody}
+                </section>
+              )}
             </div>
 
             {/* Right: inspector for the selected mistake (from 1280 px; a tab under) */}
             {wideLab && (
               <aside className={cn(panel, 'relative min-h-0 space-y-4 overflow-y-auto p-4 xl:col-span-5')} aria-label={t('mistakeLab.inspector.title')}>
-                {inspectorNode}
+                {inspectorNode()}
               </aside>
             )}
           </div>
@@ -332,14 +340,16 @@ export function MistakeStatsPage() {
   )
 }
 
-const SELECT_CLS = 'h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi'
+/** The evolution's lines (audit v2: three close greys before): the theme's data series, one hue each. */
+const TREND_SERIES = ['var(--series-gold)', 'var(--series-teal)', 'var(--series-violet)']
+
 
 /**
  * One row of the ranking. « n » is the frequency bar of before the v2 (01/12): its length against the most frequent
  * mistake, its colour the family, its shades the tiers (the legend under the table), the count beside it and the tiers
  * on hover. « Effet sur tes victoires » is the win-rate gap in points, with the two rates and their games on hover.
  */
-function RankRow({ row, games, max, tiers, costKnown, active, onClick }: { row: RankedMistake; games: number; max: number; tiers: boolean; costKnown: boolean; active: boolean; onClick: () => void }) {
+export function RankRow({ row, games, max, tiers, costKnown, active, onClick }: { row: RankedMistake; games: number; max: number; tiers: boolean; costKnown: boolean; active: boolean; onClick: () => void }) {
   const { t } = useTranslation()
   const cost = hasComparison(row) ? row.winrateWith! - row.winrateWithout! : null
   return (
@@ -381,7 +391,7 @@ function RankRow({ row, games, max, tiers, costKnown, active, onClick }: { row: 
 }
 
 /** A column name with a « ? » bubble: how the column is computed, on hover and on keyboard focus. */
-function ColHelp({ label, text }: { label: string; text: string }) {
+export function ColHelp({ label, text }: { label: string; text: string }) {
   const { t } = useTranslation()
   return (
     <span className="inline-flex items-center justify-end gap-1">
@@ -458,6 +468,16 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
         )}
       </div>
 
+      {/* Audit 10/12 (I-10.15): the action sits under the summary, in the flow. Pinned to the panel's bottom
+          (F7) it covered the phases, the prescription and the end of the Codex at 1024 / 1440. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-hextech-gold/30 bg-gradient-to-r from-hextech-gold/10 to-transparent p-3" data-testid="mistake-action">
+        <p className="flex min-w-[12rem] flex-1 items-start gap-2 text-xs text-hextech-text-bright"><Crosshair className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hextech-gold" />{t('mistakeLab.inspector.actionHint')}</p>
+        <Button size="sm" className="shrink-0 gap-1.5" onClick={onExperiment} disabled={experiment === 'busy' || experiment === 'done'}>
+          {experiment === 'busy' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : experiment === 'done' ? <Check className="h-3.5 w-3.5" /> : <FlaskConical className="h-3.5 w-3.5" />}
+          {t(`mistakeLab.inspector.action.${experiment}`)}
+        </Button>
+      </div>
+
       <div>
         <h3 className="mb-2 text-base font-semibold text-ink-hi">{t('mistakeLab.inspector.when')}</h3>
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
@@ -484,7 +504,7 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
         <ul className="divide-y divide-hextech-border-dim/50 rounded-lg border border-hextech-border-dim">
           {shownMoments.map((o) => (
             <li key={o.id} className="flex items-center gap-3 px-3 py-2">
-              <span className="font-mono text-xs font-semibold text-ink-hi">{fmtClock(o.gameTimeSec)}</span>
+              <span className="w-11 shrink-0 text-right font-mono text-xs font-semibold tabular-nums text-ink-hi">{fmtClock(o.gameTimeSec)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs text-hextech-text-bright">
                   {championLabel(o.game.champion)}{o.game.opponentChampion ? ` vs ${championLabel(o.game.opponentChampion)}` : ''}
@@ -523,14 +543,6 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
             {showAll ? t('mistakeLab.inspector.showLess') : t('mistakeLab.inspector.showAll', { count: moments.length })}
           </Button>
         )}
-      </div>
-
-      <div className="rounded-lg border border-hextech-gold/30 bg-gradient-to-r from-hextech-gold/10 to-transparent p-3">
-        <p className="flex items-start gap-2 text-xs text-hextech-text-bright"><Crosshair className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hextech-gold" />{t('mistakeLab.inspector.actionHint')}</p>
-        <Button size="sm" className="mt-2.5 w-full gap-1.5" onClick={onExperiment} disabled={experiment === 'busy' || experiment === 'done'}>
-          {experiment === 'busy' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : experiment === 'done' ? <Check className="h-3.5 w-3.5" /> : <FlaskConical className="h-3.5 w-3.5" />}
-          {t(`mistakeLab.inspector.action.${experiment}`)}
-        </Button>
       </div>
     </>
   )

@@ -226,9 +226,75 @@ export function readingBatches(
  * The shared tables arrive with a migration that may not be applied yet: a missing function (PGRST202, 42883) or
  * table (PGRST205, 42P01). The app then keeps its local computation.
  */
+/** submit_weekly_awards refused the rule (« BAD_RULE », 22023): the server's maximum rule is below ours (counter-audit N1). */
+export function isBadRule(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null
+  return typeof e?.message === 'string' && /\bBAD_RULE\b/.test(e.message) && (e.code === undefined || e.code === '22023' || e.code === 'P0001')
+}
+
 export function isSharedUnavailable(err: unknown): boolean {
   const e = err as { code?: unknown; message?: unknown } | null
   const code = typeof e?.code === 'string' ? e.code : ''
   const msg = typeof e?.message === 'string' ? e.message : ''
   return ['PGRST202', 'PGRST205', '42883', '42P01'].includes(code) || /could not find the (function|table)|(function|relation) [^ ]+ does not exist/i.test(msg)
+}
+
+// ── Live race (06/12) ──────────────────────────────────────────────────────
+// DECISIONS 06/12: the current week's ranking was computed on each PC (its own Riot reads, at its own time), so two
+// Lobbys could show different frames. Every PC now publishes the race it computed to group_live_awards (one row per
+// group and week, the latest computed_at wins) and every PC shows that row.
+
+/** The live race of a week as the server holds it. */
+export interface LiveRaceRow {
+  weekKey: string
+  race: Record<AwardKind, SharedRaceEntry[]>
+  roster: string[]
+  ruleVersion: number
+  /** ms: when the PC that wrote it computed it. */
+  computedAt: number
+}
+
+/** submit_live_awards' p_race from a race keyed by the computation's member ids (entries without a puuid left out). */
+export function livePayload(
+  race: Record<AwardKind, readonly AwardRaceEntry[]>,
+  puuidOf: (memberId: string) => string | null | undefined,
+): Record<AwardKind, SharedRaceEntry[]> {
+  const out = {} as Record<AwardKind, SharedRaceEntry[]>
+  for (const kind of AWARD_KINDS) {
+    out[kind] = (race[kind] ?? []).flatMap((e) => {
+      const puuid = puuidOf(e.memberId)
+      return puuid ? [{ puuid, value: e.value, games: e.games }] : []
+    }).slice(0, RACE_MAX)
+  }
+  return out
+}
+
+/** Rows of group_live_awards (or submit_live_awards' answer), unreadable rows left out. */
+export function parseLiveRaces(raw: unknown): LiveRaceRow[] {
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : []
+  const out: LiveRaceRow[] = []
+  for (const row of list) {
+    const r = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>
+    const weekKey = typeof r.week_key === 'string' ? r.week_key.slice(0, 10) : ''
+    const ruleVersion = num(r.rule_version)
+    const computedAt = typeof r.computed_at === 'string' ? Date.parse(r.computed_at) : NaN
+    const race = (r.race && typeof r.race === 'object' && !Array.isArray(r.race) ? r.race : null) as Record<string, unknown> | null
+    if (!WEEK_KEY.test(weekKey) || ruleVersion === null || !Number.isFinite(computedAt) || !race) continue
+    out.push({
+      weekKey,
+      race: Object.fromEntries(AWARD_KINDS.map((k) => [k, raceOf(race[k])])) as Record<AwardKind, SharedRaceEntry[]>,
+      roster: Array.isArray(r.roster_puuids) ? r.roster_puuids.filter((p): p is string => typeof p === 'string' && PUUID.test(p)) : [],
+      ruleVersion,
+      computedAt,
+    })
+  }
+  return out
+}
+
+/**
+ * The live race to show for a week: the group's row when it was computed under this app's rule (an older app's row is
+ * not shown; a newer app's is, its race is only numbers), else null (this PC's own computation is shown).
+ */
+export function liveRaceOf(rows: readonly LiveRaceRow[], weekKey: string, ruleVersion: number): LiveRaceRow | null {
+  return rows.find((r) => r.weekKey === weekKey && r.ruleVersion >= ruleVersion) ?? null
 }

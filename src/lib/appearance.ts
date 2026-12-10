@@ -6,27 +6,17 @@
  * the whole app immediately, which is what gives the settings screen its
  * live preview.
  */
-import swirl from '@/assets/ascend-bg-swirl-1.jpg'
-import abysse from '@/assets/backgrounds/abysse.webp'
-import abysseThumb from '@/assets/backgrounds/abysse-thumb.webp'
-import ecarlate from '@/assets/backgrounds/ecarlate.webp'
-import ecarlateThumb from '@/assets/backgrounds/ecarlate-thumb.webp'
-import braise from '@/assets/backgrounds/braise.webp'
-import braiseThumb from '@/assets/backgrounds/braise-thumb.webp'
-import fracture from '@/assets/backgrounds/fracture.webp'
-import fractureThumb from '@/assets/backgrounds/fracture-thumb.webp'
+import { BACKGROUNDS, backgroundById, isLightTheme } from './backgroundCatalog'
+// theme.ts imports this module too: the cycle is safe, both only call each other's function declarations at run time.
+import { refreshCustomForBackground } from './theme'
 
-/** `dim` is the darkness that keeps text readable on that image — applied
- *  when the user picks it (they can still move the slider afterwards). */
-export const BACKGROUND_IMAGES = {
-  swirl: { full: swirl, thumb: swirl, dim: 90 },
-  abysse: { full: abysse, thumb: abysseThumb, dim: 55 },
-  ecarlate: { full: ecarlate, thumb: ecarlateThumb, dim: 70 },
-  braise: { full: braise, thumb: braiseThumb, dim: 55 },
-  fracture: { full: fracture, thumb: fractureThumb, dim: 65 },
-} as const
-export type BackgroundImageId = keyof typeof BACKGROUND_IMAGES
-export const BACKGROUND_IMAGE_IDS = Object.keys(BACKGROUND_IMAGES) as BackgroundImageId[]
+/** The shared catalog (backgroundCatalog.ts, 06/12) by id. `dim` is the darkness that keeps text readable on that
+ *  image — applied when the user picks it (they can still move the slider afterwards). */
+export const BACKGROUND_IMAGES: Record<string, { full: string; thumb: string; dim: number }> = Object.fromEntries(
+  BACKGROUNDS.map((b) => [b.id, { full: b.full, thumb: b.thumb, dim: b.dim }]),
+)
+export type BackgroundImageId = string
+export const BACKGROUND_IMAGE_IDS: BackgroundImageId[] = BACKGROUNDS.map((b) => b.id)
 
 /** The user's own picture (Settings → Appearance → "Mon image"). Stored only
  *  in this device's IndexedDB (src/lib/localImageStore.ts) — never synced or
@@ -91,7 +81,7 @@ export function sanitizeAppearance(raw: unknown): AppearancePrefs {
   const d = DEFAULT_APPEARANCE
   return {
     mode: r.mode === 'color' ? 'color' : 'image',
-    imageId: r.imageId === CUSTOM_IMAGE_ID || (r.imageId && r.imageId in BACKGROUND_IMAGES) ? r.imageId : d.imageId,
+    imageId: r.imageId === CUSTOM_IMAGE_ID || (typeof r.imageId === 'string' && Object.hasOwn(BACKGROUND_IMAGES, r.imageId)) ? r.imageId : d.imageId,
     tintColor: typeof r.tintColor === 'string' && HEX.test(r.tintColor) ? r.tintColor : d.tintColor,
     tintStrength: clamp(r.tintStrength, 0, 100, d.tintStrength),
     dim: clamp(r.dim, 0, 95, d.dim),
@@ -124,12 +114,16 @@ export function appearanceVars(p: AppearancePrefs): Record<string, string> {
   const src = p.imageId === CUSTOM_IMAGE_ID ? customImageUrl : BACKGROUND_IMAGES[p.imageId].full
   // Custom image not loaded (yet / deleted elsewhere): fall back to the default.
   const image = p.mode !== 'image' || !p.imageOn ? 'none' : `url("${src ?? BACKGROUND_IMAGES.swirl.full}")`
+  // 06/12: a bright picture, or any picture under a light theme, is faded towards the theme's ground (a veil of `dim` %)
+  // instead of darkened: darkening a bright picture under a light theme's dark text would make both unreadable.
+  const fade = image !== 'none' && (isLightTheme() || backgroundById(p.imageId)?.light === true)
   return {
     // ONE ground (Lot 17): the theme's. A plain colour is laid over it as a veil, it never replaces --ground (the sidebar and the
     // surfaces derive from the ground, so replacing it left a black app beside a pink sidebar).
     '--app-bg-color': p.mode === 'color' && p.imageOn ? `color-mix(in srgb, var(--ground) ${100 - SOLID_VEIL}%, ${p.solidColor})` : 'var(--ground)',
     '--app-bg-image': image,
-    '--app-bg-brightness': String(Number((1 - p.dim / 100).toFixed(2))),
+    '--app-bg-brightness': fade ? '1' : String(Number((1 - p.dim / 100).toFixed(2))),
+    '--app-bg-veil': fade ? `color-mix(in srgb, var(--ground) ${p.dim}%, transparent)` : 'transparent',
     '--app-bg-blur': `${p.blur}px`,
     '--app-bg-tint': p.tintColor,
     '--app-bg-tint-opacity': p.mode === 'image' && p.imageOn ? String(p.tintStrength / 100) : '0',
@@ -148,8 +142,9 @@ export function applyAppearance(p: AppearancePrefs, persist = true): void {
   if (persist) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)) } catch { /* per-viewer convenience only */ }
   }
-  // 03/12: a custom theme's Auto text follows the background (theme.ts; loaded on demand, the two modules import each other).
-  void import('./theme').then((m) => m.refreshCustomForBackground()).catch(() => undefined)
+  // 03/12: a custom theme's Auto text follows the background (theme.ts). 07/12: a static import (the dynamic one put
+  // theme.ts in no separate chunk and warned in the web build); still deferred a tick, as before.
+  void Promise.resolve().then(refreshCustomForBackground).catch(() => undefined)
 }
 
 /** Boot helper: resolves the user's own image from local storage, then

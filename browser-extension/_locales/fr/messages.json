@@ -1,0 +1,10 @@
+{
+  "extName": { "message": "Ascend — import de bracket", "description": "Nom de l'extension (sans nom de site tiers)." },
+  "extShortName": { "message": "Ascend" },
+  "extDescription": { "message": "Envoie à Ascend le bracket ou les poules affichés, en un clic (Toornament, Leamateur, autres pages). Lecture seule.", "description": "132 caractères au plus." },
+  "actionTitle": { "message": "Envoyer ce bracket à Ascend" },
+  "needHttps": { "message": "Ascend : ouvre la page du bracket (une adresse https://) puis clique à nouveau." },
+  "cannotRead": { "message": "Ascend : cette page ne peut pas être lue." },
+  "tooLarge": { "message": "Ascend : ce bracket est trop grand pour un lien. Copie le texte de la page et colle-le dans Ascend (Paramétrage du tournoi › Importer › Texte copié)." },
+  "noBracket": { "message": "Ascend : aucun bracket ni poule trouvés sur cette page." }
+}

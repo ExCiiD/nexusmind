@@ -340,6 +340,8 @@ export interface AccessInviteLink {
   expiresAt: string
   revoked: boolean
   usedAt: string | null
+  /** 10/12/2026: the team pack the link belongs to (null: a plain link; undefined: server without the migration). */
+  packId?: string | null
 }
 
 /**
@@ -371,11 +373,14 @@ export async function createAccessInviteLink(sb: SupabaseClient, opts: { note?: 
 
 /** My links (the hash of their token is never read). */
 export async function listAccessInviteLinks(sb: SupabaseClient): Promise<AccessInviteLink[]> {
-  const { data, error } = await sb.from('access_invite_links')
-    .select('id, note, created_at, expires_at, revoked, used_at')
-    .order('created_at', { ascending: false }).limit(100)
+  const query = (cols: string) => sb.from('access_invite_links').select(cols).order('created_at', { ascending: false }).limit(100)
+  let { data, error } = await query('id, note, created_at, expires_at, revoked, used_at, pack_id')
+  // A server without 20261210183100 has no pack_id column (42703): the list without it.
+  if (error?.code === '42703') ({ data, error } = await query('id, note, created_at, expires_at, revoked, used_at'))
   if (error) throw new Error(error.code === '42501' ? 'FORBIDDEN' : error.message)
-  return (data ?? []).map((r: any) => ({ id: r.id, note: r.note, createdAt: r.created_at, expiresAt: r.expires_at, revoked: r.revoked, usedAt: r.used_at }))
+  return ((data ?? []) as any[]).map((r) => ({
+    id: r.id, note: r.note, createdAt: r.created_at, expiresAt: r.expires_at, revoked: r.revoked, usedAt: r.used_at, packId: r.pack_id,
+  }))
 }
 
 export async function revokeAccessInviteLink(sb: SupabaseClient, id: string): Promise<boolean> {
@@ -387,4 +392,69 @@ export async function revokeAccessInviteLink(sb: SupabaseClient, id: string): Pr
 export async function revokeAccessInvite(sb: SupabaseClient, code: string): Promise<void> {
   const { error } = await sb.from('access_invites').update({ revoked: true }).eq('code', code)
   if (error) throw new Error(error.message)
+}
+
+// ── Team link generator (10/12/2026, migration 20261210183100_team_invite_packs) ──
+
+/** One action: a new team group owned by the admin, and 7 single-use links that place their sign-ups in it. */
+export interface TeamInvitePack {
+  groupId: string
+  packId: string
+  expiresAt: string
+  /** The 7 links, returned once (only the hash of their token is kept). */
+  links: string[]
+}
+
+export const TEAM_PACK_SIZE = 7
+
+export async function createTeamInvitePack(sb: SupabaseClient, opts: { groupName: string; days?: number }): Promise<TeamInvitePack> {
+  const { data, error } = await sb.rpc('create_team_invite_pack', { p_group_name: opts.groupName.trim(), p_days: opts.days ?? 7 })
+  if (error) {
+    if (/forbidden/i.test(error.message) || error.code === '42501') throw new Error('FORBIDDEN')
+    if (/rate_limited/i.test(error.message)) throw new Error('TEAM_PACK_RATE_LIMITED')
+    if (/quota/i.test(error.message)) throw new Error('INVITE_LINK_QUOTA')
+    if (/too many groups/i.test(error.message)) throw new Error('TOO_MANY_GROUPS')
+    if (/invalid_name/i.test(error.message)) throw new Error('INVALID_NAME')
+    throw new Error(error.message)
+  }
+  const d = data as { groupId: string; packId: string; expiresAt: string; tokens: string[] }
+  return { groupId: d.groupId, packId: d.packId, expiresAt: d.expiresAt, links: d.tokens.map((t) => inviteLinkUrl(t)) }
+}
+
+export interface TeamInvitePackSummary {
+  id: string
+  groupId: string
+  groupName: string | null
+  createdAt: string
+  expiresAt: string
+  /** Accounts created through the pack's links. */
+  joined: number
+  /** Links still usable (not used, not expired; a revoked one is deleted). */
+  pending: number
+}
+
+/** My packs, newest first. A server without the migration answers an empty list. */
+export async function listTeamInvitePacks(sb: SupabaseClient, now = Date.now()): Promise<TeamInvitePackSummary[]> {
+  const { data, error } = await sb.from('team_invite_packs')
+    .select('id, group_id, created_at, expires_at, groups(name)')
+    .order('created_at', { ascending: false }).limit(20)
+  if (error || !data || data.length === 0) return []
+  const ids = data.map((p: any) => p.id as string)
+  const { data: links } = await sb.from('access_invite_links').select('pack_id, used_at, expires_at').in('pack_id', ids)
+  return data.map((p: any) => {
+    const mine = (links ?? []).filter((l: any) => l.pack_id === p.id)
+    return {
+      id: p.id, groupId: p.group_id, groupName: (Array.isArray(p.groups) ? p.groups[0]?.name : p.groups?.name) ?? null,
+      createdAt: p.created_at, expiresAt: p.expires_at,
+      joined: mine.filter((l: any) => l.used_at).length,
+      pending: mine.filter((l: any) => !l.used_at && new Date(l.expires_at).getTime() > now).length,
+    }
+  })
+}
+
+/** Revokes the pack's unused links (the server deletes them); those who joined stay. Returns how many. */
+export async function revokeTeamInvitePack(sb: SupabaseClient, packId: string): Promise<number> {
+  const { data, error } = await sb.rpc('revoke_team_invite_pack', { p_pack: packId })
+  if (error) throw new Error(error.message)
+  return Number(data ?? 0)
 }

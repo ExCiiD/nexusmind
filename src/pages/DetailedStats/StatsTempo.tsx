@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ChampName } from '@/components/ChampName'
+import { DoneCheck } from '@/components/ui/game-controls'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { cn } from '@/lib/utils'
 import { fmtDate } from '@/lib/format'
@@ -55,20 +56,24 @@ export function TempoSection() {
   const avg = sel?.table[measure] ?? null
 
   return (
-    <div className="grid h-full min-h-0 items-stretch gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <div className="flex min-h-0 flex-col gap-3">
-        <section className="st-panel px-4 py-3" aria-labelledby="tempo-measure-title">
+    // Contre-audit N10 (10/12): under 1536 px the measures sit over the detail and the games fill the right column. From
+    // 1536 px the measures run on two columns across the top, and the detail and the 20 games share the row under them
+    // (the games list stood ~200 px short of the window bottom in a full-height card).
+    <div className="grid h-full min-h-0 gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
+        <section className="st-panel px-4 py-3 md:col-start-1 md:row-start-1 2xl:col-span-2" aria-labelledby="tempo-measure-title">
           <h2 id="tempo-measure-title" className="st-title mb-1.5">{t('statsTempo.title')}</h2>
           <div role="radiogroup" aria-label={t('statsTempo.pick')} className="tempo-table">
-            <div className="tempo-row tempo-head" aria-hidden>
-              <span>{t('statsTempo.col.measure')}</span><span>{t('statsTempo.col.value')}</span><span>{t('statsTempo.col.range')}</span><span>{t('statsTempo.col.trust')}</span><span>{t('statsTempo.col.games')}</span>
-            </div>
-            {TEMPO_MEASURES.map((k) => {
+            {[0, 1].map((half) => (
+              <div key={half} className={cn('tempo-row tempo-head', half === 1 && 'tempo-head-2')} style={{ order: half === 0 ? 0 : Math.ceil(TEMPO_MEASURES.length / 2) + 1 }} aria-hidden>
+                <span>{t('statsTempo.col.measure')}</span><span>{t('statsTempo.col.value')}</span><span>{t('statsTempo.col.range')}</span><span>{t('statsTempo.col.trust')}</span><span>{t('statsTempo.col.games')}</span>
+              </div>
+            ))}
+            {TEMPO_MEASURES.map((k, i) => {
               const a = sel?.table[k] ?? null
               const on = measure === k
               const open = a ? a.high - a.low > (MEASURE_KIND[k] === 'diff' ? 0.05 : 0.005) : false
               return (
-                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setMeasure(k)} title={`${t(`statsTempo.col.trust`)} : ${t(`statsTempo.trust.${TRUST[k]}`)}`} className={cn('tempo-row', on && 'tempo-on', !a && 'opacity-55')}>
+                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setMeasure(k)} style={{ order: i < Math.ceil(TEMPO_MEASURES.length / 2) ? i + 1 : i + 2 }} title={`${t(`statsTempo.col.trust`)} : ${t(`statsTempo.trust.${TRUST[k]}`)}`} className={cn('tempo-row', on && 'tempo-on', !a && 'opacity-55')}>
                   <span className="truncate font-medium text-ink-hi">{t(`statsTempo.measure.${k}`)}</span>
                   <span className="st-num font-bold text-ink-hi">{a ? show(MEASURE_KIND[k], a.value) : '—'}</span>
                   <span className="truncate text-ink-low">{a ? (open ? `${show(MEASURE_KIND[k], a.low)} – ${show(MEASURE_KIND[k], a.high)}` : TRUST[k] === 'estimated' ? '—' : t('statsTempo.exact')) : '—'}</span>
@@ -80,7 +85,7 @@ export function TempoSection() {
           </div>
         </section>
 
-        <section className="st-panel min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-labelledby="tempo-detail-title">
+        <section className="st-panel relative min-h-0 overflow-y-auto px-4 py-3 md:col-start-1 md:row-start-2" aria-labelledby="tempo-detail-title">
           <h2 id="tempo-detail-title" className="st-title mb-1">{t(`statsTempo.measure.${measure}`)}</h2>
           <p className="mb-2 text-xs text-ink-low">{t(`statsTempo.def.${measure}`)}</p>
           {!avg ? <p className="text-sm text-ink-low">{t(sel?.games ? 'statsTempo.notApplicable' : 'statsTempo.pickGames')}</p> : (
@@ -93,9 +98,8 @@ export function TempoSection() {
             </>
           )}
         </section>
-      </div>
 
-      <section className="st-panel flex min-h-0 flex-col px-4 py-3" aria-labelledby="tempo-games-title">
+      <section className="st-panel flex min-h-0 flex-col px-4 py-3 md:col-start-2 md:row-span-2 md:row-start-1 2xl:row-span-1 2xl:row-start-2" aria-labelledby="tempo-games-title">
         <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="tempo-games-title" className="st-title">{t('statsTempo.games', { picked: sel?.games ?? 0, total: data.games.length })}</h2>
           <span className="ml-auto flex gap-2 text-xs">
@@ -103,21 +107,23 @@ export function TempoSection() {
             <button type="button" className="text-link hover:underline" onClick={() => setPicked(new Set())}>{t('statsTempo.noneBtn')}</button>
           </span>
         </div>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 2xl:space-y-0">
           {data.games.map((g) => {
             const v = measureOf(g.tempo, measure)
             const on = picked?.has(g.matchId) ?? false
             return (
               <li key={g.matchId}>
-                <label className={cn('flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-rule/40', !on && 'opacity-55')}>
-                  <input type="checkbox" checked={on} onChange={() => toggle(g.matchId)} className="h-3.5 w-3.5 accent-[var(--series-gold)]" />
+                {/* Contre-audit (10/12): the shared round check instead of a native checkbox; a click on the row toggles it too. */}
+                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the keyboard reaches the check (a button) inside */}
+                <div className={cn('flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-rule/40', !on && 'opacity-55')} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) toggle(g.matchId) }}>
+                  <DoneCheck checked={on} onCheckedChange={() => toggle(g.matchId)} label={t('statsTempo.pickGame', { date: fmtDate(new Date(g.playedAt), { day: 'numeric', month: 'short' }) })} />
                   <span className={cn('w-3 text-xs font-bold', g.win ? 'text-win' : 'text-grave')}>{g.win ? t('statsTempo.w') : t('statsTempo.l')}</span>
                   <span className="min-w-0 flex-1 truncate"><ChampName id={g.champion} size={18} /></span>
                   <span className="w-12 text-xs text-ink-low">{t(`statsTempo.role.${g.role ?? 'NONE'}`, { defaultValue: g.role ?? '—' })}</span>
                   {g.tempo.positions === 'minimap' && <span className="rounded border border-rule px-1 text-[10px] text-ink-low" title={t('statsTempo.minimapHint')}>{t('statsTempo.minimap')}</span>}
                   <span className="w-12 text-right text-xs text-ink-low">{fmtDate(new Date(g.playedAt), { day: 'numeric', month: 'short' })}</span>
                   <span className="w-12 text-right font-semibold tabular-nums text-ink-hi">{v ? show(kind, v.value) : '—'}</span>
-                </label>
+                </div>
               </li>
             )
           })}

@@ -1,0 +1,22 @@
+/*
+ * Final check 11/12 (F6, « pas de vide » at 1920: Comptes 140 px, Enregistrement 95, Vidéos 72 left under the cards):
+ * on a large, tall window a `spread` section is the panel's height, each row and each card of a column grows to it, and
+ * the card's body (its last child) shares the extra height between its own rows (space-evenly; a grid body spreads its
+ * rows) — the room goes into the gaps between the rows, a few px each, never into one empty band or above the header.
+ * Smaller windows keep the content-height layout (and their inner scroll).
+ */
+@media (min-width: 1536px) and (min-height: 960px) {
+  [data-spread] { height: 100%; }
+  [data-spread] > * { flex: 1 1 auto; }
+  [data-spread] > .grid { align-items: stretch; }
+  [data-spread] > .grid > div > * { flex: 1 1 auto; }
+  [data-spread] > :not(.grid),
+  [data-spread] > .grid > div > * { display: flex; flex-direction: column; }
+  /* The body keeps its own layout: a plain block becomes a spread column, a column spreads, a grid spreads its rows;
+     a row (flex, not flex-col) and a CSS-columns body are left as they are. */
+  [data-spread] > :not(.grid) > :last-child, [data-spread] > .grid > div > * > :last-child { flex: 1 1 auto; }
+  [data-spread] > :not(.grid) > :last-child:not([class*="grid"]):not([class*="flex"]):not([class*="columns"]),
+  [data-spread] > .grid > div > * > :last-child:not([class*="grid"]):not([class*="flex"]):not([class*="columns"]) { display: flex; flex-direction: column; justify-content: space-evenly; }
+  [data-spread] > :not(.grid) > :last-child[class*="flex-col"], [data-spread] > .grid > div > * > :last-child[class*="flex-col"] { justify-content: space-evenly; }
+  [data-spread] > :not(.grid) > :last-child[class*="grid"], [data-spread] > .grid > div > * > :last-child[class*="grid"] { align-content: space-evenly; }
+}

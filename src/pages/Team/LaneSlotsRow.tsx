@@ -61,14 +61,15 @@ export function LaneSlotsRow({ slots, selectedLane, onSelect, onChoose, iconOf, 
                 <Avatar name={shown.name} icon={icon} status={shown.status} />
                 <span className="min-w-0">
                   <span className="block truncate font-display text-base uppercase leading-tight text-ink-hi">{shown.name}</span>
-                  <span className="block truncate pr-14 font-mono text-[10px] text-ink-low">{countsOf(shown)}</span>
+                  <span className="block truncate font-mono text-[10px] text-ink-low">{countsOf(shown)}</span>
                 </span>
               </span>
             </button>
+            {/* 07/12 audit (1024: « Changer ⌄ » covered the status badge): the chevron alone under 1280 px, its word from 1280. */}
             {options.length > 1 && (
               <button type="button" aria-haspopup="listbox" aria-expanded={pickerFor === lane} onClick={() => setPickerFor((cur) => (cur === lane ? null : lane))}
-                className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded text-[11px] font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-                {t('team.pool.slots.change')}<ChevronDown className="h-3 w-3" />
+                aria-label={t('team.pool.slots.change')} className="absolute right-1.5 top-2 flex items-center gap-0.5 rounded px-1 py-0.5 text-[11px] font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                <span className="hidden xl:inline" aria-hidden>{t('team.pool.slots.change')}</span><ChevronDown className="h-3.5 w-3.5 xl:h-3 xl:w-3" aria-hidden />
               </button>
             )}
             {pickerFor === lane && (
@@ -109,8 +110,8 @@ function SlotPicker({ lane, options, currentKey, iconOf, countsOf, metaOf, onPic
   const title = t('team.pool.slots.pickerTitle', { role: t(`team.pool.board.role.${lane}`) })
   return (
     <>
-      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div className="absolute left-0 top-full z-40 mt-1.5 w-[300px] max-w-[calc(100vw-2rem)] rounded-lg border border-rule-strong bg-surface p-1.5 shadow-2xl">
+      <div className="fixed inset-0 z-dropdown" onClick={onClose} aria-hidden />
+      <div className="absolute left-0 top-full z-dropdown mt-1.5 w-[300px] max-w-[calc(100vw-2rem)] rounded-lg border border-rule-strong bg-surface p-1.5 shadow-2xl">
         <p className="px-2 pb-1.5 pt-1 text-[11px] text-ink-low">{title}</p>
         <ul role="listbox" aria-label={title} className="space-y-0.5">
           {options.map((o) => {

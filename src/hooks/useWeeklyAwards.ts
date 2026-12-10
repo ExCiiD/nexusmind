@@ -7,8 +7,9 @@ import type { WeeklyAwards } from '@/lib/ipc'
  * while loading, without a team, or when the lookup fails (cards simply
  * show no frame). `refreshKey` reloads them (roster changes).
  */
-/** How often an open Lobby reads the awards again. */
-export const AWARDS_RELOAD_MS = 10 * 60_000
+/** How often an open Lobby reads the awards again. 06/12: 5 min (the group's live race, the same in every Lobby; the main
+ *  process reads Riot every 30 min and right after a team session game). */
+export const AWARDS_RELOAD_MS = 5 * 60_000
 
 export function useWeeklyAwards(teamId: string | null | undefined, refreshKey?: unknown): WeeklyAwards | null {
   const [awards, setAwards] = useState<WeeklyAwards | null>(null)

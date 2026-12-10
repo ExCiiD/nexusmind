@@ -5,18 +5,23 @@
  * Partie (G1, G2… greyed until a session is picked), Joueur (menu; « Toi » for a player), Moment (the 4 kinds with
  * their counts). Each line has « ▶ Revoir » at the exact timer; the chosen moment shows on the minimap with what
  * Engine read, « Revoir à 12:30 » and, for the coach, « Ajouter à l'ordre du jour ».
+ * 05/12: « Ce n'est pas un moment à revoir » removes a moment the engine got wrong, for the whole group, with an optional
+ * reason kept for calibration (dismissals.ts); the toast that follows offers « Annuler ».
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/useToast'
+import { ToastAction } from '@/components/ui/toast'
+import { DismissMomentDialog } from './DismissMomentDialog'
 import { MiniMap } from '@/components/MicroReview/MiniMap'
 import { BARON_PIT, DRAGON_PIT, type Point } from '@/lib/microReview/geometry'
 import { Choice, MenuFilter, MomentLine, Panel, RevoirButton, lostLanes, lostWhy, momentTone, useMomentLabel } from './sessionsUi'
 import { MOMENT_KINDS, clockOf, filterMoments, lostFightsMissing, type Moment, type MomentKind } from './sessionsView'
 import { addToNextAgenda } from './useSessionsData'
 import type { SessionsCtx } from './sessionsCtx'
+import { LineArt } from '@/components/art/LineArt'
 
 /** The tab's filters, in the URL (`?tab=moments&ms=<session>&g=2&p=<member>&k=isolated,early&m=<moment>`). */
 export function useMomentParams(ctx: SessionsCtx) {
@@ -49,6 +54,9 @@ export function useMomentParams(ctx: SessionsCtx) {
       set({ k: next.size === MOMENT_KINDS.length ? null : [...next].join(','), m: null })
     },
     select: (id: string) => set({ m: id }),
+    /** Cyber D2 (staff): « Retirés », the removed moments, each with « Remettre ». */
+    removedView: params.get('rm') === '1',
+    setRemovedView: (on: boolean) => set({ rm: on ? '1' : null, m: null }),
   }
 }
 
@@ -82,7 +90,10 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
   const { t } = useTranslation()
   const f = useMomentParams(ctx)
   const label = useMomentLabel()
-  const base = useMemo(() => filterMoments(ctx.moments, { sessionId: f.session, gameIndex: f.game, player: f.player, kinds: new Set(MOMENT_KINDS) }), [ctx.moments, f.session, f.game, f.player])
+  const removedIds = useMemo(() => new Map((ctx.dismissals?.removed ?? []).map((r) => [r.moment.id, r.id] as const)), [ctx.dismissals?.removed])
+  const showRemoved = f.removedView && !!ctx.dismissals?.restore
+  const source = useMemo(() => (showRemoved ? (ctx.dismissals?.removed ?? []).map((r) => r.moment) : ctx.moments), [showRemoved, ctx.dismissals?.removed, ctx.moments])
+  const base = useMemo(() => filterMoments(source, { sessionId: f.session, gameIndex: f.game, player: f.player, kinds: new Set(MOMENT_KINDS) }), [source, f.session, f.game, f.player])
   const list = useMemo(() => base.filter((m) => f.kinds.has(m.kind)), [base, f.kinds])
   const selected = list.find((m) => m.id === f.selected) ?? list[0] ?? null
   const players = useMemo(() => {
@@ -128,6 +139,13 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
               </button>
             )
           })}
+          {ctx.dismissals?.restore && (ctx.dismissals.removed.length > 0 || showRemoved) && (
+            <button type="button" aria-pressed={showRemoved} onClick={() => f.setRemovedView(!showRemoved)} data-testid="moments-removed-toggle"
+              title={t('sessionsPage.dismiss.removedHint')}
+              className={cn('h-7 rounded-full border border-dashed px-2.5 text-[12px] font-medium', showRemoved ? 'border-brand text-ink-hi' : 'border-rule-strong text-ink-low hover:text-ink')}>
+              {t('sessionsPage.dismiss.removed', { count: ctx.dismissals.removed.length })}
+            </button>
+          )}
           {missing > 0 && (
             <span className="text-[12px] text-ink-low" title={t('sessionsPage.moments.reextractHint')}>
               {t('sessionsPage.moments.reextract', { count: missing })}
@@ -139,7 +157,7 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
         style={{ ['--moment-side' as string]: side ? `${side}px` : 'minmax(19rem,0.6fr)' }}>
         <Panel title={t('sessionsPage.moments.title')} meta={t('sessionsPage.moments.meta', { count: list.length, sessions: sessionsCount })} testId="moments-list" className="min-h-[24rem] lg:min-h-0">
           {ctx.reviewLoading && ctx.moments.length === 0 ? <p className="text-[13px] text-ink-low">{t('sessionsPage.loading')}</p>
-            : list.length === 0 ? <p className="text-[13px] text-ink-low">{t('sessionsPage.moments.none')}</p> : (
+            : list.length === 0 ? <div className="flex flex-col items-center gap-2 py-6 text-center"><LineArt id="empty-moments" size={96} /><p className="text-[13px] text-ink-low">{t('sessionsPage.moments.none')}</p></div> : (
             <div className="relative max-h-[28rem] min-h-0 flex-1 overflow-y-auto pr-1 lg:max-h-none">
               {list.map((m) => (
                 <MomentLine key={m.id} m={m} recordingId={ctx.recordings[m.gameId]} where={`${ctx.sessionShort(m.sessionId)} · G${m.gameIndex}`} who={who(m)}
@@ -148,7 +166,7 @@ export function MomentsTab({ ctx }: { ctx: SessionsCtx }) {
             </div>
           )}
         </Panel>
-        {selected ? <MomentCard ctx={ctx} m={selected} title={`${who(selected)} · ${label(selected)}`} onWidth={setWant} /> : <Panel title={t('sessionsPage.moments.pick')}><p className="text-[13px] text-ink-low">—</p></Panel>}
+        {selected ? <MomentCard ctx={ctx} m={selected} title={`${who(selected)} · ${label(selected)}`} onWidth={setWant} removedId={showRemoved ? removedIds.get(selected.id) ?? null : null} /> : <Panel title={t('sessionsPage.moments.pick')}><p className="text-[13px] text-ink-low">—</p></Panel>}
       </div>
     </div>
   )
@@ -181,11 +199,22 @@ function useSquareWidth(onWidth?: (w: number) => void) {
   return box
 }
 
-function MomentCard({ ctx, m, title, onWidth }: { ctx: SessionsCtx; m: Moment; title: string; onWidth?: (w: number) => void }) {
+function MomentCard({ ctx, m, title, onWidth, removedId = null }: { ctx: SessionsCtx; m: Moment; title: string; onWidth?: (w: number) => void; removedId?: string | null }) {
   const { t } = useTranslation()
   const mapBox = useSquareWidth(onWidth)
   const { toast } = useToast()
   const [adding, setAdding] = useState(false)
+  const [dismissing, setDismissing] = useState(false)
+  const canDismiss = !removedId && !!ctx.dismissals?.can(m)
+  const [restoring, setRestoring] = useState(false)
+  const restore = async () => {
+    const call = ctx.dismissals?.restore
+    if (!removedId || !call) return
+    setRestoring(true)
+    const ok = await call(removedId)
+    setRestoring(false)
+    toast(ok ? { title: t('sessionsPage.dismiss.restored') } : { title: t('sessionsPage.dismiss.restoreFailed'), variant: 'destructive' })
+  }
   const where = `${ctx.sessionShort(m.sessionId)} · G${m.gameIndex} · ${clockOf(m.atSec)}`
   const point = pointOf(m)
   const rows: Array<[string, string]> = []
@@ -222,6 +251,25 @@ function MomentCard({ ctx, m, title, onWidth }: { ctx: SessionsCtx; m: Moment; t
     if (r.ok) toast({ title: t('sessionsPage.card.added', { title: r.title }) })
     else toast({ title: t(`sessionsPage.card.addFailed.${r.reason}`), variant: r.reason === 'noSession' ? undefined : 'destructive' })
   }
+  const dismiss = async (reason: string): Promise<string | null> => {
+    const d = ctx.dismissals
+    if (!d) return t('sessionsPage.dismiss.unavailable')
+    const r = await d.dismiss(m, reason)
+    if (!r.ok) return t(`sessionsPage.dismiss.${r.reason}`)
+    const undoId = r.undoable ? r.id : null
+    toast({
+      title: t('sessionsPage.dismiss.done'),
+      description: `${title} · ${where}`,
+      action: undoId ? (
+        <ToastAction altText={t('sessionsPage.dismiss.undo')} data-testid="dismiss-undo" onClick={() => {
+          void d.undo(undoId).then((ok) => { if (!ok) toast({ title: t('sessionsPage.dismiss.undoFailed'), variant: 'destructive' }) })
+        }}>
+          {t('sessionsPage.dismiss.undo')}
+        </ToastAction>
+      ) : undefined,
+    })
+    return null
+  }
   return (
     <Panel title={title} meta={where} testId="moment-card" className="min-h-[26rem] lg:min-h-0">
       <div ref={mapBox} className="relative min-h-[12rem] flex-1 lg:min-h-[8rem] overflow-hidden rounded-md border border-rule">
@@ -244,7 +292,22 @@ function MomentCard({ ctx, m, title, onWidth }: { ctx: SessionsCtx; m: Moment; t
             {t('sessionsPage.card.addToAgenda')}
           </button>
         )}
+        {removedId && (
+          <button type="button" onClick={() => { void restore() }} disabled={restoring} data-testid="moment-restore"
+            className="ml-auto h-8 rounded-md border border-brand/70 px-3 text-[13px] font-medium text-ink-hi hover:bg-brand/10 disabled:opacity-50">
+            {t('sessionsPage.dismiss.restore')}
+          </button>
+        )}
+        {canDismiss && (
+          <button type="button" onClick={() => setDismissing(true)} data-testid="moment-dismiss" title={t('sessionsPage.dismiss.buttonHint')}
+            aria-label={t('sessionsPage.dismiss.button')}
+            className="ml-auto h-8 rounded-md border border-rule-strong px-3 text-[13px] font-medium text-ink-low hover:border-hextech-red/70 hover:text-ink-hi">
+            {/* Audit v2: under 1280 px the card is ~280 px wide: the short label keeps the actions on two rows. */}
+            <span className="xl:hidden">{t('sessionsPage.dismiss.buttonShort')}</span><span className="hidden xl:inline">{t('sessionsPage.dismiss.button')}</span>
+          </button>
+        )}
       </div>
+      <DismissMomentDialog open={dismissing} title={title} where={where} onConfirm={dismiss} onClose={() => setDismissing(false)} />
     </Panel>
   )
 }

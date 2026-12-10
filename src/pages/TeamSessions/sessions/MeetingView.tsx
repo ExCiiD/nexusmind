@@ -44,7 +44,7 @@ export function MeetingView({ row, detail, groupId, nameOf, roleOf, canEdit, onC
   const pointOf = (id: string | null) => points.find((p) => p.id === id) ?? null
   const linkedPoints = items.filter((it) => it.kind === 'point' && it.pointId).map((it) => pointOf(it.pointId)?.title ?? it.label).filter((x): x is string => !!x)
   const conclusion = m?.summary?.trim() || null
-  const planning = row.eventDeleted ? null : `/management?tab=planning&event=${encodeURIComponent(row.calendarEventId)}`
+  const planning = row.eventDeleted ? null : `/planning?event=${encodeURIComponent(row.calendarEventId)}`
   const itemLabel = (it: (typeof items)[number]) => it.label || (it.kind === 'point' ? pointOf(it.pointId)?.title : null) || t(`followup.kind.${it.kind}`)
 
   return (

@@ -37,7 +37,9 @@ export function AnalyticsPage() {
   const TAB_ALIAS: Record<string, string> = { detailed: 'analysis', stats: 'analysis', history: 'progress' }
   const readSection = (): StatsSection => { try { const v = localStorage.getItem(LS_SECTION_KEY); return isStatsSection(v) ? v : 'semaine' } catch { return 'semaine' } }
   const [section, setSectionRaw] = useState<StatsSection>(() => { const raw = params.get('tab'); return isStatsSection(raw) ? raw : readSection() })
-  const outerOf = (raw: string) => (isStatsSection(raw) ? 'analysis' : TAB_ALIAS[raw] ?? raw)
+  // Audit v2 (07/12): an unknown ?tab= (or a stale stored tab) falls back to Analyse instead of an empty page.
+  const OUTER_TABS = ['analysis', 'progress', 'badges']
+  const outerOf = (raw: string) => { const v = isStatsSection(raw) ? 'analysis' : TAB_ALIAS[raw] ?? raw; return OUTER_TABS.includes(v) ? v : 'analysis' }
   const [activeTab, setActiveTabRaw] = useState<string>(() => outerOf(params.get('tab') ?? localStorage.getItem(LS_TAB_KEY) ?? 'analysis'))
   useEffect(() => {
     const tab = params.get('tab')
@@ -127,26 +129,28 @@ export function AnalyticsPage() {
           {activeTab === 'analysis' && <StatsSections section={section} onSection={setSection} />}
         </TabsContent>
 
-        <TabsContent value="progress" className="mt-0">
+        <TabsContent value="progress" className="mt-0 min-h-0 flex-1 flex-col data-[state=active]:flex">
           {/* Layout audit 02/12: 3 tabs (Comparer deux bilans · Où j'en suis · Compétences), each on one screen. */}
           {activeTab === 'progress' && <ProgressionTabs progressData={progressData} kpiPoints={kpiPoints} latestDate={latestBilanDate} />}
         </TabsContent>
 
-        <TabsContent value="badges" className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>{t('analytics.achievementsTitle')}</CardTitle></CardHeader>
-            <CardContent className="space-y-4"><BadgeDisplay unlockedBadgeIds={userBadges} /></CardContent>
-          </Card>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {/* Audit v2 (07/12, no empty frame): experience and streak on one row sized to their content, the medallion wall
+            (each medallion with what it rewards) takes the height left; no orphan medallion. */}
+        <TabsContent value="badges" className="mt-0 min-h-0 flex-1 flex-col gap-4 overflow-y-auto data-[state=active]:flex">
+          <div className="grid shrink-0 gap-4 sm:grid-cols-2">
             <Card>
-              <CardHeader><CardTitle className="text-base">{t('analytics.xp')}</CardTitle></CardHeader>
-              <CardContent><XPBar totalXp={user.xp} /></CardContent>
+              <CardHeader className="p-4 pb-2"><CardTitle className="text-base">{t('analytics.xp')}</CardTitle></CardHeader>
+              <CardContent className="p-4 pt-0"><XPBar totalXp={user.xp} /></CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle className="text-base">{t('analytics.streak')}</CardTitle></CardHeader>
-              <CardContent><StreakCounter days={user.streakDays} /></CardContent>
+              <CardHeader className="p-4 pb-2"><CardTitle className="text-base">{t('analytics.streak')}</CardTitle></CardHeader>
+              <CardContent className="p-4 pt-0"><StreakCounter days={user.streakDays} /></CardContent>
             </Card>
           </div>
+          <Card className="flex min-h-0 flex-1 flex-col">
+            <CardHeader className="shrink-0 p-4 pb-2"><CardTitle>{t('analytics.achievementsTitle')}</CardTitle></CardHeader>
+            <CardContent className="min-h-0 flex-1 p-4 pt-0"><BadgeDisplay unlockedBadgeIds={userBadges} fill /></CardContent>
+          </Card>
         </TabsContent>
 
       </Tabs>

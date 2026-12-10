@@ -3,23 +3,28 @@ import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { LineArt, type EmptyArtId } from '@/components/art/LineArt'
 
 /**
  * Data states (refonte v2, DIRECTION § V6): the state of the system in 16/600, one sentence, one action. No
  * illustration and no icon chip (the `icon` prop is kept so existing callers compile, and ignored). An error says
  * what happened, why, what is kept, and offers one action; `fatale` colours the word, never the block.
+ * 06/12 (second Midjourney batch, user-approved): an empty state MAY carry one line-art picto (`art`), drawn in the
+ * theme's ink above the title; the block is then centred.
  */
 
-function StateFrame({ title, description, children, className, role, danger }: {
+function StateFrame({ title, description, children, className, role, danger, art }: {
   title: string
   description?: ReactNode
   children?: ReactNode
   className?: string
   role?: 'status' | 'alert'
   danger?: boolean
+  art?: EmptyArtId
 }) {
   return (
-    <div role={role} className={cn('rounded-lg border border-rule bg-surface p-6', className)}>
+    <div role={role} className={cn('rounded-lg border border-rule bg-surface p-6', art && 'flex flex-col items-center text-center', className)}>
+      {art && <LineArt id={art} size={112} accent={art === 'empty-offline' ? 'var(--fatale)' : undefined} className="mb-4" />}
       <h3 className={cn('text-base font-semibold', danger ? 'text-ink-hi' : 'text-ink-hi')}>
         {danger ? <span className="mr-2 text-fatale">{'×'}</span> : null}{title}
       </h3>
@@ -30,8 +35,10 @@ function StateFrame({ title, description, children, className, role, danger }: {
 }
 
 /** Empty state: the title, one sentence saying what to do next, then the main action (+ an optional secondary one). */
-export function EmptyState({ title, description, action, secondaryAction, className }: {
+export function EmptyState({ title, description, action, secondaryAction, className, art }: {
   icon?: LucideIcon
+  /** The line-art picto above the title (06/12). */
+  art?: EmptyArtId
   title: string
   description?: ReactNode
   action?: { label: string; onClick: () => void; icon?: LucideIcon }
@@ -39,9 +46,9 @@ export function EmptyState({ title, description, action, secondaryAction, classN
   className?: string
 }) {
   return (
-    <StateFrame title={title} description={description} className={className} role="status">
+    <StateFrame title={title} description={description} className={className} role="status" art={art}>
       {action && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className={cn('mt-4 flex flex-wrap gap-2', art && 'justify-center')}>
           <Button onClick={action.onClick} className="gap-2">
             {action.icon && <action.icon className="h-4 w-4" aria-hidden />}
             {action.label}
@@ -59,8 +66,10 @@ export function EmptyState({ title, description, action, secondaryAction, classN
 }
 
 /** Error state: what happened and why, what is kept, and « Retry ». */
-export function ErrorState({ title, cause, hint, onRetry, className }: {
+export function ErrorState({ title, cause, hint, onRetry, className, art }: {
   title: string
+  /** 06/12: the offline picto, for a network error. */
+  art?: EmptyArtId
   cause: ReactNode
   hint?: ReactNode
   onRetry?: () => void
@@ -68,7 +77,7 @@ export function ErrorState({ title, cause, hint, onRetry, className }: {
 }) {
   const { t } = useTranslation()
   return (
-    <StateFrame title={title} className={className} role="alert" danger
+    <StateFrame title={title} className={className} role="alert" danger={!art} art={art}
       description={<>{cause}{hint && <span className="mt-1 block text-ink-low">{hint}</span>}</>}
     >
       {onRetry && (

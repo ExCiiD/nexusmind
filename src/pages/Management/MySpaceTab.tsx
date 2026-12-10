@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { CalendarClock, Check, ClipboardCheck, HeartPulse, ListTodo, Megaphone, Pin, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
+import { DoneCheck, ToggleChip } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
 import { collabErrorKey, type Group } from '@/lib/collab'
@@ -27,6 +28,7 @@ import { canEditPlanning, lot25ErrorKey, pendingRequests, type EventRequestV2 } 
 import { formatTime } from '@/lib/clockFormat'
 import { useClockMode } from '@/hooks/useClockFormat'
 import { TaskRequestDetails, useMarkTasksOpened } from '@/components/team/TaskRequestDetails'
+import { LineArt } from '@/components/art/LineArt'
 
 const SESSION_KINDS: CalendarEventKind[] = ['scrim', 'flex', 'tournament', 'meeting']
 const DAY = 86_400_000
@@ -287,10 +289,10 @@ function UsualRulesEditor({ groupId, rules, onSaved }: { groupId: string; rules:
       <p className="text-xs text-hextech-text-dim">{t('mySpace.usualHint')}</p>
       {order.map((wd) => (
         <div key={wd} className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex w-28 items-center gap-1.5 capitalize text-hextech-text-bright">
-            <input type="checkbox" checked={rows[wd].on} onChange={(e) => setRows((s) => ({ ...s, [wd]: { ...s[wd], on: e.target.checked } }))} className="accent-hextech-gold" />
+          {/* 06/12 (« formulaires génériques »): the day as a toggle chip. */}
+          <ToggleChip pressed={rows[wd].on} onPressedChange={(on) => setRows((s) => ({ ...s, [wd]: { ...s[wd], on } }))} className="w-28 justify-start capitalize">
             {name(wd)}
-          </label>
+          </ToggleChip>
           {rows[wd].on && (
             <>
               <TimeSelect id={`usual-${wd}-start`} value={rows[wd].start} to={1425} onChange={(m) => setRows((s) => ({ ...s, [wd]: { ...s[wd], start: m } }))} />
@@ -407,12 +409,15 @@ function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
         </div>
       )}>
       {failed ? <ErrorState title={t('mySpace.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={() => { void load() }} /> : !items ? <Skeleton /> : list.length === 0 ? (
-        <p className="text-sm text-hextech-text-dim">{filter === 'open' ? t('mySpace.noTask') : t('mySpace.noDoneTask')}</p>
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <LineArt id="empty-tasks" size={88} />
+          <p className="text-sm text-hextech-text-dim">{filter === 'open' ? t('mySpace.noTask') : t('mySpace.noDoneTask')}</p>
+        </div>
       ) : (
         <ul className="space-y-1.5">
           {list.map((task) => (
             <li key={task.id} className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={task.status === 'done'} onChange={() => { void toggle(task) }} aria-label={t('mySpace.markDone', { title: task.title })} className="accent-hextech-gold" />
+              <DoneCheck checked={task.status === 'done'} onCheckedChange={() => { void toggle(task) }} label={t('mySpace.markDone', { title: task.title })} />
               <div className="min-w-0 flex-1">
                 <span className={cn('block truncate', task.status === 'done' ? 'text-hextech-text-dim line-through' : 'text-hextech-text-bright')}>{task.title}</span>
                 <TaskRequestDetails task={task} myUserId={myUserId} />

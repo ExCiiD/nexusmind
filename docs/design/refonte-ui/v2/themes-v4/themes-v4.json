@@ -1,5 +1,43 @@
 [
  {
+  "id": "obsidian",
+  "name": "Obsidian & Molten Gold",
+  "origin": "Ascend (refonte v2, 06/12)",
+  "licence": "Ascend",
+  "url": "",
+  "light": false,
+  "tokens": {
+   "sidebar": "#0E1118",
+   "ground": "#07080C",
+   "surface": "#0E1118",
+   "raised": "#161C28",
+   "rule": "#373F50",
+   "ruleStrong": "#4B556A",
+   "textHi": "#F4F6FA",
+   "text": "#C7CFE1",
+   "textLow": "#A7B2CD",
+   "accent": "#E5A93C",
+   "fatale": "#FE9790",
+   "grave": "#FF9F43",
+   "win": "#2ED573",
+   "blue": "#77B7FE",
+   "sidebarText": "#C7CFE1",
+   "accentFill": "#FDC056",
+   "onAccent": "#000000",
+   "sidebarHover": "#3B3E46",
+   "sidebarActive": "#6A4E22",
+   "sidebarActiveText": "#FFC35E"
+  },
+  "adjusted": [
+   "text #B4BCCD → #C7CFE1",
+   "textLow #6E7891 → #A7B2CD",
+   "fatale #FF5E5B → #FE9790",
+   "blue #4DA3FF → #77B7FE",
+   "rule #1C2333 → #373F50",
+   "ruleStrong #2C3548 → #4B556A"
+  ]
+ },
+ {
   "id": "cendre-or",
   "name": "Cendre et or",
   "origin": "Ascend (Lot 14)",

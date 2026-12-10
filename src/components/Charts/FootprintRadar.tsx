@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { radarAxisAngle, type RadarAxisPoint } from '@/lib/fundamentalsRadarCore'
 import { RadarSectors } from './RadarSectors'
@@ -13,8 +14,21 @@ const CX = 145
 const CY = 108
 const R = 91
 
-export function FootprintRadar({ points, counts, weakest, active, onActive }: { points: Array<RadarAxisPoint & { label: string }>; counts: { recent: number; older: number }; weakest: string | null; active: string | null; onActive: (k: string | null) => void }) {
+export function FootprintRadar({ points, counts, weakest, active, onActive, maxLabelPx }: { points: Array<RadarAxisPoint & { label: string }>; counts: { recent: number; older: number }; weakest: string | null; active: string | null; onActive: (k: string | null) => void
+  /** Contre-audit (10/12, opt-in): the axis labels never draw larger than this many px, however large the radar is drawn. */
+  maxLabelPx?: number }) {
   const { t } = useTranslation()
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const el = svgRef.current
+    if (!maxLabelPx || !el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); setScale(Math.max(0.1, Math.min(r.width / RW, r.height / RH))) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [maxLabelPx])
+  // Below 1: the labels shrink in the drawing's units so that on screen they stay at most maxLabelPx.
+  const k = maxLabelPx ? Math.min(1, maxLabelPx / (10.5 * scale)) : 1
   const n = points.length
   const at = (i: number, r: number) => {
     // 03/12: the Combat axes centred on the top (RADAR_START_STEPS), Économie bottom right, Laning phase bottom left.
@@ -28,8 +42,8 @@ export function FootprintRadar({ points, counts, weakest, active, onActive }: { 
   const shownIdx = shown ? points.indexOf(shown) : -1
 
   return (
-    <svg viewBox={`0 0 ${RW} ${RH}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={t('dashboard.v3.print.aria', { recentCount: counts.recent, olderCount: counts.older, list: points.map((p) => `${p.label} ${p.recentScore ?? '—'} / ${p.snapshotScore ?? '—'}`).join(', ') })} onMouseLeave={() => onActive(null)}>
-      <RadarSectors keys={points.map((p) => p.key)} cx={CX} cy={CY} r={R} labelR={R + 13} />
+    <svg ref={svgRef} viewBox={`0 0 ${RW} ${RH}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={t('dashboard.v3.print.aria', { recentCount: counts.recent, olderCount: counts.older, list: points.map((p) => `${p.label} ${p.recentScore ?? '—'} / ${p.snapshotScore ?? '—'}`).join(', ') })} onMouseLeave={() => onActive(null)}>
+      <RadarSectors keys={points.map((p) => p.key)} cx={CX} cy={CY} r={R} labelR={R + 13} fontSize={7 * k} />
       {[1, 0.66, 0.33].map((f) => <polygon key={f} points={ring(f)} fill="none" stroke="var(--rule)" />)}
       {points.map((p, i) => { const [x, y] = at(i, R); return <line key={p.key} x1={CX} y1={CY} x2={x} y2={y} stroke="var(--rule)" /> })}
       <polygon className="dash-radar-shape" points={poly('recentScore')} fill="var(--series-gold)" fillOpacity={0.24} stroke="var(--series-gold)" strokeWidth={1.6} />
@@ -53,7 +67,7 @@ export function FootprintRadar({ points, counts, weakest, active, onActive }: { 
           >
             {/* A wide invisible spoke: the axis is easy to hover or tap. */}
             <line x1={CX} y1={CY} x2={lx} y2={ly} stroke="transparent" strokeWidth={22} />
-            <text x={lx} y={ly + 3.5} textAnchor="middle" fontSize={10.5} fontWeight={weak || on ? 700 : 400} fill={weak ? 'var(--grave)' : on ? 'var(--text-hi)' : 'var(--text-low)'}>{p.label}</text>
+            <text x={lx} y={ly + 3.5 * k} textAnchor="middle" fontSize={10.5 * k} fontWeight={weak || on ? 700 : 400} fill={weak ? 'var(--grave)' : on ? 'var(--text-hi)' : 'var(--text-low)'}>{p.label}</text>
             {(weak || on) && <circle cx={dx} cy={dy} r={4} fill={weak ? 'var(--grave)' : 'var(--series-gold)'} />}
           </g>
         )

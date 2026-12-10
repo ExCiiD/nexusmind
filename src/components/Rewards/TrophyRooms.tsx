@@ -9,6 +9,7 @@ import { cardOfTournament, cardOfTrophy, totalsOf, type RewardCardData } from '@
 import { useTournaments, hasTournamentsApi } from '@/components/Tournaments/useTournaments'
 import { RewardGallery } from './RewardGallery'
 import { TrophyHall } from './TrophyHall'
+import { CardsBreakdown, PalmaresTabs, useTournamentCards } from '@/components/TournamentCards/TournamentCardsPanel'
 
 /** The trophy-room calls exist in this build (Back's contract). */
 const hasTrophiesApi = () => typeof (window.api as { trophiesOf?: unknown }).trophiesOf === 'function'
@@ -37,10 +38,13 @@ export function TeamTrophyRoom({ group }: { group: Group }) {
   const { bundle, loading } = useTournaments(group.id)
   const cards = useMemo(() => (bundle?.tournaments ?? []).map((x) => cardOfTournament(x, group.name)).filter((c): c is RewardCardData => !!c), [bundle, group.name])
   const tot = totalsOf(cards)
+  const tournamentCards = useTournamentCards({ groupId: group.id })
   if (!hasTournamentsApi() || (!loading && !bundle)) return <p className="text-sm text-ink-low">{t('rewards.notReady')}</p>
   return (
-    <TrophyHall cards={cards} group={group} empty={t('rewards.emptyTeam')}
-      extra={<span className="text-xs text-ink">{t('rewards.totalsTeam', { first: tot.first, podium: tot.second + tot.third, tops: tot.tops })}</span>} />
+    <PalmaresTabs cards={tournamentCards} myUserId={null} emptyCards={t('tournamentCards.empty')} trophies={
+      <TrophyHall cards={cards} group={group} empty={t('rewards.emptyTeam')}
+        extra={<span className="text-xs text-ink">{t('rewards.totalsTeam', { first: tot.first, podium: tot.second + tot.third, tops: tot.tops })}</span>} />
+    } />
   )
 }
 
@@ -52,6 +56,7 @@ export function ProfileTrophyRoom({ myUserId, name, riotId }: { myUserId: string
   const { t } = useTranslation()
   const { toast } = useToast()
   const cards = usePlayerCards(myUserId)
+  const tournamentCards = useTournamentCards({ userId: myUserId })
   const [isPublic, setIsPublic] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -60,7 +65,12 @@ export function ProfileTrophyRoom({ myUserId, name, riotId }: { myUserId: string
   }, [])
   const toggle = async (v: boolean) => {
     setBusy(true)
-    try { setIsPublic(await window.api.trophiesSetPublic(v)) }
+    try {
+      const next = await window.api.trophiesSetPublic(v)
+      setIsPublic(next)
+      // v2.0 audit (07/12): the change is confirmed.
+      toast({ title: t(next ? 'playerProfile.public.onToast' : 'playerProfile.public.offToast') })
+    }
     catch { toast({ title: t('rewards.publicFailed'), variant: 'destructive' }) }
     finally { setBusy(false) }
   }
@@ -73,7 +83,7 @@ export function ProfileTrophyRoom({ myUserId, name, riotId }: { myUserId: string
   ]
   return (
     <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="profile-trophies">
-      <aside className="panel-surface flex flex-col gap-3 rounded-xl border border-rule p-4">
+      <aside className="panel-surface flex max-h-full min-h-0 flex-col gap-3 self-start overflow-y-auto rounded-xl border border-rule p-4">
         <div className="flex items-center gap-3">
           <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full border border-brand/60 font-condensed font-extrabold text-brand">{name.slice(0, 2).toUpperCase()}</span>
           <div className="min-w-0"><p className="truncate font-semibold text-ink-hi">{name}</p><p className="truncate text-xs text-ink-low">{riotId}</p></div>
@@ -89,13 +99,33 @@ export function ProfileTrophyRoom({ myUserId, name, riotId }: { myUserId: string
         <ul className="divide-y divide-rule text-sm">
           {rows.map(([k, v]) => <li key={k} className="flex items-center justify-between py-1.5"><span className="text-ink">{t(`rewards.totals.${k}`)}</span><b className="tabular-nums text-ink-hi">{v}</b></li>)}
         </ul>
-        <div className="mt-auto text-[11px] leading-4 text-ink-low">
+        {/* Counter-audit 10/12 (the panel ended ~230 px before the carousel): each team's results, real data the room
+            already has (the team filter), on a window tall enough for it (from 1000 px). */}
+        {teams.length > 0 && (
+          <div className="hidden [@media(min-height:1000px)]:block">
+            <h3 className="mb-1 text-xs font-semibold text-brand">{t('rewards.byTeam')}</h3>
+            <ul className="divide-y divide-rule">
+              {teams.map((team) => {
+                const x = totalsOf(list.filter((c) => c.groupName === team))
+                return (
+                  <li key={team} className="py-1.5">
+                    <p className="truncate text-sm font-semibold text-ink-hi">{team}</p>
+                    <p className="text-xs tabular-nums text-ink-low">{t('rewards.teamLine', { first: x.first, second: x.second, third: x.third, count: x.tournaments })}</p>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+        <CardsBreakdown cards={tournamentCards} />
+        <div className="text-[11px] leading-4 text-ink-low">
           <p className="font-semibold text-ink">{t('rewards.subTitle')}</p>
           <p>{t('rewards.subLegend')}</p>
         </div>
       </aside>
       {cards === null ? <p className="text-sm text-ink-low">{t('rewards.loading')}</p> : (
-        <TrophyHall cards={list} teams={teams} empty={t('rewards.emptyPlayer')} />
+        <PalmaresTabs cards={tournamentCards} myUserId={myUserId} emptyCards={t('tournamentCards.empty')}
+          trophies={<TrophyHall cards={list} teams={teams} empty={t('rewards.emptyPlayer')} />} />
       )}
     </div>
   )
@@ -108,6 +138,7 @@ export function ProfileTrophyRoom({ myUserId, name, riotId }: { myUserId: string
 export function PalmaresDialog({ open, onOpenChange, userId, name, subtitle }: { open: boolean; onOpenChange: (o: boolean) => void; userId: string | null; name: string; subtitle?: string }) {
   const { t } = useTranslation()
   const cards = usePlayerCards(open ? userId : null)
+  const tournamentCards = useTournamentCards({ userId: open ? userId : null })
   const list = Array.isArray(cards) ? cards : []
   const tot = totalsOf(list)
   return (
@@ -129,7 +160,8 @@ export function PalmaresDialog({ open, onOpenChange, userId, name, subtitle }: {
         {cards === 'private' ? (
           <p className="flex items-center gap-2 text-sm text-ink"><Lock className="h-4 w-4" aria-hidden />{t('rewards.private')}</p>
         ) : cards === null ? <p className="text-sm text-ink-low">{t('rewards.loading')}</p> : (
-          <RewardGallery cards={list} empty={t('rewards.emptyPlayerOther', { name })} />
+          <PalmaresTabs cards={tournamentCards} myUserId={null} emptyCards={t('tournamentCards.empty')} gridClassName="h-[min(60vh,560px)] flex-none" maxCols={3}
+            trophies={<RewardGallery cards={list} empty={t('rewards.emptyPlayerOther', { name })} />} />
         )}
       </DialogContent>
     </Dialog>

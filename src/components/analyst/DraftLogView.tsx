@@ -329,7 +329,7 @@ export function DraftLogView({ state, canEdit, onRetry, onAddManual, onOpenOppon
       <DraftLogFiltersBar entries={state.entries} value={filters} onChange={setFilters} summary={summary} />
       <DraftSummaryTiles summary={summary} />
       {shown.length === 0 ? (
-        <EmptyState icon={FilterX} title={t('analyst.draftLog.noMatch.title')}
+        <EmptyState icon={FilterX} art="empty-search" title={t('analyst.draftLog.noMatch.title')}
           action={{ label: t('analyst.draftLog.noMatch.clear'), onClick: () => setFilters(DEFAULT_DRAFT_FILTERS), icon: FilterX }} />
       ) : (
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start">

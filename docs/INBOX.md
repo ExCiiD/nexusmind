@@ -11,6 +11,19 @@ Claude checks this file at the start of each session and will ask about any
 
 ## Pending
 
+- [ ] (2026-12-10) **Après la v2.0 : drafter Ascend en ligne** (DECISIONS 10/12) — écrire la spec puis lancer une session. Aussi après la v2.0 : affichage des « catches » et de l'occasion ratée dans les fiches de fight (reste de la session Tempo du 05/12).
+- [ ] (2026-12-07, nuit) **À reprendre demain (pause demandée par l'utilisateur).** Session « Profil joueur » (local_155ff212) arrêtée en cours : la relancer. Cartes de tournoi : TC1/TC2 corrigés, vérifier les corrections visuelles (vide profil, skins absents, bord du zoom) puis renvoyer à Cyber. Ensuite : review complète de l'app (session Audit), puis go de mise en production v2.0 (ordre dans le dernier récapitulatif du Chief : avertir le staff de la purge du scouting, migrations, /bracket, commit + release, puis alertes bien-être, bot, site avec la politique complète). Extension Chrome soumise, en attente de Google.
+
+- [ ] (2026-12-07) **Extension soumise au Chrome Web Store** (par l'utilisateur, « Publier automatiquement » décoché). Attendre la validation de Google, puis publier depuis le tableau de bord. Toute mise à jour de l'extension = nouveau zip (`node scripts/build-extension.mjs`) + nouvelle soumission.
+
+- [ ] (2026-12-06) **En attente du go de l'utilisateur : v2.0 beta.** Attendre le rapport de Gemini sur la refonte graphique de l'app, travailler dessus, faire la review complète de l'app, puis seulement sortir la v2.0 beta (« review avant de sortir la v2 »). Prêt mais non commité, non appliqué, non déployé : migrations (Tournois v2, purge des rosters et son activation, XP du staff serveur, Labo d'équipe, suppressions À revoir), route /bracket, site (politique 0.5, image de partage, sections), bot (bannière des cadres), puis release depuis le worktree propre.
+
+- [ ] (2026-12-06, nuit) **Tournois v2 : où on en est** (décision « Import de brackets sans payer » dans DECISIONS).
+  - Fait, non commité : paramétrage unique, tournoi brouillon, BO par phase, équipes impaires, onglet Management › Tournois, refonte Management + Planning, import Leamateur ; 5 points Cyber (TV1-TV5) corrigés.
+  - **Ton go attendu** : appliquer la migration `20261206000000_tournaments_v2` et déployer la route /bracket du Worker `nexusmind-riot-proxy` (Cyber : OK) ; puis une release.
+  - **À reprendre demain** (session Tournois v2 arrêtée la nuit du 06/12 à la demande de l'utilisateur) : moteur bracket (copier-coller, sans OCR) puis extension navigateur ; retirer ce qui aurait déjà été ajouté pour l'OCR. **Envoie 2-3 vraies captures de brackets** de sites différents pour régler le moteur.
+  - Aussi non commités : Revue et 8 pages en pleine largeur, pseudos de « Avec qui tu gagnes ».
+
 - [ ] (2026-12-05, nuit) **beta.37 publiée pendant que tu dormais** (ta demande : « commit push et release la .37 ensuite éteins le PC »).
   - Fait : migrations prod appliquées (planning_staff_roles, tournaments avec jobs pg_cron OFF, group_season_peaks) ; correctif NFC déployé (verify-member-puuid v4, resolve-guest-puuid v3) ; commit d1ff653 poussé sur main ; release v1.0.0-beta.37 publiée sur GitHub (installeur + latest.yml, auto-update).
   - **À faire par toi** : le test du lecteur de replays sur ton vrai client (`docs/prod/TEST_REPLAY_CLIENT_03-12.md`, 11 étapes, ~40 min, dont l'étape 11 « peak de saison vs split »). La .37 est partie avec « Lancer le replay » et « Garder en vidéo » activés SANS ce test (corrections Cyber R1-R3 faites).

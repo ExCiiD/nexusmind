@@ -24,6 +24,8 @@ import type { Team, TeamSynergyStats, CustomGame } from '@/lib/ipc'
 import { SynergyPlayerCard } from './SynergyPlayerCard'
 import { fmtDate } from '@/lib/format'
 import { isRoflFileName, roflSlices } from '@/lib/roflSlices'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 interface Props {
   team: Team
@@ -80,10 +82,13 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
     }
   }
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const load = useCancellableLoad()
   const recompute = async (teamId: string) => {
     setComputing(true)
     try {
-      const res = await window.api.computeCustomStats(teamId, gameType)
+      const res = await load.run(() => window.api.computeCustomStats(teamId, gameType))
+      if (res === undefined) return
       setStats(res)
     } catch (err) {
       console.warn('[CustomGamesStatsTab] compute failed', err)
@@ -281,6 +286,7 @@ export function CustomGamesStatsTab({ team, gameType, readOnly = false }: Props)
                 {t('team.stats.refresh', { defaultValue: 'Refresh' })}
               </Button>
             )}
+            <CancelLoadButton busy={load.busy} onCancel={load.cancel} />
             {!readOnly && <>
             <Button
               size="sm"

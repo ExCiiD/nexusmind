@@ -29,6 +29,22 @@ export type NotificationType =
   | 'tournament_week_reminder'
   /** Lot 26: « La game de tournoi a-t-elle été gagnée ? » (data: tournamentId, matchId, name, opponent, startsAt). */
   | 'tournament_result_question'
+  /** 07/12 (Bien-être : alertes sur le planning, 20261207120000): data groupId, playerId, playerName, eventId, eventTitle,
+   *  eventKind, scheduledAt, alertId; « states » ([{ state, value }]) only when the player shares wellbeing. */
+  | 'wellbeing_low_suggestion'
+  | 'wellbeing_event_at_risk'
+  /** To the player: « Tu vas mieux ? » (deadlineAt). */
+  | 'wellbeing_recovery_check'
+  /** cancelAt: when the scrim will be cancelled without an answer. */
+  | 'wellbeing_scrim_cancel_planned'
+  /** reason: not_better | unsure | no_answer. */
+  | 'wellbeing_sub_needed'
+  | 'wellbeing_event_cleared'
+  | 'wellbeing_scrim_auto_cancelled'
+  /** 10/12 (20261210214500): a player sent a review (data: groupId, sharedReviewId, title, senderName, taskTitle). */
+  | 'review_shared'
+  /** 10/12: the coach annotated my shared review (data: groupId, sharedReviewId, title, coachName, count). */
+  | 'review_coach_note'
 
 /** Every type the server sends — kept in step with the `notifications_type_check`
  *  constraint (supabase/migrations/20261118185457_notification_types_fix.sql). */
@@ -39,6 +55,8 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   'review_pending', 'scrim_low_availability', 'scrim_availability_missing', 'dev_plan_period_ending',
   'weekly_load_alert', 'calendar_event_request', 'event_declined', 'event_confirmed', 'event_response_reminder',
   'event_request_accepted', 'event_request_declined', 'tournament_week_reminder', 'tournament_result_question',
+  'wellbeing_low_suggestion', 'wellbeing_event_at_risk', 'wellbeing_recovery_check', 'wellbeing_scrim_cancel_planned',
+  'wellbeing_sub_needed', 'wellbeing_event_cleared', 'wellbeing_scrim_auto_cancelled', 'review_shared', 'review_coach_note',
 ]
 
 export interface AppNotification {

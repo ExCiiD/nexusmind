@@ -3,6 +3,7 @@ import type {
   GroupFundamental, NewGroupFundamentalInput, SessionQueueFilter, TeamSession, TeamSessionGame, TeamSessionObjectives,
 } from './teamSessions'
 import { fail } from './supabaseErrors'
+import { unplannedServerState, type UnplannedServerState } from './unplannedTeamSessionCore'
 
 /**
  * Team sessions (Phase 3, Planning rework — docs/PLAN_GESTION_EQUIPE.md
@@ -14,6 +15,8 @@ interface SessionRow {
   id: string; group_id: string; calendar_event_id: string; status: TeamSession['status']
   responsible_user_ids: string[]; queue_filter: SessionQueueFilter | null
   started_at: string | null; ended_at: string | null; created_at: string
+  /** Migration 20261210170000: absent before it is applied. */
+  unplanned?: boolean | null
 }
 interface ObjectivesRow { session_id: string; objective_ids: string[]; kpi_ids: string[]; set_by: string | null; set_at: string }
 interface FundamentalRow { id: string; group_id: string; label: string; description: string | null; created_by: string | null; created_at: string }
@@ -23,11 +26,21 @@ interface GameRow {
 }
 
 const SESSION_SELECT = 'id, group_id, calendar_event_id, status, responsible_user_ids, queue_filter, started_at, ended_at, created_at'
+// 10/12 « sessions d'équipe non planifiées » (migration 20261210170000): read when the column exists.
+const SESSION_SELECT_UNPLANNED = `${SESSION_SELECT}, unplanned`
+const isMissingColumn = (e: { code?: string } | null) => e?.code === '42703'
+
+/** The sessions with their unplanned flag, without it before migration 20261210170000 (every session then planned). */
+async function selectSessionRows(build: (cols: string) => PromiseLike<{ data: any; error: any }>): Promise<{ data: any; error: any }> {
+  const res = await build(SESSION_SELECT_UNPLANNED)
+  return isMissingColumn(res.error) ? build(SESSION_SELECT) : res
+}
 
 const toSession = (r: SessionRow): TeamSession => ({
   id: r.id, groupId: r.group_id, calendarEventId: r.calendar_event_id, status: r.status,
   responsibleUserIds: r.responsible_user_ids, queueFilter: r.queue_filter,
   startedAt: r.started_at, endedAt: r.ended_at, createdAt: r.created_at,
+  unplanned: r.unplanned === true,
 })
 const toObjectives = (r: ObjectivesRow): TeamSessionObjectives => ({
   sessionId: r.session_id, objectiveIds: r.objective_ids, kpiIds: r.kpi_ids, setBy: r.set_by, setAt: r.set_at,
@@ -42,7 +55,7 @@ const toGame = (r: GameRow): TeamSessionGame => ({
 const GAME_SELECT = 'id, session_id, match_id, reported_by, status, created_at, match_json, our_team_id, enemy_team_name'
 
 export async function listSessionsForGroup(sb: SupabaseClient, groupId: string): Promise<TeamSession[]> {
-  const { data, error } = await sb.from('team_sessions').select(SESSION_SELECT).eq('group_id', groupId).order('created_at', { ascending: false })
+  const { data, error } = await selectSessionRows((cols) => sb.from('team_sessions').select(cols).eq('group_id', groupId).order('created_at', { ascending: false }))
   if (error) fail(error, 'list team sessions')
   return (data as SessionRow[]).map(toSession)
 }
@@ -51,7 +64,7 @@ export async function listSessionsForGroup(sb: SupabaseClient, groupId: string):
  *  with a unique constraint) — the natural way PlanningSection/EventPopup
  *  looks up "is there already a session for this event". */
 export async function getSessionByEvent(sb: SupabaseClient, calendarEventId: string): Promise<TeamSession | null> {
-  const { data, error } = await sb.from('team_sessions').select(SESSION_SELECT).eq('calendar_event_id', calendarEventId).maybeSingle()
+  const { data, error } = await selectSessionRows((cols) => sb.from('team_sessions').select(cols).eq('calendar_event_id', calendarEventId).maybeSingle())
   if (error) fail(error, 'get team session')
   return data ? toSession(data as SessionRow) : null
 }
@@ -66,8 +79,58 @@ export async function startSession(sb: SupabaseClient, id: string, responsibleUs
 }
 
 export async function endSession(sb: SupabaseClient, id: string): Promise<void> {
-  const { error } = await sb.from('team_sessions').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', id)
+  const { data, error } = await sb.from('team_sessions').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', id).select('id')
   if (error) fail(error, 'end session')
+  // 10/12: an unplanned session's player is responsible without managing the group's sessions: the server ends it.
+  if (!data?.length) await endUnplannedSession(sb, id).catch(() => { /* not unplanned, or no right: as before */ })
+}
+
+// ── Sessions d'équipe non planifiées (10/12, migration 20261210170000, src/lib/unplannedTeamSessionCore.ts) ──────────
+
+export interface CreateUnplannedInput {
+  groupId: string
+  kind: 'flex' | 'scrim'
+  matchIds: string[]
+  startedAt: string
+  endedAt: string | null
+  /** The automatic session is still running: the team session stays live and its next games join it. */
+  live: boolean
+}
+
+/** Creates the unplanned team session, or joins the teammate's one holding one of these games. Returns its id. */
+export async function createUnplannedSession(sb: SupabaseClient, input: CreateUnplannedInput): Promise<string> {
+  const { data, error } = await sb.rpc('create_unplanned_team_session', {
+    p_group_id: input.groupId, p_kind: input.kind, p_match_ids: input.matchIds,
+    p_started_at: input.startedAt, p_ended_at: input.endedAt, p_live: input.live,
+  })
+  if (error) fail(error, 'create unplanned team session')
+  return data as string
+}
+
+/**
+ * Audit I-10.2: is create_unplanned_team_session on the server yet? A call with no group is refused (FORBIDDEN) before
+ * anything is written when it exists; PostgREST says PGRST202 when it does not. Never throws.
+ */
+export async function probeUnplannedServer(sb: SupabaseClient): Promise<UnplannedServerState> {
+  try {
+    const { error } = await sb.rpc('create_unplanned_team_session', {
+      p_group_id: null, p_kind: 'flex', p_match_ids: [], p_started_at: null, p_ended_at: null, p_live: false,
+    })
+    return unplannedServerState(error)
+  } catch {
+    return 'unknown'
+  }
+}
+
+export async function endUnplannedSession(sb: SupabaseClient, id: string): Promise<void> {
+  const { error } = await sb.rpc('end_unplanned_team_session', { p_session_id: id })
+  if (error) fail(error, 'end unplanned team session')
+}
+
+/** Back to a solo session: returns the server's error (null when deleted) for revertOutcome. Never throws. */
+export async function revertUnplannedSession(sb: SupabaseClient, id: string): Promise<{ message?: string; code?: string } | null> {
+  const { error } = await sb.rpc('revert_unplanned_team_session', { p_session_id: id })
+  return error ? { message: error.message, code: error.code } : null
 }
 
 export async function getObjectives(sb: SupabaseClient, sessionId: string): Promise<TeamSessionObjectives | null> {
@@ -127,7 +190,7 @@ export function livePollDelay(visible: boolean, anyLive: boolean): number {
 }
 
 export async function listMyLiveSessions(sb: SupabaseClient): Promise<TeamSession[]> {
-  const { data, error } = await sb.from('team_sessions').select(SESSION_SELECT).eq('status', 'live')
+  const { data, error } = await selectSessionRows((cols) => sb.from('team_sessions').select(cols).eq('status', 'live'))
   if (error) fail(error, 'list live sessions')
   return (data as SessionRow[]).map(toSession)
 }

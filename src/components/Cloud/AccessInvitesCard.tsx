@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/useToast'
 import { inviteLinkStatus, type AccessInvite, type AccessInviteLink } from '@/lib/accessCore'
+import { TeamInvitePackPanel } from './TeamInvitePackPanel'
 
 /** Format shown to people: ABCD-EFGH-JKMN (the server accepts it with or without dashes). */
 export function formatInviteCode(code: string): string {
@@ -40,8 +41,10 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
     const isAdmin = await window.api.accessIsAdmin().catch(() => false)
     setAdmin(isAdmin)
     if (isAdmin) {
-      setInvites(await window.api.accessListInvites().catch(() => []))
-      setLinks((await window.api.accessListInviteLinks?.().catch(() => [])) ?? [])
+      // 10/12/2026 (DECISIONS): revoked invitations are no longer shown (server cleanup: pending migration).
+      setInvites((await window.api.accessListInvites().catch(() => [])).filter((i) => !i.revoked))
+      // A team pack's links are listed in their pack (TeamInvitePackPanel), not one by one here.
+      setLinks(((await window.api.accessListInviteLinks?.().catch(() => [])) ?? []).filter((l) => !l.revoked && !l.packId))
     }
   }, [])
 
@@ -109,16 +112,17 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
         <CardDescription>{t('access.desc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); if (!busy) create() }}>
-          <div className="space-y-1">
+        {/* Audit 10/12: the two fields on their own row (the buttons beside them squeezed them to ~80 px). */}
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!busy) create() }}>
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="invite-email">{t('access.emailLabel')}</Label>
             <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('access.emailPlaceholder')} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="invite-note">{t('access.noteLabel')}</Label>
             <Input id="invite-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('access.notePlaceholder')} />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy} className="gap-2">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               {t('access.create')}
@@ -133,6 +137,8 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
         </form>
         <p className="text-xs text-hextech-text-dim">{t('access.rules')}</p>
         {window.api.accessCreateInviteLink && <p className="text-xs text-hextech-text-dim">{t('access.link.rules')}</p>}
+
+        <TeamInvitePackPanel onChanged={() => { void refresh() }} />
 
         {links.length > 0 && (
           <div className="space-y-1.5">

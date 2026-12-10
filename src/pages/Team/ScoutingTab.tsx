@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ChoiceRail, ToggleChip } from '@/components/ui/game-controls'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/hooks/useToast'
 import { Plus, Trash2, RefreshCw, Loader2, UserPlus, Eye, Wand2, BarChart3, Link2, Monitor, FileText } from 'lucide-react'
@@ -451,6 +454,9 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
   const [bulkImportOpen, setBulkImportOpen] = useState(false)
   const [autoScoutAfterImport, setAutoScoutAfterImport] = useState(true)
   const [pendingRemove, setPendingRemove] = useState<TeamMember | null>(null)
+  // Audit 10/12: « Annuler » next to the scout buttons, not only in the global jobs indicator.
+  const scoutJobId = useBackgroundJobsStore((s) => s.jobs.find((j) => j.kind === 'scoutAll' || j.kind === 'scoutOne')?.id ?? null)
+  const cancelJob = useBackgroundJobsStore((s) => s.cancelJob)
   const [form, setForm] = useState({
     displayName: '', ign: '', tagLine: '', region: 'EUW1', role: 'TOP' as Role,
   })
@@ -491,10 +497,11 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <Card className="shrink-0 p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-bold text-hextech-text-bright">{team.name}</h3>
+        {/* 07/12 audit: the actions wrap (right-aligned) when the card is narrow; « Scout tous » stuck out of it at 1024. */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="min-w-0 text-lg font-bold text-hextech-text-bright">{team.name}</h3>
           {addingMember ? (
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
               <input
                 placeholder={t('team.scouting.form.displayName')}
                 aria-label={t('team.scouting.form.displayName')}
@@ -516,46 +523,26 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                 onChange={(e) => setForm((f) => ({ ...f, tagLine: e.target.value }))}
                 className="bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-xs w-16"
               />
-              <select
-                value={form.region}
-                aria-label={t('team.scouting.form.region')}
-                onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
-                className="bg-hextech-dark border border-hextech-border rounded px-1 py-1 text-xs"
-              >
-                <option value="EUW1">EUW</option>
-                <option value="EUN1">EUNE</option>
-                <option value="NA1">NA</option>
-                <option value="KR">KR</option>
-                <option value="BR1">BR</option>
-                <option value="LA1">LAN</option>
-                <option value="LA2">LAS</option>
-                <option value="OC1">OCE</option>
-                <option value="TR1">TR</option>
-                <option value="RU">RU</option>
-                <option value="JP1">JP</option>
-              </select>
-              <select
-                value={form.role}
-                aria-label={t('team.scouting.form.role')}
-                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as Role }))}
-                className="bg-hextech-dark border border-hextech-border rounded px-1 py-1 text-xs"
-              >
-                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+              <Select value={form.region} onValueChange={(v) => setForm((f) => ({ ...f, region: v }))}>
+                <SelectTrigger aria-label={t('team.scouting.form.region')} className="h-7 w-[84px] px-2 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {REGIONS.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as Role }))}>
+                <SelectTrigger aria-label={t('team.scouting.form.role')} className="h-7 w-[104px] px-2 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
               <Button size="sm" onClick={handleAdd}>{t('team.scouting.save')}</Button>
               <Button size="sm" variant="outline" onClick={() => setAddingMember(false)}>{t('common.cancel')}</Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-1 text-xs text-hextech-text-dim cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoScoutAfterImport}
-                  onChange={(e) => setAutoScoutAfterImport(e.target.checked)}
-                  className="accent-hextech-gold"
-                />
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <ToggleChip pressed={autoScoutAfterImport} onPressedChange={setAutoScoutAfterImport}>
                 {t('team.scouting.autoScout', { defaultValue: 'Auto-scout on import' })}
-              </label>
+              </ToggleChip>
               <Button size="sm" variant="outline" onClick={() => setBulkImportOpen(true)}>
                 <Wand2 className="h-3 w-3 mr-1" />
                 {t('team.roster.bulkImport', { defaultValue: 'Import from multi-link' })}
@@ -584,6 +571,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                   ? t('team.scouting.scoutingMember', { defaultValue: 'Scouting…' })
                   : t('team.scouting.scoutAll', { defaultValue: 'Scout all ({{count}})', count: members.length })}
               </Button>
+              <CancelLoadButton busy={!!scoutJobId} onCancel={() => { if (scoutJobId) cancelJob(scoutJobId) }} />
             </div>
           )}
         </div>
@@ -779,7 +767,7 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
             {t('team.scouting.topN', { n: aggregated.length })}
             {provisional && <span className="ml-1 normal-case italic text-hextech-gold/80" title={t('team.scouting.live.provisionalHint')}>· {live?.poolSource === 'mastery' ? t('team.scouting.live.byMastery') : t('team.scouting.live.partial')}</span>}
           </p>
-          <div className="flex gap-0.5 flex-wrap">
+          <div className="flex flex-wrap gap-1">
             {aggregated.map((e) => (
               <TinyChampIcon
                 key={e.championKey}
@@ -848,6 +836,8 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
   // The computation lives in the store (it keeps running and its result is kept when this tab is left).
   const live = useBackgroundJobsStore((st) => st.synergyLive[synergyKey(team.id, minTogether)])
   const runSynergy = useBackgroundJobsStore((st) => st.runSynergy)
+  const synergyJobId = useBackgroundJobsStore((st) => st.jobs.find((j) => j.kind === 'synergy' && j.scoutId === synergyKey(team.id, minTogether))?.id ?? null)
+  const cancelJob = useBackgroundJobsStore((st) => st.cancelJob)
   const loading = live?.status === 'running'
   const stats = live?.status === 'done' && live.result ? live.result : cachedStats
 
@@ -919,21 +909,13 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-hextech-text-dim">
-            {t('team.scouting.synergy.minTogether', { defaultValue: 'Min together:' })}
-            <select
-              value={minTogether}
-              onChange={(e) => setMinTogether(Number(e.target.value))}
-              disabled={loading}
-              className="bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-xs"
-            >
-              <option value={2}>2</option>
-              <option value={3}>3</option>
-              <option value={4}>4</option>
-              <option value={5}>5</option>
-            </select>
-          </label>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <span className="flex items-center gap-1.5 text-xs text-hextech-text-dim">
+            <span aria-hidden>{t('team.scouting.synergy.minTogether', { defaultValue: 'Min together:' })}</span>
+            <ChoiceRail size="sm" label={t('team.scouting.synergy.minTogether', { defaultValue: 'Min together:' })} disabled={loading}
+              value={String(minTogether) as '2' | '3' | '4' | '5'} onChange={(v) => setMinTogether(Number(v))}
+              options={(['2', '3', '4', '5'] as const).map((n) => ({ id: n, label: n }))} />
+          </span>
 
           {stats && (
             <span className="text-xs text-hextech-text-dim italic">
@@ -957,6 +939,7 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
                 ? t('team.scouting.synergy.refresh', { defaultValue: 'Refresh' })
                 : t('team.scouting.synergy.compute', { defaultValue: 'Compute synergy' })}
           </Button>
+          <CancelLoadButton busy={loading && !!synergyJobId} onCancel={() => { if (synergyJobId) cancelJob(synergyJobId) }} />
         </div>
       </Card>
 
@@ -1011,6 +994,10 @@ function OpponentSynergyPanel({ team }: { team: Team }) {
   )
 }
 
+const REGIONS: ReadonlyArray<readonly [string, string]> = [
+  ['EUW1', 'EUW'], ['EUN1', 'EUNE'], ['NA1', 'NA'], ['KR', 'KR'], ['BR1', 'BR'], ['LA1', 'LAN'], ['LA2', 'LAS'], ['OC1', 'OCE'], ['TR1', 'TR'], ['RU', 'RU'], ['JP1', 'JP'],
+]
+
 function TinyChampIcon({ championKey, count, wins, role, label }: {
   championKey: string
   count: number
@@ -1023,23 +1010,17 @@ function TinyChampIcon({ championKey, count, wins, role, label }: {
   const wr = wins != null && count > 0 ? Math.round((wins / count) * 100) : null
   const wrColor = wr == null ? '' : wrText(wr, count)
   return (
+    // 07/12 audit: the win rate and the games sit under the portrait (as pips on it they covered the champion).
     <div
-      className="relative"
+      className="flex w-9 flex-col items-center gap-0.5"
       title={`${championKey} — ${count} games${wr != null ? ` (${wr}% WR)` : ''}${role ? ` · ${role}` : ''}`}
     >
-      {iconUrl && <img src={iconUrl} alt={championKey} className="h-7 w-7 rounded" />}
-      {/* Game count pinned bottom-right, slightly larger so it actually
-          reads at scouting distance. */}
-      <span className="absolute -bottom-0.5 -right-0.5 text-xs bg-black/85 text-hextech-gold px-0.5 rounded font-mono leading-tight">
-        {label ?? count}
+      {iconUrl ? <img src={iconUrl} alt={championKey} className="h-8 w-8 rounded" /> : <span className="h-8 w-8 rounded bg-raised" aria-hidden />}
+      {/* Counter-audit 10/12 (« 57% 11254% 46 »: side by side they overflowed the 36 px column): one figure per line. */}
+      <span className="flex flex-col items-center gap-px whitespace-nowrap font-mono text-[10px] leading-none tabular-nums">
+        {wr != null && <span className={cn('font-bold', wrColor)}>{wr}%</span>}
+        <span className="text-ink-low">{label ?? count}</span>
       </span>
-      {/* WR pinned top-right, colored by performance. Only shown when we
-          have win data — saves visual noise for manually-added entries. */}
-      {wr != null && (
-        <span className={cn('absolute -top-0.5 -right-0.5 text-xs bg-black/85 px-0.5 rounded font-mono leading-tight font-bold', wrColor)}>
-          {wr}
-        </span>
-      )}
     </div>
   )
 }

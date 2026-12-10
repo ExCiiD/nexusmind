@@ -6,6 +6,7 @@ import { useCollab } from '@/hooks/useCollab'
 import type { TeamSession } from '@/lib/teamSessions'
 import type { PendingFinalReview } from '@/lib/teamSessionReviewsCore'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
+import { DockPortal } from '@/components/Layout/NoticeDock'
 
 /** Task I: live sessions come from the app's single poller (teamSessionLiveCached
  *  + the 'team-session:live' push, desktop sync / web adapter). Only the
@@ -55,7 +56,7 @@ export function TeamSessionBanner() {
   if (visibleLive.length === 0 && visibleReviews.length === 0) return null
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2" style={{ pointerEvents: 'none' }}>
+    <DockPortal side="end" fixedClassName="fixed bottom-4 right-4 z-toast" className="flex flex-col items-end gap-2" style={{ pointerEvents: 'none' }}>
       {visibleReviews.map((r) => (
         <div key={r.reviewId} role="status"
           className="pointer-events-auto flex max-w-sm items-center gap-3 rounded-lg border border-hextech-gold/50 bg-hextech-dark px-4 py-3 shadow-lg">
@@ -82,6 +83,6 @@ export function TeamSessionBanner() {
           {t('teamSession.liveBanner', { defaultValue: 'Team session live — join' })}
         </button>
       ))}
-    </div>
+    </DockPortal>
   )
 }

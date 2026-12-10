@@ -40,6 +40,17 @@ asarUnpack:
   # — native binaries can't load from inside an asar archive.
   - node_modules/onnxruntime-node/**/*
   - node_modules/onnxruntime-common/**/*
+  # 10/12 « Affichage des inputs »: uiohook-napi's N-API prebuild (listen-only
+  # keyboard / mouse hook, loaded by electron/main/inputCapture.ts) and the
+  # node-gyp-build loader that finds it next to the package.
+  - node_modules/uiohook-napi/**/*
+  - node_modules/node-gyp-build/**/*
+
+# 10/12: no native rebuild at package time. uiohook-napi is the only production
+# dependency with a binding.gyp; it ships an N-API prebuild (ABI-stable, checked
+# loading under Electron 45.4.1), but @electron/rebuild does not recognise its
+# file name and tries to compile it from source (no C++ toolchain → build fails).
+npmRebuild: false
 
 publish:
   provider: github
@@ -51,6 +62,12 @@ publish:
   # so auto-updater clients on the stable channel don't pull it. Switch
   # back to `release` for the first 1.0 GA build.
   releaseType: prerelease
+
+# 06/12: the browser extension hands brackets to Ascend with ascend://bracket-import links (electron/main/bracketDeepLink.ts).
+protocols:
+  - name: Ascend
+    schemes:
+      - ascend
 
 win:
   target:

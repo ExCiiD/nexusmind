@@ -116,8 +116,16 @@ export function registerTeamFollowupHandlers() {
     (_e, groupId, weeks) => core.getAgendaOpenRates(getSupabase(), groupId, weeks))
   // The tracked KPIs' weekly curves: the Stats collectives games of the LOCAL team `teamId`, which must be the group's.
   validatedHandle('followup:kpi-series',
-    z.tuple([uuid, localId, z.object({ weeks: z.number().int().min(1).max(26).optional(), refresh: z.boolean().optional() }).strict().optional()]),
-    inBackground(async (_e, groupId: string, teamId: string, opts?: { weeks?: number; refresh?: boolean }) => {
+    z.tuple([uuid, localId, z.object({
+      weeks: z.number().int().min(1).max(26).optional(), refresh: z.boolean().optional(),
+      // 10/12: the Stats collectives shared filters (collectiveFilterStore.CollectiveFilters).
+      filters: z.object({
+        minTogether: z.number().int().min(2).max(5), unplanned: z.boolean(),
+        roles: z.record(z.string().max(64), z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])),
+        excluded: z.array(z.string().max(64)).max(50),
+      }).strict().optional(),
+    }).strict().optional()]),
+    inBackground(async (_e, groupId: string, teamId: string, opts?: { weeks?: number; refresh?: boolean; filters?: { minTogether: number; unplanned: boolean; roles: Record<string, string>; excluded: string[] } }) => {
       const deps = collectiveDeps(teamId)
       if ((await deps.team()).groupId !== groupId) throw new Error('INVALID')
       const [kpis, me] = await Promise.all([core.trackedKpiRefs(getSupabase(), groupId), requireSessionUserId()])

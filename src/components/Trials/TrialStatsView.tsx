@@ -92,12 +92,13 @@ function Band({ stats, base, min, baseMin, games, wins, confirmed }: { stats: Sy
     if (!g || !base) return null
     return <>{t('tryouts.stats.ref', { value: F.value(def, def.get(base, baseMin)) })} · {gapText}</>
   }
+  // Counter-audit 10/12 (1024: « 61 % » on two lines, the KDA cut): 3 per row until 1280 px, then the 5 side by side.
   return (
-    <dl className="grid grid-cols-2 gap-y-3 border-b border-rule pb-3 sm:grid-cols-5 sm:divide-x sm:divide-rule">
+    <dl className="grid grid-cols-2 gap-y-3 border-b border-rule pb-3 sm:grid-cols-3 xl:grid-cols-5 xl:divide-x xl:divide-rule">
       {BAND.map((id, i) => (
-        <div key={id} className={cn('min-w-0', i > 0 && 'sm:pl-4')}>
+        <div key={id} className={cn('min-w-0', i > 0 && 'xl:pl-4')}>
           <dt className="text-xs text-ink-low">{t(`tryouts.stats.fig.${id}`)}</dt>
-          <dd className={cn('font-display text-[32px] font-bold leading-tight tabular-nums', confirmed ? 'text-ink-hi' : 'text-ink-low')}>{F.value(FIGURES[id], FIGURES[id].get(stats, min))}</dd>
+          <dd className={cn('whitespace-nowrap font-display text-[32px] font-bold leading-tight tabular-nums', confirmed ? 'text-ink-hi' : 'text-ink-low')}>{F.value(FIGURES[id], FIGURES[id].get(stats, min))}</dd>
           <dd className="truncate text-xs text-ink-low tabular-nums">{sub(id)}</dd>
         </div>
       ))}

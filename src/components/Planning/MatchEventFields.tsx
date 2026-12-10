@@ -175,7 +175,7 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
             const g = guestOf(slot.guestId)
             const roleGuests = guestsFor(slot.role)
             return (
-            <div key={slot.role} data-slot-guest={g ? g.kind : undefined} className={cn('space-y-1 rounded-md border p-1.5', g ? (g.kind === 'trial' ? 'border-brand' : 'border-rule-strong') : 'border-hextech-border-dim')}>
+            <div key={slot.role} data-slot-guest={g ? g.kind : undefined} className={cn('min-w-0 space-y-1 rounded-md border p-1', g ? (g.kind === 'trial' ? 'border-brand' : 'border-rule-strong') : 'border-hextech-border-dim')}>
               <p className="flex items-center justify-between text-[10px] font-semibold text-hextech-text-dim">
                 {ROLE_SHORT[slot.role]}
                 {slot.userId && (
@@ -184,7 +184,9 @@ export function MatchEventFields({ draft, onChange, onFormatChange, knownOpponen
                 )}
               </p>
               <Select value={slot.guestId ? guestKey(slot.guestId) : slot.userId ?? 'none'} onValueChange={(v) => setSlot(i, v === 'none' ? '' : v)}>
-                <SelectTrigger className="h-7 text-xs" aria-label={t('planning.match.slotOf', { role: ROLE_SHORT[slot.role] })}><SelectValue placeholder="—" /></SelectTrigger>
+                {/* Audit v2 (07/12): a compact trigger, so the name shows whole in a fifth of the column (« Kait », « Nyr »). */}
+                <SelectTrigger className="h-7 gap-0.5 px-1.5 text-xs [&>svg]:h-3 [&>svg]:w-3 [&>svg]:shrink-0" aria-label={t('planning.match.slotOf', { role: ROLE_SHORT[slot.role] })}
+                  title={members.find((m) => m.userId === slot.userId)?.name ?? g?.name ?? undefined}><SelectValue placeholder="—" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">—</SelectItem>
                   {members.map((m) => <SelectItem key={m.userId} value={m.userId}>{m.name}</SelectItem>)}

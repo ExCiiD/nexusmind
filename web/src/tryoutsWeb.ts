@@ -18,7 +18,7 @@ import type { GuestAddResult } from '@/lib/trials'
  * background through the proxy); the web has no match cache to scan (source c is the desktop's). Spread into the
  * web's window.api (web/src/api.ts) next to the older trials* methods.
  */
-type TryoutsWebApi = Omit<TrialsApi, 'trialsList' | 'trialsCreate' | 'trialsSetStatus' | 'trialsDelete' | 'trialsAddEvaluation' | 'trialsDeleteEvaluation'>
+type TryoutsWebApi = Omit<TrialsApi, 'trialsList' | 'trialsCreate' | 'trialsSetStatus' | 'trialsDelete' | 'trialsAddEvaluation' | 'trialsAddEvaluations' | 'trialsDeleteEvaluation'>
 
 export const tryoutsWebApi: TryoutsWebApi = {
   trialsUpdate: (id, patch) => trials.updateCandidate(sb, id, patch),

@@ -124,12 +124,15 @@ export function MyAvailabilityEditor({ groupId, days, myRules, myExceptions, onS
 
   const save = async () => {
     if (invalidKeys.length > 0) return
+    // Audit 10/12: nothing changed → close without a « saved » toast; only the days that changed are written (every
+    // day was re-sent, unchanged ones included).
+    if (!dirty) { onCancel?.(); return }
     setSaving(true)
     try {
       for (const d of days) {
         const key = localDateKey(d)
         const v = state[key]
-        if (!v) continue
+        if (!v || JSON.stringify(v) === JSON.stringify(initial[key])) continue
         const existing = myExceptions.find((e) => e.date === key)
         if (v.mode === 'usual') {
           if (existing) await window.api.availabilityDeleteException(existing.id)

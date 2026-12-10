@@ -10,6 +10,7 @@ import { collabErrorKey } from '@/lib/collab'
 import { gamesAwaitingDecision, planEndOfGame } from '@/lib/teamSessionReviewsCore'
 import { cn } from '@/lib/utils'
 import type { TeamSession, TeamSessionGame } from '@/lib/teamSessions'
+import { unplannedJoinedAt } from './UnplannedTeamPrompt'
 
 
 interface Pending { session: TeamSession; game: TeamSessionGame; index: number; title: string }
@@ -52,8 +53,17 @@ export function EndOfGamePrompt() {
     if (pendingRef.current) return true
     for (const s of live) {
       const [games, reviews] = await Promise.all([window.api.teamSessionListGames(s.id), window.api.teamSessionReviewsListForSession(s.id)])
+      // 10/12: an unplanned session (no slot): the games it held when it was made were answered for by its question.
+      const joined = s.unplanned ? unplannedJoinedAt.get(s.id) : undefined
+      if (joined) for (const g of games) if (Date.parse(g.createdAt) <= joined) dismissed.current.add(g.id)
       const next = gamesAwaitingDecision(games, reviews, dismissed.current)[0]
       if (!next) continue
+      if (s.unplanned || !s.calendarEventId) {
+        // Only « dernière partie ? »: no slot to open the review page on.
+        setReviewNow(false); setLastGame(null); setFinalNow(null)
+        setPending({ session: s, game: next, index: games.findIndex((g) => g.id === next.id) + 1, title: t('teamSessions.unplanned.title') })
+        break
+      }
       if (!titles.current.has(s.calendarEventId)) {
         const ev = await window.api.calendarGetEvent(s.calendarEventId).catch(() => null)
         titles.current.set(s.calendarEventId, ev?.title ?? '')
@@ -63,7 +73,7 @@ export function EndOfGamePrompt() {
       break
     }
     return true
-  }, [myUserId])
+  }, [myUserId, t])
 
   // Task I: no timer any more. Checked at mount, on each 'team-session:live' push,
   // after a game ends (desktop: the main process records it first, hence the
@@ -92,7 +102,9 @@ export function EndOfGamePrompt() {
 
   if (!pending) return null
 
-  const ready = reviewNow !== null && lastGame !== null && (!lastGame || finalNow !== null)
+  // 10/12: an unplanned session (no slot, no review page): only « dernière partie ? ».
+  const unplanned = !!pending.session.unplanned || !pending.session.calendarEventId
+  const ready = unplanned ? lastGame !== null : reviewNow !== null && lastGame !== null && (!lastGame || finalNow !== null)
 
   const later = () => {
     dismissed.current.add(pending.game.id)
@@ -104,6 +116,18 @@ export function EndOfGamePrompt() {
     const plan = planEndOfGame(pending.game.id, { reviewNow: !!reviewNow, lastGame: !!lastGame, finalReviewNow: !!finalNow })
     const { session } = pending
     setBusy(true)
+    if (unplanned) {
+      try {
+        if (lastGame) await window.api.teamSessionEnd(session.id)
+        dismissed.current.add(pending.game.id)
+        setPending(null)
+      } catch (err) {
+        toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     try {
       if (plan.deferGameReview) await window.api.teamSessionReviewCreate(session.id, pending.game.id, 'per_game', 'deferred')
       if (plan.endSession) await window.api.teamSessionEnd(session.id)
@@ -138,11 +162,11 @@ export function EndOfGamePrompt() {
         </DialogHeader>
 
         <div className="space-y-4">
-          <Question label={t('teamSession.endOfGame.reviewQ')} value={reviewNow} onChange={setReviewNow}
-            yes={t('teamSession.endOfGame.reviewYes')} no={t('teamSession.endOfGame.reviewNo')} />
+          {!unplanned && <Question label={t('teamSession.endOfGame.reviewQ')} value={reviewNow} onChange={setReviewNow}
+            yes={t('teamSession.endOfGame.reviewYes')} no={t('teamSession.endOfGame.reviewNo')} />}
           <Question label={t('teamSession.endOfGame.lastQ')} value={lastGame} onChange={(v) => { setLastGame(v); if (!v) setFinalNow(null) }}
             yes={t('teamSession.endOfGame.lastYes')} no={t('teamSession.endOfGame.lastNo')} />
-          {lastGame && (
+          {lastGame && !unplanned && (
             <Question label={t('teamSession.endOfGame.finalQ')} value={finalNow} onChange={setFinalNow}
               yes={t('teamSession.endOfGame.finalNow')} no={t('teamSession.endOfGame.finalLater')} />
           )}

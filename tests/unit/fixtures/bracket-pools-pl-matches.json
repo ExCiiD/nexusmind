@@ -1,0 +1,124 @@
+{
+ "sections": [
+  {
+   "kind": "upper",
+   "title": null,
+   "rounds": [
+    {
+     "title": "WB Round 1",
+     "matches": [
+      {
+       "a": {
+        "name": "PIGSPORTS",
+        "score": 2
+       },
+       "b": {
+        "name": "Tasco Masters",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "LEGO",
+        "score": 2
+       },
+       "b": {
+        "name": "Hesang",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "CH Black",
+        "score": 2
+       },
+       "b": {
+        "name": "alien twerkshop",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "Choking Hazard",
+        "score": 2
+       },
+       "b": {
+        "name": "Puddles LAN",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "Yaks Apostles",
+        "score": 2
+       },
+       "b": {
+        "name": "Oracle Poland",
+        "score": 0
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "pools": [
+  {
+   "name": "Group 1",
+   "standings": [],
+   "rounds": [
+    {
+     "title": "Round 1",
+     "matches": [
+      {
+       "a": {
+        "name": "Yaks Apostles",
+        "score": 2
+       },
+       "b": {
+        "name": "Hesang",
+        "score": 0
+       }
+      }
+     ]
+    },
+    {
+     "title": "Round 3",
+     "matches": [
+      {
+       "a": {
+        "name": "CH Black",
+        "score": 2
+       },
+       "b": {
+        "name": "Hesang",
+        "score": 0
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Group 2",
+   "standings": [],
+   "rounds": [
+    {
+     "title": "Round 2",
+     "matches": [
+      {
+       "a": {
+        "name": "LEGO",
+        "score": 0
+       },
+       "b": {
+        "name": "Choking Hazard",
+        "score": 2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

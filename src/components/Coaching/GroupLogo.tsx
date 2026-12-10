@@ -9,6 +9,7 @@
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import '@/components/ui/game-controls.css'
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
@@ -19,12 +20,19 @@ import { cn } from '@/lib/utils'
 const LOGO_PX = 256
 const MAX_INPUT_BYTES = 8 * 1024 * 1024
 
+// Audit 10/12 (I-10.14): URLs that failed once stay failed for the whole run, so a remount (tab switch, picker
+// re-render) does not show the browser's broken-image icon again while the request fails a second time.
+const BROKEN_LOGOS = new Set<string>()
+
 export function GroupLogo({ group, className }: { group: Pick<Group, 'name' | 'logoUrl'>; className?: string }) {
   // Remembers which URL failed, so a new logo gets its own try.
   const [broken, setBroken] = useState<string | null>(null)
-  if (group.logoUrl && broken !== group.logoUrl) {
+  const [loaded, setLoaded] = useState<string | null>(null)
+  if (group.logoUrl && broken !== group.logoUrl && !BROKEN_LOGOS.has(group.logoUrl)) {
     const url = group.logoUrl
-    return <img src={url} alt="" draggable={false} onError={() => setBroken(url)} className={cn('h-8 w-8 shrink-0 object-contain', className)} />
+    // Hidden until it has loaded: a failing URL never flashes the broken-image icon.
+    return <img src={url} alt="" draggable={false} onLoad={() => setLoaded(url)} onError={() => { BROKEN_LOGOS.add(url); setBroken(url) }}
+      className={cn('h-8 w-8 shrink-0 object-contain', loaded !== url && 'invisible', className)} />
   }
   return (
     <span
@@ -99,10 +107,11 @@ export function GroupLogoEditor({ group, onChanged }: { group: Group; onChanged:
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-hextech-border-dim p-3">
+    // 06/12 (« formulaires génériques »): the shared block frame of game-controls.
+    <div className="gc-block flex items-center gap-3">
       <GroupLogo group={group} className="h-14 w-14 text-base" />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.logo.title')}</div>
+        <h4 className="gc-block-title">{t('coaching.groups.logo.title')}</h4>
         <p className="text-xs text-hextech-text-dim">{t('coaching.groups.logo.desc')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <input

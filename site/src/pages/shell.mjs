@@ -102,7 +102,8 @@ function head(c, ctx, page) {
 ${ctx.siteUrl ? `<meta property="og:url" content="${esc(abs(page.path))}">\n` : ''}${ctx.assets.og ? `<meta property="og:image" content="${esc(abs(ctx.assets.og))}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">` : ''}` : ''
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${esc(abs(ctx.assets.og))}">` : ''}` : ''
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${tx(page.title, L)}</title>
@@ -169,7 +170,7 @@ export function accessSection(c, ctx) {
 function footer(c, ctx, page) {
   const L = c.lang
   const li = (href, label) => `<li><a href="${esc(href)}">${tx(label, L)}</a></li>`
-  return `<footer class="foot">
+  return `<footer class="foot foot-art">
   <div class="wrap">
     <div class="foot-row">
       <p class="brand" aria-hidden="true">${brandMark()}<span>Ascend</span></p>

@@ -196,6 +196,84 @@ export function GamesDistribution({ summary, nameOf }: { summary: PoolSummary; n
   )
 }
 
+// ── Share of games per champion, as a donut (07/12) ──────────────────────────
+
+/**
+ * 07/12 (user: « transformer la barre de répartition en graphique fromage (cercle) »): the same segments as the bar —
+ * one arc per champion, in its tier's colour, the champion on hover — with « Top 3 » in the centre and the tiers'
+ * legend beside it (their champions on hover or keyboard focus). Fills the left column under Main and Comfort.
+ */
+export function GamesDonut({ summary, nameOf }: { summary: PoolSummary; nameOf: (key: string) => string }) {
+  const { t } = useTranslation()
+  if (summary.games === 0) return null
+  const pct = (share: number) => Math.round(share * 100)
+  const R = 54
+  const C = 2 * Math.PI * R
+  const GAP = summary.segments.length > 1 ? 1.5 : 0
+  let offset = 0
+  const arcs = summary.segments.map((s) => {
+    const len = Math.max(0, s.share * C - GAP)
+    const arc = { s, len, offset }
+    offset += s.share * C
+    return arc
+  })
+  const tiers = (Object.keys(summary.tierShare) as Tier[]).filter((tier) => summary.tierShare[tier] > 0)
+  return (
+    <Card className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+      <div className="relative shrink-0" style={{ width: 150, height: 150 }}>
+        <svg viewBox="0 0 150 150" width={150} height={150} role="img" aria-label={t('team.pool.board.distribution')}>
+          <g transform="rotate(-90 75 75)">
+            <circle cx={75} cy={75} r={R} fill="none" stroke="var(--rule)" strokeWidth={18} />
+            {arcs.map(({ s, len, offset: o }) => (
+              <circle key={s.entry.id} cx={75} cy={75} r={R} fill="none" stroke={TIER_COLOR[s.tier]} strokeWidth={18}
+                strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-o}>
+                <title>{`${nameOf(s.entry.championKey)} · ${t('team.pool.board.gamesShort', { count: s.games })} · ${pct(s.share)} %`}</title>
+              </circle>
+            ))}
+          </g>
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          {summary.segments.length > 3 ? (
+            <>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-hextech-text-dim">{t('team.pool.board.top3Short')}</span>
+              <span className="font-condensed text-2xl font-extrabold leading-none text-hextech-text-bright">{pct(summary.top3Share)} %</span>
+            </>
+          ) : (
+            <>
+              <span className="font-condensed text-2xl font-extrabold leading-none text-hextech-text-bright">{summary.games}</span>
+              <span className="font-mono text-[10px] text-hextech-text-dim">{t('team.pool.board.gamesShort', { count: summary.games }).replace(/^\d+\s*/, '')}</span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-hextech-text-dim">{t('team.pool.board.distribution')}</p>
+        <ul className="space-y-1">
+          {tiers.map((tier) => {
+            const champs = summary.segments.filter((s) => s.tier === tier)
+            return (
+              <li key={tier}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[12px] hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: TIER_COLOR[tier] }} aria-hidden />
+                      <span className="font-semibold capitalize text-hextech-text-bright">{tier}</span>
+                      <span className="ml-auto font-mono text-[11px] text-hextech-text">{pct(summary.tierShare[tier])} %</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" align="start" className="max-w-xs text-xs">
+                    {champs.map((s) => `${nameOf(s.entry.championKey)} · ${pct(s.share)} %`).join(' · ')}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </Card>
+  )
+}
+
 // ── Tier menu (click on a tile, or on a champion in the add dialog) ─────────
 
 function TierMenu({ current, onPick, onRemove, onClose, className, style }: {
@@ -255,12 +333,20 @@ function TierMenu({ current, onPick, onRemove, onClose, className, style }: {
 
 // ── Champion tile ───────────────────────────────────────────────────────────
 
-function Badge({ color, children, title }: { color: string; children: ReactNode; title?: string }) {
+/** 10/12 final check (F3, Latte « À la main » pale yellow on grey): on a light palette a badge's text and border take
+ *  its tier's theme token (the same as the lane titles); dark palettes keep the tier colour. */
+function Badge({ color, tier, children, title }: { color: string; tier: Tier; children: ReactNode; title?: string }) {
+  const token = TIER_TEXT_TOKEN[tier]
   return (
     <span
       title={title}
       className="inline-flex max-w-full items-center truncate rounded border px-1.5 font-mono text-[9px] font-semibold uppercase leading-4 tracking-wide"
-      style={{ color, borderColor: `${color}99`, backgroundColor: `${color}1F` }}
+      style={{
+        // 9 px text on the raised tile: the token is pulled towards the text colour so it still reads there.
+        color: `light-dark(color-mix(in srgb, ${token} 65%, var(--text-hi)), ${color})`,
+        borderColor: `light-dark(color-mix(in srgb, ${token} 70%, transparent), ${color}99)`,
+        backgroundColor: `light-dark(color-mix(in srgb, ${token} 12%, transparent), ${color}1F)`,
+      }}
     >
       {children}
     </span>
@@ -336,8 +422,8 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-hextech-text-bright">{name}</span>
-            {ruleTier && <Badge color="#E4C285" title={t('team.pool.handPicked', { tier: ruleTier })}>{t('team.pool.board.handPickedBadge')}</Badge>}
-            {!!teamGames && <Badge color={TIER_COLOR.main} title={t('team.pool.trials.teamChipHint', { count: teamGames })}>{t('team.pool.trials.teamChip', { count: teamGames })}</Badge>}
+            {ruleTier && <Badge color="#E4C285" tier="main" title={t('team.pool.handPicked', { tier: ruleTier })}>{t('team.pool.board.handPickedBadge')}</Badge>}
+            {!!teamGames && <Badge color={TIER_COLOR.main} tier="main" title={t('team.pool.trials.teamChipHint', { count: teamGames })}>{t('team.pool.trials.teamChip', { count: teamGames })}</Badge>}
           </span>
           <span className="block truncate font-mono text-[11px] text-hextech-text">{stats}</span>
           {games > 0 && entry.winRate != null && (
@@ -347,8 +433,8 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
           )}
           {(since != null || idle != null) && (
             <span className="flex min-w-0 flex-wrap gap-1">
-              {since != null && <Badge color={TIER_COLOR.new}>{t('team.pool.board.newBadge', { games, days: since })}</Badge>}
-              {idle != null && <Badge color={TIER_COLOR.learning}>{t('team.pool.board.inactiveBadge', { days: idle })}</Badge>}
+              {since != null && <Badge color={TIER_COLOR.new} tier="new">{t('team.pool.board.newBadge', { games, days: since })}</Badge>}
+              {idle != null && <Badge color={TIER_COLOR.learning} tier="learning">{t('team.pool.board.inactiveBadge', { days: idle })}</Badge>}
             </span>
           )}
         </span>
@@ -367,6 +453,19 @@ function ChampionTile({ entry, name, latestPlay, onMove, onRemove, onDragStart, 
 }
 
 // ── Tier lanes ──────────────────────────────────────────────────────────────
+
+/**
+ * 10/12 (counter-audit N16): a tier's title as text. The tier colours are tuned for dark grounds: on a light palette
+ * (Latte) the title takes the theme's own series token (APCA Lc 60 on its grounds); dark palettes keep the tier colour.
+ */
+const TIER_TEXT_TOKEN: Record<Tier, string> = {
+  main: 'var(--series-gold)',
+  new: 'var(--series-teal)',
+  comfort: 'var(--blue)',
+  flex: 'var(--series-violet)',
+  learning: 'var(--text-low)',
+}
+const tierTextColor = (tier: Tier) => `light-dark(${TIER_TEXT_TOKEN[tier]}, ${TIER_COLOR[tier]})`
 
 interface LaneProps {
   tier: Tier
@@ -447,7 +546,7 @@ export function TierLane(props: LaneProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the tier tooltip. */}
-            <h3 tabIndex={0} className="mt-2 w-fit cursor-help text-2xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color }}>
+            <h3 tabIndex={0} className="mt-2 w-fit cursor-help text-2xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color: tierTextColor(tier) }}>
               {tier}
             </h3>
           </TooltipTrigger>
@@ -471,9 +570,12 @@ export function TierLane(props: LaneProps) {
   )
 }
 
-export function LearningLane(props: Omit<LaneProps, 'tier'>) {
+/** 10/12: `open` / `onOpenChange` let the parent keep the state when the lane moves to the other column. */
+export function LearningLane(props: Omit<LaneProps, 'tier'> & { open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = props.open ?? ownOpen
+  const setOpen = (fn: (v: boolean) => boolean) => { const next = fn(open); setOwnOpen(next); props.onOpenChange?.(next) }
   const { over, handlers } = useDropTarget('learning', props.onDropEntry, props.readOnly)
   const color = TIER_COLOR.learning
   return (
@@ -491,7 +593,7 @@ export function LearningLane(props: Omit<LaneProps, 'tier'>) {
           <Tooltip>
             <TooltipTrigger asChild>
               {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable so keyboard users can open the tier tooltip. */}
-              <h3 tabIndex={0} className="cursor-help text-xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color }}>
+              <h3 tabIndex={0} className="cursor-help text-xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" style={{ color: tierTextColor('learning') }}>
                 learning
               </h3>
             </TooltipTrigger>

@@ -35,6 +35,13 @@ name = "USER_LIMITER_BACKGROUND"
 namespace_id = "1002"
 simple = { limit = 16, period = 60 }
 
+# Tournois v2 (05/12/2026): the bracket import (src/bracketRoute.ts), 60 calls/min per account, apart from Riot's
+# budget. A Leamateur import makes 2 + (number of teams) calls.
+[[ratelimits]]
+name = "BRACKET_LIMITER"
+namespace_id = "1003"
+simple = { limit = 60, period = 60 }
+
 # P1-2: the global budget, one Durable Object per Riot host (src/budgetObject.ts).
 [[durable_objects.bindings]]
 name = "RIOT_BUDGET"
@@ -63,5 +70,6 @@ dataset = "riot_proxy"
 
 # Secrets — set once with:
 #   npx wrangler secret put RIOT_API_KEY
+#   npx wrangler secret put TOORNAMENT_API_KEY   (Tournois v2 bracket import; Leamateur needs no key)
 #   (only if the Supabase project uses legacy HS256 JWTs)
 #   npx wrangler secret put SUPABASE_JWT_SECRET

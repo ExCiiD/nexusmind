@@ -49,7 +49,7 @@ export function ExternalReviewHeader({ review, onDelete }: Props) {
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/review')} className="shrink-0 -ml-2" aria-label={t('externalReview.header.back')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/review?tab=external')} className="shrink-0 -ml-2" aria-label={t('externalReview.header.back')}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Button>
           <div className="min-w-0">

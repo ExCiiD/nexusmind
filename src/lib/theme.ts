@@ -1,6 +1,6 @@
 import { OLD_THEME_TO_PALETTE, PALETTES, PALETTE_IDS, DEFAULT_CUSTOM, deriveCustom, isHex, paletteById, tokensToCss, type CustomInput, type PaletteId, type ThemeTokens } from './themeV4'
 import { measureLuma, pageBackground } from './backgroundLuma'
-import { getStoredAppearance } from './appearance'
+import { appearanceVars, getStoredAppearance } from './appearance'
 import { derive as deriveV3 } from './themeV3'
 
 /**
@@ -22,7 +22,11 @@ const CUSTOM_KEY = 'ascend_custom_theme_v4'
 /** The editor's draft, kept even when it is not applied (a warning is active). */
 const DRAFT_KEY = 'ascend_custom_draft_v4'
 const LEGACY_CUSTOM_KEY = 'ascend_custom_theme'
-const DEFAULT_THEME: ColorTheme = 'cendre-or'
+/** 07/12 (decision 06/12): the Obsidian & Molten Gold palette. Before it, the default was `cendre-or`. */
+const DEFAULT_THEME: ColorTheme = 'obsidian'
+/** Set once the player picks a theme in Settings › Apparence (07/12): a stored `cendre-or` without it was the old default, not a choice. */
+const CHOSEN_KEY = 'ascend_color_theme_chosen'
+const OLD_DEFAULT = 'cendre-or'
 
 /** Everything a theme sets: its tokens and polarity. */
 export function resolveTheme(theme: ColorTheme, custom: CustomInput = getCustomInput()): { tokens: ThemeTokens; polarity: 'sombre' | 'clair' } {
@@ -43,7 +47,10 @@ export function isColorTheme(value: string | null): value is ColorTheme {
 
 export function getStoredTheme(): ColorTheme {
   try {
-    return normalizeTheme(localStorage.getItem(STORAGE_KEY))
+    const raw = localStorage.getItem(STORAGE_KEY)
+    // The boot used to store whatever it applied: the old default, never picked, moves to the new default.
+    if (raw === OLD_DEFAULT && localStorage.getItem(CHOSEN_KEY) !== '1') return DEFAULT_THEME
+    return normalizeTheme(raw)
   } catch {
     return DEFAULT_THEME
   }
@@ -98,7 +105,7 @@ export function saveCustomDraft(p: CustomInput): void {
 
 /** Writes the tokens inline on `<html>` and persists the choice. Call once at boot with `getStoredTheme()`, and again whenever
  *  the player picks a theme in Settings. For `custom`, `input` is what gets applied (and stored as what the app wears). */
-export function applyTheme(theme: ColorTheme, input?: CustomInput): void {
+export function applyTheme(theme: ColorTheme, input?: CustomInput, remember = true): void {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
   if (theme === 'custom' && input) { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(input)) } catch { /* per-viewer convenience only */ } }
@@ -107,7 +114,10 @@ export function applyTheme(theme: ColorTheme, input?: CustomInput): void {
   for (const k of Object.keys(css)) root.style.setProperty(k, css[k])
   // Native controls (scrollbars, date pickers, selects) follow the polarity.
   root.style.colorScheme = polarity === 'clair' ? 'light' : 'dark'
-  try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* per-viewer convenience only */ }
+  // 06/12: the background's veil follows the polarity (a light theme fades the picture instead of darkening it).
+  for (const [k, v] of Object.entries(appearanceVars(getStoredAppearance()))) root.style.setProperty(k, v)
+  // `remember` is false at boot (src/main.tsx): only a choice in Settings is kept, so the default can change later.
+  if (remember) { try { localStorage.setItem(STORAGE_KEY, theme); localStorage.setItem(CHOSEN_KEY, '1') } catch { /* per-viewer convenience only */ } }
 }
 
 /**

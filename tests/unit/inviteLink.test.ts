@@ -47,6 +47,24 @@ describe('the site check (/api/invite/check): only the hash leaves the Worker, f
     expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: 'invalid' })
   })
 
+  // 10/12/2026 (Cyber IP1): a team link says so before the account exists, with one boolean and nothing else.
+  it('a valid team link adds team: true, asked by hash at the same time as the status', async () => {
+    const fetchFn = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? true : 'valid'))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: 'valid', team: true })
+    const urls = fetchFn.mock.calls.map((c) => (c as unknown as [string])[0])
+    expect(urls).toEqual(['https://x.supabase.co/rest/v1/rpc/invite_link_status', 'https://x.supabase.co/rest/v1/rpc/invite_link_is_team'])
+    for (const c of fetchFn.mock.calls) expect(String((c as unknown as [string, RequestInit])[1].body)).not.toContain(TOKEN)
+  })
+
+  it('the team flag never shows for a link that is not valid, nor when its call fails', async () => {
+    const used = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? true : 'used'))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, used as any)).json()).toEqual({ status: 'used' })
+    const broken = vi.fn(async (url: string) => (url.endsWith('/invite_link_is_team') ? okJson({ message: 'not found' }, 404) : okJson('valid')))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, broken as any)).json()).toEqual({ status: 'valid' })
+    const odd = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? 'yes' : 'valid'))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, odd as any)).json()).toEqual({ status: 'valid' })
+  })
+
   it('another site cannot call it; GET is refused', async () => {
     const fetchFn = vi.fn()
     expect((await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }, { origin: 'https://evil.example' }), env, fetchFn as any)).status).toBe(403)

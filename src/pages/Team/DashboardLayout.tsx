@@ -9,6 +9,7 @@
  * and own their own caching/refresh logic.
  */
 
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -106,6 +107,19 @@ export function StatsTable({ players: rows, matchCount, basedOnLabel, markOf, ke
   // Lane order, members then trials and guests (DECISIONS 02/12: « les tableaux doivent toujours être dans l'ordre »).
   const players = membersThenGuests(rows, (p) => !!markOf?.(p))
   const firstGuest = markOf && !keepOrder ? players.findIndex((p) => !!markOf(p)) : -1
+  // 07/12 audit (Scouting at 1024: the table looked cut): while columns hide on the right, the edge fades.
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [moreRight, setMoreRight] = useState(false)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return undefined
+    const measure = () => setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => { el.removeEventListener('scroll', measure); ro.disconnect() }
+  }, [])
   return (
     <Card className="p-0 overflow-hidden">
       <div className="px-4 py-2 border-b border-hextech-border-dim flex items-center justify-between">
@@ -119,7 +133,7 @@ export function StatsTable({ players: rows, matchCount, basedOnLabel, markOf, ke
       {/* Horizontal scroll for the 24-column spreadsheet; the player column
           stays pinned (sticky left-0) so you never lose track of which row
           is whose while scrolling through the stat clusters. */}
-      <div className="overflow-x-auto">
+      <div ref={scrollRef} className={cn('overflow-x-auto', moreRight && '[mask-image:linear-gradient(to_right,black_calc(100%_-_48px),transparent)]')} data-more-right={moreRight || undefined}>
         <table className="w-full text-xs border-separate border-spacing-0">
           <thead className="bg-hextech-dark/70 text-hextech-text-dim sticky top-0 z-20">
             {/* Group header row — purely organizational, tells you which

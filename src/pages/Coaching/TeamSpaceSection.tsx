@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/hooks/useToast'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
@@ -22,7 +22,8 @@ import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useWeeklyAwards } from '@/hooks/useWeeklyAwards'
 import { CARD_FRAMES, isCardFrameId, heldFrames, type CardFrameId } from '@/lib/cardFrameCore'
 import { canManageRoster } from '@/lib/permissions'
-import { PalmaresDialog } from '@/components/Rewards/TrophyRooms'
+import { useNavigate } from 'react-router-dom'
+import { playerProfilePath } from '@/lib/playerProfilePath'
 
 /**
  * Espace d'équipe: the roster of the selected group. Its players are the
@@ -35,8 +36,9 @@ import { PalmaresDialog } from '@/components/Rewards/TrophyRooms'
 export function TeamSpaceSection({ group, view = 'roster' }: { group: Group; view?: 'roster' | 'subs' }) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  // Lot 26: « Palmarès » on a card's back opens the player's trophy room.
-  const [palmares, setPalmares] = useState<{ userId: string; name: string; role: string } | null>(null)
+  // Lot 26: « Palmarès » on a card's back opens the player's trophy room; since 07/12 (DECISIONS 07/12 « Profil joueur »)
+  // on their profile (Tournois, Scrims), the same Palmarès window open on top.
+  const navigate = useNavigate()
   const publishTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(publishTimer.current), [])
 
@@ -124,7 +126,7 @@ export function TeamSpaceSection({ group, view = 'roster' }: { group: Group; vie
             const entry = (rosterQ.data ?? []).find((r) => (r.key && keys.includes(r.key)) || statsPlayerKeys(r).some((k) => keys.includes(k)))
             if (!entry?.userId) return undefined
             const userId = entry.userId
-            return () => setPalmares({ userId, name: m.displayName || entry.riotId || '?', role: m.role })
+            return () => navigate(playerProfilePath(userId, { palmares: true, name: m.displayName || entry.riotId || undefined }))
           }}
           actions={<><LobbyCardLookButton team={team} me={myMemberOf(team)} framesOf={framesOf} /><RosterLinkButton group={group} /><LftExportButton team={team} /></>}
           // v2/27: champions, last 5 results and KDA under each card, once Back serves them (asked by the Chief, 29/11).
@@ -142,8 +144,6 @@ export function TeamSpaceSection({ group, view = 'roster' }: { group: Group; vie
         />
       )}
     </GroupTeamGate>
-    <PalmaresDialog open={!!palmares} onOpenChange={(o) => { if (!o) setPalmares(null) }} userId={palmares?.userId ?? null} name={palmares?.name ?? ''}
-      subtitle={palmares ? [t(`team.roster.roles.${palmares.role}`, { defaultValue: palmares.role }), group.name].join(' · ') : undefined} />
     </div>
     )
   )

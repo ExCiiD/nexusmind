@@ -10,6 +10,20 @@ import { cn } from '@/lib/utils'
 import { vodHref } from '@/lib/playerSheetView'
 import { clockOf, type Moment, type MomentKind } from './sessionsView'
 
+/**
+ * Audit I-10.10: an unplanned team session (no Planning slot) reads apart from a planned one of the same kind, in the
+ * list and in the preview. Dashed border: nothing was scheduled.
+ */
+export function UnplannedBadge({ className }: { className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <span title={t('teamSessions.unplanned.badgeTitle')} data-testid="unplanned-badge"
+      className={cn('inline-flex h-[18px] shrink-0 items-center rounded border border-dashed border-brand/70 px-1.5 font-sans text-[11px] font-semibold normal-case leading-none text-brand', className)}>
+      {t('teamSessions.unplanned.badge')}
+    </span>
+  )
+}
+
 export function Panel({ title, meta, action, className, bodyClassName, children, testId }: {
   title: ReactNode
   meta?: ReactNode
@@ -74,19 +88,21 @@ export function useMomentDetail() {
 }
 
 /** « ▶ Revoir »: the recording at the moment's seek time; disabled, with the reason, when this PC has no recording. */
-export function RevoirButton({ recordingId, seekSec, label, primary, className }: { recordingId: string | null | undefined; seekSec: number; label?: string; primary?: boolean; className?: string }) {
+export function RevoirButton({ recordingId, seekSec, label, primary, className, iconUnder1200 }: { recordingId: string | null | undefined; seekSec: number; label?: string; primary?: boolean; className?: string; iconUnder1200?: boolean }) {
   const { t } = useTranslation()
   const text = label ?? t('sessionsPage.revoir')
   const look = cn('inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[12px] font-semibold',
     primary ? 'border-brand bg-brand text-brand-on hover:bg-brand/90' : 'border-brand/70 text-brand hover:bg-brand/10', className)
+  // Audit v2: in a narrow preview (under 1200 px) the button is its icon, so the moment's label is not cut.
+  const shown = iconUnder1200 ? <span className="hidden min-[1200px]:inline">{text}</span> : text
   if (!recordingId) {
     return (
       <span title={t('playerSheet.noVod')} className="inline-flex cursor-not-allowed">
-        <button type="button" disabled aria-label={`${text} — ${t('playerSheet.noVod')}`} className={cn(look, 'opacity-50')}><Play className="h-3 w-3 fill-current" aria-hidden />{text}</button>
+        <button type="button" disabled aria-label={`${text} — ${t('playerSheet.noVod')}`} className={cn(look, 'opacity-50')}><Play className="h-3 w-3 fill-current" aria-hidden />{shown}</button>
       </span>
     )
   }
-  return <Link to={vodHref(recordingId, seekSec)} className={look}><Play className="h-3 w-3 fill-current" aria-hidden />{text}</Link>
+  return <Link to={vodHref(recordingId, seekSec)} className={look} aria-label={iconUnder1200 ? text : undefined}><Play className="h-3 w-3 fill-current" aria-hidden />{shown}</Link>
 }
 
 /** One moment of a list: Revoir, game time, game, who, what, the reading. */
@@ -104,18 +120,18 @@ export function MomentLine({ m, recordingId, where, who, selected, onSelect, com
   const detail = useMomentDetail()
   return (
     <div className={cn('flex min-h-10 min-w-0 items-center gap-2 border-b border-rule/70 pl-1.5 text-[13px] md:h-[34px] md:min-h-0 md:gap-3', selected && 'border-l-2 border-l-brand bg-raised/70')} data-moment={m.id}>
-      <RevoirButton recordingId={recordingId} seekSec={m.seekSec} />
+      <RevoirButton recordingId={recordingId} seekSec={m.seekSec} iconUnder1200={compact} />
       <button type="button" onClick={onSelect} disabled={!onSelect} aria-pressed={onSelect ? !!selected : undefined}
         className={cn('flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default md:gap-3',
           // 05/12: from 1280 px the list's columns spread over its whole width, aligned row to row; the detail stretches.
           !compact && 'xl:grid xl:grid-cols-[2.75rem_minmax(6.75rem,0.7fr)_minmax(4.5rem,0.6fr)_minmax(8.75rem,0.8fr)_minmax(12rem,2.2fr)]')}>
         <span className="w-11 shrink-0 tabular-nums text-ink-low">{clockOf(m.atSec)}</span>
         <span className={cn('shrink-0 truncate text-[12px] text-ink-low', compact ? 'w-7' : 'hidden w-[7.5rem] xl:block xl:w-auto')}>{where}</span>
-        <span className={cn('w-14 shrink-0 truncate font-semibold text-ink-hi md:w-16', !compact && 'xl:w-auto')}>{who}</span>
-        <span className={cn('min-w-0 truncate font-medium md:shrink-0', momentTone(m.kind), compact ? '' : 'md:w-[10.5rem] xl:w-auto xl:block')}>{label(m)}</span>
+        <span className={cn('w-14 shrink-0 truncate font-semibold text-ink-hi md:w-16', !compact && 'xl:w-auto')} title={who}>{who}</span>
+        <span className={cn('min-w-0 truncate font-medium md:shrink-0', momentTone(m.kind), compact ? 'shrink-0' : 'md:w-[10.5rem] xl:w-auto xl:block')} title={label(m)}>{label(m)}</span>
         {/* 05/12: under 1280 px the list shares the row with the minimap: where and the detail are in the card beside it. */}
         {/* 05/12: a long detail wraps onto 2 lines (whole words), never cut in the middle of a word. */}
-        <span className={cn('hidden min-w-0 flex-1 text-[12px] text-ink-low', compact ? 'truncate sm:inline' : 'xl:line-clamp-2 xl:block xl:leading-[14px]')}>{detail(m)}</span>
+        <span className={cn('hidden min-w-0 flex-1 text-[12px] text-ink-low', compact ? 'truncate sm:inline' : 'xl:line-clamp-2 xl:block xl:leading-[14px]')} title={detail(m) || undefined}>{detail(m)}</span>
       </button>
     </div>
   )

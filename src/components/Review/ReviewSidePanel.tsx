@@ -47,7 +47,7 @@ export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false, 
 
   const segment = (id: ReviewPanelTab, label: string, counter: string) => (
     <button type="button" role="tab" aria-selected={current === id} onClick={() => setTab(id)}
-      className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors',
+      className={cn('flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
         current === id ? 'border border-hextech-gold bg-hextech-elevated text-hextech-gold-bright' : 'border border-transparent text-hextech-text hover:text-hextech-text-bright')}>
       {label}<span className="font-mono text-[10px] text-hextech-text-dim">{counter}</span>
     </button>
@@ -61,7 +61,7 @@ export function ReviewSidePanel({ gameId, selfReview, onAnswered, fill = false, 
         fill ? 'lg:h-full lg:max-h-none' : playerHeight && 'lg:h-[var(--player-h)] lg:max-h-none',
         current === 'microReview' ? 'border-hextech-gold' : 'border-hextech-border-dim')}>
       {(!selfReview || hasMoments) && (
-        <div role="tablist" aria-label={t('review.panel.label')} className="flex w-full max-w-[460px] gap-1 rounded-lg border border-hextech-border-dim bg-hextech-black p-1">
+        <div role="tablist" aria-label={t('review.panel.label')} className="flex w-full shrink-0 gap-1 rounded-lg border border-hextech-border-dim bg-hextech-black p-1">
           {!selfReview && segment('microReview', t('review.panel.microReview'), count ? `${count.done} / ${count.total}` : '')}
           {hasMoments && segment('moments', t('review.panel.moments'), String(momentsLeft))}
           {segment('notes', t('review.panel.notes'), String(notes.length))}

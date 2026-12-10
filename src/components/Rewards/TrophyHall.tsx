@@ -17,6 +17,16 @@ import {
 } from '@/lib/rewardCard'
 import { RewardCard, Sheen, TIER_METAL, rewardSilhouette, useReducedMotion } from './RewardCard'
 import { RewardInspect, Segmented } from './RewardGallery'
+import { isLightTheme } from '@/lib/backgroundCatalog'
+
+/**
+ * Audit v2 (10/12): a place label's color on the page (not on the card art). Dark palettes: the metal's light tone, as
+ * before. A light palette (Latte): the metal's deep tone mixed with the palette's ink, so « 2e place » stays readable.
+ */
+const placeInk = (from: number, to?: number): string => {
+  const metal = TIER_METAL[tierOf(from, to)]
+  return isLightTheme() ? `color-mix(in srgb, ${metal.lo} 70%, var(--text-hi))` : metal.text
+}
 
 type View = 'carousel' | 'timeline'
 
@@ -139,6 +149,15 @@ function Carousel({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
   const topOf = (a: number) => Math.round([0.1, 0.05, 0][a] * hc)
   const dxOf = (o: number) => Math.sign(o) * (Math.abs(o) === 1 ? d2 : Math.abs(o) === 2 ? d4 : 0)
   const capY = topOf(0) + hc + 10
+  // Captions never overlap (v2.0 audit, 1024): the centre's is as wide as the space between the near captions; when that
+  // is under 200 px the near captions give way, and the far ones show only when they clear the near ones.
+  const capLayout = (() => {
+    const wNear = Math.min(180, w2 + 40), wFar = Math.min(180, w4 + 30)
+    const between = 2 * (d2 - wNear / 2) - 12
+    const near = between >= 200
+    const far = near && d4 - wFar / 2 >= d2 + wNear / 2 + 8
+    return { near, far, centre: Math.max(160, Math.min(360, near ? between : stage.w - 16)) }
+  })()
   const transition = reduced ? undefined : 'transform 520ms cubic-bezier(.2,.7,.2,1), filter 520ms ease'
   const c0 = top[center]
   const tilt = p && !reduced ? `perspective(1100px) rotateX(${(0.5 - p.y) * 18}deg) rotateY(${(p.x - 0.5) * 18}deg)` : ''
@@ -202,17 +221,20 @@ function Carousel({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
             if (o === 0) return null
             const far = Math.abs(o) > 1
             const w = Math.min(180, Math.abs(o) === 1 ? w2 + 40 : w4 + 30)
+            // v2.0 audit (1024): a side caption is shown only where it clears its neighbours and the centre's.
+            if (!far && !capLayout.near) return null
+            if (far && !capLayout.far) return null
             return (
               <div key={`cap${c.key}`} className={cn('pointer-events-none absolute z-[6] text-center', far ? 'opacity-70' : 'opacity-90')} style={{ left: cx + dxOf(o) - w / 2, width: w, top: capY + 4 }}>
                 <p className="font-mono text-[10px] tracking-[0.14em] text-ink-low">{t('rewards.carousel.rank', { n: rank + 1 })}</p>
-                <p className={cn('font-condensed font-extrabold uppercase leading-tight', far ? 'text-xs' : 'text-[13px]')} style={{ color: TIER_METAL[tierOf(c.placeFrom, c.placeTo)].text }}>{placeLabel(c, t)}</p>
+                <p className={cn('font-condensed font-extrabold uppercase leading-tight', far ? 'text-xs' : 'text-[13px]')} style={{ color: placeInk(c.placeFrom, c.placeTo) }}>{placeLabel(c, t)}</p>
                 <p className="truncate text-[11.5px] text-ink">{c.tournamentName}</p>
               </div>
             )
           })}
           {wc > 0 && c0 && (
-            <div className="pointer-events-none absolute z-[6] text-center" style={{ left: cx - 180, width: 360, top: capY }} aria-live="polite">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.16em]" style={{ color: TIER_METAL[tierOf(c0.placeFrom, c0.placeTo)].text }}>{t('rewards.carousel.rank', { n: center + 1 })}</p>
+            <div className="pointer-events-none absolute z-[6] text-center" style={{ left: cx - capLayout.centre / 2, width: capLayout.centre, top: capY }} aria-live="polite">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.16em]" style={{ color: placeInk(c0.placeFrom, c0.placeTo) }}>{t('rewards.carousel.rank', { n: center + 1 })}</p>
               <p className="truncate font-condensed text-2xl font-extrabold uppercase leading-tight text-ink-hi">{placeLabel(c0, t)} · {c0.tournamentName}</p>
               <p className="text-xs text-ink">{t(`tournament.kind.${c0.kind}`)} · {shortDate(c0, i18n.language)}{c0.teams ? ` · ${t('rewards.outOf', { count: c0.teams })}` : ''}</p>
             </div>
@@ -255,14 +277,14 @@ function Carousel({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
                   <button type="button" onClick={pick} aria-label={label} aria-current={active}
                     className={cn('flex w-full flex-col items-center gap-0.5 rounded-md py-1', active ? 'bg-brand/15 outline outline-1 outline-brand/50' : 'hover:bg-white/5')}>
                     <span className="block w-[30px]"><RewardCard data={c} uid={uidOf('rl', c)} /></span>
-                    <span className="font-condensed text-[10px] font-extrabold uppercase" style={{ color: TIER_METAL[tierOf(c.placeFrom, c.placeTo)].text }}>{placeLabel(c, t).replace(/ place$| Place$/, '')}</span>
+                    <span className="font-condensed text-[10px] font-extrabold uppercase" style={{ color: placeInk(c.placeFrom, c.placeTo) }}>{placeLabel(c, t).replace(/ place$| Place$/, '')}</span>
                   </button>
                 ) : (
                   <button type="button" onClick={pick} aria-current={active}
                     className={cn('flex w-full items-center gap-2.5 rounded-md py-1.5 pl-1.5 pr-2 text-left', active ? 'bg-brand/[0.12] shadow-[inset_2px_0_0_var(--accent)]' : 'hover:bg-white/5')}>
                     <span className={cn('block shrink-0', root.w > 1500 ? 'w-[34px]' : 'w-[28px]')}><RewardCard data={c} uid={uidOf('rl', c)} /></span>
                     <span className="min-w-0 flex-1 leading-tight">
-                      <span className="block font-condensed text-[12.5px] font-extrabold uppercase" style={{ color: TIER_METAL[tierOf(c.placeFrom, c.placeTo)].text }}>{placeLabel(c, t)}</span>
+                      <span className="block font-condensed text-[12.5px] font-extrabold uppercase" style={{ color: placeInk(c.placeFrom, c.placeTo) }}>{placeLabel(c, t)}</span>
                       <span className="block truncate text-[12.5px] text-ink-hi">{c.tournamentName}</span>
                       <span className="block text-[11px] text-ink-low">{t(`tournament.kind.${c.kind}`)} · {shortDate(c, i18n.language)}</span>
                     </span>
@@ -314,7 +336,7 @@ function Timeline({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
         {inYear.map((c) => {
           const m = Number(c.finishedOn.slice(5, 7)) - 1, d = Number(c.finishedOn.slice(8, 10))
           const metal = TIER_METAL[tierOf(c.placeFrom, c.placeTo)]
-          return <span key={c.key} title={`${placeLabel(c, t)} · ${c.tournamentName}`} className="absolute top-[26px] h-2.5 w-2.5 -translate-x-1/2 rotate-45" style={{ left: `${((m + (d - 0.5) / 31) / 12) * 100}%`, background: metal.text, boxShadow: `0 0 8px ${metal.lo}` }} />
+          return <span key={c.key} title={`${placeLabel(c, t)} · ${c.tournamentName}`} className="absolute top-[26px] h-2.5 w-2.5 -translate-x-1/2 rotate-45" style={{ left: `${((m + (d - 0.5) / 31) / 12) * 100}%`, background: placeInk(c.placeFrom, c.placeTo), boxShadow: `0 0 8px ${metal.lo}` }} />
         })}
       </div>
       <div className="-mt-1 flex items-center justify-end gap-1.5 text-[11px] text-ink-low">
@@ -345,7 +367,7 @@ function Timeline({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
                     <span className="block" style={{ filter: `drop-shadow(0 0 16px color-mix(in srgb, ${s.best.color} 40%, transparent))` }}><RewardCard data={s.best} group={group} uid={uidOf('tl', s.best)} /></span>
                   </button>
                   <div className="w-full pt-1.5 text-center leading-tight" style={{ height: LB }}>
-                    <p className="font-condensed text-[15px] font-extrabold uppercase" style={{ color: TIER_METAL[tierOf(s.best.placeFrom, s.best.placeTo)].text }}>{placeLabel(s.best, t)}</p>
+                    <p className="font-condensed text-[15px] font-extrabold uppercase" style={{ color: placeInk(s.best.placeFrom, s.best.placeTo) }}>{placeLabel(s.best, t)}</p>
                     <p className="truncate text-xs text-ink-hi">{s.best.tournamentName} · {shortDate(s.best, i18n.language)}</p>
                   </div>
                   {others.length > 0 && (
@@ -354,7 +376,7 @@ function Timeline({ cards, group, onOpen }: { cards: RewardCardData[]; group?: P
                         <li key={c.key} style={{ width: ow }}>
                           <button type="button" data-reward-card onClick={() => onOpen(c)} className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" aria-label={t('rewards.open', { place: placeLabel(c, t), name: c.tournamentName })}>
                             <span className="block brightness-90"><RewardCard data={c} group={group} uid={uidOf('to', c)} /></span>
-                            <span className="mt-0.5 block truncate text-center font-condensed text-[10px] font-extrabold uppercase" style={{ color: TIER_METAL[tierOf(c.placeFrom, c.placeTo)].text }}>{placeLabel(c, t).replace(/ place$| Place$/, '')}</span>
+                            <span className="mt-0.5 block truncate text-center font-condensed text-[10px] font-extrabold uppercase" style={{ color: placeInk(c.placeFrom, c.placeTo) }}>{placeLabel(c, t).replace(/ place$| Place$/, '')}</span>
                           </button>
                         </li>
                       ))}

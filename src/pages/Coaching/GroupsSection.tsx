@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Loader2, LogOut, Plus, Star, Trash2, UserMinus, Users } from 'lucide-react'
+import { Crown, Loader2, LogOut, MessageSquare, Plus, Star, Ticket, Trash2, UserMinus, Users } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ChoiceRail, CodeTicket, GamePanel, ToggleChip, TogglePanel } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { ToastAction } from '@/components/ui/toast'
 import { isChannelStaffRole } from '@/lib/discordBotCore'
@@ -23,6 +22,10 @@ import { WellbeingConsentDialog } from '@/components/Wellbeing/WellbeingConsentD
 import { DiscordUnlinkButton } from '@/components/team/DiscordUnlinkButton'
 import { PovConsentBlock } from '@/components/TeamSession/sessionPov'
 import { StaffTagMenu, WhoCanWhatCard, hasStaffTags } from '@/components/team/StaffTagMenu'
+import { TransferOwnershipDialog } from '@/components/team/TransferOwnershipDialog'
+import { PackOversightBlock } from '@/components/team/PackOversightNotice'
+import { useMemberLooks } from '@/pages/Team/ChampionPoolBoard'
+import { bannerUrl, iconUrl } from '@/lib/profile'
 import { isHeadCoach, lot25ErrorKey, type StaffTag } from '@/lib/planningStaffView'
 
 interface Props {
@@ -49,8 +52,8 @@ function GroupList({ groups, active }: { groups: Group[]; active: Group | null }
         <CardDescription>{t('coaching.groups.mineDesc')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {/* 3 rows of 3rem + 2 gaps of 0.375rem; more groups scroll inside. */}
-        <ul className="max-h-[9.75rem] space-y-1.5 overflow-y-auto pr-1">
+        {/* 3 rows of 3.5rem + 2 gaps of 0.375rem; more groups scroll inside. */}
+        <ul className="max-h-[11.25rem] space-y-1.5 overflow-y-auto pr-1">
           {groups.map((g) => {
             const on = g.id === active?.id
             return (
@@ -60,15 +63,22 @@ function GroupList({ groups, active }: { groups: Group[]; active: Group | null }
                   onClick={() => setGroupId(g.id)}
                   aria-pressed={on}
                   className={cn(
-                    'flex h-12 w-full items-center gap-3 rounded-lg border px-3 text-left text-sm transition-colors',
+                    'flex h-14 w-full items-center gap-3 rounded-lg border px-3 text-left text-sm transition-colors',
                     on ? 'border-hextech-gold bg-hextech-gold/10' : 'border-hextech-border-dim hover:bg-hextech-elevated',
                   )}
                 >
                   <GroupLogo group={g} className="h-8 w-8" />
-                  <span className={cn('min-w-0 flex-1 truncate font-medium', on ? 'text-hextech-gold-bright' : 'text-hextech-text-bright')}>{g.name}</span>
-                  <span className="shrink-0 rounded bg-hextech-elevated px-2 py-0.5 text-xs text-hextech-text-dim">{t(`coaching.kinds.${g.kind}`)}</span>
-                  <span className="shrink-0 rounded bg-hextech-gold/10 px-2 py-0.5 text-xs text-hextech-gold">{t(`coaching.roles.${g.myRole}`)}</span>
-                  <span className="w-20 shrink-0 text-right font-mono text-[11px] text-hextech-text-dim">{t('coaching.groups.memberCount', { count: g.members.length })}</span>
+                  {/* Audit v2 (07/12): the name on its own line (in the 360 px column it shrank to « A… »). */}
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block truncate font-medium', on ? 'text-hextech-gold-bright' : 'text-hextech-text-bright')}>{g.name}</span>
+                    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-hextech-text-dim">
+                      <span className="shrink-0">{t(`coaching.kinds.${g.kind}`)}</span>
+                      <span aria-hidden>·</span>
+                      <span className="shrink-0 text-hextech-gold">{t(`coaching.roles.${g.myRole}`)}</span>
+                      <span aria-hidden>·</span>
+                      <span className="truncate tabular-nums">{t('coaching.groups.memberCount', { count: g.members.length })}</span>
+                    </span>
+                  </span>
                 </button>
               </li>
             )
@@ -97,8 +107,14 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
   const { granted: wellbeingGranted, available: consentApi, set: setWellbeingConsent } = useWellbeingConsent()
   const [consentAskOpen, setConsentAskOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Group | null>(null)
+  // Audit v2 (07/12): a role change asks first (one click used to change a member's rights at once).
+  const [pendingRole, setPendingRole] = useState<{ g: Group; userId: string; who: string; role: Exclude<GroupRole, 'owner'> } | null>(null)
+  // 10/12: the owner hands the group to a member (team link generator: the generator keeps an eye, as analyst by default).
+  const [pendingTransfer, setPendingTransfer] = useState<{ g: Group; userId: string; who: string } | null>(null)
   const [invites, setInvites] = useState<Record<string, string>>({})
   const [inviteRole, setInviteRole] = useState<Record<string, Exclude<GroupRole, 'owner'>>>({})
+  // 07/12: the members' profile icon and background, for their cards.
+  const looks = useMemberLooks()
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key)
@@ -174,7 +190,7 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
   const extraRoles = (role: GroupRole, staffRoles?: StaffRole[]): StaffRole[] => (staffRoles ?? []).filter((r) => r !== role)
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 xl:h-full">
       <WellbeingConsentDialog
         open={consentAskOpen}
         onOpenChange={setConsentAskOpen}
@@ -193,10 +209,40 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
           if (g) void run(`del-${g.id}`, async () => { await window.api.collabDeleteGroup(g.id, 'DELETE'); await reload() })
         }}
       />
+      <ConfirmDialog
+        open={pendingRole != null}
+        onOpenChange={(open) => { if (!open) setPendingRole(null) }}
+        title={pendingRole ? t('coaching.groups.roleConfirm.title', { name: pendingRole.who }) : ''}
+        description={pendingRole ? t('coaching.groups.roleConfirm.desc', { name: pendingRole.who, role: roleLabel(pendingRole.role) }) : undefined}
+        confirmLabel={t('coaching.groups.roleConfirm.confirm')}
+        destructive={false}
+        onConfirm={() => {
+          const p = pendingRole
+          if (p) void run(`role-${p.userId}`, async () => {
+            await window.api.collabSetMemberRole(p.g.id, p.userId, p.role)
+            await reload()
+            toast({ title: t('coaching.groups.roleChanged', { name: p.who, role: roleLabel(p.role) }) })
+          })
+        }}
+      />
+      <TransferOwnershipDialog
+        open={pendingTransfer != null}
+        onOpenChange={(open) => { if (!open) setPendingTransfer(null) }}
+        memberName={pendingTransfer?.who.split('#')[0] ?? ''}
+        onConfirm={(mine) => {
+          const p = pendingTransfer
+          if (p) void run(`owner-${p.userId}`, async () => {
+            await window.api.collabTransferOwnership!(p.g.id, p.userId, mine)
+            await reload()
+            toast({ title: t('coaching.groups.transfer.done', { name: p.who.split('#')[0] }), variant: 'gold' })
+          })
+        }}
+      />
       {/* Layout audit 02/12: the picked group (members, roles, invites) on the left; creating / joining a group and the
-          list of groups in a sticky column on the right, at their content height. */}
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 space-y-3">
+          list of groups on the right. Audit v2 (07/12): from xl each column scrolls in its own area, both as tall as the
+          tab (the right one was a sticky box cut at its bottom). */}
+      <div className="grid items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-3 xl:h-full xl:overflow-y-auto xl:pr-1">
 
       {/* The group picked (here or in the page header) in detail. */}
       {active && [active].map((g) => {
@@ -224,26 +270,18 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
               {/* #48: the owner can also be one of the group's players. Hidden before the migration (no field) or
                   without the IPC. The main process reloads the groups after the change. */}
               {g.myRole === 'owner' && g.myAlsoPlays !== undefined && window.api.collabSetMyAlsoPlays && (
-                <div className="rounded-lg border border-hextech-border-dim p-3 text-sm">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-hextech-gold"
-                    checked={g.myAlsoPlays}
-                    disabled={busy !== null}
-                    aria-describedby={`also-plays-hint-${g.id}`}
-                    onChange={(e) => {
-                      const plays = e.target.checked
-                      void run(`also-plays-${g.id}`, async () => {
-                        await window.api.collabSetMyAlsoPlays!(g.id, plays)
-                        await reload()
-                      })
-                    }}
-                  />
-                  <span className="font-medium text-hextech-text-bright">{t('coaching.groups.alsoPlays.label')}</span>
-                </label>
-                <p id={`also-plays-hint-${g.id}`} className="mt-1 pl-6 text-xs text-hextech-text-dim">{t('coaching.groups.alsoPlays.hint')}</p>
-                </div>
+                <TogglePanel
+                  checked={g.myAlsoPlays}
+                  disabled={busy !== null}
+                  title={t('coaching.groups.alsoPlays.label')}
+                  hint={t('coaching.groups.alsoPlays.hint')}
+                  onCheckedChange={(plays) => {
+                    void run(`also-plays-${g.id}`, async () => {
+                      await window.api.collabSetMyAlsoPlays!(g.id, plays)
+                      await reload()
+                    })
+                  }}
+                />
               )}
               </div>
               {/* #38: Riot ID check problems (conflict, not found), for the staff. */}
@@ -256,6 +294,8 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                     : undefined}
                 />
               )}
+              {/* 10/12 (Cyber IP1): a team-link group whose creator keeps staff access during the beta. */}
+              <PackOversightBlock groupId={g.id} />
               {g.myRole === 'owner' && g.kind === 'team' && hasStaffTags(g) && (() => {
                 const heads = g.members.filter((m) => isHeadCoach(m)).map((m) => (m.displayName || m.riotId || '—').split('#')[0])
                 const ref = g.members.find((m) => m.userId === g.referentManager)
@@ -266,141 +306,151 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                   </p>
                 )
               })()}
-              <ul className="divide-y divide-hextech-border-dim rounded-lg border border-hextech-border-dim text-sm">
-                {g.members.map((m) => (
-                  <li key={m.userId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1">
-                    <span className="min-w-0 flex-1 truncate text-hextech-text-bright">
-                      {m.displayName || m.riotId || '—'}
-                      {m.userId === myUserId && <span className="ml-1 text-xs text-hextech-text-dim">({t('coaching.comments.you')})</span>}
-                      {(staff || effectiveRoles(g.myRole, g.myStaffRoles).includes('manager')) && (m.puuidStatus === 'conflict' || m.puuidStatus === 'not_found') && (
-                        <span className="ml-1.5 rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                          {t(m.puuidStatus === 'conflict' ? 'coaching.groups.riotChecks.badgeConflict' : 'coaching.groups.riotChecks.badgeNotFound')}
-                        </span>
-                      )}
-                    </span>
-                    <span className="order-3 flex items-center gap-2 text-xs text-hextech-text-dim">
-                      {canChangeRoles(g.myRole) && m.role !== 'owner' && m.userId !== myUserId ? (
-                        <Select
-                          value={m.role}
-                          disabled={busy !== null}
-                          onValueChange={(v) => run(`role-${m.userId}`, async () => {
-                            await window.api.collabSetMemberRole(g.id, m.userId, v as Exclude<GroupRole, 'owner'>)
-                            await reload()
-                            toast({ title: t('coaching.groups.roleChanged', { name: m.displayName || m.riotId || '—', role: roleLabel(v as GroupRole) }) })
-                          })}
-                        >
-                          <SelectTrigger className="h-7 w-32 text-xs" aria-label={t('coaching.groups.changeRole', { name: m.displayName || m.riotId || '—' })}>
-                            {busy === `role-${m.userId}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <SelectValue />}
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ASSIGNABLE_ROLES.map((r) => <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      ) : roleLabel(m.role)}
-                      {/* Lot 25: the staff tag (owner: « Changer »). */}
-                      {g.kind === 'team' && hasStaffTags(g) && (
-                        <StaffTagMenu group={g} member={m} canEdit={g.myRole === 'owner' && tagsEditable} busy={busy === `tag-${m.userId}`}
-                          onPick={(c) => { void setTag(g, m, c) }} />
-                      )}
-                      {/* #48: an owner who also plays. */}
-                      {m.role === 'owner' && m.alsoPlays && (
-                        <span className="rounded bg-hextech-elevated px-1.5 py-0.5 text-[10px] text-hextech-text">{roleLabel('player')}</span>
-                      )}
-                      {/* #39: staff roles held on top of the main role. */}
-                      {extraRoles(m.role, m.staffRoles).map((r) => (
-                        <span key={r} className="rounded bg-hextech-gold/10 px-1.5 py-0.5 text-[10px] text-hextech-gold">{roleLabel(r)}</span>
-                      ))}
-                      {g.myRole === 'owner' ? (
-                        <button
-                          title={m.isCaptain ? t('coaching.groups.unsetCaptain') : t('coaching.groups.setCaptain')}
-                          onClick={() => run(`captain-${m.userId}`, async () => { await window.api.collabSetCaptain(g.id, m.userId, !m.isCaptain); await reload() })}
-                        >
-                          <Star className={cn('h-3.5 w-3.5', m.isCaptain ? 'fill-hextech-gold text-hextech-gold' : 'hover:text-hextech-gold')} />
-                        </button>
-                      ) : m.isCaptain && (
-                        <Star className="h-3.5 w-3.5 fill-hextech-gold text-hextech-gold" />
-                      )}
+              {/* 06/12 (user: « on dirait une vieille app de ressources humaines »): a roster of member cards — the role as a
+                  switcher, the extra staff roles as toggle chips, captain and removal as icon buttons. 07/12 (user): the
+                  member's profile background on the top 40 %, their icon centred on it, the rest centred; every card the
+                  same height (the owner's too); captain and removal in the top corners. No look shared: the theme's
+                  default background and the initial. */}
+              <ul className="grid auto-rows-fr gap-2 lg:grid-cols-2" aria-label={t('coaching.groups.membersLabel')}>
+                {g.members.map((m) => {
+                  const who = m.displayName || m.riotId || '—'
+                  const ownerChips = g.myRole === 'owner' && m.role !== 'owner' && m.staffRoles !== undefined && !!window.api.collabSetMemberStaffRoles
+                  const riotIssue = (staff || effectiveRoles(g.myRole, g.myStaffRoles).includes('manager')) && (m.puuidStatus === 'conflict' || m.puuidStatus === 'not_found')
+                  const look = looks.find((l) => l.userId === m.userId)
+                  const banner = look?.bannerId ? bannerUrl(look.bannerId) : null
+                  const icon = look?.iconId ? iconUrl(look.iconId) : null
+                  return (
+                  <li key={m.userId} className="gc-card gc-member" data-two-corners={g.myRole === 'owner' && m.userId !== myUserId && window.api.collabTransferOwnership ? '' : undefined} data-tone={riotIssue ? 'warn' : m.role === 'owner' ? 'owner' : m.role !== 'player' || (m.staffRoles ?? []).length > 0 ? 'staff' : undefined}>
+                    <div className="gc-member-band" aria-hidden>
+                      {banner && <img src={banner} alt="" draggable={false} />}
+                    </div>
+                    <div className="gc-member-corners">
+                      <span className="flex gap-1">
+                        {g.myRole === 'owner' ? (
+                          <button type="button" className="gc-corner-btn" aria-pressed={m.isCaptain}
+                            title={m.isCaptain ? t('coaching.groups.unsetCaptain') : t('coaching.groups.setCaptain')}
+                            aria-label={`${m.isCaptain ? t('coaching.groups.unsetCaptain') : t('coaching.groups.setCaptain')} · ${who}`}
+                            disabled={busy !== null}
+                            onClick={() => run(`captain-${m.userId}`, async () => { await window.api.collabSetCaptain(g.id, m.userId, !m.isCaptain); await reload() })}>
+                            <Star className={cn('h-4 w-4', m.isCaptain && 'fill-current')} aria-hidden />
+                          </button>
+                        ) : m.isCaptain ? (
+                          <span className="gc-corner-btn" aria-pressed><Star className="h-4 w-4 fill-current" aria-label={t('coaching.groups.captain')} /></span>
+                        ) : null}
+                        {/* 10/12: hand the group to this member (one owner per group; I keep a role). */}
+                        {g.myRole === 'owner' && m.userId !== myUserId && window.api.collabTransferOwnership && (
+                          <button type="button" className="gc-corner-btn" title={t('coaching.groups.transfer.button')} aria-label={`${t('coaching.groups.transfer.button')} · ${who}`}
+                            disabled={busy !== null}
+                            onClick={() => setPendingTransfer({ g, userId: m.userId, who })}>
+                            <Crown className="h-4 w-4" aria-hidden />
+                          </button>
+                        )}
+                      </span>
                       {g.myRole === 'owner' && m.userId !== myUserId && (
-                        <button title={t('coaching.groups.remove')} onClick={() => run(`rm-${m.userId}`, async () => { await window.api.collabRemoveMember(g.id, m.userId); await reload() })}>
-                          <UserMinus className="h-3.5 w-3.5 hover:text-[#E24C3A]" />
+                        <button type="button" className="gc-corner-btn" data-danger title={t('coaching.groups.remove')} aria-label={`${t('coaching.groups.remove')} · ${who}`}
+                          disabled={busy !== null}
+                          onClick={() => run(`rm-${m.userId}`, async () => { await window.api.collabRemoveMember(g.id, m.userId); await reload() })}>
+                          <UserMinus className="h-4 w-4" aria-hidden />
                         </button>
                       )}
-                    </span>
-                    {/* #39: the owner adds staff roles on top of a member's main role (not for the owner, who holds
-                        them all). Hidden before the migration (no staffRoles field) or without the IPC. */}
-                    {g.myRole === 'owner' && m.role !== 'owner' && m.staffRoles !== undefined && window.api.collabSetMemberStaffRoles && (
-                      <fieldset className="order-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-hextech-text-dim">
-                        <legend className="sr-only">{t('coaching.groups.staffRoles.legend', { name: m.displayName || m.riotId || '—' })}</legend>
-                        <span aria-hidden>{t('coaching.groups.staffRoles.label')}</span>
-                        {ASSIGNABLE_STAFF_ROLES.filter((r) => r !== m.role).map((r) => {
-                          const held = (m.staffRoles ?? []).includes(r)
-                          return (
-                            <label key={r} className="inline-flex cursor-pointer items-center gap-1.5 hover:text-hextech-text">
-                              <input
-                                type="checkbox"
-                                className="h-3.5 w-3.5 accent-hextech-gold"
-                                checked={held}
-                                disabled={busy !== null}
-                                onChange={() => run(`staff-${m.userId}`, async () => {
+                    </div>
+                    {/* 07/12 (user's sketch): the name over the background (a blurred shadow behind its letters), the icon
+                        astride the background's lower edge, then the role, then « Aussi staff ». */}
+                    <div className="gc-member-top">
+                      <span className="gc-member-name">
+                        <span className="truncate">{who.split('#')[0]}</span>
+                        {m.userId === myUserId && <span className="shrink-0 text-xs font-medium opacity-80">({t('coaching.comments.you')})</span>}
+                        {riotIssue && (
+                          <span className="shrink-0 rounded bg-grave/80 px-1.5 py-0.5 text-[10px] font-semibold text-white [text-shadow:none]">
+                            {t(m.puuidStatus === 'conflict' ? 'coaching.groups.riotChecks.badgeConflict' : 'coaching.groups.riotChecks.badgeNotFound')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="gc-member-icon" aria-hidden>
+                        {icon ? <img src={icon} alt="" draggable={false} /> : who.trim().charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="gc-member-body">
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {canChangeRoles(g.myRole) && m.role !== 'owner' && m.userId !== myUserId ? (
+                          <ChoiceRail size="sm" label={t('coaching.groups.changeRole', { name: who })} value={m.role as Exclude<GroupRole, 'owner'>}
+                            disabled={busy !== null} busy={busy === `role-${m.userId}`}
+                            options={ASSIGNABLE_ROLES.map((r) => ({ id: r, label: roleLabel(r) }))}
+                            onChange={(v) => { if (v !== m.role) setPendingRole({ g, userId: m.userId, who, role: v }) }} />
+                        ) : <span className="gc-tag">{roleLabel(m.role)}</span>}
+                        {/* #48: an owner who also plays. */}
+                        {m.role === 'owner' && m.alsoPlays && <span className="gc-tag" data-muted>{roleLabel('player')}</span>}
+                        {/* #39: staff roles held on top of the main role (the owner sees them as chips below). */}
+                        {!ownerChips && extraRoles(m.role, m.staffRoles).map((r) => <span key={r} className="gc-tag">{roleLabel(r)}</span>)}
+                        {/* Lot 25: the staff tag (owner: « Changer »). */}
+                        {g.kind === 'team' && hasStaffTags(g) && (
+                          <StaffTagMenu group={g} member={m} canEdit={g.myRole === 'owner' && tagsEditable} busy={busy === `tag-${m.userId}`}
+                            onPick={(c) => { void setTag(g, m, c) }} />
+                        )}
+                      </div>
+                      {m.role === 'owner' && <p className="max-w-[26rem] text-xs text-ink-low">{t('coaching.groups.ownerHolds')}</p>}
+                      {/* #39: the owner adds staff roles on top of a member's main role (not for the owner, who holds
+                          them all). Hidden before the migration (no staffRoles field) or without the IPC. */}
+                      {ownerChips && (
+                        <fieldset className="flex flex-wrap items-center justify-center gap-1.5">
+                          <legend className="sr-only">{t('coaching.groups.staffRoles.legend', { name: who })}</legend>
+                          <span className="gc-label mr-1" aria-hidden>{t('coaching.groups.staffRoles.label')}</span>
+                          {ASSIGNABLE_STAFF_ROLES.filter((r) => r !== m.role).map((r) => {
+                            const held = (m.staffRoles ?? []).includes(r)
+                            return (
+                              <ToggleChip key={r} pressed={held} disabled={busy !== null}
+                                onPressedChange={() => run(`staff-${m.userId}`, async () => {
                                   const current = (m.staffRoles ?? []).filter((x) => x !== m.role)
                                   const next: StaffRole[] = held ? current.filter((x) => x !== r) : [...current, r]
                                   await window.api.collabSetMemberStaffRoles!(g.id, m.userId, next)
                                   await reload()
-                                  toast({ title: t('coaching.groups.staffRoles.changed', { name: m.displayName || m.riotId || '—' }) })
-                                })}
-                              />
-                              {roleLabel(r)}
-                            </label>
-                          )
-                        })}
-                        {busy === `staff-${m.userId}` && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
-                      </fieldset>
-                    )}
+                                  toast({ title: t('coaching.groups.staffRoles.changed', { name: who }) })
+                                })}>
+                                {roleLabel(r)}
+                              </ToggleChip>
+                            )
+                          })}
+                          {busy === `staff-${m.userId}` && <Loader2 className="h-3 w-3 animate-spin text-ink-low" aria-hidden />}
+                        </fieldset>
+                      )}
+                    </div>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
 
               {/* #39: a player who is also manager (staff role) manages the Discord link too. */}
               {isChannelStaffRole(effectiveRoles(g.myRole, g.myStaffRoles)) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hextech-border-dim p-3">
-                  <div>
-                    <div className="text-sm font-medium text-hextech-text-bright">{t('discordUnlink.sectionTitle')}</div>
-                    <p className="text-xs text-hextech-text-dim">{t('discordUnlink.sectionHint')}</p>
-                  </div>
-                  <DiscordUnlinkButton groupId={g.id} groupName={g.name} />
-                </div>
+                <GamePanel title={t('discordUnlink.sectionTitle')} icon={<MessageSquare className="h-4 w-4" />} aside={<DiscordUnlinkButton groupId={g.id} groupName={g.name} />}>
+                  <p className="text-xs text-ink-low">{t('discordUnlink.sectionHint')}</p>
+                </GamePanel>
               )}
 
               {staff && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Select value={inviteRole[g.id] ?? 'player'} onValueChange={(v) => setInviteRole((p) => ({ ...p, [g.id]: v as Exclude<GroupRole, 'owner'> }))}>
-                    <SelectTrigger aria-label={t('a11y.inviteRole')} className="w-40"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="player">{roleLabel('player')}</SelectItem>
-                      <SelectItem value="analyst">{roleLabel('analyst')}</SelectItem>
-                      {g.myRole === 'owner' && <SelectItem value="coach">{roleLabel('coach')}</SelectItem>}
-                      {g.myRole === 'owner' && <SelectItem value="manager">{roleLabel('manager')}</SelectItem>}
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" variant="outline" onClick={() => invite(g)} disabled={busy !== null}>
-                    {busy === `invite-${g.id}` && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
-                    {t('coaching.groups.invite')}
-                  </Button>
-                  {invites[g.id] && (
-                    <span className="flex items-center gap-2 rounded border border-hextech-gold/40 px-2 py-1 font-mono text-sm text-hextech-gold">
-                      {invites[g.id]}
-                      <button title={t('coaching.groups.copy')} onClick={() => { navigator.clipboard.writeText(invites[g.id]); toast({ title: t('coaching.groups.copied') }) }}>
-                        <Copy className="h-3.5 w-3.5" />
-                      </button>
-                    </span>
-                  )}
-                  {invites[g.id] && <span className="text-xs text-hextech-text-dim">{t('coaching.groups.inviteHint')}</span>}
-                </div>
+                <GamePanel title={t('coaching.groups.inviteTitle')} icon={<Ticket className="h-4 w-4" />}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ChoiceRail label={t('a11y.inviteRole')} value={inviteRole[g.id] ?? 'player'}
+                      onChange={(v) => setInviteRole((p) => ({ ...p, [g.id]: v }))}
+                      options={([
+                        { id: 'player', label: roleLabel('player') },
+                        { id: 'analyst', label: roleLabel('analyst') },
+                        ...(g.myRole === 'owner' ? [{ id: 'coach', label: roleLabel('coach') }, { id: 'manager', label: roleLabel('manager') }] : []),
+                      ] as Array<{ id: Exclude<GroupRole, 'owner'>; label: string }>)} />
+                    <Button size="sm" onClick={() => invite(g)} disabled={busy !== null} className="gap-1.5">
+                      {busy === `invite-${g.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                      {t('coaching.groups.invite')}
+                    </Button>
+                    {invites[g.id] && (
+                      <CodeTicket code={invites[g.id]} copyLabel={t('coaching.groups.copy')}
+                        onCopy={() => { navigator.clipboard.writeText(invites[g.id]); toast({ title: t('coaching.groups.copied') }) }} />
+                    )}
+                  </div>
+                  {invites[g.id] && <p className="mt-2 text-xs text-ink-low">{t('coaching.groups.inviteHint')}</p>}
+                </GamePanel>
               )}
 
               {g.myRole !== 'owner' && (
-                <div className="space-y-2 rounded-lg border border-hextech-border-dim p-3">
-                  <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.sharing.title')}</div>
+                <GamePanel title={t('coaching.sharing.title')} className="space-y-2">
                   {([
                     ['shareReviews', 'coaching.sharing.reviews'],
                     ['shareStats', 'coaching.sharing.stats'],
@@ -412,15 +462,9 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                     const blocked = key === 'shareWellbeing' && consentApi && !wellbeingGranted && !g.sharing[key]
                     return (
                       <div key={key} className="space-y-1">
-                        <label className="flex items-center justify-between gap-3 text-sm text-hextech-text">
-                          <span>{t(label)}</span>
-                          <Switch
-                            checked={g.sharing[key]}
-                            disabled={busy !== null || blocked}
-                            onCheckedChange={(v) => sharing(g, { [key]: v })}
-                            aria-describedby={blocked ? `wb-consent-${g.id}` : undefined}
-                          />
-                        </label>
+                        <TogglePanel checked={g.sharing[key]} disabled={busy !== null || blocked} title={t(label)}
+                          describedBy={blocked ? `wb-consent-${g.id}` : undefined}
+                          onCheckedChange={(v) => sharing(g, { [key]: v })} />
                         {blocked && (
                           <p id={`wb-consent-${g.id}`} className="text-xs text-hextech-text-dim">
                             {t('wellbeing.consent.shareBlocked')}{' '}
@@ -435,7 +479,7 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                   {/* 03/12: my POV of the team sessions on YouTube (hidden until the server has it). */}
                   <PovConsentBlock groupId={g.id} disabled={busy !== null} riotStatus={g.members.find((m) => m.userId === myUserId)?.puuidStatus ?? null} onEnabled={(on) => setPovOn((m) => (m[g.id] === on ? m : { ...m, [g.id]: on }))} />
                   <p className="text-xs text-hextech-text-dim">{t(povOn[g.id] ? 'coaching.sharing.hintPov' : 'coaching.sharing.hint')}</p>
-                </div>
+                </GamePanel>
               )}
 
               <div className="flex justify-end">
@@ -456,7 +500,7 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
         )
       })}
       </div>
-      <div className="space-y-3 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-16.5rem)] xl:overflow-y-auto xl:pr-1">
+      <div className="space-y-3 xl:h-full xl:overflow-y-auto xl:pr-1">
       {active && active.kind === 'team' && hasStaffTags(active) && <WhoCanWhatCard />}
       <Card>
         <CardHeader>
@@ -469,14 +513,9 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create() }}>
             <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.create')}</div>
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('coaching.groups.namePlaceholder')} />
-            <div className="flex gap-2">
-              <Select value={kind} onValueChange={(v) => setKind(v as GroupKind)}>
-                <SelectTrigger aria-label={t('a11y.groupKind')} className="w-44"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="team">{t('coaching.kinds.team')}</SelectItem>
-                  <SelectItem value="coaching">{t('coaching.kinds.coaching')}</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap items-center gap-2">
+              <ChoiceRail label={t('a11y.groupKind')} value={kind} onChange={(v) => setKind(v)}
+                options={[{ id: 'team' as GroupKind, label: t('coaching.kinds.team') }, { id: 'coaching' as GroupKind, label: t('coaching.kinds.coaching') }]} />
               <Button type="submit" disabled={!name.trim() || busy !== null} className="gap-1">
                 {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {t('common.create')}
@@ -485,7 +524,7 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
           </form>
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (code.trim() && joinRiotId) join() }}>
             <div className="text-sm font-medium text-hextech-text-bright">{t('coaching.groups.join')}</div>
-            <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} placeholder="ABCD2345EF" />
+            <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} placeholder="ABCD2345EF" className="gc-code-input" aria-label={t('coaching.groups.join')} />
             {localRiotId ? (
               <p className="text-xs text-hextech-text-dim">{t('coaching.groups.joinAs', { riotId: localRiotId })}</p>
             ) : (

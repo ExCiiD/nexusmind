@@ -8,6 +8,7 @@ import type { AvailabilityException, AvailabilityRule, AttendeeScope, CalendarEv
 import type { GroupMember } from './collab'
 import { playsInGroup } from './permissions'
 import type { RosterEntry } from './trials'
+import type { Task } from './teamOps'
 
 const toMinutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
 
@@ -57,6 +58,33 @@ export function planningStarterIds(groupRoster: readonly RosterEntry[] | null, p
 export function planningPlayers(linkedStarterIds: string[], members: GroupMember[]): { ids: string[]; fromRoster: boolean } {
   if (linkedStarterIds.length > 0) return { ids: linkedStarterIds, fromRoster: true }
   return { ids: members.filter(playsInGroup).map((m) => m.userId), fromRoster: false }
+}
+
+/**
+ * 10/12/2026 (« Mes dispos » for the staff too): the staff members whose availability the staff reads next to the
+ * players' — owner, coaches, managers, analysts who do not play (a member who plays is already among the players).
+ * Shown after the players, tagged « Staff ».
+ */
+export function planningStaffIds(members: readonly GroupMember[], playerIds: readonly string[] = []): string[] {
+  return members.filter((m) => m.role !== 'player' && !playsInGroup(m) && !playerIds.includes(m.userId)).map((m) => m.userId)
+}
+
+/**
+ * 10/12/2026 (user request): the tasks with a due date shown in MY Planning, by day. Only the tasks assigned to me:
+ * the staff never sees other people's tasks in their own Planning (it would flood it), whatever their rights. A task
+ * without assignee or without due date is not shown; done tasks stay (drawn as done). Sorted: open first, then title.
+ */
+export function myTasksByDay(tasks: readonly Task[] | null | undefined, myUserId: string | null | undefined, dayKeys: readonly string[]): Map<string, Task[]> {
+  const out = new Map<string, Task[]>()
+  if (!myUserId || !tasks) return out
+  const days = new Set(dayKeys)
+  for (const task of tasks) {
+    const day = task.dueDate?.slice(0, 10)
+    if (task.assigneeId !== myUserId || !day || !days.has(day)) continue
+    out.set(day, [...(out.get(day) ?? []), task])
+  }
+  for (const list of out.values()) list.sort((x, y) => (x.status === y.status ? x.title.localeCompare(y.title) : x.status === 'open' ? -1 : 1))
+  return out
 }
 
 export type DayAvailability =

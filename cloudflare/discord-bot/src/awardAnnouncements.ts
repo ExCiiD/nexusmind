@@ -5,9 +5,16 @@
  * Posted once (discord_notifications_sent, key award:<week>:<puuid>); the card is deleted once posted. Never pings.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AWARD_CARD_SIZE, AWARD_CARDS_BUCKET, announcedWeekKey, awardAnnouncementText, awardCardPath, shouldAnnounce, winnersOf, type WeekAwardRow } from '../../../src/lib/awardAnnouncementCore'
+import { AWARD_CARDS_BUCKET, isAwardCardSize, announcedWeekKey, awardAnnouncementText, awardCardPath, shouldAnnounce, winnersOf, type WeekAwardRow } from '../../../src/lib/awardAnnouncementCore'
 import { markNotifiedOnce } from '../../../src/lib/discordBotCore'
 import { postChannelMessage, postChannelMessageWithFile } from './discordApi'
+
+/**
+ * 06/12 (second Midjourney batch): the header picture of the week's awards (podium lines, no text: the post writes it),
+ * served by the showcase site (site/public/assets/art/discord-awards.webp, built by scripts/build-assets-06-12.cjs).
+ */
+export const AWARDS_HEADER_URL = 'https://asc3nd.app/assets/art/discord-awards.webp'
+export const AWARDS_HEADER_TEXT = '**Cadres de la semaine**'
 
 /** The display name of a group's player by puuid: member, then guest, else « Un joueur ». */
 async function nameOf(sb: SupabaseClient, groupId: string, puuid: string): Promise<string> {
@@ -37,6 +44,10 @@ export async function announceWeeklyAwards(
     if (!shouldAnnounce(now.getTime(), week, !!card)) continue
     // Marked before posting, like every other post of the bot: a failed post is never repeated in a loop.
     if (!(await markNotifiedOnce(sb, guild.guildId, 'notification', `award:${week}:${w.puuid}`))) continue
+    // 06/12: once per week and server, the header goes before the first winner's post.
+    if (await markNotifiedOnce(sb, guild.guildId, 'notification', `award-header:${week}`)) {
+      await postChannelMessage(botToken, guild.notifyChannelId, AWARDS_HEADER_TEXT, { noMentions: true, imageUrl: AWARDS_HEADER_URL })
+    }
     const text = awardAnnouncementText(await nameOf(sb, guild.groupId, w.puuid), w)
     // Cyber AC3 (05/12): the bucket only checks the declared type; the file is the winner's. Posted only when it really
     // is a PNG (signature), else the text alone.
@@ -52,7 +63,8 @@ export async function announceWeeklyAwards(
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 /**
  * A real PNG (signature) of exactly the card's size (Cyber AM2, 05/12: since 20261205210000 any member may store a
- * winner's card; the app always draws AWARD_CARD_SIZE, so anything else was not drawn by the app). The IHDR chunk is
+ * winner's card; the app draws only isAwardCardSize: 480 wide, the card's height plus its frame's crown since 10/12,
+ * transparent outside the card; anything else was not drawn by the app). The IHDR chunk is
  * always first: its width and height are big-endian at bytes 16 and 20.
  */
 function isPng(bytes: ArrayBuffer): boolean {
@@ -61,7 +73,7 @@ function isPng(bytes: ArrayBuffer): boolean {
   if (!PNG_SIGNATURE.every((b, i) => head[i] === b)) return false
   if (String.fromCharCode(head[12], head[13], head[14], head[15]) !== 'IHDR') return false
   const view = new DataView(bytes, 16, 8)
-  return view.getUint32(0) === AWARD_CARD_SIZE.width && view.getUint32(4) === AWARD_CARD_SIZE.height
+  return isAwardCardSize(view.getUint32(0), view.getUint32(4))
 }
 
 /**

@@ -271,29 +271,60 @@ export interface FollowupKpiDef {
   format: 'pct' | 'num' | 'signed'
   decimals: 0 | 1 | 2
   better: 'up' | 'down'
+  /** 10/12 (« Ajouter un KPI suivi », searchable picker): its group and what its number is. */
+  category?: FollowupKpiCategory
+  unit?: FollowupKpiUnit
 }
+
+export type FollowupKpiCategory = 'result' | 'objectives' | 'gold' | 'fights' | 'vision' | 'map'
+export const FOLLOWUP_KPI_CATEGORIES: readonly FollowupKpiCategory[] = ['result', 'objectives', 'gold', 'fights', 'vision', 'map']
+/** pct = %, gold = gold, perGame = per game, perMin = per minute, ratio = a ratio (KDA), score = a score. */
+export type FollowupKpiUnit = 'pct' | 'gold' | 'perGame' | 'perMin' | 'ratio' | 'score'
 
 export const FOLLOWUP_KPI_CATALOG: readonly FollowupKpiDef[] = [
   // Stats collectives (team.collective.kpi.*)
-  { key: 'winRate', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.wr', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'kda', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.kda', format: 'num', decimals: 1, better: 'up' },
-  { key: 'goldPerMin', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.gm', format: 'num', decimals: 0, better: 'up' },
-  { key: 'damagePerMin', source: 'collective', scope: 'team', labelKey: 'playerSheet.dmgMin', format: 'num', decimals: 0, better: 'up' },
-  { key: 'visionPerGame', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.vs', format: 'num', decimals: 1, better: 'up' },
-  // Session sheets, team block (team.collective.sheets.*)
-  { key: 'goldLead10', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '10:00', format: 'signed', decimals: 0, better: 'up' },
-  { key: 'goldLead15', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '15:00', format: 'signed', decimals: 0, better: 'up' },
-  { key: 'goldLead20', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '20:00', format: 'signed', decimals: 0, better: 'up' },
-  { key: 'fightConversion', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.conversion', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'firstBlood', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.blood', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'firstTower', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.tower', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'firstDragon', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.dragon', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'firstHerald', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.herald', format: 'pct', decimals: 0, better: 'up' },
-  { key: 'dragonsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.dragons', format: 'num', decimals: 1, better: 'up' },
-  { key: 'grubsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.grubs', format: 'num', decimals: 1, better: 'up' },
-  { key: 'heraldsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.herald', format: 'num', decimals: 1, better: 'up' },
-  { key: 'baronsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.baron', format: 'num', decimals: 1, better: 'up' },
-  { key: 'towersPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.towers', format: 'num', decimals: 1, better: 'up' },
+  { key: 'winRate', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.wr', format: 'pct', decimals: 0, better: 'up', category: 'result', unit: 'pct' },
+  { key: 'kda', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.kda', format: 'num', decimals: 1, better: 'up', category: 'fights', unit: 'ratio' },
+  { key: 'goldPerMin', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.gm', format: 'num', decimals: 0, better: 'up', category: 'gold', unit: 'perMin' },
+  { key: 'damagePerMin', source: 'collective', scope: 'team', labelKey: 'playerSheet.dmgMin', format: 'num', decimals: 0, better: 'up', category: 'fights', unit: 'perMin' },
+  { key: 'visionPerGame', source: 'collective', scope: 'team', labelKey: 'team.collective.kpi.vs', format: 'num', decimals: 1, better: 'up', category: 'vision', unit: 'score' },
+  // 10/12: the Stats collectives v2 figures (teamRecapCore, over every game played together)
+  { key: 'deathsPerGame', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.deathsPerGame', format: 'num', decimals: 1, better: 'down', category: 'fights', unit: 'perGame' },
+  { key: 'wardsPlaced', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wardsPlaced', format: 'num', decimals: 1, better: 'up', category: 'vision', unit: 'perGame' },
+  { key: 'wardsKilled', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wardsKilled', format: 'num', decimals: 1, better: 'up', category: 'vision', unit: 'perGame' },
+  { key: 'recap.wrBlue', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrBlue', format: 'pct', decimals: 0, better: 'up', category: 'result', unit: 'pct' },
+  { key: 'recap.wrRed', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrRed', format: 'pct', decimals: 0, better: 'up', category: 'result', unit: 'pct' },
+  { key: 'recap.dragonShare', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.dragonShare', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.grubsShare', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.grubsShare', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.heraldShare', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.heraldShare', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.baronShare', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.baronShare', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.towerShare', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.towerShare', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.wrFirstDragon', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrFirstDragon', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.wrHerald', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrHerald', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.wrGrubs', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrGrubs', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.wrSoul', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.wrSoul', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'recap.baronEfficiency', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.baronEfficiency', format: 'num', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'recap.elderEfficiency', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.elderEfficiency', format: 'num', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'recap.enemyJungleEarly', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.enemyJungleEarly', format: 'pct', decimals: 0, better: 'up', category: 'map', unit: 'pct' },
+  { key: 'recap.riverEarly', source: 'collective', scope: 'team', labelKey: 'followup.kpiCat.k.riverEarly', format: 'pct', decimals: 0, better: 'up', category: 'map', unit: 'pct' },
+  // Session sheets, team block (team.collective.sheets.*); 10/12: over every game with a timeline (Parties)
+  { key: 'goldLead10', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '10:00', format: 'signed', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'goldLead15', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '15:00', format: 'signed', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'goldLead20', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '20:00', format: 'signed', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'recap.goldLead25', source: 'collective', scope: 'team', labelKey: 'team.collective.sheets.gold', labelSuffix: '25:00', format: 'signed', decimals: 0, better: 'up', category: 'gold', unit: 'gold' },
+  { key: 'fightConversion', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.conversion', format: 'pct', decimals: 0, better: 'up', category: 'fights', unit: 'pct' },
+  { key: 'firstBlood', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.blood', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'firstTower', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.tower', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'firstDragon', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.dragon', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'firstHerald', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.first.herald', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'dragonsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.dragons', format: 'num', decimals: 1, better: 'up', category: 'objectives', unit: 'perGame' },
+  { key: 'grubsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.grubs', format: 'num', decimals: 1, better: 'up', category: 'objectives', unit: 'perGame' },
+  { key: 'heraldsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.herald', format: 'num', decimals: 1, better: 'up', category: 'objectives', unit: 'perGame' },
+  { key: 'baronsPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.baron', format: 'num', decimals: 1, better: 'up', category: 'objectives', unit: 'perGame' },
+  { key: 'towersPerGame', source: 'sheet', scope: 'team', labelKey: 'team.collective.sheets.obj.towers', format: 'num', decimals: 1, better: 'up', category: 'objectives', unit: 'perGame' },
+  { key: 'prepPct', source: 'sheet', scope: 'team', labelKey: 'team.lot20.recap.prep', format: 'pct', decimals: 0, better: 'up', category: 'objectives', unit: 'pct' },
+  { key: 'isolatedDeaths', source: 'sheet', scope: 'team', labelKey: 'team.lot20.recap.deaths', format: 'num', decimals: 1, better: 'down', category: 'fights', unit: 'perGame' },
+  { key: 'isolatedDeathsEarly', source: 'sheet', scope: 'team', labelKey: 'followup.kpiCat.k.isolatedDeathsEarly', format: 'num', decimals: 1, better: 'down', category: 'fights', unit: 'perGame' },
   // Session sheets, a player's tiles (playerSheet.*)
   { key: 'player.kda', source: 'sheet', scope: 'player', labelKey: 'playerSheet.kda', format: 'num', decimals: 2, better: 'up' },
   { key: 'player.csPerMin', source: 'sheet', scope: 'player', labelKey: 'playerSheet.csMin', format: 'num', decimals: 1, better: 'up' },
@@ -320,6 +351,16 @@ export interface FollowupKpiSeries {
   }>
   /** The signed-in player's own curve for each player-scope key of the catalogue ('player.kda'…), empty for the staff. */
   mine: Record<string, Array<number | null>>
+  /**
+   * 10/12 (« Ajouter un KPI suivi »): every team KPI of the catalogue, weekly (same weeks), so the picker shows a KPI's
+   * current value and trend before it is followed. Absent from an older backend.
+   */
+  catalog?: Record<string, Array<number | null>>
+  /** 10/12: the heatmap carousel (Cette semaine): this week's maps and the same over the weeks before it. */
+  heats?: {
+    thisWeek: ReturnType<typeof import('./teamRecapCore').heatSetsBySide>
+    before: ReturnType<typeof import('./teamRecapCore').heatSetsBySide>
+  }
 }
 
 /** What I may do in the tab: canEdit (coach, owner) writes, canView (whole staff) reads the staff data. */
@@ -418,7 +459,7 @@ export interface TeamFollowupApi {
    * collectives tab reads, local team on the desktop, cloud team on the web). Default 6 weeks. Heavy on the first call
    * (match bodies, cache first), kept 5 min.
    */
-  followupKpiSeries: (groupId: string, teamId: string, opts?: { weeks?: number; refresh?: boolean }) => Promise<FollowupKpiSeries>
+  followupKpiSeries: (groupId: string, teamId: string, opts?: { weeks?: number; refresh?: boolean; filters?: import('./collectiveFilterStore').CollectiveFilters }) => Promise<FollowupKpiSeries>
   /** The 30 latest VOD comments with a moment, newest first. */
   followupVodMoments: (groupId: string) => Promise<VodMoment[]>
 }

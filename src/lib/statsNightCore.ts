@@ -270,7 +270,8 @@ export interface StatsNight {
   sitting: ReturnType<typeof bySitting>
   duo: DuoLine[]
   /** Team synergy (pairs in the team's games together): LobbyForm.pairs, given here too when a group is asked. */
-  teamPairs: Array<{ a: string; b: string; games: number; wins: number; winRate: number | null }>
+  /** `a`/`b`: stats player keys; `aName`/`bName`: the roster's display names (05/12: the screen showed raw keys). */
+  teamPairs: Array<{ a: string; b: string; aName?: string | null; bName?: string | null; games: number; wins: number; winRate: number | null }>
   objectives: WeekObjectives[]
   fetchedAt: string
 }
@@ -310,4 +311,11 @@ export function buildStatsNight(input: {
     objectives: objectivesByWeek(input.reviews ?? [], { since: seasonStartMs(now), tzOffsetMin: tz }),
     fetchedAt: new Date(now).toISOString(),
   }
+}
+
+/** The roster's display names on each team pair (the pairs carry stats player keys only). */
+export function pairsWithNames(roster: ReadonlyArray<{ key: string | null; displayName: string; riotId: string | null }>, pairs: StatsNight['teamPairs']): StatsNight['teamPairs'] {
+  const names = new Map<string, string>()
+  for (const r of roster) if (r.key) names.set(r.key, r.displayName || r.riotId?.split('#')[0] || '')
+  return pairs.map((p) => ({ ...p, aName: names.get(p.a) || null, bName: names.get(p.b) || null }))
 }

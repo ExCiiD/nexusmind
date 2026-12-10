@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   TIERS, fmtClock, pipsOf, tierSegments,
   type MistakeOccurrence, type MistakeTier, type TierCounts, type TierFilter, type TierKey, type TierReason,
@@ -149,5 +150,24 @@ export function TierLegend({ showTrivial, color = LEGEND_COLOR }: { showTrivial:
         </li>
       ))}
     </ul>
+  )
+}
+
+/** The labs' filters (contre-audit 10/12): the app's select instead of the native one; '' (any) is kept as a value. */
+const ANY = '__any'
+export function LabFilterSelect({ id, label, value, onChange, options }: {
+  id: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: ReadonlyArray<{ value: string; label: string }>
+}) {
+  return (
+    <Select value={value === '' ? ANY : value} onValueChange={(v) => onChange(v === ANY ? '' : v)}>
+      <SelectTrigger id={id} aria-label={label} className="h-8 w-auto gap-2 px-2.5 text-[13px]"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {options.map((o) => <SelectItem key={o.value || ANY} value={o.value === '' ? ANY : o.value}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
   )
 }

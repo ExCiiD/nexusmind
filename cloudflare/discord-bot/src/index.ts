@@ -12,6 +12,7 @@ import {
 import {
   listGuildsWithNotifyChannel, markNotifiedOnce, listRecentTeamNotifications, resolveDisplayNames, listRecentAnnouncements,
   listPendingDirectNotifications, markDirectMessageSent, directMessageText,
+  wellbeingRecoveryButtons, parseWellbeingButton, wellbeingAnswerReply,
 } from '../../../src/lib/discordBotCore'
 import { listEvents, listAvailabilityRules, listAvailabilityExceptions, findCommonAvailability } from '../../../src/lib/calendarCore'
 import { describeMatch, listScrimsForGroup } from '../../../src/lib/scrimsCore'
@@ -28,7 +29,7 @@ export interface Env {
   ACCESS_REQUESTS_CHANNEL_ID?: string
 }
 
-const InteractionType = { PING: 1, APPLICATION_COMMAND: 2 } as const
+const InteractionType = { PING: 1, APPLICATION_COMMAND: 2, MESSAGE_COMPONENT: 3 } as const
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -45,6 +46,21 @@ export default {
 
     const interaction = JSON.parse(rawBody) as Interaction & { type: number }
     if (interaction.type === InteractionType.PING) return jsonResponse({ type: 1 })
+    // 07/12: « Tu vas mieux ? » buttons in a DM. The answer is saved for the Ascend account linked to the Discord user
+    // who clicked (answer_wellbeing_recovery_discord checks it is the alert's player), never for the message's owner.
+    if (interaction.type === InteractionType.MESSAGE_COMPONENT) {
+      const button = parseWellbeingButton((interaction.data as { custom_id?: unknown } | undefined)?.custom_id)
+      const clicker = interaction.user?.id ?? interaction.member?.user?.id
+      if (!button || !clicker) return jsonResponse({ type: 4, data: { content: 'Unsupported interaction.', flags: 64 } })
+      const { data, error } = await adminClient(env).rpc('answer_wellbeing_recovery_discord',
+        { p_discord_user: clicker, p_alert: button.alertId, p_answer: button.answer })
+      const code = error ? (/ALERT_CLOSED/.test(error.message) ? 'ALERT_CLOSED' : 'FAILED') : null
+      if (error) console.error('[discord-bot] wellbeing answer failed', error.message)
+      // 7 = UPDATE_MESSAGE: the buttons go, the reply takes their place (when it failed, they stay for a retry).
+      return code === 'FAILED'
+        ? jsonResponse({ type: 4, data: { content: wellbeingAnswerReply(null, code), flags: 64 } })
+        : jsonResponse({ type: 7, data: { content: wellbeingAnswerReply(typeof data === 'string' ? data : null, code), components: [] } })
+    }
     if (interaction.type !== InteractionType.APPLICATION_COMMAND || !interaction.data) return jsonResponse({ type: 4, data: { content: 'Unsupported interaction.' } })
 
     const sb = adminClient(env)
@@ -96,7 +112,10 @@ export default {
     try {
       for (const n of await listPendingDirectNotifications(sb, dayAgo.toISOString())) {
         if (!(await markDirectMessageSent(sb, n.id))) continue
-        if (n.discordUserId) await sendDirectMessage(env.DISCORD_BOT_TOKEN, n.discordUserId, directMessageText(n))
+        if (n.discordUserId) {
+          const alertId = n.type === 'wellbeing_recovery_check' && typeof n.data.alertId === 'string' ? n.data.alertId : null
+          await sendDirectMessage(env.DISCORD_BOT_TOKEN, n.discordUserId, directMessageText(n), alertId ? wellbeingRecoveryButtons(alertId) : undefined)
+        }
       }
     } catch (err) {
       console.error('[discord-bot] direct messages failed', (err as Error)?.message)

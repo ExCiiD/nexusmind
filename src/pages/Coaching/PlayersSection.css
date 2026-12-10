@@ -1,0 +1,35 @@
+/*
+ * Coaching › Joueurs › Plan et objectifs, 07/12 (user: « formulaire encore trop générique »): assigned objectives as
+ * cards (their state and due date on them) and the assignment as a step composer. Theme tokens only.
+ */
+.ao-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 10px 15px;
+  border: 1px solid var(--rule); border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); overflow: hidden;
+}
+.ao-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+.ao-card[data-state='done'] { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.ao-card[data-state='done']::before { background: var(--win); }
+.ao-card[data-state='late']::before { background: var(--grave); }
+.ao-card[data-state='late'] { border-color: color-mix(in oklab, var(--grave) 45%, var(--rule)); }
+.ao-due {
+  flex: none; padding: 1px 7px; border-radius: 5px; font: 700 11px var(--font-mono, ui-monospace, monospace);
+  color: var(--text-hi); background: color-mix(in srgb, var(--text-low) 16%, transparent);
+}
+.ao-card[data-state='late'] .ao-due { color: var(--grave); background: color-mix(in srgb, var(--grave) 14%, transparent); }
+.ao-state {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); transition: filter 120ms;
+}
+.ao-state:hover { filter: brightness(1.2); }
+.ao-state:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ao-card[data-state='done'] .ao-state { color: var(--win); background: color-mix(in srgb, var(--win) 12%, transparent); }
+.ao-card[data-state='late'] .ao-state { color: var(--grave); background: color-mix(in srgb, var(--grave) 12%, transparent); }
+
+.ao-composer { display: flex; flex-direction: column; gap: 14px; }
+.ao-step { display: flex; flex-direction: column; gap: 6px; }
+.ao-step-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-hi); }
+.ao-step-label > span {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  font: 800 10px var(--font-mono, ui-monospace, monospace); color: var(--on-accent); background: var(--accent);
+}

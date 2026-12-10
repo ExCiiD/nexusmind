@@ -308,9 +308,18 @@ function checklistOf(v: unknown): ScrimNotes['checklist'] {
 const SESSION_COLS = 'id, group_id, calendar_event_id, status, responsible_user_ids, started_at, ended_at, created_at'
 // The session's copy of its slot (migration 20261120110436): kept when the slot is deleted after the session started.
 const SNAPSHOT_COLS = 'event_id, event_kind, event_title, event_starts_at, event_ends_at'
+// Sessions d'équipe non planifiées (10/12): no slot ever, so never « slot deleted ».
+const UNPLANNED_COLS = 'unplanned, created_by'
+/** An unplanned session has no slot, hence no title of its own: every screen reads this one (French UI, like the slots' titles). */
+export const UNPLANNED_TITLE = 'Session d’équipe non planifiée'
+const unplannedFields = (s: any): { unplanned?: true; createdBy?: string | null } =>
+  s.unplanned === true ? { unplanned: true, createdBy: (s.created_by ?? null) as string | null } : {}
 
 /** Sessions with their slot's copy when the column exists, without it before migration 20261120110436. */
 async function selectSessions(build: (cols: string) => PromiseLike<{ data: any; error: any }>): Promise<{ data: any; error: any }> {
+  // 10/12: the unplanned flag and its creator (migration 20261210170000), when applied.
+  const withFlag = await build(`${SESSION_COLS}, ${SNAPSHOT_COLS}, ${UNPLANNED_COLS}`)
+  if (!isMissingColumn(withFlag.error)) return withFlag
   const res = await build(`${SESSION_COLS}, ${SNAPSHOT_COLS}`)
   return isMissingColumn(res.error) ? build(SESSION_COLS) : res
 }
@@ -399,7 +408,7 @@ export async function listTeamSessionHistory(sb: SupabaseClient, uid: string, gr
       sessionId: s.id,
       calendarEventId: slot.eventId,
       kind,
-      title: slot.title,
+      title: slot.title || (s.unplanned === true ? UNPLANNED_TITLE : ''),
       opponent: scrim?.opponent ?? myGames.find((g: any) => g.enemy_team_name)?.enemy_team_name ?? null,
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
@@ -411,7 +420,8 @@ export async function listTeamSessionHistory(sb: SupabaseClient, uid: string, gr
       objectives: counted,
       hasNotes: !!(scrim?.prep_notes || scrim?.review_notes) || (feedback.data ?? []).some((f: any) => f.session_id === s.id),
       review: sessionReviews.some((r: any) => r.status === 'done') ? 'done' : sessionReviews.some((r: any) => r.status !== 'deferred') ? 'pending' : 'none',
-      ...(slot.deleted ? { eventDeleted: true } : {}),
+      ...(slot.deleted && s.unplanned !== true ? { eventDeleted: true } : {}),
+      ...unplannedFields(s),
     }
     if (kind === 'meeting') {
       const concerned = meetingConcerned(slot.scope, memberList, invitees)
@@ -476,7 +486,7 @@ export async function getTeamSessionHistoryDetail(sb: SupabaseClient, sessionId:
       sessionId: s.id,
       calendarEventId: slot.eventId,
       kind,
-      title: slot.title,
+      title: slot.title || (s.unplanned === true ? UNPLANNED_TITLE : ''),
       opponent: sc?.opponent ?? games.find((g) => g.enemyTeamName)?.enemyTeamName ?? null,
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
@@ -485,7 +495,8 @@ export async function getTeamSessionHistoryDetail(sb: SupabaseClient, sessionId:
       losses: games.filter((g) => g.win === false).length,
       responsibleUserIds: s.responsible_user_ids ?? [],
       status: s.status as TeamSessionStatus,
-      ...(slot.deleted ? { eventDeleted: true } : {}),
+      ...(slot.deleted && s.unplanned !== true ? { eventDeleted: true } : {}),
+      ...unplannedFields(s),
     },
     games,
     whole: buildWholeSession(games),

@@ -141,6 +141,19 @@
 .foot-list { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .foot-list a { color: var(--text); }
 .foot-list a:hover { color: var(--text-hi); }
+/* 06/12 (second Midjourney batch): each function's section opens on its own picture, a faint grid crossed by one accent
+   line. The picture is a band in the section's top padding only, its line in the middle of that band: the line never
+   crosses the heading or the text (decision (d) of the Chief's review). It replaces the 1 px rule between sections. */
+.sec-art { position: relative; isolation: isolate; }
+.sec-art::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: clamp(3.5rem, 7vw, 5.5rem); background: var(--sec-art) center / cover no-repeat; opacity: 0.85; }
+.sec + .sec-art > .wrap::before { border-top: 0; }
+.sec-art--revue { --sec-art: url('/assets/art/section-revue.webp'); }
+.sec-art--stats { --sec-art: url('/assets/art/section-stats.webp'); }
+.sec-art--planning { --sec-art: url('/assets/art/section-planning.webp'); }
+.sec-art--equipe { --sec-art: url('/assets/art/section-equipe.webp'); }
+/* The footer: the gold horizon line on its top edge, above the brand and the links. */
+.foot-art { position: relative; isolation: isolate; border-top: 0; padding-top: 3.5rem; }
+.foot-art::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 2.5rem; background: url('/assets/art/footer-horizon.webp') center / cover no-repeat; }
 .riot-notice { margin-top: 2rem; max-width: 60rem; font-size: 0.75rem; font-weight: 500; line-height: 1.55; color: var(--text-low); }
 .riot-notice + .riot-notice { margin-top: 0.75rem; }
 
@@ -150,6 +163,10 @@
 .legal h2 { margin-top: 2.5rem; font-size: clamp(1.375rem, 2.6vw, 1.75rem); }
 .legal h3 { margin-top: 1.5rem; }
 .legal p, .legal ul, .legal ol { margin-top: 0.875rem; max-width: 44em; }
+/* 10/12/2026 (Cyber IP1): the /invite page's notice for a team link. */
+.invite-team { margin: 1.25rem 0 1rem; max-width: 44em; padding: 0.875rem 1rem; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.invite-team strong { display: block; font-family: var(--condensed); font-size: 1.0625rem; color: var(--accent); }
+.legal .invite-team p { margin-top: 0.375rem; color: var(--text-hi); }
 .legal ul, .legal ol { padding-left: 1.25rem; }
 .legal li + li { margin-top: 0.375rem; }
 .legal a { text-decoration: underline; text-underline-offset: 0.22em; }

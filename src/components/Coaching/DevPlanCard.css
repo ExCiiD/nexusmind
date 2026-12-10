@@ -1,0 +1,73 @@
+/*
+ * Development plan, 07/12 (user: « formulaire encore trop générique ici »): the axes as cards whose look is their state,
+ * and the 1:1 points as a timeline with a chat-like composer. Theme tokens only.
+ */
+.dp-axis {
+  position: relative;
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
+  overflow: hidden;
+}
+.dp-axis::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rule-strong); }
+.dp-axis[data-status='active'] { border-color: color-mix(in oklab, var(--accent) 45%, var(--rule)); }
+.dp-axis[data-status='active']::before { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.dp-axis[data-status='done'] { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.dp-axis[data-status='done']::before { background: var(--win); }
+.dp-axis[data-status='done'] .dp-axis-target, .dp-axis[data-status='done'] .dp-axis-quote { color: var(--text-low); }
+.dp-axis[data-status='dropped'] { opacity: 0.55; }
+.dp-axis[data-status='dropped'] .dp-axis-name, .dp-axis[data-status='dropped'] .dp-axis-target { text-decoration: line-through; }
+.dp-axis[data-status='draft'] { border-style: dashed; }
+.dp-axis-name {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: 0.02em; color: var(--text-hi);
+}
+.dp-axis-target { font-size: 13px; color: var(--text); }
+.dp-axis-quote { margin: 0; padding-left: 10px; border-left: 2px solid var(--rule-strong); font-size: 12.5px; font-style: italic; color: var(--text); }
+.dp-axis-state { margin-top: auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-low); }
+.dp-axis[data-status='active'] .dp-axis-state { color: var(--accent); }
+.dp-axis[data-status='done'] .dp-axis-state { color: var(--win); }
+.dp-axis-add {
+  align-items: center; justify-content: center; gap: 6px;
+  border-style: dashed; color: var(--text-low); font-size: 13px; font-weight: 600;
+  transition: border-color 140ms, color 140ms;
+}
+.dp-axis-add::before { display: none; }
+.dp-axis-add:hover { border-color: var(--accent); color: var(--text-hi); }
+.dp-axis-add:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+/* 1:1 timeline */
+.dp-checkins { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.dp-timeline { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 0 0 18px; list-style: none; }
+.dp-timeline::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--rule-strong); }
+.dp-tl-item { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.dp-tl-dot {
+  position: absolute; left: -18px; top: 4px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent);
+}
+.dp-tl-dot[data-new] { border-style: dashed; border-color: var(--text-low); }
+.dp-tl-date { font: 600 11px var(--font-mono, ui-monospace, monospace); letter-spacing: 0.04em; color: var(--text-low); }
+.dp-tl-note { font-size: 13px; color: var(--text); white-space: pre-wrap; }
+.dp-composer {
+  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px;
+  border: 1px solid var(--rule-strong); border-radius: 18px; background: color-mix(in srgb, var(--ground) 60%, transparent);
+  transition: border-color 140ms;
+}
+.dp-composer:focus-within { border-color: var(--accent); }
+.dp-composer textarea {
+  flex: 1; min-height: 24px; max-height: 160px; resize: none; padding: 4px 0;
+  border: 0; outline: none; background: transparent; font-size: 13px; line-height: 18px; color: var(--text-hi);
+}
+.dp-composer textarea::placeholder { color: var(--text-low); }
+.dp-send {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); transition: opacity 120ms, transform 120ms;
+}
+.dp-send:disabled { opacity: 0.35; cursor: not-allowed; }
+.dp-send:not(:disabled):hover { transform: scale(1.05); }
+.dp-send:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

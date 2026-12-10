@@ -2,13 +2,15 @@ import { Outlet } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { SkipLink } from './SkipLink'
 import { RecorderStatus } from './RecorderStatus'
+import { NoticeDock } from './NoticeDock'
+import { GuidedTour } from '@/components/Tour/GuidedTour'
 
 export function AppLayout() {
   return (
     <div className="ascend-texture-bg flex h-screen overflow-hidden">
       <SkipLink />
       {/* Fixed drag region at the top of the main area (outside the scroll container) */}
-      <div className="app-drag-region fixed top-0 right-0 h-9 z-50" style={{ left: '232px' }} />
+      <div className="app-drag-region fixed top-0 right-0 h-9 z-dock" style={{ left: '232px' }} />
       <Sidebar />
       {/* The 36px top band stays put (it sits under the window controls and
           the drag region); only the content below it scrolls, so nothing
@@ -18,7 +20,11 @@ export function AppLayout() {
         <div data-scroll-root className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-4">
           <Outlet />
         </div>
+        {/* 07/12: notices and toasts sit here, below the page, never over it. */}
+        <NoticeDock />
       </main>
+      {/* 10/12: the guided tour (first launch, or replayed from Help). */}
+      <GuidedTour />
     </div>
   )
 }

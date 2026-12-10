@@ -1,0 +1,53 @@
+{
+ "sections": [],
+ "pools": [
+  {
+   "name": "1A",
+   "standings": [
+    {
+     "name": "Origins Nebula",
+     "rank": 1,
+     "wins": 5,
+     "losses": 0,
+     "points": null
+    },
+    {
+     "name": "Vieux rouillés",
+     "rank": 2,
+     "wins": 3,
+     "losses": 2,
+     "points": null
+    },
+    {
+     "name": "Looney Clowns",
+     "rank": 3,
+     "wins": 3,
+     "losses": 2,
+     "points": null
+    },
+    {
+     "name": "GENESIS PULSAR",
+     "rank": 4,
+     "wins": 2,
+     "losses": 3,
+     "points": null
+    },
+    {
+     "name": "La Chapelle Flistine",
+     "rank": 5,
+     "wins": 1,
+     "losses": 4,
+     "points": null
+    },
+    {
+     "name": "Expedition 60",
+     "rank": 6,
+     "wins": 1,
+     "losses": 4,
+     "points": null
+    }
+   ],
+   "rounds": []
+  }
+ ]
+}

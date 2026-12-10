@@ -49,6 +49,24 @@ export function GoldCurve({ curve, markers, width = 520, height = 132, showGlyph
   const d = curve.map((p, i) => `${i ? 'L' : 'M'}${x(p.tSec).toFixed(1)} ${y(p.gap).toFixed(1)}`).join(' ')
   const area = `${d} L${x(curve[curve.length - 1].tSec).toFixed(1)} ${zero.toFixed(1)} L${x(curve[0].tSec).toFixed(1)} ${zero.toFixed(1)} Z`
   const above = `${id}-above`, below = `${id}-below`
+  // Contre-audit N7 (10/12): each glyph + timer label stays inside the frame (anchored to the edge it is near) and two
+  // labels never cover each other (the later one goes under its point when the place above is taken).
+  const labels: Array<{ x: number; y: number; anchor: 'start' | 'middle' | 'end' } | null> = []
+  const placed: Array<{ l: number; r: number; y: number }> = []
+  markers.forEach((m) => {
+    const g = goldAtCurve(curve, m.tSec)
+    if (g == null) { labels.push(null); return }
+    const cx = x(m.tSec), cy = y(g)
+    const w = (SEVERITY[m.level].glyph.length + 1 + mm(m.tSec).length) * 6.6
+    const anchor = cx > width - w / 2 - 1 ? 'end' : cx < w / 2 + 1 ? 'start' : 'middle'
+    const lx = anchor === 'end' ? width - 1 : anchor === 'start' ? 1 : cx
+    const l = anchor === 'end' ? lx - w : anchor === 'start' ? lx : lx - w / 2
+    const free = (ty: number) => !placed.some((p) => p.l < l + w && l < p.r && Math.abs(p.y - ty) < 12)
+    const up = Math.max(11, cy - 10), down = Math.min(height - padBottom - 2, cy + 19)
+    const ty = free(up) ? up : free(down) ? down : up
+    placed.push({ l, r: l + w, y: ty })
+    labels.push({ x: lx, y: ty, anchor })
+  })
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="gold" style={{ width: '100%', height: 'auto' }}>
       <defs>
@@ -71,8 +89,8 @@ export function GoldCurve({ curve, markers, width = 520, height = 132, showGlyph
         const point = (
           <>
             {m.label && <title>{`${mm(m.tSec)} · ${m.label}`}</title>}
-            {showGlyphs && (
-              <text x={cx} y={Math.max(11, cy - 10)} textAnchor="middle" fontSize="11" fontWeight="700" fill={def.color}>
+            {showGlyphs && labels[i] && (
+              <text x={labels[i]!.x} y={labels[i]!.y} textAnchor={labels[i]!.anchor} fontSize="11" fontWeight="700" fill={def.color}>
                 {def.glyph} {mm(m.tSec)}
               </text>
             )}

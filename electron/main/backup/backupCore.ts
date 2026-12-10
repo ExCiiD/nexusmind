@@ -126,6 +126,8 @@ const TABLES: TableSpec[] = [
     existing: (r, c) => ({ userId: c.localUserId, problemId: r.problemId, day: r.day }),
   },
   { model: 'CoachingExperiment', userField: 'userId' },
+  // 06/12: the staff XP ledger (staffXp.ts), so a restored profile is not paid twice for the same action.
+  { model: 'StaffXpEntry', userField: 'userId', existing: (r, c) => ({ userId: c.localUserId, action: r.action, objectId: r.objectId }) },
   {
     model: 'MistakeTagTuning',
     userField: 'userId',

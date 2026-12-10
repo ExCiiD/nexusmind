@@ -467,29 +467,36 @@ export function SessionPage() {
 
     if (sheetParams.get('sheet') === '1') return <SoloPlayerSheet games={activeSession.games} sessionId={activeSession.id} onBack={() => navigate('/session')} />
 
+    // Under 1280 px: three tabs (games, the assistant's brief, the side column laid out on two columns over the whole
+    // width). From 1280 px (audit v2, 07/12: the left column was empty, the rail was cut): no tabs, the games then the
+    // brief in the left column, the rail compacted (paired buttons, end/cancel on one row) so it fits at 900 px high.
     const sessionTabs: Array<{ id: 'games' | 'brief' | 'side'; label: string }> = [
       { id: 'games', label: t('session.gamesList.title') },
       { id: 'brief', label: t('assistant.title.session') },
-      ...(wideSession ? [] : [{ id: 'side' as const, label: t('session.betweenGames.title') }]),
+      { id: 'side', label: t('session.betweenGames.title') },
     ]
-    const shownTab = sessionTab === 'side' && wideSession ? 'games' : sessionTab
-    const sideBlocks = (
+    const shownTab = sessionTab
+    // The KPI lines show only where the rail has room for them (1080 px high), so the rail is not half empty there.
+    const insight = activeSession.games.length > 0 && (
+      <SessionInsightPanel
+        games={activeSession.games}
+        objectiveIds={activeSession.objectiveIds}
+        kpiIds={(() => { try { return JSON.parse(activeSession.selectedKpiIds) as string[] } catch { return [] } })()}
+        kpiClassName={wideSession ? 'hidden [@media(min-height:1000px)]:block' : 'hidden'}
+      />
+    )
+    const actionBlocks = (
       <>
-        <BetweenGames games={activeSession.games} />
-        {/* The session summary sits here (short), the assistant gets the main column's width (layout audit 02/12). */}
-        {activeSession.games.length > 0 && (
-          <SessionInsightPanel
-            games={activeSession.games}
-            objectiveIds={activeSession.objectiveIds}
-          />
-        )}
-        <div className="flex flex-col items-stretch gap-2">
+        {/* Every action full width, same height (audit v2: uneven button widths). */}
+        <div className="flex flex-col items-stretch gap-2 [&>*]:w-full">
           <Button onClick={() => navigate('/review')}>{t('session.reviewLatest')}</Button>
-          <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}
-            onClick={() => navigate('/session?sheet=1')}>
-            {t('playerSheet.myStats')}
-          </Button>
-          <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
+          <div className="grid grid-cols-2 gap-2 [&>*]:w-full">
+            <Button variant="outline" disabled={activeSession.games.length === 0} title={activeSession.games.length === 0 ? t('playerSheet.noGamesTip') : undefined}
+              onClick={() => navigate('/session?sheet=1')}>
+              {t('playerSheet.myStats')}
+            </Button>
+            <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
+          </div>
           {activeSession.games.length > 0 && (() => {
             const wins = activeSession.games.filter((g) => g.win).length
             const losses = activeSession.games.length - wins
@@ -499,6 +506,7 @@ export function SessionPage() {
             try { selectedKpiIds = JSON.parse(activeSession.selectedKpiIds) } catch { /* ignore */ }
             return (
               <ShareSessionButton
+                className="h-10 [&>button:first-child]:flex-1 [&>button:first-child]:justify-center [&>button]:text-sm"
                 data={{
                   objectiveId: activeSession.objectiveId,
                   objectiveIds,
@@ -531,16 +539,18 @@ export function SessionPage() {
             )
           })()}
 
-          <MatchHistoryPicker onImported={loadActiveSession} />
+          <div className="[&>div>button]:w-full"><MatchHistoryPicker onImported={loadActiveSession} /></div>
         </div>
-        <div className="space-y-2 border-t border-rule pt-4 text-center">
-          <Button variant="ghost" onClick={handleEnd} disabled={ending} className="w-full">
-            {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.endSession')}
-          </Button>
-          <p className="text-xs text-ink-low">{t('session.endNote')}</p>
-          <Button variant="destructive" size="sm" onClick={() => setCancelDialogOpen(true)} disabled={cancelling}>
-            {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.cancelSession', { defaultValue: 'Cancel Session' })}
-          </Button>
+        <div className="mt-auto space-y-2 border-t border-rule pt-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={handleEnd} disabled={ending} className="h-auto min-h-9 w-full whitespace-normal px-2 py-1.5 leading-tight">
+              {ending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.endSession')}
+            </Button>
+            <Button variant="destructive" onClick={() => setCancelDialogOpen(true)} disabled={cancelling} className="h-auto min-h-9 w-full whitespace-normal px-2 py-1.5 leading-tight">
+              {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('session.cancelSession', { defaultValue: 'Cancel Session' })}
+            </Button>
+          </div>
+          <p className="text-center text-xs text-ink-low">{t('session.endNote')}</p>
         </div>
       </>
     )
@@ -572,11 +582,23 @@ export function SessionPage() {
                 <span className="t-score tabular-nums">{activeSession.games.length}</span>
                 <span className="text-sm text-ink">
                   {t('session.gamesPlayedCount', { count: activeSession.games.length })}
-                  <span className="block text-ink-low">{t('session.reviewsDone', { done: activeSession.games.filter((g) => levelOfGame(g) !== 'none').length, total: activeSession.games.length })}</span>
+                  <span className="block text-ink-low">{t('session.reviewsDone', { count: activeSession.games.filter((g) => levelOfGame(g) !== 'none').length, total: activeSession.games.length })}</span>
                 </span>
               </div>
             </section>
 
+            {wideSession ? (
+              <>
+                {/* The games first (their own scroll past ~half the column), then the brief fills the rest. */}
+                <div className="relative max-h-[50%] shrink-0 overflow-y-auto">
+                  <ActiveSessionGameList games={activeSession.games} onRefresh={loadActiveSession} />
+                  <p className="pt-3 text-sm text-ink-low">{t('session.nextGameWaiting', { n: activeSession.games.length + 1 })}</p>
+                </div>
+                <div className="relative min-h-0 flex-1 overflow-y-auto">
+                  <AssistantCard moment="session" refreshKey={activeSession.games.length} />
+                </div>
+              </>
+            ) : (<>
             <div role="tablist" aria-label={t('session.tabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
               {sessionTabs.map((x) => (
                 <button key={x.id} type="button" role="tab" id={`session-tab-${x.id}`} aria-selected={shownTab === x.id} aria-controls="session-tabpanel" onClick={() => setSessionTab(x.id)}
@@ -595,13 +617,21 @@ export function SessionPage() {
                 </>
               )}
               {shownTab === 'brief' && <AssistantCard moment="session" refreshKey={activeSession.games.length} />}
-              {shownTab === 'side' && <div className="max-w-xl space-y-4">{sideBlocks}</div>}
+              {shownTab === 'side' && (
+                <div className="grid grid-cols-2 items-start gap-6 pt-3">
+                  <div className="min-w-0 space-y-4"><BetweenGames games={activeSession.games} />{insight}</div>
+                  <div className="min-w-0 space-y-4">{actionBlocks}</div>
+                </div>
+              )}
             </div>
+            </>)}
           </div>
 
           {wideSession && (
-            <aside className="relative min-h-0 min-w-0 space-y-4 overflow-y-auto border-l border-rule pl-6" aria-label={t('session.betweenGames.title')}>
-              {sideBlocks}
+            <aside className="relative flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto border-l border-rule pl-6" aria-label={t('session.betweenGames.title')}>
+              <BetweenGames games={activeSession.games} />
+              {insight}
+              {actionBlocks}
             </aside>
           )}
         </div>
@@ -1436,18 +1466,19 @@ function ActiveSessionGameList({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs text-hextech-text shrink-0">
-                  <span className="flex items-center gap-1">
-                    <Swords className="h-3 w-3" />
+                {/* Audit v2: fixed-width, tabular columns so the figures line up row to row. */}
+                <div className="flex items-center gap-2 text-xs tabular-nums text-hextech-text shrink-0 xl:gap-3">
+                  <span className="flex w-[4.5rem] items-center gap-1">
+                    <Swords className="h-3 w-3 shrink-0" />
                     {formatKDA(game.kills, game.deaths, game.assists)}
                   </span>
-                  <span>{game.cs} CS ({csPerMin}/m)</span>
-                  <span className="flex items-center gap-1">
-                    <Eye className="h-3 w-3" />
+                  <span className="w-[6.25rem] whitespace-nowrap">{game.cs} CS ({csPerMin}/m)</span>
+                  <span className="flex w-9 items-center gap-1">
+                    <Eye className="h-3 w-3 shrink-0" />
                     {game.visionScore}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
+                  <span className="flex w-12 items-center gap-1">
+                    <Clock className="h-3 w-3 shrink-0" />
                     {formatGameTime(game.duration)}
                   </span>
                 </div>
@@ -1456,7 +1487,7 @@ function ActiveSessionGameList({
                   {levelOfGame(game) === 'complete' ? (
                     <button
                       onClick={() => navigate(`/review?gameId=${game.id}`)}
-                      className="flex items-center gap-1 rounded-full border border-hextech-green/50 bg-hextech-green/5 px-2 py-0.5 text-[10px] text-hextech-green hover:bg-hextech-green/15 transition-colors"
+                      className="flex w-[7rem] items-center justify-center gap-1 rounded-full border border-hextech-green/50 bg-hextech-green/5 px-2 py-0.5 text-[10px] text-hextech-green hover:bg-hextech-green/15 transition-colors"
                     >
                       <CheckCircle className="h-3 w-3" />
                       {t('history.gamesTab.reviewed')}
@@ -1464,7 +1495,7 @@ function ActiveSessionGameList({
                   ) : levelOfGame(game) === 'partial' ? (
                     <button
                     onClick={() => navigate(`/review?gameId=${game.id}`)}
-                    className="flex items-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors cursor-pointer"
+                    className="flex w-[7rem] items-center justify-center gap-1 rounded-full border border-hextech-gold/50 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors cursor-pointer"
                     title={t('history.gamesTab.partialReviewHint')}
                   >
                     <CheckCircle className="h-3 w-3" />
@@ -1473,7 +1504,7 @@ function ActiveSessionGameList({
                   ) : game.reviewStatus === 'to_be_reviewed' ? (
                     <button
                       onClick={() => navigate(`/review?gameId=${game.id}`)}
-                      className="flex items-center gap-1 rounded-full border border-hextech-cyan/50 bg-hextech-cyan/5 px-2 py-0.5 text-[10px] text-hextech-cyan hover:bg-hextech-cyan/15 transition-colors"
+                      className="flex w-[7rem] items-center justify-center gap-1 rounded-full border border-hextech-cyan/50 bg-hextech-cyan/5 px-2 py-0.5 text-[10px] text-hextech-cyan hover:bg-hextech-cyan/15 transition-colors"
                     >
                       <Clock className="h-3 w-3" />
                       {t('history.gamesTab.toBeReviewed')}
@@ -1482,7 +1513,7 @@ function ActiveSessionGameList({
                     <>
                       <button
                         onClick={() => navigate(`/review?gameId=${game.id}`)}
-                        className="flex items-center gap-1 rounded-full border border-hextech-gold/40 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors"
+                        className="flex w-[7rem] items-center justify-center gap-1 rounded-full border border-hextech-gold/40 bg-hextech-gold/5 px-2 py-0.5 text-[10px] text-hextech-gold hover:bg-hextech-gold/15 transition-colors"
                       >
                         <FileSearch className="h-3 w-3" />
                         {t('history.gamesTab.unreviewed')}

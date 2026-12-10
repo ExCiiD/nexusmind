@@ -94,6 +94,11 @@ export function registerCloudHandlers() {
   validatedHandle('access:create-invite-link', z.tuple([z.object({ note: z.string().max(200).nullable().optional() })]),
     async (_e, opts) => { await me(); return access.inviteLinkUrl(await access.createAccessInviteLink(getSupabase(), opts)) })
   validatedHandle('access:list-invite-links', z.tuple([]), async () => { await me(); return access.listAccessInviteLinks(getSupabase()) })
+  // 10/12/2026: the team link generator (7 links, one new group). The links go straight back to the renderer, never logged.
+  validatedHandle('access:create-team-pack', z.tuple([z.object({ groupName: z.string().trim().min(1).max(80), days: z.number().int().min(1).max(14).optional() })]),
+    async (_e, opts) => { await me(); return access.createTeamInvitePack(getSupabase(), opts) })
+  validatedHandle('access:list-team-packs', z.tuple([]), async () => { await me(); return access.listTeamInvitePacks(getSupabase()) })
+  validatedHandle('access:revoke-team-pack', z.tuple([z.string().uuid()]), async (_e, id) => { await me(); return { revoked: await access.revokeTeamInvitePack(getSupabase(), id) } })
   validatedHandle('access:revoke-invite-link', z.tuple([z.string().uuid()]), async (_e, id) => {
     await me()
     return { revoked: await access.revokeAccessInviteLink(getSupabase(), id) }

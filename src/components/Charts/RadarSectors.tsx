@@ -13,10 +13,15 @@ export const SECTOR_COLOR: Record<RadarCategory, string> = {
   laning: 'var(--blue, var(--link))',
 }
 
+/** The categories present among the axes, in drawing order (for a legend beside the chart). */
+export function sectorCategories(keys: readonly string[]): RadarCategory[] {
+  return [...new Set(radarSectors(keys.map(categoryOfAxis)).map((s) => s.category))]
+}
+
 /** The category of an Empreinte axis key (the dashboard's and the sheets' radars share the keys). */
 export const categoryOfAxis = (key: string): RadarCategory | undefined => RADAR_AXES.find((a) => a.key === key)?.category
 
-export function RadarSectors({ keys, cx, cy, r, labelR, fontSize = 7, round = false }: {
+export function RadarSectors({ keys, cx, cy, r, labelR, fontSize = 7, round = false, names = true }: {
   /** The axes drawn, in order. */
   keys: readonly string[]
   cx: number
@@ -28,6 +33,8 @@ export function RadarSectors({ keys, cx, cy, r, labelR, fontSize = 7, round = fa
   fontSize?: number
   /** The chart's rings are circles (else polygons through the axes): the sectors follow them. */
   round?: boolean
+  /** Audit 10/12 (I-10.9): false = no category names in the chart (the caller shows them in a legend: they fell on the axes' labels). */
+  names?: boolean
 }) {
   const { t } = useTranslation()
   const n = keys.length
@@ -50,8 +57,8 @@ export function RadarSectors({ keys, cx, cy, r, labelR, fontSize = 7, round = fa
         return (
           <g key={`${s.category}-${s.from}`} data-sector={s.category}>
             <path d={d} fill={`color-mix(in oklab, ${color} 10%, transparent)`} />
-            <text x={lx} y={ly + fontSize / 3} textAnchor="middle" fontSize={fontSize} fontWeight={700} letterSpacing="0.03em"
-              fill={`color-mix(in oklab, ${color} 78%, var(--text-low))`} style={{ textTransform: 'uppercase' }}>{name(s.category)}</text>
+            {names && <text x={lx} y={ly + fontSize / 3} textAnchor="middle" fontSize={fontSize} fontWeight={700} letterSpacing="0.03em"
+              fill={`color-mix(in oklab, ${color} 78%, var(--text-low))`} style={{ textTransform: 'uppercase' }}>{name(s.category)}</text>}
           </g>
         )
       })}

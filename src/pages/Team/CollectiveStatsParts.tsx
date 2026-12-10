@@ -67,7 +67,6 @@ export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) 
           <p className="text-xs text-ink-low">{k.label}</p>
           <div className="mt-0.5 flex items-end gap-3">
             <span className={cn('whitespace-nowrap font-display font-bold leading-none tabular-nums text-ink-hi', k.big && !compact ? 'text-2xl xl:text-4xl' : 'text-xl xl:text-2xl')}>{k.value}</span>
-            {!compact && k.spark && <Sparkline values={k.spark} width={k.big ? 96 : 72} height={20} className="mb-0.5 hidden xl:block" />}
           </div>
           {k.bar && !compact && (
             <div className="mt-1.5 flex h-1.5 w-full max-w-[180px] gap-0.5 overflow-hidden rounded-full" aria-hidden>
@@ -75,7 +74,7 @@ export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) 
             </div>
           )}
           {(k.sub || k.delta) && (
-            <p className="mt-1 text-[11px] leading-snug text-ink-low max-xl:truncate">
+            <p className="mt-1 text-[11px] leading-snug text-ink-low">
               {k.sub}{k.sub && k.delta ? ' · ' : ''}{k.delta}
             </p>
           )}
@@ -129,8 +128,8 @@ function TrendCell({ weeks }: { weeks: StatsWeek[] | undefined }) {
   const wr = weeklyWinRates(weeks)
   if (trend == null) return <span className="whitespace-nowrap text-[10px] text-ink-low">{t('team.collective.trendSoon')}</span>
   return (
-    <span className="flex items-center gap-1.5">
-      <Sparkline values={wr} width={52} height={16} label={t('team.collective.trendLabel', { from: Math.round(wr.find((v) => v != null) ?? 0), to: Math.round([...wr].reverse().find((v) => v != null) ?? 0) })} />
+    <span className="flex items-center gap-1.5" title={t('team.collective.trendLabel', { from: Math.round(wr.find((v) => v != null) ?? 0), to: Math.round([...wr].reverse().find((v) => v != null) ?? 0) })}>
+      <span className="whitespace-nowrap text-[10.5px] tabular-nums text-ink-low">{Math.round(wr.find((v) => v != null) ?? 0)} → {Math.round([...wr].reverse().find((v) => v != null) ?? 0)} %</span>
       <span className={cn('flex items-center text-[10px] font-semibold tabular-nums', trend > 0 ? 'text-win' : trend < 0 ? 'text-grave' : 'text-ink-low')}>
         {trend > 0 ? <ArrowUp className="h-3 w-3" aria-hidden /> : trend < 0 ? <ArrowDown className="h-3 w-3" aria-hidden /> : null}
         {trend === 0 ? '=' : Math.abs(trend)}
@@ -409,7 +408,6 @@ export function PlayerDetail({ p, extremes, weeks, totals, extra, bare }: { bare
           <p className="text-xs text-ink-low">{t('team.collective.detail.weekly')}</p>
           {weeklyWhy ? <p className="mt-1 text-xs text-ink-low">{weeklyWhy}</p> : (
             <>
-              <Sparkline values={wr} width={220} height={40} className="mt-2" label={t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })} />
               <p className="mt-1 text-[11px] text-ink-low">{t('team.collective.trendLabel', { from: Math.round(first ?? 0), to: Math.round(last ?? 0) })}</p>
             </>
           )}
@@ -422,7 +420,7 @@ export function PlayerDetail({ p, extremes, weeks, totals, extra, bare }: { bare
 
 // ── Phone: one card per player ────────────────────────────────────────────────────────────────────────────────
 
-export function PlayerCards({ rows, markOf, weeklyOf, onSelect }: { rows: SynergyPlayerStats[]; markOf: (p: SynergyPlayerStats) => GuestMark | null; weeklyOf: ((p: SynergyPlayerStats) => StatsWeek[] | undefined) | null; onSelect: (id: string) => void }) {
+export function PlayerCards({ rows, markOf, weeklyOf: _weeklyOf, onSelect }: { rows: SynergyPlayerStats[]; markOf: (p: SynergyPlayerStats) => GuestMark | null; weeklyOf: ((p: SynergyPlayerStats) => StatsWeek[] | undefined) | null; onSelect: (id: string) => void }) {
   const { t } = useTranslation()
   return (
     <ul className="divide-y divide-rule" data-player-cards>
@@ -437,7 +435,6 @@ export function PlayerCards({ rows, markOf, weeklyOf, onSelect }: { rows: Synerg
                 <span className="block text-[11px] text-ink-low">{t(`team.pool.board.role.${(p.role || '').toUpperCase()}`, { defaultValue: p.role })} · {t('team.collective.gamesCount', { count: p.gamesPlayed })}</span>
                 <span className="mt-0.5 block text-xs text-ink">WR <b className="text-ink-hi">{Math.round(p.winRate)} %</b> · KDA <b className="text-ink-hi">{nf(p.averages.kda, 2)}</b> · Dmg/M <b className="text-ink-hi">{Math.round(p.averages.damagePerMin)}</b></span>
               </span>
-              {!few && weeklyOf && <Sparkline values={weeklyWinRates(weeklyOf(p))} width={56} height={20} />}
             </button>
           </li>
         )

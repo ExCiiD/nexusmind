@@ -1,6 +1,6 @@
 {
   "name": "nexusmind",
-  "version": "1.0.0-beta.42",
+  "version": "2.0.0-beta.1",
   "private": true,
   "description": "League of Legends Self-Coaching Desktop App",
   "author": "Ascend",
@@ -24,6 +24,10 @@
     "site:og": "electron site/og.cjs",
     "lint": "eslint .",
     "cutout:pack": "tsx scripts/cutout-pack.ts",
+    "cutout:verify": "tsx scripts/cutout-verify.ts",
+    "cutout:fix": "tsx scripts/cutout-fix.ts",
+    "cutout:stage": "tsx scripts/cutout-stage.ts",
+    "cutout:loading": "tsx scripts/cutout-loading.ts",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check": "npm run typecheck && npm run lint && npm run check:i18n && npm test && node scripts/checked-stamp.mjs write",
     "predist": "node scripts/check-ffmpeg.mjs",
@@ -40,6 +44,7 @@
     "electron-updater": "^6.8.3",
     "ffmpeg-static": "^5.3.0",
     "native-audio-node": "^0.3.5",
+    "uiohook-napi": "1.5.5",
     "undici": "^6.26.0",
     "wavefile": "^11.0.0",
     "zod": "^3.23.0"

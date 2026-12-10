@@ -11,7 +11,7 @@
 import type { CalendarEvent } from './calendar'
 import type { Group } from './collab'
 import { canManageTournaments as canManageTournamentsRole, effectiveRoles } from './permissions'
-import { BRACKET_SIZES, firstStage, nextStage, stageName, type BracketConfig, type BracketSize, type Next, type Stage } from './bracketCore'
+import { BRACKET_SIZES, boForStage, bracketSizeFor, firstStage, nextStage, stageName, type BestOf, type BracketConfig, type BracketSize, type Next, type Stage } from './bracketCore'
 import type { MatchResult, Tournament, TournamentBundle, TournamentMatch, TournamentTeam } from './tournaments'
 
 // ── Rights ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -52,10 +52,44 @@ export function initialsOf(name: string): string {
 export const hasPools = (t: Pick<Tournament, 'format'>) => t.format === 'pools_single' || t.format === 'pools_double'
 export const isDouble = (t: Pick<Tournament, 'format'>) => t.format === 'double_elim' || t.format === 'pools_double'
 
-export function bracketConfig(t: Pick<Tournament, 'format' | 'bracketSize' | 'grandFinalReset' | 'thirdPlaceMatch'>): BracketConfig {
-  const n = t.bracketSize ?? 8
+/**
+ * The engine's bracket of a tournament: its size (from the team count, else the stored size, else 8 while it is a
+ * draft), its real teams (byes), single or double (a 2-team bracket is a single final).
+ */
+export function bracketConfig(t: Pick<Tournament, 'format' | 'bracketSize' | 'grandFinalReset' | 'thirdPlaceMatch'> & { teamCount?: number | null }): BracketConfig {
+  const n = t.teamCount ? bracketSizeFor(t.teamCount) : t.bracketSize ?? 8
   const size = (BRACKET_SIZES.find((s) => s >= n) ?? 128) as BracketSize
-  return { format: isDouble(t) ? 'double' : 'single', size, grandFinalReset: t.grandFinalReset, thirdPlaceMatch: t.thirdPlaceMatch }
+  return {
+    format: isDouble(t) && size >= 4 ? 'double' : 'single', size, ...(t.teamCount ? { teamCount: t.teamCount } : {}),
+    grandFinalReset: t.grandFinalReset, thirdPlaceMatch: t.thirdPlaceMatch,
+  }
+}
+
+/** The format of a stage in that tournament (its format per phase, else its default). */
+export const boOf = (t: Pick<Tournament, 'boByPhase' | 'defaultBo'>, stage: Stage | null | undefined): BestOf => boForStage(t.boByPhase, stage, t.defaultBo)
+
+// ── Tournois v2: drafts and the active ones ───────────────────────────────────────────────────────────────────────
+
+/** Planned or ongoing: what « Match de … » lists in the event pop-up, and the first part of Management › Tournois. */
+export const isActiveTournament = (t: Pick<Tournament, 'status'>) => t.status === 'planned' || t.status === 'ongoing'
+
+export type MissingField = 'format' | 'teams' | 'reminder' | 'gamesPerWeek'
+/** What is still « à compléter » (a draft has no format; a bracket no team count; a regular no reminder or games). */
+export function missingFields(t: Pick<Tournament, 'kind' | 'format' | 'teamCount' | 'bracketSize' | 'reminderWeekday' | 'gamesPerWeek'>, serverV2 = true): MissingField[] {
+  const out: MissingField[] = []
+  if (!t.format) out.push('format')
+  // Counter-audit N19: before the v2 migration a league's team count cannot be kept: never « à compléter » for it.
+  else if (!t.teamCount && (t.format === 'league' ? serverV2 : !t.bracketSize)) out.push('teams')
+  if (t.kind === 'regular' && !t.gamesPerWeek) out.push('gamesPerWeek')
+  if (t.kind === 'regular' && !t.reminderWeekday) out.push('reminder')
+  return out
+}
+
+/** Active first (by start), then the past ones (last finished first). */
+export function sortTournaments<X extends Pick<Tournament, 'status' | 'startsOn' | 'endsOn'>>(list: readonly X[]): { active: X[]; past: X[] } {
+  const active = list.filter(isActiveTournament).sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+  const past = list.filter((x) => !isActiveTournament(x)).sort((a, b) => b.endsOn.localeCompare(a.endsOn))
+  return { active, past }
 }
 
 type T = (k: string, o?: Record<string, unknown>) => string
@@ -161,6 +195,25 @@ export const sameStage = (a: Stage | null | undefined, b: Stage | null | undefin
 
 /** The match of a stage in our path (the planned next one, or a branch already prepared). */
 export const matchAt = (matches: readonly TournamentMatch[], stage: Stage) => matches.find((m) => sameStage(m.stage, stage)) ?? null
+
+/**
+ * Audit B1 (07/12): out in the pools with no place given. The server needs a place, so the tournament closes on the
+ * places after the bracket (in a pools format, teamCount is the teams qualified for the bracket), open-ended (512, « and
+ * after »); it reads back as « Éliminée en poule ».
+ */
+export function poolsOutPlace(t: { teamCount?: number | null; bracketSize?: number | null }): { from: number; to: number } {
+  // Counter-audit N18: without team_count (production before the v2 migration), the bracket's size says how many qualify.
+  return { from: Math.max(2, Math.min(511, (t.teamCount ?? t.bracketSize ?? 1) + 1)), to: 512 }
+}
+export const isPoolsOutUnknown = (t: Pick<Tournament, 'format' | 'finalPlaceFrom' | 'finalPlaceTo'> & { teamCount?: number | null }) =>
+  hasPools(t) && t.finalPlaceTo === 512 && (t.finalPlaceFrom ?? 0) >= 2
+
+/** The place a finished tournament was closed on: « Champion », « 3e place », « Top 5-8 », « Éliminée en poule ». */
+export function finalPlaceLabel(t: Pick<Tournament, 'format' | 'teamCount' | 'finalPlaceFrom' | 'finalPlaceTo'>, tr: T): string | null {
+  if (!t.finalPlaceFrom) return null
+  if (isPoolsOutUnknown(t)) return tr('tournament.end.poolsOut')
+  return endLabel(t.finalPlaceFrom === 1 ? { kind: 'champion' } as Next : { kind: 'out', placeFrom: t.finalPlaceFrom, placeTo: t.finalPlaceTo ?? t.finalPlaceFrom } as Next, tr)
+}
 
 /** « Top 5-6 » / « 2e » / « Champion » of an end. */
 export function endLabel(end: Next, t: T): string {

@@ -19,6 +19,7 @@ import { EngineView, ObjectivesView, PoolView, RolesView, SittingView, SynergyVi
 import { StatsTimelineFigures } from './StatsTimelineFigures'
 import { TempoSection } from './StatsTempo'
 import { AveragesTab, useAutoSnapshot } from './StatsLandingPage'
+import { StatsRecentGames } from './StatsRecentGames'
 import './StatsSections.css'
 
 /** The 7 section tabs of Statistiques › Analyse (DIRECTION « Lot 16, révision 2 »), in reading order. */
@@ -68,7 +69,7 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
         {section === 'champions' && <ChampionsSection queue={queue} patch={patch} />}
         {section === 'habitudes' && <HabitsSection queue={queue} patch={patch} />}
         {section === 'tempo' && <TempoSection />}
-        {section === 'moyennes' && <AveragesTab />}
+        {section === 'moyennes' && <div className="flex min-h-full flex-col gap-3"><AveragesTab /><StatsRecentGames /></div>}
       </div>
     </div>
   )
@@ -104,7 +105,10 @@ function WeekSection() {
   const user = useUserStore((s) => s.user)
   const a = useAssistantReport('weekly')
   return (
-    <div className="grid items-start gap-3 md:grid-cols-12">
+    // Audit v2 (07/12, no empty frame): the two columns as tall as their content (stretched to the taller), the latest
+    // games under them take the height left.
+    <div className="flex min-h-full flex-col gap-3">
+    <div className="grid items-stretch gap-3 md:grid-cols-12">
       <Panel className="space-y-2.5 md:col-span-7 xl:col-span-8" label={t('assistant.title.weekly')}>
         {!a.loaded ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
           : !a.report ? <p className="text-sm text-ink-low">{t('assistant.empty.weekly')}</p>
@@ -117,12 +121,14 @@ function WeekSection() {
             )}
       </Panel>
       {/* 03/12: 7 / 5 under 1280 px (the right column wraps less; no page scroll at 1024 × 768). */}
-      <div className="space-y-2 md:col-span-5 xl:col-span-4 xl:space-y-3">
+      <div className="flex flex-col gap-2 md:col-span-5 xl:col-span-4 xl:gap-3">
         <Panel title={t('statsSections.week.priority')}><WeeklyCodex role={user?.mainRole} /></Panel>
         <ProgressPanel />
         {/* Under 1280 px the card's 24 px padding becomes 16 (no page scroll at 1024 × 768). */}
-        <div className="empty:hidden max-xl:[&_.p-6]:p-4 max-xl:[&_.pt-0]:pt-0"><CoachingPatternCard /></div>
+        <div className="flex flex-1 flex-col empty:hidden max-xl:[&_.p-6]:p-4 max-xl:[&_.pt-0]:pt-0 [&>*]:flex-1"><CoachingPatternCard /></div>
       </div>
+    </div>
+    <StatsRecentGames />
     </div>
   )
 }
@@ -143,9 +149,10 @@ function WinSection({ progress }: { progress: ProgressData | null }) {
   return (
     <WithGames>
       {(games) => (
-        <div className="space-y-3">
+        <div className="flex min-h-full flex-col gap-3">
           <Panel><LeadPanel progress={progress} games={games} /></Panel>
           <Panel><IndicatorTable progress={progress} games={games} /></Panel>
+          <StatsRecentGames />
         </div>
       )}
     </WithGames>
@@ -161,9 +168,11 @@ function LeversSection({ progress }: { progress: ProgressData | null }) {
   return (
     <WithGames>
       {(games) => (
-        // 1024: the two assistant panels stack in the first column; from 1280 they are columns of their own.
-        <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:grid-cols-3">
-          <div className="space-y-3 xl:contents xl:space-y-0">
+        // Audit v2 (07/12): the two assistant panels stack in the first column at every width (as tall as the third),
+        // the latest games under them.
+        <div className="flex min-h-full flex-col gap-3">
+        <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="flex flex-col gap-3 [&>*:last-child]:flex-1">
           <Panel title={t('assistant.drivers.title')}>{a.report?.drivers?.drivers.length ? <AssistantDrivers a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
           <Panel title={t('assistant.bestWorst.title')}>{a.report?.bestWorst?.indicators.length ? <AssistantBestWorst a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
           </div>
@@ -172,6 +181,8 @@ function LeversSection({ progress }: { progress: ProgressData | null }) {
             <TiltBlock progress={progress} games={games} />
             <DaypartBlock games={games} />
           </Panel>
+        </div>
+        <StatsRecentGames />
         </div>
       )}
     </WithGames>
@@ -186,15 +197,19 @@ function ProfileSection({ queue }: { queue: ProgressQueue }) {
   const figures = useEngineFigures(queue)
   return (
     // 03/12: under 1280 px the engine table gets the room (its first column no longer wraps on 3 lines).
-    <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-      <Panel title={t('dashboard.v3.print.title')} className="flex flex-col xl:min-h-[520px] [&>*:last-child]:flex-1">
+    // Audit v2 (07/12): full height; the radar grows with its column, the latest games fill under the engine figures.
+    <div className="grid min-h-full items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <Panel title={t('dashboard.v3.print.title')} className="flex flex-col [&>*:last-child]:flex-1">
         <ProfileFootprint role={user?.mainRole ?? null} />
       </Panel>
+      <div className="flex min-h-0 flex-col gap-3">
       <Panel>
         {figures === undefined ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
           : figures ? <EngineView figures={figures} />
             : <p className="text-sm text-ink-low">{t('statsSections.profile.noEngine')}</p>}
       </Panel>
+      <StatsRecentGames />
+      </div>
     </div>
   )
 }
@@ -210,17 +225,20 @@ function ChampionsSection({ queue, patch }: { queue: ProgressQueue; patch: strin
         const pool = championPool(games)
         const deaths = new Map(pool.map((r) => [r.champion, r.avgDeaths]))
         return (
-          <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          // Audit v2 (07/12): rows of balanced panels (the pool; roles | duo), the latest games take the height left.
+          <div className="flex min-h-full flex-col gap-3">
             <Panel>
               {night ? <PoolView night={night} deaths={deaths} /> : night === undefined ? <InsightsLoading /> : <InsightPool games={games} />}
             </Panel>
-            <div className="space-y-3">
+            {/* Contre-audit N6 (10/12): side by side only from 1280 px; at 1024 the two tables stack (they no longer overflow). */}
+            <div className="grid items-stretch gap-3 xl:grid-cols-2 xl:[&>p]:col-span-2">
               {night && night.roles.length > 0 && <Panel><RolesView night={night} /></Panel>}
               {night && hasGroup && (night.duo.length > 0 || night.teamPairs.length > 0)
                 ? <Panel><SynergyView night={night} names={names} hasGroup={hasGroup} /></Panel>
                 : night && <Panel title={t('statsSeason.synergy.title')}><p className="text-sm text-ink-low">{t(hasGroup ? 'statsSections.champions.noDuo' : 'statsSections.champions.noGroup')}</p></Panel>}
-              {night && <p className="px-1 text-xs text-ink-low">{t('statsSeason.basis', { count: night.games })}</p>}
+              {night && <p className="-mt-1.5 px-1 text-xs text-ink-low">{t('statsSeason.basis', { count: night.games })}</p>}
             </div>
+            <StatsRecentGames />
           </div>
         )
       }}
@@ -268,7 +286,7 @@ function HabitsSection({ queue, patch }: { queue: ProgressQueue; patch: string |
   const { t } = useTranslation()
   const { night } = useStatsNight(queue, patch)
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-full flex-col gap-3">
       {night === undefined ? <InsightsLoading />
         : night ? (
           <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
@@ -278,6 +296,9 @@ function HabitsSection({ queue, patch }: { queue: ProgressQueue; patch: string |
           </div>
         ) : <p className="text-sm text-ink-low">{t('statsSections.habits.none')}</p>}
       <StatsTimelineFigures />
+      {/* Contre-audit N10 (10/12): the latest games always show a few rows here (at 1440 the room left was too short and
+          stood empty); the panel scrolls to the rest. */}
+      <StatsRecentGames className="min-h-[8.5rem]" />
     </div>
   )
 }

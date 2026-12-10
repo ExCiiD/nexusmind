@@ -13,7 +13,11 @@ import { organisationWebApi } from './organisationWeb'
 import { tryoutsWebApi } from './tryoutsWeb'
 import { teamFollowupWebApi } from './teamFollowupWeb'
 import { tournamentsWebApi } from './tournamentsWeb'
+import { tournamentCardsWebApi } from './tournamentCardsWeb'
+import { playerProfileWebApi } from './playerProfileWeb'
 import { sessionPovsWebApi } from './sessionPovsWeb'
+import { teamMistakeLabWebApi } from './teamMistakeLabWeb'
+import { reviewDismissalsWebApi } from './reviewDismissalsWeb'
 import { refonteDataWebApi } from './refonteDataWeb'
 import { realtimeWebApi } from './realtimeWeb'
 import * as matchEvents from '@/lib/matchEventCore'
@@ -26,6 +30,7 @@ import { builtInTagsAsRows } from '@/lib/mistakeTagCatalog'
 import type { MicroVerdictInput, TeamCodexRuleInput } from '@/lib/microReview/types'
 import * as wellbeingCore from '@/lib/wellbeingCore'
 import * as teamOpsCore from '@/lib/teamOpsCore'
+import * as sharedReviewsDb from '@/lib/sharedReviewsDb'
 import * as announcementsCore from '@/lib/announcementsCore'
 import * as teamSessionsCore from '@/lib/teamSessionsCore'
 import type { TeamSession } from '@/lib/teamSessions'
@@ -40,6 +45,7 @@ import * as access from '@/lib/accessCore'
 import { sendFeedback, listMyFeedback, type FeedbackInput } from '@/lib/feedback'
 import type { CloudStatus, CloudUser } from '@/lib/ipc'
 import type { GroupLogoImage } from '@/lib/collab'
+import { staffXpWebApi, noteWebWrite, WEB_WRITE_METHOD } from './staffXpWeb'
 import { sb, currentUserId, supabaseConfigured, supabaseUrl, supabaseAnonKey, WEB_AUTH_STORAGE_KEY } from './supabase'
 
 /** Screens to tell when a sign-out could only be done locally (see cloudSignOut). */
@@ -163,6 +169,8 @@ function scoutingIdFor(teamId: string): string | null {
 }
 
 export const webApi = {
+  // 06/12 « XP du staff sur le serveur »: totals, history, toasts (the server pays the actions itself).
+  ...staffXpWebApi,
   // #40 analyst screens (Objectifs, Journal des drafts, Dossier adverse): analystCore with the web Riot client.
   ...analystWebApi,
   // Team Lobby cards: the champion and skin each member shows (members' looks, my choice, hosted skins).
@@ -256,6 +264,10 @@ export const webApi = {
   accessCreateInviteLink: async (opts: { note?: string | null }) => access.inviteLinkUrl(await access.createAccessInviteLink(sb, opts)),
   accessListInviteLinks: () => access.listAccessInviteLinks(sb),
   accessRevokeInviteLink: async (id: string) => ({ revoked: await access.revokeAccessInviteLink(sb, id) }),
+  // 10/12/2026: the team link generator.
+  accessCreateTeamPack: (opts: { groupName: string; days?: number }) => access.createTeamInvitePack(sb, opts),
+  accessListTeamPacks: () => access.listTeamInvitePacks(sb),
+  accessRevokeTeamPack: async (id: string) => ({ revoked: await access.revokeTeamInvitePack(sb, id) }),
   async accessRevokeInvite(code: string) {
     await access.revokeAccessInvite(sb, access.normaliseInviteCode(code))
     return { revoked: true }
@@ -284,6 +296,8 @@ export const webApi = {
   },
   collabLeave: async (groupId: string) => core.leaveGroup(sb, await currentUserId(), groupId),
   collabSetMemberRole: (groupId: string, userId: string, role: Parameters<typeof core.setMemberRole>[3]) => core.setMemberRole(sb, groupId, userId, role),
+  collabMyTeamPackGroups: () => core.listMyTeamPackGroups(sb),
+  collabTransferOwnership: (groupId: string, userId: string, myNewRole: Parameters<typeof core.transferGroupOwnership>[3] & string) => core.transferGroupOwnership(sb, groupId, userId, myNewRole),
   // #39: staff roles on top of the main role (owner only, set_member_staff_roles).
   collabSetMemberStaffRoles: (groupId: string, userId: string, roles: Parameters<typeof core.setMemberStaffRoles>[3]) =>
     core.setMemberStaffRoles(sb, groupId, userId, roles),
@@ -446,12 +460,18 @@ export const webApi = {
 
   // ── E6: wellbeing & load ──
   wellbeingAddCheckin: (input: Parameters<typeof wellbeingCore.addCheckin>[1]) => wellbeingCore.addCheckin(sb, input),
+  wellbeingScaleMin: () => wellbeingCore.getScaleMin(sb),
   wellbeingListMine: async (limit?: number) => wellbeingCore.listMine(sb, await currentUserId(), limit),
   wellbeingListForGroup: (playerIds: string[]) => wellbeingCore.listForGroup(sb, playerIds),
   wellbeingGetLoadThreshold: (groupId: string) => wellbeingCore.getWeeklyLoadThreshold(sb, groupId),
   wellbeingSetLoadThreshold: (groupId: string, hours: number) => wellbeingCore.setWeeklyLoadThreshold(sb, groupId, hours),
   wellbeingConsentGet: async () => wellbeingCore.getConsent(sb, await currentUserId()),
   wellbeingConsentSet: async (granted: boolean, version: 'v0.3') => wellbeingCore.setConsent(sb, await currentUserId(), granted, version),
+  // 07/12: alerts on the Planning.
+  wellbeingEventAlerts: (groupId: string) => wellbeingCore.listEventAlerts(sb, groupId),
+  wellbeingMyRecoveryChecks: async () => wellbeingCore.listMyRecoveryChecks(sb, await currentUserId()),
+  wellbeingAnswerRecovery: (alertId: string, answer: 'yes' | 'no' | 'unsure') => wellbeingCore.answerRecovery(sb, alertId, answer),
+  wellbeingKeepScrim: (alertId: string) => wellbeingCore.keepScrim(sb, alertId),
 
   // ── E7: communication & tasks ──
   announcementsList: (groupId: string) => announcementsCore.listAnnouncements(sb, groupId),
@@ -468,6 +488,14 @@ export const webApi = {
   tasksMarkOpened: (id: string) => teamOpsCore.markTaskOpened(sb, id),
   gameVodLinks: (playerId: string, matchIds: string[]) => teamOpsCore.listGameVodLinks(sb, playerId, matchIds),
   tasksDelete: (id: string) => teamOpsCore.deleteTask(sb, id),
+  sharedReviewSend: (input: Parameters<typeof sharedReviewsDb.shareReview>[1]) => sharedReviewsDb.shareReview(sb, input),
+  sharedReviewsList: (groupId: string) => sharedReviewsDb.listSharedReviews(sb, groupId),
+  sharedReviewsMine: (source: 'external' | 'game', localRef: string) => currentUserId().then((uid) => sharedReviewsDb.listMySharedReviews(sb, uid, source, localRef)),
+  sharedReviewUnshare: (id: string) => sharedReviewsDb.unshareReview(sb, id),
+  sharedReviewNotes: (reviewIds: string[]) => sharedReviewsDb.listCoachNotes(sb, reviewIds),
+  sharedReviewNoteAdd: (reviewId: string, input: Parameters<typeof sharedReviewsDb.addCoachNote>[2]) => sharedReviewsDb.addCoachNote(sb, reviewId, input),
+  sharedReviewNoteUpdate: (id: string, input: Parameters<typeof sharedReviewsDb.updateCoachNote>[2]) => sharedReviewsDb.updateCoachNote(sb, id, input),
+  sharedReviewNoteDelete: (id: string) => sharedReviewsDb.deleteCoachNote(sb, id),
   staffNotesList: (groupId: string, playerId: string) => teamOpsCore.listStaffNotes(sb, groupId, playerId),
   staffNotesAdd: (groupId: string, playerId: string, body: string) => teamOpsCore.addStaffNote(sb, groupId, playerId, body),
   staffNotesDelete: (id: string) => teamOpsCore.deleteStaffNote(sb, id),
@@ -489,11 +517,17 @@ export const webApi = {
   // 03/12 Lot 19: Coaching › Suivi équipe
   ...teamFollowupWebApi,
   ...tournamentsWebApi,
+  ...tournamentCardsWebApi,
+  ...playerProfileWebApi,
   // 03/12: POV of the team session games
   ...sessionPovsWebApi,
+  ...teamMistakeLabWebApi,
+  // 05/12: « À revoir » — retirer un faux moment
+  ...reviewDismissalsWebApi,
   ...refonteDataWebApi,
   trialsDelete: (id: string) => trialsCore.deleteCandidate(sb, id),
   trialsAddEvaluation: (candidateId: string, input: Parameters<typeof trialsCore.addEvaluation>[2]) => trialsCore.addEvaluation(sb, candidateId, input),
+  trialsAddEvaluations: (candidateId: string, inputs: Parameters<typeof trialsCore.addEvaluations>[2]) => trialsCore.addEvaluations(sb, candidateId, inputs),
   trialsDeleteEvaluation: (id: string) => trialsCore.deleteEvaluation(sb, id),
 
   // ── E5 follow-up: read-only scrims list ──
@@ -618,5 +652,15 @@ export const webApi = {
 /** Installs the adapter as `window.api` before React renders. */
 export function installWebApi(): void {
   consumeUrlFragment()
-  ;(window as unknown as { api: typeof webApi }).api = webApi
+  // 06/12: after each write, the web looks for the staff XP the server paid (toast). Reads are untouched.
+  const api: Record<string, unknown> = { ...webApi }
+  for (const [name, fn] of Object.entries(webApi)) {
+    if (typeof fn !== 'function' || /^(get|list|on)/.test(name) || !WEB_WRITE_METHOD.test(name)) continue
+    api[name] = (...args: unknown[]) => {
+      const out = (fn as (...a: unknown[]) => unknown)(...args)
+      if (out instanceof Promise) void out.then(() => noteWebWrite(), () => {})
+      return out
+    }
+  }
+  ;(window as unknown as { api: typeof webApi }).api = api as typeof webApi
 }

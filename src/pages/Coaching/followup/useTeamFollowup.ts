@@ -9,6 +9,7 @@ import type {
   FollowupWeek, TeamFollowupApi, TeamFollowupOverview, VodMoment,
 } from '@/lib/teamFollowup'
 import { useGroupTeam } from '@/components/team/GroupTeamGate'
+import { readCollectiveFilters } from '@/lib/collectiveFilterStore'
 import {
   EMPTY_FOLLOWUP, type Agenda, type AgendaItem, type AttendanceRow, type KpiCatalogEntry, type PointStatus,
   type TeamFollowup, type TrackedKpi,
@@ -169,7 +170,7 @@ export function toView(raw: Raw, labels: { kind: (kind: string) => string; kpi: 
   }))
   const openRates = raw.openRates ? raw.openRates.map((r) => (r == null ? null : Math.round(r * 100))) : null
 
-  return { points, kpis, notes, resources, pulse, sessions, agendas, attendance: {}, candidates, myProgress: myCurves[0] ?? null, myCurves, openRates }
+  return { points, kpis, notes, resources, pulse, sessions, agendas, attendance: {}, candidates, myProgress: myCurves[0] ?? null, myCurves, openRates, catalogWeekly: series?.catalog, heats: series?.heats }
 }
 
 /** Back's attendance rows → the Assiduité card's. */
@@ -206,7 +207,8 @@ export function useTeamFollowup(groupId: string) {
         rawRef.current = raw
         set(toView(raw, labels))
         if (teamId && b.followupKpiSeries) {
-          const series = await b.followupKpiSeries(groupId, teamId, { weeks: 6 }).catch(() => null)
+          // 10/12: the Stats collectives shared filters of this team (the same games as there).
+          const series = await b.followupKpiSeries(groupId, teamId, { weeks: 6, filters: readCollectiveFilters(teamId) }).catch(() => null)
           if (series && rawRef.current === raw) { raw.series = series; set(toView(raw, labels)) }
         }
       } else set(EMPTY_FOLLOWUP)
@@ -320,5 +322,8 @@ function mondayOf(d: Date): string {
 /** « Ajouter un KPI suivi »: Back's catalogue, the team KPIs only (the player ones are for « Ta progression »). */
 export function kpiCatalog(t: (k: string) => string): KpiCatalogEntry[] {
   const label = kpiLabelOf(t)
-  return FOLLOWUP_KPI_CATALOG.filter((d) => d.scope === 'team').map((d) => ({ key: d.key, label: label(d.key), sources: [d.source] }))
+  return FOLLOWUP_KPI_CATALOG.filter((d) => d.scope === 'team').map((d) => ({
+    key: d.key, label: label(d.key), sources: [d.source], category: d.category ?? 'result', unit: d.unit ?? (d.format === 'pct' ? 'pct' : 'perGame'),
+    format: d.format, decimals: d.decimals, better: d.better,
+  }))
 }

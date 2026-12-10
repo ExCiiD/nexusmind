@@ -1,0 +1,21 @@
+/* 07/12: VOD review — the time links (seek the video) and the round send button. Theme tokens only. */
+.vod-time {
+  display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 6px; border-radius: 5px;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; font-weight: 700;
+  color: var(--series-gold, var(--accent)); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transition: background-color 120ms, color 120ms;
+}
+button.vod-time:hover { background: var(--accent); color: var(--on-accent); }
+button.vod-time:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.vod-time[data-static] { color: var(--text); background: color-mix(in srgb, var(--text-low) 14%, transparent); }
+
+.vod-send {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); transition: opacity 120ms, transform 120ms;
+}
+.vod-send:disabled { opacity: 0.35; cursor: not-allowed; }
+.vod-send:not(:disabled):hover { transform: scale(1.05); }
+.vod-send:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+/* External review notes (YouTubeReviewPanel): a mistake reads red, a key moment gold. */
+.gc-tag[data-kind='mistake'] { color: var(--grave); background: color-mix(in srgb, var(--grave) 14%, transparent); }

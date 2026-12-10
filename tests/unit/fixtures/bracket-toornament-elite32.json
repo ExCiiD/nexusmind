@@ -1,0 +1,710 @@
+[
+ {
+  "kind": "upper",
+  "title": null,
+  "rounds": [
+   {
+    "title": "WB Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "Censoria ACA",
+       "score": 1
+      },
+      "b": {
+       "name": "last minute",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Panier Garni",
+       "score": 1
+      },
+      "b": {
+       "name": "DRAMA",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Scald eSports",
+       "score": 1
+      },
+      "b": {
+       "name": "Bloom",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Frost Tails",
+       "score": 1
+      },
+      "b": {
+       "name": "Les frères eurasiens",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Black Sheep Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "ARK Loser Always Win",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "NO BR",
+       "score": 0
+      },
+      "b": {
+       "name": "Try H4rd Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "ODINIS",
+       "score": 1
+      },
+      "b": {
+       "name": "Tigres Kuffars Baddies",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "GameGend",
+       "score": 0
+      },
+      "b": {
+       "name": "TAKA Ascend",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Triforce Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "Arkan Project",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Qui pour Five",
+       "score": 0
+      },
+      "b": {
+       "name": "Pixel D'espoir",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Baguette pas trop cuite",
+       "score": 1
+      },
+      "b": {
+       "name": "4 Boys 1 Mommy",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Oserv Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "GENGA",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Arrakis E-Sport",
+       "score": 1
+      },
+      "b": {
+       "name": "G2gDansl'100",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "ARK GOLEMX",
+       "score": 0
+      },
+      "b": {
+       "name": "Nain",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Surprise Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "Rebus Esport",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "MG ICEBÄR",
+       "score": 1
+      },
+      "b": {
+       "name": "Ligue 2",
+       "score": 0
+      }
+     }
+    ]
+   },
+   {
+    "title": "WB Round 2",
+    "matches": [
+     {
+      "a": {
+       "name": "Censoria ACA",
+       "score": 1
+      },
+      "b": {
+       "name": "Panier Garni",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Scald eSports",
+       "score": 1
+      },
+      "b": {
+       "name": "Frost Tails",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Black Sheep Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Try H4rd Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "ODINIS",
+       "score": 0
+      },
+      "b": {
+       "name": "TAKA Ascend",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Triforce Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "Pixel D'espoir",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Baguette pas trop cuite",
+       "score": 0
+      },
+      "b": {
+       "name": "Oserv Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Arrakis E-Sport",
+       "score": 1
+      },
+      "b": {
+       "name": "Nain",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Surprise Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "MG ICEBÄR",
+       "score": 0
+      }
+     }
+    ]
+   },
+   {
+    "title": "WB Round 3",
+    "matches": [
+     {
+      "a": {
+       "name": "Censoria ACA",
+       "score": 0
+      },
+      "b": {
+       "name": "Scald eSports",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Try H4rd Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "TAKA Ascend",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Triforce Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Oserv Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Arrakis E-Sport",
+       "score": 0
+      },
+      "b": {
+       "name": "Surprise Esport",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "WB Round 4",
+    "matches": [
+     {
+      "a": {
+       "name": "Scald eSports",
+       "score": 1
+      },
+      "b": {
+       "name": "Try H4rd Esport",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Oserv Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Surprise Esport",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "WB Round 5",
+    "matches": [
+     {
+      "a": {
+       "name": "Scald eSports",
+       "score": 0
+      },
+      "b": {
+       "name": "Surprise Esport",
+       "score": 2
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "lower",
+  "title": null,
+  "rounds": [
+   {
+    "title": "LB Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "GameGend",
+       "score": 1
+      },
+      "b": {
+       "name": "Tigres Kuffars Baddies",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "NO BR",
+       "score": 0
+      },
+      "b": {
+       "name": "ARK Loser Always Win",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Les frères eurasiens",
+       "score": 1
+      },
+      "b": {
+       "name": "Bloom",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "DRAMA",
+       "score": 0
+      },
+      "b": {
+       "name": "last minute",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Ligue 2",
+       "score": 0
+      },
+      "b": {
+       "name": "Rebus Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "ARK GOLEMX",
+       "score": 1
+      },
+      "b": {
+       "name": "G2gDansl'100",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "GENGA",
+       "score": 0
+      },
+      "b": {
+       "name": "4 Boys 1 Mommy",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Qui pour Five",
+       "score": 1
+      },
+      "b": {
+       "name": "Arkan Project",
+       "score": 0
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 2",
+    "matches": [
+     {
+      "a": {
+       "name": "MG ICEBÄR",
+       "score": 1
+      },
+      "b": {
+       "name": "GameGend",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Nain",
+       "score": 1
+      },
+      "b": {
+       "name": "ARK Loser Always Win",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Baguette pas trop cuite",
+       "score": 1
+      },
+      "b": {
+       "name": "Les frères eurasiens",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Pixel D'espoir",
+       "score": 1
+      },
+      "b": {
+       "name": "last minute",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "ODINIS",
+       "score": 0
+      },
+      "b": {
+       "name": "Rebus Esport",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Black Sheep Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "ARK GOLEMX",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Frost Tails",
+       "score": 0
+      },
+      "b": {
+       "name": "4 Boys 1 Mommy",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Panier Garni",
+       "score": 0
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 3",
+    "matches": [
+     {
+      "a": {
+       "name": "MG ICEBÄR",
+       "score": 1
+      },
+      "b": {
+       "name": "Nain",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Baguette pas trop cuite",
+       "score": 1
+      },
+      "b": {
+       "name": "Pixel D'espoir",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Rebus Esport",
+       "score": 1
+      },
+      "b": {
+       "name": "Black Sheep Esport",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "4 Boys 1 Mommy",
+       "score": 0
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 4",
+    "matches": [
+     {
+      "a": {
+       "name": "TAKA Ascend",
+       "score": 0
+      },
+      "b": {
+       "name": "MG ICEBÄR",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Censoria ACA",
+       "score": 1
+      },
+      "b": {
+       "name": "Baguette pas trop cuite",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Arrakis E-Sport",
+       "score": 1
+      },
+      "b": {
+       "name": "Rebus Esport",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Triforce Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 5",
+    "matches": [
+     {
+      "a": {
+       "name": "MG ICEBÄR",
+       "score": 0
+      },
+      "b": {
+       "name": "Censoria ACA",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Arrakis E-Sport",
+       "score": 0
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 6",
+    "matches": [
+     {
+      "a": {
+       "name": "Oserv Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Censoria ACA",
+       "score": 1
+      }
+     },
+     {
+      "a": {
+       "name": "Try H4rd Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 7",
+    "matches": [
+     {
+      "a": {
+       "name": "Censoria ACA",
+       "score": 1
+      },
+      "b": {
+       "name": "Qui pour Five",
+       "score": 0
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 8",
+    "matches": [
+     {
+      "a": {
+       "name": "Scald eSports",
+       "score": 2
+      },
+      "b": {
+       "name": "Censoria ACA",
+       "score": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "grand_final",
+  "title": null,
+  "rounds": [
+   {
+    "title": "GF Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "Surprise Esport",
+       "score": 0
+      },
+      "b": {
+       "name": "Scald eSports",
+       "score": 2
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

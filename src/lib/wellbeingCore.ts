@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { EnergyWinrateCorrelation, NewWellbeingCheckinInput, WellbeingCheckin, WellbeingConsent, WellbeingConsentVersion } from './wellbeing'
+import type { EnergyWinrateCorrelation, NewWellbeingCheckinInput, WellbeingAlertOutcome, WellbeingCheckin, WellbeingConsent, WellbeingConsentVersion, WellbeingEventAlert, WellbeingRecoveryAnswer } from './wellbeing'
+import { WELLBEING_CRITICAL, WELLBEING_LOW } from './wellbeing'
 import { fail } from './supabaseErrors'
 
 /**
@@ -13,11 +14,28 @@ const toCheckin = (r: CheckinRow): WellbeingCheckin => ({
   id: r.id, userId: r.user_id, energy: r.energy, mood: r.mood, sleep: r.sleep, note: r.note, createdAt: r.created_at,
 })
 
-export async function addCheckin(sb: SupabaseClient, input: NewWellbeingCheckinInput): Promise<void> {
-  const { error } = await sb.from('wellbeing_checkins').insert({
-    energy: input.energy, mood: input.mood, sleep: input.sleep, note: input.note ?? null,
-  })
-  if (error) fail(error, 'add check-in')
+/**
+ * Audit v2 B3: never lose a check-in. A server still on 1-5 refuses a 0 (23514): the check-in is saved again with each
+ * 0 raised to 1, and `zeroRaised` tells the screen to say so.
+ */
+export async function addCheckin(sb: SupabaseClient, input: NewWellbeingCheckinInput): Promise<{ zeroRaised: boolean }> {
+  const row = { energy: input.energy, mood: input.mood, sleep: input.sleep, note: input.note ?? null }
+  const { error } = await sb.from('wellbeing_checkins').insert(row)
+  if (!error) return { zeroRaised: false }
+  if (error.code === '23514' && Math.min(row.energy, row.mood, row.sleep) === 0) {
+    const raised = { ...row, energy: Math.max(1, row.energy), mood: Math.max(1, row.mood), sleep: Math.max(1, row.sleep) }
+    const retry = await sb.from('wellbeing_checkins').insert(raised)
+    if (!retry.error) return { zeroRaised: true }
+    fail(retry.error, 'add check-in')
+  }
+  fail(error, 'add check-in')
+}
+
+/** Audit v2 B3: the lowest value the server accepts, 0 once wellbeing_scale exists (20261207120000), else 1. */
+export async function getScaleMin(sb: SupabaseClient): Promise<0 | 1> {
+  const { data, error } = await sb.rpc('wellbeing_scale')
+  if (error || !data || typeof (data as { min?: unknown }).min !== 'number') return 1
+  return (data as { min: number }).min === 0 ? 0 : 1
 }
 
 export async function listMine(sb: SupabaseClient, userId: string, limit = 30): Promise<WellbeingCheckin[]> {
@@ -104,6 +122,87 @@ export function computeEnergyWinrateCorrelation(
     lowEnergyGames: lowTotal, lowEnergyWinrate: lowTotal > 0 ? Math.round((lowWins / lowTotal) * 100) : null,
     otherGames: otherTotal, otherWinrate: otherTotal > 0 ? Math.round((otherWins / otherTotal) * 100) : null,
   }
+}
+
+// ── Alerts on the Planning (07/12, migration 20261207120000) ─────────────────────────────────────────────────────
+
+interface AlertRow {
+  id: string; group_id: string; event_id: string; user_id: string; reported_at: string; prompt_sent_at: string | null
+  deadline_at: string | null; auto_cancel: boolean; answer: WellbeingRecoveryAnswer | null; kept_by: string | null
+  outcome: WellbeingAlertOutcome | null; outcome_reason: WellbeingEventAlert['outcomeReason']
+}
+const ALERT_COLUMNS = 'id, group_id, event_id, user_id, reported_at, prompt_sent_at, deadline_at, auto_cancel, answer, kept_by, outcome, outcome_reason'
+const toAlert = (r: AlertRow): WellbeingEventAlert => ({
+  id: r.id, groupId: r.group_id, eventId: r.event_id, userId: r.user_id, reportedAt: r.reported_at, promptSentAt: r.prompt_sent_at,
+  deadlineAt: r.deadline_at, autoCancel: r.auto_cancel, answer: r.answer, keptBy: r.kept_by, outcome: r.outcome, outcomeReason: r.outcome_reason,
+})
+/** Before the migration the table does not exist: no alert, not an error. */
+const missingTable = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205'
+
+/**
+ * The alerts of a group that still matter: open, or asking for a sub (the event stays greyed). Cyber W1/W2: through
+ * list_wellbeing_event_alerts, for the player concerned and the people told (coach, managers, the owner without a
+ * manager); a neutral status only, the answer and its reason are never returned (null here).
+ */
+export async function listEventAlerts(sb: SupabaseClient, groupId: string): Promise<WellbeingEventAlert[]> {
+  const { data, error } = await sb.rpc('list_wellbeing_event_alerts', { p_group: groupId })
+  if (missingTable(error) || error?.code === 'PGRST202' || error?.code === '42883') return []
+  if (error) fail(error, 'list wellbeing alerts')
+  return ((data ?? []) as Array<Omit<AlertRow, 'answer' | 'outcome_reason'>>).map((r) => toAlert({ ...r, answer: null, outcome_reason: null }))
+}
+
+/** My questions waiting for an answer. */
+export async function listMyRecoveryChecks(sb: SupabaseClient, userId: string): Promise<WellbeingEventAlert[]> {
+  const { data, error } = await sb.from('wellbeing_event_alerts').select(ALERT_COLUMNS)
+    .eq('user_id', userId).is('outcome', null).is('answer', null).not('prompt_sent_at', 'is', null).limit(20)
+  if (missingTable(error)) return []
+  if (error) fail(error, 'list my wellbeing questions')
+  return (data as AlertRow[]).map(toAlert)
+}
+
+export async function answerRecovery(sb: SupabaseClient, alertId: string, answer: WellbeingRecoveryAnswer): Promise<WellbeingAlertOutcome> {
+  const { data, error } = await sb.rpc('answer_wellbeing_recovery', { p_alert: alertId, p_answer: answer })
+  if (error) fail(error, 'answer wellbeing question')
+  return data as WellbeingAlertOutcome
+}
+
+export async function keepScrim(sb: SupabaseClient, alertId: string): Promise<void> {
+  const { error } = await sb.rpc('keep_wellbeing_scrim', { p_alert: alertId })
+  if (error) fail(error, 'keep scrim')
+}
+
+export type WellbeingStateKey = 'energy' | 'mood' | 'sleep'
+const STATE_KEYS: WellbeingStateKey[] = ['energy', 'mood', 'sleep']
+
+/** The states of a check-in at or under `max` (pure, tested): what the server would name to the staff. */
+export function statesAtOrUnder(c: Pick<NewWellbeingCheckinInput, WellbeingStateKey>, max: number): Array<{ state: WellbeingStateKey; value: number }> {
+  return STATE_KEYS.filter((k) => c[k] <= max).map((k) => ({ state: k, value: c[k] }))
+}
+
+/** 'critical' (a 0), 'low' (2 or less), or null. */
+export function checkinLevel(c: Pick<NewWellbeingCheckinInput, WellbeingStateKey>): 'critical' | 'low' | null {
+  const min = Math.min(c.energy, c.mood, c.sleep)
+  return min <= WELLBEING_CRITICAL ? 'critical' : min <= WELLBEING_LOW ? 'low' : null
+}
+
+/**
+ * What a check-in tells each group's staff (pure, tested), shown before saving it: a 0 always flags the coming events
+ * (« possible indisponibilité »), the state and value only where wellbeing is shared; a low (1-2) reaches only the
+ * groups where it is shared.
+ */
+export function sharePreview(c: Pick<NewWellbeingCheckinInput, WellbeingStateKey>, groups: Array<{ id: string; name: string; shared: boolean }>):
+  Array<{ groupId: string; groupName: string; tells: 'details' | 'unavailability' | 'nothing'; states: Array<{ state: WellbeingStateKey; value: number }> }> {
+  const level = checkinLevel(c)
+  return groups.map((g) => {
+    const states = statesAtOrUnder(c, level === 'critical' ? WELLBEING_CRITICAL : WELLBEING_LOW)
+    const tells = level === null ? 'nothing' : g.shared ? 'details' : level === 'critical' ? 'unavailability' : 'nothing'
+    return { groupId: g.id, groupName: g.name, tells, states: tells === 'details' ? states : [] }
+  })
+}
+
+/** An event is greyed while an alert on it is open or asks for a sub (pure, tested). */
+export function greyedEventIds(alerts: WellbeingEventAlert[]): Set<string> {
+  return new Set(alerts.filter((a) => a.outcome === null || a.outcome === 'sub_needed').map((a) => a.eventId))
 }
 
 // ── Consent (legal texts v0.3) ───────────────────────────────────────────────

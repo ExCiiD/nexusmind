@@ -45,10 +45,11 @@ export function TeamStatsPage() {
   }, [groupId, attempt])
 
   return (
-    // From 768 px, a column of the window's height (main: 2 rem padding top and bottom): the lower panel of the Stats
-    // tab fills what is left (02/12).
+    // From 768 px, a column of the main panel's height (WebLayout, 07/12): the lower panel of the Stats tab fills what
+    // is left (02/12).
     <ImportSlotContext.Provider value={importSlot}>
-    <div className="flex w-full flex-col gap-4 md:min-h-[calc(100dvh-4rem)]">
+    {/* Contre-audit (10/12): the column is the panel's height (not at least it), as on the desktop: the lower panel scrolls inside instead of the page (154 px at 1024); under 1280 px that panel may go down to 118 px (header and first rows, its scrollbar shows the rest). */}
+    <div className="flex w-full flex-col gap-4 md:h-full md:min-h-0 max-xl:[&_[data-lower-panel]]:min-h-[118px]">
       <TeamSectionHeader title={t('team.statsTitle')} subtitle={t('team.statsSubtitle')} section={section} />
       {/* The Stats tab's import controls sit at the right end of this row (ImportSlotContext, 02/12). */}
       <div className="relative">

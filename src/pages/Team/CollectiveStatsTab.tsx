@@ -18,7 +18,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw, X } from 'lucide-react'
 import { useToast } from '@/hooks/useToast'
 import { useCollab } from '@/hooks/useCollab'
 import { compareByRole } from '@/lib/championRoles'
@@ -47,14 +47,35 @@ import { DetailedStats, KpiBand, ListAndSheet, type DetailView } from './Collect
 import { SheetsRecap } from './CollectiveRecap'
 import { ObjectivesAside } from './CollectiveObjectivesAside'
 import { ReviewCentre, useSessionsReview } from '@/pages/TeamSessions/SessionsReviewPage'
+import { reviewPlayers } from '@/lib/sessionsReviewView'
+import { EmptyState } from '@/components/ui/data-state'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { teamRecap, type TeamGameRecord } from '@/lib/teamRecapCore'
+import { COLLECTIVE_MIN_KEY, COLLECTIVE_UNPLANNED_KEY, collectiveExcludedKey, collectiveRolesKey } from '@/lib/collectiveFilterStore'
+import { FirstRunInvite, GamesCoverage, GamesFriezeV2, ObjectiveWinrates, RecapView, useGameLinks } from './CollectiveTeamViews'
 
 type Stats = ViewStats
-export type CollectiveView = 'stats' | 'sheets' | 'player' | 'objectives'
+/**
+ * v2 (10/12): « Récap » (the team's own figures), « Parties » (every game played together: the team sheet and the
+ * frieze; it replaced « Fiches de session »), « Joueurs » (the players table, the old « Stats »), « Fiche joueur », « Objectifs ».
+ */
+export type CollectiveView = 'recap' | 'games' | 'stats' | 'player' | 'objectives'
+type GamesPanel = 'sheet' | 'frieze'
+const GAMES_PANEL_KEY = 'ascend.collective.gamesPanel'
+/** « compter les sessions d'équipe non planifiées » (on by default: they are games played together; off = only planned ones). */
+const UNPLANNED_KEY = COLLECTIVE_UNPLANNED_KEY
+const rolesKey = collectiveRolesKey
+const excludedKey = collectiveExcludedKey
+const readJson = <T,>(k: string, fallback: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
+/** The shared filters' part of a cache key (same choice = same key). */
+const filtersPart = (unplanned: boolean, roles: Record<string, string>, excluded: readonly string[]) =>
+  `${unplanned ? 'u1' : 'u0'}|${Object.entries(roles).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(',')}|${[...excluded].sort().join(',')}`
 const SOURCES: StatsSource[] = ['all', 'flex', 'scrim', 'tournament']
 const PERIODS: StatsPeriod[] = ['7d', '30d', 'split', 'season']
 /** « Au moins X joueurs du roster » (restored 04/12): a game counts when X roster players play it together. 2 to 5 (IPC). */
 const MIN_CHOICES = [2, 3, 4, 5] as const
-const MIN_KEY = 'ascend.collective.minTogether'
+const MIN_KEY = COLLECTIVE_MIN_KEY
 /** The lower panel's tabs: « Qui porte l'équipe », the player's detail. */
 type Lower = 'carry' | 'detail'
 const LOWER_KEY = 'ascend.collective.lower'
@@ -73,7 +94,7 @@ const legacyCombined = (teamId: string, min: number): Stats | null => {
 
 type Row = Stats['players'][number]
 
-export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?: CollectiveView }) {
+export function CollectiveStatsTab({ team, view = 'recap' }: { team: Team; view?: CollectiveView }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -96,11 +117,24 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   const setDetailView = (v: DetailView) => { setDetailViewState(v); writeKey(DETAIL_KEY, v) }
   const guestMarks = useGuestMarks(team.groupId)
   const rosterEntries = useRosterEntries(team.groupId)
-  const key = cacheKey(team.id, source, minTogether, period)
+  // v2 (10/12): the shared filters, set in any tab and read by all (kept per team).
+  const [unplanned, setUnplannedState] = useState(() => readKey(UNPLANNED_KEY, ['1', '0'], '1') === '1')
+  const setUnplanned = (v: boolean) => { setUnplannedState(v); writeKey(UNPLANNED_KEY, v ? '1' : '0') }
+  const [roles, setRolesState] = useState<Record<string, string>>(() => readJson(rolesKey(team.id), {}))
+  const setRole = (memberId: string, role: string | null) => setRolesState((r) => {
+    const next = { ...r }
+    if (role) next[memberId] = role; else delete next[memberId]
+    writeKey(rolesKey(team.id), JSON.stringify(next))
+    return next
+  })
+  // The rows « Joueurs » leaves out of « min du roster »: the user's choice, kept as row ids (never derived from a result).
+  const [excluded, setExcluded] = useState<string[]>(() => readJson(excludedKey(team.id), []))
+  const [gamesPanel, setGamesPanelState] = useState<GamesPanel>(() => readKey<GamesPanel>(GAMES_PANEL_KEY, ['sheet', 'frieze'], 'sheet'))
+  const setGamesPanel = (v: GamesPanel) => { setGamesPanelState(v); writeKey(GAMES_PANEL_KEY, v) }
+  const key = `${cacheKey(team.id, source, minTogether, period)}|${filtersPart(unplanned, roles, excluded)}`
   // 03/12: « Fiche joueur », the player sheet that was Sessions d'équipe › Fiche individuelle, over the same source and
   // period (the review reads 30 days or the season); the player is in the URL (?player=<user id | guest:id>).
   const [params, setParams] = useSearchParams()
-  const review = useSessionsReview(view === 'player' ? team.groupId ?? null : null, source, period === '7d' || period === '30d' ? '30d' : 'split')
   const pickPlayer = useCallback((id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', 'player'); n.set('player', id); return n }, { replace: true }), [setParams])
   const visited = useRef<string | null>(null)
   const lot13 = typeof window.api.computeCollectiveStats === 'function'
@@ -109,6 +143,7 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   const live = useBackgroundJobsStore((st) => st.statsLive[key])
   const liveJob = useBackgroundJobsStore((st) => st.jobs.find((j) => j.kind === 'stats' && j.scoutId === key))
   const runStats = useBackgroundJobsStore((st) => st.runStats)
+  const cancelJob = useBackgroundJobsStore((st) => st.cancelJob)
   const loading = live?.status === 'running'
   const progress = liveJob && liveJob.total > 0 ? { done: liveJob.done, total: liveJob.total } : null
   useEffect(() => { if (live?.status === 'done' && live.result) setStats(live.result as Stats) }, [live?.status, live?.finishedAt, live?.result])
@@ -117,13 +152,15 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
     const teamId = team.id
     void runStats({
       key,
+      // 10/12: « Annuler » stops the main-process work too (electron/main/cancellableWork.ts).
+      workKey: `collective:${teamId}`,
       label: t('team.collective.jobLabel', { name: team.name }),
       run: async (report) => {
         const off = window.api.onCollectiveStatsProgress?.((pr) => { if (pr.teamId === teamId) report(pr.done, pr.total) })
         try {
           let res: Stats
           // A build without the call, or an answer without rows (an older backend behind it): the per-source calls.
-          const lot13Res = window.api.computeCollectiveStats ? await window.api.computeCollectiveStats(teamId, { source, period, minTogether, refresh }) : null
+          const lot13Res = window.api.computeCollectiveStats ? await window.api.computeCollectiveStats(teamId, { source, period, minTogether, refresh, unplanned, roles, excluded }) : null
           if (lot13Res && Array.isArray(lot13Res.players) && lot13Res.team) {
             res = fromCollective(lot13Res)
           } else if (source === 'all') {
@@ -140,13 +177,15 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
         if (error) toast({ title: t('team.stats.failed', { defaultValue: 'Failed to compute stats' }), description: riotErrorText(error, t), variant: 'destructive' })
       },
     })
-  }, [source, minTogether, period, team.id, team.name, key, toast, t, runStats])
+  }, [source, minTogether, period, team.id, team.name, key, toast, t, runStats, unplanned, roles, excluded])
 
   // Open on the cached result of this filter; a filter never computed computes at once, except on the first visit
   // (a flex compute reads Riot: the user starts it).
   useEffect(() => {
-    const cached = readCache(key) ?? (source === 'all' ? legacyCombined(team.id, minTogether) : null)
-    setStats(cached)
+    const cached = readCache(key) ?? (source === 'all' && key.endsWith(`|${filtersPart(true, {}, [])}`) ? legacyCombined(team.id, minTogether) : null)
+    // v2: a change of the shared filters keeps the figures on screen while they are computed again (in memory).
+    const filtersOnly = visited.current != null && visited.current.split('|')[0] === key.split('|')[0]
+    if (cached || !filtersOnly) setStats(cached)
     const first = visited.current == null
     visited.current = key
     if (!cached && !first) void compute()
@@ -169,6 +208,32 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   const sel = useCountedPlayers(team.groupId, rows, team.members ?? [], isGuest)
   const counted = useMemo(() => rows.filter((p) => sel.counted(p)), [rows, sel])
   const out = useMemo(() => rows.filter((p) => !sel.counted(p)), [rows, sel])
+  // v2: the players seen at several roles in the team games (the role filter is offered for them only).
+  const multiRole = rows.filter((p) => (stats?.rolesPlayed?.[p.memberId]?.length ?? 0) >= 2 || !!roles[p.memberId])
+  const onPlayers = (next: string[] | null) => {
+    sel.set(next)
+    const keep = new Set(next ?? [])
+    const ids = next == null ? [] : sel.entries.filter((e) => e.memberId && e.entry.key && !keep.has(e.entry.key)).map((e) => e.memberId as string).sort()
+    setExcluded(ids)
+    writeKey(excludedKey(team.id), JSON.stringify(ids))
+  }
+  // The same filters for the player sheet (the review's ids: user id, or guest:<id>).
+  const reviewIdOf = (memberId: string) => {
+    const p = rows.find((r) => r.memberId === memberId)
+    const e = p ? entryOfRow(p, team.members ?? [], rosterEntries) : null
+    return e?.userId ?? (e?.guestId ? `guest:${e.guestId}` : p?.guestId ? `guest:${p.guestId}` : null)
+  }
+  const reviewFilters = {
+    unplanned, minTogether: source === 'scrim' || source === 'tournament' ? 1 : minTogether,
+    roles: Object.fromEntries(Object.entries(roles).map(([id, r]) => [reviewIdOf(id), r]).filter(([id]) => !!id)) as Record<string, string>,
+    excluded: excluded.map(reviewIdOf).filter((x): x is string => !!x),
+  }
+  const review = useSessionsReview(view === 'player' ? team.groupId ?? null : null, source, period === '7d' || period === '30d' ? '30d' : 'split', view === 'player' ? reviewFilters : undefined)
+  // v2: an event of the frieze opens this PC's recording, else a teammate's YouTube POV (their user ids), else the game.
+  const povOwners = (r: TeamGameRecord) => r.roster.map((x) => reviewIdOf(x.memberId)).filter((x): x is string => !!x && !x.startsWith('guest:'))
+  const memberName = (memberId: string) => rows.find((p) => p.memberId === memberId)?.displayName ?? null
+  const isMeMember = (memberId: string) => !!myUserId && reviewIdOf(memberId) === myUserId
+  const links = useGameLinks(povOwners, { nameOf: memberName, isMe: isMeMember })
   const me = useCallback((p: Row) => {
     if (!myUserId) return false
     const e = entryOfRow(p, team.members ?? [], rosterEntries)
@@ -270,11 +335,19 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
       <span className={cn(!loading && 'sr-only xl:not-sr-only')}>{loading ? (progress ? t('team.collective.progress', { done: progress.done, total: progress.total }) : t('team.collective.computing')) : stats ? t('team.stats.refresh', { defaultValue: 'Refresh' }) : t('team.collective.compute')}</span>
     </button>
   )
+  // 10/12 « chargement infini »: a running compute can be stopped from here (and from the jobs indicator).
+  const cancelBtn = loading && liveJob ? (
+    <button type="button" onClick={() => cancelJob(liveJob.id)} data-testid="collective-cancel"
+      className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-ink-low hover:bg-raised hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+      <X className="h-3.5 w-3.5" aria-hidden />{t('team.collective.cancel')}
+    </button>
+  ) : null
   const headerControls = (
     <span className="flex items-center gap-2" data-import-controls>
       {staff && <ImportedGamesButton count={imported.games?.length ?? null} onOpen={() => setDrawer(true)} />}
       {staff && importer.button}
       {refresh}
+      {cancelBtn}
     </span>
   )
 
@@ -291,16 +364,49 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
         </div>
       )}
       {/* Imported scrims and tournaments are the team's own games: the threshold only filters flex (the cache key says so too). */}
-      {!isImported && (view === 'stats' || view === 'sheets') && (
-        <label className="flex h-8 items-center gap-1.5 rounded-md border border-rule px-2 text-xs text-ink" title={t('team.collective.minTogetherHint', { n: minTogether })} data-min-together>
-          <span className="xl:hidden">{t('team.collective.minTogetherShort')}</span><span className="hidden xl:inline">{t('team.collective.minTogether')}</span>
-          <select aria-label={t('team.collective.minTogetherHint', { n: minTogether })} value={minTogether} onChange={(e) => setMinTogether(Number(e.target.value))} disabled={loading}
-            className="cursor-pointer bg-transparent text-xs font-semibold text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60">
-            {MIN_CHOICES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
+      {!isImported && (
+        // Audit 10/12 (I-10.5): the app's own select (it was a native one).
+        <Select value={String(minTogether)} onValueChange={(v) => setMinTogether(Number(v))} disabled={loading}>
+          <SelectTrigger aria-label={t('team.collective.minTogetherHint', { n: minTogether })} title={t('team.collective.minTogetherHint', { n: minTogether })} data-min-together
+            className="h-8 w-auto gap-1.5 rounded-md border-rule bg-transparent px-2 text-xs font-normal text-ink shadow-none">
+            {/* A div (the trigger clamps its direct spans, which would undo the responsive label); the number alone, the list says it in full. */}
+            <div className="flex items-center gap-1.5"><span className="xl:hidden">{t('team.collective.minTogetherShort')}</span><span className="hidden xl:inline">{t('team.collective.minTogether')}</span>
+              <b className="font-semibold tabular-nums text-ink-hi">{minTogether}</b></div>
+          </SelectTrigger>
+          <SelectContent className="min-w-[11rem]">
+            {MIN_CHOICES.map((n) => <SelectItem key={n} value={String(n)} className="text-xs">{t('team.v2.minChoice', { count: n })}</SelectItem>)}
+          </SelectContent>
+        </Select>
       )}
-      <PlayersMenu entries={sel.entries} keys={sel.keys} isDefault={sel.isDefault} onChange={sel.set} />
+      <PlayersMenu entries={sel.entries} keys={sel.keys} isDefault={sel.isDefault} onChange={onPlayers}
+        badge={[Object.keys(roles).length ? t('team.v2.badgeRole', { count: Object.keys(roles).length }) : null, unplanned ? null : t('team.v2.badgePlanned')].filter(Boolean).join(' · ') || null}
+        roleOf={(memberId) => {
+          const p = memberId ? multiRole.find((x) => x.memberId === memberId) : null
+          if (!p) return null
+          // Audit 10/12 (I-10.5): every role in view, the counted one lit (it was a native select).
+          const current = roles[p.memberId] ?? ''
+          const choices = [{ id: '', label: t('team.v2.allRoles') }, ...(stats?.rolesPlayed?.[p.memberId] ?? []).map((r) => ({ id: r.role, label: `${roleOf(r)} · ${r.games}` }))]
+          return (
+            <>
+              <span className="shrink-0 text-ink-low">{t('team.v2.roleLabel')}</span>
+              <span role="radiogroup" aria-label={t('team.v2.roleOf', { name: p.displayName })} title={t('team.v2.roleHint', { name: p.displayName })} className="flex min-w-0 flex-wrap overflow-hidden rounded-md border border-rule">
+                {choices.map((c) => (
+                  <button key={c.id || 'all'} type="button" role="radio" aria-checked={current === c.id} disabled={loading} onClick={() => setRole(p.memberId, c.id || null)}
+                    className={cn('h-6 whitespace-nowrap px-2 text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link disabled:opacity-60', current === c.id ? 'bg-brand/15 text-brand' : 'text-ink hover:text-ink-hi')}>
+                    {c.label}
+                  </button>
+                ))}
+              </span>
+            </>
+          )
+        }}
+        footer={(
+          // Audit 10/12 (I-10.5): the app's switch (it was a native checkbox).
+          <label htmlFor="collective-unplanned" className="flex cursor-pointer items-start gap-2.5 text-xs text-ink" data-unplanned>
+            <span className="min-w-0 flex-1"><span className="font-semibold text-ink-hi">{t('team.v2.unplanned')}</span><span className="block text-[11px] leading-snug text-ink-low">{t('team.v2.unplannedHint')}</span></span>
+            <Switch id="collective-unplanned" checked={unplanned} onCheckedChange={setUnplanned} disabled={loading} aria-label={t('team.v2.unplanned')} className="mt-0.5" />
+          </label>
+        )} />
       <span className="ml-auto flex items-center gap-2">
         {!importSlot && headerControls}
         {updated && <span className="text-xs text-ink-low md:hidden">{t('team.collective.updated', { when: updated })}</span>}
@@ -319,32 +425,56 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   )
   /** Each tab's content: the rest of the height, scrolling inside (relative keeps absolute descendants in it). */
   const panel = (children: ReactNode, attr?: string) => (
-    <div className="relative min-h-0 flex-1 overflow-y-auto" data-tab-panel={attr}>{children}</div>
+    <div className="relative min-h-0 flex-1 overflow-y-auto" data-tab-panel={attr} data-frieze-host>{children}</div>
   )
-  const page = (children: ReactNode) => (
+  const page = (children: ReactNode, extra?: ReactNode) => (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-collective data-view={view}>
       {filters}
       {importParts}
       {computingLine}
       {children}
+      {extra}
     </div>
   )
 
   // ── Objectifs: the tiles' detail, with or without the stats (the session sheets fill the right column) ────────
-  if (view === 'objectives') {
+  // v2: Objectifs reads the page's games (every game played together, after the shared filters) once they are computed;
+  // a result cached before v2 has none and the tab lists the team sessions' games as before.
+  const cantCompute = !isImported && (team.members ?? []).length < minTogether
+  const invite = (stale: boolean, className?: string) => <FirstRunInvite onRefresh={() => { void compute(true) }} loading={loading} disabled={cantCompute} stale={stale} className={className} />
+  if (view === 'objectives' && (stats || !lot13)) {
+    const recs = stats?.games
+    const byKey = new Map((recs ?? []).map((r) => [r.key, r]))
     return page(panel(
       team.groupId
-        ? <TeamObjectivesTab groupId={team.groupId} page={{ source, period }} aside={<ObjectivesAside team={stats?.sessionSheets?.team ?? null} />} />
+        ? <TeamObjectivesTab groupId={team.groupId} page={{ source, period }}
+            aside={<ObjectivesAside team={(stats?.allSheets ?? stats?.sessionSheets)?.team ?? null} />}
+            records={recs}
+            // Audit 10/12 (I-10.7): never the old « Écart d'or moyen » curve (moved to Récap): the winrates, or the invitation.
+            lead={{ label: t('team.v2.wrAndGold'), node: recs ? <ObjectiveWinrates recap={teamRecap(recs)} /> : invite(!!stats, 'h-full min-h-[18rem]') }}
+            onOpenGame={recs ? (id) => { const r = byKey.get(id); if (r) links.openGame(r) } : undefined}
+            onOpenEvent={recs ? (id, at) => { const r = byKey.get(id); if (r) void links.openEvent(r, at) } : undefined} />
         : <p className="text-sm text-ink-low">{t('team.noGroup')}</p>,
       'objectives',
-    ))
+    ), links.sheet)
   }
 
   // ── Fiche joueur: a player's team sheet over the sessions of the filters (it scrolls inside, the page never does) ──
   if (view === 'player') {
+    // Audit v2 (10/12): a link to a player with no sheet here (a trial candidate with no game with the team over these
+    // sessions) said so nowhere and showed the first player's sheet. Now it says it, and offers the team's sheets.
+    const wanted = params.get('player')
+    const missing = !!wanted && !!review.data && !reviewPlayers(review.data.players, 1).some((p) => p.memberId === wanted)
+    const wantedName = missing
+      ? rosterEntries.find((r) => (wanted.startsWith('guest:') ? r.guestId === wanted.slice(6) : r.userId === wanted))?.displayName ?? null
+      : null
     return page(
       <div className="flex min-h-0 flex-1 flex-col" data-tab-panel="player">
-        {team.groupId
+        {team.groupId && missing
+          ? <EmptyState className="m-auto max-w-lg" title={wantedName ? t('team.collective.noSheetFor', { name: wantedName }) : t('team.collective.noSheet')}
+              description={t('team.collective.noSheetBody')}
+              action={{ label: t('team.collective.noSheetBack'), onClick: () => setParams((p) => { const n = new URLSearchParams(p); n.delete('player'); return n }, { replace: true }) }} />
+          : team.groupId
           ? <ReviewCentre groupId={team.groupId} review={review} tab="player" single min={1} playerId={params.get('player') ?? (staff ? null : myUserId ?? null)} onTab={() => undefined} onPlayer={pickPlayer} />
           : <p className="text-sm text-ink-low">{t('team.noGroup')}</p>}
       </div>,
@@ -354,16 +484,14 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   // ── States ───────────────────────────────────────────────────────────────────────────────────────────────────
   if (!stats) {
     return page(
-      <div className="rounded-lg border border-dashed border-rule-strong p-8 text-center" data-state={loading ? 'computing' : 'empty'}>
-        {loading ? (
-          <><Loader2 className="mx-auto h-6 w-6 animate-spin text-brand" /><p className="mt-3 text-sm text-ink">{t('team.collective.computingLong')}</p></>
-        ) : (
-          <><p className="text-sm font-semibold text-ink-hi">{t('team.collective.emptyTitle')}</p><p className="mt-1 text-xs text-ink-low">{t('team.collective.emptyHint')}</p></>
-        )}
-      </div>,
+      loading ? (
+        <div className="rounded-lg border border-dashed border-rule-strong p-8 text-center" data-state="computing">
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-brand" /><p className="mt-3 text-sm text-ink">{t('team.collective.computingLong')}</p>
+        </div>
+      ) : <div className="min-h-0 flex-1 overflow-y-auto">{invite(false, 'min-h-full')}</div>,
     )
   }
-  if (stats.matchCount === 0 && view === 'stats') {
+  if (stats.matchCount === 0 && (view === 'stats' || view === 'recap' || view === 'games')) {
     return page(
       <div className="mx-auto max-w-md rounded-lg border border-dashed border-rule-strong p-6" data-state="source-empty">
         <p className="text-sm font-semibold text-ink-hi">{t(`team.collective.noneTitle.${source}`)}</p>
@@ -382,18 +510,63 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
   }
   const countedSheets = counted.map((p) => sheetOf(stats.sessionSheets, p)).filter((s): s is NonNullable<typeof s> => !!s)
 
-  // ── Fiches de session ────────────────────────────────────────────────────────────────────────────────────────
-  if (view === 'sheets') {
+  // A result computed before v2 has no per-game records: the team figures ask for one refresh.
+  const needsRefresh = !stats.games
+  const refreshHint = needsRefresh && (
+    <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-brand/40 bg-brand/[0.06] px-4 py-2.5" data-state="needs-refresh">
+      <p className="min-w-0 flex-1 text-xs text-ink">{t('team.v2.needsRefresh')}</p>
+      <button type="button" onClick={() => compute(true)} disabled={loading} className="h-8 rounded-md bg-brand px-3 text-xs font-semibold text-ground hover:brightness-110 disabled:opacity-60">{t('team.stats.refresh', { defaultValue: 'Refresh' })}</button>
+    </div>
+  )
+  const records: TeamGameRecord[] = stats.games ?? []
+
+  // ── Récap (v2): the team's own figures ───────────────────────────────────────────────────────────────────────
+  if (view === 'recap') {
+    // Audit 10/12 (I-10.7): figures from before v2 have no games: the KPI band, then the invitation (not empty cards).
+    if (needsRefresh) {
+      return page(panel(
+        <div className="flex min-h-full flex-col gap-3"><div className="hidden md:block"><KpiStrip kpis={kpis} /></div>{invite(true, 'flex-1')}</div>,
+        'recap',
+      ))
+    }
     return page(panel(
-      <SheetsRecap
-        sheets={stats.sessionSheets} previous={stats.previousSessionSheets} rows={[...counted, ...out]}
-        counted={(p) => sel.counted(p)} nameOf={nameOf} roleOf={roleOf}
-        onWiden={period !== 'season' ? () => setPeriod('season') : undefined}
-        onPlan={() => navigate('/management?tab=planning')} canPlan={staff}
-        onOpenSessions={() => navigate('/team-sessions')}
-      />,
-      'sheets',
+      <RecapView recap={teamRecap(records)} kpis={<div className="hidden md:block"><KpiStrip kpis={kpis} /></div>} sourceHint={refreshHint || undefined} />,
+      'recap',
     ))
+  }
+
+  // ── Parties (v2): every game played together; the team sheet over all of them, or the frieze ─────────────────
+  if (view === 'games') {
+    return page(
+      <div className="flex min-h-0 flex-1 flex-col gap-2" data-tab-panel="games">
+        {gamesPanel === 'sheet' && refreshHint}
+        <div className="flex shrink-0 flex-wrap items-end gap-x-3 border-b border-rule">
+          <div role="tablist" aria-label={t('team.v2.tabs.games')} className="flex items-center gap-1">
+            {(['sheet', 'frieze'] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={gamesPanel === k} onClick={() => setGamesPanel(k)}
+                className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', gamesPanel === k ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
+                {t(`team.v2.gamesPanel.${k}`)}
+              </button>
+            ))}
+          </div>
+          {!needsRefresh && <span className="ml-auto pb-1.5"><GamesCoverage records={records} /></span>}
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto" data-games-scroll data-frieze-host>
+          {gamesPanel === 'sheet'
+            ? (
+              <SheetsRecap
+                sheets={stats.allSheets ?? stats.sessionSheets} previous={stats.allSheets ? stats.sessionSheets : null} rows={[...counted, ...out]}
+                counted={(p) => sel.counted(p)} nameOf={nameOf} roleOf={roleOf}
+                onWiden={period !== 'season' ? () => setPeriod('season') : undefined}
+                onPlan={() => navigate('/planning')} canPlan={staff}
+                onOpenSessions={() => navigate('/team-sessions')}
+                allGames={!!stats.allSheets}
+              />
+            )
+            : needsRefresh ? invite(true, 'min-h-full') : <GamesFriezeV2 records={records} povOwners={povOwners} nameOf={memberName} isMe={isMeMember} />}
+        </div>
+      </div>,
+    )
   }
 
   // ── Stats ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -474,7 +647,7 @@ export function CollectiveStatsTab({ team, view = 'stats' }: { team: Team; view?
             </div>
           </>
         )}
-        <section className="flex min-h-[150px] flex-1 flex-col xl:min-h-[200px]" data-lower-panel>
+        <section className="flex min-h-[128px] flex-1 flex-col xl:min-h-[200px]" data-lower-panel>
           <div className="flex shrink-0 flex-wrap items-end gap-x-3 border-b border-rule">
             <div role="tablist" aria-label={t('team.collective.lowerPanel')} className="flex items-center gap-1">
               {(['carry', 'detail'] as const).map((k) => (

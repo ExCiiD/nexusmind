@@ -11,6 +11,7 @@ import { useProfilePrefs } from '@/components/Profile/ProfileCard'
 import { useUserStore } from '@/store/useUserStore'
 import type { LftPlayerView } from './types'
 import { fundamentalLabel } from './fundamentals'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
 
 /** Ranks of the team's roster, read once when the dialog opens. */
 export function useMemberRanks(teamId: string, enabled: boolean) {
@@ -18,25 +19,29 @@ export function useMemberRanks(teamId: string, enabled: boolean) {
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const fetcher = useCancellableLoad()
+  const fetchRun = fetcher.run
   const load = useCallback(async (force: boolean) => {
     if (!window.api.teamMemberRanks) return
     setLoading(true)
     setFailure(null)
     try {
-      const list = await window.api.teamMemberRanks?.(teamId, { force })
+      const list = await fetchRun(() => window.api.teamMemberRanks!(teamId, { force }))
+      if (list === undefined) return
       setResults(Object.fromEntries((Array.isArray(list) ? list : []).map((r) => [r.memberId, r])))
     } catch (err) {
       setFailure((err as Error).message)
     } finally {
       setLoading(false)
     }
-  }, [teamId])
+  }, [teamId, fetchRun])
 
   useEffect(() => {
     if (enabled) void load(false)
   }, [enabled, load])
 
-  return { results, loading, failure, reload: () => load(true), available: !!window.api.teamMemberRanks }
+  return { results, loading, failure, reload: () => load(true), cancel: fetcher.cancel, available: !!window.api.teamMemberRanks }
 }
 
 /** Where the players' profile icons come from (same as the roster cards). */

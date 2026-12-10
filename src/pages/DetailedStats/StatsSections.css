@@ -147,3 +147,10 @@ h1.st-h1.st-h1 {
   .st-v .tempo-row { grid-template-columns: minmax(0, 1.7fr) 46px minmax(96px, 1fr) 30px; column-gap: 8px; padding: 0 6px; }
   .st-v .tempo-row > span:nth-child(4) { display: none; }
 }
+/* Contre-audit N10 (10/12): from 1536 px the ten measures read on two columns of five (each with its header) across the
+   top of the tab. Under that, the second header is not drawn. */
+.st-v .tempo-head-2 { display: none; }
+@media (min-width: 1536px) {
+  .st-v .tempo-table { grid-auto-flow: column; grid-template-rows: repeat(6, auto); grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .st-v .tempo-head-2 { display: grid; }
+}

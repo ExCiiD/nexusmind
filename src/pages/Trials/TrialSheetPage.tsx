@@ -75,7 +75,7 @@ export function TrialSheetPage() {
   )
   if (filesQ.data === undefined || (candidate && loading)) {
     return (
-      <div className="mx-auto w-full max-w-[1280px] space-y-3 py-4" aria-busy role="status" aria-label={t('tryouts.sessions.loading')}>
+      <div className="w-full space-y-3 py-4" aria-busy role="status" aria-label={t('tryouts.sessions.loading')}>
         <div className="h-10 animate-pulse rounded-lg bg-hextech-elevated/60" />
         <div className="h-64 animate-pulse rounded-lg bg-hextech-elevated/60" />
       </div>
@@ -83,7 +83,7 @@ export function TrialSheetPage() {
   }
   if (!candidate || error) {
     return (
-      <div className="mx-auto w-full max-w-[1280px] space-y-3 py-4">
+      <div className="w-full space-y-3 py-4">
         {back}
         <ErrorState title={t('tryouts.sheet.notFound')} cause={t('tryouts.sheet.notFoundCause')} />
       </div>
@@ -103,7 +103,7 @@ export function TrialSheetPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] space-y-3 pb-3 pt-1 animate-fade-in">
+    <div className="w-full space-y-3 pb-3 pt-1 animate-fade-in">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
         {back}
         <h1 className="font-condensed text-[26px] font-extrabold uppercase leading-none tracking-[0.02em] text-ink-hi">{name}</h1>

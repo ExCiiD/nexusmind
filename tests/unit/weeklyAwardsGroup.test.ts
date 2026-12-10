@@ -22,6 +22,11 @@ const h = vi.hoisted(() => {
     sharedReadings: [] as any[],
     submittedWeeks: [] as Array<{ groupId: string; weekKey: string; roster: string[]; rule: number; rows: any[] }>,
     submittedReadings: [] as Array<{ groupId: string; puuids: string[] }>,
+    live: [] as Array<{ groupId: string; weekKey: string; race: any; roster: string[]; ruleVersion: number; computedAt: number }>,
+    sessionGames: [] as Array<{ groupId: string; id: string; matchId: string; ourTeamId: 100 | 200 | null; body: any }>,
+    /** Counter-audit N1: the highest rule the fake server takes, and whether it refused ours. */
+    ruleMax: 4,
+    capped: false,
   }
 })
 
@@ -55,9 +60,12 @@ vi.mock('../../electron/main/riotClient', () => ({
 }))
 
 vi.mock('../../electron/main/cloud/weeklyAwardsShared', () => ({
+  // Counter-audit N1: the server takes rule 4 here (its fallback is tested in weeklyAwardsRuleFallback.test.ts).
+  sharedWeekRule: () => (h.capped ? 3 : 4),
   fetchGroupRoster: vi.fn(async (groupId: string) => h.rosters.get(groupId) ?? null),
   fetchSharedWeeks: vi.fn(async (groupId: string, keys: string[]) => h.shared.filter((r) => r.groupId === groupId && keys.includes(r.weekKey))),
   submitSharedWeek: vi.fn(async (groupId: string, weekKey: string, roster: string[], rule: number, rows: any[]) => {
+    if (rule > h.ruleMax) { h.capped = true; return 'bad_rule' }
     h.submittedWeeks.push({ groupId, weekKey, roster: [...roster], rule, rows })
     // The server keeps the first result: the rows it holds for the week.
     if (!h.shared.some((r) => r.groupId === groupId && r.weekKey === weekKey)) {
@@ -68,6 +76,16 @@ vi.mock('../../electron/main/cloud/weeklyAwardsShared', () => ({
     return h.shared.filter((r) => r.groupId === groupId && r.weekKey === weekKey)
   }),
   fetchSharedReadings: vi.fn(async () => h.sharedReadings),
+  fetchLiveRaces: vi.fn(async (groupId: string, keys: string[]) => h.live.filter((r) => r.groupId === groupId && keys.includes(r.weekKey))),
+  submitLiveRace: vi.fn(async (groupId: string, weekKey: string, roster: string[], ruleVersion: number, race: any, computedAt: number) => {
+    const old = h.live.find((r) => r.groupId === groupId && r.weekKey === weekKey)
+    // The latest computed_at wins.
+    if (!old) h.live.push({ groupId, weekKey, race, roster: [...roster], ruleVersion, computedAt })
+    else if (old.computedAt < computedAt) Object.assign(old, { race, roster: [...roster], ruleVersion, computedAt })
+    return h.live.find((r) => r.groupId === groupId && r.weekKey === weekKey)
+  }),
+  fetchSessionGameRefs: vi.fn(async (groupId: string) => h.sessionGames.filter((g) => g.groupId === groupId).map((g) => ({ id: g.id, matchId: g.matchId, ourTeamId: g.ourTeamId }))),
+  fetchSessionGameBodies: vi.fn(async (ids: string[]) => new Map(h.sessionGames.filter((g) => ids.includes(g.id)).map((g) => [g.id, g.body]))),
   submitSharedReadings: vi.fn(async (groupId: string, rows: Array<{ puuid: string }>) => {
     h.submittedReadings.push({ groupId, puuids: [...new Set(rows.map((r) => r.puuid))] })
     return true
@@ -172,6 +190,23 @@ describe('a group team, shared tables available', () => {
     expect(awards.holders.map((x) => [x.kind, x.memberId, x.live])).toEqual([['mvp', ids.pa, false], ['grinder', ids.pb, false]])
   })
 
+  it('counter-audit N1: a server that refuses rule 4 gets the weeks under rule 3, and the frames keep showing', async () => {
+    h.ruleMax = 3
+    try {
+      const { teamId, ids } = await groupTeam('g9', [{ name: 'Ana', puuid: 'pa' }, { name: 'Bee', puuid: 'pb' }])
+      h.rosters.set('g9', { roster: { players: [player('pa'), player('pb'), player('pc')], missing: 0 }, canonical: true })
+      await syncTeam(teamId)
+      const sent = h.submittedWeeks.filter((w) => w.groupId === 'g9')
+      expect(sent.map((w) => w.weekKey)).toEqual(['2026-11-09', '2026-11-02', '2026-10-26', '2026-10-19'])
+      expect(sent.every((w) => w.rule === 3)).toBe(true)
+      const mvp = await getPrisma().teamWeeklyAward.findUnique({ where: { teamId_kind_weekKey: { teamId, kind: 'mvp', weekKey: '2026-11-09' } } })
+      expect(decodeStoredRace(mvp!.raceJson)).toMatchObject({ source: 'shared' })
+      const awards = await getWeeklyAwards(teamId)
+      expect(awards.holders.find((x) => x.kind === 'grinder')).toMatchObject({ memberId: ids.pb })
+      expect(awards.holders.some((x) => x.kind === 'mvp')).toBe(sent[0].rows.some((r) => r.kind === 'mvp' && r.winner_puuid))
+    } finally { h.ruleMax = 4; h.capped = false }
+  })
+
   it("keeps the group's result when another PC computes the week differently", async () => {
     // Another PC of the group already wrote last week: Bee MVP. This PC stores that, not its own result.
     const { teamId, ids } = await groupTeam('g4', [{ name: 'Ana', puuid: 'pa' }, { name: 'Bee', puuid: 'pb' }])
@@ -225,5 +260,66 @@ describe('a group team, shared tables not there yet (migration not applied)', ()
     await syncTeam(teamId)
     const mvp = await getPrisma().teamWeeklyAward.findUnique({ where: { teamId_kind_weekKey: { teamId, kind: 'mvp', weekKey: '2026-11-09' } } })
     expect(decodeStoredRace(mvp!.raceJson).roster).toBe('pa,pb,pc')
+  })
+})
+
+describe("06/12: the MVP counts team games only, and the live race is the group's", () => {
+  it('counts the session customs (roster lane, Riot ID), never Solo/Duo, and publishes the live race', async () => {
+    const { teamId, ids } = await groupTeam('g5', [{ name: 'Dan', puuid: 'pd' }, { name: 'Eve', puuid: 'pe' }, { name: 'Fox', puuid: 'pf' }, { name: 'Gus', puuid: 'pg' }, { name: 'Hal', puuid: 'ph' }])
+    h.rosters.set('g5', { roster: { players: ['pd', 'pe', 'pf', 'pg', 'ph'].map(player), missing: 0 }, canonical: true })
+    // This week: three Solo/Duo games where Dan, Eve and Fox are (impossibly) on one side: never counted for the MVP.
+    for (const [i, d] of [16, 17, 18].entries()) {
+      addMatch(`EUW1_50${i}`, day(d, 14), 420, [{ puuid: 'pd', role: 'MID', boost: 3 }, { puuid: 'pe', role: 'ADC', boost: 1 }, { puuid: 'pf', role: 'SUPPORT', boost: 1 }])
+    }
+    // Three scrims of a team session (customs, queue 0): the client gave no position and the app did not know Eve's
+    // Riot ID when it read the game (an lcu-unknown puuid); Eve is matched by her Riot ID, every player by roster lane.
+    // The fourth scrim had an outside player on our side: it never counts (DECISIONS 06/12), however well Dan played.
+    for (const [i, d] of [16, 17, 18, 19].entries()) {
+      const id = `EUW1_60${i}`
+      const ringer = i === 3
+      addMatch(id, day(d, 21), 0, [
+        { puuid: 'pd', role: 'MID', boost: ringer ? 5 : 1 }, { puuid: 'pe', role: 'ADC', boost: ringer ? 1 : 3 }, { puuid: 'pf', role: 'SUPPORT', boost: 1 },
+        { puuid: 'pg', role: 'TOP', boost: 1 }, ...(ringer ? [] : [{ puuid: 'ph', role: 'JUNGLE' as const, boost: 1 }]),
+      ])
+      const body = structuredClone(h.matches.get(id))
+      h.matches.delete(id) // never on Riot: only the session's stored copy
+      for (const p of body.info.participants) {
+        p.teamPosition = ''
+        if (p.puuid === 'pe') { p.puuid = 'lcu-unknown-3'; p.riotIdGameName = 'Eve'; p.riotIdTagline = 'EUW' }
+      }
+      h.sessionGames.push({ groupId: 'g5', id: `s${i}`, matchId: id, ourTeamId: 100, body })
+    }
+    await syncTeam(teamId)
+
+    const published = h.live.find((r) => r.groupId === 'g5' && r.weekKey === '2026-11-16')
+    expect(published?.ruleVersion).toBe(MVP_RULE_VERSION)
+    expect(published?.roster.sort()).toEqual(['pd', 'pe', 'pf', 'pg', 'ph'])
+    // Eve carried the three scrims (all won): she leads, three games each; Dan's Solo/Duo games and the scrim with an
+    // outside player are not there.
+    expect(published?.race.mvp[0]).toMatchObject({ puuid: 'pe', games: 3 })
+    expect(published?.race.mvp.every((e: any) => e.games === 3)).toBe(true)
+    expect(published?.race.mvp[0].value).toBeGreaterThan(85)
+    // Addicted unchanged: the Solo/Duo games count there (the customs are not on Riot's list here).
+    expect(published?.race.addicted.find((e: any) => e.puuid === 'pd')).toMatchObject({ value: 3 })
+
+    const awards = await getWeeklyAwards(teamId)
+    expect(awards.holders.find((x) => x.kind === 'mvp')).toMatchObject({ memberId: ids.pe, live: true, games: 3 })
+  })
+
+  it("shows the group's live race, not this PC's own computation", async () => {
+    const teamId = (await getPrisma().team.findFirstOrThrow({ where: { groupId: 'g5' } })).id
+    const ids = Object.fromEntries((await getPrisma().teamMember.findMany({ where: { teamId } })).map((m) => [m.puuid, m.id]))
+    // Another PC computed later (a scrim this PC has not read yet): Fox leads there.
+    const row = h.live.find((r) => r.groupId === 'g5' && r.weekKey === '2026-11-16')!
+    row.computedAt += 60_000
+    row.race = { mvp: [{ puuid: 'pf', value: 91, games: 4 }, { puuid: 'pe', value: 88, games: 4 }], grinder: [], addicted: [] }
+    vi.setSystemTime(NOW.getTime() + 5 * 60_000) // the live race is read again once a minute old
+    try {
+      const awards = await getWeeklyAwards(teamId)
+      expect(awards.holders.find((x) => x.kind === 'mvp')).toMatchObject({ memberId: ids.pf, value: 91, games: 4, live: true })
+      expect(awards.race.mvp.map((e) => e.memberId)).toEqual([ids.pf, ids.pe])
+    } finally {
+      vi.setSystemTime(NOW)
+    }
   })
 })

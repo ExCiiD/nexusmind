@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  buildStatsNight, byRole, bySitting, byTime, championPool, duoSynergy, objectivesByWeek, perfOf,
+  buildStatsNight, byRole, bySitting, byTime, championPool, duoSynergy, objectivesByWeek, pairsWithNames, perfOf,
 } from '../../src/lib/statsNightCore'
 import { customResultsOf, loadObjectivesFromSync } from '../../src/lib/statsNightData'
 import { lobbyForm } from '../../src/lib/lobbyFormCore'
@@ -149,5 +149,15 @@ describe('buildStatsNight', () => {
     expect(out.games).toBe(1)
     expect(out.roles.map((r) => r.role)).toEqual(['TOP', 'MIDDLE'])
     expect(out.teamPairs).toEqual([])
+  })
+})
+
+// 05/12: « Avec qui tu gagnes » showed the pairs' raw keys (puuid-like) instead of the players' names.
+describe('pairsWithNames', () => {
+  it('names each side from the roster, null when the key is unknown', () => {
+    const roster = [{ key: 'k1', displayName: 'Njörd', riotId: 'Njord#EUW' }, { key: 'k2', displayName: '', riotId: 'AYURA#EUW' }]
+    const out = pairsWithNames(roster, [{ a: 'k1', b: 'k2', games: 5, wins: 3, winRate: 0.6 }, { a: 'k1', b: 'zz', games: 1, wins: 0, winRate: 0 }])
+    expect(out[0]).toMatchObject({ aName: 'Njörd', bName: 'AYURA' })
+    expect(out[1].bName).toBeNull()
   })
 })

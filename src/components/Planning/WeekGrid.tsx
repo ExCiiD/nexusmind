@@ -4,7 +4,8 @@ import { useClockMode } from '@/hooks/useClockFormat'
 import { gridKindLabel, type PendingRequestBlock } from '@/lib/planningStaffView'
 import { matchBadgeText } from '@/lib/matchEventView'
 import { useTranslation } from 'react-i18next'
-import { X, Check } from 'lucide-react'
+import { X, Check, AlertTriangle, CheckSquare, ListTodo } from 'lucide-react'
+import type { Task } from '@/lib/teamOps'
 import { cn } from '@/lib/utils'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent, CommonFreeWindow } from '@/lib/calendar'
 import type { ScrimSummary } from '@/lib/scrims'
@@ -61,12 +62,17 @@ interface Props {
   /** Lot 25: event requests still waiting for the staff, drawn dashed until they are answered. */
   requests?: PendingRequestBlock[]
   onRequestClick?: (id: string) => void
+  /** 07/12 (Bien-être : alertes sur le planning): events a player may miss → the card greyed, with this warning. */
+  atRisk?: Map<string, string>
+  /** 10/12/2026: MY tasks due each day (planningView.myTasksByDay), a chip in the day's header; never anyone else's. */
+  tasksByDay?: Map<string, Task[]>
+  onTasksClick?: (day: Date) => void
 }
 
 export function WeekGrid({
   days, mode, events, scrims, rules, exceptions, starterIds, commonFree, myAvailabilityExceptions, canEditCalendar, prepReady,
   onSelectEventRange, onSelectAvailabilityRange, onRemoveAvailabilityException, onEventClick, onEventMove, selectedEventId,
-  requests = [], onRequestClick,
+  requests = [], onRequestClick, atRisk, tasksByDay, onTasksClick,
 }: Props) {
   const { t, i18n } = useTranslation()
   // Lot 25: 0-23 h or AM/PM (Paramètres › Apparence).
@@ -204,18 +210,22 @@ export function WeekGrid({
 
   return (
     <div ref={frameRef} className="overflow-x-auto rounded-xl border border-hextech-border-dim bg-hextech-black/60" data-grid-mode={mode} data-row-height={ROW}>
-      <div className="flex min-w-[860px]">
+      {/* Audit v2 (07/12): the seven days fit 1024 × 768 (744 px of content: the week showed Mon–Sat, Saturday cut, with a
+          scrollbar and no cue). Under 620 px the frame still scrolls sideways. */}
+      <div className="flex min-w-[620px]">
         {/* Time column */}
         <div className="relative shrink-0 border-r border-hextech-border-dim" style={{ width: 64 }}>
           <div className="flex h-14 items-end justify-center border-b border-hextech-border-dim bg-hextech-black pb-2 font-mono text-xs text-hextech-text-dim">{tzLabel}</div>
           <div ref={bodyRef} className="relative" style={{ height: gridHeight }}>
             {labels.map((h, i) => (
-              <div key={i} className={cn('flex justify-center border-b border-hextech-border-dim/40 pt-1 font-mono text-[11px] text-hextech-text', h === 0 && 'border-t border-t-hextech-gold/40')} style={{ height: ROW }}>
-                {formatHour(h, clock)}
+              // Audit v2: small rows (« Globale » at 1024 × 768) centre their label in the row instead of pushing it over the next.
+              <div key={i} className={cn('flex justify-center border-b border-hextech-border-dim/40 font-mono text-[11px] text-hextech-text', ROW < 20 ? 'items-center leading-none' : 'pt-1', h === 0 && 'border-t border-t-hextech-gold/40')} style={{ height: ROW }}>
+                {/* 07/12 (user: « le layering »): a label never covers another — the hour the now-label lands on steps aside. */}
+                <span className={cn(nowAt && Math.abs(i * ROW + 10 - top(nowAt.gridMin)) < 16 && 'invisible')}>{formatHour(h, clock)}</span>
               </div>
             ))}
             {nowAt && (
-              <span className="absolute left-1 z-20 -translate-y-1/2 rounded bg-hextech-red px-1 font-mono text-xs font-bold text-hextech-black" style={{ top: top(nowAt.gridMin) }}>
+              <span className="absolute left-1 z-raised -translate-y-1/2 rounded bg-hextech-red px-1 font-mono text-xs font-bold text-hextech-black" style={{ top: top(nowAt.gridMin) }}>
                 {hhmm(now.getHours() * 60 + now.getMinutes())}
               </span>
             )}
@@ -230,6 +240,8 @@ export function WeekGrid({
             const p = placeInterval(Date.parse(e.startsAt), Date.parse(e.endsAt), win)
             return p ? [{ e, p }] : []
           })
+          // 07/12: events at the same time sit side by side in the column instead of on top of each other.
+          const eventLanes = laneLayout(placedEvents.map((x) => x.p))
           const placedScrims = scrims.flatMap((s) => {
             const st = Date.parse(s.scheduledAt)
             const p = placeInterval(st, st + s.durationMin * 60_000, win)
@@ -250,22 +262,46 @@ export function WeekGrid({
           })
           const overlaps = (a: { fromMin: number; toMin: number }, b: { fromMin: number; toMin: number }) => a.fromMin < b.toMin && b.fromMin < a.toMin
           const free = total ? availableAnyTime(rules, exceptions, starterIds, key) : 0
+          const dayTasks = tasksByDay?.get(key) ?? []
+          const openTasks = dayTasks.filter((x) => x.status === 'open').length
           const isDraggingHere = drag?.dayIndex === dayIndex
           const draftStart = isDraggingHere ? Math.min(drag.startHour, drag.endHour) : null
           const draftEnd = isDraggingHere ? Math.min(HOURS, Math.max(drag.startHour, drag.endHour) + 1) : null
 
           return (
-            <div key={key} className={cn('min-w-[110px] flex-1 border-r border-hextech-border-dim/60 last:border-r-0', isToday && 'bg-hextech-gold/[0.03]')}>
+            <div key={key} className={cn('min-w-[80px] flex-1 border-r border-hextech-border-dim/60 last:border-r-0', isToday && 'bg-hextech-gold/[0.03]')}>
               {/* Day header: the date of the window's start (the evening's day) */}
               <div className="flex h-14 flex-col items-center justify-center gap-1 border-b border-hextech-border-dim bg-hextech-black">
                 <div className={cn('flex items-center gap-1.5 font-condensed text-base font-extrabold uppercase tracking-wide', isToday ? 'text-hextech-gold' : 'text-hextech-text-bright')}>
                   {day.toLocaleDateString(i18n.language, { weekday: 'short' }).replace('.', '')} {day.getDate()}
                   {isToday && <span className="rounded bg-hextech-gold px-1 font-mono text-xs font-bold text-hextech-black">{t('planning.grid.today')}</span>}
                 </div>
-                {total > 0 && (
-                  <span className={cn('rounded px-1.5 font-mono text-xs', free === total ? 'bg-hextech-green/20 text-hextech-green' : 'text-hextech-text-dim')}>
-                    {t('planning.grid.dayAvail', { free, total })}
-                  </span>
+                {(total > 0 || dayTasks.length > 0) && (
+                  <div className="flex max-w-full items-center gap-1">
+                    {total > 0 && (
+                      <span title={t('planning.grid.dayAvail', { free, total })} className={cn('truncate rounded px-1.5 font-mono text-xs', free === total ? 'bg-hextech-green/20 text-hextech-green' : 'text-hextech-text-dim')}>
+                        {/* 10/12: next to the tasks chip, below 1280 px the count alone (« 5/5 »), the full text in the tooltip. */}
+                        {dayTasks.length > 0 ? (
+                          <>
+                            <span className="xl:hidden" aria-hidden>{free}/{total}</span>
+                            <span className="max-xl:sr-only">{t('planning.grid.dayAvail', { free, total })}</span>
+                          </>
+                        ) : t('planning.grid.dayAvail', { free, total })}
+                      </span>
+                    )}
+                    {/* 10/12: my tasks due this day, in the header's own line (the grid below is unchanged, nothing covers it). */}
+                    {dayTasks.length > 0 && (
+                      <button type="button" data-testid="day-tasks"
+                        onClick={() => onTasksClick?.(day)}
+                        title={dayTasks.map((x) => `${x.status === 'done' ? '✓ ' : ''}${x.title}`).join('\n')}
+                        aria-label={t('planning.tasks.chip', { count: dayTasks.length, open: openTasks })}
+                        className={cn('inline-flex shrink-0 items-center gap-0.5 rounded border px-1 font-mono text-xs leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+                          openTasks > 0 ? 'border-link/60 bg-link/15 text-link hover:bg-link/25' : 'border-hextech-border-dim text-hextech-text-dim line-through hover:text-hextech-text')}>
+                        {openTasks > 0 ? <ListTodo className="h-3 w-3" aria-hidden /> : <CheckSquare className="h-3 w-3" aria-hidden />}
+                        {openTasks > 0 ? openTasks : dayTasks.length}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -291,11 +327,22 @@ export function WeekGrid({
                   })}
 
                   {/* Every starter free: shaded zone behind events */}
-                  {placedFree.map((w, i) => (
-                    <div key={i} className="pointer-events-none absolute inset-x-0 border-y border-hextech-green/30 bg-hextech-green/[0.16] px-1.5 pt-1 font-mono text-xs leading-tight text-hextech-green/80" style={{ top: top(w.fromMin), height: ((w.toMin - w.fromMin) / 60) * ROW }}>
-                      {total}/{total}<br />{t('planning.grid.free')}
-                    </div>
-                  ))}
+                  {/* 07/12 (user: layering): an event never sits on the band's « 5/5 DISPO » label — the label moves to the
+                      band's bottom when an event covers its top, and steps aside when both ends are taken. */}
+                  {placedFree.map((w, i) => {
+                    const labelMin = (34 / ROW) * 60
+                    const busy = [...placedEvents.map((x) => x.p), ...placedScrims.map((x) => x.p), ...placedRequests.map((x) => x.p)]
+                    const takes = (from: number, to: number) => busy.some((b) => b.fromMin < to && b.toMin > from)
+                    const atTop = !takes(w.fromMin, w.fromMin + labelMin)
+                    const atBottom = !atTop && !takes(w.toMin - labelMin, w.toMin)
+                    return (
+                      <div key={i} title={`${total}/${total} ${t('planning.grid.free')}`}
+                        className={cn('pointer-events-none absolute inset-x-0 flex flex-col border-y border-hextech-green/30 bg-hextech-green/[0.16] px-1.5 py-1 font-mono text-xs leading-tight text-hextech-green/80', atBottom && 'justify-end')}
+                        style={{ top: top(w.fromMin), height: ((w.toMin - w.fromMin) / 60) * ROW }}>
+                        {(atTop || atBottom) && <span>{total}/{total}<br />{t('planning.grid.free')}</span>}
+                      </div>
+                    )
+                  })}
 
                   {placedScrims.map(({ s, p }) => {
                     const st = new Date(s.scheduledAt)
@@ -306,7 +353,7 @@ export function WeekGrid({
                     )
                   })}
 
-                  {placedEvents.map(({ e, p }) => {
+                  {placedEvents.map(({ e, p }, evIndex) => {
                     const count = attendanceOf(e, rules, exceptions)
                     const label = gridKindLabel(e, t)
                     return (
@@ -318,7 +365,9 @@ export function WeekGrid({
                         prepLabel={prepReady?.has(e.id) ? t('sessionPrep.ready') : undefined}
                         attendance={count.total ? { free: count.present, total: count.total, declined: count.declined } : undefined}
                         declinedLabel={count.declined ? t('planning.grid.declined', { count: count.declined }) : undefined}
+                        riskLabel={atRisk?.get(e.id)}
                         top={top(p.fromMin)} height={((p.toMin - p.fromMin) / 60) * ROW} selected={selectedEventId === e.id}
+                        lane={eventLanes[evIndex]} maxBottom={gridHeight}
                         onClick={() => { if (!suppressClick.current) onEventClick(e) }}
                         onPointerDown={onEventMove ? beginMove(e) : undefined} lifted={moving?.id === e.id} />
                     )
@@ -442,7 +491,13 @@ function RequestCard({ block, time, top, height, half, onClick }: { block: Pendi
   )
 }
 
-function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, badgeText, prepLabel, attendance, declinedLabel, top, height, selected, onClick, onPointerDown, lifted }: {
+function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, badgeText, prepLabel, attendance, declinedLabel, riskLabel, top, height, selected, onClick, onPointerDown, lifted, lane, maxBottom }: {
+  /** 07/12: a player may miss it (wellbeing alert): the card is greyed, this line comes first under the head. */
+  riskLabel?: string
+  /** 07/12: its place among the events overlapping it (i of n), side by side. */
+  lane?: { i: number; n: number }
+  /** 07/12: the column's height — a card never runs past it (the minimum height near the bottom). */
+  maxBottom?: number
   /** The badge's text, for the tooltip when the badge does not fit. */
   badgeText?: string | null
   /** § 17 « Préparation prête ». */
@@ -471,6 +526,8 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
   onClick?: () => void
 }) {
   const h = Math.max(height, 26)
+  const cardTop = maxBottom !== undefined ? Math.max(0, Math.min(top, maxBottom - h)) : top
+  const laned = !!lane && lane.n > 1 && half !== 'left'
   const roomy = h >= 84
   const Tag = onClick ? 'button' : 'div'
   const [ref, box] = useBox<HTMLElement>()
@@ -494,6 +551,11 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
   // Lot 25 (Chief, 04/12): the lines under the head (match, preparation, absents, title, footer) follow the same rule —
   // a line that does not fit whole is not drawn (nor any after it); the tooltip keeps everything.
   const lines: Array<{ key: string; node: React.ReactNode }> = []
+  if (riskLabel) lines.push({ key: 'risk', node: (
+    <span className="mt-0.5 flex w-fit max-w-full items-center gap-0.5 whitespace-nowrap rounded bg-grave/25 px-1 text-xs font-bold text-ink-hi">
+      <AlertTriangle className="h-2.5 w-2.5 shrink-0 text-grave" /><span className="truncate">{riskLabel}</span>
+    </span>
+  ) })
   if (badge) lines.push({ key: 'badge', node: badge })
   if (prepLabel) lines.push({ key: 'prep', node: <span className="mt-0.5 block whitespace-nowrap font-mono text-xs font-bold uppercase text-hextech-green">{prepLabel}</span> })
   if (declinedLabel) lines.push({ key: 'declined', node: (
@@ -501,7 +563,16 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
       <X className="h-2.5 w-2.5" />{declinedLabel}
     </span>
   ) })
-  if (label !== 'dot') lines.push({ key: 'title', node: <p className={cn('mt-1 break-normal font-condensed font-extrabold uppercase leading-[1.05] text-hextech-text-bright [overflow-wrap:normal]', roomy ? 'line-clamp-2 text-[15px]' : 'line-clamp-1 text-[13px]')}>{title}</p> })
+  // Audit v2 (07/12): the title takes the lines the card's height allows (« Coupe Hexte… » on one line in a 3 h card), and a
+  // narrow card whose head shrank to a dot still names itself when the title's words fit its width (« Repos », « SoloQ »
+  // were bare dots) — a word wider than the card is dropped whole by the width check below, never cut.
+  // The room under the head (card − padding 12 − head 17 − margin 2), in lines of 16 / 12.5 px (capitals: no descender).
+  const titleLines = Math.max(1, Math.min(roomy ? 3 : 2, Math.floor(((box?.h ?? h - 2) - 31) / (roomy ? 16 : 12.5))))
+  // A tall narrow card (an all-day « Repos » beside a request) writes its title down its length.
+  const vertical = label === 'dot' && !!box && box.h >= 72 && box.h > box.w * 2
+  if (vertical) lines.push({ key: 'titleNarrow', node: <p className="mt-1 whitespace-nowrap font-condensed text-[13px] font-extrabold uppercase leading-none text-hextech-text-bright [writing-mode:vertical-rl]">{title}</p> })
+  else lines.push({ key: label === 'dot' ? 'titleNarrow' : 'title', node: <p className={cn('mt-0.5 break-normal font-condensed font-extrabold uppercase text-hextech-text-bright [overflow-wrap:normal]', roomy ? 'text-[15px] leading-[1.05]' : 'text-[13px] leading-[0.95]')}
+    style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: titleLines, overflow: 'hidden' }}>{title}</p> })
   if (roomy && (notes || attendance)) lines.push({ key: 'foot', node: (
     <div className="flex items-center justify-between gap-1 border-t border-white/10 pt-1 text-xs">
       <span className="min-w-0 truncate text-hextech-text">{notes}</span>
@@ -528,7 +599,7 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
     if (cut >= 0 && cut < shown) setShown(cut)
   }, [shown, narrowOut, box?.w, box?.h, linesKey, title, step, fontsVersion])
   const drawn = lines.filter((l) => !narrowOut.includes(l.key)).slice(0, shown)
-  const tip = [tag, time, title, badgeText, prepLabel, declinedLabel, notes].filter(Boolean).join(' · ')
+  const tip = [tag, time, title, riskLabel, badgeText, prepLabel, declinedLabel, notes].filter(Boolean).join(' · ')
 
   return (
     <Tag
@@ -538,14 +609,20 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
       onPointerDown={onPointerDown}
       onClick={onClick ? (ev: React.MouseEvent) => { ev.stopPropagation(); onClick() } : undefined}
       aria-pressed={onClick ? !!selected : undefined}
-      className={cn('absolute z-[5] flex flex-col overflow-hidden rounded-md border border-l-[3px] px-2 py-1.5 text-left shadow-md transition-[filter] hover:brightness-125', half === 'left' ? 'left-1 right-1/2' : 'inset-x-1', selected && 'z-[6] ring-2 ring-hextech-gold ring-offset-1 ring-offset-hextech-black',
-        onPointerDown && 'cursor-grab active:cursor-grabbing', lifted && 'opacity-40')}
-      style={{ top: top + 1, height: h - 2, borderColor: kindTint(accent, 33), borderLeftColor: accent, backgroundColor: kindTint(accent, 16, 'var(--surface)') }}
+      className={cn('absolute z-[5] flex flex-col overflow-hidden rounded-md border border-l-[3px] px-2 py-1.5 text-left shadow-md transition-[filter] hover:brightness-125', laned ? '' : half === 'left' ? 'left-1 right-1/2' : 'inset-x-1', selected && 'z-[6] ring-2 ring-inset ring-hextech-gold',
+        onPointerDown && 'cursor-grab active:cursor-grabbing', lifted && 'opacity-40', riskLabel && !lifted && 'opacity-70 grayscale')}
+      data-at-risk={riskLabel ? 'true' : undefined}
+      style={{ top: cardTop + 1, height: h - 2, borderColor: kindTint(accent, 33), borderLeftColor: accent, backgroundColor: kindTint(accent, 16, 'var(--surface)'),
+        ...(laned && lane ? { left: `calc(${(lane.i / lane.n) * 100}% + 4px)`, width: `calc(${100 / lane.n}% - 8px)` } : {}) }}
     >
       <div ref={row} className="flex shrink-0 items-start justify-between gap-1 overflow-hidden">
-        {label === 'dot'
-          ? <span aria-hidden className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-          : <span className="whitespace-nowrap rounded border px-1 font-mono text-xs font-semibold uppercase leading-[1.25] tracking-wide" style={{ borderColor: kindTint(accent, 40), color: accent }}>{label === 'full' ? tag : shortTag ?? tag}</span>}
+        <span className="flex shrink-0 items-center gap-1">
+          {/* 07/12: a player may miss it — the sign stays even on a card too short for the warning line. */}
+          {riskLabel && <AlertTriangle aria-hidden className="h-3 w-3 shrink-0 text-grave" />}
+          {label === 'dot'
+            ? <span aria-hidden className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            : <span className="whitespace-nowrap rounded border px-1 font-mono text-xs font-semibold uppercase leading-[1.25] tracking-wide" style={{ borderColor: kindTint(accent, 40), color: accent }}>{label === 'full' ? tag : shortTag ?? tag}</span>}
+        </span>
         {timeShown && <span className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-hextech-text-bright">{timeShown}</span>}
       </div>
       <div ref={body} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -553,4 +630,27 @@ function EventCard({ accent, tag, shortTag, half, time, title, notes, badge, bad
       </div>
     </Tag>
   )
+}
+
+/**
+ * 07/12: side-by-side lanes for overlapping intervals (greedy, by start): each gets its lane and the number of lanes of
+ * its overlap cluster, so two events at the same time share the column instead of covering each other.
+ */
+function laneLayout(items: Array<{ fromMin: number; toMin: number }>): Array<{ i: number; n: number }> {
+  const order = items.map((p, idx) => ({ ...p, idx })).sort((a, b) => a.fromMin - b.fromMin || b.toMin - a.toMin)
+  const out: Array<{ i: number; n: number }> = items.map(() => ({ i: 0, n: 1 }))
+  let cluster: typeof order = []
+  let laneEnds: number[] = []
+  let clusterEnd = -Infinity
+  const flush = () => { for (const c of cluster) out[c.idx].n = Math.max(1, laneEnds.length) }
+  for (const it of order) {
+    if (it.fromMin >= clusterEnd) { flush(); cluster = []; laneEnds = []; clusterEnd = -Infinity }
+    let lane = laneEnds.findIndex((end) => end <= it.fromMin)
+    if (lane < 0) { lane = laneEnds.length; laneEnds.push(it.toMin) } else laneEnds[lane] = it.toMin
+    out[it.idx].i = lane
+    cluster.push(it)
+    clusterEnd = Math.max(clusterEnd, it.toMin)
+  }
+  flush()
+  return out
 }

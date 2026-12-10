@@ -25,6 +25,12 @@ const SLOT_AFTER = 12 * HOUR
 const MAX_PAGES = 6
 
 const matchCache = new Map<string, { at: number; value: Promise<string[]> }>()
+/** 10/12: a session was switched to team or back to solo (Historique edit): read the lists and their games again. */
+const listeners = new Set<() => void>()
+export function invalidateTeamSessionsOfMatch(): void {
+  matchCache.clear()
+  listeners.forEach((l) => l())
+}
 function matchIdsOf(sessionId: string): Promise<string[]> {
   const hit = matchCache.get(sessionId)
   if (hit && Date.now() - hit.at < TTL) return hit.value
@@ -59,7 +65,9 @@ export function useTeamSessionOfMatch(groupIds: readonly string[], games: readon
   // Re-read when the groups change or an older game appears (by day: a new game today does not refetch the lists).
   const oldestDay = ends.length ? Math.floor(Math.min(...ends) / (24 * HOUR)) : null
   const latestDay = ends.length ? Math.floor(Math.max(...ends) / (24 * HOUR)) : null
-  const key = `${groupIds.join(',')}|${oldestDay}|${latestDay}|${ends.length}`
+  const [version, setVersion] = useState(0)
+  useEffect(() => { const l = () => setVersion((v) => v + 1); listeners.add(l); return () => { listeners.delete(l) } }, [])
+  const key = `${groupIds.join(',')}|${oldestDay}|${latestDay}|${ends.length}|${version}`
   const [map, setMap] = useState<Map<string, TeamSessionRef>>(new Map())
   useEffect(() => {
     if (groupIds.length === 0 || oldestDay == null) return undefined
@@ -72,7 +80,7 @@ export function useTeamSessionOfMatch(groupIds: readonly string[], games: readon
       const candidates = overlapping(lists.flat(), ends)
       await Promise.all(candidates.map(async (r) => {
         for (const m of await matchIdsOf(r.sessionId)) {
-          out.set(m, { sessionId: r.sessionId, groupId: groupOf.get(r.sessionId), calendarEventId: r.calendarEventId ?? null, eventDeleted: r.eventDeleted, title: r.title, opponent: r.opponent, startsAt: r.startsAt, kind: r.kind })
+          out.set(m, { sessionId: r.sessionId, groupId: groupOf.get(r.sessionId), calendarEventId: r.calendarEventId ?? null, eventDeleted: r.eventDeleted, title: r.title, opponent: r.opponent, startsAt: r.startsAt, kind: r.kind, ...(r.unplanned ? { unplanned: true, createdBy: r.createdBy ?? null } : {}) })
         }
       }))
       if (alive) setMap(out)

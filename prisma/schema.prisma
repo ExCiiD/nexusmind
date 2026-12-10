@@ -91,6 +91,9 @@ model Assessment {
   userId    String
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime          @default(now())
+  /// 10/12/2026: written by a personal review's « Où en es-tu ? » (a few fundamentals re-scored, the rest carried over).
+  /// Only a full assessment (false) resets the reassessment reminder (src/lib/reassessmentCore.ts).
+  partial   Boolean           @default(false)
   scores    AssessmentScore[]
 }
 
@@ -126,6 +129,14 @@ model Session {
   autoStarted        Boolean  @default(false)
   /// The "add an objective" bubble was dismissed for this session.
   objectivePromptDismissed Boolean @default(false)
+  /// 10/12/2026: the personal review (PersonalReview) whose plan gave this automatic session its objectives. Cleared when
+  /// the player sets his own; an empty automatic session that only has these objectives is still thrown away.
+  personalReviewId   String?
+  /// 10/12/2026 « Sessions d'équipe non planifiées »: the team session (Supabase team_sessions, unplanned) this solo /
+  /// automatic session was turned into, from the Historique or on the teammates question. Null = a solo session.
+  teamSessionId      String?
+  /// The teammates question of an automatic session (src/lib/unplannedTeamSessionCore.ts): "yes" | "no", asked once.
+  teamPromptAnswer   String?
   games              Game[]
 
   @@index([userId, status])
@@ -380,6 +391,8 @@ model ExternalReview {
   timelineNotes   String   @default("[]")
   freeText        String?
   filePath        String?
+  /// 07/12/2026: a review of a YouTube video (src/pages/Review/YouTubeReviewPanel.tsx).
+  youtubeUrl      String?
   playerName      String?
   matchData       String?
   createdAt       DateTime @default(now())
@@ -904,4 +917,91 @@ model ReplayVideo {
 
   @@index([matchId])
   @@index([externalGameId])
+}
+
+/// 06/12/2026 · Staff XP (src/lib/staffXpCore.ts, DECISIONS 06/12 « XP du staff : toutes les actions »): one row per
+/// action and object a user was paid for. Unique by user, action and object: the same action on the same object never pays
+/// twice. revokedAt: taken back by a delete within 24 h (the row stays, so recreating pays nothing). Local only, never synced.
+model StaffXpEntry {
+  id        String    @id @default(cuid())
+  userId    String
+  action    String
+  objectId  String
+  xp        Int
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@unique([userId, action, objectId])
+  @@index([userId, createdAt])
+}
+
+/// 10/12/2026 · « Faire mon propre bilan » (Mon plan, src/lib/personalReviewCore.ts): a personal review the player redoes
+/// periodically. JSON text columns: retrospective { wentWell, costMe, outsideControl }, facts [FactGroup], focus
+/// [FocusItem], plan [PlanItem]. The Solo/Duo rank is frozen when the review is finished (status done), so the next one
+/// counts the LP won or lost since. Synced (SYNC_TABLES), like the rest of Mon plan.
+model PersonalReview {
+  id            String    @id @default(cuid())
+  userId        String
+  /// draft | done
+  status        String    @default("draft")
+  retrospective String    @default("{}")
+  facts         String    @default("[]")
+  /// « Où en es-tu ? »: JSON fundamentalId → score 1-10, the fundamentals linked to the points (3 to 6).
+  assessment    String    @default("{}")
+  focus         String    @default("[]")
+  plan          String    @default("[]")
+  rankTier      String?
+  rankDivision  String?
+  rankLp        Int?
+  rankLadder    Int?
+  rankWins      Int?
+  rankLosses    Int?
+  /// LP won (negative: lost) since the previous review, frozen at the end; null when unknown.
+  lpDelta       Int?
+  lpFrom        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+
+  @@index([userId, status])
+}
+
+/// 10/12/2026 · « Fiches matchup »: a saved rune page (src/lib/matchupBoardCore.ts). Synced (syncSchema.ts).
+model RunePage {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  /// Data Dragon champion key, null: any champion.
+  champion       String?
+  /// top | jgl | mid | adc | supp, null: any lane.
+  lane           String?
+  primaryStyleId Int
+  subStyleId     Int
+  keystoneId     Int
+  /// JSON: 9 perk ids (keystone, 3 primary, 2 secondary, 3 shards).
+  perkIds        String   @default("[]")
+  note           String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, keystoneId])
+}
+
+/// 10/12/2026 · « Fiches matchup »: one card of a champion's board for a lane, against one opponent. Synced.
+model MatchupNote {
+  id         String   @id @default(cuid())
+  userId     String
+  champion   String
+  lane       String
+  opponent   String
+  /// free | favorable | skill | hard | counter
+  verdict    String?
+  runePageId String?
+  /// JSON: MatchupContent (matchupBoardCore.ts).
+  content    String   @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, champion, lane, opponent])
+  @@index([userId, champion, lane])
 }

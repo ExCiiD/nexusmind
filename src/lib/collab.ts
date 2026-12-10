@@ -184,6 +184,10 @@ export interface CollabApi extends DevPlanApi {
   collabSetCaptain: (groupId: string, userId: string, isCaptain: boolean) => Promise<void>
   /** Owner-only; the owner's own role never changes from here. */
   collabSetMemberRole: (groupId: string, userId: string, role: Exclude<GroupRole, 'owner'>) => Promise<void>
+  /** 10/12/2026: makes a member the owner; I step down to `myNewRole` ('none': I leave the group). */
+  collabTransferOwnership?: (groupId: string, userId: string, myNewRole: HandoverRole) => Promise<void>
+  /** 10/12/2026 (Cyber IP1): the team-pack groups whose creator keeps staff access. */
+  collabMyTeamPackGroups?: () => Promise<TeamPackGroup[]>
   /**
    * #39, owner only: sets a member's whole list of extra staff roles ([] clears it) and returns it as stored
    * (sorted, without the member's main role). Notifies the member, and the group when a role is added.
@@ -242,11 +246,26 @@ export interface CollabApi extends DevPlanApi {
   collabStaffDashboard: (groupId: string) => Promise<PlayerDashboardRow[]>
 }
 
+/** 10/12/2026: what the owner becomes after handing the group over ('none': leaves the group). */
+export type HandoverRole = Exclude<GroupRole, 'owner'> | 'none'
+/** Cyber IP1 (open, the user decides): the role pre-selected for the former owner. One line to switch to 'player' or
+ *  'none' (and the default of transfer_group_ownership in 20261210183100). */
+export const DEFAULT_HANDOVER_ROLE: HandoverRole = 'analyst'
+
+/** 10/12/2026 (Cyber IP1): a team-pack group I am in whose creator still has staff access (my_team_pack_groups). */
+export interface TeamPackGroup {
+  groupId: string
+  groupName: string
+  creatorId: string
+  creatorName: string | null
+  creatorRole: GroupRole
+}
+
 /** Stable error codes thrown by the main process → i18n keys. */
 export function collabErrorKey(err: unknown): string {
   const msg = (err as Error)?.message ?? ''
   // #39 adds INVALID_ROLE, OWNER_HAS_ALL_ROLES, NOT_FOUND (set_member_staff_roles).
-  for (const code of ['INVITE_INVALID', 'NOT_CONCERNED', 'EVENT_OVER', 'FORBIDDEN', 'TOO_MANY_GROUPS', 'LOGIN_REQUIRED', 'RIOT_ACCOUNT_REQUIRED', 'INVALID_ROLE', 'OWNER_HAS_ALL_ROLES', 'NOT_FOUND']) {
+  for (const code of ['INVITE_INVALID', 'NOT_CONCERNED', 'EVENT_OVER', 'FORBIDDEN', 'TOO_MANY_GROUPS', 'LOGIN_REQUIRED', 'RIOT_ACCOUNT_REQUIRED', 'INVALID_ROLE', 'OWNER_HAS_ALL_ROLES', 'NOT_FOUND', 'ALREADY_OWNER', 'INVALID_TARGET']) {
     if (msg.includes(code)) return `coaching.errors.${code}`
   }
   if (msg.includes('invalid code')) return 'coaching.errors.INVITE_INVALID'

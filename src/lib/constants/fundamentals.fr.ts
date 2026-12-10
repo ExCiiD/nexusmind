@@ -96,7 +96,7 @@ export const FUNDAMENTALS_FR: FundamentalCategory[] = [
       },
       {
         id: 'csing_pathing',
-        label: 'CS / Pathing jgler',
+        label: 'CS / Pathing jungler',
         description: 'Efficacité du last hit, objectifs CS/min (7+ pour les laners ; un farm parfait donne environ 115 CS à 10:00 en 2026), et pathing optimal sous pression.',
         kpis: [
           { id: 'last_hit_accuracy', label: 'Précision du last hit', description: 'Last hit régulier y compris sous la tour' },

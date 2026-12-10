@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -88,8 +88,22 @@ export function RequestsColumn({ groupId, requests, events, rules, exceptions, s
     setReason('')
   }, t('planning.requests.declined', { name: short(r.requestedBy) }))
 
+  // Audit v2 (07/12): Échap closes the column (not while typing, nor under an open dialog — the dialog takes it).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
-    <section className="panel-surface flex min-h-full flex-col rounded-xl border border-rule p-4" data-testid="requests-column">
+    // Audit v2: no frame of its own — it sits in the Planning's side panel, which has one (it was a frame in a frame).
+    <section className="flex min-h-full flex-col" data-testid="requests-column">
       <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-rule pb-2">
         <h3 className="min-w-0 truncate font-condensed text-lg font-extrabold uppercase text-ink-hi">
           {t('planning.requests.column')} <span className="font-sans text-xs font-normal normal-case text-ink">{requests.length} · {t('planning.requests.oldestFirst')}</span>

@@ -15,6 +15,10 @@
  * Resumable: stop it any time (Ctrl+C) and run it again, it skips what is
  * done. Chromas have no splash of their own and are left out.
  *
+ * Every cut-out is then checked (cutout-verify.ts): one that cannot be proven to show the champion of its key (a
+ * group splash where the most salient figure is another champion) is refused. scripts/cutout-fix.ts redoes those
+ * aimed at the right champion.
+ *
  * Output (default: the folder next to the repository, ../cutout-pack):
  *   <Key>_<num>.webp     the cut-out, framed for the card
  *   manifest.json        Data Dragon version, and per skin: ok / refused
@@ -31,6 +35,7 @@ import sharp from 'sharp'
 import {
   CUTOUT_MODELS, CUTOUT_VERSION, toInputTensor, maskFromLogits, buildCutout, composeRgba, type CutoutModel,
 } from '../src/lib/championCutoutCore'
+import { skinIndex, verifyCutout } from './cutout-verify'
 
 // ── Options ───────────────────────────────────────────────────────────────
 
@@ -102,7 +107,7 @@ async function splash(key: string, num: number): Promise<Buffer | null> {
 // ── Pack ──────────────────────────────────────────────────────────────────
 
 interface Skin { key: string; champion: string; num: number; name: string }
-interface Entry { champion: string; name: string; status: 'ok' | 'refused' | 'missing'; w?: number; h?: number; border?: number; unsure?: number }
+interface Entry { champion: string; name: string; status: 'ok' | 'refused' | 'missing'; w?: number; h?: number; border?: number; unsure?: number; why?: string }
 interface Manifest { cutoutVersion: number; ddragon: string; generatedAt: string; skins: Record<string, Entry> }
 
 async function listSkins(version: string): Promise<Skin[]> {
@@ -156,6 +161,8 @@ async function main(): Promise<void> {
   const todo = skins.filter((s) => REDO || stale || !manifest.skins[`${s.key}_${s.num}`])
   console.log(`${skins.length - todo.length} déjà faits, ${todo.length} à faire.`)
 
+  // 05/12/2026: every cut-out must be proven to show the champion of its key (cutout-verify), or it is refused.
+  const index = await skinIndex(version)
   const paths = []
   for (const m of CUTOUT_MODELS) paths.push(await ensureModel(m))
   const opts = { graphOptimizationLevel: 'all' as const, enableCpuMemArena: false, enableMemPattern: false }
@@ -199,9 +206,16 @@ async function main(): Promise<void> {
         await sharp(Buffer.from(rgba), { raw: { width: cut.rect.w, height: cut.rect.h, channels: 4 } })
           .webp({ quality: 85, alphaQuality: 90, effort: 5 }).toFile(`${file}.part`)
         renameSync(`${file}.part`, file)
-        manifest.skins[id] = {
-          champion: s.champion, name: s.name, status: 'ok', w: cut.rect.w, h: cut.rect.h,
-          border: +cut.confidence.border.toFixed(3), unsure: +cut.confidence.unsure.toFixed(3),
+        const proof = await verifyCutout(id, file, index, s.champion)
+        if (!proof.pass) {
+          refused++
+          rmSync(file, { force: true })
+          manifest.skins[id] = { champion: s.champion, name: s.name, status: 'refused', why: proof.reason }
+        } else {
+          manifest.skins[id] = {
+            champion: s.champion, name: s.name, status: 'ok', w: cut.rect.w, h: cut.rect.h,
+            border: +cut.confidence.border.toFixed(3), unsure: +cut.confidence.unsure.toFixed(3),
+          }
         }
       }
     }

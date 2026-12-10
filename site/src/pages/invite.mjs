@@ -26,6 +26,12 @@ export function invitePage(c, ctx) {
       <p data-invite-state="invalid" role="alert" hidden>Ce lien d'invitation n'est pas valide. Vérifie que tu l'as copié en entier, ou demande-en un nouveau.</p>
       <p data-invite-state="unavailable" role="alert" hidden>Le service ne répond pas pour l'instant. Réessaie dans quelques minutes : ton lien reste valable.</p>
 
+      <!-- 10/12/2026 (Cyber IP1): a team link. Shown with the form, before the account exists. -->
+      <aside class="invite-team" data-invite-team role="note" hidden>
+        <strong>Ce lien te fait rejoindre une équipe</strong>
+        <p>Ton compte rejoindra le groupe de ton équipe. Pendant la bêta, l'équipe Ascend qui a créé ce groupe y reste avec un accès staff : elle voit ce que tu partages avec le staff (bien-être, reviews et notes). Tu choisis ce que tu partages dans l'app, et le propriétaire du groupe peut la retirer.</p>
+      </aside>
+
       <form class="invite-form" data-invite-form hidden novalidate>
         <label for="iv-email">E-mail</label>
         <input id="iv-email" name="email" type="email" autocomplete="email" required maxlength="254">

@@ -4,11 +4,16 @@
  * (web/src/tournamentsWeb.ts). Server: supabase/migrations/20261204170000_tournaments.sql (written through RPCs only).
  * The bracket engine is src/lib/bracketCore.ts; the stage stored on a match maps to it (tournamentsCore.stageOfMatch).
  *
+ * Tournois v2 (05/12, DECISIONS « Tournois v2 », migration 20261206000000_tournaments_v2): a tournament can be a draft
+ * (name, dates and kind only: format null, no reminder), with a real team count (odd allowed, the bracket's size and
+ * byes derived), a format per phase (boByPhase) and an import source (the seam of the external-bracket import, not
+ * fetched yet). Before that migration a draft is saved with the Lot 26 defaults (tournamentsCore.saveTournament).
+ *
  * Errors thrown (Error.message): FORBIDDEN, NOT_FOUND, INVALID, DUPLICATE, LIMIT (100 series / 300 tournaments a group,
  * 128 teams / 128 matches a tournament). Every read answers null (or []) while the
  * server has not the tables yet (migration not applied).
  */
-import type { BestOf, Stage } from './bracketCore'
+import type { BestOf, BoByPhase, Stage } from './bracketCore'
 import type { GroupLogoImage } from './collab'
 
 export type TournamentKind = 'regular' | 'oneshot'
@@ -37,14 +42,21 @@ export interface Tournament {
   color: string
   logoPath: string | null
   kind: TournamentKind
-  format: TournamentFormat
-  /** Teams in the bracket (4 … 128); null for a league. */
+  /** null: a draft, the format is still « à compléter ». */
+  format: TournamentFormat | null
+  /** The bracket's slots (2 … 128, a power of 2); null for a league or a draft. */
   bracketSize: number | null
+  /** The real teams of the bracket (with pools: the teams qualified for it), odd allowed; null when not given yet. */
+  teamCount: number | null
+  /** One format per phase (pool, bracket, semi, final, grand_final, third_place); null: defaultBo everywhere. */
+  boByPhase: BoByPhase | null
+  /** Where the bracket would be read from (Toornament …): stored only, nothing fetches it yet. */
+  importSource: TournamentImportSource | null
   grandFinalReset: boolean
   thirdPlaceMatch: boolean
   startsOn: string
   endsOn: string
-  /** Regular tournament: games a week, the reminder's day (1 = Monday … 7) and hour (0–23, Europe/Paris). */
+  /** Regular tournament: games a week, the reminder's day (1 = Monday … 7) and hour (0–23, Europe/Paris); null until set. */
   gamesPerWeek: number | null
   defaultBo: BestOf
   reminderWeekday: number | null
@@ -53,6 +65,14 @@ export interface Tournament {
   finalPlaceFrom: number | null
   finalPlaceTo: number | null
   finishedAt: string | null
+}
+
+/** The external bracket a tournament comes from (the import waits for the user's answers: no fetch code). */
+export interface TournamentImportSource {
+  provider: 'toornament' | 'leamateur' | 'other'
+  /** https only. */
+  url?: string | null
+  externalId?: string | null
 }
 
 export interface TournamentTeamPlayer { riotId: string; role: TeamPlayerRole }
@@ -152,8 +172,13 @@ export interface TournamentInput {
   color?: string | null
   logoPath?: string | null
   kind: TournamentKind
-  format: TournamentFormat
+  /** null / left out: a draft. */
+  format?: TournamentFormat | null
+  /** Before v2 only (the server derives it from teamCount). */
   bracketSize?: number | null
+  teamCount?: number | null
+  boByPhase?: BoByPhase | null
+  importSource?: TournamentImportSource | null
   grandFinalReset?: boolean
   thirdPlaceMatch?: boolean
   startsOn: string
@@ -206,6 +231,8 @@ export interface TournamentsApi {
    */
   tournamentUploadLogo: (groupId: string, image: GroupLogoImage) => Promise<string>
   tournamentSave: (groupId: string, tournamentId: string | null, input: TournamentInput) => Promise<string>
+  /** Counter-audit N19: whether the server keeps the Tournois v2 fields (migration 20261206000000). Optional: true when absent. */
+  tournamentsServerV2?: () => Promise<boolean>
   tournamentDelete: (tournamentId: string) => Promise<void>
   /** P9: the reminder's day (1–7) and hour (0–23, Paris), set by the referent manager (and the tournament's managers). */
   tournamentSetReminder: (tournamentId: string, weekday: number, hour: number) => Promise<void>
@@ -224,6 +251,18 @@ export interface TournamentsApi {
   tournamentSkipWeek: (tournamentId: string, weekKey?: string | null) => Promise<void>
   /** The end: the final place (placeTo for a shared place, « Top 5-6 »). Called again, it corrects it. */
   tournamentFinish: (tournamentId: string, placeFrom: number, placeTo?: number | null) => Promise<void>
+  /**
+   * Tournois v2 phase 2: one read of the external-bracket import, through the Worker's /bracket route (path after
+   * /bracket, e.g. /leamateur/team/12; range: a Toornament page). bracketImportCore.fetchImport reads a whole tournament
+   * with it. Errors: LOGIN_REQUIRED, NOT_CONFIGURED, NOT_FOUND, IMPORT_RATE_LIMITED, IMPORT_FAILED.
+   */
+  tournamentImportGet: (path: string, range?: string | null) => Promise<{ data: unknown; contentRange: string | null }>
+  /**
+   * 06/12 (desktop only): the bracket the browser extension sent through an ascend:// link (validated in main), taken
+   * once; null when none (or older than 10 minutes). onBracketImport tells the screen one arrived.
+   */
+  bracketImportTake?: () => Promise<import('./bracketDeepLinkCore').BracketPayload | null>
+  onBracketImport?: (callback: () => void) => () => void
   /** A player's trophy room (P11): FORBIDDEN when it is private to them and their groups. [] before the migration. */
   trophiesOf: (userId: string) => Promise<PlayerTrophy[]>
   /** P11: my trophy room public to every signed-in user, or not. Returns the stored value. */

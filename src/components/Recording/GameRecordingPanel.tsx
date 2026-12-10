@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Youtube, Link2, Trash2, Loader2, ExternalLink, RefreshCw, Unlink, FileX2, ChevronDown, AlertTriangle } from 'lucide-react'
+import { appEmbedUrl } from '@/lib/youtubeEmbed'
+import { Youtube, Link2, Trash2, Loader2, ExternalLink, RefreshCw, Unlink, FileX2, ChevronDown, AlertTriangle, Film } from 'lucide-react'
 import { clockOf, isTruncatedRecording } from '@/lib/recordingCoverage'
 import { VideoReviewPlayer, type PlayerLoadState } from './VideoReviewPlayer'
 import { cn } from '@/lib/utils'
@@ -16,6 +17,10 @@ import { deriveOffsetSec } from '@/lib/eventSync'
 import { useNavigate } from 'react-router-dom'
 import { NOTE_BOOKMARK_COLOR } from '@/lib/playerLayers'
 import { useReviewWatchTime } from '@/hooks/useReviewWatchTime'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
+import { MatchupFillOffer, MatchupTimingPrompt, useMatchupReview } from '@/pages/Matchups/MatchupTimingPrompt'
+import { formatClock } from '@/lib/youtubeEmbed'
 
 // ── Types & helpers ───────────────────────────────────────────────────────────
 
@@ -314,9 +319,12 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const scanLoad = useCancellableLoad({ stallMs: 180_000 })
   const handleScan = async () => {
     setScanning(true)
-    try { await window.api.scanRecordings(); await load() }
+    try { if ((await scanLoad.run(() => window.api.scanRecordings())) !== undefined) await load() }
+    catch (err) { console.warn('[GameRecordingPanel] scan failed', err) }
     finally { setScanning(false) }
   }
 
@@ -414,10 +422,26 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
   const quiet = 'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-ink hover:bg-raised hover:text-ink-hi'
   const danger = 'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-fatale hover:bg-raised'
 
+  // « Fiches matchup » (DECISIONS 10/12, audit F-4): the card's strong-timing windows on the bar, the « en as-tu profité ? »
+  // question when playback reaches one (the answer becomes a timeline note of the review), and the offer to fill an
+  // empty sheet. Only in the Revue's own player (shared), not in read-only views.
+  const matchupReview = useMatchupReview(shared && !readonly ? gameId : null)
+  const [timingPause, setTimingPause] = useState(0)
+  const feedMatchup = (videoSec: number) => {
+    const off = offsetSec()
+    if (matchupReview.feed(videoSec + (Number.isFinite(off) ? off : 0))) setTimingPause((n) => n + 1)
+  }
+  const answerTiming = (a: Parameters<typeof matchupReview.answer>[0]) => {
+    const text = matchupReview.answer(a)
+    if (!text || !onAddNote) return
+    const sec = Math.round(timeRef.current.sec)
+    onAddNote({ time: formatClock(sec + Math.round(offsetSec() || 0)), note: text, videoTime: sec })
+  }
+
   if (loading) return null
 
   return (
-    <div ref={rootRef} className="overflow-hidden rounded-md border border-rule bg-surface" data-testid="game-recording-panel">
+    <div ref={rootRef} className={cn('overflow-hidden rounded-md border border-rule bg-surface', shared && 'flex min-h-full flex-col')} data-testid="game-recording-panel">
       {/* Collapsible header (direction A, 29/11): the title, then the source and the moments as plain text. */}
       {!shared && <button
         type="button"
@@ -432,7 +456,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
       </button>}
 
       {(shared || open) && (
-        <div className={cn(!shared && 'border-t border-rule')}>
+        <div className={cn(!shared && 'border-t border-rule', shared && 'flex flex-1 flex-col')}>
           {/* Finalization overlay — shown while ffmpeg/remux is still writing
               the file. Without this, the user lands on a 0:00 player and
               thinks the recording is broken. */}
@@ -488,11 +512,18 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                     {t('recording.bar.laningPhase')}
                   </button>
                 ) : undefined}
-                onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec } }}
+                onTimeChange={(sec, durationSec) => { timeRef.current = { sec, durationSec }; if (shared && !readonly) feedMatchup(sec) }}
+                timingWindows={matchupReview.barWindows}
+                pauseRequest={timingPause}
+                videoOverlay={matchupReview.asking && matchupReview.ctx ? (
+                  <MatchupTimingPrompt window={matchupReview.asking} champion={matchupReview.ctx.timeline.champion} opponent={matchupReview.ctx.timeline.opponent}
+                    label={matchupReview.labelOf(matchupReview.asking)} opponentName={matchupReview.nameOf(matchupReview.ctx.timeline.opponent)} onAnswer={answerTiming} />
+                ) : matchupReview.missing ? <MatchupFillOffer gameId={gameId} review={matchupReview} /> : undefined}
                 onDurationKnown={setVideoDurationSec}
                 loadState={loadState}
                 seekVideo={seekVideo}
                 clipRecordingId={shared && !readonly ? recording.id : undefined}
+                inputRecordingId={recording.id}
                 clipOpen={clipOpen}
                 onClipModeChange={setClipModeOn}
                 onClipSaved={() => setClipSaveKey((k) => k + 1)}
@@ -503,7 +534,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 onFileNotFound={() => setFileNotFound(true)}
                 readonly={readonly}
                 // Review « Vidéo » tab (02/12): the video and its bar fit 900 px of height under the page header and tabs.
-                videoMaxHeight={shared ? 'max-h-[calc(100vh-32rem)] min-h-[300px]' : 'max-h-[62vh] min-h-[300px]'}
+                videoMaxHeight={shared ? 'max-h-[calc(100vh-36rem)] min-h-[300px]' : 'max-h-[62vh] min-h-[300px]'}
                 gameEvents={gameEvents}
                 gameMeta={gameMeta && recording.createdAt ? {
                   gameEndAt: gameMeta.gameEndAt,
@@ -573,7 +604,7 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                 <iframe
                   title={t('a11y.youtubePlayer')}
                   className="absolute inset-0 w-full h-full rounded-md"
-                  src={`https://www.youtube.com/embed/${youtubeId}`}
+                  src={appEmbedUrl(`https://www.youtube.com/embed/${youtubeId}`)}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
@@ -614,8 +645,10 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
           )}
 
           {/* No recording yet — link options */}
+          {/* Audit v2 (07/12): in the Revue, a game without a video shows its empty state as tall as the column beside
+              the right panel (it was a short card above a 400-750 px hole). */}
           {!recording && !readonly && !processing && (
-            <div className="p-4 space-y-3">
+            <div className={cn('p-4 space-y-3', shared && 'flex flex-1 flex-col items-center justify-center text-center')}>
               {showYtInput ? (
                 <div className="space-y-2">
                   <input
@@ -636,12 +669,14 @@ export function GameRecordingPanel({ gameId, readonly, hasReview, onReviewDelete
                   </div>
                 </div>
               ) : (
-                <div data-testid="recording-link-options">
+                <div data-testid="recording-link-options" className={cn(shared && 'flex flex-col items-center gap-2')}>
+                  {shared && <Film className="h-8 w-8 text-ink-low" aria-hidden />}
                   <p className="text-[14px] font-semibold text-ink-hi">{t('record.player.noVideo')}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px]">
+                  <p className={cn('mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px]', shared && 'justify-center')}>
                     <button type="button" onClick={handleScan} disabled={scanning} className="flex items-center gap-1 text-brand hover:text-ink-hi disabled:opacity-60">
                       {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3 w-3" />}{t('recording.panel.scan')}
                     </button>
+                    <CancelLoadButton compact busy={scanLoad.busy} onCancel={scanLoad.cancel} />
                     <span aria-hidden className="text-ink-low">·</span>
                     <button type="button" onClick={handleLinkFile} className="text-brand hover:text-ink-hi">{t('recording.panel.linkFile')}</button>
                     <span aria-hidden className="text-ink-low">·</span>

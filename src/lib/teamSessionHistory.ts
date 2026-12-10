@@ -67,6 +67,13 @@ export interface TeamSessionHistoryRow {
   review: 'done' | 'pending' | 'none'
   /** The slot was deleted after the session started: the row reads from the session's copy of it. */
   eventDeleted?: boolean
+  /**
+   * 10/12 « sessions d'équipe non planifiées » (team_sessions.unplanned): made of games played together without a
+   * Planning slot, from the Historique or the teammates question. The stats filter « compter les sessions d'équipe non
+   * planifiées » reads it. createdBy: who made it (may switch it back, with the group's staff).
+   */
+  unplanned?: boolean
+  createdBy?: string | null
   /** Meetings only (kind 'meeting'): shown instead of the result and the objectives. */
   meeting?: MeetingRowInfo
 }
@@ -193,6 +200,9 @@ export interface TeamSessionHistoryDetail {
     responsibleUserIds: string[]
     status: TeamSessionStatus
     eventDeleted?: boolean
+    /** 10/12: see TeamSessionHistoryRow.unplanned. */
+    unplanned?: boolean
+    createdBy?: string | null
   }
   games: HistoryGame[]
   /** "Whole session": the games whose stats are ready, combined. Null when there are none. */

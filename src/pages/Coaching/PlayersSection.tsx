@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { laneLabel } from '@/lib/laneLabel'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
-import { ChevronRight, Loader2, Search, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { playerProfilePath } from '@/lib/playerProfilePath'
+import { Check, ChevronRight, Loader2, Plus, Search, Send, UserRound, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { ToggleChip } from '@/components/ui/game-controls'
+import { DatePickerChip, isoDay } from '@/components/ui/date-picker'
+import './PlayersSection.css'
 import { tagLabel } from '@/components/MicroReview/text'
 import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import { Label } from '@/components/ui/label'
@@ -15,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { championLabel } from '@/lib/statsInsights'
 import { CommentThread } from '@/components/Coaching/CommentThread'
 import { DevPlanCard } from '@/components/Coaching/DevPlanCard'
+import { RequestReassessmentButton } from '@/components/Coaching/RequestReassessmentButton'
 import { assignedLabels, resolveAssignInput, CUSTOM_OBJECTIVE_MAX, CUSTOM_OBJECTIVE_MIN } from '@/components/Coaching/assignedLabel'
 import { PlayerMicroReviewsCard } from '@/components/MicroReview/CoachMicroReviews'
 import { collabErrorKey, type AssignedObjective, type Group, type PlayerSessionView } from '@/lib/collab'
@@ -163,6 +168,8 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
   const champs = topChampions(list)
   const [params, setParams] = useSearchParams()
   const tab: DossierTab = (['plan', 'journal', 'notes'] as const).find((x) => x === params.get('ptab')) ?? 'plan'
+  // 07/12 (audit v2: a 200 px hole beside the taller composer at 1920): the composer opens inside the objectives panel.
+  const [assigning, setAssigning] = useState(false)
   const setTab = (x: DossierTab) => setParams((p) => { const n = new URLSearchParams(p); n.set('ptab', x); return n }, { replace: true })
   const open = assignments.filter((a) => a.status === 'open')
   const nextDue = open.filter((a) => a.dueDate).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
@@ -182,9 +189,17 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
   return (
     <div className="min-w-0 space-y-3" data-testid="player-dossier">
       {/* One line: the player, their lane, review discipline and champions; the alert (or the status) on the right. */}
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {/* Audit 10/12 (Divers): the status keeps clear of the panel's scrollbar. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-3">
         {roster}
         <span className="text-[13px] text-ink"><b className="font-semibold text-ink-hi">{player.name}</b> · {meta.join(' · ') || player.group}</span>
+        {/* 07/12 (DECISIONS 07/12 « Profil joueur »): the player's profile, their tournaments and scrims all teams together. */}
+        <Link to={playerProfilePath(player.userId, { name: player.name })} data-testid="player-open-profile"
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-rule px-2 text-xs font-semibold text-ink hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+          <UserRound className="h-3.5 w-3.5" aria-hidden />{t('playerProfile.open')}
+        </Link>
+        {/* 10/12 (DECISIONS « Réévaluation des fondamentaux »): a task for the player, closed once they have done it. */}
+        <RequestReassessmentButton groupId={player.groupId} playerId={player.userId} playerName={player.name} />
         {status.tone === 'warn' ? (
           <p className="ml-auto flex items-center gap-2 text-[13px] font-medium text-ink-hi" role="status" data-testid="player-alert">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-fatale" />
@@ -209,13 +224,25 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
       {tab === 'plan' && (
         <div className="space-y-3">
           <section className={panel}><DevPlanCard groupId={player.groupId} playerId={player.userId} mode="staff" bare /></section>
-          <section className={cn(panel, 'space-y-3')}>
-            <AssignedTable assignments={assignments} label={label} onChanged={load} />
-            <AssignForm player={player} objectives={allObjectives} onChanged={load} />
-            <p className="text-[13px] text-ink-low" data-testid="player-actions">
-              {t('coachingV2.nextDue')} :{' '}
-              {nextDue ? <b className="font-semibold text-ink-hi">{dayMonth(nextDue.dueDate, i18n.language)} · {assignedLabels(nextDue, label).join(', ')}</b> : t('coaching.dossier.noDue')}
-            </p>
+          {/* 07/12 (user: « réorganiser différemment »): the assigned objectives as cards; « Assigner un objectif » opens
+              its composer in the same panel (audit v2: beside the list it left a hole at 1920). */}
+          <section className={cn(panel, 'flex flex-col gap-3')}>
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1"><AssignedTable assignments={assignments} label={label} onChanged={load} /></div>
+                <Button size="sm" variant={assigning ? 'ghost' : 'default'} className="shrink-0 gap-1.5" aria-expanded={assigning} aria-controls="assign-composer" onClick={() => setAssigning((v) => !v)}>
+                  {assigning ? <X className="h-3.5 w-3.5" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                  {assigning ? t('common.cancel') : t('coachingV2.assignTitle')}
+                </Button>
+              </div>
+              {assigning && (
+                <div id="assign-composer" className="border-t border-rule pt-3">
+                  <AssignForm player={player} objectives={allObjectives} onChanged={() => { setAssigning(false); load() }} />
+                </div>
+              )}
+              <p className="mt-auto border-t border-rule pt-2 text-[13px] text-ink-low" data-testid="player-actions">
+                {t('coachingV2.nextDue')} :{' '}
+                {nextDue ? <b className="font-semibold text-ink-hi">{dayMonth(nextDue.dueDate, i18n.language)} · {assignedLabels(nextDue, label).join(', ')}</b> : t('coaching.dossier.noDue')}
+              </p>
           </section>
         </div>
       )}
@@ -235,7 +262,7 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
   )
 }
 
-/* ─── Assigned goals: a table (objective, focus, deadline, state) ─── */
+/* ─── Assigned goals: cards (07/12, the state and the due date on each, a click on the state switches it) ─── */
 
 function AssignedTable({ assignments, label, onChanged }: { assignments: AssignedObjective[]; label: (id: string) => string; onChanged: () => void }) {
   const { t, i18n } = useTranslation()
@@ -258,36 +285,27 @@ function AssignedTable({ assignments, label, onChanged }: { assignments: Assigne
       {visible.length === 0 ? (
         <p className="mt-2 text-sm text-ink">{t('coachingV2.noAssigned')}</p>
       ) : (
-        <table className="mt-1.5 w-full text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-rule">
-              <th className="t-colhead py-1 pr-4 font-semibold">{t('coachingV2.col.objective')}</th>
-              <th className="t-colhead hidden py-2 pr-4 font-semibold md:table-cell">{t('coachingV2.col.focus')}</th>
-              <th className="t-colhead py-2 pr-4 text-right font-semibold">{t('coachingV2.col.due')}</th>
-              <th className="t-colhead py-2 font-semibold">{t('coachingV2.col.state')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((a) => {
-              const done = a.status === 'done'
-              const late = !done && !!a.dueDate && a.dueDate.slice(0, 10) < today
-              return (
-                <tr key={a.id} className="border-b border-rule align-top">
-                  <td className="py-1 pr-4 text-sm font-medium text-ink-hi">{assignedLabels(a, label).join(', ')}</td>
-                  <td className="hidden max-w-[280px] py-2.5 pr-4 text-ink md:table-cell">{a.note || '—'}</td>
-                  <td className="py-1 pr-4 text-right font-medium tabular-nums text-ink-hi">{dayMonth(a.dueDate, i18n.language)}</td>
-                  <td className="py-1">
-                    {/* The state is a coloured word (V6), a click switches done / open. */}
-                    <button type="button" onClick={() => void toggle(a)} title={t('coaching.assign.toggleHint')}
-                      className={cn('text-[13px] font-semibold underline-offset-4 hover:underline', done ? 'text-win' : late ? 'text-grave' : 'text-ink')}>
-                      {done ? t('coachingV2.state.done') : late ? t('coachingV2.state.late') : t('coachingV2.state.open')}
-                    </button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <ul className="mt-2 grid gap-2 md:grid-cols-2">
+          {visible.map((a) => {
+            const done = a.status === 'done'
+            const late = !done && !!a.dueDate && a.dueDate.slice(0, 10) < today
+            const state = done ? 'done' : late ? 'late' : 'open'
+            return (
+              <li key={a.id} className="ao-card" data-state={state}>
+                <div className="flex items-start gap-2">
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-ink-hi">{assignedLabels(a, label).join(', ')}</span>
+                  {a.dueDate && <span className="ao-due" title={t('coachingV2.col.due')}>{dayMonth(a.dueDate, i18n.language)}</span>}
+                </div>
+                {a.note && <p className="text-[13px] text-ink">{a.note}</p>}
+                {/* The state switches done / open on a click, like before. */}
+                <button type="button" onClick={() => void toggle(a)} title={t('coaching.assign.toggleHint')} className="ao-state">
+                  {done && <Check className="h-3.5 w-3.5" aria-hidden />}
+                  {done ? t('coachingV2.state.done') : late ? t('coachingV2.state.late') : t('coachingV2.state.open')}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       )}
     </section>
   )
@@ -332,21 +350,26 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
     }
   }
 
+  // 07/12 (user: « formulaire encore trop générique »): a small composer card in four steps — the objective (typed, or
+  // picked from the list), the instruction (the suggestion chips fill it), the due date as chips (this week, in 2 weeks,
+  // or a calendar), then « Assigner à … ».
+  const endOfWeek = (() => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return isoDay(d) })()
+  const inTwoWeeks = (() => { const d = new Date(); d.setDate(d.getDate() + 14); return isoDay(d) })()
+  const dueChoice = due === '' ? 'none' : due === endOfWeek ? 'week' : due === inTwoWeeks ? 'two' : 'pick'
   return (
-    // Layout audit 02/12: the form on one line under the goals (indicator, due date, focus, button), presets below.
-    <form onSubmit={(e) => { e.preventDefault(); if (!busy) void assign() }} noValidate data-testid="assign-form" className="space-y-2 border-t border-rule pt-2">
-      <h3 className="sr-only">{t('coachingV2.assignTitle')}</h3>
-      <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor="assign-objective" className="sr-only">{t('coachingV2.indicator')}</Label>
-        <div ref={listRef} className="relative flex w-72 items-center">
+    <form onSubmit={(e) => { e.preventDefault(); if (!busy) void assign() }} noValidate data-testid="assign-form" className="ao-composer">
+      <h3 className={h3}>{t('coachingV2.assignTitle')}</h3>
+      <div className="ao-step">
+        <Label htmlFor="assign-objective" className="ao-step-label"><span>1</span>{t('coaching.assign.stepObjective')}</Label>
+        <div ref={listRef} className="relative flex items-center">
           <Input id="assign-objective" value={objective} maxLength={CUSTOM_OBJECTIVE_MAX} aria-invalid={missing ? true : undefined} placeholder={t('coaching.assign.write')}
-            onChange={(e) => { setObjective(e.target.value); setMissing(false) }} className="h-9 rounded-r-none" />
+            onChange={(e) => { setObjective(e.target.value); setMissing(false) }} className="h-9 rounded-r-none border-rule-strong bg-ground/60" />
           <Button type="button" variant="outline" className="h-9 shrink-0 rounded-l-none border-l-0 px-3" aria-haspopup="listbox" aria-expanded={listOpen}
             onClick={() => setListOpen((o) => !o)} onKeyDown={(e) => { if (e.key === 'Escape') setListOpen(false) }}>
             {t('coaching.assign.list')}
           </Button>
           {listOpen && (
-            <ul role="listbox" aria-label={t('coaching.assign.list')} className="absolute bottom-10 left-0 z-50 max-h-72 w-full overflow-y-auto rounded-md border border-rule-strong bg-surface py-1 shadow-lg">
+            <ul role="listbox" aria-label={t('coaching.assign.list')} className="absolute left-0 top-full z-dropdown mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-rule-strong bg-surface py-1 shadow-menu">
               {objectives.map((o) => (
                 <li key={o.id} role="option" aria-selected={pickedId === o.id && objective === o.label}>
                   <button type="button" className="w-full px-3 py-1.5 text-left text-[13px] text-ink hover:bg-raised hover:text-ink-hi"
@@ -356,22 +379,31 @@ function AssignForm({ player, objectives, onChanged }: { player: PlayerRef; obje
             </ul>
           )}
         </div>
-        <Label htmlFor="assign-due" className="sr-only">{t('coaching.assign.due')}</Label>
-        <Input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9 w-40" title={t('coaching.assign.due')} />
-        <Label htmlFor="assign-note" className="sr-only">{t('coachingV2.focus')}</Label>
-        <Input id="assign-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t('coaching.assign.notePlaceholder')} className="h-9 min-w-[14rem] flex-1" />
-        <Button type="submit" className="h-9" disabled={busy}>
-          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-          {t('coaching.assign.titleFor', { name: player.name })}
-        </Button>
+        {missing && <p role="alert" className="text-xs font-medium text-fatale">{t(missing === 'tooShort' ? 'coaching.assign.tooShort' : 'coachingV2.pickFirst', { min: CUSTOM_OBJECTIVE_MIN })}</p>}
       </div>
-      {missing && <p role="alert" className="text-xs font-medium text-fatale">{t(missing === 'tooShort' ? 'coaching.assign.tooShort' : 'coachingV2.pickFirst', { min: CUSTOM_OBJECTIVE_MIN })}</p>}
-      <div className="flex flex-wrap gap-1.5">
-        {Array.isArray(presets) && presets.map((p) => (
-          <button key={p} type="button" onClick={() => setNote(p)}
-            className="rounded-full border border-rule px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-raised hover:text-ink-hi">{p}</button>
-        ))}
+      <div className="ao-step">
+        <Label htmlFor="assign-note" className="ao-step-label"><span>2</span>{t('coaching.assign.stepInstruction')}</Label>
+        <Textarea id="assign-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} placeholder={t('coaching.assign.notePlaceholder')}
+          className="min-h-0 resize-none border-rule-strong bg-ground/60 text-[13px]" />
+        {Array.isArray(presets) && presets.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('coaching.assign.suggestions')}>
+            {presets.map((p) => <ToggleChip key={p} pressed={note === p} onPressedChange={() => setNote(note === p ? '' : p)}>{p}</ToggleChip>)}
+          </div>
+        )}
       </div>
+      <div className="ao-step">
+        <span id="assign-due-label" className="ao-step-label"><span>3</span>{t('coaching.assign.due')}</span>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby="assign-due-label">
+          <ToggleChip pressed={dueChoice === 'none'} onPressedChange={() => setDue('')}>{t('coaching.assign.dueNone')}</ToggleChip>
+          <ToggleChip pressed={dueChoice === 'week'} onPressedChange={() => setDue(endOfWeek)}>{t('coaching.assign.dueThisWeek')}</ToggleChip>
+          <ToggleChip pressed={dueChoice === 'two'} onPressedChange={() => setDue(inTwoWeeks)}>{t('coaching.assign.dueTwoWeeks')}</ToggleChip>
+          <DatePickerChip value={dueChoice === 'pick' ? due : ''} onChange={setDue} label={t('coaching.assign.duePick')} pressed={dueChoice === 'pick'} />
+        </div>
+      </div>
+      <Button type="submit" className="h-10 w-full gap-1.5 font-semibold" disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+        {t('coaching.assign.titleFor', { name: player.name })}
+      </Button>
     </form>
   )
 }

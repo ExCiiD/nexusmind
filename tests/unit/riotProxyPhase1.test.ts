@@ -229,7 +229,8 @@ describe('request flow', () => {
   })
 
   it('B1: retry-after and x-rate-limit-type are exposed to browsers on every kind of answer', async () => {
-    const expected = 'retry-after, x-rate-limit-type'
+    // Tournois v2 phase 2: content-range too (the bracket import's Toornament pages).
+    const expected = 'retry-after, x-rate-limit-type, content-range'
     const { call, store } = setup()
     expect((await handleRequest(new Request(IDS_URL, { method: 'OPTIONS' }), { RIOT_API_KEY: 'x' }, { verifyUser: async () => null, fetchRiot: vi.fn(), waitUntil: () => {} } as any)).headers.get('access-control-expose-headers')).toBe(expected) // preflight
     expect((await call(IDS_URL)).headers.get('access-control-expose-headers')).toBe(expected) // Riot answer

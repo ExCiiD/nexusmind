@@ -48,7 +48,7 @@ export function ExternalReplaysPage() {
   )
 
   return (
-    <div className="relative flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="external-page" {...zone.props}>
+    <div className="relative flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="external-page" {...zone.props}>
       {zone.over && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-brand bg-ground/85" aria-hidden>
           <p className="text-[16px] font-semibold text-ink-hi">{t('external.drop.page')}</p>
@@ -93,10 +93,10 @@ function SeriesRow({ view, name, createdAt, games, on, onPick }: { view: Externa
   const them = rows.map((r) => teamTagOf(r.theirs)).find(Boolean) ?? t('external.opponent')
   return (
     <li className={cn('border-b border-rule/70', on && 'border-l-2 border-l-brand bg-raised/70')}>
-      <button type="button" onClick={onPick} aria-pressed={on} className="flex min-h-[3.25rem] w-full items-center gap-3 px-2 text-left hover:bg-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+      <button type="button" onClick={onPick} aria-pressed={on} className="flex min-h-[3.25rem] w-full items-center gap-3 px-2 text-left [@media(min-height:1000px)]:min-h-16 hover:bg-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
         <span className="w-11 shrink-0 text-[12px] text-ink-low">{short(createdAt)}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold text-ink-hi">{name}</span>
+          <span className="block truncate text-[14px] font-semibold text-ink-hi" title={name}>{name}</span>
           <span className="block truncate text-[12px] text-ink-low"><b className="font-semibold text-brand">{us}</b> {t('external.followedShort')} {t('external.vs')} {them}</span>
         </span>
         <span className="w-12 shrink-0 text-right font-condensed text-[16px] font-bold tabular-nums text-ink-hi">{score.wins}–{score.losses}</span>
@@ -142,7 +142,8 @@ function Preview({ view, createdAt, onDeleted }: { view: ExternalSeriesView; cre
         ))}
       </ul>
       <p className="mt-2.5 shrink-0 text-[12px] font-semibold text-brand">{t('external.essentials')}</p>
-      <dl className="flex min-h-0 flex-1 flex-col justify-evenly">
+      {/* Audit v2 (07/12): the lines one under the other (no 75-110 px between them); the followed players fill the rest. */}
+      <dl className="flex shrink-0 flex-col">
         <Line label={t('external.objectives')}>
           <span className="flex items-center gap-2.5 tabular-nums">
             <span className="inline-flex items-center gap-1"><GameIcon kind="dragon" size={15} />{band.ours.dragons ?? '—'}–{band.theirs.dragons ?? '—'}</span>
@@ -156,15 +157,41 @@ function Preview({ view, createdAt, onDeleted }: { view: ExternalSeriesView; cre
         </Line>
         <Line label={t('external.avgDuration')}>{avg != null ? clockOf(avg) : '—'}</Line>
       </dl>
+      <Players players={sheet.players} />
       <SeriesActions seriesId={view.id} onOpen={() => navigate(`/external/${encodeURIComponent(view.id)}`)} onDeleted={onDeleted} />
     </Panel>
   )
 }
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  // The value wraps rather than being cut (« Plus décisif » at 1024, audit v2 07/12).
   return (
-    <div className="flex min-h-8 items-center justify-between gap-3 border-b border-rule/70 text-[13px]">
-      <dt className="text-ink-low">{label}</dt><dd className="min-w-0 truncate text-right font-semibold text-ink-hi">{children}</dd>
+    <div className="flex min-h-8 items-center justify-between gap-3 border-b border-rule/70 py-1 text-[13px] [@media(min-height:1000px)]:min-h-12">
+      <dt className="shrink-0 text-ink-low">{label}</dt><dd className="min-w-0 text-right font-semibold text-ink-hi">{children}</dd>
+    </div>
+  )
+}
+
+const ROLE_ORDER = ['TOP', 'JUNGLE', 'JGL', 'MID', 'MIDDLE', 'ADC', 'BOT', 'BOTTOM', 'SUPPORT', 'SUP', 'UTILITY']
+
+/** The followed team's players over the series: role, name, KDA and share of the damage (the sheet has the rest). */
+function Players({ players }: { players: import('@/lib/playerSessionStatsCore').PlayerSessionStats[] }) {
+  const { t } = useTranslation()
+  if (players.length === 0) return <div className="min-h-0 flex-1" />
+  const sorted = [...players].sort((a, b) => ROLE_ORDER.indexOf(a.role.toUpperCase()) - ROLE_ORDER.indexOf(b.role.toUpperCase()))
+  return (
+    <div className="hidden min-h-0 flex-1 flex-col [@media(min-height:850px)]:flex" data-testid="external-preview-players">
+      <p className="mt-2.5 shrink-0 text-[12px] font-semibold text-brand">{t('external.players')}</p>
+      <ul className="relative min-h-0 flex-1 overflow-y-auto">
+        {sorted.map((p) => (
+          <li key={p.memberId} className="flex min-h-8 items-center gap-3 border-b border-rule/70 text-[13px] [@media(min-height:1000px)]:min-h-12">
+            <span className="w-16 shrink-0 text-ink-low">{t(`team.pool.board.role.${p.role.toUpperCase()}`, { defaultValue: p.role })}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold text-ink-hi" title={p.displayName}>{p.displayName}</span>
+            <span className="shrink-0 tabular-nums text-ink">KDA {nf(p.total.base.averages.kda, 1)}</span>
+            <span className="w-[5.5rem] shrink-0 whitespace-nowrap text-right tabular-nums text-ink-low">{t('external.dmgShare', { pct: Math.round(p.total.base.shares.damagePct) })}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

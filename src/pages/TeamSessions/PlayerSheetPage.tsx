@@ -169,7 +169,7 @@ export function PlayerSheetPage() {
 
   return (
     // Layout audit 02/12 (docs/audits/LAYOUT_ESPACE_02-12.md): max 1280 px, a one-line 40 px header, the sheet in 4 tabs.
-    <div className="w-full max-w-[1280px] space-y-3 pb-3 pt-1 animate-fade-in">
+    <div className="w-full space-y-3 pb-3 pt-1 animate-fade-in">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
         <nav aria-label="breadcrumb" className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-hextech-border-dim px-3 text-xs">
           <Link to="/team-sessions" className={crumb}>← {t('teamSessions.title')}</Link>

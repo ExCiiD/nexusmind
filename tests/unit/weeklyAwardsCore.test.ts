@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest'
 // 05/12: holders and week results carry their week's ranking (race); the older assertions compare the rest.
 const withoutRace = <T>(v: T): T => JSON.parse(JSON.stringify(v, (k, x) => (k === 'race' ? undefined : x)))
 import {
+  RESULT_REFERENCE,
+  mvpTeamGames,
+  resultPercentile,
+  sessionGameScores,
   BACKFILL_WEEKS,
   BASELINE_MAX_AGE_MS,
   DAY_MS,
@@ -295,9 +299,11 @@ describe('scoreGame', () => {
       durationSec: 1800,
       role: 'SUPPORT',
       win: true,
-      score: 55,
+      // 06/12: the MVP's score is the raw lobby score read against the wins.
+      score: resultPercentile(55, true),
+      raw: 55,
     })
-    expect(scoreGame(matchOf(medianLobby(), { queueId: 440 }), 'red-TOP')?.score).toBe(45)
+    expect(scoreGame(matchOf(medianLobby(), { queueId: 440 }), 'red-TOP')).toMatchObject({ raw: 45, score: resultPercentile(45, false) })
   })
 
   it('counts Solo/Duo and Flex only', () => {
@@ -319,7 +325,7 @@ describe('scoreGame', () => {
     const s = scoreGame(matchOf(medianLobby(), { gameDuration: 1_800_000, gameStartTimestamp: undefined }), 'red-JUNGLE')
     expect(s?.durationSec).toBe(1800)
     expect(s?.playedAt).toBe(1_763_550_000_000)
-    expect(s?.score).toBe(45)
+    expect(s?.raw).toBe(45)
   })
 
   it('is null for a player not in the game or an unreadable body', () => {
@@ -707,5 +713,127 @@ describe('award ranking of the holder\'s week', () => {
     expect(mvp.race.map((e) => e.memberId)).toEqual(['k', 'a', 'n'])
     const rows = awardRaceRows(mvp)
     expect(rows.map((r) => [r.memberId, r.gap, r.qualified, r.holder])).toEqual([['k', 0, true, true], ['a', 3.8, true, false], ['n', 11.3, false, false]])
+  })
+})
+
+// ── 06/12: score compared to the same result, team games only ──────────────
+
+describe('resultPercentile', () => {
+  it('reads a raw score against the games of the same result', () => {
+    // The knots themselves: every 5th percentile.
+    expect(resultPercentile(RESULT_REFERENCE.loss[15], false)).toBe(75)
+    expect(resultPercentile(RESULT_REFERENCE.win[18], true)).toBe(90)
+    // The same raw score reads far higher in a loss than in a win.
+    expect(resultPercentile(48.5, false)).toBeGreaterThan(70)
+    expect(resultPercentile(48.5, true)).toBeLessThan(25)
+    // A median performance reads about 50 in either result.
+    expect(resultPercentile(38.3, false)).toBeGreaterThan(45)
+    expect(resultPercentile(61.4, true)).toBeLessThan(55)
+  })
+
+  it('stays within 0–100 and rises with the score', () => {
+    expect(resultPercentile(-5, false)).toBe(0)
+    expect(resultPercentile(0, true)).toBe(0)
+    expect(resultPercentile(100, true)).toBe(100)
+    expect(resultPercentile(95, false)).toBe(100)
+    let prev = -1
+    for (let raw = 0; raw <= 100; raw += 0.5) {
+      const p = resultPercentile(raw, true)
+      expect(p).toBeGreaterThanOrEqual(prev)
+      prev = p
+    }
+  })
+
+  it('has 21 increasing knots per result', () => {
+    for (const k of ['win', 'loss'] as const) {
+      expect(RESULT_REFERENCE[k]).toHaveLength(21)
+      for (let i = 1; i < 21; i++) expect(RESULT_REFERENCE[k][i]).toBeGreaterThan(RESULT_REFERENCE[k][i - 1])
+    }
+  })
+})
+
+describe('sessionGameScores (team session games)', () => {
+  const custom = (over: Record<string, unknown> = {}) => {
+    const m = matchOf(medianLobby(), { queueId: 0, ...over })
+    // The roster's players lost their position (the client gave none): their roster lane is used.
+    for (const p of m.info.participants) if (['blue-MID', 'blue-ADC', 'blue-SUPPORT', 'red-TOP'].includes(p.puuid)) { p.teamPosition = ''; p.individualPosition = '' }
+    return m
+  }
+  // The whole blue side is the roster (DECISIONS 06/12: a custom game counts only with roster players alone on our side).
+  const roster = [
+    { puuid: 'blue-TOP', role: 'TOP' as const },
+    { puuid: 'blue-JUNGLE', role: 'JUNGLE' as const },
+    { puuid: 'blue-MID', role: 'MID' as const },
+    { puuid: 'blue-ADC', role: 'ADC' as const },
+    { puuid: 'app-sup', role: 'SUPPORT' as const, riotIds: ['Sup#EUW'] },
+    { puuid: 'red-TOP', role: 'TOP' as const },
+  ]
+  const withSup = () => {
+    const m = custom()
+    const sup = m.info.participants.find((p: any) => p.puuid === 'blue-SUPPORT')
+    Object.assign(sup, { puuid: 'lcu-unknown-5', riotIdGameName: 'SUP', riotIdTagline: 'euw' })
+    return m
+  }
+
+  it("scores the roster's players on the team's side, by roster lane", () => {
+    const scores = sessionGameScores({ matchJson: withSup(), ourTeamId: 100 }, roster)
+    expect(scores.map((s) => s.puuid).sort()).toEqual(['app-sup', 'blue-ADC', 'blue-JUNGLE', 'blue-MID', 'blue-TOP'])
+    // Median players by their roster lane: 55 raw in a win, whatever the role.
+    for (const s of scores) expect(s).toMatchObject({ queueId: 0, win: true, score: resultPercentile(55, true) })
+  })
+
+  it('finds the side from the roster when it is not stored, and skips Solo/Duo and remakes', () => {
+    expect(sessionGameScores({ matchJson: withSup() }, roster)).toHaveLength(5)
+    expect(sessionGameScores({ matchJson: matchOf(medianLobby(), { queueId: 420 }), ourTeamId: 100 }, roster)).toEqual([])
+    expect(sessionGameScores({ matchJson: custom({ gameDuration: 200 }), ourTeamId: 100 }, roster).every((s) => s.score === null)).toBe(true)
+    expect(sessionGameScores({ matchJson: null }, roster)).toEqual([])
+  })
+})
+
+describe('sessionGameScores: which scrims count (DECISIONS 06/12)', () => {
+  const custom = () => matchOf(medianLobby(), { queueId: 0 })
+  const blue = ['blue-TOP', 'blue-JUNGLE', 'blue-MID', 'blue-ADC', 'blue-SUPPORT']
+  const rosterOf = (puuids: string[]) => puuids.map((puuid) => ({ puuid, role: null }))
+
+  it('counts a custom game with five roster players on our side', () => {
+    expect(sessionGameScores({ matchJson: custom(), ourTeamId: 100 }, rosterOf(blue))).toHaveLength(5)
+  })
+
+  it('counts four roster players when our side has only four', () => {
+    const m = custom()
+    m.info.participants = m.info.participants.filter((p: any) => p.puuid !== 'blue-SUPPORT')
+    expect(sessionGameScores({ matchJson: m, ourTeamId: 100 }, rosterOf(blue))).toHaveLength(4)
+  })
+
+  it('drops a custom game with anyone outside the roster on our side, even four roster players', () => {
+    expect(sessionGameScores({ matchJson: custom(), ourTeamId: 100 }, rosterOf(blue.slice(0, 4)))).toEqual([])
+    // An unknown client puuid with a Riot ID nobody on the roster has is an outside player too.
+    const m = custom()
+    Object.assign(m.info.participants.find((p: any) => p.puuid === 'blue-SUPPORT'), { puuid: 'lcu-unknown-9', riotIdGameName: 'Ringer', riotIdTagline: 'EUW' })
+    expect(sessionGameScores({ matchJson: m, ourTeamId: 100 }, rosterOf(blue))).toEqual([])
+  })
+
+  it('drops a custom game with three roster players on our side', () => {
+    const m = custom()
+    m.info.participants = m.info.participants.filter((p: any) => !['blue-ADC', 'blue-SUPPORT'].includes(p.puuid))
+    expect(sessionGameScores({ matchJson: m, ourTeamId: 100 }, rosterOf(blue))).toEqual([])
+  })
+
+  it('keeps the rule to custom games: a session Flex with a random still counts', () => {
+    expect(sessionGameScores({ matchJson: matchOf(medianLobby(), { queueId: 440 }), ourTeamId: 100 }, rosterOf(blue.slice(0, 3)))).toHaveLength(3)
+  })
+})
+
+describe('mvpTeamGames', () => {
+  const g = (puuid: string, matchId: string, queueId: number, win = true, score: number | null = 50) => ({ puuid, matchId, queueId, win, score })
+  it('keeps session games and Flex played together, never Solo/Duo', () => {
+    const stored = [
+      g('a', 'F1', 440), g('b', 'F1', 440), g('c', 'F1', 440), // a team Flex
+      g('a', 'F2', 440), g('b', 'F2', 440), // two only: not a team game
+      g('a', 'S1', 420), g('b', 'S1', 420), g('c', 'S1', 420), // Solo/Duo: never
+    ]
+    const session = [g('a', 'C1', 0), g('b', 'C1', 0), g('a', 'F1', 440), g('d', 'S2', 420)]
+    const games = mvpTeamGames(stored, session)
+    expect(games.map((x) => `${x.puuid}|${x.matchId}`).sort()).toEqual(['a|C1', 'a|F1', 'b|C1', 'b|F1', 'c|F1'])
   })
 })

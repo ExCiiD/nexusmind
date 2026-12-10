@@ -12,23 +12,23 @@ import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 const POLL_MS = 120_000
 
 /** Routes that exist on the desktop app; anything else (e.g. `/scrims`, web-only) opens the web app instead. */
-const DESKTOP_ROUTES = ['/review', '/session', '/coaching', '/management']
+const DESKTOP_ROUTES = ['/review', '/session', '/coaching', '/management', '/planning']
 
 /**
  * Server notifications still link to '/coaching' (set by the database
- * triggers). Since the section was split, part of them belong to Management:
+ * triggers). Since the section was split, part of them belong to Management or, since 06/12, to the Planning page:
  * open the page and tab that holds what they talk about.
  */
 const COACHING_LINK_BY_TYPE: Partial<Record<AppNotification['type'], string>> = {
-  calendar_event_request: '/management?tab=planning',
-  event_declined: '/management?tab=planning',
-  event_confirmed: '/management?tab=planning',
+  calendar_event_request: '/planning',
+  event_declined: '/planning',
+  event_confirmed: '/planning',
   // Lot 25: the staff placed or declined my request.
-  event_request_accepted: '/management?tab=planning',
-  event_request_declined: '/management?tab=planning',
+  event_request_accepted: '/planning',
+  event_request_declined: '/planning',
   // Lot 26: a tournament's weekly reminder and a match result to give.
-  tournament_week_reminder: '/management?tab=planning',
-  tournament_result_question: '/management?tab=planning',
+  tournament_week_reminder: '/planning?tab=tournois',
+  tournament_result_question: '/planning',
   task_assigned: '/management?tab=teamOps',
   wellbeing_alert: '/management?tab=wellbeing',
   weekly_load_alert: '/management?tab=wellbeing',
@@ -38,17 +38,24 @@ const COACHING_LINK_BY_TYPE: Partial<Record<AppNotification['type'], string>> = 
   dev_plan_period_ending: '/coaching?tab=players',
 }
 
-function linkOf(n: AppNotification): string | null {
+export function linkOf(n: AppNotification): string | null {
   // Lot 26: the result question opens on its match.
   if (n.type === 'tournament_result_question' && typeof (n.data as Record<string, unknown> | null)?.matchId === 'string' && /^[0-9a-f-]{36}$/.test((n.data as Record<string, string>).matchId)) {
-    return `/management?tab=planning&tournamentResult=${(n.data as Record<string, string>).matchId}`
+    return `/planning?tournamentResult=${(n.data as Record<string, string>).matchId}`
+  }
+  // 07/12: the week's tournament reminder opens the Planning's « Tournois » tab, whatever link the server stored.
+  if (n.type === 'tournament_week_reminder') return '/planning?tab=tournois'
+  // 07/12: a wellbeing alert opens its event in the Planning.
+  if (n.type.startsWith('wellbeing_') && n.type !== 'wellbeing_alert') {
+    const ev = (n.data as Record<string, unknown> | null)?.eventId
+    return typeof ev === 'string' && /^[0-9a-f-]{36}$/.test(ev) ? `/planning?event=${ev}` : '/planning'
   }
   if (n.link === '/coaching') return COACHING_LINK_BY_TYPE[n.type] ?? n.link
   return n.link
 }
 
 /** `data` stores raw values (ISO dates, ids); format the ones shown in text before interpolating. */
-function renderParams(data: Record<string, unknown>, locale: string, roleName: (r: string) => string, none: string): Record<string, unknown> {
+export function renderParams(data: Record<string, unknown>, locale: string, roleName: (r: string) => string, none: string): Record<string, unknown> {
   const out = { ...data }
   // #39 (staff_roles_changed, member_staff_roles_changed): role lists as words ("Coach, Analyst").
   const list = (v: unknown): string => {
@@ -58,6 +65,17 @@ function renderParams(data: Record<string, unknown>, locale: string, roleName: (
   if ('roles' in out) out.rolesText = list(out.roles)
   if ('added' in out) out.addedText = list(out.added)
   if ('removed' in out) out.removedText = list(out.removed)
+  // 07/12: wellbeing states named to the staff (only when the player shares), e.g. « humeur (0) ».
+  if (Array.isArray(out.states)) {
+    out.statesText = (out.states as Array<{ state?: unknown; value?: unknown }>)
+      .map((s) => `${roleName(`wellbeing:${String(s.state)}`)} (${String(s.value)})`).join(', ')
+  }
+  for (const k of ['cancelAt', 'deadlineAt'] as const) {
+    if (typeof out[k] === 'string') {
+      const d = new Date(out[k] as string)
+      if (!Number.isNaN(d.getTime())) out[`${k}Text`] = d.toLocaleString(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    }
+  }
   if (typeof out.scheduledAt === 'string') {
     const d = new Date(out.scheduledAt)
     if (!Number.isNaN(d.getTime())) out.scheduledAt = d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
@@ -78,7 +96,7 @@ function dayGroups(items: AppNotification[]): Array<{ key: 'today' | 'yesterday'
   return order.map((key) => ({ key, items: items.filter((n) => keyOf(n) === key) })).filter((g) => g.items.length > 0)
 }
 
-function canNavigateHere(link: string): boolean {
+export function canNavigateHere(link: string): boolean {
   if (!window.api.cloudOpenWeb) return true // we are the web app: every link is one of our own routes
   return DESKTOP_ROUTES.some((r) => link === r || link.startsWith(`${r}?`) || link.startsWith(`${r}#`))
 }
@@ -183,7 +201,7 @@ export function NotificationBell() {
                   <ul>
                     {g.items.map((n) => {
                       const external = n.link ? !canNavigateHere(linkOf(n) ?? n.link) : false
-                      const params = renderParams(n.data, i18n.language, (r) => t(`coaching.roles.${r}`, { defaultValue: r }), t('notifications.rolesNone'))
+                      const params = renderParams(n.data, i18n.language, (r) => (r.startsWith('wellbeing:') ? t(`wellbeingAlerts.state.${r.slice(10)}`, { defaultValue: r.slice(10) }) : t(`coaching.roles.${r}`, { defaultValue: r })), t('notifications.rolesNone'))
                       return (
                         <li key={n.id} className="border-t border-rule">
                           <button type="button" onClick={() => click(n)} className="flex w-full items-start gap-3 py-3 text-left transition-colors duration-1 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
@@ -204,7 +222,7 @@ export function NotificationBell() {
             )}
           </div>
           <div className="shrink-0 border-t border-rule px-6 py-3">
-            <button type="button" onClick={() => { setOpen(false); navigate('/coaching?tab=groups') }} className="text-sm text-ink hover:text-ink-hi hover:underline">{t('notifications.settingsLink')}</button>
+            <button type="button" onClick={() => { setOpen(false); navigate(window.api.cloudOpenWeb ? '/settings?section=notifications' : '/account') }} className="text-sm text-ink hover:text-ink-hi hover:underline">{t('notifications.settingsLink')}</button>
           </div>
         </DialogContent>
       </Dialog>

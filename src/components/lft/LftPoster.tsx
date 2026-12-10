@@ -21,6 +21,7 @@ import type { AwardFrameId } from '@/lib/cardAwardCore'
 import swirl1 from '@/assets/ascend-bg-swirl-1.jpg'
 import swirl2 from '@/assets/ascend-bg-swirl-2.jpg'
 import hero from '@/assets/ascend-hero.jpg'
+import { backgroundById } from '@/lib/backgroundCatalog'
 import { alpha, type LftAccent } from './theme'
 import {
   abs, Avatar, ChampionSquare, Cover, DiscordLine, Frame, FONT_DISPLAY, FONT_MONO, InfoPair, INK, Kicker,
@@ -28,7 +29,14 @@ import {
 } from './parts'
 
 /** Ascend's own backgrounds (« Fond Ascend »). */
-export const ASCEND_BACKDROPS: Record<LftBackdrop['ascend'], string> = { 'swirl-1': swirl1, 'swirl-2': swirl2, hero }
+export const ASCEND_BACKDROPS: Record<'swirl-1' | 'swirl-2' | 'hero', string> = { 'swirl-1': swirl1, 'swirl-2': swirl2, hero }
+/** « Fond Ascend »: one of Ascend's own pictures, or a background of the shared catalog (06/12); `thumb` for the pickers. */
+export function backdropSrc(id: string, thumb = false): string {
+  const own = (ASCEND_BACKDROPS as Record<string, string>)[id]
+  if (own) return own
+  const b = backgroundById(id)
+  return (thumb ? b?.thumb : b?.full) ?? ASCEND_BACKDROPS['swirl-1']
+}
 
 export function LftPoster(raw: LftPosterProps) {
   const props = raw.design.show.region ? raw : { ...raw, region: null }
@@ -139,7 +147,7 @@ function CutoutFigure({ src }: { src: string }) {
 /** « Fond de l'annonce » when it isn't the cards' own: Ascend's picture, the PC's picture framed, or a plain colour. */
 function BackdropPicture({ backdrop }: { backdrop: LftBackdrop }) {
   if (backdrop.kind === 'color') return <Shade style={{ background: backdrop.color }} />
-  if (backdrop.kind === 'ascend') return <Cover src={ASCEND_BACKDROPS[backdrop.ascend]} />
+  if (backdrop.kind === 'ascend') return <Cover src={backdropSrc(backdrop.ascend)} />
   const img = backdrop.image
   if (!img) return <Shade style={{ background: INK }} />
   const at = `${img.x}% ${img.y}%`

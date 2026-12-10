@@ -53,7 +53,7 @@ export function ExternalPdf() {
   const them = rows.map((r) => teamTagOf(r.theirs)).find(Boolean) ?? t('external.opponent')
 
   return (
-    <div className="flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="external-pdf">
+    <div className="flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="external-pdf">
       <PageHeader title={t('external.pdf.title')} subtitle={t('external.pdf.subtitle', { name: view.name })}>
         <button type="button" onClick={back} className="inline-flex h-8 items-center rounded-md border border-rule-strong px-3 text-[13px] text-ink-hi hover:border-brand/60">‹ {t('external.pdf.back')}</button>
       </PageHeader>

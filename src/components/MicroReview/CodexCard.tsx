@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { appEmbedUrl } from '@/lib/youtubeEmbed'
 import { BookOpen, CalendarPlus, ChevronDown, ExternalLink, PlayCircle, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -69,7 +70,9 @@ export function VideoExampleLink({ video, compact }: { video: VideoExample; comp
   const { t, i18n } = useTranslation()
   const [playing, setPlaying] = useState(false)
   if (!isOfficialVideo(video)) return null
-  const embed = segmentEmbedUrl(video)
+  // 10/12: through the in-app player page in the packaged app (youtubeEmbed.ts appEmbedUrl, « Error 153 »).
+  const segment = segmentEmbedUrl(video)
+  const embed = segment ? appEmbedUrl(segment) : null
   const thumb = officialThumbnail(video)
   const span = `${fmt(video.startSeconds)} → ${fmt(video.endSeconds)}`
   return (

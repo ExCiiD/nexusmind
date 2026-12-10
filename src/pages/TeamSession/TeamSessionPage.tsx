@@ -24,6 +24,7 @@ import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { countdownState } from '@/lib/teamSessionsCore'
 import { gamesNeedingReviewPrompt } from '@/lib/teamSessionReviewsCore'
 import { TeamSessionGameCard } from '@/components/TeamSession/TeamSessionGameCard'
+import { SessionReplays } from '@/components/TeamSession/SessionReplays'
 import { PostGameReviewPrompt } from '@/components/TeamSession/PostGameReviewPrompt'
 import { SessionReviewPanel } from '@/components/TeamSession/SessionReviewPanel'
 import { MeetingReviewPanel } from '@/components/TeamSession/MeetingReviewPanel'
@@ -261,7 +262,7 @@ export function TeamSessionPage() {
         <p className="text-sm text-hextech-text-dim">
           {t('teamSession.notFound', { defaultValue: 'No team session found for this event — open it from Planning.' })}
         </p>
-        <Button variant="outline" onClick={() => navigate('/management?tab=planning')}>
+        <Button variant="outline" onClick={() => navigate('/planning')}>
           <ArrowLeft className="mr-2 h-4 w-4" />{t('teamSession.backToPlanning', { defaultValue: 'Back to Planning' })}
         </Button>
       </div>
@@ -283,7 +284,7 @@ export function TeamSessionPage() {
         calendarEventId={event.id}
         canManage={canManage}
         nameOf={nameOf}
-        objectiveLabel={(id) => allFundamentals.find((f) => f.id === id)?.label ?? id}
+        objectiveLabel={(id) => allFundamentals.find((f) => f.id === id)?.label ?? t('teamSessions.objectiveUnknown')}
         onNotHistory={() => setHistoryOff(true)}
       />
     )
@@ -360,7 +361,7 @@ export function TeamSessionPage() {
           group={group}
           myUserId={myUserId}
           nameOf={nameOf}
-          objectiveLabel={(id) => allFundamentals.find((f) => f.id === id)?.label ?? id}
+          objectiveLabel={(id) => allFundamentals.find((f) => f.id === id)?.label ?? t('teamSessions.objectiveUnknown')}
           fundamentals={allFundamentals.map((f) => ({ id: f.id, label: f.label }))}
         />
       )}
@@ -527,6 +528,8 @@ export function TeamSessionPage() {
           <h2 className="text-sm font-bold text-hextech-text-bright">
             {t('teamSession.games', { defaultValue: 'Games', count: games.length })}
           </h2>
+          {/* 10/12: the games' .rofl replays, downloaded by the session's responsible as the session goes. */}
+          <SessionReplays sessionId={session.id} games={games.map((g, i) => ({ gameId: g.id, index: i + 1 }))} canManage={canManage} endedAt={session.endedAt ?? null} />
           {games.map((g) => (
             <TeamSessionGameCard
               key={g.id}

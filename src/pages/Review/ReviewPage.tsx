@@ -36,6 +36,8 @@ import {
 import { ExternalReviewWizard } from './ExternalReviewWizard'
 import { ExternalReviewsList } from './ExternalReviewsList'
 import { ShareButton } from '@/components/Share/ShareButton'
+import { metaOfMatchData } from '@/lib/sharedReviewsCore'
+import { CoachNotesCard } from '@/components/Share/coachNotes'
 import { useToast } from '@/hooks/useToast'
 import { formatGameTime, formatKDA, formatCSPerMin, cn } from '@/lib/utils'
 import { GameRecordingPanel } from '@/components/Recording/GameRecordingPanel'
@@ -123,6 +125,8 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   const activeSubObjective = session?.subObjective
 
   const [timelineNotes, setTimelineNotes] = useState<TimelineNote[]>([])
+  // 10/12 « Envoyer au coach »: the game's recording on YouTube (when uploaded) and its start offset.
+  const [gameVideo, setGameVideo] = useState<{ youtubeUrl: string | null; offsetSec: number | null }>({ youtubeUrl: null, offsetSec: null })
   const [kpiScores, setKpiScores] = useState<Record<string, number>>({})
   const [kpiNotes, setKpiNotes] = useState<Record<string, string>>({})
   const [freeText, setFreeText] = useState('')
@@ -166,6 +170,17 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
       null
     )
   }, [session, historicContext, requestedGameId])
+
+  const latestGameId: string | undefined = latestGame?.id
+  useEffect(() => {
+    setGameVideo({ youtubeUrl: null, offsetSec: null })
+    if (!latestGameId || !window.api.getRecording) return
+    let alive = true
+    window.api.getRecording(latestGameId)
+      .then((rec) => { if (alive && rec) setGameVideo({ youtubeUrl: rec.youtubeUrl ?? null, offsetSec: rec.startOffsetSec ?? null }) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [latestGameId])
 
   // Draft persistence — must come after latestGame
   const draftKey = latestGame ? `review-draft-${latestGame.id}` : null
@@ -410,7 +425,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
                 : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
             )}
           >
-            My Review
+            {t('reviewHub.tabs.review')}
           </button>
           <button
             onClick={() => setActiveTab('external')}
@@ -421,7 +436,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
                 : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
             )}
           >
-            External Reviews
+            {t('reviewHub.tabs.external')}
           </button>
         </div>
 
@@ -435,7 +450,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
                 <TargetIcon className="h-4 w-4 mr-2" /> {t('review.noSession.button')}
               </Button>
               <Button variant="outline" onClick={() => setShowExternalWizard(true)}>
-                <ExternalLink className="h-4 w-4 mr-2" /> External review
+                <ExternalLink className="h-4 w-4 mr-2" /> {t('review.externalReviewButton')}
               </Button>
             </div>
           </div>
@@ -504,7 +519,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
                 : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
             )}
           >
-            My Review
+            {t('reviewHub.tabs.review')}
           </button>
           <button
             onClick={() => setActiveTab('external')}
@@ -515,7 +530,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
                 : 'border-transparent text-hextech-text-dim hover:text-hextech-text',
             )}
           >
-            External Reviews
+            {t('reviewHub.tabs.external')}
           </button>
         </div>
 
@@ -547,7 +562,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
 
             <div className="flex justify-center">
               <Button variant="outline" onClick={() => setShowExternalWizard(true)}>
-                <ExternalLink className="h-4 w-4 mr-2" /> External review
+                <ExternalLink className="h-4 w-4 mr-2" /> {t('review.externalReviewButton')}
               </Button>
             </div>
           </>
@@ -665,11 +680,14 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
   ].filter(Boolean).join(' · ')
 
   return (
-    <div className="w-full max-w-[1760px] space-y-3 animate-fade-in">
-      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+    // Audit v2 (07/12): the review fits the window (h-full column): the header and the tab bar stay put, the panel
+    // below fills the rest and scrolls inside (≥ xl the player column and the right panel each scroll on their own).
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 animate-fade-in">
+      <header className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="font-condensed text-[26px] font-extrabold leading-none tracking-[0.02em] text-ink-hi">{t('review.title')}</h1>
         {latestGame.champion && <span className="shrink-0 text-[13px] text-ink"><ChampName id={latestGame.champion} size={24} /></span>}
-        <p className="min-w-0 flex-1 truncate text-[13px] text-ink-low" aria-label={t('review.stats.kda')}>
+        {/* Audit v2: the info line has a row of its own and wraps: duration and objective are never cut. */}
+        <p className="order-last min-w-0 basis-full text-[13px] leading-5 text-ink-low" aria-label={t('review.stats.kda')}>
           <span className={cn('font-semibold', latestGame.win ? 'text-win' : 'text-fatale')}>{latestGame.win ? t('review.victory') : t('review.defeat')}</span>
           {' · '}{context}{' · '}{t('review.objective')} <span className="text-ink">{objectiveLabel}</span>
         </p>
@@ -700,6 +718,20 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
               timelineNotes,
               freeText,
               aiSummary: latestGame.review?.aiSummary ?? undefined,
+            }}
+            // 10/12: « Envoyer au coach »: the recording stays here, its YouTube link stands in for it.
+            coach={{
+              source: 'game',
+              localRef: latestGame.id,
+              title: latestGame.champion
+                ? `${championDisplayName(latestGame.champion)}${latestGame.opponentChampion ? ` vs ${championDisplayName(latestGame.opponentChampion)}` : ''}`
+                : t('review.title'),
+              youtubeUrl: gameVideo.youtubeUrl,
+              gameOffsetSec: gameVideo.offsetSec,
+              notes: timelineNotes,
+              analysis: freeText,
+              matchId: typeof latestGame.matchId === 'string' && /^[A-Z0-9]{2,6}_[0-9]{4,20}$/.test(latestGame.matchId) ? latestGame.matchId : null,
+              meta: metaOfMatchData(latestGame),
             }}
           />
         </div>
@@ -737,7 +769,7 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      <div role="tablist" aria-label={t('review.tabs.label')} className="sticky top-0 z-10 flex h-9 items-end gap-1 border-b border-rule bg-ground">
+      <div role="tablist" aria-label={t('review.tabs.label')} className="flex h-9 shrink-0 items-end gap-1 border-b border-rule">
         {REVIEW_TABS.map((x) => (
           <button key={x} id={`review-tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls={`review-panel-${x}`} tabIndex={tab === x ? 0 : -1}
             onClick={() => setTab(x)} onKeyDown={tabArrows(REVIEW_TABS, tab, setTab, 'review-tab-')}
@@ -750,12 +782,15 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
 
 
       {tab === 'video' && (
-      <div id="review-panel-video" role="tabpanel" aria-labelledby="review-tab-video">
+      <div id="review-panel-video" role="tabpanel" aria-labelledby="review-tab-video" className="relative min-h-0 flex-1 overflow-y-auto xl:overflow-hidden">
       {/* Recording panel — passes notes for video markers + receives new video-timestamped notes */}
       {/* The single player + its right panel « Micro-review · Notes marquées » (DECISIONS 21/11, spec § 19 point 3). */}
-      <div className={cn('grid items-start gap-4', panelOpen && (panelSide === 'left' ? 'lg:grid-cols-[clamp(360px,38%,640px)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_clamp(360px,38%,640px)]'))}
+      {/* Audit v2 (07/12): side by side from xl (1280) only: under it the player is too narrow for its control bar, so
+          the panel goes under the player and the tab scrolls. Side by side, both columns are as tall as the area. */}
+      <div className={cn('grid items-start gap-4 xl:h-full xl:items-stretch', panelOpen && (panelSide === 'left' ? 'xl:grid-cols-[clamp(360px,36%,820px)_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)_clamp(360px,36%,820px)]'))}
         data-testid="review-player-row" data-panel-side={panelSide}>
-      {panelOpen && panelSide === 'left' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
+      {panelOpen && panelSide === 'left' && <ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
+      <div className={cn('min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto', panelOpen && panelSide === 'left' && 'order-first xl:order-none')}>
       <GameRecordingPanel
         shared
         fullscreenAside={<ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
@@ -775,16 +810,19 @@ export function ReviewPage({ embedded = false }: { embedded?: boolean } = {}) {
           setTimelineNotes((prev) => prev.filter((_, i) => i !== index))
         }
       />
-      {panelOpen && panelSide === 'right' && <ReviewSidePanel gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
+      </div>
+      {panelOpen && panelSide === 'right' && <ReviewSidePanel fill gameId={latestGame.id} selfReview={selfReview} noMoments={partial} onAnswered={() => setVerifyKey((k) => k + 1)} />}
       </div>
       </div>
       )}
 
       {tab === 'scores' && (
-      <div id="review-panel-scores" role="tabpanel" aria-labelledby="review-tab-scores" className="space-y-3">
+      <div id="review-panel-scores" role="tabpanel" aria-labelledby="review-tab-scores" className="relative min-h-0 flex-1 space-y-3 overflow-y-auto">
 
       {/* Coach feedback on this review (hidden when not in a group / no comments) */}
       {latestGame.review?.id && <CoachFeedbackPanel reviewId={latestGame.review.id} gameId={latestGame.id} />}
+      {/* 10/12: the coach's notes on this game once sent to them (they arrive on their own). */}
+      <CoachNotesCard source="game" localRef={latestGame.id} className="shrink-0" />
 
       {Object.keys(biasWarningsByObjective).length > 0 && (
         <Card className="border-orange-500/40 bg-gradient-to-b from-orange-500/5 to-orange-500/5">

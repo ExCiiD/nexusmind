@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDownRight, ArrowUpRight, Minus, Target, Trophy } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { nf } from '@/lib/format'
+import { nf, fmtDate } from '@/lib/format'
 
 interface Props {
   latest: Record<string, number>
@@ -14,12 +14,12 @@ interface Props {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 
 /**
- * "Where I stand", read in 5 seconds: average level, change since the
- * previous assessment, strengths, areas to work on and biggest moves.
- * Built only from the assessment data the page already loads.
+ * "Where I stand", read in 5 seconds: average level, change since the previous assessment, strengths and areas to work
+ * on. Built only from the assessment data the page already loads. Audit v2 (07/12): a full-height column (Progression ›
+ * Où j'en suis puts the moves list beside it), the top 5 of each list; the « biggest moves » left for that list.
  */
 export function ProgressSummary({ latest, previous, labelOf, latestDate }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const ids = Object.keys(latest)
   if (ids.length === 0) return null
 
@@ -31,29 +31,23 @@ export function ProgressSummary({ latest, previous, labelOf, latestDate }: Props
 
   // Top and bottom of the ranking, never overlapping when few fundamentals are assessed.
   const sorted = [...ids].sort((a, b) => latest[b] - latest[a])
-  const strengths = sorted.slice(0, Math.min(3, Math.ceil(sorted.length / 2)))
-  const weaknesses = sorted.slice(sorted.length - Math.min(3, Math.floor(sorted.length / 2))).reverse()
-  const moves = comparable
-    .map((id) => ({ id, d: latest[id] - previous[id] }))
-    .filter((m) => Math.abs(m.d) >= 0.25)
-    .sort((a, b) => b.d - a.d)
-  const up = moves.filter((m) => m.d > 0).slice(0, 2)
-  const down = moves.filter((m) => m.d < 0).slice(-2).reverse()
+  const strengths = sorted.slice(0, Math.min(5, Math.ceil(sorted.length / 2)))
+  const weaknesses = sorted.slice(sorted.length - Math.min(5, Math.floor(sorted.length / 2))).reverse()
 
   const fmt = (n: number) => nf(n, 1)
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
+    <Card className="flex flex-col">
+      <CardHeader className="shrink-0 p-4 pb-2">
         <CardTitle className="text-base">{t('analytics.summary.title')}</CardTitle>
         {latestDate && (
           <p className="text-xs text-hextech-text-dim">
-            {t('analytics.summary.basedOn', { date: new Date(latestDate).toLocaleDateString(i18n.language) })}
+            {t('analytics.summary.basedOn', { date: fmtDate(latestDate, { day: 'numeric', month: 'long', year: 'numeric' }) })}
           </p>
         )}
       </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-lg bg-hextech-elevated/40 p-3">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 pt-0">
+        <div className="shrink-0 rounded-lg bg-hextech-elevated/40 p-3">
           <div className="text-xs text-hextech-text-dim">{t('analytics.summary.average')}</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-hextech-gold-bright">{fmt(mean)}</span>
@@ -72,22 +66,6 @@ export function ProgressSummary({ latest, previous, labelOf, latestDate }: Props
           items={strengths.map((id) => ({ id, label: labelOf(id), value: fmt(latest[id]) }))} />
         <SummaryList icon={<Target className="h-3.5 w-3.5 text-hextech-cyan" />} title={t('analytics.summary.toWork')}
           items={weaknesses.map((id) => ({ id, label: labelOf(id), value: fmt(latest[id]) }))} />
-
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium text-hextech-text-bright">{t('analytics.summary.moves')}</div>
-          {up.length === 0 && down.length === 0 ? (
-            <p className="text-xs text-hextech-text-dim">{comparable.length ? t('analytics.summary.stable') : t('analytics.summary.firstAssessment')}</p>
-          ) : (
-            <ul className="space-y-1 text-xs">
-              {up.map((m) => (
-                <li key={m.id} className="flex justify-between gap-2"><span className="truncate">{labelOf(m.id)}</span><span className="text-hextech-green">+{fmt(m.d)}</span></li>
-              ))}
-              {down.map((m) => (
-                <li key={m.id} className="flex justify-between gap-2"><span className="truncate">{labelOf(m.id)}</span><span className="text-[#E24C3A]">{fmt(m.d)}</span></li>
-              ))}
-            </ul>
-          )}
-        </div>
       </CardContent>
     </Card>
   )
@@ -95,11 +73,13 @@ export function ProgressSummary({ latest, previous, labelOf, latestDate }: Props
 
 function SummaryList({ icon, title, items }: { icon: React.ReactNode; title: string; items: Array<{ id: string; label: string; value: string }> }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-hextech-text-bright">{icon}{title}</div>
-      <ul className="space-y-1 text-xs">
+    <div className="flex min-h-0 flex-1 flex-col gap-1">
+      <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-hextech-text-bright">{icon}{title}</div>
+      <ul className="grid flex-1 text-[13px]" style={{ gridAutoRows: 'minmax(26px, 1fr)' }}>
         {items.map((i) => (
-          <li key={i.id} className="flex justify-between gap-2"><span className="truncate">{i.label}</span><span className="text-hextech-text-dim">{i.value}</span></li>
+          <li key={i.id} className="flex items-center justify-between gap-2 border-b border-rule">
+            <span className="truncate text-ink" title={i.label}>{i.label}</span><span className="shrink-0 tabular-nums text-hextech-text-dim">{i.value}</span>
+          </li>
         ))}
       </ul>
     </div>

@@ -79,7 +79,7 @@ export function StaffTagMenu({ group, member, canEdit, busy, onPick }: {
       </button>
       {open && (
         <div role="radiogroup" aria-label={t('staffTags.menuTitle', { name })}
-          className={cn('absolute right-0 z-30 w-[320px] rounded-lg border border-hextech-border bg-hextech-dark p-2 shadow-xl', up ? 'bottom-full mb-1' : 'top-full mt-1')}>
+          className={cn('absolute right-0 z-dropdown w-[320px] rounded-lg border border-hextech-border bg-hextech-dark p-2 shadow-xl', up ? 'bottom-full mb-1' : 'top-full mt-1')}>
           <p className="px-2 pb-1.5 pt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-hextech-text">{t('staffTags.menuTitle', { name })}</p>
           {choices.map((c) => {
             const on = c === current

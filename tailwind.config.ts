@@ -13,6 +13,20 @@ const config: Config = {
   content: ['./src/**/*.{ts,tsx}', './index.html'],
   theme: {
     extend: {
+      // 07/12 (user: « arrête de niquer le foutu layering »): ONE layer scale for the whole app. Use these names, never a
+      // raw z-[n]. In-page layers stay below `dock`; floating layers above it, in this order.
+      zIndex: {
+        raised: '10',   // a card lifted over its neighbours (hover, drag), the grid's now-marker
+        sticky: '20',   // sticky headers and columns inside a scroll area
+        dock: '30',     // the notice dock and the app's own bars
+        overlay: '40',  // a dialog's backdrop
+        modal: '50',    // dialogs and side sheets
+        dropdown: '60', // menus, selects, pickers anchored to a control (above a dialog they open from)
+        popover: '65',  // popovers opened by the user (roles picker, legend…)
+        toast: '80',    // transient toasts (they live in the dock on desktop)
+        tour: '85',     // the guided tour (src/components/Tour): above every page layer and toast, below tooltips
+        tooltip: '90',  // tooltips, always on top
+      },
       colors: {
         // Every hextech.* slot (and the shadcn-style aliases below) reads a
         // CSS custom property instead of a literal hex, so a `data-theme`

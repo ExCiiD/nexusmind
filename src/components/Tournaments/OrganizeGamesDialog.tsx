@@ -9,12 +9,13 @@ import { firstStage, nextStage, type Next } from '@/lib/bracketCore'
 import { DEFAULT_MATCH_MINUTES } from '@/lib/matchEvent'
 import { invalidateGroupCalendar } from '@/lib/groupQueries'
 import type { Tournament, TournamentTeam } from '@/lib/tournaments'
-import { bracketConfig, hasPools, stageLabel } from '@/lib/tournamentView'
+import { boOf, bracketConfig, hasPools, stageLabel } from '@/lib/tournamentView'
 import { formatMinutes } from '@/lib/clockFormat'
 import { useClockMode } from '@/hooks/useClockFormat'
 import { TimeSelect } from '@/components/Planning/TimeSelect'
 import { TeamBadge } from './TournamentPill'
-import { tournamentErrorKey } from './RegularTournamentDialog'
+import { TournamentSelect } from './TournamentSelect'
+import { tournamentErrorKey } from './TournamentSetupDialog'
 import { invalidateTournaments } from './useTournaments'
 
 export interface PlayDay { date: string; startMin: number; endMin: number }
@@ -103,7 +104,6 @@ export function OrganizeGamesDialog({ open, onOpenChange, groupId, tournament, t
     }
   }
 
-  const sel = 'h-8 rounded-md border border-hextech-border-dim bg-hextech-black/60 px-2 text-xs text-hextech-text-bright outline-none focus:border-hextech-gold'
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!busy) onOpenChange(o) }}>
       <DialogContent className="max-h-[92vh] w-[95vw] max-w-[960px] overflow-y-auto p-5" data-testid="organize-games">
@@ -129,26 +129,22 @@ export function OrganizeGamesDialog({ open, onOpenChange, groupId, tournament, t
                 <tr key={r.key}>
                   <td className="py-1.5 pr-2 font-semibold text-hextech-text-bright">{labelOf(r)}</td>
                   <td className="py-1.5 pr-2">
-                    <select value={r.date} onChange={(e) => update(r.key, { date: e.target.value })} aria-label={t('tournament.organize.day')} className={sel}>
-                      {days.map((d) => <option key={d.date} value={d.date}>{dayLabel(d.date)}</option>)}
-                    </select>
+                    <TournamentSelect value={r.date} onChange={(v) => { if (v) update(r.key, { date: v }) }} ariaLabel={t('tournament.organize.day')} className="w-36"
+                      options={days.map((d) => ({ value: d.date, label: dayLabel(d.date) }))} />
                   </td>
                   <td className="py-1.5 pr-2"><TimeSelect id={`org-${r.key}`} value={r.startMin} to={1425} onChange={(m) => update(r.key, { startMin: m })} className="w-[92px]" /></td>
                   <td className="py-1.5 pr-2">
                     {r.stage.phase === 'pool' ? (
                       <div className="flex items-center gap-1.5">
                         {r.opponentTeamId && <TeamBadge name={teams.find((x) => x.id === r.opponentTeamId)?.name ?? '?'} />}
-                        <select value={r.opponentTeamId ?? ''} onChange={(e) => update(r.key, { opponentTeamId: e.target.value || null })} aria-label={t('tournament.organize.against')} className={sel}>
-                          <option value="">{t('tournament.fields.opponentUnknown')}</option>
-                          {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                        </select>
+                        <TournamentSelect value={r.opponentTeamId} onChange={(v) => update(r.key, { opponentTeamId: v })} ariaLabel={t('tournament.organize.against')} noneLabel={t('tournament.fields.opponentUnknown')} className="w-44"
+                          options={teams.map((x) => ({ value: x.id, label: x.name }))} />
                       </div>
                     ) : <span className="text-xs text-hextech-text-dim">{t(r.key === 'b0' && hasPools(tournament) ? 'tournament.organize.fromPool' : 'tournament.organize.fromBracket')}</span>}
                   </td>
                   <td className="py-1.5 pr-2">
-                    <select value={r.bo} onChange={(e) => update(r.key, { bo: e.target.value as BestOf })} aria-label={t('tournament.fields.format')} className={sel}>
-                      {(['bo1', 'bo3', 'bo5'] as const).map((x) => <option key={x} value={x}>{x.toUpperCase()}</option>)}
-                    </select>
+                    <TournamentSelect<BestOf> value={r.bo} onChange={(v) => { if (v) update(r.key, { bo: v }) }} ariaLabel={t('tournament.fields.format')} className="w-20"
+                      options={(['bo1', 'bo3', 'bo5'] as const).map((x) => ({ value: x, label: x.toUpperCase() }))} />
                   </td>
                   <td className="py-1.5 text-right">
                     <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} aria-label={t('tournament.organize.remove', { match: labelOf(r) })}
@@ -159,7 +155,7 @@ export function OrganizeGamesDialog({ open, onOpenChange, groupId, tournament, t
             </tbody>
           </table>
         </div>
-        <button type="button" onClick={() => setRows((rs) => [...rs, { key: `x${Date.now()}`, stage: { phase: 'pool' }, poolGame: rs.filter((r) => r.poolGame).length + 1, date: days[0]?.date ?? '', startMin: days[0]?.startMin ?? 20 * 60, opponentTeamId: null, bo: tournament.defaultBo }])}
+        <button type="button" onClick={() => setRows((rs) => [...rs, { key: `x${Date.now()}`, stage: { phase: 'pool' }, poolGame: rs.filter((r) => r.poolGame).length + 1, date: days[0]?.date ?? '', startMin: days[0]?.startMin ?? 20 * 60, opponentTeamId: null, bo: boOf(tournament, { phase: 'pool' }) }])}
           className="flex w-fit items-center gap-0.5 text-xs font-semibold text-hextech-gold hover:underline"><Plus className="h-3 w-3" aria-hidden />{t('tournament.organize.add')}</button>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hextech-border-dim pt-3">
           <span className="text-xs text-hextech-text-dim">{t('tournament.organize.foot')}</span>

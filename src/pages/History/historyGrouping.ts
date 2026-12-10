@@ -36,6 +36,9 @@ export interface TeamSessionRef {
   opponent: string | null
   startsAt: string
   kind: string
+  /** 10/12: an unplanned team session (made from solo games played together): it may go back to solo. */
+  unplanned?: boolean
+  createdBy?: string | null
 }
 
 /** « Équipe », « Solo » (started by hand) or « auto » (games outside any session, grouped by time). */

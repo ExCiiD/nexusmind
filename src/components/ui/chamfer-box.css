@@ -1,0 +1,42 @@
+/* chamfer-box.tsx, 07/12: the box with a cut top-right corner. Theme tokens only. */
+.cb-box {
+  --cb-cut: 14px;
+  --cb-frame: color-mix(in oklab, var(--series-gold) 30%, var(--rule));
+  --cb-edge: var(--series-gold);
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 1px;
+  text-align: left;
+  background: var(--cb-frame);
+  clip-path: polygon(0 0, calc(100% - var(--cb-cut)) 0, 100% var(--cb-cut), 100% 100%, 0 100%);
+  transition: background-color 140ms;
+}
+.cb-box:hover { --cb-frame: color-mix(in oklab, var(--series-gold) 62%, var(--rule)); }
+.cb-in {
+  position: relative;
+  display: block;
+  background: color-mix(in srgb, var(--raised) 78%, var(--surface));
+  clip-path: polygon(0 0, calc(100% - var(--cb-cut) + 0.5px) 0, 100% calc(var(--cb-cut) - 0.5px), 100% 100%, 0 100%);
+}
+/* The coloured edge on the left: the box reads as a card, not a table row. */
+.cb-in::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cb-edge);
+}
+.cb-box[data-tone='alert'] { --cb-frame: color-mix(in oklab, var(--grave) 55%, var(--rule)); --cb-edge: var(--grave); }
+.cb-box[data-tone='muted'] { --cb-frame: var(--rule); --cb-edge: color-mix(in srgb, var(--text-low) 50%, transparent); }
+.cb-box[data-tone='muted'] .cb-in { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+/* The selected box: gold frame, lit background, a full-height edge. */
+.cb-box[data-active] { --cb-frame: var(--series-gold); }
+.cb-box[data-active] .cb-in { background: color-mix(in srgb, var(--series-gold) 10%, var(--raised)); }
+.cb-box[data-active] .cb-in::before { top: 0; bottom: 0; border-radius: 0; }
+button.cb-box:focus-visible { outline: none; --cb-frame: var(--link); }
+button.cb-box:focus-visible .cb-in { box-shadow: inset 0 0 0 1px var(--link); }
+@media (prefers-reduced-motion: reduce) { .cb-box { transition: none; } }

@@ -1,11 +1,12 @@
-import { useCallback, type ComponentType, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCollab } from '@/hooks/useCollab'
 import { GroupSwitcher } from '@/components/Coaching/GroupSwitcher'
 import { resolveActiveGroup, useActiveGroupStore } from '@/store/useActiveGroupStore'
+import { LineArt } from '@/components/art/LineArt'
 
 /**
  * Shared frame of the "Équipe & staff" section: Management, Espace d'équipe,
@@ -31,19 +32,24 @@ export function TeamSectionHeader({ title, subtitle, section }: {
   return (
     // Layout audit 02/12: one line of 40 px (title, context as secondary text on the same line, the group on the right).
     <div className="flex flex-col gap-3 md:min-h-10 md:flex-row md:items-center md:justify-between" data-testid="team-section-header">
-      <div className="flex min-w-0 items-baseline gap-3">
+      <div className="flex min-w-0 items-baseline gap-3 md:flex-1">
         <h1 className="t-section shrink-0 md:t-page">{title}</h1>
         <p className="hidden truncate text-sm text-ink-low md:block" title={subtitle}>{subtitle}</p>
       </div>
-      {available && groups.length > 0 && <GroupSwitcher groups={groups} active={group} />}
+      {/* 06/12: the switcher keeps its width; the subtitle truncates first (it stuck out by 90 px at 1024). */}
+      {available && groups.length > 0 && <div className="md:shrink-0"><GroupSwitcher groups={groups} active={group} /></div>}
     </div>
   )
 }
+
+/** 05/12: a tab that has something new (a dot, or a small count); « alert » tints it red. Its title says what. */
+export interface TabSignal { tone: 'info' | 'alert'; count?: number; title: string }
 
 export interface SectionTab<T extends string> {
   id: T
   label: string
   icon: ComponentType<{ className?: string }>
+  signal?: TabSignal
 }
 
 /**
@@ -81,9 +87,40 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
     onChange(next)
     requestAnimationFrame(() => document.getElementById(`section-tab-${next}`)?.focus())
   }
+  // 07/12 audit (Coaching at 1024: 7 tabs, « Rapport hebdo » hidden with no cue): when the row overflows, a faded edge
+  // and an arrow on the hidden side; the arrow scrolls by most of the visible width.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+  useEffect(() => {
+    const el = rowRef.current
+    if (!el) return undefined
+    const measure = () => {
+      const left = el.scrollLeft > 1
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      setEdges((cur) => (cur.left === left && cur.right === right ? cur : { left, right }))
+    }
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => { el.removeEventListener('scroll', measure); ro.disconnect() }
+  }, [tabs.length])
+  const scrollBy = (dir: 1 | -1) => {
+    const el = rowRef.current
+    if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.7), behavior: 'smooth' })
+  }
+  const arrow = (dir: 1 | -1) => (
+    <div className={cn('pointer-events-none absolute bottom-px top-0 flex items-center', dir === 1 ? 'right-0 justify-end bg-gradient-to-l pl-8' : 'left-0 justify-start bg-gradient-to-r pr-8', 'from-ground from-40% to-transparent')}>
+      <button type="button" tabIndex={-1} aria-hidden onClick={() => scrollBy(dir)} data-testid={dir === 1 ? 'section-tabs-more-right' : 'section-tabs-more-left'}
+        className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-md border border-rule bg-surface text-ink hover:border-rule-strong hover:text-ink-hi">
+        {dir === 1 ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+      </button>
+    </div>
+  )
   return (
-    <div className="-mx-4 flex overflow-x-auto border-b border-rule px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden" role="tablist" data-testid="section-tabs">
-      {tabs.map(({ id, label, icon: Icon }) => (
+    <div className="relative">
+    <div ref={rowRef} className="-mx-4 flex overflow-x-auto border-b border-rule px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden" role="tablist" data-testid="section-tabs">
+      {tabs.map(({ id, label, icon: Icon, signal }) => (
         <button
           key={id}
           id={`section-tab-${id}`}
@@ -93,6 +130,8 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
           tabIndex={active === id ? 0 : -1}
           onClick={() => onChange(id)}
           onKeyDown={onKey}
+          data-signal={signal?.tone}
+          title={signal?.title}
           ref={(el) => { if (el && active === id) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }}
           className={cn(
             '-mb-px flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors duration-1 md:px-4',
@@ -103,8 +142,14 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
         >
           <Icon className="hidden h-4 w-4 md:block" aria-hidden />
           {label}
+          {signal && (signal.count
+            ? <span className={cn('rounded-full px-1.5 text-[10px] font-bold leading-4 tabular-nums', signal.tone === 'alert' ? 'bg-grave/20 text-grave' : 'bg-brand/20 text-brand')} data-testid={`tab-signal-${id}`}>{signal.count}<span className="sr-only"> · {signal.title}</span></span>
+            : <span className={cn('h-1.5 w-1.5 rounded-full', signal.tone === 'alert' ? 'bg-grave' : 'bg-brand')} data-testid={`tab-signal-${id}`}><span className="sr-only">{signal.title}</span></span>)}
         </button>
       ))}
+    </div>
+    {edges.left && arrow(-1)}
+    {edges.right && arrow(1)}
     </div>
   )
 }
@@ -113,8 +158,8 @@ export function SectionTabs<T extends string>({ tabs, active, onChange }: {
 export function NoGroupNotice({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div className="rounded-lg border border-rule bg-surface/40 p-6 text-center">
-      <Users className="mx-auto mb-2 h-6 w-6 text-brand" />
+    <div className="flex flex-col items-center rounded-lg border border-rule bg-surface/40 p-6 text-center">
+      <LineArt id="empty-team" size={112} className="mb-3" />
       <p className="text-sm text-ink">{children ?? t('teamSection.noGroup')}</p>
       <Link to="/management?tab=groups" className="mt-3 inline-block text-sm font-medium text-brand hover:text-ink-hi">
         {t('teamSection.goToGroups')}

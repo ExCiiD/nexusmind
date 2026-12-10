@@ -6,8 +6,10 @@ import { Loader2, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocalizedFundamentalList } from '@/lib/constants/useFundamentals'
 import { findFundamentalLabel } from '@/lib/fundamentals'
+import { cn } from '@/lib/utils'
 
-export function AssessmentStep() {
+/** `fit` (Réévaluation): fills its flex column and scrolls the fundamentals inside, the navigation stays on screen. */
+export function AssessmentStep({ fit = false }: { fit?: boolean } = {}) {
   const { t } = useTranslation()
   const [scores, setScores] = useState<Record<string, number>>({})
   const [saving, setSaving] = useState(false)
@@ -74,9 +76,9 @@ export function AssessmentStep() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className={fit ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
       {suggested.length > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-hextech-cyan/20 bg-hextech-cyan/5 px-4 py-2.5 text-sm text-hextech-text" data-testid="assessment-prefill-banner">
+        <div className={cn('flex items-start gap-2 rounded-lg border border-hextech-cyan/20 bg-hextech-cyan/5 text-hextech-text', fit ? 'shrink-0 px-4 py-2 text-[13px] leading-snug' : 'px-4 py-2.5 text-sm')} data-testid="assessment-prefill-banner">
           <Sparkles className="h-4 w-4 text-hextech-cyan shrink-0 mt-0.5" />
           <span>
             {t('assessment.prefill.banner', { n: suggested.length, fundamentals: suggested.map(objectiveLabel).join(', ') })}
@@ -87,6 +89,7 @@ export function AssessmentStep() {
         scores={scores}
         onScoreChange={handleScoreChange}
         onComplete={handleComplete}
+        fit={fit}
       />
     </div>
   )

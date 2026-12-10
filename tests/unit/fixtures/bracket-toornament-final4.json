@@ -1,0 +1,105 @@
+[
+ {
+  "kind": "upper",
+  "title": null,
+  "rounds": [
+   {
+    "title": "WB Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "Cookie Combo",
+       "score": 2
+      },
+      "b": {
+       "name": "Oxygen In Space",
+       "score": 0
+      }
+     },
+     {
+      "a": {
+       "name": "Team Poro",
+       "score": 0
+      },
+      "b": {
+       "name": "WPN",
+       "score": 2
+      }
+     }
+    ]
+   },
+   {
+    "title": "WB Round 2",
+    "matches": [
+     {
+      "a": {
+       "name": "Cookie Combo",
+       "score": 2
+      },
+      "b": {
+       "name": "WPN",
+       "score": 0
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "lower",
+  "title": null,
+  "rounds": [
+   {
+    "title": "LB Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "Team Poro",
+       "score": 0
+      },
+      "b": {
+       "name": "Oxygen In Space",
+       "score": 2
+      }
+     }
+    ]
+   },
+   {
+    "title": "LB Round 2",
+    "matches": [
+     {
+      "a": {
+       "name": "WPN",
+       "score": 0
+      },
+      "b": {
+       "name": "Oxygen In Space",
+       "score": 2
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "grand_final",
+  "title": null,
+  "rounds": [
+   {
+    "title": "GF Round 1",
+    "matches": [
+     {
+      "a": {
+       "name": "Cookie Combo",
+       "score": 1
+      },
+      "b": {
+       "name": "Oxygen In Space",
+       "score": 2
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

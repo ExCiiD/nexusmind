@@ -77,7 +77,10 @@ describe('wiring (source contracts)', () => {
     const src = read('electron/main/ipc/session.ipc.ts')
     const check = src.indexOf('if ((await liveTeamSessions()).length > 0)')
     expect(check).toBeGreaterThan(-1)
-    expect(check).toBeLessThan(src.indexOf("data: { userId: user.id, objectiveId: '', autoStarted: true }"))
+    // 10/12: the creation also takes the personal review's goals (multi-line data): anchored on its fixed fields.
+    const create = src.indexOf("userId: user.id, objectiveId: '', autoStarted: true")
+    expect(create).toBeGreaterThan(-1)
+    expect(check).toBeLessThan(create)
   })
   it('the detector reports a silent game-log id once, and marks a never-found one as custom', () => {
     const src = read('electron/main/gameDetector.ts')
@@ -88,6 +91,8 @@ describe('wiring (source contracts)', () => {
     expect(index).toMatch(/void importCustomSoon\(provisionalMatchId, matchId\)/)
   })
   it('a recorder resume never falls back to the whole screen', () => {
-    expect(read('electron/main/wgcRecorder.ts')).toMatch(/const chosen = picked\?\.kind === 'window' \? picked : null/)
+    // 10/12: a game recording resumes on the game window only; the whole screen only for a review whose display the
+    // coach chose (team .rofl replays, captureDisplayId).
+    expect(read('electron/main/wgcRecorder.ts')).toMatch(/const chosen = picked\?\.kind === \(this\.lastSettings\.captureDisplayId \? 'screen' : 'window'\) \? picked : null/)
   })
 })

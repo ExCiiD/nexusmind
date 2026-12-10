@@ -97,7 +97,7 @@ export function home(c, ctx) {
   </div>
 </section>`
 
-  const how = `<section class="sec" id="${esc(c.how.id)}" aria-labelledby="h-how">
+  const how = `<section class="sec sec-art sec-art--planning" id="${esc(c.how.id)}" aria-labelledby="h-how">
   <div class="wrap">
     <h2 id="h-how">${T(c.how.title)}</h2>
     <ol class="steps">
@@ -107,7 +107,7 @@ export function home(c, ctx) {
 </section>`
 
   // The annotated line: one feature of the review (DECISIONS 30/11), shown on an invented game until a real capture.
-  const review = `<section class="sec" id="${esc(c.example.id)}" aria-labelledby="h-example">
+  const review = `<section class="sec sec-art sec-art--revue" id="${esc(c.example.id)}" aria-labelledby="h-example">
   <div class="wrap">
     <h2 id="h-example">${T(c.example.title)}</h2>
     <p class="sec-lead">${T(c.example.lead)}</p>
@@ -116,7 +116,7 @@ export function home(c, ctx) {
 </section>`
 
   // The framework for players who have never reviewed (DECISIONS 30/11).
-  const method = `<section class="sec" id="${esc(c.method.id)}" aria-labelledby="h-method">
+  const method = `<section class="sec sec-art sec-art--stats" id="${esc(c.method.id)}" aria-labelledby="h-method">
   <div class="wrap narrow">
     <h2 id="h-method">${T(c.method.title)}</h2>
     <p class="sec-lead">${T(c.method.lead)}</p>
@@ -126,7 +126,7 @@ export function home(c, ctx) {
   </div>
 </section>`
 
-  const teams = `<section class="sec" id="${esc(c.teams.id)}" aria-labelledby="h-teams">
+  const teams = `<section class="sec sec-art sec-art--equipe" id="${esc(c.teams.id)}" aria-labelledby="h-teams">
   <div class="wrap narrow">
     <h2 id="h-teams">${T(c.teams.title)}</h2>
     <p class="sec-lead">${T(c.teams.lead)}</p>

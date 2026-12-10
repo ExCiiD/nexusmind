@@ -26,6 +26,8 @@ import { filterStatsPlayers } from '@/lib/tryoutsLogic'
 import { riotErrorText } from '@/lib/riotErrors'
 import { useGuestMarks } from '@/components/team/GuestMark'
 import { guestIdOfStatsRow } from '@/lib/guestMarkCore'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 interface Props {
   team: Team
@@ -107,6 +109,8 @@ export function DashboardTab({ team }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minTogether, team])
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const load = useCancellableLoad()
   const handleCompute = async () => {
     setLoading(true)
     try {
@@ -117,7 +121,8 @@ export function DashboardTab({ team }: Props) {
       // (synergyStats:<teamId>) but holds a different payload — this is
       // fine because each tab reads/writes its own minTogether slot and
       // the keys never collide; visually they look identical.
-      const res = await window.api.computeCombinedStats(team.id, { minTogether })
+      const res = await load.run(() => window.api.computeCombinedStats(team.id, { minTogether }))
+      if (res === undefined) return
       setStats(res)
       saveCacheEntry(team.id, minTogether, res)
       if (res.matchCount === 0) {
@@ -184,6 +189,7 @@ export function DashboardTab({ team }: Props) {
                 ? t('team.stats.refresh', { defaultValue: 'Refresh' })
                 : t('team.stats.compute', { defaultValue: 'Compute synergy stats' })}
           </Button>
+          <CancelLoadButton busy={load.busy} onCancel={load.cancel} />
         </div>
       </Card>
 

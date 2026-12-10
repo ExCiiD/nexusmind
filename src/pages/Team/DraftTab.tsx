@@ -3,6 +3,7 @@ import { championDisplayName } from '@/lib/championDisplay'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/hooks/useToast'
@@ -204,7 +205,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   const [drafts, setDrafts] = useState<DraftPrep[]>([])
   const [opponentTeams, setOpponentTeams] = useState<Team[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [name, setName] = useState('New draft')
+  const [name, setName] = useState(() => t('team.draft.defaultName'))
   const [vsTeamId, setVsTeamId] = useState<string | null>(null)
   // Which side YOUR team plays — drives role attribution for each pick.
   const [myTeamSide, setMyTeamSide] = useState<Side>('blue')
@@ -224,6 +225,8 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   const [roleFilter, setRoleFilter] = useState<'ALL' | Role>('ALL')
   // Which team's pool we display in the sidebar (my roster vs opponent).
   const [poolView, setPoolView] = useState<'mine' | 'opponent'>('mine')
+  // 07/12 audit (1024: the Blue / Red columns were too narrow): under 1280 px the pools open on demand over the board.
+  const [poolOpen, setPoolOpen] = useState(false)
 
   // ── Self-sizing draft area ────────────────────────────────────────────
   // Rather than guessing the chrome height above the draft (page title,
@@ -240,7 +243,14 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
       const top = el.getBoundingClientRect().top
       // Leave a tiny bottom gap so cards don't kiss the window edge.
       const BOTTOM_PAD = 16
-      const next = Math.max(420, Math.floor(window.innerHeight - top - BOTTOM_PAD))
+      // 07/12 audit: stop at the bottom of the scroll panel holding the tab (Coaching's inner panel ends above the
+      // app's bottom dock); measuring to the window's bottom cut the last slots under it.
+      let bottom = window.innerHeight
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY
+        if (oy === 'auto' || oy === 'scroll') { bottom = Math.min(bottom, p.getBoundingClientRect().bottom); break }
+      }
+      const next = Math.max(420, Math.floor(bottom - top - (bottom < window.innerHeight ? 2 : BOTTOM_PAD)))
       setAreaHeight(next)
     }
     recompute()
@@ -251,6 +261,11 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
     // tab labels, etc.
     const ro = new ResizeObserver(recompute)
     ro.observe(document.body)
+    // 07/12: and the scroll panel holding the tab, and its column (the header and the dock settle after mount).
+    for (let p = containerRef.current?.parentElement; p; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY
+      if (oy === 'auto' || oy === 'scroll') { ro.observe(p); if (p.parentElement) ro.observe(p.parentElement); break }
+    }
     return () => {
       window.removeEventListener('resize', recompute)
       ro.disconnect()
@@ -276,7 +291,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   useEffect(() => {
     loadDrafts(); loadOpponents()
     // « Nouvelle draft pour cette session »: an empty draft under « vs <opponent> » (the slot's « Scrim vs » dropped).
-    if (forSession) { newDraft(); setName(forName ? `vs ${forName.replace(/^(scrim|tournoi|tournament)\s+vs\s+/i, '')}` : 'New draft') }
+    if (forSession) { newDraft(); setName(forName ? `vs ${forName.replace(/^(scrim|tournoi|tournament)\s+vs\s+/i, '')}` : t('team.draft.defaultName')) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadDraft = (d: DraftPrep) => {
@@ -290,7 +305,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
 
   const newDraft = () => {
     setActiveId(null)
-    setName('New draft')
+    setName(t('team.draft.defaultName'))
     setVsTeamId(null)
     setMyTeamSide('blue')
     setDraft(emptyDraft())
@@ -548,7 +563,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
     {/* Height is measured at runtime (see useLayoutEffect above): the grid takes exactly the space left below the title, team selector, tabs and toolbar. The page never scrolls; the 4 columns share one height. */}
     <div
       ref={containerRef}
-      className="grid grid-cols-[minmax(0,1fr)_340px] gap-3 min-h-[420px]"
+      className="relative grid grid-cols-1 gap-3 min-h-[420px] xl:grid-cols-[minmax(0,1fr)_340px]"
       style={areaHeight ? { height: `${areaHeight}px` } : undefined}
     >
       {/* Layout audit 02/12: the saved drafts moved from a stretched side column into the toolbar (menu + « Nouveau »). */}
@@ -560,16 +575,14 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
       <div className="flex flex-col gap-3 min-w-0 h-full min-h-0">
         {/* Toolbar */}
         <Card className="p-2 flex items-center gap-2 flex-wrap shrink-0">
-          <select
-            value={activeId ?? ''}
-            onChange={(e) => { const d = drafts.find((x) => x.id === e.target.value); if (d) loadDraft(d) }}
-            className="max-w-[220px] bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-sm"
-            aria-label={t('team.draft.savedDrafts')}
-            title={t('team.draft.savedDrafts')}
-          >
-            <option value="" disabled>{drafts.length === 0 ? t('team.draft.noDrafts', { defaultValue: 'No drafts saved yet.' }) : t('team.draft.savedDrafts')}</option>
-            {drafts.map((d) => <option key={d.id} value={d.id}>{d.name} · {fmtDate(d.updatedAt)}</option>)}
-          </select>
+          <Select value={activeId ?? ''} onValueChange={(id) => { const d = drafts.find((x) => x.id === id); if (d) loadDraft(d) }} disabled={drafts.length === 0}>
+            <SelectTrigger className="h-8 w-[200px] px-2 text-sm" aria-label={t('team.draft.savedDrafts')} title={t('team.draft.savedDrafts')}>
+              <SelectValue placeholder={drafts.length === 0 ? t('team.draft.noDrafts', { defaultValue: 'No drafts saved yet.' }) : t('team.draft.savedDrafts')} />
+            </SelectTrigger>
+            <SelectContent>
+              {drafts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name} · {fmtDate(d.updatedAt)}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button size="sm" variant="outline" onClick={newDraft}>
             <Plus className="h-3 w-3 mr-1" />{t('team.draft.new', { defaultValue: 'New' })}
           </Button>
@@ -577,18 +590,19 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('team.draft.namePlaceholder', { defaultValue: 'Draft name' })} aria-label={t('team.draft.namePlaceholder', { defaultValue: 'Draft name' })}
-            className="bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-sm font-semibold flex-1 min-w-[150px]"
+            className="h-8 rounded-md border border-rule-strong bg-ground/60 px-2 text-sm font-semibold text-ink-hi flex-1 min-w-[150px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
           />
-          <select
-            value={vsTeamId ?? ''}
-            onChange={(e) => setVsTeamId(e.target.value || null)}
-            className="bg-hextech-dark border border-hextech-border rounded px-2 py-1 text-sm"
-            title={t('team.draft.vsTeamHint', { defaultValue: 'Pick the opponent team being drafted against' })}
-            aria-label={t('team.draft.vsTeamHint', { defaultValue: 'Pick the opponent team being drafted against' })}
-          >
-            <option value="">{t('team.draft.noOpponent', { defaultValue: '— No opponent —' })}</option>
-            {opponentTeams.map((tm) => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
-          </select>
+          <Select value={vsTeamId ?? NO_OPPONENT} onValueChange={(v) => setVsTeamId(v === NO_OPPONENT ? null : v)}>
+            <SelectTrigger className="h-8 w-auto min-w-[160px] max-w-[220px] gap-2 px-2 text-sm"
+              title={t('team.draft.vsTeamHint', { defaultValue: 'Pick the opponent team being drafted against' })}
+              aria-label={t('team.draft.vsTeamHint', { defaultValue: 'Pick the opponent team being drafted against' })}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_OPPONENT}>{t('team.draft.noOpponent', { defaultValue: '— No opponent —' })}</SelectItem>
+              {opponentTeams.map((tm) => <SelectItem key={tm.id} value={tm.id}>{tm.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
 
           {/* My-side toggle — drives which side maps to MY team's pool for
               role attribution. */}
@@ -605,6 +619,9 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
           </Button>
           <Button size="sm" variant="outline" onClick={() => setConfirmDeleteOpen(true)} disabled={!activeId} aria-label={t('common.delete')}>
             <Trash2 className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant={poolOpen ? 'default' : 'outline'} className="xl:hidden" onClick={() => setPoolOpen((v) => !v)} aria-expanded={poolOpen} aria-controls="draft-pool-sidebar">
+            <Target className="h-3 w-3 mr-1" />{t('team.draft.poolSidebar', { defaultValue: 'Champion pools' })}
           </Button>
           <ConfirmDialog
             open={confirmDeleteOpen}
@@ -666,7 +683,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
                 <button
                   onClick={() => setRoleFilter('ALL')}
                   className={cn(
-                    'flex-1 px-2 py-1 text-xs font-bold uppercase tracking-wider rounded transition-colors',
+                    'min-w-0 flex-1 px-1 py-1 text-xs font-bold uppercase tracking-wide rounded transition-colors',
                     roleFilter === 'ALL' ? 'bg-hextech-gold text-black' : 'text-hextech-text-dim hover:text-white',
                   )}
                 >
@@ -677,12 +694,12 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
                     key={r}
                     onClick={() => setRoleFilter(r)}
                     className={cn(
-                      'flex-1 px-2 py-1 text-xs font-bold uppercase tracking-wider rounded transition-colors',
+                      'min-w-0 flex-1 px-1 py-1 text-xs font-bold uppercase tracking-wide rounded transition-colors',
                       roleFilter === r
                         ? ROLE_FILTER_ACTIVE[r]
                         : 'text-hextech-text-dim hover:text-white',
                     )}
-                    title={`Show champions commonly played as ${ROLE_LABEL_SHORT[r]}`}
+                    title={t('team.draft.roleFilterTitle', { role: ROLE_LABEL_SHORT[r] })}
                   >
                     {ROLE_LABEL_SHORT[r]}
                   </button>
@@ -690,12 +707,10 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
               </div>
             </div>
             {activeSlot ? (
-              <p className="text-xs text-hextech-gold uppercase tracking-wider mb-2 px-1">
-                {t('team.draft.addingTo', {
-                  defaultValue: 'Adding to: {{side}} {{type}} #{{idx}}',
-                  side: activeSlot.side === 'blue' ? 'Blue' : 'Red',
-                  type: activeSlot.type,
-                  idx: activeSlot.index + 1,
+              <p className="text-xs text-brand uppercase tracking-wider mb-2 px-1">
+                {t('team.draft.addingToSlot', {
+                  slot: `${activeSlot.type === 'ban' ? 'B' : 'P'}${activeSlot.index + 1}`,
+                  side: t(`team.draft.sideName.${activeSlot.side}`),
                 })}
               </p>
             ) : (
@@ -741,7 +756,9 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
       </div>
 
       {/* Right: champion pool sidebar with team toggle */}
+      <div id="draft-pool-sidebar" className={cn('min-h-0 xl:contents', poolOpen ? 'absolute bottom-0 right-0 top-0 z-popover flex w-[340px] max-w-full flex-col shadow-2xl' : 'hidden')}>
       <PoolSidebar
+        onClose={poolOpen ? () => setPoolOpen(false) : undefined}
         poolTeam={poolTeam}
         poolView={poolView}
         onSwitch={setPoolView}
@@ -751,10 +768,14 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
         usedChampions={usedAnywhere}
         lineup={poolView === 'mine' && lineupTeam ? { candidates: laneCandidates, picked: lineup, onPick: pickForLane } : undefined}
       />
+      </div>
     </div>
     </>
   )
 }
+
+/** The opponent menu's « no opponent » item (a Radix item can't have an empty value). */
+const NO_OPPONENT = '__none'
 
 function sideKeyFor(slot: DraftSlot): keyof DraftState {
   return `${slot.side}${slot.type === 'pick' ? 'Picks' : 'Bans'}` as keyof DraftState
@@ -950,11 +971,12 @@ function MultiOptionSlot({
   const { t } = useTranslation()
   // Distinct backgrounds make pick vs ban obvious at a glance without needing
   // to read the section header. Active slot always wins (gold ring).
+  // 07/12 audit (Latte): theme tokens, so a light palette keeps light slots and readable ids.
   const baseBg = isBan
-    ? 'bg-neutral-500/15 border-neutral-500/40 hover:bg-neutral-500/25'
+    ? 'bg-raised border-rule hover:border-rule-strong'
     : side === 'blue'
-      ? 'bg-blue-950/40 border-blue-900/60 hover:bg-blue-950/60'
-      : 'bg-red-900/30 border-red-800/50 hover:bg-red-900/40'
+      ? 'bg-side/10 border-side/40 hover:bg-side/15'
+      : 'bg-fatale/10 border-fatale/40 hover:bg-fatale/15'
   return (
     // flex-1 makes the slot share its phase's height evenly with sibling
     // slots. min-h-0 lets it shrink below its content's natural size if
@@ -964,7 +986,7 @@ function MultiOptionSlot({
       className={cn(
         'relative flex items-center gap-2 px-2 py-1 rounded border transition-all flex-1 min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isActive
-          ? 'border-hextech-gold bg-hextech-gold/10 ring-1 ring-hextech-gold/30'
+          ? 'border-brand bg-brand/10 ring-1 ring-brand/30'
           : baseBg,
       )}
       title={t(isBan ? 'team.draft.slotTitleBan' : 'team.draft.slotTitlePick', { n: slot.order })}
@@ -975,13 +997,14 @@ function MultiOptionSlot({
       />
       <span className={cn(
         'text-xs font-bold w-6 text-center shrink-0 leading-tight',
-        isActive ? 'text-hextech-gold' : isBan ? 'text-neutral-300/70' : side === 'blue' ? 'text-blue-300/70' : 'text-red-300/70',
+        isActive ? 'text-brand' : isBan ? 'text-ink-low' : side === 'blue' ? 'text-side' : 'text-fatale',
       )}>
         {isBan ? `B${slot.index + 1}` : `P${slot.index + 1}`}
       </span>
 
       {options.length === 0 ? (
-        <span className={cn('min-w-0 flex-1 truncate text-[11px] italic', isActive ? 'text-hextech-gold' : 'text-hextech-text-dim')}>
+        // Counter-audit 10/12 (1024: « Clique sur un champi… »): a shorter help (team.draft.clickChampion) that fits the slot.
+        <span className={cn('min-w-0 flex-1 truncate text-[11px] italic', isActive ? 'text-brand' : 'text-ink-low')} title={isActive ? t('team.draft.clickChampion') : undefined}>
           {isActive ? t('team.draft.clickChampion') : isBan ? t('team.draft.noBan') : t('team.draft.noPick')}
         </span>
       ) : (
@@ -1001,11 +1024,12 @@ function MultiOptionSlot({
 
       <button
         onClick={(e) => { e.stopPropagation(); onSelect() }}
-        title="Add another option (click then pick a champion)"
+        title={t('team.draft.addOption')}
         aria-label={t('team.draft.addOption')}
         className={cn(
-          'relative shrink-0 h-7 w-7 rounded flex items-center justify-center transition-colors',
-          isActive ? 'bg-hextech-gold/30 text-hextech-gold-bright' : 'bg-black/30 text-hextech-text-dim hover:bg-black/50 hover:text-white',
+          // 07/12 audit (1024: the + stuck out of short rows): as tall as the row allows, 28 px at most.
+          'relative shrink-0 h-full max-h-7 min-h-0 w-7 rounded flex items-center justify-center transition-colors',
+          isActive ? 'bg-brand/25 text-brand' : 'bg-ink/10 text-ink-low hover:bg-ink/20 hover:text-ink-hi',
         )}
       >
         <Plus className="h-3.5 w-3.5" />
@@ -1089,7 +1113,9 @@ function ChampionPickButton({ champion, used, disabled, threat, onClick }: {
         threat && THREAT_RING[threat.level],
       )}
     >
-      {iconUrl && <img src={iconUrl} alt={champion.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />}
+      {/* Audit 10/12 (Divers): while the icon resolves (or if it fails), the tile shows the name, never an empty square. */}
+      <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-surface p-0.5 text-center text-[10px] font-semibold leading-tight text-ink-low">{champion.name}</span>
+      {iconUrl && <img src={iconUrl} alt={champion.name} loading="lazy" decoding="async" className="relative w-full h-full object-cover" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}
       {threat && threat.level !== 'played' && (
         // Tiny corner badge — purely redundant with the ring, but useful
         // for colorblind users who'd otherwise miss the orange vs red
@@ -1147,8 +1173,10 @@ function ThreatLegend() {
 // Right sidebar: champion pool, switchable between My team and Opponent
 // ──────────────────────────────────────────────────────────────────────────
 function PoolSidebar({
-  poolTeam, poolView, onSwitch, hasOpponent, myTeamName, opponentName, usedChampions, lineup,
+  poolTeam, poolView, onSwitch, hasOpponent, myTeamName, opponentName, usedChampions, lineup, onClose,
 }: {
+  /** Under 1280 px the sidebar is a panel over the board: its close button. */
+  onClose?: () => void
   /** « Mon équipe » view: the lane rows with the lineup picker (DECISIONS 02/12). */
   lineup?: { candidates: Record<DraftLane, LaneCandidate[]>; picked: Record<DraftLane, LaneCandidate | null>; onPick: (lane: DraftLane, key: string) => void }
   poolTeam: Team | null
@@ -1164,11 +1192,17 @@ function PoolSidebar({
 }) {
   const { t } = useTranslation()
   return (
-    // Layout audit 02/12: the card takes its content's height (no stretched empty column), scrolls inside past the screen.
-    <Card className="p-2 max-h-full self-start overflow-y-auto">
+    // Layout audit 02/12: no stretched empty column. 07/12 audit (300-400 px hole under it at 1440/1920): the card fills
+    // the column and the players share its height (dividers between them); it scrolls inside when they don't fit.
+    <Card className="flex h-full min-h-0 flex-col overflow-y-auto p-2">
       <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-hextech-text-dim mb-2 flex items-center gap-1.5">
         <Target className="h-3 w-3" />
         {t('team.draft.poolSidebar', { defaultValue: 'Champion pools' })}
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="ml-auto rounded p-0.5 text-ink-low hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </h3>
 
       {/* Team toggle — only meaningful when we have an opponent */}
@@ -1177,7 +1211,7 @@ function PoolSidebar({
           onClick={() => onSwitch('mine')}
           className={cn(
             'flex-1 px-2 py-1 text-xs font-bold uppercase tracking-wider rounded transition-colors',
-            poolView === 'mine' ? 'bg-hextech-gold text-black' : 'text-hextech-text-dim hover:text-white',
+            poolView === 'mine' ? 'bg-brand text-brand-on' : 'text-ink-low hover:text-ink-hi',
           )}
         >
           <Users className="h-3 w-3 inline mr-1" />
@@ -1189,8 +1223,8 @@ function PoolSidebar({
           className={cn(
             'flex-1 px-2 py-1 text-xs font-bold uppercase tracking-wider rounded transition-colors',
             poolView === 'opponent'
-              ? 'bg-red-500/80 text-white'
-              : 'text-hextech-text-dim hover:text-white disabled:opacity-40 disabled:cursor-not-allowed',
+              ? 'bg-fatale text-brand-on'
+              : 'text-ink-low hover:text-ink-hi disabled:opacity-40 disabled:cursor-not-allowed',
           )}
         >
           <Target className="h-3 w-3 inline mr-1" />
@@ -1205,7 +1239,7 @@ function PoolSidebar({
             : t('team.draft.noOpponentPool', { defaultValue: 'No opponent assigned to this draft. Pick one in the toolbar.' })}
         </p>
       ) : lineup ? (
-        <div className="space-y-2">
+        <div className="flex flex-1 flex-col justify-between gap-2">
           {DRAFT_LANES.map((lane) => {
             const picked = lineup.picked[lane]
             const m = picked ? (poolTeam.members ?? []).find((x) => x.id === lineupMemberId(picked)) : undefined
@@ -1226,7 +1260,7 @@ function PoolSidebar({
           {t('team.draft.noMembers', { defaultValue: 'No members on this team yet.' })}
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="flex flex-1 flex-col justify-between gap-2">
           {(poolTeam.members ?? [])
             .slice() // avoid in-place sort of the original array reference
             .sort((a, b) => roleOrder(a.role) - roleOrder(b.role))
@@ -1267,11 +1301,15 @@ function LanePicker({ lane, candidates, picked, onPick }: { lane: DraftLane; can
   return (
     <p className="mb-1 flex items-center gap-1.5">
       {candidates.length > 1 ? (
-        <select value={picked.key} onChange={(e) => onPick(e.target.value)}
-          aria-label={t('team.draft.lineupPick', { lane })} title={t('team.draft.lineupPick', { lane })}
-          className="min-w-0 max-w-[170px] truncate rounded border border-rule bg-ground px-1 py-0.5 text-[13px] font-bold text-ink-hi">
-          {candidates.map((c) => <option key={c.key} value={c.key}>{c.name} · {c.status === 'starter' ? t('playerStatus.starter') : c.status === 'sub' ? t('playerStatus.sub') : t('playerStatus.trial')}</option>)}
-        </select>
+        <Select value={picked.key} onValueChange={onPick}>
+          <SelectTrigger aria-label={t('team.draft.lineupPick', { lane })} title={t('team.draft.lineupPick', { lane })}
+            className="h-7 w-auto min-w-0 max-w-[170px] gap-1 px-1.5 py-0 text-[13px] font-bold">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {candidates.map((c) => <SelectItem key={c.key} value={c.key}>{c.name} · {c.status === 'starter' ? t('playerStatus.starter') : c.status === 'sub' ? t('playerStatus.sub') : t('playerStatus.trial')}</SelectItem>)}
+          </SelectContent>
+        </Select>
       ) : (
         <span className="truncate text-[13px] font-bold text-ink-hi">{picked.name}</span>
       )}
@@ -1383,7 +1421,8 @@ function PoolMiniIcon({ championKey, tier, winRate, playRate, masteryPoints, kda
         // Larger icons (40×40) so champions are recognizable without hovering.
         // Tier color is on a thicker border to keep main/comfort/flex obvious
         // even at this size.
-        'relative h-10 w-10 rounded overflow-hidden border-2 bg-black/30 group/icon transition-all',
+        // 07/12: 48 px on a wide screen, where the sidebar has the height for it.
+        'relative h-10 w-10 min-[1700px]:h-12 min-[1700px]:w-12 rounded overflow-hidden border-2 bg-raised group/icon transition-all',
         !isTier(tier) && 'border-hextech-border-dim',
         // Greyed-out treatment for champions already in the draft. We
         // grayscale + dim instead of hiding so the user can still see

@@ -17,6 +17,8 @@ export interface PosterRender {
   /** Where the app's own files are served from (its fonts, its logo): the
    *  page is loaded as if it lived there. */
   baseUrl: string
+  /** 10/12 (award cards): no background at all, the PNG keeps its alpha outside what the markup draws. */
+  transparent?: boolean
 }
 
 const LOAD_TIMEOUT_MS = 20_000
@@ -48,6 +50,7 @@ export async function renderPoster(req: PosterRender): Promise<NativeImage> {
     frame: false,
     resizable: false,
     skipTaskbar: true,
+    ...(req.transparent ? { transparent: true, backgroundColor: '#00000000' } : {}),
     webPreferences: {
       offscreen: true,
       javascript: false,
@@ -61,7 +64,7 @@ export async function renderPoster(req: PosterRender): Promise<NativeImage> {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   try {
-    const html = lftPosterDocument({ markup: req.markup, css: req.css, width, height, self: selfSource(req.baseUrl) })
+    const html = lftPosterDocument({ markup: req.markup, css: req.css, width, height, self: selfSource(req.baseUrl), transparent: req.transparent })
     const url = `data:text/html;charset=utf-8;base64,${Buffer.from(html, 'utf-8').toString('base64')}`
     // Resolves once the page and its pictures are loaded (or failed).
     await withTimeout(win.loadURL(url, { baseURLForDataURL: req.baseUrl }), LOAD_TIMEOUT_MS, 'Rendering the announcement')

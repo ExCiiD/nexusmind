@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cartes de tournoi · hiérarchie</title>
+<style>
+  @font-face { font-family: 'Sofia Sans'; src: url('./sofia-sans-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Big Shoulders Display'; src: url('./big-shoulders-display.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --void: #07080C; --ivory: #F4F6FA; --steel: #6E7891; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: radial-gradient(ellipse at 50% 30%, #11151F 0%, var(--void) 70%); color: var(--ivory); font: 14px/1.45 'Sofia Sans', system-ui, sans-serif; padding: 30px 30px 36px; }
+  h1 { font: 800 30px 'Big Shoulders Display'; text-transform: uppercase; }
+  .lead { color: var(--steel); margin: 4px 0 26px; max-width: 1200px; }
+  .row { display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
+  .slot { width: 220px; text-align: center; }
+  .cap { margin-top: 14px; font-size: 11.5px; color: var(--steel); line-height: 1.45; }
+  .cap b { display: block; color: var(--ivory); font-size: 13px; }
+  .cap .pct { color: var(--t); font-weight: 700; }
+
+  .card { position: relative; width: 220px; aspect-ratio: 4 / 7; border-radius: 13px; overflow: hidden; isolation: isolate; --t: #E5A93C; --band: 22px;
+    box-shadow: 0 0 0 1px #000, 0 18px 44px -18px color-mix(in oklab, var(--t) 45%, transparent); }
+  .frame { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .win { position: absolute; inset: var(--band) var(--band) 88px; border-radius: 7px; overflow: hidden; background: #07080C;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--t) 65%, #000), 0 0 0 3px rgba(0,0,0,.6), inset 0 0 22px rgba(0,0,0,.7); }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .tint { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, color-mix(in oklab, var(--t) 45%, transparent), transparent 70%); mix-blend-mode: color; opacity: .7; }
+  .layer-screen { position: absolute; inset: 0; background-size: cover; background-position: center; mix-blend-mode: screen; }
+  .skin { position: absolute; left: 50%; bottom: 0; height: 96%; transform: translateX(-50%); filter: drop-shadow(0 8px 16px rgba(0,0,0,.7)); }
+  .emb { position: absolute; inset: 8% 10% 14%; background-size: contain; background-repeat: no-repeat; background-position: center; mix-blend-mode: screen; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(7,8,12,.85), transparent 32%); }
+  .trim { position: absolute; inset: 2px; background-size: 100% 100%; mix-blend-mode: screen; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) top/100% var(--band) no-repeat, linear-gradient(#000 0 0) bottom/100% 20px no-repeat, linear-gradient(#000 0 0) left/var(--band) 100% no-repeat, linear-gradient(#000 0 0) right/var(--band) 100% no-repeat;
+    mask: linear-gradient(#000 0 0) top/100% var(--band) no-repeat, linear-gradient(#000 0 0) bottom/100% 20px no-repeat, linear-gradient(#000 0 0) left/var(--band) 100% no-repeat, linear-gradient(#000 0 0) right/var(--band) 100% no-repeat; }
+  .plate { position: absolute; left: var(--band); right: var(--band); bottom: 16px; height: 64px; border-radius: 7px; background: rgba(7,8,12,.84);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t) 40%, transparent); display: flex; align-items: center; gap: 9px; padding: 0 9px 0 7px; z-index: 4; }
+  .seal { width: 48px; height: 48px; flex: none; border-radius: 50%; background-size: 120%; background-position: center; box-shadow: 0 0 0 1px #000, 0 0 14px color-mix(in oklab, var(--t) 50%, transparent); }
+  .role { width: 40px; height: 40px; flex: none; border-radius: 50%; background: radial-gradient(circle, #2a303c, #12151c); box-shadow: inset 0 0 0 1px #59627a; display: grid; place-items: center; }
+  .role img { width: 22px; height: 22px; }
+  .txt { text-align: left; min-width: 0; }
+  .k { font: 700 8.5px 'Sofia Sans'; letter-spacing: .18em; text-transform: uppercase; color: var(--t); }
+  .n { font: 800 21px/1 'Big Shoulders Display'; text-transform: uppercase; margin-top: 2px; }
+  .tour { font-size: 10px; color: #C8CEDB; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .serial { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font: 600 7.5px Consolas, monospace; letter-spacing: .15em; color: color-mix(in oklab, var(--t) 80%, #fff); text-shadow: 0 1px 2px #000; z-index: 6; }
+  .rar { position: absolute; z-index: 6; top: calc(var(--band) + 7px); left: calc(var(--band) + 7px); font: 700 8px 'Sofia Sans'; letter-spacing: .14em; text-transform: uppercase; padding: 3px 7px; border-radius: 99px; background: rgba(7,8,12,.82); border: 1px solid color-mix(in oklab, var(--t) 70%, transparent); color: var(--t); }
+  .corner { position: absolute; z-index: 5; width: 46px; height: 46px; background-size: contain; background-repeat: no-repeat; mix-blend-mode: screen; }
+  .corner.tl { top: 2px; left: 2px; } .corner.tr { top: 2px; right: 2px; transform: scaleX(-1); }
+  .corner.bl { bottom: 2px; left: 2px; transform: scaleY(-1); } .corner.br { bottom: 2px; right: 2px; transform: scale(-1, -1); }
+  /* A piece drawn for the top-right corner (coin C): mirrored the other way. */
+  .corner.tr-native.tl { transform: scaleX(-1); } .corner.tr-native.tr { transform: none; } .corner.tr-native.bl { transform: scale(-1, -1); } .corner.tr-native.br { transform: scaleY(-1); }
+  .crest { position: absolute; z-index: 5; top: -2px; left: 50%; transform: translateX(-50%); width: 120px; height: 30px; background-size: contain; background-repeat: no-repeat; background-position: center top; mix-blend-mode: screen; }
+  .foil { position: absolute; inset: 0; background-size: 160px; mix-blend-mode: color-dodge; pointer-events: none; z-index: 5; }
+  .halo { position: absolute; z-index: 1; left: 50%; top: 38%; width: 120%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: contain; background-repeat: no-repeat; mix-blend-mode: screen; opacity: .85; }
+  .tierline { display: flex; justify-content: center; gap: 20px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Cartes de tournoi · de la plus simple à la plus rare</h1>
+  <p class="lead">Une carte par niveau, avec les pièces du lot 2. Les participants gardent les emblèmes de lane originaux de l'app. Le staff tire sa rareté à la clôture du tournoi. Textes fictifs.</p>
+  <div class="row" id="row"></div>
+  <h2 style="font:800 22px 'Big Shoulders Display';text-transform:uppercase;margin:30px 0 14px">Versos</h2>
+  <div class="row" id="backs"></div>
+<style>
+  .bk .frame { filter: brightness(.8); }
+  .bk .panel { position: absolute; inset: var(--band); border-radius: 7px; background: rgba(7,8,12,.9); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t) 45%, transparent);
+    background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px); background-size: 16px 16px; }
+  .bk .content { position: absolute; inset: calc(var(--band) + 10px) calc(var(--band) + 9px); z-index: 4; display: flex; flex-direction: column; text-align: center; }
+  .bk .k { font-size: 8px; } .bk .n { font-size: 20px; margin-top: 3px; } .bk .d { font-size: 9.5px; color: var(--steel); margin-top: 2px; }
+  .bk .stats { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .bk .st { background: rgba(14,17,24,.9); border: 1px solid #222936; border-radius: 6px; padding: 5px 7px; text-align: left; }
+  .bk .st small { display: block; color: var(--steel); font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; }
+  .bk .st b { font: 700 13px Consolas, monospace; }
+  .bk .st.hl b { color: var(--t); }
+  .bk .line { margin-top: 6px; background: rgba(14,17,24,.9); border: 1px solid color-mix(in oklab, var(--t) 35%, #222936); border-radius: 6px; padding: 6px 7px; font-size: 9.5px; text-align: left; }
+  .bk .line small { display: block; color: var(--steel); font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; }
+  .bk .foot { margin-top: auto; font: 600 7.5px Consolas, monospace; letter-spacing: .14em; color: color-mix(in oklab, var(--t) 80%, #fff); }
+  .bk .mini { width: 34px; height: 34px; margin: 0 auto 4px; border-radius: 50%; background-size: 120%; background-position: center; box-shadow: 0 0 0 1px #000; }
+  .bk .mini.role { display: grid; place-items: center; background: radial-gradient(circle, #2a303c, #12151c); box-shadow: inset 0 0 0 1px #59627a; }
+  .bk .mini.role img { width: 18px; height: 18px; }
+  .bk .mini.emb { background-size: contain; background-repeat: no-repeat; background-color: transparent; box-shadow: none; mix-blend-mode: screen; }
+</style>
+<script>
+const P = (n) => `pieces2/${n}.webp`
+const T = [
+  { tier: 'Participant', t: '#8A93A6', frame: P('carte-participant-cadre-2'), bg: P('carte-participant-fond'), skin: 'Ahri_6', role: 'mid-gold.svg', k: 'Participant', n: 'Lumi', tour: 'Ligue Nova · Div 2', serial: 'LIGUE NOVA · 5 OCT → 16 DÉC 2026', cap: 'ardoise et acier, emblème de lane, sans effet' },
+  { tier: 'Staff · commune', pct: '70 %', t: '#8A93A6', frame: P('carte-staff-commune-cadre'), emb: P('carte-staff-embleme-coach'), k: 'Voix du shotcall', n: 'Coach Mira', tour: 'Ligue Nova · Div 2', serial: 'STAFF · COACH', rar: 'Commune', cap: 'ardoise, emblème de rôle' },
+  { tier: 'Staff · rare', pct: '24 %', t: '#C08A4E', frame: P('carte-staff-rare-cadre'), trim: P('carte-staff-rare-lisere'), emb: P('carte-staff-embleme-analyste'), k: 'Œil du scouting', n: 'Sora', tour: 'Coupe Hextech', serial: 'STAFF · ANALYSTE', rar: 'Rare', cap: 'bronze patiné et liseré' },
+  { tier: 'Staff · épique', pct: '5 %', t: '#4DA3FF', frame: P('carte-staff-epique-cadre'), bg: P('carte-mvp-fond-H'), skin: 'Yasuo_2', seal: P('carte-staff-epique-sceau'), k: 'Gardien du planning', n: 'Kenji', tour: 'Nova Open #5', serial: 'STAFF · MANAGER', rar: 'Épique', cap: 'argent et veines bleues, sceau, champion préféré' },
+  { tier: 'MVP du tournoi', t: '#E5A93C', frame: P('carte-mvp-cadre-E'), bg: P('carte-mvp-fond-E'), skin: 'TwistedFate_9', trim: P('carte-mvp-lisere-G'), seal: P('carte-mvp-sceau-E'), corner: P('carte-mvp-coin-C'), crest: P('carte-mvp-cimier-A'), embers: P('carte-mvp-braises'), k: 'MVP du tournoi', n: 'Kaito', tour: 'Ligue Nova · Div 2', serial: 'MVP · 005 · 5 OCT → 16 DÉC 2026', cap: 'obsidienne et or, nouvelles pièces E · G · coins C · cimier A' },
+  { tier: 'Staff · mythique', pct: '1 %', t: '#E5A93C', frame: P('carte-staff-mythique-cadre'), bg: P('carte-staff-mythique-aurore'), halo: P('carte-staff-mythique-halo'), skin: 'Kaisa_48', trim: P('carte-mvp-lisere-F'), seal: P('carte-mvp-sceau-H'), corner: P('carte-mvp-coin-B'), crest: P('carte-mvp-cimier-C'), embers: P('carte-mvp-braises'), foil: P('carte-mvp-foil-C'), k: 'Architecte du titre', n: 'Owner Rayn', tour: 'Ligue Nova · Div 2', serial: 'STAFF · OWNER · MYTHIQUE', rar: 'Mythique', cap: 'obsidienne vivante, aurore, halo, cristaux, reflet' },
+]
+const row = document.getElementById('row')
+for (const c of T) {
+  const win = `<div class="win">${c.bg ? `<div class="bg" style="background-image:url(${c.bg})"></div><div class="tint"></div>` : ''}
+    ${c.halo ? `<div class="halo" style="background-image:url(${c.halo})"></div>` : ''}
+    ${c.embers ? `<div class="layer-screen" style="background-image:url(${c.embers});opacity:.7"></div>` : ''}
+    ${c.skin ? `<img class="skin" src="img/${c.skin}.webp" alt="" style="z-index:2">` : ''}
+    ${c.emb ? `<div class="emb" style="background-image:url(${c.emb})"></div>` : ''}<div class="shade"></div></div>`
+  const badge = c.seal ? `<div class="seal" style="background-image:url(${c.seal})"></div>` : c.role ? `<div class="role"><img src="pieces2/${c.role}" alt=""></div>` : ''
+  const corners = c.corner ? ['tl', 'tr', 'bl', 'br'].map((p) => `<div class="corner ${p}${/coin-C/.test(c.corner) ? " tr-native" : ""}" style="background-image:url(${c.corner})"></div>`).join('') : ''
+  row.insertAdjacentHTML('beforeend', `<div class="slot" style="--t:${c.t}"><div class="card" style="--t:${c.t}">
+    <div class="frame" style="background-image:url(${c.frame})"></div>${win}
+    ${c.trim ? `<div class="trim" style="background-image:url(${c.trim})"></div>` : ''}${corners}${c.crest ? `<div class="crest" style="background-image:url(${c.crest})"></div>` : ''}
+    <div class="plate">${badge}<div class="txt"><div class="k">${c.k}</div><div class="n">${c.n}</div><div class="tour">${c.tour}</div></div></div>
+    <div class="serial">${c.serial}</div>${c.rar ? `<div class="rar">${c.rar}</div>` : ''}
+    ${c.foil ? `<div class="foil" style="background-image:url(${c.foil});opacity:.18"></div>` : ''}</div>
+    <div class="cap"><b>${c.tier}${c.pct ? ` · <span class="pct">${c.pct}</span>` : ''}</b>${c.cap}</div></div>`)
+}
+
+// Backs: the same frame (the MVP and the participant use their Midjourney verso), with each tier's own content.
+const BACKS = [
+  { frame: P('carte-participant-verso'), mini: { role: 'mid-gold.svg' }, d: '5 oct. → 16 déc. 2026 · 10 semaines',
+    stats: [['Games jouées', '12 / 16', 1], ['KDA', '3,84'], ['Champion', 'Ahri'], ['Victoires', '67 %']], line: ['Place de l’équipe', '2e · finale perdue 1-2'], foot: 'PARTICIPANT · LIGUE NOVA', cap: 'games, KDA, champion principal, place' },
+  { mini: { emb: P('carte-staff-embleme-coach') }, d: 'Coach · tiré le 16 déc. 2026',
+    stats: [['Scrims préparés', '14', 1], ['Reviews faites', '22'], ['Séances', '6'], ['Objectifs', '9']], line: ['Titre tiré', 'Voix du shotcall · 1 sur 6 titres de coach'], foot: 'STAFF · COMMUNE · N° 0412', cap: 'contribution tirée de l’XP du staff' },
+  { trim: P('carte-staff-rare-lisere'), mini: { emb: P('carte-staff-embleme-analyste') }, d: 'Analyste · tiré le 4 déc. 2026',
+    stats: [['Adversaires scoutés', '7', 1], ['Drafts préparées', '5'], ['VOD analysées', '11'], ['Dossiers', '7']], line: ['Titre tiré', 'Œil du scouting'], foot: 'STAFF · RARE · N° 0087', cap: 'mêmes infos, matière bronze' },
+  { mini: { seal: P('carte-staff-epique-sceau') }, d: 'Manager · tiré le 13 déc. 2026',
+    stats: [['Matchs planifiés', '9', 1], ['Résultats saisis', '9'], ['Rappels', '4'], ['Tâches', '17']], line: ['Titre tiré', 'Gardien du planning · champion préféré : Yasuo'], foot: 'STAFF · ÉPIQUE · N° 0019', cap: 'sceau d’argent, champion préféré' },
+  { frame: P('carte-mvp-verso'), corner: P('carte-mvp-coin-C'), mini: { seal: P('carte-mvp-sceau-E') }, d: '5 oct. → 16 déc. 2026 · 10 semaines',
+    stats: [['Score MVP moy.', '58,4', 1], ['Games', '14 / 16'], ['KDA', '5,12'], ['Victoires', '71 %']], line: ['Meilleur match', 'Semaine 6 vs Kryptos · 9/1/14 · TF'], foot: 'MVP · 005 · ASCEND', cap: 'fiche de télémétrie du tournoi' },
+  { frame: P('carte-mvp-verso'), corner: P('carte-mvp-coin-B'), foil: P('carte-mvp-foil-C'), aurora: P('carte-staff-mythique-aurore'), mini: { seal: P('carte-mvp-sceau-H') }, d: 'Owner · tiré le 16 déc. 2026 · 1 %',
+    stats: [['Tournois menés', '3', 1], ['Membres recrutés', '7'], ['Essais', '4'], ['Rapports', '10']], line: ['Titre tiré', 'Architecte du titre · mythique'], foot: 'STAFF · MYTHIQUE · N° 0001', cap: 'aurore et reflet aussi au verso' },
+]
+const backs = document.getElementById('backs')
+T.forEach((c, i) => {
+  const b = BACKS[i]
+  const mini = b.mini.role ? `<div class="mini role"><img src="pieces2/${b.mini.role}" alt=""></div>` : b.mini.emb ? `<div class="mini emb" style="background-image:url(${b.mini.emb})"></div>` : `<div class="mini" style="background-image:url(${b.mini.seal})"></div>`
+  const corners = b.corner ? ['tl', 'tr', 'bl', 'br'].map((p) => `<div class="corner ${p}${/coin-C/.test(b.corner) ? " tr-native" : ""}" style="background-image:url(${b.corner})"></div>`).join('') : ''
+  backs.insertAdjacentHTML('beforeend', `<div class="slot"><div class="card bk" style="--t:${c.t}">
+    <div class="frame" style="background-image:url(${b.frame ?? c.frame})"></div>
+    ${b.aurora ? `<div class="layer-screen" style="background-image:url(${b.aurora});opacity:.35"></div>` : ''}
+    <div class="panel"></div>${b.trim ? `<div class="trim" style="background-image:url(${b.trim})"></div>` : ''}${corners}
+    <div class="content">${mini}<div class="k">${c.k}</div><div class="n">${c.n}</div><div class="d">${c.tour}<br>${b.d}</div>
+      <div class="stats">${b.stats.map(([l, v, hl]) => `<div class="st${hl ? ' hl' : ''}"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+      <div class="line"><small>${b.line[0]}</small>${b.line[1]}</div><div class="foot">${b.foot}</div></div>
+    ${b.foil ? `<div class="foil" style="background-image:url(${b.foil});opacity:.15"></div>` : ''}</div>
+    <div class="cap"><b>Verso · ${c.tier}</b>${b.cap}</div></div>`)
+})
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { spawn, ChildProcess, spawnSync } from 'child_process'
-import { app, screen } from 'electron'
+import { app, screen } from 'electron'
+import { DEFAULT_MIC_PROCESSING, micFfmpegFilter, type MicProcessingPref } from '../../src/lib/micProcessingPref'
 import { join } from 'path'
 import { existsSync, mkdirSync, statSync, writeFileSync, unlinkSync, renameSync } from 'fs'
 import os from 'os'
@@ -102,6 +103,16 @@ export interface RecordingSettings {
   audioDesktopDevice?: string | null
   audioMicEnabled?: boolean
   audioMicDevice?: string | null
+  /** 10/12 « Traitement du micro »: gate + compressor on the mic (src/lib/micProcessingPref.ts); absent = default (on). */
+  micProcessing?: MicProcessingPref
+  /**
+   * 10/12 (team replay review): capture this whole display (Electron display id) instead of the game window, so a
+   * windowed replay, an alt-tab and annotation tools drawn over it are all filmed. WGC backend; ddagrab maps it to the
+   * display's output index.
+   */
+  captureDisplayId?: string | null
+  /** 10/12 (team replay review): false = no loopback of the PC's sound (WGC); absent = as before (recorded). */
+  captureDesktopAudio?: boolean
 }
 
 /** Output height per recording quality setting (0 = source); shared with the WGC backend. */
@@ -112,6 +123,20 @@ export const QUALITY_HEIGHT: Record<string, number> = {
   /** Same picture size as 1080p at half the bitrate (wgcRecorder.ts): ~0.45 GB per game instead of ~0.9 (28/11/2026). */
   '1080p-eco': 1080,
   '720p': 720,
+}
+
+/**
+ * 10/12 (team replay review): the ddagrab output index of a chosen display (its place in Electron's display list,
+ * which follows the adapter's output order on a single GPU); 0, the primary, when none was chosen or it is gone.
+ */
+export function outputIndexOf(displayId: string | null | undefined): number {
+  if (!displayId) return 0
+  try {
+    const i = screen.getAllDisplays().findIndex((d) => String(d.id) === String(displayId))
+    return i > 0 ? i : 0
+  } catch {
+    return 0
+  }
 }
 
 /**
@@ -184,6 +209,7 @@ export class RecordingManager {
       audioDesktopEnabled = false,
       audioMicEnabled = false,
       audioMicDevice = null,
+      micProcessing = DEFAULT_MIC_PROCESSING,
     } = settings
 
     const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
@@ -234,13 +260,13 @@ export class RecordingManager {
     }
 
     const audioEncoderArgs = hasAudio
-      ? ['-c:a', 'aac', '-b:a', '128k', '-af', 'asetpts=PTS-STARTPTS']
+      ? ['-c:a', 'aac', '-b:a', '128k', '-af', [micFfmpegFilter(micProcessing), 'asetpts=PTS-STARTPTS'].filter(Boolean).join(',')]
       : []
 
     const args = [
       '-thread_queue_size', '1024',
       '-f', 'lavfi',
-      '-i', `ddagrab=output_idx=0:draw_mouse=1:framerate=${recordFps}`,
+      '-i', `ddagrab=output_idx=${outputIndexOf(settings.captureDisplayId)}:draw_mouse=1:framerate=${recordFps}`,
       ...audioInputArgs,
       '-vf', filterChain,
       ...mappingArgs,

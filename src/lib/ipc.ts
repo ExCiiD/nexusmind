@@ -1,11 +1,17 @@
+import type { StaffXpApi } from './staffXpCore'
+import type { PersonalReviewApi } from './personalReviewCore'
+import type { MatchupsApi } from './matchups'
+import type { InputDisplayApi } from './inputDisplay'
 import type { AccessInvite } from './accessCore'
 import type { CalendarApi } from './calendar'
 import type { CollabApi } from './collab'
 import type { VodReviewApi } from './vodReview'
 import type { WellbeingApi } from './wellbeing'
 import type { TeamOpsApi } from './teamOps'
+import type { SharedReviewsApi } from './sharedReviews'
 import type { AnnouncementsApi } from './announcements'
 import type { TeamSessionApi } from './teamSessions'
+import type { UnplannedTeamSessionApi } from './unplannedTeamSessionCore'
 import type { TeamSessionReviewApi } from './teamSessionReviews'
 import type { TeamSessionHistoryApi } from './teamSessionHistory'
 import type { SessionPrepApi } from './sessionPrep'
@@ -16,7 +22,11 @@ import type { AnalystApi } from './analyst'
 import type { TrialsApi } from './trials'
 import type { TeamFollowupApi } from './teamFollowup'
 import type { TournamentsApi } from './tournaments'
+import type { TournamentCardsApi } from './tournamentCardsData'
+import type { PlayerProfileApi } from './playerProfileData'
 import type { SessionPovsApi } from './sessionPovs'
+import type { TeamMistakeLabApi } from './teamMistakeLab'
+import type { ReviewDismissalsApi } from './reviewDismissalsCore'
 import type { ExternalRoflApi } from './externalRofl'
 import type { ReplayKeepApi } from './replayKeep'
 import type { RefonteDataApi } from './refonteData'
@@ -397,7 +407,7 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & SessionPovsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & SharedReviewsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & TournamentCardsApi & PlayerProfileApi & SessionPovsApi & TeamMistakeLabApi & ReviewDismissalsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & UnplannedTeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & StaffXpApi & PersonalReviewApi & MatchupsApi & InputDisplayApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
   /**
    * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through
@@ -601,6 +611,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   accessCreateInviteLink?: (opts: { note?: string | null }) => Promise<string>
   accessListInviteLinks?: () => Promise<import('./accessCore').AccessInviteLink[]>
   accessRevokeInviteLink?: (id: string) => Promise<{ revoked: boolean }>
+  /** 10/12/2026: the team link generator (7 single-use links, one new group I own). */
+  accessCreateTeamPack?: (opts: { groupName: string; days?: number }) => Promise<import('./accessCore').TeamInvitePack>
+  accessListTeamPacks?: () => Promise<import('./accessCore').TeamInvitePackSummary[]>
+  accessRevokeTeamPack?: (id: string) => Promise<{ revoked: number }>
   cloudVerifyCode: (email: string, code: string) => Promise<CloudUser | null>
   /** Sign in with e-mail + password (only once the user has set one). */
   cloudSignInPassword: (email: string, password: string) => Promise<CloudUser | null>
@@ -753,7 +767,17 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   // Recording — in-app capture
   pickRecordingFolder: () => Promise<string | null>
   getCaptureStatus: () => Promise<{ isRecording: boolean; filePath: string | null; ffmpegAvailable: boolean }>
-  startCapture: () => Promise<{ started: boolean; filePath: string | null }>
+  /** 10/12: displayId = film that whole display (team replay review) instead of the game window. */
+  startCapture: (opts?: { displayId?: string; desktopAudio?: boolean }) => Promise<{ started: boolean; filePath: string | null }>
+  // 10/12 team .rofl replays (src/lib/teamRofl.ts)
+  teamRoflList?: (sessionId: string) => Promise<import('./teamRofl').SessionRofls>
+  teamRoflLaunch?: (sessionGameId: string) => Promise<import('./teamRofl').TeamRoflLaunchCode>
+  teamRoflSetAuto?: (on: boolean) => Promise<boolean>
+  reviewDisplays?: () => Promise<import('./teamRofl').ReviewDisplay[]>
+  reviewCaptureState?: () => Promise<{ recording: boolean; paused: boolean; canPause: boolean }>
+  reviewPause?: () => Promise<boolean>
+  reviewResume?: () => Promise<boolean>
+  reviewIndicator?: (on: boolean, displayId: string | null) => Promise<boolean>
   stopCapture: (gameId?: string) => Promise<{ stopped: boolean; filePath?: string }>
   getRecordingsDir: () => Promise<string>
 
@@ -827,6 +851,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
    */
   scoutTeam?: (memberIds: string[], opts?: { count?: number; roleOnly?: boolean; scoutId?: string }) => Promise<import('./scoutEngine').ScoutTeamResult>
   scoutCancel?: (scoutId: string) => Promise<{ ok: true; found: boolean }>
+  /** 10/12: stops a long refresh in the main process (`collective:<teamId>`, `review:<groupId>`). */
+  cancelWork?: (key: string) => Promise<{ ok: true; found: boolean }>
   onScoutProgress?: (callback: (event: import('./scoutEngine').ScoutEvent) => void) => () => void
   autoFillPool: (
     memberId: string,
@@ -854,7 +880,7 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
    *  to draw). Desktop only. */
   teamAwardCardPending?: (teamId: string) => Promise<{ weekKey: string; cards: Array<{ puuid: string; kinds: AwardKind[] }> } | null>
   /** 05/12: renders the card's markup off screen and stores the PNG for the bot. Desktop only. */
-  teamAwardCardUpload?: (req: { teamId: string; puuid: string; markup: string; css: string }) => Promise<{ ok: boolean }>
+  teamAwardCardUpload?: (req: { teamId: string; puuid: string; markup: string; css: string; height?: number }) => Promise<{ ok: boolean }>
   /** Renders a looking-for-team announcement at its format's size and copies it; `save` also asks where to save
    *  the PNG (filePath null when cancelled). Desktop only: the web app has no export. */
   lftExportPng?: (req: { markup: string; css: string; width: number; height: number; fileName: string; action: 'save' | 'copy' }) =>
@@ -883,9 +909,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
     filePath?: string
     playerName?: string
     matchData?: string
+    youtubeUrl?: string
   }) => Promise<any>
   getExternalReview: (id: string) => Promise<any>
-  saveExternalReview: (id: string, data: { timelineNotes?: string; freeText?: string; filePath?: string; kpiScores?: string }) => Promise<any>
+  saveExternalReview: (id: string, data: { timelineNotes?: string; freeText?: string; filePath?: string; kpiScores?: string; youtubeUrl?: string }) => Promise<any>
   listExternalReviews: () => Promise<any[]>
   pickExternalReviewFile: () => Promise<string | null>
   deleteExternalReview: (id: string) => Promise<{ success: boolean }>

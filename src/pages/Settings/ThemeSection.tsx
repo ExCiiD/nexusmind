@@ -64,11 +64,11 @@ export function ThemeSection() {
   const pairLabel = (id: PairCheck['id']) => t(`appearance.v4.pair.${id}`)
 
   return (
-    <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_560px]">
       <div className="min-w-0 space-y-5">
         <div>
           <h3 className="t-panel mb-2">{t('appearance.themes')}</h3>
-          <div role="radiogroup" aria-label={t('appearance.themes')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div role="radiogroup" aria-label={t('appearance.themes')} className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-4">
             {PALETTES.map((p) => {
               const active = !editing && theme === p.id
               return (
@@ -146,14 +146,15 @@ export function ThemeSection() {
         )}
       </div>
 
-      {/* Live preview and measured contrasts: sticks while the left column scrolls. */}
+      {/* Live preview and measured contrasts: sticks while the left column scrolls. Counter-audit 10/12 (left column ~230 px
+          shorter at 1920): from 1536 px the aside is wider and the contrasts take 2 columns, so both columns end together. */}
       <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start" aria-label={t('appearance.preview')}>
         <h3 className="t-panel mb-2">{t('appearance.preview')}</h3>
         <LivePreview k={previewTokens} />
         <h3 className="t-panel mb-1 mt-4">{t('appearance.v4.contrasts')}</h3>
-        <ul className="divide-y divide-rule text-sm">
+        <ul className="grid text-sm 2xl:grid-cols-2 2xl:gap-x-6">
           {(editing ? checks : checkTokens(previewTokens)).map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 py-1">
+            <li key={c.id} className="flex items-center justify-between gap-2 border-b border-rule py-1">
               <span className="min-w-0 truncate text-ink">{pairLabel(c.id)}</span>
               <span className={cn('shrink-0 font-mono text-xs tabular-nums', c.ok ? 'text-ink-low' : 'font-semibold text-grave')}>{c.ok ? '✓' : '⚠'} Lc {Math.round(c.lc)} / {c.min}</span>
             </li>

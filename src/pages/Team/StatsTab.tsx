@@ -24,6 +24,8 @@ import { compareByRole } from '@/lib/championRoles'
 import type { Team, TeamSynergyStats } from '@/lib/ipc'
 import { SynergyPlayerCard } from './SynergyPlayerCard'
 import { riotErrorText } from '@/lib/riotErrors'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 interface Props {
   team: Team
@@ -125,10 +127,13 @@ export function StatsTab({ team }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minTogether, team])
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const load = useCancellableLoad()
   const handleCompute = async () => {
     setLoading(true)
     try {
-      const res = await window.api.computeTeamSynergyStats(team.id, { minTogether })
+      const res = await load.run(() => window.api.computeTeamSynergyStats(team.id, { minTogether }))
+      if (res === undefined) return
       setStats(res)
       saveCacheEntry(team.id, minTogether, res)
       if (res.matchCount === 0) {
@@ -207,6 +212,7 @@ export function StatsTab({ team }: Props) {
                 ? t('team.stats.refresh', { defaultValue: 'Refresh' })
                 : t('team.stats.compute', { defaultValue: 'Compute synergy stats' })}
           </Button>
+          <CancelLoadButton busy={load.busy} onCancel={load.cancel} />
         </div>
       </Card>
 

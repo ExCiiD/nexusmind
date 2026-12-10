@@ -57,8 +57,12 @@ export function EvaluationGrid({ candidate, myUserId, nameOf, locale, context, o
   const save = async () => {
     setBusy(true)
     try {
-      for (const k of keys) if (dirty(k)) await window.api.trialsAddEvaluation(candidate.id, { criterion: k, score: cells[k].score as number, note: cells[k].note.trim() || null })
+      // Audit v2 (07/12): the changed criteria in one write (it was one call each, ten for a full grid), one toast.
+      const inputs = keys.filter(dirty).map((k) => ({ criterion: k, score: cells[k].score as number, note: cells[k].note.trim() || null }))
+      if (window.api.trialsAddEvaluations) await window.api.trialsAddEvaluations(candidate.id, inputs)
+      else for (const input of inputs) await window.api.trialsAddEvaluation(candidate.id, input)
       onDirty?.(0)
+      if (inputs.length) toast({ title: t('tryouts.grid.saved', { count: inputs.length }), variant: 'gold' })
       onDone()
     } catch (err) { toast({ title: t(tryoutsErrorKey(err)), variant: 'destructive' }) }
     finally { setBusy(false) }

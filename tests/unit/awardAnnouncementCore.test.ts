@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcedWeekKey, awardAnnouncementText, awardCardPath, CARD_WAIT_MS, shouldAnnounce, winnersOf } from '../../src/lib/awardAnnouncementCore'
+import { announcedWeekKey, awardAnnouncementText, awardCardPath, CARD_WAIT_MS, isAwardCardSize, shouldAnnounce, winnersOf } from '../../src/lib/awardAnnouncementCore'
 import { weekRange } from '../../src/lib/weeklyAwardsCore'
 
 // 05/12: the Discord bot's weekly award post, one per winner, with the card their own app drew.
@@ -34,5 +34,17 @@ describe('award announcement', () => {
     expect(shouldAnnounce(end + 1, week, false)).toBe(false)
     expect(shouldAnnounce(end + CARD_WAIT_MS, week, false)).toBe(true)
     expect(awardCardPath('g', week, 'p')).toBe('g/2026-11-30/p.png')
+  })
+})
+
+// 10/12 (« l'image doit être UNIQUEMENT la carte »): 480 wide, the card's 840 plus its frame's crown; the bot posts nothing else.
+describe('award card picture size', () => {
+  it('the card alone (840) or with its crown (up to 960), 480 wide', () => {
+    expect(isAwardCardSize(480, 840)).toBe(true)
+    expect(isAwardCardSize(480, 874)).toBe(true)
+    expect(isAwardCardSize(480, 960)).toBe(true)
+    expect(isAwardCardSize(480, 961)).toBe(false)
+    expect(isAwardCardSize(480, 839)).toBe(false)
+    expect(isAwardCardSize(960, 840)).toBe(false)
   })
 })

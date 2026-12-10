@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useLocalizedFundamental } from '@/lib/constants/useFundamentals'
 import { formatKDA, formatGameTime } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronLeft, ChevronRight, Swords, Trash2, User, Users } from 'lucide-react'
+import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, FileText, Play, Swords, Trash2, User, Users } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
 import { MiniTimeline } from '@/components/ui/mini-timeline'
@@ -30,7 +30,12 @@ import { soloGameRank } from '@/components/Session/SoloPlayerSheet'
 import { laneLabel } from '@/lib/laneLabel'
 import { useCollab } from '@/hooks/useCollab'
 import { filterGroupsByKind, groupHistory, type HistoryGroupOf, type HistoryKindFilter, type TeamSessionRef } from './historyGrouping'
-import { useTeamSessionOfMatch } from './useTeamSessionOfMatch'
+import { invalidateTeamSessionsOfMatch, useTeamSessionOfMatch } from './useTeamSessionOfMatch'
+import { UnplannedSwitchDialog } from './UnplannedSwitchDialog'
+import { unplannedErrorKey, unplannedJoinedAt } from '@/components/TeamSession/UnplannedTeamPrompt'
+import { effectiveRoles } from '@/lib/permissions'
+import { withinUnplannedWindow } from '@/lib/unplannedTeamSessionCore'
+import { useToast } from '@/hooks/useToast'
 import { sessionHref } from '@/pages/TeamSessions/sessionLinks'
 
 const NO_HISTORY: any[] = []
@@ -61,6 +66,8 @@ export interface SessionSummary {
   date: string
   aiSummary: string | null
   sessionConclusion: string | null
+  /** 10/12: the unplanned team session it was turned into (null: solo). */
+  teamSessionId?: string | null
   gamesPlayed: number
   reviewsCompleted: number
   wins: number
@@ -276,6 +283,45 @@ function HistoryList() {
   const totalPages = Math.ceil(groups.length / GROUPS_PAGE_SIZE)
   const visibleGroups = groups.slice(page * GROUPS_PAGE_SIZE, (page + 1) * GROUPS_PAGE_SIZE)
   const afterDelete = () => { invalidateCached('games:'); void history.reload().catch(() => {}); void sessionsQ.reload().catch(() => {}) }
+  // 10/12 « sessions d'équipe non planifiées »: switch a session to team (dialog) or back to solo.
+  const { toast } = useToast()
+  const { myUserId } = useCollab()
+  const [switching, setSwitching] = useState<string | null>(null)
+  // Audit I-10.2: the switch shows only once the server has the unplanned team sessions (migration 20261210170000).
+  const [unplannedReady, setUnplannedReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void window.api.unplannedAvailable?.().then((ok) => { if (alive) setUnplannedReady(!!ok) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const afterSwitch = () => { invalidateTeamSessionsOfMatch(); afterDelete() }
+  const toTeam = async (sessionId: string, groupId: string) => {
+    const res = await window.api.unplannedToTeam?.(sessionId, groupId)
+    if (!res) return
+    if (!res.ok) { toast({ title: t(unplannedErrorKey(res)), variant: 'destructive' }); return }
+    if (res.teamSessionId) unplannedJoinedAt.set(res.teamSessionId, Date.now())
+    setSwitching(null)
+    toast({ title: t('history.unplanned.done'), variant: 'gold' })
+    afterSwitch()
+  }
+  const toSolo = async (team: TeamSessionRef) => {
+    const res = await window.api.unplannedToSolo?.({ teamSessionId: team.sessionId })
+    if (!res) return
+    if (!res.ok) { toast({ title: t(unplannedErrorKey(res)), variant: 'destructive' }); return }
+    toast({ title: t('history.unplanned.undone') })
+    afterSwitch()
+  }
+  /** Back to solo: its creator, or the group's staff (the server checks again). */
+  const canRevert = (team: TeamSessionRef | null): boolean => {
+    if (!team?.unplanned || !window.api.unplannedToSolo) return false
+    if (team.createdBy && team.createdBy === myUserId) return true
+    const g = myGroups.find((x) => x.id === team.groupId)
+    return !!g && effectiveRoles(g.myRole, g.myStaffRoles ?? []).some((r) => r === 'owner' || r === 'coach' || r === 'manager')
+  }
+  /** To team: my own real session (not the off-session container), not already a team one, with games of the last 14 days (Cyber US2). */
+  const canSwitch = (g: HistoryGroup): boolean =>
+    g.kind !== 'team' && !!g.session && !g.session.offSession && !g.session.teamSessionId && g.games.length > 0 && !!window.api.unplannedToTeam && unplannedReady
+    && withinUnplannedWindow(g.games)
   const deleteSessionById = async (id: string) => {
     try { await window.api.deleteSession(id); setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n }); afterDelete() } catch (err) { console.error('[history] Failed to delete session:', err) }
   }
@@ -305,6 +351,7 @@ function HistoryList() {
     return (
       <EmptyState
         icon={Swords}
+        art="empty-games"
         title={t('history.state.gamesEmptyTitle')}
         description={t('history.state.gamesEmptyDesc')}
       />
@@ -370,15 +417,18 @@ function HistoryList() {
       <DataTable className="[&_td]:px-2 [&_th]:px-2 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[var(--ground)]">
         <caption className="sr-only">{t('history.tabs.games')}</caption>
         <thead><tr>
-          <Th>{t('history.col.result')}</Th><Th>{t('history.col.champion')}</Th><Th>K/D/A</Th><Th align="right">CS/min</Th><Th align="right">{t('history.col.duration')}</Th>
-          <Th>{t('history.col.when')}</Th><Th>{t('history.col.moments')}</Th><Th>{t('history.col.worst')}</Th><Th>{t('history.col.review')}</Th><Th><span className="sr-only">{t('history.col.actions')}</span></Th>
+          {/* Audit v2 (10/12): every header sits on its data (figures right-aligned like their cells); under 1280 px the
+              mini timeline column folds away and the actions turn to icons, so the table fits a 1024 px window. */}
+          <Th>{t('history.col.result')}</Th><Th>{t('history.col.champion')}</Th><Th align="right">K/D/A</Th><Th align="right">CS/min</Th><Th align="right">{t('history.col.duration')}</Th>
+          <Th>{t('history.col.when')}</Th><Th className="hidden xl:table-cell">{t('history.col.moments')}</Th><Th>{t('history.col.worst')}</Th><Th>{t('history.col.review')}</Th><Th><span className="sr-only">{t('history.col.actions')}</span></Th>
         </tr></thead>
         {visibleGroups.map((g) => {
           const open = !collapsed.has(g.key)
           return (
             <tbody key={g.key}>
               <SessionGroupHeader group={g} open={open} onToggle={() => toggleCollapsed(g.key)} selected={!!g.session && selectedIds.has(g.session.id)} groupName={groupName(g.team?.groupId)}
-                onSelect={g.session ? () => toggleSelected(g.session!.id) : undefined} onDelete={g.session ? () => deleteSessionById(g.session!.id) : undefined} />
+                onSelect={g.session ? () => toggleSelected(g.session!.id) : undefined} onDelete={g.session ? () => deleteSessionById(g.session!.id) : undefined}
+                onToTeam={canSwitch(g) ? () => setSwitching(g.session!.id) : undefined} onToSolo={g.team && canRevert(g.team) ? () => toSolo(g.team!) : undefined} />
               {open && g.games.map((game) => <HistoryGameRow key={game.matchId} game={game} team={g.kind === 'team'} sheetPath={sheetPathOf(g.session, game)} onReview={() => navigateToReview(game.gameId)} onDetails={() => navigate(`/stats/${game.matchId}`)} onDeleted={afterDelete} />)}
             </tbody>
           )
@@ -386,6 +436,7 @@ function HistoryList() {
       </DataTable>
       </div>
       <p className="shrink-0 text-xs text-ink-low">{t('history.filters.hint')}</p>
+      {switching && <UnplannedSwitchDialog sessionId={switching} onClose={() => setSwitching(null)} onConfirm={(groupId) => toTeam(switching, groupId)} />}
 
     </div>
   )
@@ -413,18 +464,19 @@ function HistoryGameRow({ game, team, sheetPath, onReview, onDetails, onDeleted 
   return (
     <Tr className={team ? TEAM_ROW : undefined} data-team-game={team || undefined}>
       <Td className={cn('w-12', team && TEAM_EDGE)}><span className={cn('inline-flex h-5 w-5 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span></Td>
-      <Td strong className="max-w-[12rem]"><span className="flex min-w-0 items-baseline gap-2"><span className="min-w-0 shrink truncate"><ChampName id={game.champion} /></span><span className="shrink-0 text-xs font-normal text-ink-low">{laneLabel(game.role)}</span>{game.partialReplay && <PartialBadge className="shrink-0" />}{game.accountName && <span className="min-w-0 max-w-[4.5rem] truncate text-xs font-normal text-ink-low" title={game.accountName}>{game.accountName}</span>}</span></Td>
+      {/* Under 1280 px the lane reads short (JGL), so the account name reads whole. */}
+      <Td strong className="max-w-[12rem]"><span className="flex min-w-0 items-baseline gap-2"><span className="min-w-0 shrink truncate"><ChampName id={game.champion} /></span><span className="shrink-0 text-xs font-normal text-ink-low"><span className="hidden xl:inline">{laneLabel(game.role)}</span><span className="xl:hidden" title={laneLabel(game.role) ?? undefined}>{ROLE_LABELS[game.role] ?? laneLabel(game.role)}</span></span>{game.partialReplay && <PartialBadge className="shrink-0" />}{game.accountName && <span className="max-w-[4.5rem] shrink-0 truncate text-xs font-normal text-ink-low" title={game.accountName}>{game.accountName}</span>}</span></Td>
       <Td numeric strong>{formatKDA(game.kills, game.deaths, game.assists)}</Td>
       <Td numeric>{nf(cspm, 1)}</Td>
       <Td numeric>{formatGameTime(game.duration)}</Td>
       <Td className="whitespace-nowrap text-ink-low">{fmtDate(game.gameEndAt)}</Td>
-      <Td>{game.partialReplay ? <span className="text-xs text-ink-low">—</span> : <MiniTimeline width={112} durationSec={game.duration} moments={moments.map((r) => ({ t: r.tSec, level: r.level, label: r.label }))} />}</Td>
-      <Td className="max-w-[10.5rem] truncate">{game.partialReplay ? <span className="text-ink-low">—</span> : worst ? <span className="flex items-center gap-1.5"><SeverityGlyph level={worst.level} size={14} /><span className="truncate text-ink" title={worst.label}>{worst.label}</span>{worst.gold != null && worst.gold !== 0 && <span className="shrink-0 tabular-nums text-ink-hi">{formatGold(worst.gold)}</span>}</span> : <span className="text-ink-low">{block || rows.length === 0 ? t('history.col.noMistake') : '—'}</span>}</Td>
+      <Td className="hidden xl:table-cell">{game.partialReplay ? <span className="text-xs text-ink-low">—</span> : <MiniTimeline width={112} durationSec={game.duration} moments={moments.map((r) => ({ t: r.tSec, level: r.level, label: r.label }))} />}</Td>
+      <Td className="max-w-[10rem] truncate xl:max-w-none">{game.partialReplay ? <span className="text-ink-low">—</span> : worst ? <span className="flex items-center gap-1.5"><SeverityGlyph level={worst.level} size={14} /><span className="min-w-[4.5rem] truncate text-ink xl:shrink-0" title={worst.label}>{worst.label}</span>{worst.gold != null && worst.gold !== 0 && <span className="shrink-0 tabular-nums text-ink-hi">{formatGold(worst.gold)}</span>}</span> : <span className="text-ink-low">{block || rows.length === 0 ? t('history.col.noMistake') : '—'}</span>}</Td>
       <Td className="whitespace-nowrap"><button type="button" onClick={onReview} className={cn('whitespace-nowrap text-[13px] font-medium hover:underline', review.cls)} title={level === 'partial' ? t('history.gamesTab.partialReviewHint') : undefined}>{review.text}</button></Td>
       <Td className="whitespace-nowrap text-right">
-        <button type="button" onClick={onReview} className="mr-3 text-[13px] font-semibold text-ink-hi hover:underline">{t('history.col.review')}</button>
-        <button type="button" onClick={onDetails} className="mr-3 text-[13px] font-medium text-ink hover:underline">{t('history.gamesTab.details')}</button>
-        {sheetPath && <button type="button" onClick={() => navigate(sheetPath)} title={t('history.gamesTab.sheetTitle')} className="mr-3 text-[13px] font-medium text-ink hover:underline">{t('history.gamesTab.sheet')}</button>}
+        <button type="button" onClick={onReview} title={t('history.col.review')} aria-label={t('history.col.review')} className="mr-2 align-middle text-[13px] font-semibold text-ink-hi hover:underline xl:mr-3"><Play className="inline h-3.5 w-3.5 xl:hidden" aria-hidden /><span className="hidden xl:inline">{t('history.col.review')}</span></button>
+        <button type="button" onClick={onDetails} title={t('history.gamesTab.details')} aria-label={t('history.gamesTab.details')} className="mr-2 align-middle text-[13px] xl:mr-3 font-medium text-ink hover:text-ink-hi hover:underline"><BarChart3 className="inline h-3.5 w-3.5 xl:hidden" aria-hidden /><span className="hidden xl:inline">{t('history.gamesTab.details')}</span></button>
+        {sheetPath && <button type="button" onClick={() => navigate(sheetPath)} title={t('history.gamesTab.sheetTitle')} aria-label={t('history.gamesTab.sheetTitle')} className="mr-2 align-middle text-[13px] xl:mr-3 font-medium text-ink hover:text-ink-hi hover:underline"><FileText className="inline h-3.5 w-3.5 xl:hidden" aria-hidden /><span className="hidden xl:inline">{t('history.gamesTab.sheet')}</span></button>}
         {game.gameId && (confirming
           ? <><button type="button" onClick={() => void removeGame()} className="mr-2 text-[13px] font-semibold text-fatale hover:underline">{t('history.confirmDelete')}</button><button type="button" onClick={() => setConfirming(false)} className="text-[13px] text-ink-low hover:underline">{t('history.cancelDelete')}</button></>
           : <button type="button" onClick={() => setConfirming(true)} title={t('history.deleteGame')} aria-label={t('history.deleteGame')} className="align-middle text-ink-low hover:text-fatale"><Trash2 className="h-3.5 w-3.5" /></button>)}
@@ -481,12 +533,18 @@ const TEAM_HEAD = 'bg-[color-mix(in_srgb,var(--accent)_16%,var(--raised))]'
 const TEAM_ROW = 'bg-[color-mix(in_srgb,var(--accent)_7%,var(--ground))] hover:bg-[color-mix(in_srgb,var(--accent)_12%,var(--raised))]'
 const TEAM_EDGE = 'shadow-[inset_3px_0_0_var(--accent)]'
 
-function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelete, groupName }: {
+function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelete, groupName, onToTeam, onToSolo }: {
   group: HistoryGroup; open: boolean; onToggle: () => void; selected: boolean; onSelect?: () => void; onDelete?: () => void; groupName?: string | null
+  /** 10/12: switch this solo / automatic session to an unplanned team session (opens the dialog). */
+  onToTeam?: () => void
+  /** 10/12: this unplanned team session back to solo (creator or staff). */
+  onToSolo?: () => Promise<void>
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
+  const [confirmingSolo, setConfirmingSolo] = useState(false)
+  const [soloBusy, setSoloBusy] = useState(false)
   const { session, games, auto, team, kind } = group
   const fundamental = useLocalizedFundamental(session?.objectiveId ?? '')
   const written = session ? parseObjectives(session.customObjectives) : []
@@ -494,7 +552,7 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
   const reviewed = games.filter((g) => levelOfGame(g) === 'complete').length
   const date = fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'short' })
   const title = team
-    ? (team.opponent ? t('history.group.vs', { name: team.opponent }) : team.title)
+    ? (team.opponent ? t('history.group.vs', { name: team.opponent }) : team.title || (team.unplanned ? t('teamSessions.unplanned.title') : ''))
     : auto
     ? t('history.group.auto', { date: fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'numeric' }) })
     : fundamental?.label || written.map((o) => o.text).join(' · ') || t('history.group.session')
@@ -523,6 +581,14 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
             </span>
           )}
           <span className="ml-auto flex items-center gap-3">
+            {onToTeam && (
+              <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onToTeam} title={t('history.unplanned.toTeamTitle')} data-testid="history-to-team">
+                <Users className="h-3.5 w-3.5" aria-hidden />{t('history.unplanned.toTeam')}
+              </Button>
+            )}
+            {onToSolo && (confirmingSolo
+              ? <span className="flex items-center gap-1" title={t('history.unplanned.toSoloDetail')}><span className="text-xs text-ink-low">{t('history.unplanned.toSoloAsk')}</span><Button size="sm" className="h-6 px-2 text-xs" disabled={soloBusy} onClick={() => { setSoloBusy(true); void onToSolo().finally(() => { setSoloBusy(false); setConfirmingSolo(false) }) }}>{t('history.unplanned.toSoloConfirm')}</Button><Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setConfirmingSolo(false)}>{t('history.unplanned.cancel')}</Button></span>
+              : <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setConfirmingSolo(true)} data-testid="history-to-solo"><User className="h-3.5 w-3.5" aria-hidden />{t('history.unplanned.toSolo')}</Button>)}
             {team && (
               <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => navigate(sessionHref({ sessionId: team.sessionId, calendarEventId: team.calendarEventId ?? '', eventDeleted: team.eventDeleted || !team.calendarEventId }))}>
                 {t('history.group.openTeam')}

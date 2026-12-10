@@ -89,7 +89,9 @@ export function ProfileCard({ prefs, stats, titles, displayName, riotId, mainRol
   const days = stats ? Math.max(1, Math.floor((Date.now() - new Date(stats.memberSince).getTime()) / 86_400_000)) : null
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-hextech-border-dim bg-hextech-dark shadow-2xl" style={{ boxShadow: `0 20px 60px -20px ${tp.tier.glow}` }}>
+    // Counter-audit 10/12 (rule « nothing sticks out of a card frame »): the tier glow was an outer shadow spilling ~60 px under
+    // the card; it now lights the frame itself and the inside of its bottom edge.
+    <article className="overflow-hidden rounded-2xl border bg-hextech-dark" style={{ borderColor: `color-mix(in oklab, ${tp.tier.to} 45%, var(--rule))`, boxShadow: `inset 0 -36px 44px -32px ${tp.tier.glow}` }}>
       {/* Banner */}
       <div className="relative h-36 overflow-hidden">
         {banner ? (
@@ -98,9 +100,10 @@ export function ProfileCard({ prefs, stats, titles, displayName, riotId, mainRol
           <div className="h-full w-full bg-gradient-to-br from-hextech-gold/40 via-hextech-elevated to-hextech-cyan/30" />
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-hextech-dark/20 to-hextech-dark" />
-        <div className="absolute right-4 top-3 flex items-center gap-2 rounded-full border border-white/10 bg-black/45 px-3 py-1 backdrop-blur-sm">
+        {/* v2.0 audit (Latte): a solid dark pill and a lightened tier colour, readable on any banner and palette. */}
+        <div className="absolute right-4 top-3 flex items-center gap-2 rounded-full border border-white/15 bg-[#0d0d12]/85 px-3 py-1 backdrop-blur-sm">
           <span className="h-2.5 w-2.5 rotate-45 rounded-[2px]" style={{ background: `linear-gradient(135deg, ${tp.tier.to}, ${tp.tier.from})` }} />
-          <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: tp.tier.to }}>
+          <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: `color-mix(in srgb, ${tp.tier.to} 60%, #ffffff)` }}>
             {t(`profile.tiers.${tp.tier.id}`)}
           </span>
         </div>

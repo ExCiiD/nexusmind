@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, BellRing, CalendarClock, ChevronDown, ListTodo, Plus, UserSearch } from 'lucide-react'
+import { AlertTriangle, BellRing, CalendarCheck, CalendarClock, ChevronDown, ListTodo, Plus, UserSearch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
 import { cn } from '@/lib/utils'
 import type { Group } from '@/lib/collab'
 import { resolveAttendeeScope } from '@/lib/calendarCore'
-import { KIND_STYLE, availableCount, localDateKey } from '@/lib/planningView'
+import { KIND_STYLE, availableCount, localDateKey, planningStaffIds } from '@/lib/planningView'
+import { MyAvailabilityDialog } from '@/components/Planning/MyAvailabilityDialog'
 import { playsInGroup } from '@/lib/permissions'
 import { weekStart } from '@/lib/teamSessionHistoryView'
 import { PlayersAvailability } from '@/pages/Coaching/PlanningSection'
@@ -18,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import type { EventReminder } from '@/lib/organisation'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
+import { LineArt } from '@/components/art/LineArt'
 
 const NO_RULES: AvailabilityRule[] = []
 const NO_EXCEPTIONS: AvailabilityException[] = []
@@ -31,8 +34,11 @@ const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes()
  * still missing under 48 h; the group's open tasks; the announcements; the team's availability for the week. No game
  * or wellbeing data (closed to the manager).
  */
-export function OrganisationTab({ group, nameOf, onTab }: { group: Group; nameOf: NameOf; onTab: (tab: 'planning' | 'teamOps') => void }) {
+export function OrganisationTab({ group, nameOf, onTab, myUserId }: { group: Group; nameOf: NameOf; onTab: (tab: 'teamOps') => void; myUserId?: string | null }) {
   const { t } = useTranslation()
+  // 10/12/2026 (« Mes dispos » for the staff too): the manager enters their own availability from here.
+  const [myAvailOpen, setMyAvailOpen] = useState(false)
+  const navigate = useNavigate()
   const now = useMemo(() => new Date(), [])
   const monday = useMemo(() => weekStart(now), [now])
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * DAY)), [monday])
@@ -67,7 +73,7 @@ export function OrganisationTab({ group, nameOf, onTab }: { group: Group; nameOf
     <div className="grid gap-4 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-7">
         <Panel title={t('organisation.upcoming')} icon={<CalendarClock className="h-4 w-4 text-hextech-gold" />}
-          right={<Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => onTab('planning')}><Plus className="h-3 w-3" />{t('organisation.newEvent')}</Button>}>
+          right={<Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => navigate('/planning')}><Plus className="h-3 w-3" />{t('organisation.newEvent')}</Button>}>
           {failed ? <ErrorState title={t('mySpace.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={() => { void load() }} />
             : !events ? <div className="h-32 animate-pulse rounded-md bg-hextech-elevated/60" />
             : upcoming.length === 0 ? <p className="text-sm text-hextech-text-dim">{t('organisation.nothingUpcoming')}</p>
@@ -79,13 +85,25 @@ export function OrganisationTab({ group, nameOf, onTab }: { group: Group; nameOf
             : <ToWatch events={soon} group={group} nameOf={nameOf} />}
         </Panel>
 
-        <Announcements groupId={group.id} nameOf={nameOf}
-          action={<Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => onTab('planning')}><Plus className="h-3 w-3" />{t('organisation.publish')}</Button>} />
+        {/* 06/12 (user: « supprime la fonction publier une annonce »): the published ones still read here, no new one. */}
+        <Announcements groupId={group.id} nameOf={nameOf} />
       </div>
 
       <div className="space-y-4 lg:col-span-5">
         <GroupTasks groupId={group.id} nameOf={nameOf} onNew={() => onTab('teamOps')} />
-        {events && <PlayersAvailability ids={players} fromRoster={false} days={days} rules={rules} exceptions={exceptions} nameOf={nameOf} />}
+        {events && (
+          <PlayersAvailability ids={players} staffIds={planningStaffIds(group.members, players)} fromRoster={false} days={days} rules={rules} exceptions={exceptions} nameOf={nameOf}
+            action={myUserId ? (
+              <Button size="sm" variant="outline" onClick={() => setMyAvailOpen(true)}>
+                <CalendarCheck className="mr-1 h-3.5 w-3.5" aria-hidden />{t('planning.myAvailability.button')}
+              </Button>
+            ) : undefined} />
+        )}
+        {myUserId && (
+          <MyAvailabilityDialog open={myAvailOpen} onOpenChange={setMyAvailOpen} groupId={group.id} days={days}
+            myRules={rules.filter((r) => r.userId === myUserId)} myExceptions={exceptions.filter((e) => e.userId === myUserId)}
+            onSaved={() => { void load() }} />
+        )}
       </div>
     </div>
   )
@@ -165,7 +183,7 @@ function GroupTasks({ groupId, nameOf, onNew }: { groupId: string; nameOf: NameO
       </div>
       {failed ? <ErrorState title={t('mySpace.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={() => { void load() }} />
         : !items ? <div className="h-20 animate-pulse rounded-md bg-hextech-elevated/60" />
-        : list.length === 0 ? <p className="text-sm text-hextech-text-dim">{t('organisation.noTask')}</p>
+        : list.length === 0 ? <div className="flex flex-col items-center gap-2 py-4 text-center"><LineArt id="empty-tasks" size={88} /><p className="text-sm text-hextech-text-dim">{t('organisation.noTask')}</p></div>
         : (
           <ul className="space-y-1.5">
             {list.map((x) => (

@@ -18,7 +18,9 @@ import { listGuests } from '../../../src/lib/tryoutsCore'
 import { riotIdKey } from '../../../src/lib/rosterLinkCore'
 import { attachLinkedAccounts } from '../../../src/lib/linkedAccountsCore'
 import { groupLinkedAccounts } from '../cloud/linkedAccounts'
-import { teamGameTimelineLocal } from '../cloud/analyst'
+import { flexTimeline, teamGameTimelineLocal } from '../cloud/analyst'
+import { registerCancellableWorkHandlers, runCancellable } from '../cancellableWork'
+import { guardDeps } from '../../../src/lib/cancellable'
 
 /** Id list pages per account (100 ids each): the whole period, never fewer games than the 100 the page read before. */
 const LIST_PAGES = 10
@@ -28,6 +30,10 @@ const optsSchema = z.object({
   period: z.enum(['7d', '30d', 'split', 'season']),
   minTogether: z.number().int().min(2).max(5).optional(),
   refresh: z.boolean().optional(),
+  // v2 (10/12): the page's shared filters (collectiveStatsCore.CollectiveStatsOptions).
+  unplanned: z.boolean().optional(),
+  roles: z.record(z.string().max(64), z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])).optional(),
+  excluded: z.array(z.string().max(64)).max(50).optional(),
 }).strict()
 
 async function rosterOf(teamId: string): Promise<{ roster: CollectiveRosterMember[]; team: { id: string; groupId: string | null; isOpponent: boolean } }> {
@@ -112,8 +118,13 @@ export function collectiveDeps(teamId: string, onProgress?: (done: number, total
       return out
     },
     customs: async () => {
-      return (await customGamesOf((await once()).team)).map((g: any) => ({ gameType: g.gameType, durationSec: g.durationSec, participantsJson: g.participantsJson, gameDate: g.gameDate ?? null }))
+      return (await customGamesOf((await once()).team)).map((g: any) => ({
+        gameType: g.gameType, durationSec: g.durationSec, participantsJson: g.participantsJson, gameDate: g.gameDate ?? null,
+        id: g.id, sessionId: g.sessionId ?? null, sourceFile: g.sourceFile ?? null,
+      }))
     },
+    // v2 (10/12): a flex game's timeline, local cache first, else Riot in the background (kept for the other screens).
+    timeline: (matchId) => flexTimeline(matchId),
     reference: () => currentReference(),
     // 02/12: the session sheets of the local team's group (none for a team without group).
     sessions: async (fromMs) => {
@@ -127,10 +138,12 @@ export function collectiveDeps(teamId: string, onProgress?: (done: number, total
 export function registerCollectiveStatsHandlers(): void {
   validatedHandle('team:compute-collective-stats', z.tuple([idSchema, optsSchema]), inBackground(async (e, teamId: string, opts: z.infer<typeof optsSchema>) => {
     const sender = e.sender
-    return loadCollectiveStats(teamId, opts, collectiveDeps(teamId, (done, total) => {
+    // 10/12: « Annuler » (work:cancel 'collective:<teamId>') or a new « Actualiser » stops this run at its next read.
+    return runCancellable(`collective:${teamId}`, (signal) => loadCollectiveStats(teamId, opts, guardDeps(collectiveDeps(teamId, (done, total) => {
       try { sender.send('team:collective-progress', { teamId, done, total }) } catch { /* window closed */ }
-    }))
+    }), signal)))
   }))
+  registerCancellableWorkHandlers()
 
   // « Bilan des sessions » (02/12, docs/contracts/bilan-sessions.md): every team session sheet of the group, from the
   // database only (team_session_games under RLS: any member of the group), no Riot call. 05/12: the summaries that lack
@@ -138,10 +151,10 @@ export function registerCollectiveStatsHandlers(): void {
   validatedHandle('team:compute-sessions-review', z.tuple([idSchema, reviewOptsSchema]), async (e, groupId: string, opts: z.infer<typeof reviewOptsSchema>) => {
     if (!isCloudConfigured()) throw new Error('CLOUD_NOT_CONFIGURED')
     const sender = e.sender
-    return loadSessionsReview(groupId, opts, {
-      read: async (onProgress) => rereadLocalSummaries(await readSessionSheetGames(getSupabase(), groupId, 0, onProgress), teamGameTimelineLocal, onProgress),
-      onProgress: (done, total) => { try { sender.send('team:sessions-review-progress', { groupId, done, total }) } catch { /* window closed */ } },
-    })
+    return runCancellable(`review:${groupId}`, (signal) => loadSessionsReview(groupId, opts, guardDeps({
+      read: async (onProgress: (done: number, total: number) => void) => rereadLocalSummaries(await readSessionSheetGames(getSupabase(), groupId, 0, onProgress), teamGameTimelineLocal, onProgress),
+      onProgress: (done: number, total: number) => { try { sender.send('team:sessions-review-progress', { groupId, done, total }) } catch { /* window closed */ } },
+    }, signal)))
   })
 }
 
@@ -149,4 +162,9 @@ const reviewOptsSchema = z.object({
   source: z.enum(['all', 'flex', 'scrim', 'tournament']),
   period: z.enum(['all', '30d', 'split']),
   refresh: z.boolean().optional(),
+  // v2 (10/12): Stats collectives' shared filters (sessionsReviewCore.SessionsReviewOptions).
+  unplanned: z.boolean().optional(),
+  minTogether: z.number().int().min(1).max(5).optional(),
+  roles: z.record(z.string().max(80), z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])).optional(),
+  excluded: z.array(z.string().max(80)).max(50).optional(),
 }).strict()

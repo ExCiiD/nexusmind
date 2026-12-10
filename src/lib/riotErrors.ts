@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { StallTimeoutError } from './cancellable'
 
 /**
  * Riot rate limits, shown the same way on desktop and web.
@@ -29,5 +30,7 @@ export const isRiotRateLimited = (err: unknown): boolean => riotRateLimitSeconds
 export function riotErrorText(err: unknown, t: TFunction): string {
   const sec = riotRateLimitSeconds(err)
   if (sec !== null) return t('riotErrors.rateLimited', { count: sec })
+  // 10/12: a refresh given up after too long without progress (src/lib/cancellable.ts).
+  if (err instanceof StallTimeoutError) return t('riotErrors.stalled')
   return err instanceof Error ? err.message : String(err ?? '')
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { SkillSlider } from './SkillSlider'
@@ -13,9 +13,11 @@ interface FundamentalsGridProps {
   onScoreChange: (fundamentalId: string, score: number) => void
   onComplete: () => void
   mode?: 'full' | 'compact'
+  /** Réévaluation (audit v2, 07/12): fill the flex column, scroll the fundamentals inside, keep the navigation on screen. */
+  fit?: boolean
 }
 
-export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'full' }: FundamentalsGridProps) {
+export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'full', fit = false }: FundamentalsGridProps) {
   const { t } = useTranslation()
   const [currentCategoryIdx, setCurrentCategoryIdx] = useState(0)
   const categories = useLocalizedFundamentals()
@@ -28,9 +30,27 @@ export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'fu
   const isLastCategory = currentCategoryIdx === categories.length - 1
   const canComplete = ratedCount >= totalFundamentals * 0.8
 
+  // fit (Réévaluation, audit v2 07/12 « no empty frame »): every category in one list that fills the panel and scrolls
+  // inside; a category button, Précédent and Suivant scroll to it, and the scroll position tells the current one.
+  const listRef = useRef<HTMLDivElement>(null)
+  const goTo = (idx: number) => {
+    setCurrentCategoryIdx(idx)
+    if (!fit) return
+    const sec = listRef.current?.querySelector<HTMLElement>(`[data-cat="${categories[idx].id}"]`)
+    if (sec && listRef.current) listRef.current.scrollTo({ top: sec.offsetTop, behavior: 'smooth' })
+  }
+  const onListScroll = () => {
+    const el = listRef.current
+    if (!el) return
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) { setCurrentCategoryIdx(categories.length - 1); return }
+    let idx = 0
+    el.querySelectorAll<HTMLElement>('[data-cat]').forEach((sec, i) => { if (sec.offsetTop - el.scrollTop <= 48) idx = i })
+    setCurrentCategoryIdx(idx)
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className={fit ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-4'}>
+      <div className="flex shrink-0 items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-display font-bold text-hextech-gold-bright">{t('fundamentalsGrid.title')}</h2>
           <p className="text-sm text-hextech-text mt-1">{t('fundamentalsGrid.subtitle')}</p>
@@ -48,16 +68,19 @@ export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'fu
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      {/* Audit v2 (07/12): the categories wrap instead of running past the right edge at 1024 (« Milieu / » was cut). */}
+      <div className="flex shrink-0 flex-wrap gap-1.5">
         {categories.map((cat, idx) => (
           <button
             key={cat.id}
-            onClick={() => setCurrentCategoryIdx(idx)}
+            type="button"
+            aria-pressed={idx === currentCategoryIdx}
+            onClick={() => goTo(idx)}
             className={cn(
-              'whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+              'whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
               idx === currentCategoryIdx
-                ? 'bg-hextech-gold/20 text-hextech-gold border border-hextech-border'
-                : 'text-hextech-text hover:text-hextech-text-bright hover:bg-hextech-elevated',
+                ? 'bg-hextech-gold/20 text-hextech-gold border-hextech-border'
+                : 'border-transparent text-hextech-text hover:text-hextech-text-bright hover:bg-hextech-elevated',
             )}
           >
             {cat.label}
@@ -65,17 +88,28 @@ export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'fu
         ))}
       </div>
 
-      <CategorySection
-        category={category}
-        scores={scores}
-        onScoreChange={onScoreChange}
-        compact={mode === 'compact'}
-      />
+      {fit ? (
+        <div ref={listRef} onScroll={onListScroll} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          {categories.map((cat) => (
+            <section key={cat.id} data-cat={cat.id} aria-label={cat.label} className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-hextech-gold">{cat.label}</h3>
+              <CategorySection category={cat} scores={scores} onScoreChange={onScoreChange} compact={mode === 'compact'} fit />
+            </section>
+          ))}
+        </div>
+      ) : (
+        <CategorySection
+          category={category}
+          scores={scores}
+          onScoreChange={onScoreChange}
+          compact={mode === 'compact'}
+        />
+      )}
 
-      <div className="flex items-center justify-between pt-4 border-t border-hextech-border-dim">
+      <div className={cn('flex items-center justify-between border-t border-hextech-border-dim', fit ? 'shrink-0 pt-3' : 'pt-4')}>
         <Button
           variant="ghost"
-          onClick={() => setCurrentCategoryIdx(Math.max(0, currentCategoryIdx - 1))}
+          onClick={() => goTo(Math.max(0, currentCategoryIdx - 1))}
           disabled={currentCategoryIdx === 0}
         >
           <ChevronLeft className="h-4 w-4 mr-1" /> {t('fundamentalsGrid.prev')}
@@ -88,7 +122,7 @@ export function FundamentalsGrid({ scores, onScoreChange, onComplete, mode = 'fu
         ) : (
           <Button
             variant="outline"
-            onClick={() => setCurrentCategoryIdx(Math.min(categories.length - 1, currentCategoryIdx + 1))}
+            onClick={() => goTo(Math.min(categories.length - 1, currentCategoryIdx + 1))}
           >
             {t('fundamentalsGrid.next')} <ChevronRight className="h-4 w-4 ml-1" />
           </Button>
@@ -103,21 +137,24 @@ function CategorySection({
   scores,
   onScoreChange,
   compact,
+  fit = false,
 }: {
   category: FundamentalCategory
   scores: Record<string, number>
   onScoreChange: (id: string, score: number) => void
   compact: boolean
+  fit?: boolean
 }) {
   return (
-    <div className="space-y-4">
+    // fit: tighter cards, two columns from 1280 px (an odd last card spans both, no orphan half row).
+    <div className={fit ? 'grid gap-3 xl:grid-cols-2 xl:[&>*:last-child:nth-child(odd)]:col-span-2' : 'space-y-4'}>
       {category.fundamentals.map((fundamental) => (
         <Card key={fundamental.id}>
-          <CardHeader className={compact ? 'p-4 pb-2' : undefined}>
+          <CardHeader className={compact ? 'p-4 pb-2' : fit ? 'space-y-1 p-4 pb-1' : undefined}>
             <CardTitle className="text-base">{fundamental.label}</CardTitle>
-            {!compact && <CardDescription>{fundamental.description}</CardDescription>}
+            {!compact && <CardDescription className={fit ? 'text-[13px] leading-snug' : undefined}>{fundamental.description}</CardDescription>}
           </CardHeader>
-          <CardContent className={compact ? 'p-4 pt-0' : undefined}>
+          <CardContent className={compact || fit ? 'p-4 pt-0' : undefined}>
             <SkillSlider
               label={fundamental.label}
               description={fundamental.description}

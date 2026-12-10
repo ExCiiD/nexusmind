@@ -8,7 +8,7 @@ import {
 import { loadMistakesFromSync, loadNextScrim, loadReviewStreakFromSync } from '@/lib/dashboardExtrasData'
 import { loadLobbyForm, type LobbyFormDeps } from '@/lib/lobbyFormData'
 import { loadTeamHome } from '@/lib/teamHomeData'
-import { buildStatsNight, type StatsNight, type StatsNightQuery } from '@/lib/statsNightCore'
+import { buildStatsNight, pairsWithNames, type StatsNight, type StatsNightQuery } from '@/lib/statsNightCore'
 import { loadObjectivesFromSync } from '@/lib/statsNightData'
 import { loadSessionSummaryFromSync } from '@/lib/sessionUnitsData'
 import { listRoster } from '@/lib/tryoutsCore'
@@ -179,7 +179,7 @@ async function statsNightGet(query: StatsNightQuery = {}): Promise<StatsNight> {
   ])
   return buildStatsNight({
     rows: got, query, myPuuids: mine.map((a) => a.puuid), reviews, now,
-    teammates: team?.[0] ?? [], teamPairs: team?.[1].pairs ?? [], tzOffsetMin: new Date(now).getTimezoneOffset(),
+    teammates: team?.[0] ?? [], teamPairs: pairsWithNames(team?.[0] ?? [], team?.[1].pairs ?? []), tzOffsetMin: new Date(now).getTimezoneOffset(),
   })
 }
 

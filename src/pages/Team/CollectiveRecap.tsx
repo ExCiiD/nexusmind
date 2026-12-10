@@ -58,7 +58,9 @@ function RecapCard({ title, hint, value, gap, vs, sub, lines, ghost }: {
   )
 }
 
-export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, onWiden, onPlan, onOpenSessions, canPlan }: {
+export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, onWiden, onPlan, onOpenSessions, canPlan, allGames = false }: {
+  /** v2 (10/12): the figures are over every game played together (Stats collectives › Parties), not only the sessions'. */
+  allGames?: boolean
   sheets: SessionSheets | null | undefined
   previous: SessionSheets | null | undefined
   /** Every table row, lane order. */
@@ -80,7 +82,9 @@ export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, o
   const conv = conversionCard(team), convB = conversionCard(before)
   const deaths = deathsCard(team), deathsB = deathsCard(before)
   const vision = visionCard(nowSheets), visionB = visionCard(beforeSheets)
-  const vs = previous && previous.sessions > 0 ? t('team.lot20.recap.vsBefore', { count: previous.sessions }) : t('team.lot20.noBefore')
+  const vs = allGames
+    ? (previous && previous.games > 0 ? t('team.v2.vsSessions', { count: previous.games }) : t('team.v2.noSessions'))
+    : previous && previous.sessions > 0 ? t('team.lot20.recap.vsBefore', { count: previous.sessions }) : t('team.lot20.noBefore')
   const teamRaw = meanRaw(nowSheets.map((s) => s.radarRaw))
   const teamAxes = compareRaw(teamRaw, meanRaw(beforeSheets.map((s) => s.radarRaw)))
   const counter = (n: number | null | undefined) => (n == null ? dash : String(n))
@@ -134,15 +138,15 @@ export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, o
       {empty ? (
         <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-lg border border-brand/40 bg-brand/[0.06] px-4 py-3" data-state="no-sheets">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink-hi">{t('team.lot20.recap.emptyTitle')}</p>
-            <p className="mt-0.5 text-xs text-ink">{t('team.lot20.recap.emptyBody')}</p>
+            <p className="text-sm font-semibold text-ink-hi">{allGames ? t('team.v2.sheetEmptyTitle') : t('team.lot20.recap.emptyTitle')}</p>
+            <p className="mt-0.5 text-xs text-ink">{allGames ? t('team.v2.sheetEmptyBody') : t('team.lot20.recap.emptyBody')}</p>
           </div>
           {onWiden && <button type="button" onClick={onWiden} className="h-8 rounded-md border border-rule-strong px-3 text-xs font-semibold text-ink-hi hover:bg-raised">{t('team.lot20.recap.widen')}</button>}
           {canPlan && onPlan && <button type="button" onClick={onPlan} className="h-8 rounded-md bg-brand px-3 text-xs font-semibold text-ground hover:brightness-110">{t('team.lot20.recap.plan')}</button>}
         </div>
       ) : (
         <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 text-xs text-ink-low">
-          <span>{t('team.lot20.recap.meta', { sessions: sheets!.sessions, games: team!.gamesCounted, timeline: team!.gamesWithTimeline })}</span>
+          <span>{allGames ? t('team.v2.sheetMeta', { games: team!.gamesCounted, timeline: team!.gamesWithTimeline, sessions: sheets!.sessions }) : t('team.lot20.recap.meta', { sessions: sheets!.sessions, games: team!.gamesCounted, timeline: team!.gamesWithTimeline })}</span>
           <button type="button" onClick={onOpenSessions} className="ml-auto font-semibold text-link hover:underline">{t('team.lot20.recap.openSessions')} ›</button>
         </div>
       )}
@@ -157,7 +161,7 @@ export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, o
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center">
             {teamAxes.length >= 3
-              ? <PlayerRadar axes={teamAxes} compact labels={{ player: t('team.lot20.recap.now'), other: t('team.lot20.recap.before') }} />
+              ? <PlayerRadar axes={teamAxes} compact labels={allGames ? { player: t('team.v2.allGamesShort'), other: t('team.v2.sessionsShort') } : { player: t('team.lot20.recap.now'), other: t('team.lot20.recap.before') }} />
               : <p className="text-xs text-ink-low">{empty ? t('team.lot20.recap.emptyEmpreinte') : t('team.lot20.recap.noEmpreinte')}</p>}
           </div>
         </section>

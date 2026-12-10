@@ -4,7 +4,51 @@ To paste into the Riot Developer Portal (product registration → description). 
 NexusMind). Website: https://asc3nd.app · Web companion: https://app.asc3nd.app · Privacy: https://asc3nd.app/en/privacy ·
 Terms: https://asc3nd.app/en/terms.
 
-## Short version (portal field, ~1,600 characters) — 21/11/2026, after the forum post of 19/08/2026
+## Version courte du 10/12/2026 (champ du portail limité à ~1 500 caractères : c'est celle-ci qu'on colle)
+
+```
+Ascend: free Windows app (plus web companion) for LoL players and amateur teams to improve through post-game review. Games are recorded locally; a guided review of key moments lets the player tag mistakes, write notes and correct detections. Mistake Lab, objectives, role stats, laning analysis, and matchup sheets (the player's own notes per lane matchup). Teams: stats from games played together, team reviews, planning, draft prep, opponent scouting from public ranked history (kept 1 month).
+
+Web API: account-v1, summoner-v4, match-v5 (+timelines), league-v4, champion-mastery-v4, only via our server proxy (key never in the app, one global budget, shared match cache).
+
+Local client (127.0.0.1, credentials stay on the PC): gameflow, summoner, ranked, match-history, replays for the player's own games; champ-select (read, champ select only) to open the player's own matchup sheet; lol-perks to import a rune page the player saved (on click; auto on lock-in is opt-in), replacing only the page Ascend created; Live Client Data every 15 s to show the player's own sheet in a normal window on a second screen. No overlay, no timers, no live advice, no automation, no hidden MMR.
+
+Requests: 1) link PUUID encryption to our personal app (App ID <PERSONAL_APP_ID>); 2) 500 req/10 s and 30,000/10 min per region (3-5 calls per game per user, ~1,500 per team scout).
+
+Free beta, invite code for now. https://asc3nd.app. Not endorsed by Riot Games.
+```
+
+## Version du 10/12/2026 (v2.0) — remplace entièrement l'ancienne description
+
+Remplacer `<PERSONAL_APP_ID>` par l'App ID réel de l'app personnelle (Developer Portal → Apps) avant de coller : ne jamais
+laisser le texte entre chevrons. Déclare aussi les accès locaux au client (LCU et Live Client), exigés par Riot avant la
+release des Fiches matchup (détail complet : `RIOT_PORTAL_LCU_ENDPOINTS.md`).
+
+```
+Ascend is a free Windows app (with a web companion) for League of Legends players and amateur teams who want to improve through structured post-game review.
+
+Players link their Riot ID. Ascend records each game locally and opens a guided review of its key moments, where the player tags mistakes, writes notes and corrects anything the app detected. A Mistake Lab tracks recurring mistakes, sessions and personal reviews set objectives, and statistics show role trends and laning-phase analysis. Matchup sheets let players write their own notes per lane matchup (their own runes, build, trades, power spikes) and review each game against them.
+
+Teams share collective stats from games played together (flex, scrims, tournaments), team reviews, planning, draft preparation and scouting of an upcoming opponent from public ranked history (kept 1 month).
+
+Riot Web API: account-v1, summoner-v4, match-v5 (matches, timelines), league-v4, champion-mastery-v4. The key never ships in the app: every call goes through our server proxy with one global budget, a shared cache of finished matches and incremental match lists.
+
+Local client APIs (127.0.0.1 only; lockfile credentials never leave the PC):
+- lol-gameflow, lol-summoner, lol-ranked, lol-match-history, lol-replays, lol-platform-config: game phase, the player's own games, season peak and replays.
+- lol-champ-select (GET session, every 3 s, champ select only): open the player's own sheet for their lane matchup.
+- lol-perks (GET pages/inventory, POST, DELETE): import a rune page the player saved, on click; automatic import on lock-in is opt-in, off by default. Ascend only replaces the single page it created.
+- Live Client Data API (every 15 s in game, if enabled): keep the player's own sheet in a normal window for a second screen. Never an overlay, no timers, no live advice.
+
+No hidden MMR, no gameplay automation, no data on players outside a user's games, group or scouting request.
+
+Requests:
+1. Please link this app's PUUID encryption to our existing personal app (App ID <PERSONAL_APP_ID>): we already store PUUIDs for our users, groups and rosters.
+2. Rate limit increase to 500 requests / 10 s and 30,000 / 10 min per region: 3-5 calls per game per user, ~1,500 per team scout, and the default limit is shared by all users.
+
+Free public beta, invitation code for now because of the rate limit. https://asc3nd.app. Not endorsed by Riot Games.
+```
+
+## Short version (portal field, ~1,600 characters) — 21/11/2026, after the forum post of 19/08/2026 (remplacée le 10/12)
 
 Replace `<PERSONAL_APP_ID>` with the App ID of the current personal app (Developer Portal → Apps).
 

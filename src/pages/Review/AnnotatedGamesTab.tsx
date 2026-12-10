@@ -166,9 +166,18 @@ export function AnnotatedGamesTab() {
     .map((g) => ({ ...g, notes: filter === 'all' ? g.notes : g.notes.filter((n) => (filter === 'coach' ? n.coach : !n.coach)) }))
     .filter((g) => g.notes.length > 0)
   const coachCount = games.filter((g) => g.notes.some((n) => n.coach)).length
-  const allOpen = shown.length > 0 && shown.every((g) => open.has(g.key))
-  const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n })
-  useEffect(() => { setOpen(new Set()) }, [filter])
+  // Audit v2 (07/12): a short list (≤ 3 games) opens unfolded, so its annotations are read at once instead of one or two
+  // lines above an empty page. The first click hands the folding over to the player.
+  const [touched, setTouched] = useState(false)
+  const autoOpen = !touched && shown.length <= 3
+  const isOpenKey = (key: string) => autoOpen || open.has(key)
+  const allOpen = shown.length > 0 && shown.every((g) => isOpenKey(g.key))
+  const toggle = (key: string) => {
+    const base = autoOpen ? new Set(shown.map((g) => g.key)) : open
+    const n = new Set(base); if (n.has(key)) n.delete(key); else n.add(key)
+    setTouched(true); setOpen(n)
+  }
+  useEffect(() => { setOpen(new Set()); setTouched(false) }, [filter])
 
   if (mine.data === undefined && !mine.error) return <p className="flex items-center gap-2 py-10 text-sm text-ink-low" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('reviewHub.loading')}</p>
 
@@ -183,18 +192,18 @@ export function AnnotatedGamesTab() {
         </div>
         {coach.loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-low" aria-label={t('reviewHub.loadingCoach')} />}
         {shown.length > 0 && (
-          <button type="button" className="ml-auto text-[13px] font-medium text-ink hover:text-ink-hi hover:underline" onClick={() => setOpen(allOpen ? new Set() : new Set(shown.map((g) => g.key)))}>
+          <button type="button" className="ml-auto text-[13px] font-medium text-ink hover:text-ink-hi hover:underline" onClick={() => { setTouched(true); setOpen(allOpen ? new Set() : new Set(shown.map((g) => g.key))) }}>
             {allOpen ? t('reviewHub.collapseAll') : t('reviewHub.expandAll')}
           </button>
         )}
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState icon={MessageSquareText} title={t(filter === 'coach' ? 'reviewHub.emptyCoach' : 'reviewHub.empty')} description={t('reviewHub.emptyDesc')} />
+        <EmptyState icon={MessageSquareText} art="empty-moments" title={t(filter === 'coach' ? 'reviewHub.emptyCoach' : 'reviewHub.empty')} description={t('reviewHub.emptyDesc')} />
       ) : (
         <ul className="overflow-hidden rounded-lg border border-rule">
           {shown.map((g) => {
-            const isOpen = open.has(g.key)
+            const isOpen = isOpenKey(g.key)
             const coachN = g.notes.filter((n) => n.coach).length
             const first = g.notes[0]
             return (

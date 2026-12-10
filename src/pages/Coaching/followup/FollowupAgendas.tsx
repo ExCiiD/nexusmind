@@ -23,7 +23,7 @@ export function FollowupAgendas({ ctx, eventId, onPick }: { ctx: FollowupCtx; ev
     return (
       <Panel title={t('followup.agenda.sessions')} className="md:min-h-0 md:flex-1" testId="followup-agendas">
         <p className="text-[13px] text-ink">{t('followup.empty.sessionWhy')}</p>
-        <Button size="sm" variant="outline" className="mt-2 h-8 self-start" onClick={() => navigate('/management?tab=planning')}>{t('followup.empty.openPlanning')}</Button>
+        <Button size="sm" variant="outline" className="mt-2 h-8 self-start" onClick={() => navigate('/planning')}>{t('followup.empty.openPlanning')}</Button>
       </Panel>
     )
   }
@@ -35,7 +35,7 @@ export function FollowupAgendas({ ctx, eventId, onPick }: { ctx: FollowupCtx; ev
   return (
     <div className="grid gap-3 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,0.75fr)_minmax(0,1.3fr)]" data-testid="followup-agendas">
       <Panel grow title={t('followup.agenda.sessions')} className="md:min-h-0">
-        <FitList more={(n) => <button type="button" className="hover:text-ink" onClick={() => navigate('/management?tab=planning')}>{t('followup.agenda.moreSessions', { n })}</button>}>
+        <FitList more={(n) => <button type="button" className="hover:text-ink" onClick={() => navigate('/planning')}>{t('followup.agenda.moreSessions', { n })}</button>}>
           {sessions.map((s) => {
             const on = s.eventId === selected?.eventId
             return (

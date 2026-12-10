@@ -41,3 +41,20 @@ src/assets/cards-backs/*.png
 
 # 05/12/2026: Midjourney originals (sorted copies live in src/assets/cards)
 assets/sources/
+# 06/12/2026: sorted Midjourney picks (PNG originals; webp copies go to src/assets)
+assets/succes/
+assets/etats-vides/
+assets/tournois/
+assets/site/
+assets/connexion/
+assets/discord/
+assets/carte-mvp/
+assets/carte-participant/
+assets/carte-staff/
+docs/audits/v2-pre-release/
+# 10/12 : maquettes lourdes et captures d'audit (hors dépôt)
+docs/design/refonte-v3-mockups/
+docs/audits/*/
+assets/vitrine/
+docs/design/refonte-v2/
+docs/design/carte-mvp/*.png

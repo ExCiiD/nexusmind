@@ -8,6 +8,7 @@
  * Completing every moment grants Ascend XP once.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { appEmbedUrl } from '@/lib/youtubeEmbed'
 import { useTranslation } from 'react-i18next'
 import { CoachVerdictsForGame } from './CoachVerdictsForGame'
 import { BookOpen, X, Check, ChevronRight, Loader2, MapPin, RotateCcw, ShieldCheck, Sparkles, Timer, ExternalLink } from 'lucide-react'
@@ -38,6 +39,7 @@ import { answerNote, bookmarkLabelOf, extrasOfAnswer, extraTagsPayload, preciseT
 import { SharedExcerpt } from './SharedExcerpt'
 import { useReviewPlayerStore } from '@/store/useReviewPlayerStore'
 import { isProvisionalMatchId } from '@/lib/provisionalMatch'
+import { LineArt } from '@/components/art/LineArt'
 
 const PENDING_MATCH_MAX_MS = 6 * 60_000
 
@@ -271,7 +273,10 @@ export function MicroReviewPanel({ gameId, onAnswered, sharedPlayer = false, onF
     return (
       <section className={cn(!v2 && panel, !v2 && 'p-4')} data-testid="micro-review-none">
         {!v2 && <Header count={0} done={0} />}
-        <p className="mt-2 flex items-center gap-2 text-xs text-hextech-text"><ShieldCheck className="h-4 w-4 text-hextech-green" />{t('microReview.none')}</p>
+        <div className="mt-2 flex flex-col items-center gap-2 py-3 text-center">
+          <LineArt id="empty-moments" size={88} />
+          <p className="text-xs text-hextech-text">{t('microReview.none')}</p>
+        </div>
       </section>
     )
   }
@@ -564,7 +569,7 @@ function Excerpt({ data, moment }: { data: MicroReviewPayload; moment: CriticalM
     return (
       <div>
         <div className={frame}>
-          <iframe key={`${moment.key}@${s}`} title={t('microReview.vod.title')} src={`https://www.youtube.com/embed/${yt}?start=${s}&end=${Math.round(end)}&autoplay=1&mute=1`}
+          <iframe key={`${moment.key}@${s}`} title={t('microReview.vod.title')} src={appEmbedUrl(`https://www.youtube.com/embed/${yt}?start=${s}&end=${Math.round(end)}&autoplay=1&mute=1`)}
             className="h-full w-full" allow="autoplay; encrypted-media" allowFullScreen />
         </div>
       </div>

@@ -54,6 +54,29 @@ export default defineConfig({
     outDir: resolve(__dirname, 'dist'),
     emptyOutDir: true,
     sourcemap: false,
+    // The shared logic (src/lib, ~0.6 MB, one chunk: split further, its modules import each other in a cycle across
+    // chunks) is the biggest piece once the pages are lazy and the libraries and languages have their own chunks.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        // 07/12 (audit v2): the libraries in chunks of their own, cached across deployments (the pages are lazy in main.tsx).
+        manualChunks(id) {
+          // The two UI languages (about 0.5 MB each, data only): one chunk each, out of the app's code.
+          // Vite hands ids with forward slashes on every OS.
+          const locale = /\/i18n\/locales\/(en|fr)\.json$/.exec(id)
+          if (locale) return 'locale-' + locale[1]
+          // The shared logic every page imports through web/src/api.ts: the review rules and constants, then the rest.
+          if (/\/src\/lib\/(microReview|constants)\//.test(id)) return 'app-rules'
+          if (/\/src\/lib\//.test(id)) return 'app-lib'
+          if (!id.includes('/node_modules/')) return undefined
+          if (/\/node_modules\/@supabase\//.test(id)) return 'vendor-supabase'
+          if (/\/node_modules\/(recharts|d3-[^/]+|victory-vendor)\//.test(id)) return 'vendor-charts'
+          if (/\/node_modules\/@radix-ui\//.test(id)) return 'vendor-radix'
+          if (/\/node_modules\/(i18next|react-i18next)\//.test(id)) return 'vendor-i18n'
+          return 'vendor'
+        },
+      },
+    },
   },
   server: { port: 5180 },
 })

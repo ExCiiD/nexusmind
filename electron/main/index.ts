@@ -48,7 +48,8 @@ import { registerReviewProgressHandlers } from './ipc/reviewProgress.ipc'
 import { catchUpRecentGames } from './gameCatchUp'
 import { registerRealtimeHandlers } from './cloud/realtime'
 import { installPerfLog } from './perfLog'
-import { registerPreferencesHandlers } from './ipc/preferences.ipc'
+import { getMicProcessing, registerPreferencesHandlers } from './ipc/preferences.ipc'
+import { DEFAULT_MIC_PROCESSING } from '../../src/lib/micProcessingPref'
 import { withRiotPriority } from './riotPriority'
 import { registerAccountHandlers } from './ipc/account.ipc'
 import { initAccountRegions, registerAccountRegionHandlers } from './accountRegions'
@@ -59,6 +60,7 @@ import { registerExternalReviewHandlers } from './ipc/externalReview.ipc'
 import { registerShareHandlers } from './ipc/share.ipc'
 import { registerCoachingHandlers } from './ipc/coaching.ipc'
 import { registerYoutubeHandlers } from './ipc/youtube.ipc'
+import { registerYoutubeRelay } from './youtubeRelay'
 import { queueAutoUpload, queueSessionPov, registerYoutubeAutoUpload } from './youtubeAutoUpload'
 import { registerBackupHandlers } from './ipc/backup.ipc'
 import { registerTeamHandlers, refreshAutoTiers } from './ipc/team.ipc'
@@ -86,6 +88,10 @@ import { registerCloudHandlers } from './ipc/cloud.ipc'
 import { isCloudConfigured, getSupabase, retryPendingSecretDeletes } from './cloud/supabase'
 import { listMyLiveSessions, reportSessionGame } from '../../src/lib/teamSessionsCore'
 import { uploadTeamMatchJson } from './teamMatchUpload'
+import { afterSessionGame, setTeamPromptSender } from './unplannedTeamSession'
+import { startTeamRoflScheduler, sweepSoon as sweepTeamRoflsSoon } from './teamRofl'
+import { registerTeamRoflHandlers } from './ipc/teamRofl.ipc'
+import { reportableLiveSessions } from '../../src/lib/unplannedTeamSessionCore'
 import { startSessionAutoClose } from './sessionAutoClose'
 import { minimapGameStarted, startMinimapReader, stopMinimapReader } from './minimap/minimapReader'
 import { startMatchCachePurge } from './matchCachePurge'
@@ -98,7 +104,14 @@ import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
 import { registerTeamFollowupHandlers } from './ipc/teamFollowup.ipc'
 import { registerTournamentsHandlers } from './ipc/tournaments.ipc'
+import { registerTournamentCardsHandlers } from './ipc/tournamentCards.ipc'
+import { registerPlayerProfileHandlers } from './ipc/playerProfile.ipc'
+import { installStaffXpHook, registerStaffXpHandlers, startStaffXpSync } from './staffXp'
+import { registerBracketDeepLink } from './bracketDeepLink'
 import { registerSessionPovsHandlers } from './ipc/sessionPovs.ipc'
+import { registerTeamMistakeLabHandlers } from './ipc/teamMistakeLab.ipc'
+import { registerReviewDismissalsHandlers } from './ipc/reviewDismissals.ipc'
+import { startTeamLabSchedule } from './teamLabPublish'
 import { registerExternalRoflHandlers } from './ipc/externalRofl.ipc'
 import { registerReplayKeepHandlers } from './ipc/replayKeep.ipc'
 import { resumeReplayKeep } from './replayKeep'
@@ -117,6 +130,12 @@ import { registerFeedbackHandlers } from './ipc/feedback.ipc'
 import { registerNotificationsHandlers } from './ipc/notifications.ipc'
 import { registerTeamShareHandlers } from './ipc/teamShare.ipc'
 import { registerLftHandlers } from './ipc/lft.ipc'
+import { registerPersonalReviewHandlers } from './ipc/personalReview.ipc'
+import { registerMatchupsHandlers } from './ipc/matchups.ipc'
+import { registerInputDisplayHandlers } from './ipc/inputDisplay.ipc'
+import { discardInputTrack, saveInputTrack, startInputCapture, stopInputCapture } from './inputCapture'
+import { startMatchupRunesWatcher } from './matchupRunes'
+import { startMatchupLive } from './matchupLive'
 import { registerAnalystHandlers } from './ipc/analyst.ipc'
 import { seedBuiltInMistakeTags } from './seeds/mistakeTags'
 import { isMediaPathAllowed } from './mediaAccess'
@@ -305,6 +324,7 @@ async function finalizeStoppedRecording(initialStopPath: string): Promise<void> 
 
   if (fileSize === 0) {
     console.warn(`[main] Recording file empty or missing — skipping DB persist: ${finalPath}`)
+    discardInputTrack()
     activeRecorder.clearPendingRecording()
     mainWindow?.webContents.send('recording:failed', { reason: 'empty_file', filePath: finalPath })
     return
@@ -341,6 +361,7 @@ async function finalizeStoppedRecording(initialStopPath: string): Promise<void> 
   // post-timeout, treat it as failed.
   if (finalPath.toLowerCase().endsWith('.webm')) {
     console.warn(`[main] Refusing to persist raw .webm — remux likely failed: ${finalPath}`)
+    discardInputTrack()
     activeRecorder.clearPendingRecording()
     mainWindow?.webContents.send('recording:failed', { reason: 'remux_timeout', filePath: finalPath })
     return
@@ -349,6 +370,8 @@ async function finalizeStoppedRecording(initialStopPath: string): Promise<void> 
   if (!probe.ok) {
     console.warn(`[main] Recording never became readable — persisting anyway but UI will need a retry: ${finalPath}`)
   }
+  // 10/12 « Affichage des inputs »: the keys / mouse track beside the final video (nothing when the capture was off).
+  saveInputTrack(finalPath)
 
   // Compute startOffsetSec from file birthtime vs derived game start.
   // The game-start derivation lives in onGameEnd (we don't have matchData
@@ -421,6 +444,10 @@ async function afterGameEnriched(info: { gameId: string; matchId: string; win: b
     },
   }).catch((err) => console.warn('[main] post-game analysis failed:', (err as Error)?.message))
   reportGameToLiveTeamSessions(info).catch((err) => console.warn('[main] reportGameToLiveTeamSessions failed:', (err as Error)?.message))
+  // 10/12 sessions d'équipe non planifiées: a linked session sends its game; an automatic one may ask the question.
+  void afterSessionGame(info.gameId, info.matchId)
+  // 10/12 team .rofl replays: the session's responsible downloads the replay a few minutes later (teamRofl.ts).
+  sweepTeamRoflsSoon()
 }
 
 /**
@@ -465,7 +492,8 @@ async function reportGameToLiveTeamSessions(info: { matchId: string; queueType: 
   if (!isCloudConfigured()) return
   try {
     const sb = getSupabase()
-    const liveSessions = await listMyLiveSessions(sb)
+    // 10/12: never an unplanned session (its own players' linked sessions feed it, unplannedTeamSession.ts).
+    const liveSessions = reportableLiveSessions(await listMyLiveSessions(sb))
     for (const session of liveSessions) {
       const filter = session.queueFilter
       if (filter === 'scrim' && info.queueType !== 'custom') continue
@@ -563,6 +591,8 @@ async function bootstrap() {
   traceStartup(`bootstrap (version ${app.getVersion()}, argv ${process.argv.slice(1).join(' ')})`)
   // AUDIT_PERF_2 gain 0: NEXUSMIND_PERF_LOG=1 times every IPC handler and network call (off: nothing patched).
   installPerfLog()
+  // 10/12 (audit v2 « Error 153 »): the in-app YouTube player page, for the packaged file:// renderer (youtubeRelay.ts).
+  registerYoutubeRelay()
   // Serve local video files via nxm:// with proper Range/206 support for seeking.
   // net.fetch('file://') does NOT honour Range headers, so we read the file ourselves.
   protocol.handle('nxm', async (request) => {
@@ -668,6 +698,9 @@ async function bootstrap() {
   // The last Riot match lists, so the first screens after a restart do not wait for Riot (matchIdsCache.ts).
   initMatchIdsPersistence(join(app.getPath('userData'), 'match-ids-cache.json'))
 
+  // 06/12: staff XP — the listed channels pay XP after success (staffXp.ts); must wrap ipcMain.handle before any register.
+  installStaffXpHook()
+  registerStaffXpHandlers()
   registerAuthHandlers()
   registerSessionHandlers()
   registerReviewHandlers()
@@ -681,6 +714,9 @@ async function bootstrap() {
   initAccountRegions().catch((err) => console.warn('[regions] init failed:', (err as Error)?.message))
   registerRecordingHandlers()
   registerRoflHandlers()
+  // 10/12 team .rofl replays: the sheet's replay strip and the coach's recorded review; periodic sweep and purge.
+  registerTeamRoflHandlers()
+  startTeamRoflScheduler()
   registerExternalReviewHandlers()
   registerShareHandlers()
   registerCoachingHandlers()
@@ -706,7 +742,13 @@ async function bootstrap() {
   registerTryoutsHandlers()
   registerTeamFollowupHandlers()
   registerTournamentsHandlers()
+  registerTournamentCardsHandlers()
+  registerPlayerProfileHandlers()
+  // 06/12: the browser extension's ascend://bracket-import links (shown on the confirmation screen, never written as is).
+  registerBracketDeepLink(() => mainWindow)
   registerSessionPovsHandlers()
+  registerTeamMistakeLabHandlers()
+  registerReviewDismissalsHandlers()
   registerExternalRoflHandlers()
   // 03/12: « Garder en vidéo »: a queue left with waiting replays goes on (one at a time, only with an idle client).
   // Not shipped in beta.36 (src/lib/featureFlags.ts).
@@ -724,6 +766,13 @@ async function bootstrap() {
   registerNotificationsHandlers()
   registerTeamShareHandlers()
   registerLftHandlers()
+  registerPersonalReviewHandlers()
+  registerMatchupsHandlers()
+  registerInputDisplayHandlers()
+  // « Fiches matchup »: the automatic rune import in champ select runs only when the player turned it on (off by default).
+  void startMatchupRunesWatcher()
+  // « Fiches matchup » on the second screen: asks once by default, polls nothing when the setting is off.
+  void startMatchupLive(() => mainWindow)
   registerAnalystHandlers()
   registerRealtimeHandlers()
   registerPreferencesHandlers()
@@ -926,6 +975,7 @@ async function bootstrap() {
           audioDesktopDevice: user.recordAudioDesktopDevice,
           audioMicEnabled: micEnabled,
           audioMicDevice: micDeviceName,
+          micProcessing: await getMicProcessing().catch(() => DEFAULT_MIC_PROCESSING),
         }
 
         // Abort any previous pending timer (should not happen in practice since
@@ -954,6 +1004,8 @@ async function bootstrap() {
             if (path) {
               mainWindow?.webContents.send('recording:started')
               console.log('[main] Recording started →', path)
+              // 10/12 « Affichage des inputs »: only when the player turned it on; the video's first frame is now.
+              void startInputCapture(Date.now())
               // Settings → Recording → "arrière-plan": out of the game's way until onGameRawEnd.
               if (inBackground) enterRecordingBackground(mainWindow)
             } else {
@@ -991,8 +1043,10 @@ async function bootstrap() {
       }
 
       const activeRecorder = getActiveRecorder()
+      // The input hook stops with the game, before anything else (never a key read after the recording).
+      stopInputCapture()
       const initialStopPath = activeRecorder.stopRecording()
-      if (!initialStopPath) return
+      if (!initialStopPath) { discardInputTrack(); return }
 
       console.log(`[main] Recording stop signal sent → ${initialStopPath}`)
       await trackRecordingFinalize(finalizeStoppedRecording(initialStopPath))
@@ -1013,6 +1067,7 @@ async function bootstrap() {
 
   // 01/12/2026: the session routing knows the live team sessions (signed out / no cloud: none).
   setLiveTeamSessionsProvider(() => (isCloudConfigured() ? getLiveSessionsCached() : Promise.resolve([])))
+  setTeamPromptSender((ask) => { mainWindow?.webContents.send('team-prompt:ask', ask); bringToFront(mainWindow) })
   gameDetector.start()
 
   // Provisional games whose Riot lookup failed at game end (Riot slow,
@@ -1050,6 +1105,10 @@ async function bootstrap() {
   // teams' members read in the background, two minutes after start then every
   // 4 hours (weeklyAwards.ts).
   startWeeklyAwards()
+  // 06/12: staff XP read from the server (level, toasts), local XP published for the web (staffXp.ts).
+  startStaffXpSync()
+  // 05/12: the Team Mistake Lab sends this PC's team games (teamLabPublish.ts).
+  startTeamLabSchedule()
 
   // #46: my current Riot ID and puuid on my groups' memberships, 30 s after
   // start, without waiting for a screen to list the groups (cloud/collab.ts).
@@ -1073,6 +1132,8 @@ app.on('before-quit', () => {
   try { retryPendingSecretDeletes() } catch { /* retried at next launch */ }
   // 02/12 (Cyber S1): no ffmpeg of the minimap reader survives the app.
   try { stopMinimapReader() } catch { /* best effort */ }
+  // 10/12: no input hook survives the app.
+  try { stopInputCapture() } catch { /* best effort */ }
 })
 
 app.on('window-all-closed', () => {

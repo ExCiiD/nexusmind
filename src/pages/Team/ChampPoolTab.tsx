@@ -8,11 +8,12 @@
  * Tiers come from src/lib/threatCore.ts, the board's numbers from
  * src/lib/poolView.ts, the pieces from ./ChampionPoolBoard.tsx.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/useToast'
 import { useAllChampions } from '@/hooks/useAllChampions'
@@ -31,7 +32,7 @@ import {
   AddChampionDialog,
   LearningLane,
   PoolHeader,
-  GamesDistribution,
+  GamesDonut,
   TierLane,
   countsLabel,
   isPoolRole,
@@ -79,6 +80,7 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
   const [poolLoading, setPoolLoading] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
+  const [learningOpen, setLearningOpen] = useState(false)
   // Refresh from Riot: the scope dialog opens first, for the selected
   // player or for the whole team.
   const [scopeFor, setScopeFor] = useState<'member' | 'team' | null>(null)
@@ -88,6 +90,7 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
     (s) => s.jobs.find((j) => j.kind === 'autoFill' && team && j.label.includes(team.name)) ?? null,
   )
   const startAutoFillJob = useBackgroundJobsStore((s) => s.runAutoFill)
+  const cancelJob = useBackgroundJobsStore((s) => s.cancelJob)
 
   // Natural lane order (TOP → JGL → MID → ADC → SUP).
   const members = useMemo(() => [...(team?.members ?? [])].sort(compareByRole), [team?.members])
@@ -426,9 +429,9 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
                 })
               : t('team.pool.board.refresh')}
           </Button>
+          {/* Audit 10/12: « Annuler » next to the refresh, not only in the global jobs indicator. */}
+          <CancelLoadButton busy={!!runningAutoFill} onCancel={() => { if (runningAutoFill) cancelJob(runningAutoFill.id) }} />
         </PoolHeader>
-
-        <GamesDistribution summary={summary} nameOf={nameOf} />
 
         {poolLoading && roleEntries.length === 0 ? (
           <Card className="flex items-center justify-center gap-2 p-6 text-sm text-hextech-text-dim">
@@ -436,11 +439,18 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
             {t('common.loading')}
           </Card>
         ) : (
-          // Layout audit 02/12: the tiers in 2 balanced columns from 1280 px (full-width rows were mostly empty).
-          <div className="gap-3 xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid">
-            {OPEN_LANES.map((tier) => <TierLane key={tier} tier={tier} entries={groups[tier]} {...laneProps} />)}
-            <LearningLane entries={groups.learning} {...laneProps} />
-          </div>
+          // Layout audit 02/12: the tiers in 2 columns from 1280 px. 07/12 (user): the games' share as a donut, under Main
+          // and Comfort in the left column (it filled an empty area there), instead of a full-width bar above the tiers.
+          // The empty side depends on the pool and the width: the donut goes under the shorter column (measured).
+          // 10/12 (counter-audit): every block (the 4 tiers, Learning, the donut) goes to the column that makes both
+          // columns end at the same height (measured), instead of the donut alone.
+          <BalancedColumns
+            items={[
+              ...OPEN_LANES.map((tier) => ({ key: tier, node: <TierLane tier={tier} entries={groups[tier]} {...laneProps} /> })),
+              { key: 'learning', node: <LearningLane entries={groups.learning} open={learningOpen} onOpenChange={setLearningOpen} {...laneProps} /> },
+              { key: 'donut', node: <GamesDonut summary={summary} nameOf={nameOf} /> },
+            ]}
+          />
         )}
 
         <p className="text-[11px] text-hextech-text-dim">{t('team.pool.board.footnote')}</p>
@@ -465,5 +475,54 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
         />
       </div>
     </TooltipProvider>
+  )
+}
+
+const COLUMN_GAP = 12
+
+/**
+ * 07/12: two columns from 1280 px. 10/12 (counter-audit: columns ended ~110 px apart): each block goes left or right
+ * so that both columns end at the same height — every split is tried (the first block stays on the left, each column
+ * keeps the blocks' order), on the blocks' measured heights. One column below 1280 px, in order.
+ */
+function BalancedColumns({ items }: { items: { key: string; node: ReactNode }[] }) {
+  const refs = useRef<Record<string, HTMLDivElement | null>>({})
+  // Bit i set = item i in the right column. Default: alternate after the first.
+  const [mask, setMask] = useState(0)
+  const keys = items.map((x) => x.key).join('|')
+  useLayoutEffect(() => {
+    const els = items.map((x) => refs.current[x.key]).filter((el): el is HTMLDivElement => !!el)
+    const measure = () => {
+      // One column below xl (1280 px): every block on the left, in order.
+      if (!window.matchMedia('(min-width: 1280px)').matches) { setMask(0); return }
+      const hs = items.map((x) => refs.current[x.key]?.offsetHeight ?? 0)
+      const colH = (sel: (i: number) => boolean) => {
+        const parts = hs.filter((h, i) => h > 0 && sel(i))
+        return parts.reduce((a, b) => a + b, 0) + Math.max(0, parts.length - 1) * COLUMN_GAP
+      }
+      let best = 0
+      let bestDiff = Infinity
+      // The first block stays on the left: masks over the others only (even masks).
+      for (let m = 0; m < 1 << items.length; m += 2) {
+        const diff = Math.abs(colH((i) => !(m & (1 << i))) - colH((i) => !!(m & (1 << i))))
+        if (diff < bestDiff - 0.5) { best = m; bestDiff = diff }
+      }
+      setMask((prev) => (prev === best ? prev : best))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    els.forEach((el) => ro.observe(el))
+    return () => ro.disconnect()
+    // A block that changes column is a new element: observe again after each split (`mask`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run when the set of blocks changes, not their nodes.
+  }, [keys, mask])
+  const block = (x: { key: string; node: ReactNode }) => (
+    <div key={x.key} ref={(el) => { refs.current[x.key] = el }} className="empty:hidden">{x.node}</div>
+  )
+  return (
+    <div className="grid items-start gap-3 xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-3">{items.filter((_, i) => !(mask & (1 << i))).map(block)}</div>
+      <div className="flex min-w-0 flex-col gap-3 empty:hidden">{items.filter((_, i) => !!(mask & (1 << i))).map(block)}</div>
+    </div>
   )
 }

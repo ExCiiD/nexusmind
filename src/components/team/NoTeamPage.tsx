@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { LftDialog } from '@/components/lft/LftDialog'
 import type { SoloLft } from '@/lib/organisation'
 import type { Team } from '@/lib/ipc'
+import { LineArt } from '@/components/art/LineArt'
 
 const card = 'flex flex-col gap-3 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-4'
 
@@ -41,9 +42,12 @@ export function NoTeamPage() {
 
   return (
     <div className="space-y-4 py-4 animate-fade-in">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('noTeam.title')}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-hextech-text">{t('noTeam.subtitle')}</p>
+      <div className="flex items-center gap-5">
+        <LineArt id="empty-team" size={96} />
+        <div>
+          <h1 className="font-display text-2xl font-bold text-hextech-gold-bright">{t('noTeam.title')}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-hextech-text">{t('noTeam.subtitle')}</p>
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <form className={card} onSubmit={(e) => { e.preventDefault(); if (code.trim() && joinRiotId) void run('join', async () => { await window.api.collabJoin(code.trim(), localRiotId ? null : joinRiotId); toast({ title: t('coaching.groups.joined'), variant: 'gold' }) }) }}>

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, ExternalLink, Loader2, Pencil, ShieldCheck, Timer, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey } from '@/lib/collab'
@@ -236,12 +237,14 @@ function CorrectForm({ answer, groupId, onDone }: { answer: CloudMicroAnswer; gr
   }
   return (
     <div className="mt-2 space-y-2 rounded-lg bg-hextech-black/20 p-2.5">
-      <label className="block text-[11px] text-hextech-text-dim" htmlFor={`cm-${answer.id}`}>{t('coachMicro.correctTo')}</label>
-      <select id={`cm-${answer.id}`} value={choice} onChange={(e) => setChoice(e.target.value)}
-        className="h-8 w-full rounded-md border border-hextech-border-dim bg-hextech-elevated px-2 text-xs text-hextech-text-bright">
-        <option value="justified">{t('microReview.justifiedOutcome')}</option>
-        {tags.map((tg) => <option key={tg.slug} value={tg.slug}>{tagLabel(t, tg.slug, tg.label)}</option>)}
-      </select>
+      <p className="block text-[11px] text-hextech-text-dim" id={`cm-${answer.id}`}>{t('coachMicro.correctTo')}</p>
+      <Select value={choice} onValueChange={setChoice}>
+        <SelectTrigger aria-labelledby={`cm-${answer.id}`} className="h-8 px-2 text-xs"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="justified">{t('microReview.justifiedOutcome')}</SelectItem>
+          {tags.map((tg) => <SelectItem key={tg.slug} value={tg.slug}>{tagLabel(t, tg.slug, tg.label)}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('coachMicro.notePlaceholder')} className="text-xs" />
       <div className="flex justify-end"><Button size="sm" disabled={saving} onClick={save}>{saving && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}{t('coachMicro.save')}</Button></div>
     </div>

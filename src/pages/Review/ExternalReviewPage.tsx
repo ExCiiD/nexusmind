@@ -13,6 +13,11 @@ import { RecordingMediaPanel } from '@/components/Recording/RecordingMediaPanel'
 import { Loader2, Check, Link2, Trash2, Square, Save } from 'lucide-react'
 import { ShareButton } from '@/components/Share/ShareButton'
 import { formatMs, parseMmSs, toNxmUrl } from '@/lib/mediaCore'
+import { parseYouTubeUrl } from '@/lib/youtubeEmbed'
+import { cn } from '@/lib/utils'
+import { YouTubeReviewPanel } from './YouTubeReviewPanel'
+import { metaOfMatchData } from '@/lib/sharedReviewsCore'
+import { CoachNotesCard, useMyCoachNotes } from '@/components/Share/coachNotes'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -109,6 +114,11 @@ export function ExternalReviewPage() {
     try { return JSON.parse(review.selectedKpiIds ?? '[]') } catch { return [] }
   }, [review])
 
+  // 07/12: a review of a YouTube video plays it here (a linked local file still wins: it has clips and markers).
+  const youtube = useMemo(() => parseYouTubeUrl(review?.youtubeUrl), [review?.youtubeUrl])
+  // 10/12: once sent to the coach, their notes show here and arrive on their own (Realtime).
+  const { notes: coachNotes } = useMyCoachNotes('external', review?.id)
+
   // ── Handlers ─────────────────────────────────────────────────────────────
 
   const handleSave = async () => {
@@ -151,7 +161,7 @@ export function ExternalReviewPage() {
   const handleDelete = async () => {
     if (!id) return
     await window.api.deleteExternalReview(id)
-    navigate('/review')
+    navigate('/review?tab=external')
   }
 
   // Clip editing
@@ -208,13 +218,7 @@ export function ExternalReviewPage() {
 
   if (!review) return null
 
-  return (
-    <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <ExternalReviewHeader review={review} onDelete={handleDelete} />
-        </div>
+  const shareButton = (
         <ShareButton
           className="shrink-0 mt-1"
           data={{
@@ -236,7 +240,87 @@ export function ExternalReviewPage() {
             timelineNotes,
             freeText,
           }}
+          // 10/12: « Envoyer au coach » (the coach sees it in Coaching › Review VOD, with the YouTube player).
+          coach={{
+            source: 'external',
+            localRef: review.id,
+            title: review.title,
+            youtubeUrl: review.youtubeUrl ?? null,
+            notes: timelineNotes,
+            analysis: freeText,
+            matchId: typeof matchData?.matchId === 'string' ? matchData.matchId : null,
+            meta: metaOfMatchData(matchData),
+          }}
         />
+  )
+  const kpiForm = objectiveIds.length > 0 && selectedKpiIds.length > 0 && (
+    <DynamicKPIForm
+      objectiveIds={objectiveIds}
+      scores={kpiScores}
+      onChange={(kpiId, score) => setKpiScores((prev) => ({ ...prev, [kpiId]: score }))}
+      selectedKpiIds={selectedKpiIds}
+    />
+  )
+  const saveButton = (full: boolean) => (
+    <Button onClick={handleSave} disabled={saving} size={full ? 'lg' : 'sm'} className={full ? 'w-full' : 'mt-1 shrink-0 gap-1.5'}>
+      {saving ? <Loader2 className={cn('h-4 w-4 animate-spin', full && 'mr-2')} aria-hidden /> : <Check className={cn('h-4 w-4', full && 'mr-2')} aria-hidden />}
+      {saved ? t('externalReview.page.savedButton') : t('externalReview.page.save')}
+    </Button>
+  )
+
+  // 07/12 (audit v2: the YouTube review scrolled 112 to 429 px): a review of a YouTube video fits the page — header with
+  // Share and Save, then the player and its note box, the notes and the analysis (KPI, summary) as tabs beside it.
+  if (youtube && !review.filePath) {
+    return (
+      <div className="flex flex-col gap-3 animate-fade-in lg:h-full lg:min-h-[560px]">
+        <div className="flex shrink-0 items-start justify-between gap-3">
+          <div className="min-w-0 flex-1"><ExternalReviewHeader review={review} onDelete={handleDelete} /></div>
+          {shareButton}
+          {saveButton(false)}
+        </div>
+        <YouTubeReviewPanel
+          className="min-h-0 flex-1"
+          video={youtube}
+          notes={timelineNotes}
+          onChange={setTimelineNotes}
+          coachNotes={coachNotes}
+          analysis={(
+            // The summary fills the panel (room to write); the KPI scores, when the review has some, sit above it.
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+              {kpiForm}
+              <p className="text-xs text-ink-low">{t('externalReview.page.thoughtsDesc')}</p>
+              <Textarea
+                placeholder={t('externalReview.page.thoughtsPlaceholder')}
+                aria-label={t('externalReview.page.thoughts')}
+                value={freeText}
+                onChange={(e) => setFreeText(e.target.value)}
+                className="min-h-[120px] flex-1 resize-none"
+              />
+            </div>
+          )}
+          localOnly={(
+            // What needs the local file, said once instead of broken buttons.
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed border-rule px-3 py-1.5">
+              <p className="min-w-0 flex-1 text-xs text-ink-low">{t('externalReview.youtube.localOnly')}</p>
+              <Button variant="outline" size="sm" onClick={handleLinkFile} disabled={linkingFile} className="h-8 gap-1.5">
+                {linkingFile ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
+                {t('externalReview.page.linkFile')}
+              </Button>
+            </div>
+          )}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <ExternalReviewHeader review={review} onDelete={handleDelete} />
+        </div>
+        {shareButton}
       </div>
 
       {/* Video + clip controls */}
@@ -345,6 +429,9 @@ export function ExternalReviewPage() {
         />
       )}
 
+      {/* 10/12: the coach's notes once the review was sent to them. */}
+      <CoachNotesCard source="external" localRef={review.id} />
+
       {/* Timeline notes */}
       <TimelineNoteInput
         notes={timelineNotes}
@@ -353,14 +440,7 @@ export function ExternalReviewPage() {
       />
 
       {/* KPI form — only when objectives are set */}
-      {objectiveIds.length > 0 && selectedKpiIds.length > 0 && (
-        <DynamicKPIForm
-          objectiveIds={objectiveIds}
-          scores={kpiScores}
-          onChange={(kpiId, score) => setKpiScores((prev) => ({ ...prev, [kpiId]: score }))}
-          selectedKpiIds={selectedKpiIds}
-        />
-      )}
+      {kpiForm}
 
       {/* Free text */}
       <Card>
@@ -380,10 +460,7 @@ export function ExternalReviewPage() {
       </Card>
 
       {/* Save */}
-      <Button onClick={handleSave} disabled={saving} size="lg" className="w-full">
-        {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : <Check className="h-4 w-4 mr-2" aria-hidden />}
-        {saved ? t('externalReview.page.savedButton') : t('externalReview.page.save')}
-      </Button>
+      {saveButton(true)}
     </div>
   )
 }

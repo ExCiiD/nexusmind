@@ -13,8 +13,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=130a4ec32d">
-<script src="/assets/site.js?v=fd012e2a69" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=c6d8b1ec88">
+<script src="/assets/site.js?v=ef2163ef80" defer></script>
 </head>
 <body class="is-legal">
 <a class="skip" href="#main">Skip to content</a>
@@ -37,7 +37,7 @@
 <main id="main" tabindex="-1">
 <article class="legal wrap">
 <h1>Privacy Policy</h1>
-<p class="meta">Version 0.4 · updated November 29, 2026 · applies to the desktop application, the web app and this website</p>
+<p class="meta">Version 0.5 · updated December 6, 2026 · applies to the desktop application, the web app and this website</p>
 
 <h2>1. Who is responsible for your data</h2>
 <p>Ascend is published by ExCiiD, Réunion, France. Contact for any question about your data: <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
@@ -66,12 +66,14 @@
     <tr><td>Wellbeing check-ins (energy, mood, sleep, optional note)</td><td>Only if you fill them in <strong>and</strong> have agreed to their storage (see § 3a)</td><td>Your own tracking; shared with a group's staff <strong>only</strong> if you enable it for that group. The staff may get an alert if your gaming load is high and your mood drops several days in a row, only if you share both your statistics <strong>and</strong> your wellbeing with that group.</td></tr>
     <tr><td>Notifications</td><td>Depending on group activity</td><td>Let you know (comment received, goal assigned, scrim reminder).</td></tr>
     <tr><td>Bug reports and suggestions</td><td>When you send one</td><td>Fix and improve the app. Technical diagnostics are attached only if you tick the box, and are scrubbed of personal data.</td></tr>
-    <tr><td>Discord user ID and linked channel</td><td>If your team uses the Discord bot and you link your account</td><td>Answer bot commands (schedule, availability, scrims). If you are on the staff and have linked your account, the bot may also send you direct messages about players' absences and returns. The bot's schedule commands are visible to the members of the Discord server linked to the team.</td></tr>
+    <tr><td>Discord user ID and linked channel</td><td>If your team uses the Discord bot and you link your account</td><td>Answer bot commands (schedule, availability, scrims). If you are on the staff and have linked your account, the bot may also send you direct messages about players' absences and returns, and about possible unavailabilities reported in wellbeing check-ins (never the state or its value). A player who linked their account may get the “Feeling better?” question by direct message (§ 3a). The bot's schedule commands are visible to the members of the Discord server linked to the team.</td></tr>
     <tr><td>Beta access request: Riot ID, region, main role, contact (Discord username or email address), optional message, date of your consent</td><td>When you fill in the "Request access" form on this website</td><td>Replying to you and sending you an invite code, based on your consent (checkbox). A notice is posted in a private Discord channel of the Ascend team with your Riot ID, region and role only; your contact and message stay in our database. To limit abuse we keep a keyed hash (HMAC) of your IP address (for an IPv6 address, of its /64 prefix), never the address itself.</td></tr>
     <tr><td>Riot API requests (Riot ID, match IDs)</td><td>Whenever game data is fetched</td><td>Passed through our relay, which adds the API key and rate-limits each account.</td></tr>
+    <tr><td>Your team's tournaments and their opponents: team names, scores, bracket and groups, and for the teams yours may meet, their players' Riot ID and role</td><td>If the staff imports a tournament from a public page (Toornament, Leamateur or another site: through the page's link, read by our Cloudflare relay, through the Ascend browser extension or a copy-paste) or enters it by hand</td><td>Preparing the team's matches (opponent of the day, OP.GG, scouting). This information is already published by the tournament organizer. Ascend reads it only when the staff asks, one page at a time, and, at each import, keeps the roster only of the teams yours can still meet at that point.</td></tr>
   </tbody>
 </table>
 <p>Legal basis: performance of the service you request (GDPR Article 6(1)(b)). Wellbeing check-ins are health data: both their <strong>storage</strong> and their <strong>sharing</strong> with a group rely on your explicit consent (Article 9(2)(a)), which you can withdraw at any time.</p>
+<p>For a tournament's opposing players, who may not have an Ascend account, the legal basis is the team's legitimate interest in preparing its matches (GDPR Article 6(1)(f)). This data comes from the tournament's public pages; a player can ask for its deletion at exciid501@gmail.com.</p>
 
 <h2>3a. Wellbeing check-ins: your consent</h2>
 <ul>
@@ -79,6 +81,7 @@
   <li>Sharing with a group's staff is a <strong>second</strong>, separate agreement, given group by group (<em>Sharing settings</em>).</li>
   <li>You can withdraw your agreement at any time in <em>Settings → Privacy</em>: your check-ins are then <strong>deleted</strong> from your account and immediately stop being visible to groups.</li>
   <li>Ascend never uses this data for anything other than your own tracking and your staff's, when you have chosen so.</li>
+  <li><strong>Alerts on the planning.</strong> The scale goes from 0 (at its lowest) to 5. If you enter 2 or less, the coach and managers of the groups you <strong>share</strong> your wellbeing with get a suggestion (for example to move a scrim) naming the state and its value. If you enter 0 within the 48 hours before an event you take part in, that event is greyed in the planning and the coach and managers (the owner when there is no manager) are told: with the state and its value if you share your wellbeing with that group, otherwise <strong>only “possible unavailability”</strong>, with no details. The messages that follow (cancellation, sub, return) never tell the staff whether you feel better: only that you are still unavailable, have not confirmed, or are available again. The day before, Ascend asks you whether you feel better, in the app and, if you linked Discord, by direct message. If you answer “Yes”, the event goes back to normal at once. If you answer “No” or do not answer by the time shown, a scrim is cancelled (the staff is told beforehand and can keep it) and, whatever the event, the staff is told a sub is needed. Discord messages never contain the state or its value. Before you save a 0, the app shows you what each group's staff will see. These alerts are deleted 30 days after the event; withdrawing your consent deletes them at once, along with every notification of these alerts, and turning sharing off for a group deletes that group's.</li>
 </ul>
 
 <h2>4. What never leaves your computer</h2>
@@ -86,6 +89,7 @@
   <li><strong>Videos</strong> of your games, clips and thumbnails, except the ones you publish on YouTube (§ 4a).</li>
   <li><strong>The Riot match cache</strong> and detailed statistics computed from it.</li>
   <li><strong>Outside replays</strong> (.rofl files of other teams or tournaments) you import to build a sheet: Ascend does not copy the file, keeps on your PC the end-of-game statistics and the file's path, size and fingerprint, and sends nothing to Ascend or anyone else. CSV and PDF exports are saved where you choose.</li>
+  <li><strong>The Ascend browser extension</strong> reads only the tab you ask it to read, when you click, and passes the result to the application installed on your computer. It has no access to any other site or tab, sends nothing to Ascend or anyone, and drops e-mail addresses and phone numbers shown on the page. Nothing is saved in the group before the staff confirms.</li>
   <li><strong>Debrief audio</strong>: transcription is done by a model running on your PC.</li>
   <li>Personal Discord webhooks and per-PC settings (recording folder, quality, appearance).</li>
 </ul>
@@ -101,7 +105,9 @@
 <ul>
   <li><strong>Only you</strong>, by default.</li>
   <li><strong>A group's staff</strong> (coach, analyst, manager) sees your reviews, micro-reviews and statistics only if you share those categories with that group.</li>
+  <li><strong>Groups created with a team link (beta).</strong> The Ascend team account that created the group stays a member during the beta, with a staff role (analyst by default), even after handing over the owner role. Like the rest of the staff, it sees what you share with the staff (wellbeing, reviews, notes and statistics), according to your sharing settings. The app tells you so in that group; you can withdraw that sharing at any time, and the group's owner can remove that account.</li>
   <li><strong>Your teammates</strong> see team data (schedule, scrims, drafts, published champion pools, meeting attendance, session feedback, weekly awards) and the Riot IDs of your linked secondary accounts, never your personal reviews.</li>
+  <li><strong>Group members</strong> see the team's tournaments, including imported opposing rosters, never outside the group.</li>
   <li><strong>Without signing in</strong>: anyone who has a shared report link, the calendar subscription address or the team logo's address. The staff can revoke the first two at any time.</li>
   <li>You can leave a group or withdraw sharing at any time; access stops immediately.</li>
 </ul>
@@ -109,7 +115,7 @@
 <h2>6. Hosting providers and recipients</h2>
 <ul>
   <li><strong>Supabase</strong>: accounts, sync, backups, group features, team logos, shared reports and calendars. Hosted in the European Union / Switzerland (Zurich region).</li>
-  <li><strong>Cloudflare</strong>: Riot Games API relay, web app, Discord bot and this website (global network).</li>
+  <li><strong>Cloudflare</strong>: Riot Games API relay, reading public tournament pages (Leamateur, Toornament) when the staff imports a tournament from its link, web app, Discord bot and this website (global network).</li>
   <li><strong>Riot Games</strong>: receives the necessary API requests, under its own privacy policy.</li>
   <li><strong>Discord</strong>: if you use that integration, and for beta access requests: a notice (Riot ID, region, role) in a private channel of the Ascend team.</li>
   <li><strong>YouTube (Google)</strong>: only if you connect YouTube and publish a video there (§ 4a).</li>
@@ -127,6 +133,9 @@
   <li>Wellbeing check-ins: until you withdraw your consent or delete your account.</li>
   <li>Shared reports and calendar addresses: until the staff revokes them, or the group is deleted.</li>
   <li>Riot relay technical logs: the hosting provider's standard retention; Ascend does not store the requests.</li>
+  <li>Opposing teams' rosters in a tournament (Riot ID and role): deleted 6 months after the tournament ends; team names and results stay in the group's history.</li>
+  <li>Scouted opposing teams (sheets, scouted rosters and champions) and opponent dossiers: deleted automatically 1 month after their last change; a scrim planned against a team keeps its sheet until a month after that scrim.</li>
+  <li>A link received from the browser extension: kept at most 10 minutes on your computer, then erased, whether used or not.</li>
   <li>Relay cache of Riot games: 90 days.</li>
   <li>Bug reports: until handled, and deleted on request.</li>
   <li>Beta access requests: 6 months, then deleted automatically; the IP address hash is erased after 2 days. The Discord notice (Riot ID, region, role) is deleted automatically by our bot before the request itself. You can ask for earlier deletion.</li>
@@ -151,7 +160,7 @@
 <p>Encrypted connections (HTTPS), desktop session protected by the Windows keychain, row-level access control on the server (everyone only reads what is meant for or shared with them), Riot API key never present in the application. Public links (reports, calendar) rely on long random tokens: only share them with the people concerned.</p>
 
 <h2>11. Changes</h2>
-<p>This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.3 is one: it will be announced in the app the first time you open it after its publication.</p>
+<p>This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.5 is one: it will be announced in the app the first time you open it after its publication.</p>
 
 <h2>Riot Games notice</h2>
 <p>Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
@@ -159,7 +168,7 @@
 
 
 </main>
-<footer class="foot">
+<footer class="foot foot-art">
   <div class="wrap">
     <div class="foot-row">
       <p class="brand" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></p>

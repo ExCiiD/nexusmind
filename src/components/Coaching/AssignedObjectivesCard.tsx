@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Check, Flag, X } from 'lucide-react'
+import { Flag, X } from 'lucide-react'
+import { DoneCheck } from '@/components/ui/game-controls'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
@@ -58,7 +59,11 @@ export function AssignedObjectivesCard({ onUse, planLink = false }: {
       </CardHeader>
       <CardContent className="space-y-3">
         {items.map((a) => (
-          <div key={a.id} className="rounded-lg border border-hextech-border-dim p-3 text-sm">
+          <div key={a.id} className="rounded-lg border border-hextech-border-dim p-3 text-sm" data-testid="assigned-objective">
+            {/* 10/12 (user: no generic forms): « Fait » is the round check that lights up, « Ignorer » a quiet cross. */}
+            <div className="flex items-start gap-2.5">
+            <DoneCheck checked={false} onCheckedChange={() => { void setStatus(a, 'done') }} label={t('coaching.assigned.done')} className="mt-0.5" />
+            <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {assignedLabels(a, label).map((name) => (
                 <span key={name} className="rounded bg-hextech-gold/10 px-2 py-0.5 text-hextech-gold">{name}</span>
@@ -68,18 +73,16 @@ export function AssignedObjectivesCard({ onUse, planLink = false }: {
                 {a.dueDate && ` · ${t('coaching.assigned.due', { date: new Date(a.dueDate).toLocaleDateString(i18n.language) })}`}
               </span>
             </div>
-            {a.note && <p className="mt-2 whitespace-pre-wrap text-hextech-text">{a.note}</p>}
-            <div className="mt-2 flex flex-wrap gap-2">
-              {/* A written objective (03/12) has no automatic measure: no session on it. */}
-              {onUse && !isCustomAssignment(a) && (
-                <Button size="sm" onClick={() => onUse(a.objectiveIds, a.note, a.id)}>{t('coaching.assigned.use')}</Button>
-              )}
-              <Button size="sm" variant="outline" className="gap-1" onClick={() => setStatus(a, 'done')}>
-                <Check className="h-3.5 w-3.5" />{t('coaching.assigned.done')}
-              </Button>
-              <Button size="sm" variant="ghost" className="gap-1" onClick={() => setStatus(a, 'dismissed')}>
-                <X className="h-3.5 w-3.5" />{t('coaching.assigned.dismiss')}
-              </Button>
+            {a.note && <p className="mt-1.5 whitespace-pre-wrap text-hextech-text">{a.note}</p>}
+            {/* A written objective (03/12) has no automatic measure: no session on it. */}
+            {onUse && !isCustomAssignment(a) && (
+              <Button size="sm" className="mt-2" onClick={() => onUse(a.objectiveIds, a.note, a.id)}>{t('coaching.assigned.use')}</Button>
+            )}
+            </div>
+            <button type="button" onClick={() => { void setStatus(a, 'dismissed') }} aria-label={t('coaching.assigned.dismiss')} title={t('coaching.assigned.dismiss')}
+              className="-mr-1 -mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-low hover:bg-raised hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
             </div>
           </div>
         ))}

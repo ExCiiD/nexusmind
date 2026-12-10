@@ -1,0 +1,56 @@
+Home
+Fixtures
+Ranking
+Playoffs
+Tournaments
+Teams
+Create team
+Log inRegister
+RANKING
+OUATventure Saison 22
+Division 1
+option 1A, selected. Select is focused ,type to refine list, press Down to open the menu,
+1A
+#	Team	Wins	Losses
+
+1	
+Origins Nebula
+	5	0
+
+2	
+Vieux rouillés
+	3	2
+
+3	
+Looney Clowns
+	3	2
+
+4	
+GENESIS PULSAR
+	2	3
+
+5	
+La Chapelle Flistine
+	1	4
+
+6	
+Expedition 60
+	1	4
+Partners
+
+The League of Legends competition where you can learn, compete and win.
+
+The competition where you can take your first steps.
+
+Terms and Conditions
+Privacy Policy
+Cookie Policy
+Subscribe to our newsletter
+
+Get the latest news and updates from LEA
+
+Subscribe
+
+LEA © 2023
+
+LEA isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

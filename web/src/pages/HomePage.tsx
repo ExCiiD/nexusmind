@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import { useCollab } from '@/hooks/useCollab'
+import { useMinWidth } from '@/hooks/useMinWidth'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import type { ReviewComment } from '@/lib/collab'
 import { useNextScrim } from '@/components/team/NextScrimBand'
@@ -27,6 +28,7 @@ export function HomePage() {
   const [scrims, setScrims] = useState<Scrim[]>([])
   const team = groups.find((g) => g.kind === 'team') ?? groups[0] ?? null
   const next = useNextScrim(team?.id)
+  const wideHome = useMinWidth(1280)
   // v2/29: the team's form over its last 10 games together and its costliest recurring mistake (contract § 7).
   const [home, setHome] = useState<TeamHome | null>(null)
   useEffect(() => {
@@ -65,7 +67,7 @@ export function HomePage() {
 
   const todos: Todo[] = [
     ...(next?.players.filter((p) => p.state === 'unknown').map((p): Todo => ({
-      key: `dispo-${p.userId}`, text: t('webV2.home.noAnswer', { name: p.displayName, day: weekday(next.event.startsAt) }), tone: 'grave', action: t('webV2.home.seeDispos'), to: '/management?tab=planning',
+      key: `dispo-${p.userId}`, text: t('webV2.home.noAnswer', { name: p.displayName, day: weekday(next.event.startsAt) }), tone: 'grave', action: t('webV2.home.seeDispos'), to: '/planning',
     })) ?? []),
     ...comments.slice(0, 5).map((c): Todo => ({
       key: `c-${c.id}`, text: t('webV2.home.comment', { coach: nameOf(c.authorId), body: c.body }), tone: 'ink', action: t('webV2.home.open'), to: `/reviews?review=${encodeURIComponent(c.reviewId)}`,
@@ -73,8 +75,12 @@ export function HomePage() {
     ...(next ? [{ key: 'prep', text: t('webV2.home.prep', { opponent: next.event.opponentName ?? next.event.title }), tone: 'ink' as const, action: t('webV2.home.prepare'), to: `/team-session/${next.event.id}` }] : []),
   ]
 
+  // Contre-audit (10/12): under 1280 px the 300 px right column cannot hold the coach's objectives under the team's form
+  // and costliest mistake (the page scrolled 89 px at 1024): they move under « Cette semaine », where the room is.
+  const objectivesLeft = !wideHome && !!home && (home.form.games > 0 || !!home.costliestMistake)
+
   return (
-    <div className="grid grid-cols-1 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_360px]" data-testid="web-home">
+    <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-x-12 xl:grid-cols-[minmax(0,1fr)_360px]" data-testid="web-home">
       <div className="min-w-0 space-y-10">
         <header>
           <h1 className="t-page">{greeting}</h1>
@@ -122,9 +128,10 @@ export function HomePage() {
             </ul>
           )}
         </section>
+        {objectivesLeft && <AssignedObjectivesCard />}
       </div>
 
-      <aside className="min-w-0 space-y-8 xl:border-l xl:border-rule xl:pl-8">
+      <aside className="min-w-0 space-y-8 lg:border-l lg:border-rule lg:pl-8">
         {home && home.form.games > 0 && (
           <section aria-labelledby="home-form" data-testid="home-team-form">
             <h2 id="home-form" className="t-panel">{t('webV2.home.form')}</h2>
@@ -151,9 +158,11 @@ export function HomePage() {
             <Link to="/team-stats" className="mt-3 inline-flex min-h-10 items-center text-[13px] font-semibold text-brand underline-offset-4 hover:underline">{t('webV2.home.seeTeamStats')}</Link>
           </section>
         )}
-        <div className={cn(home && (home.form.games > 0 || home.costliestMistake) && 'border-t border-rule pt-6')}>
-          <AssignedObjectivesCard />
-        </div>
+        {!objectivesLeft && (
+          <div className={cn(home && (home.form.games > 0 || home.costliestMistake) && 'border-t border-rule pt-6')}>
+            <AssignedObjectivesCard />
+          </div>
+        )}
       </aside>
     </div>
   )

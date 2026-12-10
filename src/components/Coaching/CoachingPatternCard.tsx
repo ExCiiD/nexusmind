@@ -7,6 +7,7 @@ import { findFundamentalLabel, findKpiLabel } from '@/lib/fundamentals'
 import type { CoachingPatterns } from '@/lib/ipc'
 import type { ReviewRateSummary } from '@/lib/reviewStatusCore'
 import { cn } from '@/lib/utils'
+import { nf } from '@/lib/format'
 
 /**
  * Displays deterministic coaching patterns derived from the last 10 sessions.
@@ -41,7 +42,8 @@ export function CoachingPatternCard() {
   if (!hasWeakKpis && !hasRepeatedObjective && !lowCompletionRate && !hasHighDeaths) return null
 
   return (
-    <Card className="border-hextech-gold/20 bg-gradient-to-b from-hextech-gold/5 to-hextech-gold/5">
+    // Contre-audit (10/12): the panel of the Statistiques tab it sits in (theme tokens), not a gold wash that reads brown on Obsidian.
+    <Card className="st-panel border-rule bg-surface">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <BarChart2 className="h-4 w-4 text-hextech-gold" aria-hidden />
@@ -109,7 +111,7 @@ export function CoachingPatternCard() {
             <p className="text-sm text-hextech-text">
               <Trans
                 i18nKey="coaching.patterns.highDeaths"
-                values={{ deaths: patterns.avgDeathsRecent }}
+                values={{ deaths: patterns.avgDeathsRecent != null ? nf(patterns.avgDeathsRecent, 1) : '—' }}
                 components={{ red: <span className="font-semibold text-hextech-red" />, gold: <span className="font-semibold text-hextech-gold" /> }}
               />
             </p>

@@ -7,6 +7,7 @@
  * - PovSheetProvider + usePovReplay: « Revoir » on ANOTHER player's sheet opens their POV in an embedded player.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { appEmbedUrl } from '@/lib/youtubeEmbed'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink, Trash2 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
@@ -168,7 +169,7 @@ export function PovPlayer({ pov, startSec, title, onClose }: { pov: SessionPov |
   const { t } = useTranslation()
   let embed: string | null = null
   let watch: string | null = null
-  try { if (pov) { embed = povEmbedUrl(pov.youtubeVideoId, startSec); watch = povWatchUrl(pov.youtubeVideoId, startSec) } } catch { embed = null }
+  try { if (pov) { embed = appEmbedUrl(povEmbedUrl(pov.youtubeVideoId, startSec)); watch = povWatchUrl(pov.youtubeVideoId, startSec) } } catch { embed = null }
   return (
     <Dialog open={!!pov} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="max-w-4xl">

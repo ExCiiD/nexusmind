@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink, Plus, X } from 'lucide-react'
+import { Check, ExternalLink, Pencil, Plus, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
@@ -11,15 +11,22 @@ import type { Stage, Next } from '@/lib/bracketCore'
 import { afterPools } from '@/lib/bracketCore'
 import type { MatchResult, Tournament, TournamentBundle, TournamentMatch, TournamentOtherMatch } from '@/lib/tournaments'
 import {
-  bracketConfig, branches, bracketMatches, endLabel, hasPools, isLoss, isQualified, isWin, matchAt, matchDate, opggPlayerUrl, ourMatches,
-  poolRecord, prefillNext, safeOpgg, sameStage, stageLabel, teamById,
+  boOf, bracketConfig, branches, bracketMatches, endLabel, finalPlaceLabel, hasPools, isLoss, isQualified, isWin, matchAt, matchDate, opggPlayerUrl, ourMatches,
+  poolRecord, poolsOutPlace, prefillNext, safeOpgg, sameStage, stageLabel, teamById,
 } from '@/lib/tournamentView'
 import { formatTime } from '@/lib/clockFormat'
 import { useClockMode } from '@/hooks/useClockFormat'
 import { OpponentSelect } from './TournamentFields'
 import { TeamBadge, TournamentPill } from './TournamentPill'
-import { tournamentErrorKey } from './RegularTournamentDialog'
+import { tournamentErrorKey } from './TournamentSetupDialog'
 import { invalidateTournaments, tournamentLogoOf } from './useTournaments'
+import { LineArt } from '@/components/art/LineArt'
+import { TeamCrest } from '@/components/art/LineArt'
+import { TournamentBannerFrame } from '@/components/art/TournamentBannerFrame'
+import { AwardCardsDialog } from '@/components/TournamentCards/AwardCardsDialog'
+import { ChoiceRail } from '@/components/ui/game-controls'
+import { TournamentSelect } from './TournamentSelect'
+import { useTournamentCardsReady } from '@/components/TournamentCards/TournamentCardsPanel'
 
 export type TournamentTab = 'pool' | 'path' | 'bracket'
 
@@ -29,7 +36,7 @@ export type TournamentTab = 'pool' | 'path' | 'bracket'
  * « Si victoire » / « Si défaite » pre-filled; « Poule » (our pool matches, « Qualifiée » / « Éliminée »); « Bracket
  * complet » only once the manager filled it (optional, the other teams' matches).
  */
-export function TournamentWindow({ open, onOpenChange, group, bundle, tournamentId, initialTab, events, teamName, canManage, onPlan, onShowEvent }: {
+export function TournamentWindow({ open, onOpenChange, group, bundle, tournamentId, initialTab, events, teamName, canManage, onPlan, onShowEvent, onEdit }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   group: Group
@@ -43,6 +50,8 @@ export function TournamentWindow({ open, onOpenChange, group, bundle, tournament
   /** « Planifier » a stage: the event pop-up pre-filled. */
   onPlan: (t: Tournament, stage: Stage | null) => void
   onShowEvent: (eventId: string) => void
+  /** Tournois v2: « Modifier » the tournament (the setup dialog), for its managers. */
+  onEdit?: (tournamentId: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const tour = bundle.tournaments.find((x) => x.id === tournamentId) ?? null
@@ -53,7 +62,7 @@ export function TournamentWindow({ open, onOpenChange, group, bundle, tournament
   useEffect(() => {
     if (!open || !tour) return
     setShowBracket(others.length > 0)
-    setTab(initialTab ?? (hasPools(tour) && !isQualified(mine) && mine.some((m) => m.stage?.phase === 'pool') ? 'pool' : 'path'))
+    setTab(initialTab ?? (tour.status !== 'finished' && hasPools(tour) && !isQualified(mine) && mine.some((m) => m.stage?.phase === 'pool') ? 'pool' : 'path'))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the tab is picked when the window opens
   }, [open, tournamentId])
   if (!tour) return null
@@ -62,7 +71,7 @@ export function TournamentWindow({ open, onOpenChange, group, bundle, tournament
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[94vh] w-[96vw] max-w-[1180px] overflow-y-auto p-5 [&>button.absolute]:hidden" data-testid="tournament-window">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hextech-border-dim pb-3">
+        <TournamentBannerFrame testId="tournament-window-banner" className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div className="flex items-center gap-3">
             <TournamentPill name={tour.name} color={tour.color} logoUrl={tournamentLogoOf(tour.logoPath, group)} size={36} />
             <div>
@@ -79,9 +88,12 @@ export function TournamentWindow({ open, onOpenChange, group, bundle, tournament
                 </button>
               ))}
             </div>
+            {canManage && onEdit && tour.status !== 'finished' && (
+              <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" onClick={() => onEdit(tour.id)}><Pencil className="h-3.5 w-3.5" aria-hidden />{t('tournament.setup.edit')}</Button>
+            )}
             <button type="button" onClick={() => onOpenChange(false)} aria-label={t('common.close')} className="rounded p-1 text-hextech-text hover:text-hextech-text-bright"><X className="h-4 w-4" /></button>
           </div>
-        </div>
+        </TournamentBannerFrame>
         {tab === 'path' && <PathTab group={group} b={bundle} tour={tour} mine={mine} events={events} teamName={teamName} canManage={canManage}
           onPlan={onPlan} onShowEvent={onShowEvent} onBracket={() => { setShowBracket(true); setTab('bracket') }} locale={i18n.language} />}
         {tab === 'pool' && <PoolTab group={group} b={bundle} tour={tour} mine={mine} events={events} canManage={canManage} onDone={(q) => setTab(q ? 'path' : 'pool')} onCancel={() => onOpenChange(false)} />}
@@ -111,6 +123,9 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
   const nextStageOf = next?.stage ?? (prefill.stage && prefill.stage.phase !== 'pool' ? prefill.stage : null)
   const br = nextStageOf ? branches(tour, nextStageOf) : null
   const [editing, setEditing] = useState<string | null>(null)
+  // 07/12 tournament cards: the manager confirms or changes the MVP right after the close.
+  const [awardOpen, setAwardOpen] = useState(false)
+  const cardsReady = useTournamentCardsReady()
   const when = (m: TournamentMatch | null) => {
     const at = m ? matchDate(m, events) : null
     return at ? `${new Date(at).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatTime(new Date(at), clock)}` : null
@@ -121,7 +136,7 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
   const saveBranch = async (stage: Stage, opponentTeamId: string | null) => {
     try {
       const existing = matchAt(mine.filter((m) => !m.result), stage)
-      await window.api.tournamentSaveMatch(tour.id, existing?.id ?? null, { stage, opponentTeamId, bo: existing?.bo ?? tour.defaultBo })
+      await window.api.tournamentSaveMatch(tour.id, existing?.id ?? null, { stage, opponentTeamId, bo: existing?.bo ?? boOf(tour, stage) })
       invalidateTournaments(tour.groupId)
     } catch (err) { toast({ title: t(tournamentErrorKey(err)), variant: 'destructive' }) }
   }
@@ -162,7 +177,7 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
       <>
         <span className="w-fit rounded-full bg-hextech-gold px-1.5 text-[10px] font-semibold text-hextech-black">{t('tournament.path.nextMatch')}</span>
         <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-hextech-text-bright">{opp && <TeamBadge name={opp.name} />}{opp?.name ?? t('tournament.fields.opponentUnknown')}</p>
-        <p className="text-xs text-hextech-text">{when(next) ?? t('tournament.path.toPlan')} · {(next?.bo ?? tour.defaultBo).toUpperCase()}</p>
+        <p className="text-xs text-hextech-text">{when(next) ?? t('tournament.path.toPlan')} · {(next?.bo ?? boOf(tour, nextStageOf)).toUpperCase()}</p>
       </>
     ) })
   }
@@ -187,6 +202,7 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
       await window.api.tournamentFinish(tour.id, from, to)
       invalidateTournaments(tour.groupId)
       toast({ title: t('tournament.path.finished', { place: endLabel(n, t) }), variant: 'gold' })
+      setAwardOpen(true)
     } catch (err) { toast({ title: t(tournamentErrorKey(err)), variant: 'destructive' }) }
   }
 
@@ -213,12 +229,12 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
             <>
               <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-hextech-text">
                 <span className="font-condensed text-sm font-extrabold uppercase text-hextech-text-bright">{t('tournament.path.nextMatch')}</span>
-                {when(next) ?? t('tournament.path.toPlan')} · {(next?.bo ?? tour.defaultBo).toUpperCase()} · {stageLabel(cfg, nextStageOf, t)}
+                {when(next) ?? t('tournament.path.toPlan')} · {(next?.bo ?? boOf(tour, nextStageOf)).toUpperCase()} · {stageLabel(cfg, nextStageOf, t)}
               </p>
               {opp ? (
                 <>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <TeamBadge name={opp.name} className="h-5 w-5 text-[11px]" />
+                    <TeamCrest teamKey={opp.id ?? opp.name} size={48} />
                     <b className="font-condensed text-2xl uppercase text-hextech-text-bright">{opp.name}</b>
                     <span className="text-xs text-hextech-text-dim">{t('tournament.oneshot.visibleAll')}</span>
                     {safeOpgg(opp.opggUrl) && <a href={safeOpgg(opp.opggUrl)!} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-0.5 text-xs font-semibold text-hextech-gold hover:underline">{t('tournament.oneshot.teamOpgg')}<ExternalLink className="h-3 w-3" aria-hidden /></a>}
@@ -249,14 +265,24 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
                 </div>
               </div>
             </>
+          ) : tour.status === 'finished' && !prefill.end ? (
+            <div className="space-y-2" data-testid="tournament-finished">
+              <p className="font-condensed text-xl font-extrabold uppercase text-hextech-gold">{finalPlaceLabel(tour, t) ?? t('tournament.end.unknown')}</p>
+              <p className="text-xs text-hextech-text-dim">{t('tournament.path.finishedNote')}</p>
+              {canManage && cardsReady && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAwardOpen(true)}>{t('tournamentCards.award.button')}</Button>}
+              {canManage && <AwardCardsDialog open={awardOpen} onOpenChange={setAwardOpen} tournament={tour} />}
+            </div>
           ) : prefill.end ? (
             <div className="space-y-2">
               <p className="font-condensed text-xl font-extrabold uppercase text-hextech-gold">{endLabel(prefill.end, t)}</p>
               {tour.status !== 'finished' && canManage && <Button size="sm" onClick={() => { void finish(prefill.end!) }}>{t('tournament.path.finish')}</Button>}
               {tour.status === 'finished' && <p className="text-xs text-hextech-text-dim">{t('tournament.path.finishedNote')}</p>}
+              {tour.status === 'finished' && canManage && cardsReady && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAwardOpen(true)}>{t('tournamentCards.award.button')}</Button>}
+              {canManage && <AwardCardsDialog open={awardOpen} onOpenChange={setAwardOpen} tournament={tour} />}
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="flex flex-col items-center gap-2 py-2 text-center">
+              <LineArt id="empty-tournament" size={88} />
               <p className="text-sm text-hextech-text">{hasPools(tour) && !isQualified(mine) ? t('tournament.path.inPools') : t('tournament.path.empty')}</p>
               {canManage && <Button size="sm" onClick={() => onPlan(tour, prefill.stage)}>{t('tournament.path.planFirst')}</Button>}
             </div>
@@ -274,7 +300,7 @@ function PathTab({ group: _group, b, tour, mine, events, teamName, canManage, on
                 <p className="mt-1 font-condensed text-xl font-extrabold uppercase leading-tight text-hextech-text-bright">{nextText(n, cfg, t)}</p>
                 {n.kind === 'match' && (
                   <>
-                    <p className="text-xs text-hextech-text">{when(branchMatch) ?? t('tournament.path.toPlan')} · {(branchMatch?.bo ?? tour.defaultBo).toUpperCase()}</p>
+                    <p className="text-xs text-hextech-text">{when(branchMatch) ?? t('tournament.path.toPlan')} · {(branchMatch?.bo ?? boOf(tour, n.stage)).toUpperCase()}</p>
                     <label className="mt-2 block text-xs text-hextech-text-dim" htmlFor={`branch-${o}`}>{t('tournament.fields.opponent')}</label>
                     <OpponentSelect id={`branch-${o}`} b={b} tournamentId={tour.id} value={branchMatch?.opponentTeamId ?? null} disabled={!canManage}
                       onChange={(id) => { void saveBranch(n.stage, id) }} />
@@ -317,9 +343,8 @@ function ResultEditor({ match, tour, onClose }: { match: TournamentMatch; tour: 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hextech-gold/60 bg-hextech-gold/5 p-2 text-xs" data-testid="result-editor">
       <b className="text-hextech-text-bright">{t('tournament.path.fixTitle')}</b>
-      {(['win', 'loss', 'forfeit_win', 'forfeit_loss'] as const).map((r) => (
-        <label key={r} className="flex cursor-pointer items-center gap-1"><input type="radio" checked={result === r} onChange={() => setResult(r)} className="accent-hextech-gold" />{t(`tournament.result.${r}`)}</label>
-      ))}
+      <ChoiceRail<MatchResult> size="sm" label={t('tournament.path.fixTitle')} value={(result ?? '') as MatchResult} onChange={setResult}
+        options={(['win', 'loss', 'forfeit_win', 'forfeit_loss'] as const).map((r) => ({ id: r, label: t(`tournament.result.${r}`) }))} />
       <input className={num} inputMode="numeric" value={ours} onChange={(e) => setOurs(e.target.value.replace(/\D/g, '').slice(0, 1))} aria-label={t('tournament.result.ours')} />
       <span>–</span>
       <input className={num} inputMode="numeric" value={theirs} onChange={(e) => setTheirs(e.target.value.replace(/\D/g, '').slice(0, 1))} aria-label={t('tournament.result.theirs')} />
@@ -343,6 +368,9 @@ function PoolTab({ group, b, tour, mine, events, canManage, onDone, onCancel }: 
   const [choice, setChoice] = useState<'in' | 'out' | null>(qualified ? 'in' : null)
   const [place, setPlace] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const [awardOpen, setAwardOpen] = useState(false)
+  const cardsReady = useTournamentCardsReady()
+  const finished = tour.status === 'finished'
   const cfg = bracketConfig(tour)
   const validate = async () => {
     if (!choice) return
@@ -350,9 +378,15 @@ function PoolTab({ group, b, tour, mine, events, canManage, onDone, onCancel }: 
     try {
       if (choice === 'in' && !qualified) {
         const n = afterPools(cfg, true)
-        if (n.kind === 'match') await window.api.tournamentSaveMatch(tour.id, null, { stage: n.stage, bo: tour.defaultBo })
-      } else if (choice === 'out' && place) {
-        await window.api.tournamentFinish(tour.id, place, place)
+        if (n.kind === 'match') await window.api.tournamentSaveMatch(tour.id, null, { stage: n.stage, bo: boOf(tour, n.stage) })
+      } else if (choice === 'out') {
+        // Audit B1: no place given → closed as « Éliminée en poule » (poolsOutPlace).
+        const range = place ? { from: place, to: place } : poolsOutPlace(tour)
+        await window.api.tournamentFinish(tour.id, range.from, range.to)
+        invalidateTournaments(tour.groupId)
+        toast({ title: t('tournament.path.finished', { place: place ? endLabel(place === 1 ? { kind: 'champion' } as Next : { kind: 'out', placeFrom: place, placeTo: place } as Next, t) : t('tournament.end.poolsOut') }), variant: 'gold' })
+        if (canManage) setAwardOpen(true)
+        return
       }
       invalidateTournaments(tour.groupId)
       onDone(choice === 'in')
@@ -391,14 +425,15 @@ function PoolTab({ group, b, tour, mine, events, canManage, onDone, onCancel }: 
           <p className="mb-1.5 text-xs text-hextech-text">{t('tournament.pool.qualification')}</p>
           <div className="grid grid-cols-2 gap-2">
             {(['in', 'out'] as const).map((c) => (
-              <button key={c} type="button" disabled={!canManage || qualified} onClick={() => setChoice(c)} aria-pressed={choice === c}
+              <button key={c} type="button" disabled={!canManage || qualified || finished} onClick={() => setChoice(c)} aria-pressed={choice === c}
                 className={cn('rounded-lg border p-3 text-left', choice === c ? (c === 'in' ? 'border-hextech-green bg-hextech-green/10' : 'border-hextech-red bg-hextech-red/10') : 'border-hextech-border-dim hover:border-hextech-border')}>
                 <p className={cn('font-semibold', choice === c && c === 'in' ? 'text-hextech-green' : 'text-hextech-text-bright')}>{t(c === 'in' ? 'tournament.pool.qualified' : 'tournament.pool.eliminated')}</p>
                 <p className="text-xs text-hextech-text-dim">{t(c === 'in' ? 'tournament.pool.forBracket' : 'tournament.pool.inPool')}</p>
               </button>
             ))}
           </div>
-          {choice === 'out' && (
+          {finished && <p className="mt-3 rounded-md border border-hextech-gold/50 bg-hextech-gold/5 px-3 py-2 text-sm font-semibold text-hextech-gold" data-testid="pool-finished">{finalPlaceLabel(tour, t) ?? t('tournament.end.unknown')}</p>}
+          {choice === 'out' && !finished && (
             <>
               <p className="mb-1 mt-3 text-xs text-hextech-text">{t('tournament.pool.finalPlace')}</p>
               <input type="number" min={1} max={128} value={place ?? ''} onChange={(e) => setPlace(e.target.value ? Math.max(1, Math.min(128, Number(e.target.value))) : null)}
@@ -412,9 +447,11 @@ function PoolTab({ group, b, tour, mine, events, canManage, onDone, onCancel }: 
         <span className="text-xs text-hextech-text-dim">{t('tournament.pool.who')}</span>
         <div className="flex gap-2">
           <Button variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-          {canManage && <Button disabled={!choice || busy || (choice === 'in' && qualified)} onClick={() => { void validate() }}>{t(choice === 'out' ? 'tournament.pool.validateOut' : 'tournament.pool.validate')}</Button>}
+          {canManage && !finished && <Button disabled={!choice || busy || (choice === 'in' && qualified)} onClick={() => { void validate() }}>{t(choice === 'out' ? 'tournament.pool.validateOut' : 'tournament.pool.validate')}</Button>}
+          {canManage && finished && cardsReady && <Button variant="outline" onClick={() => setAwardOpen(true)}>{t('tournamentCards.award.button')}</Button>}
         </div>
       </div>
+      {canManage && <AwardCardsDialog open={awardOpen} onOpenChange={setAwardOpen} tournament={tour} />}
     </div>
   )
 }
@@ -516,17 +553,14 @@ function OtherEditor({ b, tour, match, onClose }: { b: TournamentBundle; tour: T
     try { await window.api.tournamentDeleteOtherMatch(match.id); invalidateTournaments(tour.groupId); onClose() }
     catch (err) { toast({ title: t(tournamentErrorKey(err)), variant: 'destructive' }) }
   }
-  const sel = 'h-7 min-w-0 flex-1 rounded border border-hextech-border-dim bg-hextech-black/60 px-1 text-xs text-hextech-text-bright'
   const num = 'h-7 w-9 rounded border border-hextech-border-dim bg-hextech-black/60 text-center text-xs text-hextech-text-bright'
   return (
     <div className="space-y-1 rounded-md border border-hextech-gold p-1.5 text-xs" data-testid="other-editor">
       <p className="font-semibold text-hextech-text-bright">{t('tournament.bracket.fixTitle')}</p>
       {([[a, setA, sa, setSa], [bb, setB, sb, setSb]] as const).map(([v, set, s, setS], i) => (
         <div key={i} className="flex items-center gap-1">
-          <select className={sel} value={v ?? ''} onChange={(e) => set(e.target.value || null)} aria-label={t('tournament.bracket.team', { n: i + 1 })}>
-            <option value="">{t('tournament.path.tbd')}</option>
-            {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          <TournamentSelect value={v} onChange={set} ariaLabel={t('tournament.bracket.team', { n: i + 1 })} noneLabel={t('tournament.path.tbd')} className="h-7 min-w-0 flex-1"
+            options={teams.map((x) => ({ value: x.id, label: x.name }))} />
           <input className={num} inputMode="numeric" value={s} onChange={(e) => setS(e.target.value.replace(/\D/g, '').slice(0, 1))} aria-label={t('tournament.bracket.score', { n: i + 1 })} />
         </div>
       ))}

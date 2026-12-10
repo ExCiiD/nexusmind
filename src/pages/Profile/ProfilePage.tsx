@@ -23,13 +23,26 @@ import {
   type TitleState,
 } from '@/lib/profile'
 import { ProfileCard, TitlePill, TierAvatar } from '@/components/Profile/ProfileCard'
+import { MasteredFundamentals } from '@/components/Profile/MasteredFundamentals'
+import { BackgroundPicker } from '@/components/backgrounds/BackgroundPicker'
+import { isBackgroundId } from '@/lib/backgroundCatalog'
 import { useSearchParams } from 'react-router-dom'
 import { useCollab } from '@/hooks/useCollab'
 import { ProfileTrophyRoom } from '@/components/Rewards/TrophyRooms'
+import { StaffXpHistoryLine } from '@/components/xp/StaffXp'
+import { usePlayerCompetitive } from '@/components/PlayerProfile/usePlayerCompetitive'
+import { ProfileStateNote } from '@/components/PlayerProfile/shared'
+import { PlayerTournamentsPanel } from '@/components/PlayerProfile/PlayerTournamentsPanel'
+import { PlayerScrimsPanel } from '@/components/PlayerProfile/PlayerScrimsPanel'
+import { ProfilePublicSwitch } from '@/components/PlayerProfile/ProfilePublicSwitch'
+import { CompetitiveSummary } from '@/components/PlayerProfile/CompetitiveSummary'
 
 type EditTab = 'icon' | 'banner' | 'titles' | 'bio'
+const PROFILE_VIEWS = ['profile', 'tournaments', 'scrims', 'trophies'] as const
+type ProfileView = (typeof PROFILE_VIEWS)[number]
 const EDIT_TABS: EditTab[] = ['icon', 'banner', 'titles', 'bio']
-const panel = 'rounded-2xl border border-hextech-border-dim/70 panel-surface p-5 shadow-lg backdrop-blur-sm'
+// Counter-audit 10/12 (« nothing sticks out of a card frame »): no outer drop shadow (a grey band under the panels in Latte).
+const panel = 'rounded-2xl border border-hextech-border-dim/70 panel-surface p-5 backdrop-blur-sm'
 
 export function ProfilePage() {
   const { t } = useTranslation()
@@ -43,9 +56,12 @@ export function ProfilePage() {
   const [narrowView, setNarrowView] = useState<'card' | 'path' | 'titles'>('card')
   // Lot 26: « Mon profil · Salle des trophées perso » (maquette v2/52-trophees-3).
   const [params, setParams] = useSearchParams()
-  const view: 'profile' | 'trophies' = params.get('view') === 'trophies' ? 'trophies' : 'profile'
-  const setView = (v: 'profile' | 'trophies') => setParams((p) => { const n = new URLSearchParams(p); if (v === 'trophies') n.set('view', v); else n.delete('view'); return n }, { replace: true })
+  // 07/12 (DECISIONS 07/12 « Profil joueur »): « Tournois » and « Scrims », all my teams together.
+  const view: ProfileView = PROFILE_VIEWS.find((v) => v === params.get('view')) ?? 'profile'
+  const setView = (v: ProfileView) => setParams((p) => { const n = new URLSearchParams(p); if (v !== 'profile') n.set('view', v); else n.delete('view'); return n }, { replace: true })
   const { myUserId } = useCollab()
+  const competitive = usePlayerCompetitive(view !== 'trophies' ? myUserId : null)
+  const fullHeight = view !== 'profile'
 
   useEffect(() => {
     window.api.getProfileStats().then(setStats).catch(() => setStats(null))
@@ -89,25 +105,29 @@ export function ProfilePage() {
   return (
     // Layout audit 02/12: the header on one line; the ascension path under the card (the left column was empty under it),
     // the titles in the right column at the screen's height.
-    // The trophy room (Lot 26) fills the page's height: its carousel and timeline are sized from it.
-    <div className={cn(view === 'trophies' ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-3', 'animate-fade-in')}>
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="font-display shrink-0 text-2xl font-extrabold text-hextech-text-bright">{t('profile.title')}</h1>
+    // The trophy room (Lot 26) fills the page's height: its carousel and timeline are sized from it. Since the v2.0 audit
+    // (07/12) every view does: Mon profil's columns reach the bottom and scroll inside, customising never scrolls the page.
+    <div className="flex h-full min-h-0 flex-col gap-3 animate-fade-in">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3" data-testid="profile-header">
+        {/* Counter-audit 10/12 (1024: the subtitle was cut): under 1280 px the subtitle goes under the title. */}
+        <div className="flex min-w-0 flex-col xl:flex-row xl:items-baseline xl:gap-3">
+          <h1 className="font-display shrink-0 text-2xl font-extrabold leading-8 text-hextech-text-bright">{t('profile.title')}</h1>
           <p className="truncate text-sm text-hextech-text">{t('profile.subtitle')}</p>
         </div>
-        {view === 'trophies' ? null : editing ? (
-          <div className="flex gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {/* The trophy room keeps its own switch (with what it opens), the other tabs get it here. */}
+          {view !== 'trophies' && !editing && <ProfilePublicSwitch />}
+          {fullHeight ? null : editing ? (<>
             <Button variant="outline" onClick={cancel} className="gap-1.5"><X className="h-4 w-4" />{t('common.cancel')}</Button>
             <Button onClick={save} className="gap-1.5"><Check className="h-4 w-4" />{t('profile.save')}</Button>
-          </div>
-        ) : (
-          <Button onClick={startEdit} className="gap-1.5"><Pencil className="h-4 w-4" />{t('profile.edit')}</Button>
-        )}
+          </>) : (
+            <Button onClick={startEdit} className="gap-1.5"><Pencil className="h-4 w-4" />{t('profile.edit')}</Button>
+          )}
+        </div>
       </div>
 
       <div role="tablist" aria-label={t('rewards.profileTabs')} className="flex gap-1 border-b border-rule">
-        {(['profile', 'trophies'] as const).map((v) => (
+        {PROFILE_VIEWS.map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setDraft(null); setView(v) }}
             className={cn('-mb-px h-9 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
               view === v ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink-hi')}>
@@ -117,6 +137,10 @@ export function ProfilePage() {
       </div>
       {view === 'trophies' ? (
         <ProfileTrophyRoom myUserId={myUserId} name={user.displayName || user.summonerName} riotId={`${user.summonerName}#${user.tagLine}`} />
+      ) : view === 'tournaments' || view === 'scrims' ? (
+        competitive.status !== 'ready' ? <ProfileStateNote state={competitive} />
+          : view === 'tournaments' ? <PlayerTournamentsPanel profile={competitive.profile} self />
+          : <PlayerScrimsPanel profile={competitive.profile} self />
       ) : (<>
       <div role="tablist" aria-label={t('profile.views.label')} className="flex gap-1 border-b border-rule xl:hidden">
         {(['card', 'path', 'titles'] as const).filter((v) => v !== 'path' || !editing).map((v) => (
@@ -128,8 +152,8 @@ export function ProfilePage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
-        <div className={cn('space-y-3 xl:sticky xl:top-0 xl:col-span-5', narrowView === 'titles' && 'max-xl:hidden')}>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-12">
+        <div className={cn('flex min-h-0 flex-col gap-3 overflow-y-auto xl:col-span-5', narrowView === 'titles' && 'max-xl:hidden')}>
           <div className={cn('space-y-3', narrowView === 'path' && !editing && 'max-xl:hidden')}>
           <ProfileCard
             prefs={prefs}
@@ -143,11 +167,14 @@ export function ProfilePage() {
           {editing && <p className="text-center text-[11px] text-hextech-text-dim">{t('profile.livePreview')}</p>}
           </div>
           {!editing && <div className={cn(narrowView === 'card' && 'max-xl:hidden')}><TierPath currentTierId={tp.tier.id} level={tp.level} iconId={prefs.iconId} /></div>}
+          {/* Audit 10/12: under 1280 px the mastered fundamentals sit in « Parcours », not behind the « Titres » tab. */}
+          {!editing && narrowView === 'path' && <MasteredFundamentals className="shrink-0 xl:hidden" />}
+          {!editing && <CompetitiveSummary state={competitive} onOpen={setView} className={cn('min-h-[7.5rem] flex-1 xl:[@media(max-height:999px)]:hidden', narrowView !== 'path' && 'max-xl:hidden')} />}
         </div>
 
-        <div className={cn('space-y-3 xl:col-span-7', narrowView !== 'titles' && 'max-xl:hidden')}>
+        <div className={cn('flex min-h-0 flex-col gap-3 xl:col-span-7', narrowView !== 'titles' && 'max-xl:hidden')}>
           {editing ? (
-            <section className={panel}>
+            <section className={cn(panel, 'max-h-[62%] shrink-0 overflow-y-auto')} data-testid="profile-editor">
               <div role="tablist" aria-label={t('profile.editTabsLabel')} className="mb-4 flex flex-wrap gap-1 rounded-lg border border-hextech-border-dim p-1">
                 {EDIT_TABS.map((id, i) => (
                   <button key={id} id={`profile-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="profile-tabpanel"
@@ -193,19 +220,19 @@ export function ProfilePage() {
               )}
 
               {tab === 'banner' && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {PROFILE_BANNERS.map((b) => {
+                // 06/12: the shared background catalog (palette's own first), after the theme's gradient and the profile's own banners.
+                <BackgroundPicker value={prefs.bannerId} onPick={(b) => patch({ bannerId: b.id })} cols="grid-cols-2 sm:grid-cols-4 xl:grid-cols-5" dense
+                  leading={PROFILE_BANNERS.filter((b) => !isBackgroundId(b.id)).map((b) => {
                     const active = prefs.bannerId === b.id
                     return (
-                      <button key={b.id} type="button" aria-pressed={active} onClick={() => patch({ bannerId: b.id })}
-                        className={cn('relative h-16 overflow-hidden rounded-lg border-2 transition-all', active ? 'border-hextech-gold' : 'border-transparent hover:border-hextech-border')}>
-                        {b.url ? <img src={b.url} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-hextech-gold/40 via-hextech-elevated to-hextech-cyan/30" />}
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-3 text-left text-[10px] font-medium text-white">{t(`profile.banners.${b.id}`)}</span>
-                        {active && <Check className="absolute right-1 top-1 h-4 w-4 rounded-full bg-hextech-gold p-0.5 text-hextech-black" />}
+                      <button key={b.id} type="button" role="radio" aria-checked={active} onClick={() => patch({ bannerId: b.id })}
+                        className={cn('relative aspect-video overflow-hidden rounded-md border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', active ? 'border-brand' : 'border-transparent hover:border-rule-strong')}>
+                        {b.url ? <img src={b.url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-hextech-gold/40 via-hextech-elevated to-hextech-cyan/30" />}
+                        <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-0.5 text-left text-[10px] font-medium text-white">{t(`profile.banners.${b.id}`)}</span>
+                        {active && <Check className="absolute right-1 top-1 h-4 w-4 rounded-full bg-brand p-0.5 text-brand-on" />}
                       </button>
                     )
-                  })}
-                </div>
+                  })} />
               )}
 
               {tab === 'titles' && (
@@ -223,7 +250,9 @@ export function ProfilePage() {
             </section>
           ) : null}
 
-          <section className={panel}>
+          {/* 10/12/2026: the mastered fundamentals, here only (they left Mon plan); the titles list below scrolls in its frame. */}
+          {!editing && <MasteredFundamentals className="shrink-0 max-xl:hidden" />}
+          <section className={cn(panel, 'flex min-h-0 flex-1 flex-col')}>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-bold text-hextech-text-bright">
                 <Trophy className="h-4 w-4 text-hextech-gold" /> {t('profile.titlesHeading')}
@@ -233,10 +262,11 @@ export function ProfilePage() {
             {titles.length === 0 ? (
               <p className="py-6 text-center text-xs text-hextech-text-dim">{t('profile.loadingStats')}</p>
             ) : (
-              // Unlocked first, then the closest to unlocking; 18 at most, in a scrolling box at the screen's height.
+              // Unlocked first, then the closest to unlocking; all of them, in a box filling the column (v2.0 audit: no gap).
+              // Counter-audit 10/12 (last row cut with no cue): the bottom edge fades, and the list ends clear of the fade.
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
-              <div tabIndex={0} role="region" aria-label={t('profile.titlesRegion')} className="grid max-h-[max(17rem,calc(100dvh-15rem))] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                {[...titles].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.progress - a.progress).slice(0, TITLES_SHOWN).map((title) => (
+              <div tabIndex={0} role="region" aria-label={t('profile.titlesRegion')} className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-2 overflow-y-auto pb-6 pr-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)] sm:grid-cols-2">
+                {[...titles].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.progress - a.progress).map((title) => (
                   <TitleRow key={title.id} title={title} />
                 ))}
               </div>
@@ -248,10 +278,6 @@ export function ProfilePage() {
     </div>
   )
 }
-
-/** Titles listed in the Profile's titles block (18 since the layout audit of 02/12: the block matches the height of
- *  the card and the ascension path beside it). */
-const TITLES_SHOWN = 18
 
 function TitleRow({ title }: { title: TitleState }) {
   const { t } = useTranslation()
@@ -367,6 +393,8 @@ function TierPath({ currentTierId, level, iconId }: { currentTierId: string; lev
       <p className="mt-5 flex items-center gap-1.5 text-[11px] text-hextech-text-dim">
         <Sparkles className="h-3 w-3 text-hextech-gold" /> {t('profile.path.howToXp')}
       </p>
+      {/* 06/12: staff XP — the latest action paid; a click opens the history (src/components/xp/StaffXp.tsx). */}
+      <StaffXpHistoryLine className="mt-1.5" />
     </section>
   )
 }

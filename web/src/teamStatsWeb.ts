@@ -184,7 +184,7 @@ export async function computeCollectiveStatsWeb(groupId: string, teamId: string,
 
 /** 03/12 · Lot 19: the tracked KPIs' weekly curves, from the same games as the Stats collectives (the shared loader). */
 export async function computeFollowupKpiSeriesWeb(
-  groupId: string, teamId: string, kpis: readonly TrackedKpiRef[], myUserId: string | null, opts: { weeks?: number; refresh?: boolean } = {},
+  groupId: string, teamId: string, kpis: readonly TrackedKpiRef[], myUserId: string | null, opts: { weeks?: number; refresh?: boolean; filters?: import('@/lib/collectiveFilterStore').CollectiveFilters } = {},
 ): Promise<FollowupKpiSeries> {
   return loadKpiSeries(`${groupId}|${teamId}`, kpis, collectiveDepsWeb(groupId, teamId), { ...opts, myUserId })
 }
@@ -206,6 +206,8 @@ function collectiveDepsWeb(groupId: string, teamId: string): CollectiveStatsDeps
     customs: () => customGamesOf(groupId, teamId),
     reference: () => currentReference(),
     sessions: (fromMs) => readSessionSheetGames(sb, groupId, fromMs),
+    // v2 (10/12): the flex games' timelines, so a game outside the sessions carries the same team figures.
+    timeline: (matchId, region) => riot.getMatchTimeline(matchId, region, riot.BACKGROUND).catch(() => null),
     onProgress: (done, total) => { for (const cb of collectiveListeners) cb({ teamId, done, total }) },
   }
 }

@@ -140,6 +140,7 @@
   --app-bg-color: var(--ground);
   --app-bg-image: none;
   --app-bg-brightness: 0.1;
+  --app-bg-veil: transparent;
   --app-bg-blur: 0px;
   --app-bg-tint: #000000;
   --app-bg-tint-opacity: 0;
@@ -161,7 +162,8 @@
   pointer-events: none;
 }
 .ascend-texture-bg::before {
-  background-image: var(--app-bg-image);
+  /* 06/12: --app-bg-veil fades a bright picture (or any picture under a light theme) towards the ground (appearance.ts). */
+  background-image: linear-gradient(var(--app-bg-veil), var(--app-bg-veil)), var(--app-bg-image);
   background-size: cover;
   background-position: center;
   filter: blur(var(--app-bg-blur)) brightness(var(--app-bg-brightness));
@@ -230,23 +232,36 @@
     color: var(--text);
   }
 
+  /* 10/12 (counter-audit N2: the thumb was #1C2333 on #07080C, invisible on Obsidian, so inner scroll areas looked cut):
+     the thumb is the palette's --text-low (Lc 60 on the grounds, by construction on every palette, light ones too),
+     on a faint track, 8 px wide; the accent on hover. Firefox (web) reads scrollbar-color. */
+  /* Firefox only: in Chromium, scrollbar-color would replace the styled bar with the native one (arrows included). */
+  @supports (-moz-appearance: none) { html { scrollbar-color: color-mix(in srgb, var(--text-low) 70%, transparent) transparent; } }
+
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: theme('colors.hextech.black');
+    background: color-mix(in srgb, var(--text-low) 10%, transparent);
+    border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: theme('colors.hextech.border-dim');
-    border-radius: 3px;
+    background: color-mix(in srgb, var(--text-low) 70%, transparent);
+    border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: theme('colors.hextech.gold');
+    background: var(--accent);
   }
+
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  /* A horizontal-only scroller (tab rows, chip rows) never scrolls vertically: a 1 px rounding overflow would now show
+     a vertical bar beside it. */
+  .overflow-x-auto:not(.overflow-y-auto):not(.overflow-auto):not(.overflow-y-scroll) { overflow-y: hidden; }
+  ::-webkit-scrollbar-corner { background: transparent; }
 }
 
 @keyframes ping-once {
@@ -316,6 +331,8 @@ h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.62
 }
 
 /* The one permanent movement: the recording indicator (an opacity pulse every 2 s). */
+/* 06/12: the level-up burst opens out once (LevelUpBurst.tsx); reduced motion shows it still. */
+@keyframes levelup-burst { from { opacity: 0; transform: scale(0.6) rotate(-12deg); } to { opacity: 1; transform: none; } }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 .rec-pulse { animation: rec-pulse 2s ease-in-out infinite; }
 
@@ -410,3 +427,9 @@ h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.62
    which resolve at the root. */
 .app-sidebar { --text: var(--sidebar-text); --text-hi: var(--sidebar-text-hi); --text-low: var(--sidebar-text-low); --link: var(--sidebar-link); --win: var(--sidebar-win); color: var(--sidebar-text); }
 :root[data-theme="custom"] .app-sidebar { --hextech-text: var(--sidebar-text); --hextech-text-bright: var(--sidebar-text-hi); --hextech-text-dim: var(--sidebar-text-low); --hextech-green: var(--sidebar-win); }
+
+/* 07/12: the notice dock (Layout/NoticeDock.tsx) takes room only when a notice shows in one of its slots (the toasts'
+   region is always mounted: it counts only when it holds a toast). */
+.notice-dock.notice-dock { display: none; }
+.notice-dock.notice-dock:has(> div > :not([role='region'])),
+.notice-dock.notice-dock:has(> div > [role='region'] li) { display: flex; padding-top: 4px; padding-bottom: 12px; }

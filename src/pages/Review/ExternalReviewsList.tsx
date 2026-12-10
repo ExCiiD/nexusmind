@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { formatGameTime, formatKDA } from '@/lib/utils'
 import { cn } from '@/lib/utils'
-import { Loader2, Film, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Loader2, Film, ChevronRight, Plus, Trash2, Youtube } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
 
@@ -15,6 +15,7 @@ interface ExternalReview {
   playerName: string | null
   matchData: string | null
   filePath: string | null
+  youtubeUrl?: string | null
   freeText: string | null
   createdAt: string
 }
@@ -129,6 +130,8 @@ export function ExternalReviewsList({ onCreateNew }: Props) {
                 {/* Win/loss bar or generic icon */}
                 {match ? (
                   <div className={cn('w-1 h-10 rounded-full shrink-0', match.win ? 'bg-green-500' : 'bg-red-500')} aria-hidden />
+                ) : review.youtubeUrl ? (
+                  <Youtube className="h-4 w-4 text-brand shrink-0" aria-label={t('externalReview.mode.youtube')} />
                 ) : (
                   <Film className="h-4 w-4 text-hextech-text-dim shrink-0" aria-hidden />
                 )}

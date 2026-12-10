@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { TeamCodexCard } from '@/components/MicroReview/CoachMicroReviews'
 import { PlayersSection } from './PlayersSection'
 import { VodReviewSection } from './VodReviewSection'
+import { SharedReviewsSection } from './SharedReviewsSection'
 import { WeeklyReportSection } from './WeeklyReportSection'
 import { ChampPoolTab } from '@/pages/Team/ChampPoolTab'
 import { DraftTab } from '@/pages/Team/DraftTab'
@@ -70,14 +71,18 @@ export function CoachingPage() {
   ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show), [t, hasGroup, isStaff, canLinkTeams, plays, playerView, followupViewer])
   // Layout audit 02/12: Review VOD in two views (the sessions, the team's Codex) instead of two stacked cards.
   const [params, setParams] = useSearchParams()
-  const vodView: 'sessions' | 'codex' = params.get('vodView') === 'codex' ? 'codex' : 'sessions'
-  const setVodView = (v: 'sessions' | 'codex') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('vodView', v); return n }, { replace: true })
+  // 10/12: « Reviews des joueurs », the reviews the players sent from their Partager menu (?shared=<id> opens one).
+  const vodParam = params.get('vodView')
+  const vodView: 'sessions' | 'codex' | 'shared' = vodParam === 'codex' ? 'codex' : vodParam === 'shared' ? 'shared' : 'sessions'
+  const setVodView = (v: 'sessions' | 'codex' | 'shared') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('vodView', v); return n }, { replace: true })
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), tabs[0]?.id ?? 'vod')
 
   const k = group?.id ?? 'none'
-  const fill = !!group && FILL_TABS.includes(tab)
-  // 03/12 (the page never scrolls): the other tabs scroll in their own area under the tabs — except Joueurs (frozen).
-  const scrollTab = !!group && !fill && tab !== 'players'
+  // 10/12: the players' reviews fill the window (video, notes and analysis scroll inside), like the follow-up.
+  const fill = !!group && (FILL_TABS.includes(tab) || (tab === 'vod' && vodView === 'shared'))
+  // 03/12 (the page never scrolls): the other tabs scroll in their own area under the tabs. 07/12: Joueurs too — its
+  // « Plan et objectifs » (axis cards, 1:1 timeline, objectives and their composer) is taller than the screen.
+  const scrollTab = !!group && !fill
 
   return (
     <div className={cn('space-y-4 animate-fade-in', (fill || scrollTab) && 'md:flex md:h-full md:flex-col md:gap-4 md:space-y-0')}>
@@ -131,10 +136,12 @@ export function CoachingPage() {
             )}
             {tab === 'vod' && (
               <PanelErrorBoundary key={`vod-${k}`} label="VOD review">
-                <div className="space-y-3">
+                <div className={cn(vodView === 'shared' ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3')}>
                   <Segmented label={t('coachingV2.vodViews.label')} value={vodView} onChange={setVodView}
-                    options={[{ id: 'sessions', label: t('coachingV2.vodViews.sessions') }, { id: 'codex', label: t('coachingV2.vodViews.codex') }]} />
-                  {vodView === 'sessions' ? <VodReviewSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} /> : <TeamCodexCard staffGroups={staffHere} />}
+                    options={[{ id: 'sessions', label: t('coachingV2.vodViews.sessions') }, { id: 'shared', label: t('coachingV2.vodViews.shared') }, { id: 'codex', label: t('coachingV2.vodViews.codex') }]} />
+                  {vodView === 'sessions' ? <VodReviewSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} />
+                    : vodView === 'shared' ? <SharedReviewsSection groupId={group.id} myUserId={myUserId} isStaff={isStaff} nameOf={nameOf} />
+                    : <TeamCodexCard staffGroups={staffHere} />}
                 </div>
               </PanelErrorBoundary>
             )}

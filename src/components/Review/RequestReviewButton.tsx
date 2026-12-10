@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, MessageSquarePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useCollab } from '@/hooks/useCollab'
 import { useToast } from '@/hooks/useToast'
@@ -87,12 +88,16 @@ export function RequestReviewButton({ gameId, className }: { gameId: string; cla
             <DialogDescription>{t('requestReview.desc')}</DialogDescription>
           </DialogHeader>
           {myGroups.length > 1 && (
-            <label className="flex items-center gap-2 text-xs text-ink">
-              {t('requestReview.group')}
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className="h-8 rounded-md border border-rule bg-raised px-2 text-xs text-ink-hi">
-                {myGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
+            // Audit v2 (07/12): the shared Radix Select, no native <select>.
+            <div className="flex items-center gap-2 text-xs text-ink">
+              <span id="request-review-group">{t('requestReview.group')}</span>
+              <Select value={groupId} onValueChange={setGroupId}>
+                <SelectTrigger className="h-8 w-56 text-xs" aria-labelledby="request-review-group"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {myGroups.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           )}
           {moments.length > 0 && (
             <div>

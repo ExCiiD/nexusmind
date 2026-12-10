@@ -7,6 +7,7 @@
 import { asLftRole, cleanLine, LFT_LIMITS, LFT_ROLES, LFT_TRAITS, parseTags, type LftFormat, type LftMode, type LftRole, type SeatRoles } from '@/lib/lftCore'
 import { CARD_BACKGROUNDS, DEFAULT_CARD_LOOK, DEFAULT_FRAMES, sanitizeCardLook } from '@/lib/cardLookCore'
 import { cleanFreeTraits, DEFAULT_RANK_SETTING, FREE_TRAIT_MAX, sanitizeMinRank, sanitizeRankSetting, type LftRankSetting } from '@/lib/lftEditorCore'
+import { isBackgroundId } from '@/lib/backgroundCatalog'
 import { accentOf, type LftAccentId } from './theme'
 import type { LftBackdrop, LftCardFrame, LftDesign, LftSeatInfo } from './types'
 import type { SkinChoice } from './useLftData'
@@ -88,7 +89,7 @@ function readBackdrop(v: unknown): LftBackdrop {
   const num = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d)
   return {
     kind: r.kind === 'ascend' || r.kind === 'image' || r.kind === 'color' ? r.kind : 'cards',
-    ascend: (ASCEND as readonly unknown[]).includes(r.ascend) ? (r.ascend as LftBackdrop['ascend']) : 'swirl-1',
+    ascend: (ASCEND as readonly unknown[]).includes(r.ascend) || isBackgroundId(r.ascend) ? (r.ascend as string) : 'swirl-1',
     color: typeof r.color === 'string' && HEX.test(r.color) ? r.color.toUpperCase() : DEFAULT_BACKDROP.color,
     image: img && typeof img.src === 'string' && img.src.startsWith('data:image/')
       ? { src: img.src, zoom: num(img.zoom, 1, 3, 1), x: num(img.x, 0, 100, 50), y: num(img.y, 0, 100, 50) }

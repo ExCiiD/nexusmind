@@ -4,6 +4,7 @@
  * sample on a canvas) and cached per image on this device; until then a dark mid-tone stands in.
  */
 import { BACKGROUND_IMAGES, CUSTOM_IMAGE_ID, SOLID_VEIL, getCustomImageUrl, type AppearancePrefs } from './appearance'
+import { backgroundById, isLightTheme } from './backgroundCatalog'
 import { greyOfLuminance, mixHex } from './themeV4'
 
 const STORE = 'ascend_bg_luma'
@@ -67,5 +68,7 @@ export function pageBackground(p: AppearancePrefs, ground: string): { color: str
   const key = backgroundImageKey(p)
   if (!key) return null
   const luma = cachedLuma(key) ?? UNKNOWN_LUMA
+  // 06/12: a faded picture (bright, or under a light theme) is veiled with the ground, not darkened (appearance.ts).
+  if (isLightTheme() || backgroundById(p.imageId)?.light) return { color: mixHex(greyOfLuminance(luma), ground, p.dim / 100) }
   return { color: greyOfLuminance(luma * (1 - p.dim / 100)) }
 }

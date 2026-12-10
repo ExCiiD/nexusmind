@@ -13,6 +13,13 @@ import { ExperimentPanel } from './ExperimentPanel'
 import type { AssistantAction, AssistantInsight, AssistantMoment, AssistantReport, AssistantTone } from './types'
 import { nf } from '@/lib/format'
 
+/** Audit v2 (07/12): the engine's decimals (6.4) in the app's locale (« 6,4 » in French), like every other figure. */
+function localNumbers<T extends Record<string, unknown> | undefined>(params: T): Record<string, string | number> {
+  const out: Record<string, string | number> = {}
+  for (const [k, v] of Object.entries(params ?? {})) out[k] = typeof v === 'number' && !Number.isInteger(v) ? nf(v) : (v as string | number)
+  return out
+}
+
 interface AssistantCardProps {
   moment: AssistantMoment
   /** Post-game moment: the game the 3 points are about (defaults to the latest). */
@@ -108,7 +115,7 @@ export function useAssistantReport(moment: AssistantMoment, gameId?: string | nu
 
   const text = useCallback(
     (insight: AssistantInsight) => {
-      const params: Record<string, string | number> = { ...insight.params }
+      const params: Record<string, string | number> = localNumbers(insight.params)
       for (const [k, kind] of Object.entries(insight.paramKinds)) {
         if (kind === 'objective' && typeof params[k] === 'string') params[k] = objectiveLabel(params[k] as string)
       }
@@ -133,9 +140,8 @@ export function AssistantWeeklySummary({ a, className }: { a: AssistantState; cl
         ? t('assistant.weekly.summary', { games: s.games, wins: s.wins, winrate: s.winrate ?? 0, reviewed: s.reviewed })
         : t('assistant.weekly.noGames')}
       {s.previousGames > 0 && s.winrate != null && s.previousWinrate != null && (
-        <span className="text-hextech-text-dim">
-          {' '}{t('assistant.weekly.vsPrevious', { winrate: s.previousWinrate })}
-        </span>
+        // Audit v2 (07/12): one block, it wraps as a whole (never « 44 » on one line and « % de victoires » on the next).
+        <>{' '}<span className="inline-block text-hextech-text-dim">{t('assistant.weekly.vsPrevious', { winrate: s.previousWinrate })}</span></>
       )}
     </p>
   )
@@ -177,7 +183,7 @@ export function AssistantInsightList({ a }: { a: AssistantState }) {
                 )}
                 <p className="text-sm text-hextech-text-bright">{a.text(insight)}</p>
                 <p className="text-[11px] text-hextech-text-dim mt-0.5">
-                  {t(insight.why.key, insight.why.params)}
+                  {t(insight.why.key, localNumbers(insight.why.params))}
                   {insight.support > 0 && <> {t('assistant.support', { count: insight.support })}</>}
                 </p>
               </div>

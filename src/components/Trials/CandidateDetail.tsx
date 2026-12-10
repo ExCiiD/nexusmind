@@ -56,8 +56,11 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
   // Lot 10 (30/11): the player's stats with the team, compared with the role's starter (TrialStatsView).
   const statsQ = useTrialTeamStats(group.id, c.id)
   const teamStats = statsQ.data && statsQ.data.games > 0 && statsQ.data.stats ? statsQ.data : null
+  // Audit 10/12 (I-10.14): while the stats load, keep the tiles' place instead of flashing the bare game list.
+  const statsPending = statsQ.data === undefined && !statsQ.failed && !!c.guestId
   const refWords = useReferenceWords(teamStats?.reference)
-  const [gamesOpen, setGamesOpen] = useState(false)
+  // Audit 10/12 (I-10.14): on a tall wide screen the games list is open from the start, filling the panel.
+  const [gamesOpen, setGamesOpen] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 1536px) and (min-height: 960px)').matches)
   const evalRef = useRef<HTMLDivElement>(null)
   // After « Ajouter », the keyboard lands on the new file's title.
   useEffect(() => { if (notice) titleRef.current?.focus() }, [notice])
@@ -67,6 +70,8 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
   const mergeUser = guest?.mergeCandidateUserId ? group.members.find((m) => m.userId === guest.mergeCandidateUserId) : null
   const mergedUser = guest?.mergedUserId ? group.members.find((m) => m.userId === guest.mergedUserId) : null
   const region = guest ? guest.platform.replace(/\d+$/, '') : null
+  /** The key of the candidate's player sheet: the merged account, the candidate's own account, or the guest. */
+  const sheetId = guest?.mergedUserId ?? c.userId ?? (c.guestId ? `guest:${c.guestId}` : null)
   const accountState = !guest ? t('tryouts.detail.noRiot') : guest.puuidStatus === 'verified' ? t('tryouts.detail.found') : guest.puuidStatus === 'not_found' ? t('tryouts.detail.notFound') : t('tryouts.detail.toCheck')
 
   // The games found with the team: shown alone without team stats, behind « Voir les parties » with them.
@@ -122,9 +127,10 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
       </div>
       <div className="flex items-center gap-4 text-sm">
         {/* 05/12 (user): the player's sheet of team sessions (Stats collectives › Fiche joueur), the merged account's or the guest's. */}
-        {(guest?.mergedUserId || c.guestId) && (
-          <Link to={individualHref(guest?.mergedUserId ?? `guest:${c.guestId}`)} className="font-semibold text-link hover:underline" data-testid="trial-player-sheet">{t('tryouts.detail.playerSheet')}</Link>
-        )}
+        {/* Audit v2 (10/12): the candidate's own account counts too; with no account at all, say there is no sheet. */}
+        {sheetId
+          ? <Link to={individualHref(sheetId)} className="font-semibold text-link hover:underline" data-testid="trial-player-sheet">{t('tryouts.detail.playerSheet')}</Link>
+          : <span className="text-xs text-ink-low" data-testid="trial-no-sheet">{t('tryouts.detail.noPlayerSheet')}</span>}
         {canWrite && (
           <>
             <button className="font-semibold text-ink-hi hover:text-brand" onClick={onEdit}>{t('tryouts.edit.action')}</button>
@@ -193,19 +199,23 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
       </div>
 
       <div className="border-t border-rule pt-3">
-        <div className="flex items-center justify-between">
-          <div role="tablist" aria-label={t('tryouts.games')} className="flex gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <div role="tablist" aria-label={t('tryouts.games')} className="flex shrink-0 gap-4">
             {(['team', 'soloq', 'sessions'] as const).map((id) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                className={cn('border-b-2 pb-1 text-sm font-medium', tab === id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
+                className={cn('whitespace-nowrap border-b-2 pb-1 text-sm font-medium', tab === id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
                 {id === 'team' ? t('tryouts.tabs.team') : id === 'soloq' ? t('tryouts.tabs.soloq') : t('tryouts.tabs.sessions')}
               </button>
             ))}
           </div>
-          <span className="text-xs text-ink-low">{tab === 'sessions' ? t('tryouts.tabs.sessionsHint') : tab === 'team' ? `${t('tryouts.tabs.teamHint')}${teamStats && teamStats.games >= MIN_GAMES && refWords ? ` · ${refWords.header}` : ''}` : t('tryouts.tabs.soloqHint', { region: region ?? '' })}</span>
+          <span className="min-w-0 text-right text-xs text-ink-low">{tab === 'sessions' ? t('tryouts.tabs.sessionsHint') : tab === 'team' ? `${t('tryouts.tabs.teamHint')}${teamStats && teamStats.games >= MIN_GAMES && refWords ? ` · ${refWords.header}` : ''}` : t('tryouts.tabs.soloqHint', { region: region ?? '' })}</span>
         </div>
         <div className="space-y-3 pt-3">
-          {tab === 'sessions' ? <TrialSessionsTab key={c.id} groupId={group.id} candidate={c} /> : tab === 'soloq' ? <SoloqTab key={c.id} candidate={c} locale={locale} canResolve={canWrite} onResolved={onChanged} /> : teamStats ? (
+          {tab === 'sessions' ? <TrialSessionsTab key={c.id} groupId={group.id} candidate={c} /> : tab === 'soloq' ? <SoloqTab key={c.id} candidate={c} locale={locale} canResolve={canWrite} onResolved={onChanged} /> : statsPending ? (
+            <div aria-busy="true" className="grid grid-cols-3 gap-3 xl:grid-cols-5" data-testid="trial-stats-pending">
+              {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[76px] animate-pulse rounded-md bg-surface/60" />)}
+            </div>
+          ) : teamStats ? (
             <>
               <TrialStatsView
                 data={teamStats}

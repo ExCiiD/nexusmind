@@ -86,6 +86,9 @@ const background = <T>(fn: () => Promise<T>) => withRiotPriority('background', f
 export const teamObjectivesGames = (groupId: string, filters: TeamObjectivesFilters) => core.listTeamObjectivesGames(getSupabase(), groupId, filters)
 export const teamObjectivesGameTimeline = (gameId: string) => background(() => core.loadTeamGameTimeline(getSupabase(), gameId, matchFetchers))
 
+/** v2 Stats collectives (10/12): a flex game's raw timeline (local cache, else Riot in the background); null when Riot has none. */
+export const flexTimeline = (matchId: string) => background(() => cachedTimeline(matchId)).catch(() => null)
+
 /** One game's timeline with the per-player block, extracted again when the cached summary lacks it (on demand). */
 export const teamGameTimelineWithPlayers = (gameId: string) => background(() => core.loadTeamGameTimeline(getSupabase(), gameId, matchFetchers, { withPlayers: true }))
 

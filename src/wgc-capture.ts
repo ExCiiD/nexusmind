@@ -25,6 +25,7 @@
  */
 
 import { createFrameRelay } from './lib/frameRelayCore'
+import { MIC_PRESETS, dbToLin, gateStep, initialGateState, rmsDb, type MicProcessingPref } from './lib/micProcessingPref'
 
 type StartPayload = {
   recordFps: number
@@ -32,12 +33,22 @@ type StartPayload = {
   bitrateKbps: number
   sourceId: string
   mainWindowId: number
+  /** 10/12: the Settings mic switch and device (absent from an older main process = on, default device). */
+  micEnabled?: boolean
+  micDeviceName?: string | null
+  /** 10/12 « Traitement du micro »: gate + compressor (absent = off, as before). */
+  micProcessing?: MicProcessingPref
+  /** 10/12: false = no desktop loopback (a review recorded with the mic only); absent = recorded, as before. */
+  desktopAudio?: boolean
 }
 
 type WgcAPI = {
   listScreenSources: () => Promise<Array<{ id: string; name: string; display_id?: string }>>
   onStart: (cb: (payload: StartPayload) => void) => () => void
   onStop: (cb: () => void) => () => void
+  /** 10/12 (team replay review): pause / resume the MediaRecorder, the gap is left out of the file. */
+  onPause?: (cb: () => void) => () => void
+  onResume?: (cb: () => void) => () => void
   sendStarted: (info: {
     mimeType: string
     width: number
@@ -159,13 +170,81 @@ async function openDesktopAudioStream(): Promise<MediaStream | null> {
   }
 }
 
-async function openMicStream(): Promise<MediaStream | null> {
+/**
+ * The mic chosen in Settings (matched by name; the default input when not found), or none when the mic is off.
+ * 10/12: with « Traitement du micro » on, Chromium's automatic gain control is off: it pumped the mic up in the
+ * silences, which is what made breathing audible. Its noise suppression and echo cancellation stay on.
+ */
+async function openMicStream(payload: StartPayload): Promise<MediaStream | null> {
+  if (payload.micEnabled === false) return null
+  const processing = payload.micProcessing?.enabled === true
+  const base: MediaTrackConstraints = processing
+    ? { autoGainControl: false, noiseSuppression: true, echoCancellation: true }
+    : {}
+  let deviceId: string | undefined
+  const wanted = payload.micDeviceName?.trim().toLowerCase()
+  if (wanted) {
+    try {
+      const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput')
+      const hit = inputs.find((d) => d.label.toLowerCase() === wanted)
+        ?? inputs.find((d) => d.label.length > 3 && (d.label.toLowerCase().includes(wanted) || wanted.includes(d.label.toLowerCase())))
+      if (hit && hit.deviceId !== 'default' && hit.deviceId !== 'communications') deviceId = hit.deviceId
+    } catch { /* default input */ }
+  }
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    const audio: MediaTrackConstraints | boolean = deviceId ? { ...base, deviceId: { exact: deviceId } } : (processing ? base : true)
+    return await navigator.mediaDevices.getUserMedia({ audio, video: false })
   } catch (err) {
+    if (deviceId) {
+      try { return await navigator.mediaDevices.getUserMedia({ audio: processing ? base : true, video: false }) } catch { /* below */ }
+    }
     console.warn('[wgc-capture] mic capture failed:', (err as Error).message)
     return null
   }
+}
+
+/**
+ * 10/12: the mic chain — high-pass → 30 ms look-ahead delay → gate gain → compressor (WebAudio's own makeup gain).
+ * The gate reads the undelayed signal every 20 ms (the capture window is never throttled), so it opens before the
+ * delayed voice reaches it and the first syllable is kept. Closed, it lowers the mic by the preset's floor (no mute).
+ */
+function buildMicChain(context: AudioContext, input: AudioNode, pref: MicProcessingPref): { output: AudioNode; stop: () => void } {
+  const p = MIC_PRESETS[pref.intensity]
+  const highpass = context.createBiquadFilter()
+  highpass.type = 'highpass'
+  highpass.frequency.value = p.highpassHz
+  const analyser = context.createAnalyser()
+  analyser.fftSize = 1024
+  const delay = context.createDelay(0.1)
+  delay.delayTime.value = 0.03
+  const gate = context.createGain()
+  const compressor = context.createDynamicsCompressor()
+  compressor.threshold.value = p.compThresholdDb
+  compressor.ratio.value = p.compRatio
+  compressor.knee.value = 6
+  compressor.attack.value = p.compAttackMs / 1000
+  compressor.release.value = p.compReleaseMs / 1000
+  input.connect(highpass)
+  highpass.connect(analyser)
+  highpass.connect(delay)
+  delay.connect(gate)
+  gate.connect(compressor)
+
+  let state = initialGateState()
+  gate.gain.value = dbToLin(p.gateFloorDb)
+  const buf = new Float32Array(analyser.fftSize)
+  let lastGain = gate.gain.value
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(buf)
+    const step = gateStep(state, rmsDb(buf), performance.now(), p)
+    state = step.state
+    if (step.gain !== lastGain) {
+      const tau = (step.gain > lastGain ? p.gateAttackMs : p.gateReleaseMs) / 1000 / 3
+      gate.gain.setTargetAtTime(step.gain, context.currentTime, tau)
+      lastGain = step.gain
+    }
+  }, 20)
+  return { output: compressor, stop: () => clearInterval(timer) }
 }
 
 // ─── Audio mixing ────────────────────────────────────────────────────────────
@@ -174,24 +253,35 @@ type AudioMix = {
   track: MediaStreamTrack
   context: AudioContext
   sources: MediaStream[]
+  /** Stops the mic gate's timer. */
+  stop: () => void
 } | null
 
-function mixAudioTracks(streams: MediaStream[]): AudioMix {
-  const nonEmpty = streams.filter((s) => s.getAudioTracks().length > 0)
+function mixAudioTracks(desktop: MediaStream | null, mic: MediaStream | null, micProcessing?: MicProcessingPref): AudioMix {
+  const nonEmpty = [desktop, mic].filter((s): s is MediaStream => !!s && s.getAudioTracks().length > 0)
   if (nonEmpty.length === 0) return null
 
   const context = new AudioContext()
   const destination = context.createMediaStreamDestination()
+  let stop = () => { /* nothing to stop */ }
   for (const stream of nonEmpty) {
     const audioOnly = new MediaStream(stream.getAudioTracks())
-    context.createMediaStreamSource(audioOnly).connect(destination)
+    const source = context.createMediaStreamSource(audioOnly)
+    if (stream === mic && micProcessing?.enabled) {
+      const chain = buildMicChain(context, source, micProcessing)
+      chain.output.connect(destination)
+      stop = chain.stop
+    } else {
+      source.connect(destination)
+    }
   }
   const track = destination.stream.getAudioTracks()[0]
   if (!track) {
+    stop()
     try { context.close() } catch { /* ignore */ }
     return null
   }
-  return { track, context, sources: nonEmpty }
+  return { track, context, sources: nonEmpty, stop }
 }
 
 // ─── Lifecycle state ─────────────────────────────────────────────────────────
@@ -327,6 +417,7 @@ function releaseAll() {
   relay = null
   try {
     if (audioMix) {
+      audioMix.stop()
       audioMix.context.close().catch(() => { /* ignore */ })
       audioMix = null
     }
@@ -356,14 +447,12 @@ async function startCapture(payload: StartPayload) {
 
     // Audio is best-effort: if loopback or mic fails the capture still runs.
     ;[desktopAudioStream, micStream] = await Promise.all([
-      openDesktopAudioStream(),
-      openMicStream(),
+      payload.desktopAudio === false ? Promise.resolve(null) : openDesktopAudioStream(),
+      openMicStream(payload),
     ])
 
-    const audioInputs: MediaStream[] = []
-    if (desktopAudioStream) audioInputs.push(desktopAudioStream)
-    if (micStream) audioInputs.push(micStream)
-    audioMix = mixAudioTracks(audioInputs)
+    audioMix = mixAudioTracks(desktopAudioStream, micStream, payload.micProcessing)
+    if (micStream) window.wgcAPI.sendLog?.(`mic processing: ${payload.micProcessing?.enabled ? payload.micProcessing.intensity : 'off'}`)
 
     // 29/11/2026: the recorded video is the black-frame relay when Chromium has it (always in Electron 45), else the
     // window capture itself (then a lost window ends the capture and wgcRecorder.ts resumes in a new segment).
@@ -468,6 +557,13 @@ window.wgcAPI.onStart((payload) => {
 })
 window.wgcAPI.onStop(() => {
   stopCapture()
+})
+// 10/12 (team replay review): pause and resume the running recorder (no new segment, no new file).
+window.wgcAPI.onPause?.(() => {
+  try { if (recorder && recorder.state === 'recording') recorder.pause() } catch (err) { window.wgcAPI.sendError(`pause error: ${(err as Error).message}`) }
+})
+window.wgcAPI.onResume?.(() => {
+  try { if (recorder && recorder.state === 'paused') recorder.resume() } catch (err) { window.wgcAPI.sendError(`resume error: ${(err as Error).message}`) }
 })
 
 setStatus('WGC capture renderer ready, waiting for start signal')

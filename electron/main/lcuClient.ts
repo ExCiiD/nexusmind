@@ -6,6 +6,9 @@
  * (/lol-replays/v1/rofls/<gameId>/watch, fixed body). One POST at a time, 10 s apart; the password and the paths never
  * reach a log or the renderer. (Cyber also allowed POST /lol-replays/v1/rofls/scan, no body, right after a copy into
  * the replay folder, IF a test on a real client shows the watch needs it: not added until then.)
+ * 10/12/2026 (« Fiches matchup », Cyber review pending): a second write family at the end of this file, also fixed and
+ * built here — the player's own saved rune page into the client (GET pages / inventory / champ-select session, DELETE of
+ * a page Ascend wrote itself, POST of the new page), on its own limiter.
  * The client's certificate is self-signed for localhost: the connection is local-only, never a remote host.
  */
 import https from 'node:https'
@@ -13,6 +16,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { leagueDirsFromInstalls } from './gameLogCore'
 import { parseLockfile, type Lockfile } from './lcuCore'
+import { importPlan, parseChampSelect, parseClientPages, parseCreatedPageId, parseOwnedPageCount, type ChampSelectState, type RunePageSlot } from './lcuRunesCore'
 
 const INSTALLS_FILE = 'C:/ProgramData/Riot Games/RiotClientInstalls.json'
 const DEFAULT_DIRS = ['C:/Riot Games/League of Legends']
@@ -71,7 +75,7 @@ export function lcuGet(path: string, lock: Lockfile | null = readLockfile()): Pr
 }
 
 /** The one transport (GET and the two fixed POSTs): 127.0.0.1, the lockfile's password, bounded body, timeout. */
-function send(lock: Lockfile, method: 'GET' | 'POST', path: string, body: string | null): Promise<{ status: number; json: any } | null> {
+function send(lock: Lockfile, method: 'GET' | 'POST' | 'DELETE', path: string, body: string | null): Promise<{ status: number; json: any } | null> {
   return new Promise((resolve) => {
     const headers: Record<string, string> = { Authorization: 'Basic ' + Buffer.from(`riot:${lock.password}`).toString('base64'), Accept: 'application/json' }
     if (body !== null) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = String(Buffer.byteLength(body)) }
@@ -128,6 +132,20 @@ export function lcuWatchReplay(gameId: number, now: number = Date.now()): Promis
   return post(`/lol-replays/v1/rofls/${gameId}/watch`, JSON.stringify({ componentType: 'replay-button_match-history' }), now)
 }
 
+/**
+ * 10/12/2026 (team .rofl replays, teamRofl.ts): the client downloads one replay from Riot into its replay folder, as
+ * its « Download » button does. Same fixed-path rule and the same limiter as the watch (one POST at a time, 10 s apart);
+ * Riot caps downloads at 10 per hour per account (patch 26.21), teamRoflCore.downloadBudget keeps under it.
+ */
+export function lcuDownloadReplay(gameId: number, now: number = Date.now()): Promise<LcuPostResult> {
+  if (!Number.isSafeInteger(gameId) || gameId < 10_000 || gameId > 999_999_999_999_999) return Promise.resolve('refused')
+  return post(`/lol-replays/v1/rofls/${gameId}/download`, JSON.stringify({ componentType: 'replay-button_match-history' }), now)
+}
+
+/** 10/12: one replay's state in the client (« download », « downloading », « watch », « incompatible »…), raw. */
+export const lcuReplayMetadata = (gameId: number) =>
+  Number.isSafeInteger(gameId) && gameId >= 10_000 ? lcuGet(`/lol-replays/v1/metadata/${gameId}`) : Promise.resolve(null)
+
 /** Tests only. */
 export function resetLcuPostStateForTests(): void { lastPostAt = 0; posting = false }
 
@@ -174,3 +192,62 @@ export async function lcuMyRankedStats(lock: Lockfile | null = readLockfile()): 
   const r = await send(lock, 'GET', `/lol-ranked/v1/ranked-stats/${puuid}`, null)
   return r && r.status === 200 && r.json ? { gameName, tagLine, stats: r.json } : null
 }
+
+// ── 10/12/2026 · « Fiches matchup »: the player's own rune page into the client (lcuRunesCore.ts has the why) ─────────
+// Fixed paths only, built here: the champ-select session (read), the rune pages and the inventory (read), DELETE of one
+// page Ascend wrote itself (the id it kept, runePageSlot.ts, checked by lcuRunesCore.importPlan) and POST of the new page (a body built
+// from a validated page). Their own limiter: one import at a time, 3 s apart (the replay POSTs keep theirs).
+
+export const LCU_RUNE_SPACING_MS = 3_000
+let lastRuneAt = 0
+let runeBusy = false
+
+export type LcuRuneResult = 'ok' | 'client-closed' | 'busy' | 'too-soon' | 'no-slot' | 'refused'
+
+/** The local player's champ select (champion, lock, lane, enemies shown); null outside a champ select or client closed. */
+export async function lcuChampSelect(lock: Lockfile | null = readLockfile()): Promise<ChampSelectState | null> {
+  if (!lock) return null
+  const r = await send(lock, 'GET', '/lol-champ-select/v1/session', null)
+  return r && r.status === 200 ? parseChampSelect(r.json) : null
+}
+
+/** Writes the page and makes it current. `body` comes from matchupBoardCore.lcuPageBody of a page checked by runePageProblem. */
+export async function lcuImportRunePage(
+  body: { name: string; primaryStyleId: number; subStyleId: number; selectedPerkIds: number[]; current: true },
+  slot: RunePageSlot,
+  now: number = Date.now(),
+): Promise<LcuRuneResult> {
+  if (runeBusy) return 'busy'
+  if (now - lastRuneAt < LCU_RUNE_SPACING_MS) return 'too-soon'
+  const ok = typeof body.name === 'string' && body.name.length <= 25 && Number.isSafeInteger(body.primaryStyleId) && Number.isSafeInteger(body.subStyleId)
+    && Array.isArray(body.selectedPerkIds) && body.selectedPerkIds.length === 9 && body.selectedPerkIds.every((id) => Number.isSafeInteger(id) && id > 0 && id < 100_000)
+  if (!ok) return 'refused'
+  const lock = readLockfile()
+  if (!lock) return 'client-closed'
+  runeBusy = true
+  lastRuneAt = now
+  try {
+    const [pagesR, invR] = await Promise.all([send(lock, 'GET', '/lol-perks/v1/pages', null), send(lock, 'GET', '/lol-perks/v1/inventory', null)])
+    if (!pagesR || pagesR.status !== 200) return 'client-closed'
+    const plan = importPlan(parseClientPages(pagesR.json), invR && invR.status === 200 ? parseOwnedPageCount(invR.json) : null, slot.get())
+    if (plan === 'no-slot') return 'no-slot'
+    if (plan.replaceId != null) {
+      const del = await send(lock, 'DELETE', `/lol-perks/v1/pages/${Math.trunc(plan.replaceId)}`, null)
+      if (!del || del.status < 200 || del.status >= 300) return 'refused'
+      slot.set(null)
+    }
+    const post = await send(lock, 'POST', '/lol-perks/v1/pages', JSON.stringify({
+      name: body.name, primaryStyleId: body.primaryStyleId, subStyleId: body.subStyleId, selectedPerkIds: body.selectedPerkIds.slice(0, 9), current: true,
+    }))
+    if (!post) return 'client-closed'
+    if (post.status < 200 || post.status >= 300) return 'refused'
+    // MB2: the next import replaces this page, and only this one.
+    slot.set(parseCreatedPageId(post.json))
+    return 'ok'
+  } finally {
+    runeBusy = false
+  }
+}
+
+/** Tests only. */
+export function resetLcuRuneStateForTests(): void { lastRuneAt = 0; runeBusy = false }

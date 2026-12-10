@@ -3,6 +3,9 @@ import {
   READINGS_BATCH,
   fallbackRoster,
   isSharedUnavailable,
+  livePayload,
+  liveRaceOf,
+  parseLiveRaces,
   parseSharedReadings,
   parseSharedRoster,
   parseSharedWeeks,
@@ -105,5 +108,23 @@ describe('server not ready', () => {
     expect(isSharedUnavailable({ code: 'PGRST205' })).toBe(true)
     expect(isSharedUnavailable({ code: '42501', message: 'NOT_A_MEMBER' })).toBe(false)
     expect(isSharedUnavailable(new Error('fetch failed'))).toBe(false)
+  })
+})
+
+describe('06/12: the live race', () => {
+  it('sends each ranking by puuid, members without one left out', () => {
+    const puuidOf = (id: string) => ({ ma: A, mb: B } as Record<string, string>)[id]
+    expect(livePayload({ mvp: [{ memberId: 'ma', value: 72.4, games: 3 }, { memberId: 'mx', value: 70, games: 3 }], grinder: [{ memberId: 'mb', value: 12, games: 4 }], addicted: [] }, puuidOf))
+      .toEqual({ mvp: [{ puuid: A, value: 72.4, games: 3 }], grinder: [{ puuid: B, value: 12, games: 4 }], addicted: [] })
+  })
+
+  it('reads the rows (or the RPC answer), and shows only a row of this rule or newer', () => {
+    const row = { week_key: '2026-11-16', race: { mvp: [{ puuid: A, value: '80.5', games: 3 }, { puuid: 'bad', value: 1, games: 1 }], grinder: [] }, roster_puuids: [A, B], rule_version: 4, computed_at: '2026-11-19T14:00:00Z' }
+    const one = parseLiveRaces(row)
+    expect(one).toEqual([{ weekKey: '2026-11-16', race: { mvp: [{ puuid: A, value: 80.5, games: 3 }], grinder: [], addicted: [] }, roster: [A, B], ruleVersion: 4, computedAt: Date.parse('2026-11-19T14:00:00Z') }])
+    expect(parseLiveRaces([row, { ...row, computed_at: 'x' }, { ...row, race: [] }, null])).toHaveLength(1)
+    expect(liveRaceOf(one, '2026-11-16', 4)).toBe(one[0])
+    expect(liveRaceOf(one, '2026-11-16', 5)).toBeNull()
+    expect(liveRaceOf(one, '2026-11-09', 4)).toBeNull()
   })
 })

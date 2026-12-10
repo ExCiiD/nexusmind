@@ -10,9 +10,10 @@ import { ThemeSection } from './ThemeSection'
 import { useClockFormat } from '@/hooks/useClockFormat'
 import { formatMinutes, type ClockMode } from '@/lib/clockFormat'
 import { saveLocalImage, deleteLocalImage } from '@/lib/localImageStore'
+import { BackgroundPicker } from '@/components/backgrounds/BackgroundPicker'
+import { defaultDim, isLightTheme } from '@/lib/backgroundCatalog'
 import {
   BACKGROUND_IMAGES,
-  BACKGROUND_IMAGE_IDS,
   DEFAULT_APPEARANCE,
   appearanceVars,
   applyAppearance,
@@ -72,7 +73,7 @@ export function AppearanceCard() {
     if (prev) URL.revokeObjectURL(prev)
     setCustomImageUrl(null)
     setCustomUrl(null)
-    if (prefs.imageId === CUSTOM_IMAGE_ID) update({ imageId: 'swirl', dim: BACKGROUND_IMAGES.swirl.dim })
+    if (prefs.imageId === CUSTOM_IMAGE_ID) update({ imageId: 'swirl', dim: BACKGROUND_IMAGES.swirl?.dim ?? DEFAULT_APPEARANCE.dim })
   }
   const update = (patch: Partial<AppearancePrefs>) => {
     const next = { ...prefs, ...patch }
@@ -127,32 +128,20 @@ export function AppearanceCard() {
 
               {prefs.mode === 'image' ? (
                 <>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                    {BACKGROUND_IMAGE_IDS.map((id) => {
-                      const active = prefs.imageId === id
-                      return (
-                        <button key={id} onClick={() => update({ imageId: id, dim: BACKGROUND_IMAGES[id].dim })}
-                          className={cn('relative aspect-[4/3] overflow-hidden rounded-md border-2', active ? 'border-brand' : 'border-transparent hover:border-rule-strong')} title={t(`appearance.image.${id}`)}>
-                          <img src={BACKGROUND_IMAGES[id].thumb} alt="" className="h-full w-full object-cover" />
-                          <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1.5 py-0.5 text-left text-xs font-medium text-white">{t(`appearance.image.${id}`)}</span>
-                          {active && <Check className="absolute right-1 top-1 h-4 w-4 rounded-full bg-brand p-0.5 text-brand-on" />}
-                        </button>
-                      )
-                    })}
-                    {customUrl ? (
-                      <button onClick={() => update({ imageId: CUSTOM_IMAGE_ID })} className={cn('relative aspect-[4/3] overflow-hidden rounded-md border-2', prefs.imageId === CUSTOM_IMAGE_ID ? 'border-brand' : 'border-transparent hover:border-rule-strong')} title={t('appearance.myImage')}>
+                  <BackgroundPicker value={prefs.imageId} onPick={(b) => update({ imageId: b.id, dim: defaultDim(b, isLightTheme()) })} cols="grid-cols-3 sm:grid-cols-4 xl:grid-cols-6"
+                    trailing={customUrl ? (
+                      <button onClick={() => update({ imageId: CUSTOM_IMAGE_ID })} className={cn('relative aspect-video overflow-hidden rounded-md border-2', prefs.imageId === CUSTOM_IMAGE_ID ? 'border-brand' : 'border-transparent hover:border-rule-strong')} title={t('appearance.myImage')}>
                         <img src={customUrl} alt="" className="h-full w-full object-cover" />
                         <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1.5 py-0.5 text-left text-xs font-medium text-white">{t('appearance.myImage')}</span>
                         {prefs.imageId === CUSTOM_IMAGE_ID && <Check className="absolute right-1 top-1 h-4 w-4 rounded-full bg-brand p-0.5 text-brand-on" />}
                       </button>
                     ) : (
                       <button onClick={() => fileInput.current?.click()} disabled={uploading}
-                        className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-rule-strong text-xs text-ink hover:border-brand hover:text-ink-hi">
+                        className="flex aspect-video flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-rule-strong text-xs text-ink hover:border-brand hover:text-ink-hi">
                         {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                         {t('appearance.addImage')}
                       </button>
-                    )}
-                  </div>
+                    )} />
                   <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onPickImage(e.target.files?.[0])} />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-low">
                     <span>{t('appearance.localOnly')}</span>
@@ -262,7 +251,7 @@ function PreviewTile({ prefs }: { prefs: AppearancePrefs }) {
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-hextech-border-dim" style={{ ...vars, backgroundColor: 'var(--app-bg-color)' }}>
         <div
           className="absolute inset-0 scale-105 bg-cover bg-center"
-          style={{ backgroundImage: 'var(--app-bg-image)', filter: 'blur(calc(var(--app-bg-blur) / 3)) brightness(var(--app-bg-brightness))' }}
+          style={{ backgroundImage: 'linear-gradient(var(--app-bg-veil), var(--app-bg-veil)), var(--app-bg-image)', filter: 'blur(calc(var(--app-bg-blur) / 3)) brightness(var(--app-bg-brightness))' }}
         />
         <div className="absolute inset-0" style={{ backgroundColor: 'var(--app-bg-tint)', opacity: 'var(--app-bg-tint-opacity)' as any, mixBlendMode: 'color' }} />
         <div className="absolute inset-0 flex gap-1.5 p-1.5">

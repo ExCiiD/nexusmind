@@ -14,9 +14,13 @@ export function initInvite() {
   const states = root.querySelectorAll('[data-invite-state]')
   const form = root.querySelector('[data-invite-form]')
   const error = root.querySelector('[data-invite-error]')
+  // 10/12/2026 (Cyber IP1): a team link says so with the form (the check answers team: true, nothing more).
+  const team = root.querySelector('[data-invite-team]')
+  let isTeam = false
   const show = (name) => {
     states.forEach((el) => { el.hidden = el.getAttribute('data-invite-state') !== name })
     form.hidden = name !== 'form'
+    if (team) team.hidden = !(isTeam && name === 'form')
     if (name === 'form') form.querySelector('input[name="email"]').focus()
   }
   const post = (path, body) => fetch(path, {
@@ -29,6 +33,7 @@ export function initInvite() {
 
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) { show('invalid'); return }
   post('/api/invite/check', { token }).then((r) => {
+    isTeam = r.team === true
     if (r.status === 'valid') show('form')
     else if (r.status === 'used' || r.status === 'expired' || r.status === 'invalid') show(r.status)
     else show('unavailable')

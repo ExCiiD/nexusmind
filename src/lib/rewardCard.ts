@@ -5,7 +5,7 @@
  * tournament's name written by the app. A sub's card keeps the same frame, its emblem fainter (30 % + 70 % × the
  * games played, bracketCore.rewardOpacity). Pure, tested (tests/unit/rewardCard.test.ts).
  */
-import { rewardOf, rewardOpacity } from './bracketCore'
+import { rewardOf, rewardOpacity, isOpenPlace } from './bracketCore'
 import type { PlayerTrophy, Tournament, TournamentKind } from './tournaments'
 
 export type RewardTier = 'gold' | 'silver' | 'bronze' | 'plain'
@@ -43,6 +43,8 @@ type T = (k: string, o?: Record<string, unknown>) => string
 
 /** « 1re place », « 2e place », « 3e place », « Top 3-4 », « Top 5-6 ». */
 export function placeLabel(d: Pick<RewardCardData, 'placeFrom' | 'placeTo'>, t: T): string {
+  // Counter-audit N18: out in the pools without a place, never « Top 2+ ».
+  if (isOpenPlace(d.placeFrom, d.placeTo)) return t('rewards.poolsOut')
   const r = rewardOf(d.placeFrom, d.placeTo)
   if (r.tier === 'top') return t('rewards.top', { label: r.label })
   return t(`rewards.place${Math.min(3, Math.max(1, d.placeFrom))}`)
@@ -89,9 +91,10 @@ export function filterCards(cards: readonly RewardCardData[], f: RewardFilter, k
   })
 }
 
-/** Best places first, then the most recent. */
+/** Best places first (an open « out in the pools » last), then the most recent. */
+const sortPlace = (c: RewardCardData) => (isOpenPlace(c.placeFrom, c.placeTo) ? Number.MAX_SAFE_INTEGER : c.placeFrom)
 export const sortCards = (cards: readonly RewardCardData[]) =>
-  [...cards].sort((a, b) => a.placeFrom - b.placeFrom || a.placeTo - b.placeTo || b.finishedOn.localeCompare(a.finishedOn))
+  [...cards].sort((a, b) => sortPlace(a) - sortPlace(b) || a.placeTo - b.placeTo || b.finishedOn.localeCompare(a.finishedOn))
 
 export interface RewardTotals { first: number; second: number; third: number; tops: number; tournaments: number; asSub: number; games: number; teams: number }
 export function totalsOf(cards: readonly RewardCardData[]): RewardTotals {

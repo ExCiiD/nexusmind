@@ -9,6 +9,7 @@ import { normalizePlayerFilters, PLAYER_FILTERS_KEY, type PlayerFilters } from '
 import { normalizeReviewPanel, REVIEW_PANEL_KEY, type ReviewPanelPref } from '../../../src/lib/reviewPanelPref'
 import { AUTO_YOUTUBE_KEY, normalizeAutoYoutube, type AutoYoutubePref } from '../../../src/lib/autoYoutubePref'
 import { CLOCK_FORMAT_KEY, normalizeClockFormat, type ClockFormat } from '../../../src/lib/clockFormatPref'
+import { MIC_PROCESSING_KEY, normalizeMicProcessing, type MicProcessingPref } from '../../../src/lib/micProcessingPref'
 
 /** Front-End reads and writes them through getUser / updateUser too ({ playerFilters }). Unknown keys are ignored. */
 export const playerFiltersSchema = z.object({
@@ -109,6 +110,26 @@ export async function setClockFormat(format: ClockFormat): Promise<ClockFormat> 
   await getPrisma().userPreference.upsert({
     where: { userId_key: { userId, key: CLOCK_FORMAT_KEY } },
     create: { userId, key: CLOCK_FORMAT_KEY, value },
+    update: { value },
+  })
+  return next
+}
+
+/** 10/12 « Traitement du micro » (gate + compressor on the recorded mic), or the default (on, medium). */
+export async function getMicProcessing(): Promise<MicProcessingPref> {
+  const userId = await activeUserId()
+  const row = await getPrisma().userPreference.findUnique({ where: { userId_key: { userId, key: MIC_PROCESSING_KEY } }, select: { value: true } })
+  return normalizeMicProcessing(row?.value ?? null)
+}
+
+/** Saves a change (the keys sent replace the stored ones). Returns the setting now stored. */
+export async function setMicProcessing(patch: Partial<MicProcessingPref>): Promise<MicProcessingPref> {
+  const userId = await activeUserId()
+  const next = normalizeMicProcessing({ ...(await getMicProcessing()), ...patch })
+  const value = JSON.stringify(next)
+  await getPrisma().userPreference.upsert({
+    where: { userId_key: { userId, key: MIC_PROCESSING_KEY } },
+    create: { userId, key: MIC_PROCESSING_KEY, value },
     update: { value },
   })
   return next

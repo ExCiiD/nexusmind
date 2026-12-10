@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { ToggleChip } from '@/components/ui/game-controls'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
@@ -225,8 +226,8 @@ function RuleRow({ id, checked, disabled, title, onChecked, before, after, value
 }) {
   return (
     <div className="flex items-center gap-3 text-sm text-hextech-text">
-      <input id={id} type="checkbox" className="accent-hextech-gold" checked={checked} disabled={disabled} title={title} onChange={(e) => onChecked(e.target.checked)} />
-      <label htmlFor={id}>{before}</label>
+      {/* Counter-audit 10/12: the shared chip instead of a native checkbox (invisible in Latte). */}
+      <ToggleChip id={id} pressed={checked} disabled={disabled} title={title} onPressedChange={onChecked}>{before}</ToggleChip>
       <input type="text" inputMode="numeric" aria-label={label} value={value} disabled={inputDisabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} onBlur={onBlur}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
         className="h-8 w-16 rounded-md border border-hextech-border-dim bg-hextech-elevated px-2 text-center font-mono text-sm text-hextech-text-bright disabled:opacity-60" />

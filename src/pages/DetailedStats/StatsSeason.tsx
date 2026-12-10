@@ -201,7 +201,8 @@ export function SittingView({ night }: { night: StatsNight }) {
 
 export function SynergyView({ night, names, hasGroup }: { night: StatsNight; names: Map<string, string>; hasGroup: boolean }) {
   const { t } = useTranslation()
-  const nameOf = (key: string | null | undefined) => (key && names.get(key)) || key || '—'
+  // A raw key (puuid-like) never shows: an unknown player reads « — ».
+  const nameOf = (key: string | null | undefined) => (key && names.get(key)) || (key && key.length < 30 ? key : '—')
   if (!hasGroup) return null
   if (night.duo.length === 0 && night.teamPairs.length === 0) return null
   return (
@@ -231,7 +232,7 @@ export function SynergyView({ night, names, hasGroup }: { night: StatsNight; nam
             <tbody>
               {night.teamPairs.slice(0, 8).map((p) => (
                 <Tr key={`${p.a}|${p.b}`}>
-                  <Td strong>{nameOf(p.a)} · {nameOf(p.b)}</Td>
+                  <Td strong>{p.aName || nameOf(p.a)} · {p.bName || nameOf(p.b)}</Td>
                   <Td numeric>{p.games}</Td>
                   <Td numeric><RateCell line={p} /></Td>
                 </Tr>

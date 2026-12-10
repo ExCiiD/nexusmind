@@ -1,0 +1,10 @@
+{
+  "extName": { "message": "Ascend — bracket import", "description": "Extension name (no third-party site name)." },
+  "extShortName": { "message": "Ascend" },
+  "extDescription": { "message": "Sends the bracket or group stage on screen to Ascend in one click (Toornament, Leamateur, other pages). Read-only.", "description": "132 characters at most." },
+  "actionTitle": { "message": "Send this bracket to Ascend" },
+  "needHttps": { "message": "Ascend: open the bracket's page (an https:// address), then click again." },
+  "cannotRead": { "message": "Ascend: this page cannot be read." },
+  "tooLarge": { "message": "Ascend: this bracket is too large for a link. Copy the page's text and paste it into Ascend (Tournament setup › Import › Copied text)." },
+  "noBracket": { "message": "Ascend: no bracket or group stage found on this page." }
+}

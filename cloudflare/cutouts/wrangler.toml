@@ -1,5 +1,6 @@
 # #46 point 5 (20/11/2026): the champion cut-out pack, hosted as static files only (no script).
-# 1,608 cut-outs reviewed by the user (WebP, ~98 MB) + manifest.json, built from D:\DEV\NexusMind\cutout-pack by
+# 06/12/2026: 1,988 cut-outs (corrected pack, docs/notes/RAPPORT_DETOURES_05-12.md; previous pack in cutout-pack-hosted-prev-0612).
+# Was: 1,608 cut-outs reviewed by the user (WebP, ~98 MB) + manifest.json, built from D:\DEV\NexusMind\cutout-pack by
 # leaving out the refused ones (the source pack is never modified). The files live outside the repository:
 #   ../../../cutout-pack-hosted  (= D:\DEV\NexusMind\cutout-pack-hosted)
 #

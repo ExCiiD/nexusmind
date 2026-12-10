@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DEFAULT_LAYERS, FADED_OPACITY, LAYERS_STORAGE_KEY, activeFilterCount, groupMarkers, layerOfEvent, layerOfMistake,
+  DEFAULT_LAYERS, FADED_OPACITY, LAYERS_STORAGE_KEY, activeFilterCount, groupMarkers, pillLeft, layerOfEvent, layerOfMistake,
   markerOpacity, objectivesState, parseLayers, readLayers, rowOfLayer, sameLayers, saveLayers, toggleAllObjectives,
   DEFAULT_PANEL_PREFS, parsePanelPrefs, readPanelPrefs, savePanelPrefs,
 } from '../../src/lib/playerLayers'
@@ -78,16 +78,34 @@ describe('review player layers', () => {
     expect(markerOpacity(200, { start: 90, end: 120 })).toBe(FADED_OPACITY)
   })
 
-  it('merges markers less than 26 px apart, with 2 glyphs by priority and a counter', () => {
-    // 1000 s on 1000 px: 1 s = 1 px.
+  it('groups by fixed windows: 2 glyphs by priority and a counter, at the window centre (final check F-3)', () => {
+    // 1000 s on 1000 px: 1 s = 1 px; windows of 26 px, widened to the widest pill.
     const g = groupMarkers([
       { time: 500, layer: 'turrets' as const }, { time: 510, layer: 'baron' as const }, { time: 520, layer: 'dragon' as const },
-      { time: 600, layer: 'notes' as const }, { time: 625, layer: 'notes' as const }, { time: 700, layer: 'notes' as const },
+      { time: 700, layer: 'notes' as const }, { time: 900, layer: 'notes' as const },
     ], 1000, 1000)
-    expect(g.map((x) => [x.time, x.count, x.glyphs])).toEqual([
-      [500, 3, ['baron', 'dragon']],
-      [600, 2, ['notes']],
-      [700, 1, ['notes']],
-    ])
+    expect(g.map((x) => [x.count, x.glyphs])).toEqual([[3, ['baron', 'dragon']], [1, ['notes']], [1, ['notes']]])
+    expect(g[0].time).toBeGreaterThan(480)
+    expect(g[0].time).toBeLessThan(560)
+  })
+
+  it('never chains: an even stream of markers stays many pills, never one', () => {
+    // A fight-heavy game: 211 markers, one every 9 s, over 31 min on a 700 px bar.
+    const items = Array.from({ length: 211 }, (_, i) => ({ time: i * 9, layer: 'fights' as const }))
+    const g = groupMarkers(items, 1890, 700)
+    expect(g.length).toBeGreaterThan(10)
+    expect(g.reduce((n, x) => n + x.count, 0)).toBe(211)
+    expect(Math.max(...g.map((x) => x.count))).toBeLessThan(40)
+  })
+
+  it('two pills never overlap: each fits its window', () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({ time: (i * 37) % 1800, layer: (['fights', 'dragon', 'deaths', 'baron'] as const)[i % 4] }))
+    const g = groupMarkers(items, 1800, 1024)
+    const px = (t: number) => (t / 1800) * 1024
+    for (let i = 1; i < g.length; i++) expect(px(g[i].time) - px(g[i - 1].time)).toBeGreaterThanOrEqual((g[i].widthPx + g[i - 1].widthPx) / 2)
+  })
+
+  it('keeps a pill inside the bar (pillLeft)', () => {
+    expect(pillLeft(0, 52)).toBe('clamp(26px, 0%, calc(100% - 26px))')
   })
 })

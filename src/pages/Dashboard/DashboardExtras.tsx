@@ -89,13 +89,15 @@ export function RecentGamesStrip({ games }: { games: RecentGame[] }) {
 
   return (
     <Panel className="py-2.5" title={t('dashboard.v3.recent.title')} icon={<History className="h-4 w-4" aria-hidden />} link={{ to: '/history', text: t('dashboard.v3.recent.all') }}>
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+      {/* Audit v2 (07/12): from 1024 to 1279 px the strip is a tab under the last game, 412 px wide: 3 tiles a row
+          (5 cut the K/D/A to « 6… »), on 2 rows. */}
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:max-xl:grid-cols-3 2xl:grid-cols-6">
         {shown.map((g, i) => {
           const w = g.localId ? worst.get(g.localId) : undefined
           const sev = w ? SEVERITY[severityLevelOf(w.severity)] : null
           const q = queueKey(g)
           return (
-            <li key={g.matchId} className={cn('min-w-0', i === 5 && 'sm:hidden 2xl:block')}>
+            <li key={g.matchId} className={cn('min-w-0', i === 5 && 'sm:hidden lg:max-xl:block 2xl:block')}>
               <button
                 type="button"
                 onClick={() => navigate(pathOf(g))}
@@ -222,6 +224,11 @@ export function CoachAdviceBlock({ onAvailable }: { /** Tells whether the block 
             </li>
           )}
         </ul>
+        {/* Audit v2 (07/12): without an agenda the points left the card half empty; its action sits at the bottom like
+            the other cards of the row (« Continuer la session », « Je serai là »). */}
+        {!follow.agenda && (
+          <Link to="/coaching?tab=team" className="dash-secondary mt-auto self-start">{t('dashboard.v3.coach.seeFollowup')}</Link>
+        )}
       </Panel>
     )
   }

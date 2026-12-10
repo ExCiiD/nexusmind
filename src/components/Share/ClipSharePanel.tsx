@@ -14,6 +14,10 @@ import {
   Clock,
 } from 'lucide-react'
 import { formatFileSize } from '@/lib/mediaCore'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+/** Radix Select has no empty value: « none » (a temporary link with no Discord notice) gets its own. */
+const NO_WEBHOOK = '__none__'
 
 interface Webhook {
   id: string
@@ -115,7 +119,8 @@ export function ClipSharePanel({ filePath, fileSize, title, onShared }: ClipShar
         >
           {strategy === 'discord_direct' ? t('share.strategyDirect') : t('share.strategyTemp')}
         </Badge>
-        <span className="text-[10px] text-hextech-text-dim">{formatFileSize(fileSize)}</span>
+        {/* Audit v2 (07/12): an unknown size (0) is not « 0 KB ». */}
+        {fileSize > 0 && <span className="text-[10px] text-hextech-text-dim">{formatFileSize(fileSize)}</span>}
       </div>
 
       {/* Caption */}
@@ -161,16 +166,17 @@ export function ClipSharePanel({ filePath, fileSize, title, onShared }: ClipShar
           <p className="text-[10px] text-hextech-text-dim">
             {strategy === 'discord_direct' ? t('share.sendToWebhook') : t('share.alsoNotify')}
           </p>
-          <select
-            value={selectedWebhook}
-            onChange={(e) => setSelectedWebhook(e.target.value)}
-            className="w-full rounded border border-hextech-border-dim bg-hextech-elevated px-2 py-1.5 text-xs text-hextech-text"
-          >
-            {strategy === 'temp_upload' && <option value="">{t('share.none')}</option>}
-            {webhooks.map((w) => (
-              <option key={w.id} value={w.url}>{w.name}</option>
-            ))}
-          </select>
+          <Select value={selectedWebhook || NO_WEBHOOK} onValueChange={(v) => setSelectedWebhook(v === NO_WEBHOOK ? '' : v)}>
+            <SelectTrigger className="h-8 text-xs" aria-label={strategy === 'discord_direct' ? t('share.sendToWebhook') : t('share.alsoNotify')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {strategy === 'temp_upload' && <SelectItem value={NO_WEBHOOK}>{t('share.none')}</SelectItem>}
+              {webhooks.map((w) => (
+                <SelectItem key={w.id} value={w.url}>{w.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       ) : strategy === 'discord_direct' ? (
         <p className="text-[10px] text-orange-400/80">
@@ -216,7 +222,7 @@ export function ClipSharePanel({ filePath, fileSize, title, onShared }: ClipShar
       {uploadState === 'done' && !tempUrl && (
         <div className="flex items-center gap-2 rounded-md bg-green-500/10 border border-green-500/30 px-2.5 py-2 text-xs text-green-400">
           <Check className="h-3.5 w-3.5 shrink-0" />
-          Sent to Discord!
+          {t('share.sentDiscord')}
         </div>
       )}
 

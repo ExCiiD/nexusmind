@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-Version 0.3 · mise à jour le 21 novembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
+Version 0.5 · mise à jour le 6 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
 
 ## 1. Qui est responsable de vos données
 
@@ -27,10 +27,13 @@ Par défaut, vos sessions, reviews, notes, scores, statistiques et **enregistrem
 - **Check-ins de bien-être (énergie, humeur, sommeil, note facultative)** — quand : Uniquement si vous en remplissez **et** que vous avez accepté leur enregistrement (voir § 3 bis) — pourquoi : Votre suivi personnel ; partagés avec le staff d'un groupe **seulement** si vous l'activez pour ce groupe. Le staff peut recevoir une alerte si votre charge de jeu est élevée et que votre humeur baisse plusieurs jours de suite, uniquement si vous partagez vos statistiques **et** votre bien-être avec ce groupe.
 - **Notifications** — quand : Selon votre activité de groupe — pourquoi : Vous prévenir (commentaire reçu, objectif assigné, rappel de scrim).
 - **Signalements de bug et suggestions** — quand : Quand vous en envoyez un — pourquoi : Corriger et améliorer l'app. Le diagnostic technique n'est joint que si vous cochez la case ; il est expurgé des données personnelles.
-- **Identifiant Discord et salon lié** — quand : Si votre équipe utilise le bot Discord et que vous liez votre compte — pourquoi : Répondre aux commandes du bot (planning, disponibilités, scrims). Si vous êtes membre du staff et avez lié votre compte, le bot peut aussi vous envoyer en message privé les absences et retours des joueurs. Les commandes de planning du bot sont visibles par les membres du serveur Discord lié à l'équipe.
+- **Identifiant Discord et salon lié** — quand : Si votre équipe utilise le bot Discord et que vous liez votre compte — pourquoi : Répondre aux commandes du bot (planning, disponibilités, scrims). Si vous êtes membre du staff et avez lié votre compte, le bot peut aussi vous envoyer en message privé les absences et retours des joueurs, et les possibles indisponibilités signalées dans les check-ins de bien-être (jamais l'état ni sa valeur). Un joueur qui a lié son compte peut recevoir en message privé la question « Tu vas mieux ? » (§ 3 bis). Les commandes de planning du bot sont visibles par les membres du serveur Discord lié à l'équipe.
 - **Requêtes vers l'API Riot (Riot ID, identifiants de match)** — quand : À chaque récupération de données de jeu — pourquoi : Transmises par notre relais, qui ajoute la clé d'API et limite le volume par compte.
+- **Tournois de l'équipe et leurs adversaires : nom des équipes, scores, tableau et poules, et pour les équipes que votre équipe peut rencontrer, le Riot ID et le rôle de leurs joueurs** — quand : Si le staff importe un tournoi depuis une page publique (Toornament, Leamateur ou un autre site : par le lien de la page, lu par notre relais Cloudflare, par l'extension de navigateur Ascend ou par un copier-coller) ou le saisit à la main — pourquoi : Préparer les matchs de l'équipe (adversaire du jour, OP.GG, scouting). Ces informations sont déjà publiées par l'organisateur du tournoi. Ascend ne les lit qu'à la demande du staff, page par page, et, à chaque import, ne garde le roster que des équipes que la vôtre peut encore croiser à ce moment-là.
 
 Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD). Pour les check-ins de bien-être, qui sont des données de santé, leur **enregistrement** comme leur **partage** avec un groupe reposent sur votre consentement explicite (article 9.2.a), retirable à tout moment.
+
+Pour les joueurs adverses d'un tournoi, qui n'ont pas forcément de compte Ascend, la base légale est l'intérêt légitime de l'équipe à préparer ses matchs (article 6.1.f du RGPD). Ces données viennent des pages publiques du tournoi ; un joueur peut demander leur suppression à exciid501@gmail.com.
 
 ## 3 bis. Check-ins de bien-être : votre consentement
 
@@ -38,12 +41,14 @@ Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD)
 - Le partage avec le staff d'un groupe est un **second** accord, distinct, à donner groupe par groupe (_Réglages de partage_).
 - Vous pouvez retirer votre accord à tout moment dans _Réglages → Confidentialité_ : vos check-ins sont alors **supprimés** de votre compte et cessent immédiatement d'être visibles par les groupes.
 - Ascend n'utilise jamais ces données pour autre chose que votre suivi et celui de votre staff, quand vous l'avez choisi.
+- **Alertes sur le planning.** L'échelle va de 0 (au plus bas) à 5. Si vous indiquez 2 ou moins, le coach et les managers des groupes avec lesquels vous **partagez** votre bien-être reçoivent une suggestion (par exemple décaler un scrim) qui nomme l'état concerné et sa valeur. Si vous indiquez 0 dans les 48 heures avant un événement auquel vous participez, cet événement est grisé dans le planning et le coach et les managers (le propriétaire s'il n'y a pas de manager) sont prévenus : avec l'état et sa valeur si vous partagez votre bien-être avec ce groupe, sinon **seulement « possible indisponibilité »**, sans aucun détail. Les messages qui suivent (annulation, remplacement, retour) ne disent jamais au staff si vous allez mieux : seulement que vous restez indisponible, n'avez pas confirmé votre présence ou êtes de nouveau disponible. La veille, Ascend vous demande si vous allez mieux, dans l'app et, si vous avez lié Discord, par message privé. Si vous répondez « Oui », l'événement redevient normal aussitôt. Si vous répondez « Non » ou ne répondez pas avant l'heure indiquée, un scrim est annulé (le staff est prévenu avant et peut le garder) et, quel que soit l'événement, le staff est prévenu qu'il faut un remplaçant. Les messages Discord ne contiennent jamais l'état ni sa valeur. Avant d'enregistrer un 0, l'app vous montre ce que le staff de chaque groupe verra. Ces alertes sont supprimées 30 jours après l'événement ; retirer votre consentement les supprime aussitôt, avec toutes les notifications de ces alertes, et désactiver le partage avec un groupe supprime celles de ce groupe.
 
 ## 4. Ce qui ne quitte jamais votre ordinateur
 
 - **Les vidéos** de vos parties, clips et miniatures, sauf celles que vous publiez sur YouTube (§ 4 bis).
 - **Le cache des matchs Riot** et les statistiques détaillées calculées à partir de celui-ci.
 - **Les replays extérieurs** (.rofl d'autres équipes ou de tournois) que vous importez pour en faire une fiche : Ascend n'en copie pas le fichier, garde sur votre PC les statistiques de fin de partie, le chemin, la taille et l'empreinte du fichier, et n'envoie rien à Ascend ni à personne. Les exports CSV et PDF sont enregistrés là où vous le choisissez.
+- **L'extension de navigateur Ascend** lit uniquement l'onglet que vous lui demandez de lire, au moment du clic, et transmet le résultat à l'application installée sur votre ordinateur. Elle n'a accès à aucun autre site ni onglet, n'envoie rien à Ascend ni à personne et écarte les adresses e-mail et numéros de téléphone visibles sur la page. Rien n'est enregistré dans le groupe avant que le staff confirme.
 - **L'audio des débriefs** : la transcription est faite par un modèle qui tourne sur votre PC.
 - Les webhooks Discord personnels et les réglages propres à chaque PC (dossier d'enregistrement, qualité, apparence).
 
@@ -57,14 +62,18 @@ Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD)
 
 - **Vous seul**, par défaut.
 - **Le staff d'un groupe** (coach, analyste, manager) voit vos reviews, micro-reviews et statistiques seulement si vous partagez ces catégories avec ce groupe.
+- **Groupes créés par un lien d'équipe (bêta).** Le compte de l'équipe Ascend qui a créé le groupe en reste membre pendant la bêta, avec un rôle de staff (analyste par défaut), même après avoir transmis le rôle de propriétaire. Comme le reste du staff, il voit ce que vous partagez avec le staff (bien-être, reviews, notes et statistiques), selon vos réglages de partage. L'app vous en prévient dans ce groupe ; vous pouvez retirer ce partage à tout moment, et le propriétaire du groupe peut retirer ce compte.
 - **Vos coéquipiers** voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine), jamais vos reviews personnelles.
+- **Les membres du groupe** voient les tournois de l'équipe, y compris les rosters adverses importés, jamais en dehors du groupe.
+- **Votre profil de joueur** (palmarès, tournois joués et vos statistiques de tournois et de scrims, toutes équipes confondues : champion, rôle, résultat, KDA, CS, dégâts, vision, score MVP de chaque game) est vu par vous, par les membres et le staff des groupes dont vous faites partie, et par tout utilisateur connecté seulement si vous activez « Profil public » (désactivé par défaut). Ces statistiques ne contiennent que vos propres chiffres, jamais ceux des autres joueurs de la partie ; ceux qui voient votre profil voient aussi le nom de vos groupes, des tournois et des équipes adverses, et les scores de vos matchs déjà joués.
+- **Replays des parties de session d'équipe (désactivé par défaut).** Si le responsable d'une session active le téléchargement automatique, le replay (.rofl) de chaque partie de cette session est envoyé tel quel sur nos serveurs. Il contient les noms en jeu (Riot ID) des 10 joueurs de la partie, **adversaires compris**. Le voient, tant qu'ils sont membres du groupe : les responsables de session du groupe (propriétaire, coach principal, manager, capitaine), les coachs assistants et les responsables de cette session. Quand un coach enregistre sa review d'un replay (son écran et son micro), cet enregistrement reste sur son PC ; il ne part que s'il le publie lui-même sur YouTube (§ 4 bis).
 - **Sans connexion** : toute personne qui a le lien d'un rapport partagé, l'adresse d'abonnement au calendrier ou l'adresse du logo de l'équipe. Le staff peut révoquer les deux premiers à tout moment.
 - Vous pouvez quitter un groupe ou retirer un partage à tout moment ; l'accès cesse immédiatement.
 
 ## 6. Hébergeurs et destinataires
 
-- **Supabase** : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés et calendriers. Hébergement Union européenne / Suisse (région Zurich).
-- **Cloudflare** : relais vers l'API Riot Games, app web, bot Discord et ce site (réseau mondial).
+- **Supabase** : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés, calendriers et replays des sessions d'équipe. Hébergement Union européenne / Suisse (région Zurich).
+- **Cloudflare** : relais vers l'API Riot Games, lecture des pages publiques de tournoi (Leamateur, Toornament) quand le staff importe un tournoi par son lien, app web, bot Discord et ce site (réseau mondial).
 - **Riot Games** : reçoit les requêtes d'API nécessaires, selon sa propre politique de confidentialité.
 - **Discord** : uniquement si vous utilisez cette intégration.
 - **YouTube (Google)** : uniquement si vous connectez YouTube et y publiez une vidéo (§ 4 bis).
@@ -84,6 +93,11 @@ Aucune donnée n'est vendue ni utilisée à des fins publicitaires. Ce site n'ut
 - Check-ins de bien-être : jusqu'au retrait de votre consentement ou à la suppression de votre compte.
 - Rapports partagés et adresses de calendrier : jusqu'à leur révocation par le staff, ou la suppression du groupe.
 - Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.
+- Rosters des équipes adverses d'un tournoi (Riot ID et rôles) : supprimés 6 mois après la fin du tournoi ; les noms d'équipes et les résultats restent dans l'historique du groupe.
+- Statistiques de votre profil (vos chiffres de chaque scrim et game de tournoi) : gardées quand vous quittez un groupe ou qu'il est supprimé, supprimées avec votre compte ; une game retirée de sa session par le groupe disparaît de votre profil.
+- Scouting des équipes adverses (fiches, rosters et champions scoutés) et dossiers adverses : supprimés automatiquement 1 mois après leur dernière modification ; un scrim prévu contre l'équipe garde sa fiche jusqu'à un mois après ce scrim.
+- Replays des parties de session d'équipe : supprimés au patch suivant de League of Legends (ils ne se lisent plus), et dans tous les cas 30 jours au plus après leur envoi ; supprimés aussi avec leur partie, leur session ou leur groupe.
+- Lien reçu de l'extension de navigateur : gardé 10 minutes au plus sur votre ordinateur, puis effacé, qu'il ait été utilisé ou non.
 - Cache des parties Riot du relais : 90 jours.
 - Signalements de bug : jusqu'à leur traitement, puis supprimés sur simple demande.
 
@@ -110,7 +124,7 @@ Connexions chiffrées (HTTPS), session de l'application de bureau protégée par
 
 ## 11. Modifications
 
-Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.3 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
+Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.5 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
 
 ## Mentions Riot Games
 

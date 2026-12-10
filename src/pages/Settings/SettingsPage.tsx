@@ -17,6 +17,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AppearanceCard } from './AppearanceCard'
 import { StartupCard } from './StartupCard'
 import { Switch } from '@/components/ui/switch'
+import { ChoiceRail, ToggleChip } from '@/components/ui/game-controls'
 import { cn } from '@/lib/utils'
 import type { AudioDevicesSummary } from '@/lib/ipc'
 import { PLATFORM_REGIONS } from '@/lib/regions'
@@ -28,8 +29,14 @@ const NO_ACCOUNTS: AccountEntry[] = []
 import { invalidateCached } from '@/lib/queryCache'
 import { VideoRetentionBlock } from '@/components/Settings/VideoRetentionBlock'
 import { SelfJudgementCard } from '@/components/Settings/SelfJudgementCard'
+import { MicProcessingSection } from '@/components/Settings/MicProcessingSection'
+import { InputCaptureSetting } from '@/components/Settings/InputCaptureSetting'
+import { GroupSharingCard } from '@/components/Settings/GroupSharingCard'
 import { AutoYoutubeUploadSection } from '@/components/Settings/AutoYoutubeUploadSection'
 import { YOUTUBE_TERMS_URL } from '@/components/Recording/YoutubeTermsNote'
+import { NotificationPrefsCard } from '@/components/Notifications/NotificationPrefsCard'
+import { RecentNotificationsCard } from '@/components/Notifications/RecentNotificationsCard'
+import './SettingsSpread.css'
 
 interface AccountEntry {
   id: string
@@ -39,7 +46,8 @@ interface AccountEntry {
   createdAt: string
 }
 
-const SECTIONS = ['comptes', 'enregistrement', 'videos', 'confidentialite', 'apparence'] as const
+// 07/12 (user: « enlève Préférences de notifications de Groupes et mets-le dans Paramètres »): its own section.
+const SECTIONS = ['comptes', 'enregistrement', 'videos', 'notifications', 'confidentialite', 'apparence'] as const
 type SettingsSection = (typeof SECTIONS)[number]
 
 /**
@@ -47,19 +55,32 @@ type SettingsSection = (typeof SECTIONS)[number]
  * 1280 px the cards flow in 2 balanced columns (CSS columns: no card is stretched to match a neighbour, no hole);
  * Apparence keeps one column (its own layout, frontend-scout-progress).
  */
-function Sec({ id, active, children }: { id: SettingsSection; active: SettingsSection; children: ReactNode }) {
-  // A section is written in several blocks: they melt into their parent (display: contents), so all its cards flow in
-  // the same columns.
-  return <div hidden={id !== active} className={id !== active ? 'hidden' : id === 'apparence' ? 'space-y-3' : 'contents [&>*]:mb-3 [&>*]:break-inside-avoid'}>{children}</div>
+function Sec({ id, active, fill, spread, children }: { id: SettingsSection; active: SettingsSection; fill?: boolean; spread?: boolean; children: ReactNode }) {
+  // Audit v2 (07/12, B4: CSS columns in a fixed-height panel pushed a 3rd column off-screen at 1024 px). Counter-audit
+  // 10/12: stretching the last cards to the panel's bottom only moved the empty space inside the frames — refused. Cards
+  // keep their content's height; the columns are balanced by what they hold; a short section ends above the window's
+  // bottom, with no empty frame.
+  // Final check 10/12 (F6): `fill` — from 1536 px the section is the panel's height and its last card (a list) takes
+  // what is left, its rows scrolling inside it; the list is real content, not a stretched empty frame.
+  // Final check 11/12: `spread` — on a large tall window the cards share the panel's height (SettingsSpread.css).
+  return <div hidden={id !== active} data-spread={spread || undefined} className={id !== active ? 'hidden' : cn('flex flex-col gap-3', fill && '2xl:h-full')}>{children}</div>
 }
 
-/** Paramètres › Enregistrement, sub-tab of a card (layout audit 02/12: the section fits 1440 × 900). Hidden, not
- *  unmounted, like the sections. */
-const REC_PARTS = ['general', 'quality', 'files'] as const
-type RecPart = (typeof REC_PARTS)[number]
-function Rp({ part, active, children }: { part: RecPart; active: RecPart; children: ReactNode }) {
-  return <div hidden={part !== active} className={part !== active ? 'hidden' : 'contents [&>*]:mb-3 [&>*]:break-inside-avoid'}>{children}</div>
+/** Two columns from 1280 px (one under, stacked, below); each card keeps its content's height. */
+function Cols({ left, right, wideLeft }: { left: ReactNode; right: ReactNode; wideLeft?: boolean }) {
+  const col = 'flex min-w-0 flex-col gap-3'
+  return (
+    <div className={cn('grid items-start gap-3', wideLeft ? 'xl:grid-cols-[3fr_2fr]' : 'xl:grid-cols-2')}>
+      <div className={col}>{left}</div>
+      <div className={col}>{right}</div>
+    </div>
+  )
 }
+
+// Final check 10/12 (F6, « pas de vide » at 1920: each of the 3 sub-tabs of Enregistrement and Vidéos ended 420-610 px
+// above the window's bottom): Enregistrement holds « Général » and « Qualité et capture » on one tab (no sub-tabs any
+// more), « Fichiers et son » (the folder, the sound, the videos kept, the external folder) moved to Vidéos, next to where
+// the videos go (YouTube, Discord). An old ?section=enregistrement&rec=files link lands on Vidéos.
 
 export function SettingsPage() {
   const youtubeUpload = useYoutubeUploadAvailable()
@@ -67,6 +88,13 @@ export function SettingsPage() {
   const user = useUserStore((s) => s.user)
   const loadUser = useUserStore((s) => s.loadUser)
   const { toast } = useToast()
+  // Audit 10/12 (I-10.11): app admins get « Inviter sur Ascend » in Comptes, which changes how its columns balance.
+  const [accessAdmin, setAccessAdmin] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void window.api.accessIsAdmin?.().then((v) => { if (alive) setAccessAdmin(v === true) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   // Perf gain 3: the linked accounts through the shared cache (the key the Stats landing page uses).
   const accountsQ = useCachedResource<AccountEntry[]>(ACCOUNTS_KEY, () => window.api.listAccounts() as Promise<AccountEntry[]>)
@@ -81,7 +109,9 @@ export function SettingsPage() {
   const [togglingAutoRecord, setTogglingAutoRecord] = useState(false)
   const [audioDevices, setAudioDevices] = useState<AudioDevicesSummary | null>(null)
   const [loadingAudioDevices, setLoadingAudioDevices] = useState(false)
-  const [showAddForm, setShowAddForm] = useState(false)
+  // Final check 10/12 (F6, Comptes at 1920: 330 px of background): on a tall window the « link an account » form shows
+  // open (it sat behind its button); « Annuler » folds it as before. Smaller windows keep the button.
+  const [showAddForm, setShowAddForm] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1536px) and (min-height: 1000px)').matches)
   const [gameName, setGameName] = useState('')
   const [tagLine, setTagLine] = useState('')
   const [region, setRegion] = useState('EUW1')
@@ -233,15 +263,13 @@ export function SettingsPage() {
   }
 
   const [params, setParams] = useSearchParams()
-  const rawSection = params.get('section')
+  const rawSection = params.get('section') === 'enregistrement' && params.get('rec') === 'files' ? 'videos' : params.get('section')
   const section: SettingsSection = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? (rawSection as SettingsSection) : 'comptes'
-  const setSection = (id: SettingsSection) => setParams((p) => { const n = new URLSearchParams(p); n.set('section', id); return n }, { replace: true })
-  const recPart: RecPart = (REC_PARTS as readonly string[]).includes(params.get('rec') ?? '') ? (params.get('rec') as RecPart) : 'general'
-  const setRecPart = (id: RecPart) => setParams((p) => { const n = new URLSearchParams(p); n.set('rec', id); return n }, { replace: true })
+  const setSection = (id: SettingsSection) => setParams((p) => { const n = new URLSearchParams(p); n.set('section', id); n.delete('rec'); return n }, { replace: true })
 
   return (
     // 03/12 (the page never scrolls): the section tabs stay, the section's cards scroll in their own area.
-    <div className="mx-auto flex h-full min-h-0 max-w-[1280px] flex-col animate-fade-in">
+    <div className="flex h-full min-h-0 w-full flex-col animate-fade-in">
       {/* Layout audit 02/12: the header on one line, the 5 sections as tabs on top (the side menu was stretched over
           the whole page), the content on the full width. */}
       <div className="flex min-h-10 items-baseline gap-3">
@@ -249,8 +277,8 @@ export function SettingsPage() {
         <p className="truncate text-sm text-ink-low">{t('settings.subtitle')}</p>
       </div>
       <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
-        <nav aria-label={t('settings.sections.label')} className="sticky top-0 z-20 -mx-1 shrink-0 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 backdrop-blur-sm">
-          <ul className="flex gap-1 overflow-x-auto border-b border-rule">
+        <nav aria-label={t('settings.sections.label')} className="sticky top-0 z-sticky -mx-1 shrink-0 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-1 backdrop-blur-sm">
+          <ul className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-rule [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {SECTIONS.map((id) => (
               <li key={id}>
                 <button type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}
@@ -260,39 +288,24 @@ export function SettingsPage() {
               </li>
             ))}
           </ul>
-          {section === 'enregistrement' && (
-            <ul className="flex gap-1.5 py-2" role="tablist" aria-label={t('settings.recParts.label')}>
-              {REC_PARTS.map((id) => (
-                <li key={id}>
-                  <button type="button" role="tab" aria-selected={recPart === id} onClick={() => setRecPart(id)}
-                    className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', recPart === id ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
-                    {t(id === 'general' ? 'settings.recParts.general' : id === 'quality' ? 'settings.recParts.quality' : 'settings.recParts.files')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </nav>
         {/* Chief 02/12 (1920 / 2000 px checks): CSS columns where the cards can balance (Comptes, Enregistrement); Vidéos
             stacks its 2 cards; Confidentialité puts its 2 short cards side by side, the danger zone under them. */}
-        <div className={cn('relative min-h-0 min-w-0 flex-1 overflow-y-auto', section === 'apparence' || section === 'videos' ? 'space-y-3' : section === 'confidentialite' ? 'gap-x-3 lg:grid lg:grid-cols-2' : 'gap-3 lg:columns-2')}>
+        <div data-settings-panel className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
       <Sec id="apparence" active={section}>
-      {/* Appearance */}
-      <AppearanceCard />
+      {/* Appearance (audit v2 07/12: in a card frame like the other sections) */}
+      <Card className="p-6"><AppearanceCard /></Card>
       </Sec>
 
-      <Sec id="enregistrement" active={section}>
+      <Sec id="notifications" active={section} fill>
+      <NotificationPrefsCard className="shrink-0" />
+      <RecentNotificationsCard className="2xl:min-h-[16rem]" />
+      </Sec>
+
+      <Sec id="enregistrement" active={section} spread>
+      <Cols left={<>
       {/* Launch with Windows */}
-      <Rp part="general" active={recPart}><StartupCard /></Rp>
-      </Sec>
-
-      <Sec id="confidentialite" active={section}>
-      {/* Privacy: wellbeing consent (policy v0.3 § 3 bis) */}
-      <WellbeingPrivacyCard />
-      </Sec>
-
-      <Sec id="enregistrement" active={section}>
-      <Rp part="general" active={recPart}>
+      <StartupCard />
       {/* Main role for stats */}
       <Card>
         <CardHeader>
@@ -311,10 +324,11 @@ export function SettingsPage() {
                 aria-pressed={user?.mainRole === r.value}
                 onClick={() => handleSetMainRole(r.value)}
                 className={cn(
-                  'flex-1 rounded-md border px-3 py-2 text-sm font-medium transition-colors',
+                  // Counter-audit 10/12: the picked role in the palette's accent (it was blue).
+                  'flex-1 rounded-md border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
                   user?.mainRole === r.value
-                    ? 'border-hextech-cyan bg-hextech-cyan/10 text-hextech-cyan'
-                    : 'border-hextech-border-dim text-hextech-text hover:border-hextech-cyan/40',
+                    ? 'border-brand bg-brand/10 font-semibold text-ink-hi'
+                    : 'border-rule text-ink hover:border-rule-strong hover:text-ink-hi',
                 )}
               >
                 {r.label}
@@ -323,8 +337,8 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Game Recording */}
+      </>} right={
+      /* Game Recording */
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -383,12 +397,23 @@ export function SettingsPage() {
             />
           </div>
 
+          {/* Mic processing (audit 10/12: asked under Paramètres › Enregistrement, not Vidéos › Audio; also applies
+              to manual recordings, so outside the auto-record-only quality card). */}
+          <div className="border-t border-hextech-border-dim/40 pt-3">
+            <MicProcessingSection />
+          </div>
+
+          {/* 10/12 « Affichage des inputs clavier/souris »: off by default, shown only in the replay player. */}
+          <div className="border-t border-hextech-border-dim/40 pt-3">
+            <InputCaptureSetting />
+          </div>
+
           {/* Live recording indicator */}
           {isRecording && (
-            <div className="flex items-center gap-2 text-sm text-[#E24C3A]">
+            <div className="flex items-center gap-2 text-sm text-grave">
               <Circle className="h-2.5 w-2.5 fill-current animate-pulse" aria-hidden />
               <span className="font-medium">{t('settings.rec.inProgress')}</span>
-              <Button variant="outline" size="sm" onClick={handleManualRecord} className="ml-auto text-xs border-[#E24C3A]/40 text-[#E24C3A] hover:bg-[#E24C3A]/10">
+              <Button variant="outline" size="sm" onClick={handleManualRecord} className="ml-auto text-xs border-grave/40 text-grave hover:bg-grave/10">
                 {t('settings.rec.stopNow')}
               </Button>
             </div>
@@ -397,25 +422,25 @@ export function SettingsPage() {
           {/* Manual record button (when auto-record is off) */}
           {!user?.autoRecord && !isRecording && ffmpegAvailable && (
             <Button variant="outline" size="sm" onClick={handleManualRecord} className="gap-2">
-              <Circle className="h-3 w-3 fill-[#E24C3A] text-[#E24C3A]" aria-hidden />
+              <Circle className="h-3 w-3 fill-grave text-grave" aria-hidden />
               {t('settings.rec.startManual')}
             </Button>
           )}
 
         </CardContent>
       </Card>
-
-      </Rp>
+      } />
 
       {/* Layout audit 02/12: the recording settings in 3 cards (the toggles · quality and capture · files and sound)
           instead of one card of 1 200 px; quality and capture only when auto-record is on, as before. */}
-      <Rp part="quality" active={recPart}>
       {!user?.autoRecord && <p className="rounded-lg border border-rule px-4 py-3 text-sm text-ink-low">{t('settings.recParts.needsAuto')}</p>}
       {user?.autoRecord && (
-      <Card className="[column-span:all]">
+      <Card>
         <CardHeader><CardTitle>{t('settings.rec.qualityCard')}</CardTitle></CardHeader>
-        {/* Chief 02/12 (1920 px check): full-width sections, the 4 encoders on one row, the scopes on one line. */}
-        <CardContent className="space-y-4">
+        {/* Chief 02/12 (1920 px check): the 4 encoders on one row. Audit v2 07/12: from 1280 px, picture (quality, FPS,
+            encoder) on the left and what gets recorded on the right, instead of one tall column over an empty bottom. */}
+        <CardContent className="grid gap-x-8 gap-y-4 xl:grid-cols-2">
+          <div className="min-w-0 space-y-4">
 
           {/* ── Quality ──────────────────────────────────────────────── */}
           <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
@@ -437,7 +462,7 @@ export function SettingsPage() {
                 >
                   {q === 'source' ? t('settings.rec.source') : q === '1080p-eco' ? (
                     <span className="inline-flex items-center justify-center gap-1.5" aria-label={t('settings.rec.qualityEco')}>
-                      1080p<span aria-hidden className="rounded bg-[#6FA84A]/15 px-1 font-mono text-[9px] font-bold text-[#6FA84A]">{t('settings.rec.qualityEcoBadge')}</span>
+                      1080p<span aria-hidden className="rounded bg-win/15 px-1 font-mono text-[9px] font-bold text-win">{t('settings.rec.qualityEcoBadge')}</span>
                     </span>
                   ) : q}
                 </button>
@@ -447,40 +472,17 @@ export function SettingsPage() {
               {t('settings.rec.qualityHint')}
             </p>
             {user?.recordQuality === '1080p-eco' && (
-              <p role="note" className="rounded-md border border-[#6FA84A]/30 bg-[#6FA84A]/5 px-3 py-2 text-xs text-hextech-text">
-                <b className="mr-1 font-mono text-[10px] text-[#6FA84A]">{t('settings.rec.qualityEcoBadge')}</b>{t('settings.rec.qualityEcoNote')}
+              <p role="note" className="rounded-md border border-win/30 bg-win/5 px-3 py-2 text-xs text-hextech-text">
+                <b className="mr-1 font-mono text-[10px] text-win">{t('settings.rec.qualityEcoBadge')}</b>{t('settings.rec.qualityEcoNote')}
               </p>
             )}
-          </div>
-
-          {/* ── FPS ──────────────────────────────────────────────────── */}
-          <div className="space-y-2">
-            <p id="rec-fps" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.fps')}</p>
-            <div role="group" aria-labelledby="rec-fps" className="flex gap-2">
-              {([30, 60] as const).map((fps) => (
-                <button
-                  type="button"
-                  key={fps}
-                  aria-pressed={user?.recordFps === fps}
-                  disabled={!ffmpegAvailable}
-                  onClick={async () => { await window.api.updateUser({ recordFps: fps }); await loadUser() }}
-                  className={cn(
-                    'flex-1 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40',
-                    user?.recordFps === fps
-                      ? 'border-hextech-gold bg-hextech-gold/10 text-hextech-gold-bright'
-                      : 'border-hextech-border-dim text-hextech-text hover:border-hextech-gold/40',
-                  )}
-                >
-                  {fps} FPS
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* ── Encoder ──────────────────────────────────────────────── */}
           <div className="space-y-2">
             <p id="rec-encoder" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.encoder')}</p>
-            <div role="group" aria-labelledby="rec-encoder" className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
+            {/* Counter-audit 10/12 (4 tight cards in a half column): 2 × 2, roomier. */}
+            <div role="group" aria-labelledby="rec-encoder" className="grid grid-cols-2 gap-2">
               {([
                 { value: 'nvenc', label: 'NVIDIA GPU', sub: 'NVENC',  desc: 'GTX 950+', recommended: true },
                 { value: 'amf',   label: 'AMD GPU',    sub: 'AMF',    desc: 'RX 400+',  recommended: true },
@@ -494,81 +496,72 @@ export function SettingsPage() {
                   disabled={!ffmpegAvailable}
                   onClick={async () => { await window.api.updateUser({ recordEncoder: value }); await loadUser() }}
                   className={cn(
-                    'rounded-md border px-3 py-2 text-left transition-colors disabled:opacity-40',
+                    'rounded-md border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-40',
                     user?.recordEncoder === value
                       ? 'border-hextech-gold bg-hextech-gold/10'
                       : 'border-hextech-border-dim hover:border-hextech-gold/40',
                   )}
                 >
                   <div className="flex items-center gap-1.5">
-                    <p className={cn('text-xs font-medium', user?.recordEncoder === value ? 'text-hextech-gold-bright' : 'text-hextech-text')}>
+                    <p className={cn('text-sm font-medium', user?.recordEncoder === value ? 'text-hextech-gold-bright' : 'text-hextech-text')}>
                       {label}
                     </p>
-                    <span className="text-[9px] font-mono text-hextech-text-dim bg-white/5 rounded px-1">{sub}</span>
+                    <span className="rounded bg-raised px-1 font-mono text-[9px] text-ink-low">{sub}</span>
                     {recommended && (
-                      <span className="ml-auto text-[9px] font-semibold text-hextech-teal bg-hextech-teal/10 rounded px-1 py-0.5">⚡ GPU</span>
+                      <span className="ml-auto rounded border border-brand/50 bg-brand/10 px-1 py-0.5 text-[9px] font-semibold text-ink-hi">⚡ GPU</span>
                     )}
                   </div>
-                  <p className="text-[10px] text-hextech-text-dim mt-0.5">{desc}</p>
+                  <p className="mt-1 text-[11px] text-ink-low">{desc}</p>
                 </button>
               ))}
             </div>
-            <div className="rounded-md bg-hextech-teal/5 border border-hextech-teal/20 px-3 py-2 text-[11px] text-hextech-text-dim space-y-0.5">
-              <p className="font-medium text-hextech-teal text-xs">{t('settings.rec.gpuTitle')}</p>
+            <div className="space-y-0.5 rounded-md border border-rule bg-raised px-3 py-2 text-[11px] text-ink">
+              <p className="text-xs font-semibold text-ink-hi">{t('settings.rec.gpuTitle')}</p>
               <p>{t('settings.rec.gpuDesc')}</p>
             </div>
           </div>
 
-          {/* ── Record scope ─────────────────────────────────────────── */}
-          <div className="space-y-2 pt-2 border-t border-hextech-border-dim/40">
-            <p id="rec-scope" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.scope')}</p>
-            <div role="radiogroup" aria-labelledby="rec-scope" className="flex flex-col gap-1.5 lg:flex-row lg:flex-wrap lg:gap-x-8">
-              {([
-                { value: 'ranked_only', label: t('settings.rec.scopeRanked'), desc: t('settings.rec.scopeRankedDesc') },
-                { value: 'all', label: t('settings.rec.scopeAll'), desc: t('settings.rec.scopeAllDesc') },
-                { value: 'custom', label: t('settings.rec.scopeCustom'), desc: t('settings.rec.scopeCustomDesc') },
-              ] as const).map(({ value, label, desc }) => (
-                <label key={value} className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="recordScope"
-                    value={value}
-                    checked={(user?.recordScope ?? 'ranked_only') === value}
-                    onChange={async () => {
-                      await window.api.updateUser({ recordScope: value })
-                      await loadUser()
-                    }}
-                    className="accent-hextech-gold"
-                  />
-                  <span className="text-sm text-hextech-text-bright">{label}</span>
-                  <span className="text-xs text-hextech-text-dim">{desc}</span>
-                </label>
-              ))}
-            </div>
+          </div>
 
-            {/* Custom selection checkboxes */}
+          {/* ── Record scope ─────────────────────────────────────────── */}
+          <div className="min-w-0 space-y-2 self-start pt-2 border-t border-hextech-border-dim/40">
+            <p id="rec-scope" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.scope')}</p>
+            {/* Audit v2 07/12 (no native radio/checkbox): the scope as a rail, its meaning under it. */}
+            {(() => {
+              const scopes = [
+                { id: 'ranked_only', label: t('settings.rec.scopeRanked'), desc: t('settings.rec.scopeRankedDesc') },
+                { id: 'all', label: t('settings.rec.scopeAll'), desc: t('settings.rec.scopeAllDesc') },
+                { id: 'custom', label: t('settings.rec.scopeCustom'), desc: t('settings.rec.scopeCustomDesc') },
+              ] as const
+              const scope = user?.recordScope ?? 'ranked_only'
+              return (
+                <>
+                  <ChoiceRail label={t('settings.rec.scope')} options={scopes} value={scope}
+                    onChange={async (value) => { await window.api.updateUser({ recordScope: value }); await loadUser() }} />
+                  <p className="text-xs text-ink-low">{scopes.find((o) => o.id === scope)?.desc}</p>
+                </>
+              )
+            })()}
+
+            {/* Custom selection */}
             {(user?.recordScope ?? 'ranked_only') === 'custom' && (
-              <div className="ml-6 mt-2 grid grid-cols-2 gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t('settings.rec.scopeCustom')}>
                 {([
                   { key: 'recordModeAram', label: 'ARAM' },
                   { key: 'recordModeArena', label: 'Arena' },
                   { key: 'recordModeNormal', label: t('settings.rec.modeNormal') },
                   { key: 'recordAllowCustom', label: t('settings.rec.modeCustom') },
                 ] as const).map(({ key, label }) => (
-                  <label key={key} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={key === 'recordAllowCustom' ? (user?.recordAllowCustom ?? false) : false}
-                      onChange={async (e) => {
-                        if (key === 'recordAllowCustom') {
-                          await window.api.updateUser({ recordAllowCustom: e.target.checked })
-                          await loadUser()
-                        }
-                      }}
-                      className="accent-hextech-gold rounded"
-                    />
-                    <span className="text-xs text-hextech-text">{label}</span>
-                  </label>
+                  <ToggleChip key={key}
+                    pressed={key === 'recordAllowCustom' ? (user?.recordAllowCustom ?? false) : false}
+                    onPressedChange={async (next) => {
+                      if (key === 'recordAllowCustom') {
+                        await window.api.updateUser({ recordAllowCustom: next })
+                        await loadUser()
+                      }
+                    }}>
+                    {label}
+                  </ToggleChip>
                 ))}
               </div>
             )}
@@ -586,15 +579,45 @@ export function SettingsPage() {
                 }}
               />
             </div>
+
+            {/* ── FPS (counter-audit 10/12: in the right column, which ended ~280 px higher) ── */}
+            <div className="space-y-2 border-t border-hextech-border-dim/40 pt-3">
+              <p id="rec-fps" className="text-sm font-medium text-hextech-text-bright">{t('settings.rec.fps')}</p>
+              <div role="group" aria-labelledby="rec-fps" className="flex gap-2">
+                {([30, 60] as const).map((fps) => (
+                  <button
+                    type="button"
+                    key={fps}
+                    aria-pressed={user?.recordFps === fps}
+                    disabled={!ffmpegAvailable}
+                    onClick={async () => { await window.api.updateUser({ recordFps: fps }); await loadUser() }}
+                    className={cn(
+                      'flex-1 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40',
+                      user?.recordFps === fps
+                        ? 'border-hextech-gold bg-hextech-gold/10 text-hextech-gold-bright'
+                        : 'border-hextech-border-dim text-hextech-text hover:border-hextech-gold/40',
+                    )}
+                  >
+                    {fps} FPS
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
         </CardContent>
       </Card>
       )}
-      </Rp>
 
-      <Rp part="files" active={recPart}>
-      <Card className="[column-span:all]">
+
+      </Sec>
+
+      <Sec id="videos" active={section} spread>
+      {/* ── YouTube upload | Discord sharing, side by side from 1280 px ─────────── */}
+      {youtubeUpload
+        ? <Cols wideLeft left={<YouTubeCard />} right={<DiscordWebhookCard />} />
+        : <DiscordWebhookCard />}
+      <Card>
         <CardHeader><CardTitle>{t('settings.rec.filesCard')}</CardTitle></CardHeader>
         <CardContent className="space-y-4 xl:block xl:columns-2 xl:gap-8 xl:space-y-0 [&>*]:break-inside-avoid xl:[&>*]:mb-4">
           {user?.autoRecord && <div className="space-y-4">
@@ -626,7 +649,7 @@ export function SettingsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="shrink-0 text-hextech-text-dim hover:text-[#E24C3A]"
+                  className="shrink-0 text-hextech-text-dim hover:text-grave"
                   title={t('settings.rec.resetFolder')}
                   aria-label={t('settings.rec.resetFolder')}
                   onClick={async () => {
@@ -922,7 +945,7 @@ export function SettingsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="shrink-0 text-hextech-text-dim hover:text-[#E24C3A]"
+                  className="shrink-0 text-hextech-text-dim hover:text-grave"
                   title={t('settings.rec.clearFolder')}
                   aria-label={t('settings.rec.clearFolder')}
                   onClick={async () => {
@@ -948,28 +971,25 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
-      </Rp>
-
       </Sec>
 
-      <Sec id="videos" active={section}>
-      {/* ── YouTube upload ──────────────────────────────────────────────────── */}
-      {youtubeUpload && <YouTubeCard />}
-
-      {/* ── Discord sharing ──────────────────────────────────────────────────── */}
-      <DiscordWebhookCard />
-      </Sec>
-
-      <Sec id="comptes" active={section}>
+      <Sec id="comptes" active={section} spread>
+      {/* Audit v2 07/12 (B4): « Comptes liés » + « Sauvegarde & Sync » | « Compte Ascend » + « Inviter sur Ascend », in
+          explicit columns (the CSS columns overflowed sideways at 1024 px). */}
+      <Cols left={<>
       {/* Accounts management */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserCircle2 className="h-5 w-5 text-hextech-gold" />
-            {t('settings.accounts.title')}
-          </CardTitle>
+          {/* Audit v2 07/12 (headers out of line): « Détecter à nouveau » on the title's line, so this header is as tall as
+              its neighbour's and both cards' content starts at the same height. */}
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2">
+              <UserCircle2 className="h-5 w-5 text-hextech-gold" aria-hidden />
+              {t('settings.accounts.title')}
+            </CardTitle>
+            {regions.available && <div className="-my-1.5"><RedetectButton onClick={() => { void regions.redetect() }} busy={regions.detecting} onCancel={regions.cancelRedetect} /></div>}
+          </div>
           <CardDescription>{t('settings.accounts.desc')}</CardDescription>
-          {regions.available && <div><RedetectButton onClick={() => { void regions.redetect() }} busy={regions.detecting} /></div>}
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Main account */}
@@ -1043,7 +1063,7 @@ export function SettingsPage() {
                     ) : (
                       <button aria-label={t('common.delete')}
                         onClick={() => setConfirmRemoveId(acc.id)}
-                        className="rounded p-1.5 text-hextech-text-dim hover:text-[#E24C3A] hover:bg-[#E24C3A]/10 transition-colors"
+                        className="rounded p-1.5 text-hextech-text-dim hover:text-grave hover:bg-grave/10 transition-colors"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1121,20 +1141,31 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* ── Backup & Sync (manual multi-PC). Before the Ascend account card so the 2 CSS columns balance (Chief 02/12:
-          « Comptes liés » + « Sauvegarde & Sync » | « Compte Ascend » + « Inviter sur Ascend »). ──────────────────── */}
-      <BackupCard />
-
+      {/* Audit 10/12 (I-10.11): for an admin, « Inviter sur Ascend » goes under « Comptes liés » and « Sauvegarde & Sync »
+          next to the cloud backups (the right column was ~970 px taller; 1440: ~1160 / ~1110 px now). Without the
+          invitations card, « Sauvegarde & Sync » stays on the left (602 / 869 px). */}
+      {!accessAdmin && <BackupCard />}
+      <AccessInvitesCard webUrl={DEFAULT_WEB_URL} />
+      </>} right={<>
       {/* ── Ascend account: cloud backups, sign-out, account deletion ──────── */}
       <CloudAccountCard />
-      <AccessInvitesCard webUrl={DEFAULT_WEB_URL} />
+      {/* ── Backup & Sync (manual multi-PC) ──────────────────── */}
+      {accessAdmin && <BackupCard />}
+      </>} />
       </Sec>
 
       <Sec id="confidentialite" active={section}>
-      {/* ── Danger Zone — destructive bulk cleanups ──────────────────────────── */}
-      <SelfJudgementCard />
-
-      <div className="xl:col-span-2"><DangerZoneCard /></div>
+      {/* Audit v2 07/12: the 2 short cards side by side (equal height), the danger zone under them on the full width
+          (at 1024 px too: it was squeezed in one column), at its content's height (counter-audit 10/12). */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {/* Privacy: wellbeing consent (policy v0.3 § 3 bis) */}
+        <WellbeingPrivacyCard />
+        <SelfJudgementCard />
+        {/* Final check 10/12 (F6): what each group can see of my data, before the danger zone. */}
+        <GroupSharingCard className="lg:col-span-2" />
+        {/* ── Danger Zone — destructive bulk cleanups ──────────────────────────── */}
+        <DangerZoneCard className="lg:col-span-2" />
+      </div>
       </Sec>
 
 
@@ -1166,7 +1197,7 @@ function WindowSettingRow({ id, title, desc, checked, disabled, onChange }: {
 
 // ── Danger Zone sub-component ────────────────────────────────────────────────
 
-function DangerZoneCard() {
+function DangerZoneCard({ className }: { className?: string }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [confirmClear, setConfirmClear] = useState(false)
@@ -1279,9 +1310,9 @@ function DangerZoneCard() {
   }
 
   return (
-    <Card className="border-[#E24C3A]/40">
+    <Card className={cn('border-grave/40', className)}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-[#E24C3A]">
+        <CardTitle className="flex items-center gap-2 text-grave">
           <AlertTriangle className="h-5 w-5" aria-hidden />
           {t('settings.danger.title')}
         </CardTitle>
@@ -1292,7 +1323,7 @@ function DangerZoneCard() {
       <CardContent className="grid gap-3 xl:grid-cols-2">
         {/* Clear stats & mistakes */}
         <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[15rem] flex-1">
             <p className="text-sm font-medium text-hextech-text-bright">{t('settings.danger.clearStats')}</p>
             <p className="text-xs text-hextech-text-dim mt-0.5">
               {t('settings.danger.clearStatsDesc')}
@@ -1310,7 +1341,7 @@ function DangerZoneCard() {
             <Button
               variant="outline" size="sm"
               onClick={() => setConfirmClear(true)}
-              className="shrink-0 gap-1.5 border-[#E24C3A]/40 text-[#E24C3A] hover:bg-[#E24C3A]/10"
+              className="shrink-0 gap-1.5 border-grave/40 text-grave hover:bg-grave/10"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
               {t('settings.danger.clearStats')}
@@ -1320,7 +1351,7 @@ function DangerZoneCard() {
 
         {/* Clear recent data (time-scoped) */}
         <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[15rem] flex-1">
             <p id="danger-recent" className="text-sm font-medium text-hextech-text-bright">{t('settings.danger.clearRecent')}</p>
             <p className="text-xs text-hextech-text-dim mt-0.5">
               {t('settings.danger.clearRecentDesc')}
@@ -1341,7 +1372,7 @@ function DangerZoneCard() {
                   key={o.days}
                   variant="outline" size="sm"
                   onClick={() => setPendingDays(o.days)}
-                  className="gap-1.5 border-[#E24C3A]/40 text-[#E24C3A] hover:bg-[#E24C3A]/10"
+                  className="gap-1.5 border-grave/40 text-grave hover:bg-grave/10"
                 >
                   {o.label}
                 </Button>
@@ -1352,7 +1383,7 @@ function DangerZoneCard() {
 
         {/* Sync-leak cleanup (beta.104) */}
         <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[15rem] flex-1">
             <p className="text-sm font-medium text-hextech-text-bright">{t('settings.danger.foreignTitle')}</p>
             <p className="text-xs text-hextech-text-dim mt-0.5">
               {t('settings.danger.foreignDesc')}
@@ -1392,11 +1423,11 @@ function DangerZoneCard() {
         </div>
 
         {/* Full reset */}
-        <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-[#E24C3A]/30 bg-[#E24C3A]/5 px-3 py-2.5">
-          <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-grave/30 bg-grave/5 px-3 py-2.5">
+          <div className="min-w-[15rem] flex-1">
             <p className="text-sm font-medium text-hextech-text-bright">{t('settings.danger.resetAll')}</p>
             <p className="text-xs text-hextech-text-dim mt-0.5">
-              <Trans i18nKey="settings.danger.resetAllDesc" components={{ all: <span className="text-[#FF8694] font-medium" /> }} />
+              <Trans i18nKey="settings.danger.resetAllDesc" components={{ all: <span className="text-grave font-medium" /> }} />
             </p>
           </div>
           {confirmReset ? (
@@ -1529,7 +1560,16 @@ function BackupCard() {
 
 // ── Discord webhook sub-component ────────────────────────────────────────────
 
-function DiscordWebhookCard() {
+/** Audit v2 07/12: Discord's own mark (simple-icons, CC0) instead of a letter « D »; its brand blurple. */
+function DiscordMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={cn('text-[#5865F2]', className)} fill="currentColor">
+      <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+    </svg>
+  )
+}
+
+function DiscordWebhookCard({ className }: { className?: string }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const { webhooks, loading, reload } = useDiscordWebhooks()
@@ -1616,10 +1656,10 @@ function DiscordWebhookCard() {
   }
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <span className="text-[#5865F2] text-lg font-bold leading-none" aria-hidden>ᴅ</span>
+          <DiscordMark className="h-5 w-5" />
           {t('settings.discord.title')}
         </CardTitle>
         <CardDescription>
@@ -1645,7 +1685,7 @@ function DiscordWebhookCard() {
                 key={wh.id}
                 className="flex items-center gap-2 rounded-lg border border-hextech-border-dim bg-hextech-elevated px-3 py-2.5"
               >
-                <span className="text-[#5865F2] text-sm font-bold leading-none shrink-0" aria-hidden>ᴅ</span>
+                <DiscordMark className="h-4 w-4 shrink-0" />
 
                 <div className="flex-1 min-w-0">
                   {renamingId === wh.id ? (
@@ -1724,7 +1764,7 @@ function DiscordWebhookCard() {
                           type="button"
                           onClick={() => handleDelete(wh.id)}
                           disabled={deletingId === wh.id}
-                          className="rounded px-2 py-0.5 text-[10px] font-medium text-white bg-[#E24C3A] hover:bg-[#E24C3A]/80 disabled:opacity-50 transition-colors"
+                          className="rounded px-2 py-0.5 text-[10px] font-medium text-white bg-grave hover:bg-grave/80 disabled:opacity-50 transition-colors"
                         >
                           {deletingId === wh.id ? <Loader2 className="h-3 w-3 animate-spin" aria-label={t('common.loading')} /> : t('settings.discord.yes')}
                         </button>
@@ -1742,7 +1782,7 @@ function DiscordWebhookCard() {
                         onClick={() => setConfirmDeleteId(wh.id)}
                         title={t('settings.discord.remove')}
                         aria-label={t('settings.discord.removeAria', { name: wh.name })}
-                        className="rounded p-1.5 text-hextech-text-dim hover:text-[#E24C3A] hover:bg-[#E24C3A]/10 transition-colors"
+                        className="rounded p-1.5 text-hextech-text-dim hover:text-grave hover:bg-grave/10 transition-colors"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       </button>
@@ -1882,7 +1922,7 @@ function YouTubeCard() {
             <Button
               variant="outline"
               size="sm"
-              className="text-[#E24C3A] border-[#E24C3A]/30 hover:bg-[#E24C3A]/10 text-xs"
+              className="text-grave border-grave/30 hover:bg-grave/10 text-xs"
               onClick={handleDisconnect}
             >
               {t('settings.youtube.disconnect')}
@@ -1893,7 +1933,7 @@ function YouTubeCard() {
         {status.connected ? null : (
           <div className="space-y-3">
             {error && (
-              <p className="text-xs text-[#E24C3A] bg-[#E24C3A]/10 border border-[#E24C3A]/30 rounded px-3 py-2">
+              <p className="text-xs text-grave bg-grave/10 border border-grave/30 rounded px-3 py-2">
                 {error}
               </p>
             )}

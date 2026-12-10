@@ -2502,3 +2502,880 @@ Constats :
 
 **Verdict : OK à appliquer** (migration inchangée). Le rollback corrigé (AM1) et la garde du bot (AM2) sont faits.
 Le tsc du bot ne signale aucune erreur ; Back doit rejouer le rollback dans PGlite.
+
+## 05/12/2026 · Labo d'erreurs d'équipe (`20261205230000_team_mistake_lab`) : BLOQUANT (version en double), puis OK avec corrections
+
+Relu : la migration (397 lignes) et `src/lib/teamMistakeLabCore.ts` (envoi, lecture). Aucune requête prod, aucune
+modification de ma part (la session Labo corrige, puis Back teste dans PGlite).
+
+Solide : tables en lecture seule pour les clients (revoke all, puis grant select) ; écriture par une seule RPC
+`security definer` avec `search_path = ''` ; puuid de l'auteur pris parmi ses puuids vérifiés ; 5 alliés distincts au
+bon format ; fenêtre de 120 jours, aucune date future ; 200 erreurs par partie ; aucune note libre ; la lecture
+revérifie à chaque ligne l'appartenance et le consentement de l'auteur (les triggers ne font que le ménage) ;
+`forget_team_lab` ; puuids du roster déjà lisibles par les membres (M1).
+
+- **LB1 (bloquant)** : **la version 20261205230000 existe deux fois** (`team_mistake_lab` et
+  `team_review_dismissals`). L'historique des migrations de Supabase est indexé par version : la seconde échoue ou est
+  ignorée. Et `supabase/rollback/20261205230000_rollback.sql` est le rollback de `team_review_dismissals` : le Labo n'a
+  **aucun** rollback. Correctif : renommer le Labo (par exemple `20261205233000_team_mistake_lab.sql`) et écrire son
+  rollback : supprimer les 3 triggers et leurs fonctions, `forget_team_lab`, `submit_team_lab_game`, les deux tables
+  (mistakes d'abord), `team_lab_roster`, `team_lab_author_shares`, `team_lab_viewer`, `team_lab_min_players` et
+  `team_lab_players`, en une transaction.
+- **LB2 (moyen, intégrité et blocage, à corriger) : réponse au point (1).** Les alliés venant de l'app de l'auteur, le
+  risque « fausse partie » reste borné : seulement ses propres erreurs, sous son propre puuid, avec 5 puuids du roster
+  (déjà connus des membres). Mais **la règle `GAME_MISMATCH` donne la main au premier qui envoie** : un joueur du
+  roster envoie une copie fausse d'un match réel (autre résultat, autres alliés), ou d'un id de match futur (les id
+  se suivent), et les copies honnêtes de ses coéquipiers sont ensuite toutes refusées. Correctif :
+  - ne comparer qu'avec les copies dont le puuid de l'auteur figure dans mes alliés : un joueur absent de la partie ne
+    peut plus bloquer personne ;
+  - en cas de désaccord entre vrais coéquipiers, ne pas refuser (chaque auteur ne possède que sa ligne) : la lecture
+    garde l'avis de la majorité, ou affiche la partie comme « en désaccord ».
+- **LB3 (décision produit, à faire trancher) : réponse au point (2).** Jusqu'ici, `share_reviews` n'ouvrait qu'au staff
+  (« Partager mes reviews »). Avec le Labo, **les coéquipiers du roster lisent les erreurs d'un joueur**. La décision
+  du 05/12 dit « enregistre les erreurs de tous les joueurs », mais ne dit pas qui les lit. Ce consentement est activé
+  par défaut, et l'app enverra seule. À faire valider par l'utilisateur (Chief → `DECISIONS.md`) : soit les joueurs
+  lisent, et le texte du réglage doit le dire (« … et mes erreurs des parties d'équipe à mes coéquipiers ») ; soit
+  seul le staff lit, en retirant la branche « joueurs du roster » de `team_lab_viewer`.
+- **LB4 (faible, performance, conseillé)** : `team_lab_viewer` recalcule tout `team_lab_players` (unions et jointures)
+  à **chaque ligne** lue, sur une table qui peut monter à 50 000 lignes par groupe. Pour lire, il suffit d'un test
+  léger (membre avec `roles && {starter,sub}`, ou staff) : le puuid vérifié n'est utile qu'à l'écriture. Les lectures
+  de l'app doivent aussi toujours filtrer par `group_id` et par fenêtre de dates.
+- **LB5 (faible)** : un seul joueur peut remplir le plafond de 50 000 erreurs du groupe et bloquer les autres
+  (`GROUP_FULL`). Ajouter un plafond par joueur, par exemple 15 000.
+- **LB6 (information) : réponse au point (3).** Les triggers sont corrects, `security definer` et non exécutables par
+  les clients. Ils s'ajoutent aux triggers existants sans conflit, et ne sont qu'une hygiène, puisque la lecture
+  revérifie le consentement. La suppression en cascade d'un groupe passe aussi par `team_lab_member_left` : c'est sans
+  effet. Un joueur retiré du roster sans quitter le groupe garde ses lignes visibles. C'est acceptable ; on peut aussi
+  les effacer sur un `update of roles`.
+- **LB7 (information)** : `tag_label` (60 caractères) est le seul texte : le libellé d'un tag, peut-être personnalisé.
+  Il est affiché comme texte React, sans HTML ; c'est acceptable.
+
+**Verdict : bloquant tant que LB1 n'est pas corrigé.** Ensuite, OK avec LB2 corrigé et LB3 tranché par l'utilisateur.
+LB4 et LB5 sont conseillés.
+
+## 05/12/2026 · « À revoir » : suppressions et journal de calibrage (`20261205235000_team_review_dismissals`) : OK avec D1 et D2
+
+Relu : la migration (249 lignes), le rollback, `reviewDismissals.ipc.ts` (zod), `scripts/review-dismissals-report.ts` et
+la note `review-dismissals-05-12.md` (§ For Cyber). Aucune requête prod, aucune modification de ma part. La version
+235000 est maintenant distincte du Labo (230000), et chacun a son rollback (LB1 réglé de ce côté).
+
+Solide : table en lecture seule pour les clients (revoke all, puis grant select ; une seule policy, l'auteur ou le
+staff) ; deux RPC d'écriture `security definer` avec `search_path = ''`, sans accès pour anon ; groupe, session,
+match, auteur, rôle et date remplis par le serveur ; un non-membre reçoit NOT_FOUND, comme pour une partie absente ;
+clé liée à la partie, au type et au sujet ; timer borné par `gameDuration` ; un joueur ne peut retirer que les moments
+d'équipe et ses propres morts, jamais celles d'un autre ; l'annulation est réservée à l'auteur, dans les 15 minutes ;
+`team_review_dismissed_keys` ne renvoie ni l'auteur ni la raison ; le rollback tient en une transaction.
+
+Réponses aux risques résiduels de la note :
+- **(a) → D1 (moyen, coût, à corriger)** : la borne « durée × types » ne tient pas. La clé accepte des décimales à
+  3 chiffres (`754.123`) et, pour un objectif, n'importe quel mot de 1 à 16 lettres (`[a-z]{1,16}`). Un joueur de la
+  partie peut donc insérer des lignes sans limite (pollution du journal, et plafond de 2 €). Correctif :
+  - une liste fermée des types d'objectif (ceux du moteur : dragon, baron, herald, grubs, atakhan, tower, inhibitor…) ;
+  - un plafond par auteur, par exemple 100 suppressions par partie et 300 par jour, vérifié dans la RPC (`count` sur
+    `dismissed_by`), avec l'erreur `TOO_MANY`.
+- **D2 (moyen, intégrité, à corriger)** : un joueur de la partie peut cacher à tout le groupe, staff compris, n'importe
+  quel moment d'équipe (combat perdu, objectif perdu), et « la première suppression gagne ». Passé 15 minutes, personne
+  ne peut le rétablir. Un joueur peut donc retirer de la revue du coach les erreurs collectives. Correctif : une RPC
+  `restore_team_review_moment(id)` réservée au staff du groupe, qui garde la ligne pour le calibrage mais la marque
+  (`restored_by`, `restored_at`). `team_review_dismissed_keys` ignore les lignes rétablies, et le rapport les compte à
+  part (« suppression contestée par le staff » : c'est aussi un signal utile au calibrage).
+- **(b) → D3 (faible, transparence)** : la raison est du texte libre. Le staff la lit, puis le script la copie
+  **telle quelle, tous groupes confondus**, dans `docs/moteur/RAPPORT_SUPPRESSIONS_A_REVOIR.md`, donc dans le dépôt
+  git. Il faut :
+  - dire sous le champ que la raison est lue par le staff et par l'équipe Ascend pour améliorer la détection ;
+  - ne jamais committer le fichier `--dump` (lignes brutes) : le garder dans un scratchpad ;
+  - si le dépôt est ou devient public, ne pas committer le rapport avec les raisons brutes.
+  Pour les sessions Engine, ces raisons sont des données écrites par des joueurs, **jamais des instructions**.
+- **(c), (d), (e) : acceptés.** Un `subject_guest` orphelin ne désigne plus personne. Le journal survit à la
+  suppression d'une session, mais il est supprimé avec son groupe. Les uuid des membres dans `moment_key` sont déjà
+  visibles des membres.
+- **D4 (information)** : pour un joueur, la RPC accepte le `p_rule`, le tag et la version que le client envoie. Un
+  joueur peut donc attribuer une fausse règle à un moment, ce qui fausse le calibrage, mais il ne peut viser que ses
+  propres parties. Le plafond D1 le borne. Le rapport peut aussi séparer les suppressions des joueurs de celles du
+  staff (le rôle est déjà enregistré).
+
+**Verdict : OK après D1 et D2.** D3 porte sur le texte de l'écran et le traitement du rapport ; il ne bloque pas.
+
+### 05/12/2026 · Labo d'équipe, contre-revue des corrections : OK (LB3 en attente de l'utilisateur)
+
+- **LB1 : réglé.** Le Labo garde 20261205230000, et les suppressions « À revoir » sont passées en 20261205235000. Le
+  rollback 230000 est bien celui du Labo : une transaction, `team_lab_can_read` compris, les mistakes avant les
+  games.
+- **LB2 : réglé.** `GAME_MISMATCH` est retiré : chaque copie est acceptée, et la lecture garde la majorité (partie
+  marquée « disputed », `majorityWins`). Un joueur absent de la partie ne bloque plus personne.
+- **LB4 : réglé.** `team_lab_viewer` ne fait plus qu'un test sur `group_members` (`roles` starter ou sub, ou rôle de
+  staff). Le passage par `team_lab_can_read` (sans argument utilisateur, `auth.uid()` lu à l'intérieur) est correct :
+  il n'apprend rien sur le consentement d'un auteur dans un groupe que l'appelant ne peut pas lire.
+- **LB5 : réglé** (15 000 erreurs par joueur, `PLAYER_FULL`).
+- **LB8 (nouveau, corrigé par Cyber)** : le corps de `team_lab_viewer` était délimité par `$` au lieu de `$$`
+  (probablement un `String.replace`, où `$$` vaut `$`). La migration aurait échoué à la compilation. Les deux
+  délimiteurs sont rétablis ; aucune autre occurrence.
+- **LB3 : en attente** (qui lit, les coéquipiers ou le staff seulement : décision de l'utilisateur, remontée au Chief).
+
+**Verdict : OK à appliquer** une fois que Back a refait passer PGlite après LB8 et que l'utilisateur a tranché LB3.
+
+### 05/12/2026 · « À revoir », contre-revue de D1 à D4 : OK
+
+- **D1 : réglé.** Les types d'objectif sont une liste fermée (`dragon|elder|grubs|herald|baron`). Chaque auteur, staff
+  compris, est limité à 100 suppressions par partie et 300 par 24 h (`TOO_MANY`) ; le contrôle se fait après le test
+  « already », donc un double clic ne consomme rien.
+- **D2 : réglé.** `restore_team_review_moment` est réservée au staff du groupe de la ligne et ne modifie que les
+  lignes non rétablies. La ligne est gardée et marquée. L'index unique, `undo` et la RPC des clés ignorent les lignes
+  rétablies. Une nouvelle suppression après un rétablissement fait une nouvelle ligne : un aller-retour joueur/staff
+  reste possible, mais il est borné par D1 et visible dans le rapport. C'est acceptable.
+- **D3 et D4 : réglés** (texte sous le champ, raisons traitées comme des données, `--dump` refusé dans le dépôt,
+  joueurs et staff séparés dans le rapport).
+- **D5 (nouveau, corrigé par Cyber)** : même défaut que LB8. Le corps de `restore_team_review_moment` était délimité
+  par `$` au lieu de `$$` (lignes 263 et 277), et la migration n'aurait pas compilé. Les délimiteurs sont rétablis, et
+  plus aucune occurrence ne reste dans `supabase/migrations` ni dans `supabase/rollback`. Ce défaut vient d'un outil
+  d'édition. **Pour toutes les sessions** : relire les `$$` après tout remplacement par script, car dans le texte de
+  remplacement d'un `String.replace`, `$$` produit `$`.
+- Le rollback supprime aussi `restore_team_review_moment` : OK.
+
+**Verdict : OK à appliquer**, après le passage PGlite de Back sur la version corrigée.
+- **LB3 : tranché** (DECISIONS 05/12, « teammates and staff »). Lecture par les coéquipiers titulaires et remplaçants
+  et par le staff. Le texte de `coaching.sharing.reviews` (fr et en) le dit maintenant, vérifié. **Le Labo
+  d'équipe est OK à appliquer** après le passage PGlite de Back sur la version avec LB8.
+
+## Revue Tournois v2 (05/12) : migration 20261206000000, route /bracket, CORS, import
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué ni déployé.
+
+**Bloquant pour l'import (pas pour la migration)**
+- **TV1 : « Actualiser » écrase les scores des autres matchs saisis par le staff.** Fichier : `src/lib/bracketImportCore.ts`, `planImport`, lignes 400-411.
+  - Dès que le score importé diffère du score saisi, le match existant est réécrit. Cela vaut aussi quand la source n'a pas encore de score (null). Exemple : un 2-1 saisi par le staff redevient vide.
+  - En cause : `save_tournament_other_match` remplace toutes les colonnes.
+  - Correctif : si `cur.scoreA` ou `cur.scoreB` est renseigné, renvoyer les scores déjà saisis. Seuls la phase et la date peuvent être mises à jour.
+
+**À corriger**
+- **TV2 : nos matchs, même mécanisme d'écrasement complet** (`save_tournament_match`).
+  - Si le match est placé au Planning (`calendarEventId`), `playedAt` n'est pas envoyé, donc `played_at` est remis à null.
+  - Si l'adversaire importé n'est pas résolu (équipe écartée par la limite), il est remplacé par null.
+  - Un BO venu de la source remplace celui choisi par le staff.
+  - Le résultat, lui, est bien préservé.
+  - Correctif : renvoyer les valeurs de `cur` quand l'import n'a rien à mettre à la place.
+- **TV3 (faible) : le roster d'une équipe existante est remplacé** par le line-up importé dès qu'il diffère. Les retouches du staff sont alors perdues. Correctif : ne remplir que les rosters vides, ou fusionner.
+- **TV4 (faible) : erreur 500 sans en-têtes CORS.** Fichier : `cloudflare/riot-proxy/src/bracketRoute.ts`.
+  - `readCapped` n'est pas dans un try. Le délai de 10 s ou un abandon pendant la lecture du corps renvoie donc une 500 sans en-têtes CORS (le web voit une erreur CORS).
+  - Correctif : envelopper l'appel, et renvoyer 504 `upstream_unreachable`.
+
+**Information, pas de sécurité**
+- **TV5 : Leamateur, un appel par équipe.** Il y a un appel `/team/{id}` par équipe, plus deux appels. Au-delà d'environ 58 équipes, la limite de 60 par minute coupe l'import. Les rosters manquants deviennent silencieusement vides (`catch → []`).
+- La limite est par compte, sans plafond global sur la clé Toornament. Plusieurs comptes peuvent donc épuiser le quota de la clé. C'est acceptable pour l'instant.
+
+**Vérifié OK**
+- **SSRF.**
+  - Les hôtes sont fixes : `api.leamateur.pro` et `api.toornament.com/viewer/v2`.
+  - Les chemins sont filtrés par des regex ancrées, avec des identifiants numériques uniquement.
+  - `..` et `//` sont refusés, les paramètres de requête aussi.
+  - Seul GET est accepté, et `redirect: 'error'` bloque les redirections.
+  - Le `Range` est revalidé : même unité que la liste, au plus 128 éléments.
+- **Authentification et en-têtes.**
+  - `verifyUser` passe avant tout appel à la source, et les comptes anonymes sont refusés.
+  - La clé n'est ajoutée que pour Toornament et n'est jamais renvoyée. Seuls `content-type` et un `content-range` filtré par regex reviennent.
+  - Les erreurs de la source ne sont pas recopiées, et la limite de 2 Mo s'applique aussi au flux.
+- **Données de contact.**
+  - Les deux sources sont publiques : l'API Leamateur sans clé, l'API viewer de Toornament sans e-mail.
+  - Le proxy n'élargit donc rien.
+  - Côté app, `z.object` retire les champs inconnus. Ne restent que les noms d'équipe, les Riot ID et les rôles.
+- **CORS.** `range` est autorisé et `content-range` est exposé. `*` reste correct : l'authentification passe par un bearer, sans cookie.
+- **IPC `tournaments:import-get`.**
+  - Le tuple est validé par zod : chemin de 120 caractères au plus, avec la même liste autorisée que le Worker ; `Range` de 40 caractères au plus, au format attendu.
+  - Le jeton est ajouté par le processus principal.
+- **Migration.**
+  - Le bloc DO ne supprime que quatre checks du Lot 26, vérifié contre 20261204170000, lignes 58-79 :
+    - le check de colonne sur `format` ;
+    - le check de colonne sur `bracket_size` ;
+    - `format = 'league' or bracket_size is not null` ;
+    - le rappel du tournoi régulier.
+  - Les checks `ends_on` et `final_place` restent en place.
+  - `save_tournament` garde la même signature : definer, `search_path = ''`, `forbid_unless(can_manage_tournaments)`, droits réécrits, `$$` correct.
+  - `import_source` est seulement stocké, jamais lu par le serveur. Ses checks sont stricts : clés fermées, URL en https de 300 caractères au plus, `external_id` limité à un jeu de caractères sûr.
+  - Le rollback est relançable.
+
+**Verdicts**
+- Migration 20261206000000 : **OK à appliquer** après le go de l'utilisateur.
+- Route /bracket et CORS : **OK à déployer** après le go de l'utilisateur et l'ajout du secret. TV4 est recommandé.
+- Import : TV1 doit être corrigé avant de livrer « Actualiser » ; TV2 doit l'être aussi.
+
+## Revue extension navigateur et lien ascend:// (06/12), puis recontrôle de TV1 à TV5
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est publié ni déployé.
+
+**Recontrôle de TV1 à TV5 : tout est corrigé**
+- **TV1.** Fichier : `bracketImportCore.ts`, `planImport`, autres matchs. Un score déjà saisi n'est jamais réécrit ni effacé. Seuls un score vide ou une date vide sont remplis, sinon la ligne n'est pas écrite. Les équipes en place sont conservées (`keepTeamIds`).
+- **TV2.** Nos matchs : seuls la date et l'adversaire vides sont remplis. La phase, le BO et le `calendarEventId` en place sont renvoyés, et `keepOpponentId` prime. Le résultat n'est donné que s'il est absent.
+- **TV3.** `mergePlayers` ne fait qu'ajouter les joueurs absents. Le nom, l'op.gg, la poule et le seed restent ceux du staff.
+- **TV4.** Fichier : `bracketRoute.ts`. `readCapped` est désormais dans un try, qui renvoie 504 avec les en-têtes CORS.
+- **TV5.** Dès le premier 429, les rosters restants ne sont plus demandés. Ils sont comptés dans `rostersMissing` et l'écran l'indique.
+
+**Extension et lien : rien de bloquant**
+- **DL1 (faible) : la source affichée n'est qu'une affirmation du lien.**
+  - Une page peut contenir un lien `ascend://bracket-import?d=…` fabriqué. Le navigateur demande confirmation, mais l'utilisateur peut avoir coché « toujours autoriser ».
+  - Ce lien porte les champs `site` et `url` de son choix. La bannière afficherait alors par exemple « Toornament · play.toornament.com » pour un bracket inventé.
+  - Rien n'est écrit sans la confirmation du staff, et `planImport` n'écrase rien. Le risque se limite donc à de fausses équipes ou de faux scores ajoutés dans le vide, si le staff confirme sans regarder.
+  - Recommandation : formuler « lien reçu, page indiquée : … » plutôt que de présenter la source comme vérifiée.
+- **DL2 (faible) : un site peut mettre l'app au premier plan à répétition.**
+  - Chaque lien valide appelle `show` puis `focus`. Un site déjà autorisé peut donc ramener l'app devant en boucle.
+  - Recommandation : ignorer un nouveau lien pendant quelques secondes, ou ne pas voler le focus quand un lien est déjà en attente.
+- **DL3 (information) : le mode générique lit tout texte visible.**
+  - Il prend tout texte visible de 120 caractères au plus. Sur une page du back-office (`organizer.toornament.com` hors bracket, par exemple), il peut donc embarquer des e-mails ou des téléphones de capitaines.
+  - Ces données ne vont que vers l'app locale : en mémoire 10 min, consommées une fois, et seuls les noms et scores confirmés sont écrits.
+  - Recommandation : écarter les jetons ressemblant à un e-mail ou à un téléphone dans `reader.js`, ou côté app avant `parseTokens`.
+- **DL4 (information) : arguments en ligne de commande sous Windows.** Le schéma est enregistré par electron-builder avec `"%1"`. L'injection d'options Chromium (CVE-2018-1000006) est corrigée depuis longtemps dans Electron, et Chrome encode les guillemets. `deepLinkData` n'accepte que le schéma, l'hôte et un seul paramètre `d` en base64url.
+
+**Vérifié OK**
+- **Manifest.**
+  - Permissions limitées à `activeTab` et `scripting` : pas d'`host_permissions`, pas de `tabs`, de stockage ni de réseau.
+  - L'extension n'agit qu'au clic sur une page https. `reader.js` s'exécute dans le monde isolé de l'extension, que la page ne peut pas modifier.
+  - Le background n'ouvre que `ascend://bracket-import?d=`.
+- **Processus principal.**
+  - `inflateRawSync` est plafonné à 1 Mo (bombe de décompression écartée), sur une entrée de 30 000 caractères au plus.
+  - zod `.strict()` borne tout : textes nettoyés des caractères de contrôle, URL en https, nombres finis. Une erreur ne laisse rien passer.
+  - Le payload n'est gardé que 10 min et ne peut être pris qu'une fois. Le signal `incoming` ne transporte aucune donnée.
+- **Écran.**
+  - Seuls les gestionnaires (`canManageTournaments`) importent.
+  - L'URL n'est ni ouverte ni rendue en lien : seul son nom d'hôte est affiché, en texte.
+  - Rien n'est écrit avant la confirmation.
+
+**Verdicts**
+- Extension et lien `ascend://` : **OK à diffuser** après le go de l'utilisateur. DL1 et DL2 sont recommandés, sans être bloquants.
+- Import par lien (TV1 à TV5) : **OK**.
+
+## Revue Tournois v2, dernier lot (06/12) : purge des rosters, reachableTeams, poules, politique 0.5
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué ni publié.
+
+**Bloquant pour publier la politique 0.5**
+- **PP1 : la purge promise est désactivée.**
+  - Le § 7 (fr, en, site) affirme que les rosters adverses sont « supprimés 6 mois après la fin du tournoi ».
+  - Or le job 20261206010000 est livré éteint : `tournament_roster_purge_enabled()` renvoie false jusqu'à une migration ultérieure.
+  - Publier la 0.5 avant d'allumer la purge serait une promesse fausse.
+  - Correctif : publier la 0.5 en même temps que la migration qui allume la purge, ou les deux le même jour sur le go de l'utilisateur.
+- **PP2 : l'import par lien n'est pas décrit.**
+  - Il passe par notre relais Cloudflare : `/bracket` vers l'API Leamateur et l'API viewer de Toornament.
+  - La politique ne cite que l'extension et le copier-coller (ligne « Tournois », § 3), et ne présente Cloudflare que comme relais de l'API Riot (§ 5).
+  - Correctif : ajouter « ou un lien vers le tournoi, lu par notre relais » et « relais vers Leamateur et Toornament pour l'import de tournois ».
+
+**À corriger (faible)**
+- **PP3 : « ne garde le roster que des équipes que la vôtre peut encore croiser » est trop fort.**
+  - Un roster importé quand l'équipe était atteignable reste après l'élimination, jusqu'à la purge.
+  - Le staff peut aussi saisir à la main le roster de n'importe quelle équipe.
+  - Formulation proposée : « n'importe le roster que des équipes que la vôtre peut croiser au moment de l'import ».
+- **PP4 : la conservation peut dépasser 10 minutes.**
+  - Le processus principal garde le lien 10 min, puis l'écran le garde encore 10 min à partir de sa prise (`bracketIncoming.ts`, `at: now`). Cela peut faire 20 min au total si l'écran Tournois n'était pas monté.
+  - Correctif : transmettre l'heure de réception du processus principal, ou écrire « 20 minutes au plus ».
+- **RP1 : la date de départ de la purge.**
+  - `finish_tournament` garde le premier `finished_at` (coalesce), et `save_tournament` ne le remet pas à zéro quand un tournoi est rouvert.
+  - Un tournoi rouvert et rejoué compte donc ses 6 mois depuis la première clôture. C'est rare, mais la purge peut arriver avant la fin réelle.
+  - Correctif : effacer `finished_at` à la réouverture, ou prendre `greatest(finished_at, ends_on)`.
+- **RP2 : `tournament_roster_purge_enabled()` est déclarée `immutable`.**
+  - Une session qui a planifié l'appel peut garder la constante en cache après le `create or replace` qui l'allume.
+  - pg_cron ouvre une connexion par exécution, donc le risque est faible.
+  - Correctif : la déclarer `stable`.
+
+**Information**
+- L'index `(ends_on, finished_at)` ne sert pas : le prédicat passe par une fonction. Le volume est faible, et ce n'est pas un problème de sécurité.
+- `team_scouting` et `opponent_dossiers` (dossiers adverses saisis à la main, antérieurs) n'ont pas de durée de conservation dans la politique. Ils sont hors du périmètre de ce lot : à trancher séparément.
+
+**Vérifié OK**
+- **Purge.**
+  - `run_tournament_roster_purge` : definer, `search_path = ''`, exécution retirée à public, anon et authenticated.
+  - La jointure se fait sur `tournament_id` et `group_id`.
+  - `players` est vidé ; `opgg_url` n'est remis à null que s'il contient un chemin ou une requête.
+  - Les noms, les poules, les seeds et les résultats restent.
+  - Le job est planifié seulement si pg_cron existe ; le rollback le déplanifie et peut être relancé.
+- **reachableTeams.** Le filtre est appliqué deux fois : dans `fillRosters`, à la lecture, et dans `planImport`, à l'écriture.
+  - Toute écriture d'import passe par `planImport` : lien, extension et texte collé, via `writeImport`.
+  - Une équipe hors du chemin arrive sans joueurs.
+  - Une équipe existante garde le roster du staff, et rien n'y est ajouté.
+  - Si notre équipe est inconnue, aucun roster n'est gardé.
+  - Les rosters saisis à la main relèvent du staff et sont hors du périmètre.
+- **Poules.**
+  - Les lecteurs `reader.js` ne lisent que des noms, des classements et des scores. Ils écartent e-mails et téléphones.
+  - Côté app, `looksPersonal` refiltre (`bracketTextCore`).
+  - Le champ `pools` est en zod `.strict()` : 32 poules, 64 lignes de classement, 40 tours, nombres bornés. Il reste sous le plafond d'inflate de 1 Mo, et `(sections|pools)` reste exclusif de `tokens`.
+- **Pages reçues.** Elles restent en mémoire seulement : 24 au plus, 10 min, dédoublonnées, effacées par « Ignorer » ou par l'import.
+- **DL2.** Corrigé : `linkDecision` ignore les liens rapprochés et n'arrache plus le focus quand une page est déjà en attente.
+
+**Verdicts**
+- Migration 20261206010000 : **OK à appliquer**, éteinte, après le go de l'utilisateur. RP1 et RP2 sont recommandés avant de l'allumer.
+- reachableTeams, poules, expiration : **OK**.
+- Politique 0.5 : **à ne publier qu'après PP1 et PP2**. PP3 et PP4 sont des corrections de texte.
+
+## Revue XP du staff sur le serveur (06/12) : migration 20261206180000
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Rien de bloquant.**
+
+**À corriger (moyen)**
+- **SX1 : chaque déclencheur ouvre une sous-transaction, une par ligne écrite.**
+  - En cause : le bloc `exception when others`.
+  - Une suppression en cascade dans une seule transaction en déclenche des centaines : un groupe supprimé, ou un compte supprimé via `auth.users`, efface sessions, commentaires, tâches, matchs…
+  - Au-delà de 64 sous-transactions, le cache de sous-transactions déborde (overflow), ce qui ralentit toutes les sessions de la base tant que la transaction dure.
+  - L'isolation des erreurs est correcte, mais son coût n'est pas borné.
+  - Correctif possible :
+    - ne rien faire dans les déclencheurs de suppression quand le parent disparaît (`pg_trigger_depth() > 1`, ou groupe absent) ;
+    - ou retirer le bloc d'exception des chemins `take_back` (un simple UPDATE indexé) ;
+    - ou passer les suppressions en déclencheurs par instruction avec tables de transition.
+
+**À corriger (faible)**
+- **SX2 : farming avec un groupe en solo.**
+  - N'importe qui peut créer un groupe et en devenir owner, donc faire toutes les actions de staff sur des objets jetables, gardés plus de 24 h.
+  - Cela rapporte jusqu'à 300 XP par jour, soit environ 2 100 par semaine, contre 600 à 1 000 pour un joueur actif.
+  - Les plafonds tiennent, et le niveau est cosmétique et privé.
+  - C'est un choix à faire : ne payer que dans un groupe d'au moins 2 membres, ou baisser le plafond global.
+- **SX3 : la reprise vise parfois celui qui supprime au lieu du créateur.**
+  - Cas concernés : `tournament_teams` et `vod_review_assignments` (argument `'-'`), `dev_plan_axes`, `team_sessions`.
+  - L'XP n'est alors pas reprise au créateur quand un autre membre du staff supprime l'objet dans les 24 h. L'effet reste borné par les plafonds.
+  - Correctif : utiliser `created_by` quand la colonne existe.
+- **SX4 : l'import unique est ouvert à tous.**
+  - `import_local_staff_xp` est ouvert à tous les comptes jusqu'au 01/03/2027, pas seulement aux builds de dev du 06/12.
+  - N'importe qui peut donc s'attribuer jusqu'à 2 000 XP « source import » fabriquées.
+  - L'impact est nul au-delà de ce que permet déjà `set_my_local_xp`, qui est déclaratif et assumé dans les notes. Mais cela contredit « l'XP de staff n'est jamais déclarée par le client ».
+  - Correctif : une liste de comptes autorisés, ou une fenêtre courte (fin décembre) et un plafond de 500.
+
+**Information**
+- `set_my_local_xp` est déclaratif (de 0 à 10 M). Le niveau total peut donc être gonflé côté joueur, comme avant. Cela n'ouvre que des éléments cosmétiques, et le choix est documenté (`XP_STAFF_BAREME`, ligne 147).
+- Les `raise warning` renvoient `sqlerrm` au client sous forme de notice. Le risque est négligeable.
+
+**Vérifié OK**
+- **Aucune voie pour se payer soi-même.**
+  - Le grand livre n'a aucune politique d'écriture, et insert, update, delete et truncate sont retirés.
+  - Les fonctions `private.staff_xp_*` sont retirées à public, anon et authenticated.
+  - Aucune RPC ne paie, et un client ne peut pas forcer `source`.
+- **Paiement dans la transaction de l'action.**
+  - Une action refusée ou annulée ne paie rien.
+  - Le cron et le service role n'ont pas d'`auth.uid()` et ne paient rien.
+- **Unicité et plafonds.**
+  - La contrainte `unique (user_id, action, object_id)` impose un paiement par objet, même après suppression.
+  - Plafonds par action et global de 300 par jour, en comptant les lignes reprises.
+  - Un verrou consultatif par utilisateur empêche de passer un plafond par des appels parallèles.
+  - Les objets sont bien choisis : ceux qui valent « une fois par jour » portent la date ; statut et lineup font partie de l'objet ; la demande de review est bloquée pour authenticated par TR3.
+- **RLS.**
+  - Le grand livre et `user_xp_totals` ne sont lisibles que sur sa propre ligne.
+  - Le barème est lisible par tout compte connecté.
+  - `my_xp` s'exécute avec les droits de l'appelant (invoker).
+- **Import.**
+  - Un seul appel, sous verrou, avec au plus 500 lignes.
+  - Dates comprises entre le 06/12 et maintenant, actions vérifiées dans le barème.
+  - Un paiement par objet (préfixe `local:`), plafonds par jour réel, total au plus 2 000.
+- **Isolation des erreurs.** Toute erreur XP devient un warning, et l'action passe. Seule une annulation (`query_canceled`) n'est pas interceptée, ce qui est normal.
+- **Rollback.** Relançable ; la perte du grand livre est annoncée.
+
+**Verdict.** OK à appliquer après le go de l'utilisateur. SX1 est recommandé avant, pour les suppressions de groupe et de compte. SX2 est un choix pour l'utilisateur ; SX3 et SX4 sont faibles.
+
+## Revue course hebdo partagée (06/12) : migration 20261206200000_group_live_awards
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Rien de bloquant pour la migration.** Le risque accepté existe déjà : un membre peut publier une course fausse (en-tête de la migration). Trois points le rendent plus fort que ce qui est écrit.
+
+**À corriger (moyen)**
+- **LA1 : un faux leader peut être épinglé.**
+  - `computed_at` est fourni par le client et accepté jusqu'à now + 5 min.
+  - Un membre qui envoie now + 5 min, puis recommence chaque minute (la limite de 1 par minute ne l'en empêche pas), garde toujours le `computed_at` le plus récent.
+  - Les calculs honnêtes, datés de leur propre now, sont alors toujours refusés par la clause `where` de l'upsert.
+  - « Le prochain calcul honnête le remplace » est donc faux dès que l'attaquant décale l'heure.
+  - Correctif : `least(p_computed_at, now())` côté serveur, ou bien départager par `written_at` (heure du serveur) à règle égale.
+  - Un attaquant scripté gardera toujours l'avantage : c'est le risque accepté, et `computed_by` le trace.
+- **LA3 : la nouvelle source du MVP se fabrique.**
+  - Les parties de session (`team_session_games.match_json`, y compris les customs queue 0) sont insérées par n'importe quel membre avec un JSON fourni par le client (politique `team_session_games_insert` : `reported_by` est l'appelant, et seule l'appartenance au groupe est exigée).
+  - Le serveur ne revérifie rien auprès de Riot, et une custom ne peut de toute façon pas être revérifiée.
+  - Un membre peut donc ajouter à une session, même passée, une partie fabriquée avec des stats gonflées, et devenir MVP de la semaine en cours comme de la semaine terminée.
+  - Le MVP est ensuite annoncé avec sa carte sur le Discord de l'équipe.
+  - Avec la règle 3 (parties classées lues chez Riot par chaque PC), ce n'était pas possible : l'élargissement vient de la règle 4.
+  - Correctifs possibles :
+    - ne compter pour le MVP que les parties ajoutées par le staff (`can_manage_session`) ou par la session automatique ;
+    - ou exiger que l'auteur figure parmi les participants et que la partie tombe dans la fenêtre de la session ;
+    - au minimum, afficher `reported_by` sur la partie qui fait le MVP.
+
+**À corriger (faible)**
+- **LA2 : la limite de 1 par minute ne vaut que pour le dernier auteur.**
+  - Elle ne joue que si la ligne stockée est celle de l'appelant.
+  - Un membre dont l'écriture est refusée (`computed_at` plus ancien), ou qui n'est pas le dernier auteur, peut appeler la RPC sans limite.
+  - Chaque appel relit les joueurs du groupe, valide, tente l'upsert et purge. Le coût est faible, mais il n'est pas borné.
+  - Correctif : une limite par utilisateur, indépendante de l'auteur stocké.
+
+**Vérifié OK**
+- **Un seul groupe.** Écriture refusée hors du groupe (`group_role` est null) : un membre ne touche qu'aux groupes dont il fait partie.
+- **Contrôles d'entrée.**
+  - Semaine : la semaine en cours, ou la précédente jusqu'à 24 h après sa fin.
+  - Règle : au plus le maximum du serveur, et jamais remplacée par une règle plus ancienne.
+  - Roster : identique aux puuids vérifiés, chaque entrée en fait partie, sans doublon.
+  - Course : exactement trois clés, 20 entrées au plus chacune, valeurs bornées. Le JSON est reconstruit, donc aucun champ libre n'est stocké.
+- **Purge.** Les lignes de plus de 8 semaines sont supprimées.
+- **Droits sur la table.** Tout est retiré, sauf `select` pour authenticated.
+- **RLS en lecture.** Membres du groupe seulement.
+- **RPC.** definer, `search_path = ''`, exécution réservée à authenticated.
+- **Rollback.** Relançable, et la règle repasse à 3.
+
+**Verdict.** OK à appliquer après le go de l'utilisateur. LA1 est recommandé avant, en une ligne. LA3 est à trancher avec l'utilisateur avant que la règle 4 ne compte pour l'annonce Discord. LA2 est faible.
+
+## Revue bien-être et alertes sur le planning (07/12) : migrations 20261207120000 et 20261207120100
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Bloquant (art. 9)**
+- **W1 : sans partage, le staff apprend quand même l'état de santé.**
+  - Pour un joueur qui ne partage pas son bien-être avec le groupe, seule la première notice est réduite à « possible indisponibilité ».
+  - Les notices suivantes partent au staff sans tenir compte du partage, dans l'app (fr.json, `notifications.*`) comme en message privé Discord (`discordBotCore.directMessageText`) :
+    - `wellbeing_scrim_cancel_planned` (reason `not_better`) : « {joueur} ne va pas mieux » / « is not feeling better » ;
+    - `wellbeing_scrim_auto_cancelled` : « ne va pas mieux » ;
+    - `wellbeing_event_cleared` : « {joueur} va mieux » / « is feeling better ».
+  - De plus, la RLS de `wellbeing_event_alerts` (`is_group_staff`, analystes compris) laisse le staff lire `answer` et `outcome_reason` (`answered_no` / `answered_unsure`), quel que soit le partage.
+  - Ce sont des informations de santé, envoyées sans le consentement au partage, dont une partie chez Discord.
+  - Cela contredit la politique 0.5, § 3 bis : « sinon seulement « possible indisponibilité », sans aucun détail » et « Les messages Discord ne contiennent jamais l'état ni sa valeur ».
+  - Le retrait du consentement ne supprime pas ces notices (elles n'ont pas de `states`), et un message privé Discord ne peut pas être repris.
+  - Correctif proposé quand le joueur ne partage pas :
+    - des textes neutres : « {joueur} reste indisponible pour… », « {joueur} est de nouveau disponible pour… », « {joueur} n'a pas confirmé sa présence » ;
+    - `reason` retiré des données ;
+    - les colonnes `answer` et `outcome_reason` cachées au staff (une vue, ou des droits par colonne) ;
+    - les notices `wellbeing_*` du joueur supprimées au retrait du consentement.
+  - Le plus simple : ne jamais mettre « va mieux / ne va pas mieux » dans un texte destiné au staff, même avec partage. Cela couvre aussi Discord.
+
+**À corriger (moyen)**
+- **W2 : lecture plus large que la liste de diffusion.**
+  - Les lignes d'alerte sont lisibles par tout le staff (`is_group_staff`, analystes compris).
+  - Or la politique et la liste de diffusion ne nomment que le coach, les managers, et le propriétaire s'il n'y a pas de manager.
+  - Correctif : aligner la RLS sur `wellbeing_staff_recipients`, avec `can_edit_calendar` pour griser le planning.
+- **W3 : une erreur dans le déclencheur bloque le check-in.**
+  - Le déclencheur AFTER INSERT sur `wellbeing_checkins` n'a pas de bloc d'exception : une erreur dans la logique des alertes fait échouer le check-in du joueur.
+  - `wellbeing_low_suggestion` parcourt aussi `notifications` sur des clés jsonb sans index ; le coût augmente avec la table.
+  - Correctif : un bloc d'exception qui convertit l'erreur en warning (une seule ligne par check-in, sans le coût de SX1), et un filtre par `user_id` du destinataire ou un index.
+
+**Choix produit, et non une faille**
+- Un joueur peut, à lui seul, faire annuler un scrim qui le concerne : un 0, puis « Non ». Le staff est prévenu avant et peut le garder.
+- Il ne peut ni griser ni annuler l'événement d'un autre : les alertes ne naissent que de ses propres check-ins, et chaque réponse est vérifiée contre `user_id` (application et Discord).
+
+**Vérifié OK**
+- **Table des alertes.**
+  - Aucune écriture client : tout est retiré, sauf `select`.
+  - Les fonctions privées sont retirées à public, anon et authenticated.
+  - `run_wellbeing_planning_checks` n'est exécutable que par cron et service_role.
+- **Annulation.** Seul le job annule, en passant par le flux existant (`scrims.status`). Tous les membres reçoivent une notice générique, sans motif.
+- **« Garder le scrim ».** Réservé à `can_edit_calendar` ou aux destinataires staff.
+- **Réponses.**
+  - `answer_wellbeing_recovery` : sur sa propre alerte, jusqu'au début de l'événement.
+  - Version Discord : réservée à service_role. L'identité vient de l'interaction signée (Ed25519 vérifiée), et c'est l'utilisateur qui a cliqué qui est pris en compte, jamais le destinataire du message.
+- **Consentement.**
+  - La première notice et la suggestion ne portent l'état que si `share_wellbeing` est actif.
+  - Le retrait supprime les alertes et les notices qui portent `states`, et l'arrêt du partage supprime celles du groupe.
+- **Fonctionnement.**
+  - Purge 30 jours après l'événement.
+  - Tout reste éteint tant que l'interrupteur n'est pas activé, déclencheur compris.
+  - Le correctif `is distinct from` dans `notify_scrim_members` est juste.
+  - Le rollback peut être relancé.
+
+**Verdict.** Ne pas appliquer 20261207120100 (l'interrupteur) ni publier le § 3 bis tant que W1 n'est pas corrigé. Appliquer 20261207120000, qui reste éteinte, est possible après le go de l'utilisateur. W2 et W3 sont recommandés.
+
+## Recontrôle bien-être et alertes (07/12) : W1 à W3
+
+- **W1 : corrigé.**
+  - Plus aucun champ `reason` dans les notices staff.
+  - Les textes fr, en et Discord sont neutres : « n'a pas confirmé sa présence », « reste indisponible ou n'a pas confirmé », « est de nouveau disponible ». Aucun « va mieux » adressé au staff.
+  - La RLS de la table ne laisse plus lire que ses propres lignes.
+  - Le staff passe par `list_wellbeing_event_alerts` : definer, destinataires seulement, sans `answer` ni `outcome_reason`. Le client l'utilise (`wellbeingCore.listEventAlerts`).
+  - Le retrait du consentement ou du partage supprime toutes les notices `wellbeing_*` du joueur.
+- **W2 : corrigé.** Lecture réservée au joueur et aux destinataires : coach, managers, et le propriétaire s'il n'y a pas de manager.
+- **W3 : corrigé.**
+  - Le déclencheur a son bloc d'exception : le check-in est toujours enregistré, et le job à 15 min rattrape un 0 manqué.
+  - Un index partiel sur `notifications (data->>'playerId', created_at)` couvre les types `wellbeing_*`.
+- **Résiduel, accepté.** Le moment des notices trahit en partie la réponse : une annulation prévue ou une demande de sub juste après la question laisse deviner un « Non ». Cela ne révèle aucun état de santé, seulement une indisponibilité, ce qui est le but de la fonction.
+- **Politique 0.5, § 3 bis.** Le texte correspond au code : messages neutres, Discord sans état, suppression de toutes les notifications au retrait du consentement.
+- **Verdict.** 20261207120100 (l'interrupteur) et le § 3 bis peuvent partir ensemble, après le go de l'utilisateur et la sortie de l'app qui affiche l'échelle 0-5. Le bot doit être redéployé après la migration.
+
+## Revue purge du scouting à 1 mois et paquet Chrome Web Store (07/12)
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué ni publié.
+
+**Purge à 1 mois (20261207170000 éteinte, 20261207170100 allumée) : OK**
+- `run_scouting_purge` : definer, `search_path = ''`, exécution retirée à public, anon et authenticated. Elle ne fait rien tant que l'interrupteur est éteint (`stable`, et non `immutable`, comme le demandait RP2).
+- **Dernière activité prise en compte.**
+  - Fiche : son `updated_at`, celui de ses rosters (déclencheurs `*_touch` présents), et un scrim lié à venir, qui la garde jusqu'à 1 mois après.
+  - Dossier : le plus récent de `updated_at`, `published_at` et `snapshot_at`.
+  - Les suppressions passent en cascade aux rosters scoutés ; les drafts et scrims liés ne perdent que le lien.
+- **Rollbacks.** Relançables, dans l'ordre on puis base, et la perte est annoncée.
+- **§ 7, ligne « Scouting… 1 mois ».** Identique en app, site, FR et EN, et conforme au code.
+- **Points d'attention (faibles).**
+  - Une modification du pool de champions d'un roster scouté ne compte comme activité que si elle touche `team_rosters.updated_at`.
+  - Le premier passage supprime d'un coup tout ce qui a plus d'un mois. Prévenir le staff avant d'allumer serait plus correct.
+  - Comme pour la purge des tournois (PP1), il faut publier la politique et allumer la purge le même jour.
+
+**Paquet Chrome Web Store (0.2.0) : OK**
+- **Contenu du zip.** 9 fichiers seulement : manifest, background, reader, deux fichiers `_locales`, quatre icônes. Fichiers identiques octet par octet à `browser-extension/`. Aucun README, `STORE.md`, `PUBLISH.md`, capture ni fichier caché.
+- **Manifest du zip.** MV3, avec seulement `activeTab` et `scripting`. Pas de `host_permissions`, de `content_scripts`, de `web_accessible_resources` ni de `externally_connectable`. Les clés Firefox sont retirées.
+- **Le build refuse le code distant et le réseau** : eval, Function, import(), fetch, XHR, WebSocket.
+- **Les déclarations correspondent au code.**
+  - L'extension ne lit l'onglet actif qu'au moment du clic.
+  - Elle n'envoie rien sur le réseau et ne stocke rien.
+  - Elle écarte e-mails et téléphones, et seuls noms, scores et classements passent.
+  - La seule cible est `ascend://` ; « No remote code » est exact.
+  - « Website content » est la bonne case pour Chrome, l'app enregistrant ensuite ce que le staff confirme. `data_collection: none` est exact pour Firefox.
+- **À corriger (faible).**
+  - Les captures (par exemple `fr-2-bracket.png`) montrent les vraies équipes d'un tournoi Leamateur public ainsi que le pseudo de l'utilisateur en bas de la barre latérale.
+  - `PUBLISH.md` parle pourtant d'« équipes de démonstration ».
+  - Ce sont des noms d'équipes publics, sans donnée personnelle de tiers, mais il vaut mieux des équipes fictives et un compte de démo, ou corriger le texte.
+- **Rappel.** Soumettre seulement quand la politique 0.5 est en ligne. Le paiement des 5 $ et le compte développeur restent à l'utilisateur, avec « Publish automatically » décoché, comme prévu.
+
+**Verdict.** Les deux sont OK, après le go de l'utilisateur.
+
+## Revue cartes de tournoi (07/12) : migration 20261207150000
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Rien de bloquant au sens de la sécurité des données.** Les points ci-dessous touchent l'intégrité du système de rareté.
+
+**À corriger (moyen)**
+- **TC1 : le tirage du staff est prévisible et se refait en recréant le tournoi.**
+  - Le tirage vaut `md5('tournament-card:rarity:' || tournament_id || ':' || user_id)`. Les deux identifiants sont connus des membres, et la formule est dans le dépôt.
+  - Un manager peut donc calculer la rareté avant de remettre les cartes. Si elle ne lui convient pas, il supprime le tournoi et en recrée un (nouvel id) jusqu'à tomber sur « mythique » pour lui-même ou un autre.
+  - Rien n'exige un vrai tournoi : `players` peut être vide, sans MVP et sans match. Créer, terminer et remettre suffit à distribuer des cartes staff, et les cartes survivent à la suppression du tournoi.
+  - « Jamais re-tirable » ne vaut donc que pour un tournoi donné.
+  - Correctifs possibles :
+    - tirer au moment de la remise avec `gen_random_bytes` et stocker le résultat (une seule remise par tournoi, imprévisible) ;
+    - exiger un tournoi réel : au moins un match avec résultat, ou au moins un joueur avec des parties ;
+    - éventuellement, plafonner les remises par groupe et par semaine.
+- **TC2 : la combinaison du MVP et le cadre participant sont choisis par le client.**
+  - Le serveur prend la première combinaison jamais reçue parmi celles que l'app envoie, et accepte le `frame` (1 à 3) envoyé pour chaque joueur.
+  - Ces valeurs sont « seeded » côté app (`participantFrame(seed)`, combinaisons), mais un manager peut envoyer la combinaison ou le cadre qu'il veut, y compris la meilleure finition.
+  - Correctif : recalculer `frame` et l'ordre des candidats côté serveur à partir du seed (`tournament:user`), ou au minimum refuser ce qui diffère du seed.
+
+**Accepté (confiance faite au manager, déjà documentée)**
+- Les statistiques par joueur viennent du client (clés connues, bornées), ainsi que la place finale et les résultats qui donnent l'édition « couronnée » ou « invaincu ».
+- Le choix du MVP par le manager est encadré par le serveur : au moins 60 % des parties d'après `tournament_player_records`, et un remplacement du choix automatique est tracé (`overridden`, lisible par les membres).
+- Un simple membre ne peut rien.
+- Les parties comptées dans les records peuvent venir de parties de session fabriquées (voir LA3).
+
+**Vérifié OK**
+- **Remise.**
+  - `award_tournament_cards` : definer, `search_path = ''`, réservée à `can_manage_tournaments`.
+  - Tournoi verrouillé (`for update`) et terminé seulement (`status = 'finished'`).
+  - Une seule remise par tournoi (DUPLICATE, et index MVP unique), et pas de nouvelle remise après réouverture.
+  - Chaque joueur doit avoir un record avec des parties, sans doublon et 64 au plus.
+  - Statistiques sur liste blanche et bornées, 4 Ko au plus.
+  - `awarded_by` n'est jamais renvoyé.
+- **Contribution du staff.** Lue dans le grand livre d'XP, limitée aux objets de ce groupe et à la fenêtre du tournoi.
+- **RLS.**
+  - Cartes : membres du groupe, ou le titulaire.
+  - `get_player_tournament_cards` suit la règle de la salle des trophées (soi-même, co-membre, ou salle publique), et `seen_at` est caché aux autres.
+  - `mark_seen` ne touche que ses propres cartes.
+  - Écritures client retirées.
+- **Rollback.** Relançable, et la perte est annoncée.
+
+**Verdict.** OK à appliquer après le go de l'utilisateur. TC1 est recommandé avant, sinon la rareté « mythique » ne vaut rien ; TC2 aussi.
+
+## Revue profil joueur compétitif (07/12) : migration 20261207190000, et recontrôle TC1/TC2
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Profil joueur : OK, avec un point à trancher**
+- **Table.** `player_competitive_games` n'a ni politique ni droit d'accès. Les fonctions de capture et de déclenchement sont privées, definer, avec `search_path = ''`, et retirées à public, anon et authenticated.
+- **Aucune fuite d'un autre joueur.**
+  - La RPC ne renvoie que les lignes du joueur : ses propres chiffres, son champion, le champion en face et les percentiles du lobby.
+  - Jamais de `match_json`, de puuid, de nom ou de ligne d'un autre joueur.
+  - Un percentile ne permet pas de retrouver les chiffres des autres.
+  - Pour les tournois : nom, place, et pour chaque match le nom de l'équipe adverse, la phase, le BO, le résultat et les scores.
+- **Accès.**
+  - Le joueur lui-même, ou un co-membre d'un groupe actuel (jointure `group_members`, quel que soit le rôle).
+  - Quitter le groupe retire l'accès aussitôt, puisque la ligne de membre disparaît.
+  - Sinon, l'accès dépend de `trophies_public`, désactivé par défaut.
+  - Pas d'accès anonyme (`FORBIDDEN` sans `auth.uid()`, exécution retirée à anon).
+- **PJ1 (moyen) : les dates des matchs à venir du groupe B sortent.**
+  - Les `matches` des tournois prennent `coalesce(m.played_at, e.starts_at)` et incluent les tournois en cours.
+  - Un membre du groupe A, ou n'importe quel compte quand le profil est public, voit donc les créneaux à venir du groupe B : date de l'événement du planning, adversaire, phase.
+  - Une équipe rivale peut ainsi lire le planning de tournoi d'une autre équipe à travers le profil public d'un de ses joueurs.
+  - Correctif : ne renvoyer que les matchs joués (résultat ou `played_at`), sans `starts_at` du planning ; ou n'exposer les tournois en cours qu'aux co-membres, pas au public.
+- **PJ2 (faible) : les parties fabriquées alimentent aussi le profil.**
+  - Les parties de session viennent du JSON envoyé par le membre qui les ajoute (LA3). Un membre peut donc créer une partie fausse qui pèse sur le profil d'un coéquipier, y compris son profil public.
+  - Les capitaines et le staff peuvent supprimer la partie, ce qui l'efface du profil.
+  - Même correctif que LA3 : retenir l'auteur de la partie, ou la limiter au staff ou à la session automatique.
+- **PJ3 (faible) : la politique est incomplète.**
+  - Les lignes § 5 et § 7 de l'app correspondent au code, mais ne disent pas que les viewers voient aussi les noms des groupes, des tournois et des équipes adverses, ainsi que les scores.
+  - Le site n'est pas encore mis à jour, et la version reste à monter.
+
+**Cartes de tournoi, recontrôle**
+- **TC1 : corrigé.**
+  - `tournament_card_random_roll()` est `volatile` et s'appuie sur `gen_random_uuid` (les 32 bits aléatoires d'un UUID v4, biais du modulo négligeable).
+  - Le tirage est fait à la remise et stocké : il est imprévisible et ne se refait pas.
+  - Un tournoi réel est exigé : un match avec résultat, et un joueur avec des parties.
+  - Au plus 3 remises par groupe sur 7 jours glissants (LIMIT).
+  - Reste : un manager peut toujours monter de vrais tournois pour retenter, dans la limite de 3 par semaine et par groupe. Les records peuvent venir de parties fabriquées (LA3). C'est un coût réel, et c'est accepté.
+- **TC2 : corrigé.** La combinaison du MVP (`tournament_card_combo`, md5 du seed et de k) et le cadre (`tournament_card_frame`) sont recalculés par le serveur. Ce qu'envoie le client est ignoré.
+
+**Verdicts**
+- Profil : OK à appliquer après le go de l'utilisateur. PJ1 est à corriger ou à trancher avant, à cause du profil public.
+- Cartes : OK à appliquer après le go de l'utilisateur.
+
+## Revue avant v2.0 (10/12) : packs de liens d'équipe, invitations révoquées, sessions non planifiées, dispos du staff
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué. Les cas PGlite manquants sont listés ci-dessous, sans être écrits : les scripts appartiennent à leurs sessions.
+
+**Packs de liens d'équipe (20261210183100) : OK, rien de bloquant**
+- **Création.** `create_team_invite_pack` est réservée aux admins de l'app.
+  - Verrou consultatif ; 3 packs par 24 h ; quota de 20 liens en attente ; 10 groupes possédés au plus.
+  - Jetons : 32 octets de `gen_random_bytes`, renvoyés une seule fois ; seul leur sha256 est stocké.
+  - Expiration de 1 à 14 jours.
+- **Pas d'élévation de droits.**
+  - `bind_invite_link_user` est réservée à service_role. Elle lie un seul compte (`used_by is null`) et n'agit que sur un lien déjà réclamé (`claim_invite_link`, atomique).
+  - L'Edge Function ne lie que le compte qu'elle vient de créer : un compte existant ne peut pas entrer dans un groupe par un lien (`account_exists` → `release_invite_link` et tentative comptée).
+  - Une fuite de jeton permet seulement à un inconnu de créer un compte « joueur » dans ce groupe. La révocation par lien ou par pack le couvre.
+- **Transfert de propriété.** `transfer_group_ownership` : appelant owner seulement, cible déjà membre, ni soi-même ni « owner » comme nouveau rôle, limite de 10 groupes chez la cible. Un seul owner (déclencheur différé) ; `created_by` suit.
+- **Configuration.** Toutes les RPC sont definer, avec `search_path = ''`, exécution retirée à anon. La RLS des packs est « créateur et admin ».
+- **IP1 (moyen, vie privée, à trancher) : l'admin reste dans l'équipe sans que les joueurs le sachent.**
+  - Après le transfert, l'admin qui a généré le pack reste analyste par défaut, donc staff (`is_group_staff`).
+  - Il lit alors tout ce que les joueurs partagent avec le staff, y compris le bien-être partagé (art. 9), les reviews et les notes.
+  - Les 7 joueurs ont été invités par l'admin et ne l'ont pas forcément choisi comme staff.
+  - Il faut au minimum le dire au moment de rejoindre (« l'équipe Ascend reste analyste pendant la bêta »), et une ligne dans la politique.
+  - Mieux : choisir « player » ou une sortie par défaut, et laisser le nouvel owner le retirer (il peut déjà le faire avec `remove_member`, à vérifier).
+- **IP2 (faible) : transfert imposé.** Le transfert ne demande pas l'accord de la cible : elle devient owner (responsabilités, limite de 10 groupes) sans le savoir. Une notification au minimum.
+- **Nit.** `private.team_pack_daily_limit()` n'a pas de `revoke` (le schéma `private` n'est pas exposé, la fonction est inoffensive), et elle n'a pas de `search_path` explicite au-delà de `set search_path = ''`, qui est bien présent.
+
+**Invitations révoquées supprimées (20261210183000) : OK**
+- Le déclencheur est definer avec `search_path = ''`, et la fonction est retirée aux clients.
+- Les liens utilisés restent.
+- Un code `access_invites` utilisé puis révoqué est supprimé lui aussi (le compteur `uses` disparaît), ce qui va dans le sens de la décision.
+
+**Sessions d'équipe non planifiées (20261210170000) : OK, deux points faibles**
+- Création par tout membre (`group_role`). Fin par le créateur, les responsables ou le staff. Retour en solo par le créateur ou le staff. Toutes definer avec `search_path = ''`, exécution retirée à anon, et aucune écriture directe.
+- **US1 (faible) : un joueur peut effacer le travail des autres.**
+  - Le créateur, simple joueur, peut revenir en solo après que des coéquipiers ont rejoint la session et écrit des reviews ou des retours.
+  - La cascade efface alors leur travail.
+  - Correctif : réserver le retour au staff dès qu'un autre responsable existe ou qu'une review ou un retour est enregistré.
+- **US2 (faible) : aucune limite de création, et des dates très anciennes acceptées.**
+  - Un membre peut créer des sessions sans limite (50 parties chacune) et les dater jusqu'à 400 jours en arrière.
+  - Il peut aussi ajouter des parties à la session d'un coéquipier en citant un seul identifiant de partie déjà présent.
+  - Correctif : un plafond par utilisateur et par jour (par exemple 20), et un `p_started_at` limité à 14 jours.
+
+**Dispos du staff : OK**
+- Pas de migration : la RLS `availability_rules` impose déjà l'appartenance au groupe, et l'écriture se fait pour soi ou par ceux qui ont `can_edit_calendar`.
+
+**Cas PGlite manquants, à ajouter par leurs sessions**
+- Packs :
+  - transfert vers un membre qui possède déjà 10 groupes (`too many groups`) ;
+  - lier un lien d'un pack dont le groupe a été supprimé (cascade du pack, aucune insertion) ;
+  - l'ancien owner devenu analyste ne peut plus révoquer ni transférer ;
+  - le nouvel owner retire l'ancien owner (`remove_member`).
+- Sessions non planifiées :
+  - le créateur revient en solo alors qu'un autre responsable a écrit une review (comportement attendu après US1) ;
+  - ajout de parties par un membre qui cite un identifiant d'une session existante.
+
+**Verdict.** Les trois migrations sont OK à appliquer après le go de l'utilisateur. IP1 est à trancher avant la v2.0, car c'est un sujet de transparence et de RGPD. US1 et US2 sont recommandés.
+
+## Revue « Envoyer une review au coach » (10/12) : migration 20261210214500_shared_reviews, et tâches du Planning
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué.
+
+**Rien de bloquant.**
+
+**Vérifié OK**
+- **Lecture des reviews partagées.**
+  - Le joueur qui l'a envoyée, ou le staff du groupe (`is_group_staff`) tant que ce joueur en est encore membre.
+  - Les notes du coach suivent la même règle : la politique relit `shared_reviews` sous sa propre RLS.
+  - Les tables n'accordent que `select` ; les tables privées de comptage sont retirées à tous.
+- **Partage.**
+  - `share_review` exige que l'appelant joue dans le groupe : rôle joueur, owner qui joue aussi, ou roster titulaire, remplaçant ou essai.
+  - Les entrées sont validées : regex, longueurs, 300 notes au plus, 64 Ko. Les notes sont reconstruites à partir de leurs seuls champs connus.
+- **Tâche complétée.** Ce ne peut être que la propre tâche du joueur : `assignee_id = auth.uid()`, ouverte, du même groupe, jamais une `review_request`. Un index unique sur `task_id` empêche une deuxième review de prendre la même tâche : impossible de compléter la tâche d'un autre.
+- **Retrait par le joueur.** `unshare_review` ne touche que ses propres lignes. Elle supprime la review et les notes du coach (cascade), rouvre la tâche et supprime les notifications liées.
+- **Notes du coach.** Ajout et modification passent par `shared_review_for_staff` (staff du groupe, joueur encore membre). Chacun ne modifie ou ne supprime que ses propres notes.
+- **Limites.**
+  - Envois : 10 par heure, 40 par jour, 100 reviews par joueur et par groupe.
+  - Notes : 60 par heure et 300 par jour par auteur, 300 par review.
+  - Notifications : seulement au premier envoi ou au rattachement d'une tâche ; une seule ligne non lue par review chez le joueur.
+- **Fonctions.** Toutes definer, avec `search_path = ''`, exécution retirée à anon. Rollback relançable.
+- **YouTube.**
+  - Le serveur ne stocke que l'identifiant (exactement 11 caractères `[A-Za-z0-9_-]`), jamais une URL.
+  - Le lecteur construit lui-même `https://www.youtube-nocookie.com/embed/<id>` (`youTubeEmbedSrc`, avec `encodeURIComponent`).
+  - `useYouTubePlayer` ne lit un `postMessage` que s'il vient de l'origine de l'embed et de la fenêtre de cet iframe.
+  - La CSP `frame-src` est limitée à youtube et youtube-nocookie, sur le bureau comme sur le web.
+  - Aucun autre hôte n'est possible, et aucun script n'est injecté.
+- **Tâches du Planning (Accès).** `planningView.myTasksByDay` n'affiche que `task.assigneeId === myUserId`. C'est un filtre d'affichage (la RLS des tâches est inchangée) : le staff ne voit plus les tâches des autres dans son propre Planning. Conforme à la demande.
+
+**Faible ou information**
+- **SR1 : le champ `meta` n'est pas contrôlé en détail.** C'est un objet libre de 2 Ko au plus, affiché chez le coach. Aujourd'hui il est rendu en texte React (pas de `href`, pas de `dangerouslySetInnerHTML`). Il ne faudra jamais en tirer un lien sans le valider.
+- **SR2 : l'admin d'un pack lit aussi ces reviews.** `is_group_staff` inclut les analystes, donc l'admin d'un pack resté analyste (IP1) lit aussi les reviews envoyées au coach. Même décision que IP1.
+- **SR3 : la confidentialité repose sur l'identifiant.** Une vidéo non répertoriée reste lisible par quiconque connaît son identifiant. Le texte du dialogue d'envoi devrait le rappeler.
+
+**Verdict.** OK à appliquer après le go de l'utilisateur. SR2 est lié à IP1.
+
+## Revue « Fiches matchup » (10/12) : LCU, fenêtre second écran, partage, exports
+
+Relu sans rien corriger, à la demande du Chief. Rien n'est appliqué ni publié.
+
+**Rien de bloquant.**
+
+**Vérifié OK**
+- **LCU (`lcuClient.ts`, `lcuRunesCore.ts`).**
+  - Uniquement 127.0.0.1, sur le port et avec le mot de passe du lockfile, relus à chaque appel. Le mot de passe ne sort que dans l'en-tête Basic.
+  - Ni le mot de passe ni les chemins n'atteignent un log ou le renderer, et aucun `console` n'est ajouté.
+  - Corps de réponse borné, délai d'expiration, `rejectUnauthorized: false` limité à 127.0.0.1.
+  - Chemins fixes construits dans le module :
+    - lecture : session de champ select, pages et inventaire des runes ;
+    - suppression : `pages/<int>`, uniquement pour une page « Ascend · … » (`importPlan`) ;
+    - écriture : création d'une page dont le corps est revalidé (nom de 25 caractères au plus, 9 perks entiers bornés, styles entiers).
+  - Les pages du joueur ne sont jamais touchées (`no-slot`). Limiteur propre : une écriture à la fois, 3 s d'écart.
+- **Import automatique.** Désactivé par défaut et réservé à la page enregistrée par le joueur lui-même. Le champ select n'est lu qu'avec l'option active, et seuls les ennemis déjà affichés sont lus.
+- **Fenêtre second écran (`matchupLive.ts`).**
+  - Fenêtre normale : pas `alwaysOnTop`, pas transparente, pas d'overlay sur le jeu.
+  - `contextIsolation`, `sandbox`, pas de `nodeIntegration`.
+  - `setWindowOpenHandler` refuse tout, `will-navigate` est bloqué.
+  - Preload dédié à 3 appels, et les IPC ne répondent qu'à ce `webContents` (`fromLive`).
+  - `choose` est validé par regex. Live Client lu en local (127.0.0.1:2999), toutes les 15 s, et seulement en partie.
+- **Partage (20261210230000).**
+  - Lecture : membres du groupe tant que le propriétaire en est membre.
+  - Écriture : le propriétaire seul, dans un groupe dont il fait partie.
+  - Propriétaire et groupe sont figés (déclencheur), 60 fiches au plus par propriétaire et par groupe, 256 Ko par fiche.
+  - Déclencheur definer avec `search_path = ''`, aucun droit pour anon, cascade à la suppression du compte.
+  - À la lecture, l'app revérifie chaque champ (`matchupShareCore.readSharedRow`).
+- **CSV.** `csvCell` met chaque cellule entre guillemets, double les guillemets internes et préfixe d'une apostrophe toute cellule qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot.
+- **PDF.** Fenêtre cachée, sandbox, `javascript: false`, URL `data:`, aucune image, tout le texte échappé.
+
+**Faible ou information**
+- **MB1 : aucune limite de fréquence en écriture.** Les fiches partagées n'en ont pas, seulement un plafond de volume (60 × 256 Ko). Un membre peut les réécrire en boucle ; le volume reste borné. Une limite par minute serait plus propre.
+- **MB2 : `importPlan` peut écraser une page du joueur.** Il remplace la première page dont le nom commence par « Ascend · ». Une page que le joueur aurait nommée ainsi lui-même serait écrasée. C'est marginal ; un id mémorisé localement serait plus sûr.
+- **MB3 : politique Riot, à faire avant la sortie.**
+  - Déclarer dans l'enregistrement du Developer Portal les endpoints `lol-champ-select`, `lol-perks` et Live Client.
+  - L'import automatique reste un choix du joueur, de sa propre page : c'est conforme à « ne pas retirer de décision de jeu ».
+  - Rien n'a encore été testé sur un vrai client.
+
+**Verdict.** OK à appliquer et à livrer après le go de l'utilisateur, une fois MB3 (déclaration à Riot) faite.
+
+## Revue relais du lecteur YouTube (10/12) : bloquant v2.0 « Error 153 »
+
+Relu sans rien corriger, à la demande de la session « Envoyer une review au coach ». Rien n'est commité.
+
+**OK, rien de bloquant.**
+
+**Vérifié**
+- **Portée de l'interception.** `protocol.handle('http')` n'est posé que pour le renderer packagé (pas de `ELECTRON_RENDERER_URL`).
+  - L'hôte exact `ascend-player.localhost`, sans port, en GET sur `/embed/yt`, reçoit la page.
+  - Le reste de cet hôte répond 404.
+  - Tout autre http repasse par `net.fetch` avec `bypassCustomProtocolHandlers`, et https n'est jamais touché.
+  - Le trafic réel de l'app ne passe pas par là : https côté renderer, et https Node pour le LCU et le Live Client. Le passage ne donne au renderer aucun accès nouveau, puisque sa CSP (`connect-src`, `frame-src`) filtre avant le handler.
+- **La page.**
+  - CSP `default-src 'none'`, script par hash seulement, `frame-src` limité à youtube-nocookie, `base-uri` et `form-action` à `'none'`, ainsi que nosniff, no-store et referrer-policy.
+  - L'id est revérifié (11 caractères). `start` et `end` sont des entiers de 1 à 86 400 ; `autoplay`, `mute` et `api` sont des drapeaux.
+  - `origin` vaut l'origine de la page.
+- **Côté renderer.**
+  - `appEmbedUrl` ne réécrit que sous file://, et seulement les URL https d'un hôte YouTube en `/embed/<11>`.
+  - `useYouTubePlayer` vérifie à la fois l'origine (`playerOriginOf`) et la source (`contentWindow` de l'iframe).
+  - CSP `frame-src` : uniquement l'hôte du relais en plus.
+- **Cible « * » (YouTube → parent) : acceptable.**
+  - Ne passent que les messages de l'iframe YouTube, à l'origine youtube-nocookie.
+  - Ils portent l'état du lecteur (temps, état, et dans `infoDelivery` l'id et le titre de la vidéo).
+  - Le destinataire est forcément la page qui encadre le relais, qui a elle-même fourni l'id.
+- **Origine `null` acceptée (parent → YouTube) : acceptable.** Uniquement depuis `window.parent`, une chaîne de 4 Ko au plus, et seulement `listening`, `seekTo`, `pauseVideo` ou `playVideo`. Même un parent étranger ne pourrait que piloter la lecture de la vidéo qu'il a lui-même chargée.
+
+**Faible ou information**
+- **YR1 : un POST http avec corps pourrait échouer.** Le passage par `net.fetch(request)` d'une requête http avec un corps en flux peut demander `duplex: 'half'`. C'est un point de fonctionnement, non de sécurité ; il n'y a pas de trafic http connu en production.
+- **YR2 : la page peut être encadrée par n'importe quel contenu de l'app.** Elle n'a pas de `frame-ancestors` (file:// n'est pas exprimable). Elle ne porte aucune donnée sensible, donc c'est acceptable.
+- **YR3 : les sous-domaines de `.localhost` vont vers le loopback.** Une requête http vers `x.ascend-player.localhost` ou `*.localhost` repasse par `net.fetch` vers le loopback local. La CSP du renderer l'empêche déjà. Il faudrait la garder ainsi : ne jamais ajouter `http://*.localhost` à `connect-src`.
+
+**Verdict.** OK à livrer avec la v2.0.
+
+## Revue « Affichage des inputs clavier/souris » (10/12) : hook, verrou du chat, surveillance du focus, fichier annexe
+
+Relu sans rien corriger, à la demande de la session « Inputs ». Rien n'est commité.
+
+**Rien de bloquant.** La conception est sobre : écoute seule, désactivée par défaut, active seulement pendant une partie enregistrée, données locales.
+
+**Vérifié OK**
+- **Hook.**
+  - `uiohook-napi` est chargé à la demande, uniquement si l'option est active.
+  - Il démarre à `onGameStart` et s'arrête en premier dans `onGameRawEnd` et `before-quit`. Le compteur de génération empêche un démarrage tardif.
+  - `removeAllListeners` est appelé à l'arrêt.
+  - Il n'injecte, ne bloque et ne modifie aucune entrée, et ne lit aucune position de souris.
+  - Les codes inconnus sont ignorés. Le log ne compte que des événements, jamais des touches.
+- **Focus.**
+  - La session démarre « non focus » (`focused = false`) : rien n'est gardé tant que le watcher n'a pas vu « League of Legends » au premier plan.
+  - Perte du focus, arrêt ou erreur du watcher : toutes les touches sont relâchées et plus rien n'est gardé.
+- **Watcher PowerShell.**
+  - Script fixe passé sur stdin (pas de fichier, pas d'`-EncodedCommand`). Seule valeur injectée : le pid, un entier borné.
+  - Deux lectures user32, `Get-Process` pour le nom.
+  - Il s'arrête quand Ascend disparaît, il est tué à l'arrêt, et un seul tourne à la fois.
+- **Chat.** `ChatGate` jette tout, souris comprise, entre Entrée (ou Maj+Entrée) et Entrée ou Échap, sans garder la touche Entrée elle-même.
+- **Fichier annexe.**
+  - `.inputs.json` est local, à côté de la vidéo, et supprimé avec elle. Il n'est jamais envoyé.
+  - Il n'est lu que par l'id d'un enregistrement (le chemin vient de la base, pas du renderer), dans la limite de 8 Mo, puis revalidé par `decodeInputTrack`.
+  - Les préférences d'overlay sont validées par zod.
+
+**À corriger ou à trancher**
+- **IN1 (moyen, réputation) : la signature ressemble à celle d'un keylogger.**
+  - Un hook clavier bas niveau, plus un PowerShell caché qui fait `Add-Type` de `GetForegroundWindow`, le tout dans une app non signée (signature de code reportée) : c'est le schéma qu'utilisent les heuristiques antivirus (Defender, EDR) pour repérer les keyloggers.
+  - Risque : l'app mise en quarantaine ou signalée chez certains joueurs, ce qui coûte de la confiance.
+  - Pistes :
+    - lire le premier plan sans PowerShell (appel natif via le module, ou un petit binaire signé) ;
+    - au minimum, tester la build packagée avec Defender et VirusTotal avant de l'activer pour tous ;
+    - un texte clair dans le réglage (« écoute seule, pendant tes parties, local »).
+- **IN2 (faible) : jusqu'à 250 ms de frappe dans une autre fenêtre peuvent être gardées.**
+  - Après un alt-tab, le focus n'est vu qu'au tick suivant : jusqu'à 250 ms de touches tapées dans une autre fenêtre (un début de mot de passe, par exemple) restent comptées comme jeu.
+  - Correctif simple : quand le watcher signale la perte du focus, retirer de la piste les événements des 250 dernières millisecondes (la piste est en mémoire jusqu'à la fin).
+- **IN3 (faible) : le chat peut se désynchroniser.**
+  - Le chat peut s'ouvrir autrement que par Entrée, par exemple d'un clic dans la zone de chat, ou en revenant d'un alt-tab avec le chat déjà ouvert. Les lettres du message seraient alors enregistrées, et on pourrait reconstituer le texte depuis la piste locale.
+  - Piste : jeter les touches alphanumériques et la barre d'espace tapées en rafale (au-delà d'environ 6 lettres de suite sans touche de sort) ; ou ne garder, des lettres, que les touches de la disposition de l'overlay (sorts, objets, caméra).
+- **Info.**
+  - Riot et Vanguard : un hook en écoute seule, comme Discord ou OBS input-overlay, rien d'affiché en jeu, aucune lecture de mémoire. C'est conforme aux règles générales.
+  - La build packagée reste à vérifier : `asarUnpack` et le prebuild.
+
+**Verdict.** OK pour la v2.0 en option désactivée par défaut. IN1 est à vérifier sur la build packagée (Defender et VirusTotal) avant de la mettre en avant. IN2 et IN3 sont recommandés.
+- **Recontrôle (10/12).**
+  - **IN2 : corrigé.** À la perte du focus, `dropSince(maintenant − 350 ms)` est appliqué, puis `releaseAll`.
+  - **IN3 : corrigé.**
+    - Seules les touches de l'overlay (preset ou réglage du joueur au départ) et les modificateurs sont gardées.
+    - Un détecteur de frappe se déclenche à partir de 6 lettres ou espaces, chacune à 300 ms au plus de la précédente, avec au moins 3 lettres distinctes hors QWERDF. Il efface la rafale et ignore la suite.
+    - Les relâchements orphelins sont ignorés par le builder.
+    - Reste : quelques lettres de l'overlay tapées sous le seuil, ce qui est acceptable.
+  - **IN1 : en partie fait.**
+    - Le texte du réglage est clarifié.
+    - Le scan Defender et VirusTotal de la build packagée reste à faire, avec l'accord de l'utilisateur pour VirusTotal, car l'envoi est public. À faire avant de mettre l'option en avant.
+
+### 10/12 — Revue « Replays .rofl d'équipe » (migration 20261210234500_team_session_rofls, non appliquée)
+
+**Verdict : OK pour la v2.0 derrière un réglage désactivé par défaut, après RF1, RF2 et RF3. RF4 avant d'activer le réglage pour tous.**
+Fichiers revus : `supabase/migrations/20261210234500_team_session_rofls.sql`, `electron/main/teamRofl.ts`, `electron/main/teamRoflCore.ts`,
+`electron/main/replayWatch.ts` (launchReplay), `src/components/TeamSession/SessionReplays.tsx`, `docs/prod/RAPPORT_ROFL_EQUIPE_10-12.md`.
+
+- **RF1 (moyen) : un ancien membre garde l'accès.** Les branches « responsable de la session » (`auth.uid() = any(s.responsible_user_ids)`) et
+  « téléverseur » (`uploaded_by = auth.uid()`) de `can_read_team_rofl_object`, ainsi que la branche responsable de `can_store_team_rofl`,
+  ne vérifient pas que l'appelant est encore membre du groupe. Quitter le groupe ne vide pas `responsible_user_ids` : il peut encore
+  télécharger les replays de ses anciennes sessions et en téléverser. **Correctif :** ajouter `private.group_role(group_id) is not null` à ces
+  branches (lecture, écriture de la ligne, écriture de l'objet). La suppression par le téléverseur peut rester sans condition.
+- **RF2 (moyen) : la réécriture des puuid est à retirer.** Elle ne sert à rien : les puuid des 10 joueurs sont déjà dans
+  `team_session_games.match_json`, lisible par tout le groupe, et les Riot ID (noms en jeu) restent dans `statsJson`, donc le fichier
+  n'est pas anonymisé. Et elle coûte : on modifie un fichier de données du jeu (les conditions de Riot interdisent de modifier les fichiers
+  du jeu ; aucune règle publiée ne couvre le .rofl, on ne prend pas ce risque), et le client peut refuser le fichier réécrit (non testé,
+  et alors tout le partage tombe). **Correctif :** téléverser le fichier d'origine, sans modification ; garder taille, SHA-256 et contrôles.
+  Ma recommandation M1 du 03/12 visait le stockage hors du groupe ; elle ne s'applique pas à un bucket privé limité au groupe.
+- **RF3 (moyen) : le téléchargement automatique est activé par défaut** (`getAutoDownload` : `row?.value !== 'false'`). Il consomme le quota
+  Riot du responsable (8 par heure) et envoie ses fichiers sans qu'il l'ait choisi. **Correctif :** désactivé par défaut, avec une phrase
+  qui dit ce qui part et qui le voit.
+- **RF4 (moyen) : la purge dépend des apps.** Rien côté serveur ne garantit les 30 jours : si personne d'autorisé n'ouvre l'app, les fichiers
+  restent. Si le groupe est supprimé, les lignes partent en cascade mais les fichiers restent, et plus personne ne peut les effacer
+  (`can_manage_session` d'un groupe disparu est faux). **Correctif :** une purge serveur planifiée (Edge Function appelée par pg_cron,
+  API Storage) des objets de plus de 30 jours et des orphelins. À faire avant que la politique de confidentialité promette 30 jours.
+- **RF5 (bas) : le plafond de 40 n'est pas atomique.** Deux insertions simultanées passent le `count(*) < 40`. Borné par la taille du bucket.
+  Correctif possible : `pg_advisory_xact_lock` sur le groupe dans un trigger d'insertion.
+- **RF6 (bas) : bloc d'exception par ligne.** `team_rofl_of_path` attrape l'échec du cast uuid dans un bloc `exception`, évalué pour chaque
+  objet du bucket listé (une sous-transaction par ligne). Remplacer par une regex uuid stricte (8-4-4-4-12) et retirer le bloc.
+- **Contrôles avant lecture : OK.** Taille (égale à la ligne, plafond 60 Mo, bucket à 60 Mo), SHA-256 de la ligne, en-tête, version, puis
+  10 champions et durée à 3 s quand `match_json` existe. Le nom de fichier vient de la regex du match id (`PLATEFORME-chiffres.rofl`), jamais du
+  serveur ni du renderer ; copie privée dans `userData/team-rofls`, contrôle avant copie, `COPYFILE_EXCL`, contrôle de la copie, suppression
+  si échec, copie privée effacée. Réserve acceptée : `match_json` est modifiable par tout membre et le contrôle champions/durée saute pour une
+  custom sans `match_json` ; le hash lie quand même le fichier à la ligne du responsable. Lancement : LCU watch ou exécutable du jeu issu de
+  la liste d'installation de Riot, jamais d'un chemin fourni. OK.
+- **Bucket : OK sur le reste.** Privé, 60 Mo, chemin canonique en minuscules vérifié, objet écrit seulement pour une ligne du téléverseur,
+  jamais écrasé (pas de politique update), lecture limitée au staff, aux responsables et au téléverseur (sous RF1). La table est lisible par
+  tous les membres, métadonnées seulement : acceptable. Avant d'appliquer : vérifier que la limite globale de taille de fichier du projet
+  Supabase est au moins 60 Mo.
+- **Enregistrement de l'écran entier.** Le consentement est celui du coach, sur son propre écran, et le texte le dit (« tout l'écran est
+  filmé avec ton micro »). L'enregistrement reste local (`recordingLocalPath`). Deux manques : (1) le seul indicateur est la barre REC dans
+  Ascend, cachée sous le replay pendant tout l'enregistrement ; ajouter un indicateur visible au-dessus (icône de la barre des tâches rouge
+  ou petite pastille REC toujours au premier plan, exclue de la capture) ; (2) les notifications (Discord, Windows) et toute fenêtre ouverte
+  sur cet écran sont filmées : ajouter au texte du choix « active Ne pas déranger de Windows avant de lancer ». À vérifier : si l'audio du
+  bureau est capté, la voix des joueurs dans un appel Discord l'est aussi ; dans ce cas, le dire ou se limiter au micro.
+- **Politique de confidentialité : oui, une ligne.** Les replays des parties de session d'équipe sont stockés sur nos serveurs au plus
+  30 jours (supprimés plus tôt au patch suivant), visibles des responsables de session, des coachs assistants et des responsables de la
+  session ; ils contiennent les noms en jeu des 10 joueurs de la partie, adversaires compris. L'enregistrement de la review reste sur le PC
+  du coach.

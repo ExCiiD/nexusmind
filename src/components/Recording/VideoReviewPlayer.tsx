@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { gameIconGlyph } from '@/components/GameIcon'
+import { ToastAnchor } from '@/components/ui/toaster'
 import { deriveOffsetSec, gameTimeToVideoTime } from '@/lib/eventSync'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
@@ -10,16 +11,18 @@ import { resolveUnknownDuration } from '@/lib/mediaCore'
 import type { TimelineNote } from '@/components/ReviewForm/TimelineNoteInput'
 import type { GameEvent, GameEventType, Mistake, MistakeTag, Bookmark as BookmarkData } from '@/lib/ipc'
 import { mistakePlayFromSec } from '@/lib/microReview/playbackWindow'
-import { NOTE_BOOKMARK_COLOR, isMicroReviewBookmark, layerOfEvent, layerOfMistake, markerOpacity, readHiddenEvents, saveHiddenEvents, toggleHidden, type PlayerLayers } from '@/lib/playerLayers'
+import { EVENT_LEAD_SEC, NOTE_BOOKMARK_COLOR, isMicroReviewBookmark, layerOfEvent, layerOfMistake, markerOpacity, readHiddenEvents, saveHiddenEvents, toggleHidden, type PlayerLayers } from '@/lib/playerLayers'
 import { useReviewPlayerStore, type ReviewClip } from '@/store/useReviewPlayerStore'
 import { clipLengthLabel, defaultClipRange, dragClipHandle, loopTarget, setClipIn, setClipOut, type ClipRange } from '@/lib/clipEdit'
 import { BarTextBtn, IconBtn, PlayerBarV2, type BarMarker } from './PlayerBarV2'
-import { RecordSidePanel, type SideRow, type SideTab } from './RecordSidePanel'
+import { RecordSidePanel, type SideExtraTab, type SideRow, type SideTab } from './RecordSidePanel'
 import { DATA_COLOR, SEVERITY_COLOR, SEVERITY_GLYPH, severityOf } from './annotation'
 import { NotePopover } from './NotePopover'
 import { TagAutocomplete } from '@/components/MicroReview/TagAutocomplete'
 import { PlayerFilterChips, type EventFilterMode, type FilterChip } from './PlayerFilterChips'
 import { ClipSaveDialog } from './ClipSaveDialog'
+import { InputOverlay, InputOverlayToggleIcon } from './InputOverlay/InputOverlay'
+import { useInputOverlay } from './InputOverlay/useInputOverlay'
 import { localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 
 // Visual styling per event category. Saturated colors for the most
@@ -242,6 +245,10 @@ interface VideoReviewPlayerProps {
    * right / left / hidden with « Panneau » and P. The Review keeps the page's right panel instead.
    */
   sidePanel?: boolean
+  /** The record player's own tabs after Notes · Erreurs · Repères in its side panel (Clips · Partager, audit v2 07/12). */
+  sideExtraTabs?: SideExtraTab[]
+  /** « Fichier vidéo introuvable »: the page's way out (relink the file, remove the recording) under the message. */
+  fileMissingActions?: ReactNode
   /**
    * 05/12 (user: « je veux pouvoir voir le sidepannel en plein écran »): the Review's right panel, shown inside the
    * player in fullscreen (the page's own panel stays out of the fullscreen element). Follows panelOpen / panelSide.
@@ -249,6 +256,14 @@ interface VideoReviewPlayerProps {
   fullscreenAside?: ReactNode
   /** « Replay instantané » (29/11): what has arrived; drives the status line and the « … » placeholders. */
   loadState?: PlayerLoadState
+  /** « Fiches matchup » (10/12): the card's strong-timing windows, in GAME seconds (mapped like the event markers). */
+  timingWindows?: Array<{ startSec: number; endSec: number; tone: 'me' | 'them' | 'both'; label: string }>
+  /** Shown over the video, top left, inside its frame (the strong-timing question). */
+  videoOverlay?: ReactNode
+  /** Each new value pauses the video once. */
+  pauseRequest?: number
+  /** 10/12 « Affichage des inputs »: the recording whose keys / mouse track (if any) is drawn over the video. */
+  inputRecordingId?: string | null
 }
 
 /** What the player has received so far, stage by stage (Back's « replay instantané », 29/11). */
@@ -265,12 +280,13 @@ export function VideoReviewPlayer({
   gameEvents, gameMeta, seekToGameTimeSec, seekNonce, clip, layers, onTimeChange, onDurationKnown, loopRange, seekVideo, onClip, clipRecordingId, clipOpen, onClipModeChange, onClipSaved,
   onLayersChange, hideMistakes, onTakeNote, onTogglePanel, panelOpen, panelSide = 'right', onToggleSide, panelTabLabel, barExtra, fullscreenAside,
   mistakes, mistakeTags, onAddMistake, onDeleteMistake,
-  bookmarks, onAddBookmark, onDeleteBookmark, sidePanel, loadState,
+  bookmarks, onAddBookmark, onDeleteBookmark, sidePanel, loadState, sideExtraTabs, fileMissingActions, timingWindows, videoOverlay, pauseRequest, inputRecordingId,
 }: VideoReviewPlayerProps) {
   // Subscribes to language changes; strings below use i18n.t because this
   // component has many local variables named `t` (times, tags).
   useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
+  const inputs = useInputOverlay(inputRecordingId)
   // 30/11/2026: true while the real length of a raw webm is being read (seek far, then back): no time reported meanwhile.
   const resolvingDurationRef = useRef(false)
   const progressRef = useRef<HTMLDivElement>(null)
@@ -703,6 +719,14 @@ export function VideoReviewPlayer({
     return Math.max(0, Math.min(duration, vt))
   }, [gameMeta, duration]) // eslint-disable-line react-hooks/exhaustive-deps -- currentOffsetSec reads gameMeta and duration
 
+  // « Fiches matchup »: the strong-timing windows in video time (bar), none before the video's metadata.
+  const barTimingWindows = useMemo(() => (timingWindows ?? []).flatMap((w) => {
+    const start = gameToVideo(w.startSec), end = gameToVideo(w.endSec)
+    return start != null && end != null && end > start ? [{ start, end, tone: w.tone, label: w.label }] : []
+  }), [timingWindows, gameToVideo])
+  useEffect(() => {
+    if (pauseRequest) videoRef.current?.pause()
+  }, [pauseRequest])
   // The micro-review moment's window in video time; playback stops at its end once, after a seek into it.
   const clipVideo = useMemo(() => {
     if (!clip) return null
@@ -1249,6 +1273,7 @@ export function VideoReviewPlayer({
         <p className="max-w-sm text-[13px] text-ink">
           {i18n.t('record.player.fileNotFoundDesc')}
         </p>
+        {fileMissingActions && <div className="mt-3 flex flex-wrap items-center justify-center gap-2" data-testid="video-file-not-found-actions">{fileMissingActions}</div>}
       </div>
     )
   }
@@ -1676,9 +1701,11 @@ export function VideoReviewPlayer({
   // Direction A (29/11): a mistake's marker is its severity glyph (`?!` `?` `??`).
   const barMarkers: BarMarker[] = !layers ? [] : [
     ...(bookmarks ?? []).map((b): BarMarker => ({ time: b.videoTimeMs / 1000, layer: isMicroReviewBookmark(b) ? 'microReview' : 'notes', label: b.label ?? i18n.t('record.player.bookmark') })),
-    ...mappedMistakes.map((m): BarMarker => ({ time: m.videoTime, layer: layerOfMistake(m), label: `${SEVERITY_GLYPH[severityOf(m)]} ${m.tag.label}`, severity: severityOf(m) })),
+    // 10/12: a mistake dated from a death plays from its lead-in (playFrom): drawn as a band up to it.
+    ...mappedMistakes.map((m): BarMarker => ({ time: m.videoTime, layer: layerOfMistake(m), label: `${SEVERITY_GLYPH[severityOf(m)]} ${m.tag.label}`, severity: severityOf(m), ...(m.playFrom < m.videoTime ? { leadFrom: m.playFrom, showLead: true } : {}) })),
   ].filter((m) => layers[m.layer]).concat(
-    mappedEvents.map((ev): BarMarker => ({ time: ev.videoTime, layer: layerOfEvent(ev), label: ev.label })),
+    // 10/12: a detected event plays from EVENT_LEAD_SEC before it (band + point on the track).
+    mappedEvents.map((ev): BarMarker => ({ time: ev.videoTime, layer: layerOfEvent(ev), label: ev.label, leadFrom: Math.max(0, ev.videoTime - EVENT_LEAD_SEC) })),
   )
   // The filter chips (beta.20, in place of the « Filtres » menu): the scope, each event type with its count, then
   // the player's own markers — Notes, Micro-review, Auto (the detected mistakes, on the bar and in the side panel).
@@ -1760,6 +1787,8 @@ export function VideoReviewPlayer({
       )}
       onClick={togglePlay}
     >
+      {/* Final check v2.0 F-2: the toasts float here (top right of the video), outside the layout and away from the controls. */}
+      <ToastAnchor />
       {v2 && barHidden && (
         <button type="button" data-testid="bar-show" aria-label={i18n.t('recording.bar.showBar')} title={i18n.t('recording.bar.showBar')}
           onClick={(e) => { e.stopPropagation(); setBarHidden(false) }}
@@ -1825,6 +1854,15 @@ export function VideoReviewPlayer({
           )}
         </div>
       )}
+      {videoOverlay && (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- keeps clicks in the question from toggling play
+        <div className="absolute left-3 top-3 z-20 max-w-[min(440px,calc(100%-24px))]" onClick={(e) => e.stopPropagation()}>{videoOverlay}</div>
+      )}
+      {/* 10/12: keys / mouse of the recorded game, a layer of the video box (never over the bar or the timeline). */}
+      {v2 && inputs.track && inputs.prefs.visible && (
+        <InputOverlay track={inputs.track} prefs={inputs.prefs} setPrefs={inputs.setPrefs} layout={inputs.layout}
+          systemLayout={inputs.systemLayout} videoRef={videoRef} avoidTopLeft={!!videoOverlay} />
+      )}
       {flashIcon && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="rounded-full bg-black/50 p-4 animate-ping-once">
@@ -1882,12 +1920,12 @@ export function VideoReviewPlayer({
           )}
           {/* The panel takes the video's height and scrolls inside: its rows never push the bar (no layout jump). */}
           {panelShown && (
-            <div className={cn('relative w-[248px] shrink-0 min-[1440px]:w-[280px]', sidebarPosition === 'left' && 'order-first')}>
+            <div className={cn('relative shrink-0', sideExtraTabs?.length ? 'w-[264px] min-[1440px]:w-[300px]' : 'w-[248px] min-[1440px]:w-[280px]', sidebarPosition === 'left' && 'order-first')}>
             <RecordSidePanel side={sidebarPosition === 'left' ? 'left' : 'right'} rows={sideRows}
               counts={{ notes: sideRows.notes.length, mistakes: mistakesPending ? null : sideRows.mistakes.length, bookmarks: sideRows.bookmarks.length }}
               mistakesPending={mistakesPending}
               dialog={mistakeDialogOpen ? 'mistakes' : bookmarkDialogOpen ? 'bookmarks' : noteAt != null ? 'notes' : null}
-              onHide={() => setSidebarPosition('hidden')} />
+              onHide={sideExtraTabs?.length ? undefined : () => setSidebarPosition('hidden')} extraTabs={sideExtraTabs} />
             </div>
           )}
         </div>
@@ -1910,9 +1948,11 @@ export function VideoReviewPlayer({
             onSpeed={changeSpeed}
             markers={barMarkers}
             clipWindow={clipVideo}
+            timingWindows={barTimingWindows}
             layers={layers!}
             onLayersChange={onLayersChange ?? (() => {})}
-            filters={filterChips.length > 0 || (gameEvents?.length ?? 0) > 0 ? <PlayerFilterChips mode={filterMode} onMode={setFilterMode} chips={filterChips} /> : null}
+            filters={filterChips.length > 0 || (gameEvents?.length ?? 0) > 0 ? <PlayerFilterChips mode={filterMode} onMode={setFilterMode} chips={filterChips} wrap={!!sidePanel} /> : null}
+            wrapFilters={!!sidePanel}
             hideMistakes={hideMistakes}
             onClip={clipMode ? () => (clipOn ? closeClip() : openClip()) : onClip}
             clipEdit={clipMode && clipOn ? {
@@ -1955,6 +1995,11 @@ export function VideoReviewPlayer({
             status={statusLine}
             trailing={(
               <>
+                {inputs.track && (
+                  <IconBtn label={i18n.t(inputs.prefs.visible ? 'inputDisplay.hide' : 'inputDisplay.show')} onClick={() => inputs.setPrefs({ visible: !inputs.prefs.visible })} pressed={inputs.prefs.visible} boxed>
+                    <InputOverlayToggleIcon className="h-3.5 w-4" />
+                  </IconBtn>
+                )}
                 {barExtra}
                 {onToggleSide && (
                   <IconBtn label={i18n.t(panelSide === 'left' ? 'recording.corner.sideLeft' : 'recording.corner.sideRight')} onClick={onToggleSide} disabled={!panelOpen} boxed>

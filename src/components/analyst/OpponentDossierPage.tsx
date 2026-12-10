@@ -8,6 +8,7 @@ import { dossierToDiscordText } from '@/lib/opponentDossierCore'
 import { DossierView, type DossierState } from './DossierView'
 import { analystErrorText, isMissingTableError } from './analystErrors'
 import { useAnalystCanEdit } from './useAnalystAccess'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
 
 /**
  * #40 · 3/3, Coaching → Scouting → « Dossier »: loads the opponent's dossier view, and saves / publishes / refreshes
@@ -57,11 +58,15 @@ export function OpponentDossierPage({ groupId, opponentKey, opponentName, onBack
       toast({ title: t(publish ? 'analyst.dossier.publishedToast' : 'analyst.dossier.unpublishedToast', { name: view.opponentName }) })
     } catch (err) { actionFailed(err) }
   }
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad); cancelled → the dossier as it was.
+  const refreshLoad = useCancellableLoad()
   const refresh = async () => {
     if (!view) return
     setState({ kind: 'loading', header: view, done: 0, total: 0 })
-    try { show(await window.api.opponentDossierRefresh(groupId, opponentKey)) }
-    catch (err) { actionFailed(err); show(view) }
+    try {
+      const next = await refreshLoad.run(() => window.api.opponentDossierRefresh(groupId, opponentKey))
+      show(next ?? view)
+    } catch (err) { actionFailed(err); show(view) }
   }
   const copy = async () => {
     if (!view) return
@@ -86,6 +91,7 @@ export function OpponentDossierPage({ groupId, opponentKey, opponentName, onBack
       onBack={onBack}
       onRetry={() => setAttempt((n) => n + 1)}
       onRefresh={() => { void refresh() }}
+      onCancelRefresh={refreshLoad.cancel}
       onCopy={() => { void copy() }}
       onPublish={() => { void setStatus(true) }}
       onUnpublish={() => { void setStatus(false) }}

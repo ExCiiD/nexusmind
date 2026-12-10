@@ -127,10 +127,21 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--surface) 78%, transparent) 0, color-mix(in srgb, var(--surface) 30%, transparent) 38%, transparent 60%),
-    linear-gradient(0deg, color-mix(in srgb, var(--surface) 70%, transparent) 0, transparent 45%),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 62%, transparent) 0, transparent 70px);
+    linear-gradient(90deg, color-mix(in srgb, var(--surface) 90%, transparent) 0, color-mix(in srgb, var(--surface) 64%, transparent) 34%, transparent 62%),
+    linear-gradient(0deg, color-mix(in srgb, var(--surface) 82%, transparent) 0, transparent 50%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 72%, transparent) 0, transparent 70px);
 }
+/* Audit v2 (07/12, Latte): a light theme's veil is white, so the art showed through it behind dark text and « DERNIÈRE
+   PARTIE » and the champion line could not be read. Under a light theme the art is fainter and the text sits on the
+   ground colour. */
+:root[style*='color-scheme: light'] .dash-v3 .dash-hero > .dash-splash { opacity: 0.55; }
+:root[style*='color-scheme: light'] .dash-v3 .dash-hero::after {
+  background:
+    linear-gradient(90deg, var(--surface) 0, color-mix(in srgb, var(--surface) 82%, transparent) 40%, transparent 68%),
+    linear-gradient(0deg, var(--surface) 0, transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 85%, transparent) 0, transparent 80px);
+}
+:root[style*='color-scheme: light'] .dash-v3 .dash-kicker { color: var(--text); }
 .dash-v3 .dash-hero > .relative { z-index: 1; }
 /* Two square gold corners on the main block (the frames, without ornament). */
 .dash-v3 .dash-corners::before,

@@ -241,7 +241,13 @@ export async function listRecentTeamNotifications(sb: SupabaseClient, groupId: s
  *  can), for the management — see respond_to_calendar_event. */
 // event_response_reminder: "Relancer" from the manager's Organisation dashboard (migration 20261120115200), sent to the
 // member who has not answered.
-export const DIRECT_MESSAGE_TYPES = ['event_declined', 'event_confirmed', 'event_response_reminder'] as const
+// 07/12 (Bien-être : alertes sur le planning, migration 20261207120000): the player's « Tu vas mieux ? » (with buttons,
+// see wellbeingRecoveryButtons) and the staff's notices. A Discord DM never carries a wellbeing state or value, only
+// « possible indisponibilité » (privacy policy § 3 bis): the details stay in the app. Cyber W1: the staff's DMs never
+// say whether the player feels better, only « still unavailable », « has not confirmed », « available again ».
+export const WELLBEING_DM_TYPES = ['wellbeing_event_at_risk', 'wellbeing_recovery_check', 'wellbeing_scrim_cancel_planned',
+  'wellbeing_sub_needed', 'wellbeing_event_cleared', 'wellbeing_scrim_auto_cancelled'] as const
+export const DIRECT_MESSAGE_TYPES = ['event_declined', 'event_confirmed', 'event_response_reminder', ...WELLBEING_DM_TYPES] as const
 export type DirectMessageType = (typeof DIRECT_MESSAGE_TYPES)[number]
 
 export interface DirectNotification {
@@ -314,6 +320,24 @@ export function directMessageText(n: Pick<DirectNotification, 'type' | 'data'>):
   const when = at && !Number.isNaN(at.getTime())
     ? ` — ${at.toLocaleString('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
     : ''
+  const hhmm = (v: unknown) => {
+    const d = typeof v === 'string' ? new Date(v) : null
+    return d && !Number.isNaN(d.getTime()) ? `${d.toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC` : '?'
+  }
+  switch (n.type) {
+    case 'wellbeing_event_at_risk':
+      return `⚠️ **${name}** reported a possible unavailability for "${title}"${when}. The event is greyed in the Planning: open Ascend for details.`
+    case 'wellbeing_recovery_check':
+      return `💙 You reported a rough day before "${title}"${when}. Are you feeling better? Answer with the buttons below (or in Ascend) before ${hhmm(n.data.deadlineAt)}.`
+    case 'wellbeing_scrim_cancel_planned':
+      return `🕒 "${title}"${when} will be cancelled automatically at ${hhmm(n.data.cancelAt)}: **${name}** has not confirmed they can make it. Open the Planning in Ascend to keep the scrim.`
+    case 'wellbeing_sub_needed':
+      return `🔁 A sub is needed for **${name}** at "${title}"${when}.`
+    case 'wellbeing_event_cleared':
+      return `✅ **${name}** is available again: "${title}"${when} goes ahead.`
+    case 'wellbeing_scrim_auto_cancelled':
+      return `❌ "${title}"${when} was cancelled automatically: **${name}** is still unavailable or has not confirmed. A sub is requested.`
+  }
   if (n.type === 'event_response_reminder') {
     return `⏰ Will you be at "${title}"${when}? Your team is waiting for your answer: open the Planning in Ascend to reply.`
   }
@@ -322,6 +346,32 @@ export function directMessageText(n: Pick<DirectNotification, 'type' | 'data'>):
     return `❌ **${name}** can't make it to "${title}"${when}.${reason}`
   }
   return `✅ **${name}** will be at "${title}" after all${when}.`
+}
+
+/** The three answers to « Tu vas mieux ? », as Discord buttons (custom_id wbr:<alertId>:<answer>). */
+export const WELLBEING_ANSWERS = ['yes', 'no', 'unsure'] as const
+export type WellbeingAnswer = (typeof WELLBEING_ANSWERS)[number]
+
+export function wellbeingRecoveryButtons(alertId: string): unknown[] {
+  const button = (answer: WellbeingAnswer, label: string, style: number) => ({ type: 2, style, label, custom_id: `wbr:${alertId}:${answer}` })
+  return [{ type: 1, components: [button('yes', 'Yes, better', 3), button('no', 'No', 4), button('unsure', "I don't know", 2)] }]
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Reads a button's custom_id: null when it is not one of ours. */
+export function parseWellbeingButton(customId: unknown): { alertId: string; answer: WellbeingAnswer } | null {
+  if (typeof customId !== 'string') return null
+  const [kind, alertId, answer] = customId.split(':')
+  if (kind !== 'wbr' || !UUID_RE.test(alertId ?? '') || !(WELLBEING_ANSWERS as readonly string[]).includes(answer ?? '')) return null
+  return { alertId, answer: answer as WellbeingAnswer }
+}
+
+/** The bot's reply once the answer is saved (the buttons are removed). */
+export function wellbeingAnswerReply(outcome: string | null, error: string | null): string {
+  if (error === 'ALERT_CLOSED') return 'This question is closed (the event has started or was cancelled).'
+  if (error) return 'Could not save your answer. Open Ascend to answer from the Planning.'
+  if (outcome === 'recovered') return '✅ Got it, glad you feel better. Your staff has been told you are available again.'
+  return '👍 Got it. Your staff has been told they may need a sub. Take care.'
 }
 
 /**

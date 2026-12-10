@@ -282,6 +282,8 @@ export interface TrialsApi {
   trialsSetStatus: (id: string, status: TrialStatus) => Promise<void>
   trialsDelete: (id: string) => Promise<void>
   trialsAddEvaluation: (candidateId: string, input: NewTrialEvaluationInput) => Promise<void>
+  /** Several criteria in one write (the evaluation grid's « Enregistrer »). */
+  trialsAddEvaluations: (candidateId: string, inputs: NewTrialEvaluationInput[]) => Promise<void>
   trialsDeleteEvaluation: (id: string) => Promise<void>
   /** 29/11 */
   trialsUpdate: (id: string, patch: TrialCandidatePatch) => Promise<void>

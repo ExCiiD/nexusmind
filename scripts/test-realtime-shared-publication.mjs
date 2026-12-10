@@ -41,14 +41,19 @@ const check = (label, ok, detail = '') => {
 const db = await openPglite(pgliteDir)
 await replay(db, migrationFiles().filter((f) => f !== NAME))
 const published = async () => (await db.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows.map((r) => r.tablename)
-check('the six core tables are published before (20261120130207)', JSON.stringify(await published()) === JSON.stringify(CORE), JSON.stringify(await published()))
+// Counter-audit (10/12): the replay runs every other migration, later ones too, and some of them publish their own
+// tables (calendar_event_guest_attendees, team_session_guest_attendance, calendar_event_requests…). The six core tables
+// must be there; what else is published before is kept as « before » and must stay, the shared tables added to it.
+const before = await published()
+check('the six core tables are published before (20261120130207), with the later migrations\' own tables',
+  CORE.every((t) => before.includes(t)), JSON.stringify(before))
 
 check('the migration lists 39 tables', SHARED.length === 39, String(SHARED.length))
 await db.exec(migration)
 await db.exec(migration)
 check('the migration applies twice', true)
 const after = await published()
-check('core + shared tables are published, nothing else', JSON.stringify(after) === JSON.stringify([...new Set([...CORE, ...SHARED])].sort()), JSON.stringify(after))
+check('the tables published before + the shared tables, nothing else', JSON.stringify(after) === JSON.stringify([...new Set([...before, ...SHARED])].sort()), JSON.stringify(after))
 for (const t of ['sync_records', 'team_pool_entries', 'wellbeing_checkins', 'group_members']) check(`${t} is not published`, !after.includes(t))
 
 const USER_KEYED = ['calendar_event_attendees', 'calendar_event_responses', 'group_members', 'scrim_availability', 'team_session_attendance', 'team_session_feedback', 'team_session_player_objectives']
@@ -112,6 +117,10 @@ for (const table of ['groups', 'group_members', ...seeded]) {
     JSON.stringify({ ofB, ofC, outsider: ofD.length }))
 }
 // The Lobby signal: a join, a leave and a role change move groups.members_changed_at; only members read it.
+// Seed writes run as the database itself: the visibility checks above leave the last user's JWT claim set, and the
+// role trigger (private.group_members_sync_roles) refuses a role change from a signed-in non-owner (FORBIDDEN).
+const asSystem = () => db.query("select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false)")
+await asSystem()
 const stamp = async (gid) => (await one('select members_changed_at::text t from public.groups where id = $1', [gid])).t
 const stampAs = async (user, gid) => (await visible(user, 'groups')).find((r) => r.id === gid)?.members_changed_at ?? null
 const g2Before = await stamp(G2)
@@ -122,6 +131,7 @@ const afterJoin = await stamp(G1)
 check('a join stamps the group, B and the newcomer read it, C does not', afterJoin > '2000-01-02' && !!(await stampAs(B, G1)) && !!(await stampAs(D, G1)) && (await stampAs(C, G1)) === null, String(afterJoin))
 check('another group is not stamped', (await stamp(G2)) === '2000-01-01 00:00:00+00', String(await stamp(G2)))
 await db.exec("update public.groups set members_changed_at = '2000-01-01'")
+await asSystem()
 await db.query(`update public.group_members set role = 'coach' where group_id = $1 and user_id = $2`, [G1, D])
 check('a role change stamps the group', (await stamp(G1)) > '2000-01-02')
 await db.exec("update public.groups set members_changed_at = '2000-01-01'")
@@ -165,11 +175,13 @@ check('the migration refuses a table with RLS off', refused)
 
 await db.exec(rollback)
 await db.exec(rollback)
-check('the rollback applies twice and leaves the six core tables', JSON.stringify(await published()) === JSON.stringify(CORE), JSON.stringify(await published()))
+// The rollback takes the shared tables out; the core ones and those later migrations publish stay.
+const afterRollback = before.filter((t) => CORE.includes(t) || !SHARED.includes(t))
+check('the rollback applies twice and leaves the tables published before, without the shared ones', JSON.stringify(await published()) === JSON.stringify(afterRollback), JSON.stringify(await published()))
 check('the rollback gives anon back SELECT on six tables', JSON.stringify(await anonSelect()) === JSON.stringify(USER_KEYED.filter((t) => t !== 'team_session_player_objectives')), JSON.stringify(await anonSelect()))
 check('the rollback removes the column and its triggers', !(await one(`select exists (select 1 from information_schema.columns where table_name = 'groups' and column_name = 'members_changed_at') e`)).e && !(await one(`select exists (select 1 from pg_trigger where tgname like 'group_members_touch%') e`)).e)
 await db.exec(migration)
-check('the migration applies again after the rollback', (await published()).length === CORE.length + SHARED.length)
+check('the migration applies again after the rollback', JSON.stringify(await published()) === JSON.stringify(after), JSON.stringify(await published()))
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

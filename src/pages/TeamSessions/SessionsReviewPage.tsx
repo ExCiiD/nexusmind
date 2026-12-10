@@ -13,6 +13,7 @@
  * reshaped by src/lib/sessionsReviewView.ts.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { isCancelled, raceCancellable } from '@/lib/cancellable'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation } from 'react-router-dom'
 import { individualHref } from './sessionLinks'
@@ -29,7 +30,7 @@ import { IsolationBlock, RadarBlock, VsOpponentBlock, VsTeamBlock, type IndivCtx
 import { PlayerRulesCard } from '@/components/TeamSession/PlayerRulesCard'
 import { EventsBlock, ExtrasBlock, HighlightsBlock, LaneDiffBlock, ObjectivesBlock } from '@/components/TeamSession/PlayerTimelineBlocks'
 import type { PlayerStatsSheet } from '@/lib/playerStatsSheetCore'
-import type { Coverage, ReviewPeriod, ReviewPlayer, ReviewSource, SessionsReview } from '@/lib/sessionsReviewCore'
+import type { Coverage, ReviewPeriod, ReviewPlayer, ReviewSource, SessionsReview, SessionsReviewOptions } from '@/lib/sessionsReviewCore'
 import { numberReview, perGameOf, reviewCollective, reviewCrossmapExamples, reviewIndiv, reviewPlayers } from '@/lib/sessionsReviewView'
 import { mmss } from '@/lib/playerSheetView'
 import { sortByRole } from '@/lib/roleOrder'
@@ -43,37 +44,67 @@ type ReviewApi = {
   computeSessionsReview?: (groupId: string, o: { source: ReviewSource; period: ReviewPeriod; refresh?: boolean }) => Promise<SessionsReview>
   onSessionsReviewProgress?: (cb: (p: { groupId: string; done: number; total: number }) => void) => () => void
   teamObjectivesGameTimeline?: (gameId: string) => Promise<unknown>
+  cancelWork?: (key: string) => Promise<unknown>
 }
 const api = () => window.api as unknown as ReviewApi
 
+/** 10/12: the review is given up after this long without an answer or a progress report (database reads only). */
+export const REVIEW_STALL_MS = 60_000
+
 /** The review of the group for the filters; the figures shown stay until the new result (contract § 1). */
-export function useSessionsReview(groupId: string | null, source: ReviewSource, period: ReviewPeriod) {
+export function useSessionsReview(
+  groupId: string | null, source: ReviewSource, period: ReviewPeriod,
+  /** v2 Stats collectives (10/12): the page's shared filters (sessionsReviewCore.SessionsReviewOptions), keyed by review player id. */
+  filters?: Pick<SessionsReviewOptions, 'unplanned' | 'minTogether' | 'roles' | 'excluded'>,
+) {
+  const filtersJson = JSON.stringify(filters ?? {})
   const [data, setData] = useState<SessionsReview | null>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error' | 'unavailable'>('idle')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const seq = useRef(0)
+  // 10/12 « chargement infini »: the running load's abort and stall clock (src/lib/cancellable.ts).
+  const running = useRef<{ controller: AbortController; alive: () => void } | null>(null)
+  const hasData = useRef(false)
   const load = useCallback(async (refresh = false) => {
     const call = api().computeSessionsReview
     if (!groupId) return
     if (typeof call !== 'function') { setStatus('unavailable'); return }
     const mine = ++seq.current
+    running.current?.controller.abort()
+    const controller = new AbortController()
     setStatus('loading')
     setProgress(null)
     try {
-      const r = await call(groupId, { source, period, refresh })
+      const race = raceCancellable(call(groupId, { source, period, refresh, ...(JSON.parse(filtersJson) as NonNullable<typeof filters>) }), { signal: controller.signal, stallMs: REVIEW_STALL_MS })
+      running.current = { controller, alive: race.alive }
+      const r = await race.promise
       if (mine !== seq.current) return
       setData(r && Array.isArray(r.sessions) ? r : null)
+      hasData.current = !!r
       setStatus('ready')
-    } catch {
-      if (mine === seq.current) setStatus('error')
+    } catch (err) {
+      if (mine !== seq.current) return
+      if (!isCancelled(err)) void api().cancelWork?.(`review:${groupId}`)?.catch?.(() => {})
+      // Cancelled: back to what was shown; given up (stalled) or failed: the error state, never a spinner.
+      setStatus(isCancelled(err) && hasData.current ? 'ready' : 'error')
+    } finally {
+      if (running.current?.controller === controller) running.current = null
+      if (mine === seq.current) setProgress(null)
     }
-  }, [groupId, source, period])
+  }, [groupId, source, period, filtersJson])
+  /** « Annuler »: stops waiting now and stops the work in the main process. */
+  const cancel = useCallback(() => {
+    if (!running.current) return
+    running.current.controller.abort()
+    if (groupId) void api().cancelWork?.(`review:${groupId}`)?.catch?.(() => {})
+  }, [groupId])
   useEffect(() => { void load() }, [load])
+  useEffect(() => () => { running.current?.controller.abort() }, [])
   useEffect(() => {
     if (!groupId || typeof api().onSessionsReviewProgress !== 'function') return undefined
-    return api().onSessionsReviewProgress!((p) => { if (p.groupId === groupId) setProgress({ done: p.done, total: p.total }) })
+    return api().onSessionsReviewProgress!((p) => { if (p.groupId === groupId) { running.current?.alive(); setProgress({ done: p.done, total: p.total }) } })
   }, [groupId])
-  return { data, status, progress, reload: load }
+  return { data, status, progress, reload: load, cancel }
 }
 
 /** The element takes what is left of its scrolling page, so the page itself does not scroll (no lower than `min`). */
@@ -221,7 +252,7 @@ function TeamTab({ review, collective, cov, onExtract, extracting }: {
 }) {
   const { t } = useTranslation()
   const team = review.team
-  if (!team || !collective) return <EmptyState title={t('sessionsReview.noTeamTitle')} description={t('sessionsReview.noTeam')} />
+  if (!team || !collective) return <EmptyState art="empty-team" title={t('sessionsReview.noTeamTitle')} description={t('sessionsReview.noTeam')} />
   const n = team.n
   const sec = (k: keyof typeof n, label: string) => ({ label, text: cov(n[k]), empty: n[k].games === 0 })
   const rules = team.figures.rules

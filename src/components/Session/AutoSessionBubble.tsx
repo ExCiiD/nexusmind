@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Pencil, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useVisiblePolling } from '@/hooks/useVisiblePolling'
+import { DockPortal } from '@/components/Layout/NoticeDock'
 
 /** The active session is looked at every minute while the window is visible, and when it regains focus. */
 const POLL_MS = 60_000
@@ -59,35 +60,33 @@ export function AutoSessionBubble() {
   const aboutThisPage = pathname === '/' || pathname.startsWith('/session')
   if (folded || !aboutThisPage) {
     return (
-      <div className="pointer-events-none fixed bottom-4 left-[17rem] z-40 hidden md:block">
+      <DockPortal side="start" fixedClassName="pointer-events-none fixed bottom-4 left-[17rem] z-toast" className="hidden md:block">
         <button type="button" onClick={() => setFolded(false)} aria-expanded={false}
           className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-rule-strong bg-surface px-3 text-xs font-medium text-ink-hi shadow-menu hover:bg-raised"
           data-testid="auto-session-pill">
           <Sparkles className="h-4 w-4 shrink-0 text-brand" aria-hidden />{t('session.autoBubble.title')}
         </button>
-      </div>
+      </DockPortal>
     )
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-4 left-[17rem] z-40 hidden w-80 md:block max-w-[calc(100vw-18rem)]">
-      <div role="status" className="pointer-events-auto rounded-lg border border-hextech-gold/50 bg-hextech-dark/95 p-3 shadow-lg backdrop-blur" data-testid="auto-session-bubble">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-hextech-gold" aria-hidden />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-hextech-gold-bright">{t('session.autoBubble.title')}</p>
-              <p className="mt-0.5 text-xs text-hextech-text">{t('session.autoBubble.body')}</p>
-            </div>
-          </div>
-          <button type="button" onClick={close} aria-label={t('session.autoBubble.close')} title={t('session.autoBubble.close')} className="shrink-0 text-hextech-text-dim hover:text-white">
-            <X className="h-4 w-4" />
-          </button>
+    // Audit v2 (07/12): one low line (text, action, close) instead of a 140 px card: the dock it sits in takes that height
+    // from the page, so the dashboard keeps room to fit at 1024 × 768.
+    <DockPortal side="start" fixedClassName="pointer-events-none fixed bottom-4 left-[17rem] z-toast max-w-[calc(100vw-18rem)]" className="hidden max-w-[640px] md:block">
+      <div role="status" className="pointer-events-auto flex items-center gap-3 rounded-lg border border-hextech-gold/50 bg-hextech-dark/95 px-3 py-2 shadow-lg backdrop-blur" data-testid="auto-session-bubble">
+        <Sparkles className="h-4 w-4 shrink-0 text-hextech-gold" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold leading-tight text-hextech-gold-bright">{t('session.autoBubble.title')}</p>
+          <p className="text-xs leading-snug text-hextech-text">{t('session.autoBubble.body')}</p>
         </div>
-        <Button size="sm" variant="outline" className="mt-2.5 w-full gap-1.5" onClick={edit}>
+        <Button size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={edit}>
           <Pencil className="h-3.5 w-3.5" aria-hidden />{t('session.autoBubble.edit')}
         </Button>
+        <button type="button" onClick={close} aria-label={t('session.autoBubble.close')} title={t('session.autoBubble.close')} className="shrink-0 text-hextech-text-dim hover:text-white">
+          <X className="h-4 w-4" />
+        </button>
       </div>
-    </div>
+    </DockPortal>
   )
 }

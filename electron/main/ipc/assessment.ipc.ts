@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { getPrisma } from '../database'
 import { tryUnlockBadge } from '../badgeUnlock'
+import { closeReassessmentRequests } from '../reassessment'
 
 export function registerAssessmentHandlers() {
   ipcMain.handle(
@@ -52,6 +53,9 @@ export function registerAssessmentHandlers() {
         return prev !== undefined && s.score >= prev + 1
       })
       if (improved) await tryUnlockBadge(user.id, 'improvement_1')
+
+      // 10/12/2026 (DECISIONS « Réévaluation des fondamentaux »): a full reassessment closes the coaches' requests.
+      void closeReassessmentRequests()
 
       return assessment
     },

@@ -1,0 +1,65 @@
+{
+ "sections": [
+  {
+   "kind": "upper",
+   "title": null,
+   "rounds": [
+    {
+     "title": "WB Round 1",
+     "matches": [
+      {
+       "a": {
+        "name": "Choking Hazard",
+        "score": 2
+       },
+       "b": {
+        "name": "Puddles LAN",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "Yaks Apostles",
+        "score": 2
+       },
+       "b": {
+        "name": "Oracle Poland",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "CH Black",
+        "score": 2
+       },
+       "b": {
+        "name": "alien twerkshop",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "PIGSPORTS",
+        "score": 2
+       },
+       "b": {
+        "name": "Tasco Masters",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "LEGO",
+        "score": 2
+       },
+       "b": {
+        "name": "Hesang",
+        "score": 0
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

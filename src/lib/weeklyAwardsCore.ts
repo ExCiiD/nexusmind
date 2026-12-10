@@ -43,16 +43,28 @@
  * of the stat part 18.3 to 18.5) and the same top 10 % (above 76.5 to 78.7).
  * Wins average 61, losses 38. Over 3+ games, a player's average is above 64
  * one time in ten.
- * Counted: Solo/Duo (420) and Flex (440). Not normal draft (400): its MMR is
- * separate and usually lower than ranked, and players try champions there.
+ * Scored: Solo/Duo (420) and Flex (440) on Riot's history, and every team session game (customs: scrims, tournament
+ * matches) except Solo/Duo. Not normal draft (400): its MMR is separate and players try champions there.
  * Remakes (under 5 minutes, or ended by an early surrender vote) never count.
  *
+ * ## Score compared to the same result (06/12, rule 4), `resultPercentile`
+ * The lobby score above is the raw measure (`GameScore.raw`, the progress page's). The MVP reads it against the
+ * reference games WITH THE SAME RESULT: a loss against losses, a win against wins (RESULT_REFERENCE), as a percentile
+ * 0–100. Before, a win added 10 points, so a strong player in a week of losses read 49 while the weakest of a week of
+ * wins read 55. Now a loss at the losers' top 25 % reads 75, a win at the winners' top 10 % reads 90.
+ *
  * ## MVP of the week, `mvpRace`
- * Team games only (#46, 20/11/2026: the MVP went four weeks running to a
- * player whose team never played together): a game counts when at least
- * MVP_MIN_TOGETHER (3) members of the roster played it on the same side
- * (`teamGamesOnly`), the threshold of the team synergy stats. The average
- * score of the player's team games of the week, MVP_MIN_GAMES (3) minimum.
+ * Team games only, never Solo/Duo (#46, 20/11/2026; DECISIONS 06/12 « MVP = parties d'équipe uniquement, jamais la
+ * SoloQ »), `mvpTeamGames`:
+ *  - every team session game (team_session_games: scrims, tournament matches, flex played in a session), custom
+ *    games (queue 0) included, for the roster's players on the team's side (`sessionGameScores`); a custom game often
+ *    has no position: the player's roster lane is used. A custom game counts only when its team side is roster players
+ *    alone, MVP_CUSTOM_MIN_ROSTER (4) or more (DECISIONS 06/12: a scrim with an outside player is not the team's);
+ *  - a Flex game outside a session when at least MVP_MIN_TOGETHER (3) members of the roster played it on the same side
+ *    (`teamGamesOnly`): it is « flex jouée en équipe », the decision's own words, and a team rarely opens a session
+ *    for an evening of flex;
+ *  - Solo/Duo never (a duo at most, never a team).
+ * The average score of the player's team games of the week, MVP_MIN_GAMES (3) minimum.
  * Equal averages (to 0.1) go to the player with more games. A roster with
  * fewer than 3 known players has no MVP.
  *
@@ -152,8 +164,18 @@ export interface WeeklyAwards {
 
 // ── Rules ──────────────────────────────────────────────────────────────────
 
-/** Queues whose games count for the MVP: Solo/Duo and Flex. */
+/** Ranked queues: scored from Riot's history (Solo/Duo and Flex), the Addicted's tie-break. */
 export const AWARD_QUEUE_IDS: readonly number[] = [420, 440]
+/**
+ * DECISIONS 06/12 (Cyber LA3, « les scrims qui contiennent que les joueurs inscrits dans le groupe (titulaires, sub ou
+ * essais) dans l'équipe alliée. 4 joueurs du groupe minimum »): a custom game counts for the MVP only when every player
+ * of the team's side is a roster player, and at least this many.
+ */
+export const MVP_CUSTOM_MIN_ROSTER = 4
+/** Solo/Duo: never counts for the MVP (DECISIONS 06/12). */
+export const SOLO_QUEUE_ID = 420
+/** Flex: counts for the MVP when played as a team (MVP_MIN_TOGETHER, or in a team session). */
+export const FLEX_QUEUE_ID = 440
 /** Shorter games are remakes. */
 export const MIN_GAME_SECONDS = 300
 export const MVP_MIN_GAMES = 3
@@ -162,17 +184,26 @@ export const MVP_MIN_TOGETHER = 3
 /**
  * Bumped when the MVP rule changes: the weeks stored under an older rule are computed again (electron/main/
  * weeklyAwards.ts). 2: team games only (#46). 3 (04/12): weeks in AWARD_WEEK_TZ, computed with the group's roster and
- * stored only when it is complete (the weeks frozen with a partial roster are computed again). A bump needs a migration raising
- * private.weekly_awards_rule_max() (Cyber W2): the shared table refuses a higher rule.
+ * stored only when it is complete (the weeks frozen with a partial roster are computed again). 4 (06/12): team games
+ * only (session games and customs in, Solo/Duo out) and the score read against the same result. A bump needs a migration
+ * raising private.weekly_awards_rule_max() (Cyber W2): the shared table refuses a higher rule
+ * (supabase/migrations/20261206200000_group_live_awards.sql raises it to 4).
  */
-export const MVP_RULE_VERSION = 3
+export const MVP_RULE_VERSION = 4
+/**
+ * Counter-audit N1 (10/12): production refuses a rule above private.weekly_awards_rule_max(), 3 until
+ * 20261206200000_group_live_awards is applied. Refused there, a week is computed and shared under this rule (Solo/Duo
+ * and Flex team games, the lobby score) and rule MVP_RULE_VERSION is tried again later (electron/main/cloud/
+ * weeklyAwardsShared.ts, sharedWeekRule); the server replaces an older rule's week, so the group moves on to rule 4.
+ */
+export const MVP_RULE_FALLBACK = 3
 export const GRINDER_MIN_LP = 1
 /** Addicted: games of the week, every queue, needed to win. */
 export const ADDICTED_MIN_GAMES = 5
 /** Points of 100 that a win adds to a game's score. */
 export const WIN_BONUS = 10
-/** Bump when the per-game score changes: stored scores are computed again. */
-export const MVP_SCORE_VERSION = 1
+/** Bump when the per-game score changes: stored scores are computed again. 2 (06/12): `score` is the same-result percentile. */
+export const MVP_SCORE_VERSION = 2
 
 export const HOUR_MS = 3_600_000
 export const DAY_MS = 24 * HOUR_MS
@@ -421,8 +452,66 @@ export interface GameScore {
   /** The position the player had (null: Riot gave none). */
   role: ScoreRole | null
   win: boolean
-  /** 0–100; null when the game doesn't count (other queue, remake). */
+  /** 0–100, the MVP's measure: `raw` read against the games of the same result (resultPercentile); null when the game
+   *  doesn't count (other queue, remake). */
   score: number | null
+  /** 0–100, the lobby score (scoreLobby, win bonus included); null like `score`. */
+  raw: number | null
+}
+
+// ── Score compared to the same result (06/12) ──────────────────────────────
+
+/**
+ * Raw lobby scores (scoreLobby) at every 5th percentile (0, 5, … 100) of the reference performances, by result.
+ * How measured (06/12/2026): every Solo/Duo and Flex game cached in the development database (4,123 games by then,
+ * the 3,032 of the norms included), all ten players scored with the rule-3 lobby score: 20,615 wins (mean 61.4) and
+ * 20,615 losses (mean 38.3). scratchpad script: scoreGame on each MatchCache body, sorted, linear quantiles.
+ */
+export const RESULT_REFERENCE: Readonly<Record<'win' | 'loss', readonly number[]>> = {
+  win: [10, 31.8, 38.2, 42.6, 46.1, 49.3, 52.1, 54.5, 57.3, 59.7, 62.2, 64.4, 66.9, 69.5, 71.8, 74.3, 77.3, 80.2, 83.7, 87.8, 100],
+  loss: [0, 11.4, 15.9, 19.5, 22.4, 25.3, 27.7, 30.1, 32.6, 35.1, 37.5, 40, 42.7, 45.5, 48, 50.9, 53.9, 57.4, 61.8, 67.6, 90],
+}
+
+/**
+ * The percentile (0–100, one decimal) of a raw lobby score among the reference games with the same result, linear
+ * between the knots. A loss of 48 (the losers' top 25 %) reads 75, a win of 84 reads 90.
+ */
+export function resultPercentile(raw: number, win: boolean): number {
+  const knots = RESULT_REFERENCE[win ? 'win' : 'loss']
+  const step = 100 / (knots.length - 1)
+  if (!(raw > knots[0])) return 0
+  if (raw >= knots[knots.length - 1]) return 100
+  let i = 1
+  while (raw > knots[i]) i++
+  const lo = knots[i - 1]
+  const hi = knots[i]
+  const frac = hi > lo ? (raw - lo) / (hi - lo) : 1
+  return round1(step * (i - 1 + frac))
+}
+
+/**
+ * The raw lobby score back from its same-result percentile (resultPercentile's inverse, linear between the same knots).
+ * The stored scores are percentiles (MVP_SCORE_VERSION 2); rule 3 read the raw score. Exact between the knots; a
+ * percentile of 0 or 100 gives the knot at the end (the lowest or highest reference).
+ */
+export function rawFromPercentile(percentile: number, win: boolean): number {
+  const knots = RESULT_REFERENCE[win ? 'win' : 'loss']
+  const n = knots.length - 1
+  if (!(percentile > 0)) return knots[0]
+  if (percentile >= 100) return knots[n]
+  const x = percentile / (100 / n)
+  const i = Math.floor(x)
+  return round1(knots[i] + (knots[i + 1] - knots[i]) * (x - i))
+}
+
+/**
+ * Rule 3's MVP games (MVP_RULE_FALLBACK): the Solo/Duo and Flex games played by MVP_MIN_TOGETHER roster players on the
+ * same side, scored with the raw lobby score (rebuilt from the stored percentile).
+ */
+export function mvpRule3Games<T extends TeamGameScore>(stored: readonly T[]): TeamGameScore[] {
+  return teamGamesOnly(stored
+    .filter((g) => AWARD_QUEUE_IDS.includes(g.queueId) && g.score !== null)
+    .map((g) => ({ puuid: g.puuid, matchId: g.matchId, queueId: g.queueId, win: g.win, score: rawFromPercentile(g.score as number, g.win) })))
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
@@ -447,8 +536,10 @@ function lobbyPlayerOf(p: any): LobbyPlayer | null {
 /**
  * Score of `puuid` in a match-v5 body. Null when the body can't be read or
  * the player isn't in it; `score` null when the game doesn't count.
+ * `queues`: the queues scored ('any': every queue, the team session games). `rosterRole`: the player's lane on the
+ * roster, used when the game gives none, and in custom games (queue 0), whose positions the app only guesses.
  */
-export function scoreGame(match: unknown, puuid: string, queues: readonly number[] = AWARD_QUEUE_IDS): GameScore | null {
+export function scoreGame(match: unknown, puuid: string, queues: readonly number[] | 'any' = AWARD_QUEUE_IDS, rosterRole?: ScoreRole | null): GameScore | null {
   const body = match as { metadata?: { matchId?: unknown }; info?: any } | null
   const info = body?.info
   if (!info || typeof info !== 'object' || !Array.isArray(info.participants)) return null
@@ -462,11 +553,13 @@ export function scoreGame(match: unknown, puuid: string, queues: readonly number
   if (!raw || !me) return null
 
   const queueId = num(info.queueId)
+  if (rosterRole && (queueId === 0 || !me.role)) me.role = rosterRole
   // Riot gave milliseconds before patch 11.20; no game lasts 20,000 seconds.
   let durationSec = num(info.gameDuration)
   if (durationSec > 20_000) durationSec /= 1000
   const remake = durationSec < MIN_GAME_SECONDS || raw.gameEndedInEarlySurrender === true
-  const counted = queues.includes(queueId) && !remake
+  const counted = (queues === 'any' || queues.includes(queueId)) && !remake
+  const rawScore = counted ? scoreLobby(lobby, puuid, durationSec / 60) : null
   return {
     matchId,
     queueId,
@@ -474,8 +567,107 @@ export function scoreGame(match: unknown, puuid: string, queues: readonly number
     durationSec: Math.round(durationSec),
     role: me.role,
     win: me.win,
-    score: counted ? scoreLobby(lobby, puuid, durationSec / 60) : null,
+    score: rawScore === null ? null : resultPercentile(rawScore, me.win),
+    raw: rawScore,
   }
+}
+
+// ── Team session games (06/12) ─────────────────────────────────────────────
+
+/** A roster player as the session games are read: puuid, lane, and Riot IDs (« name#tag ») to match a custom game. */
+export interface SessionRosterPlayer {
+  puuid: string
+  role: ScoreRole | null
+  riotIds?: readonly string[]
+}
+
+/** One roster player's score in one game (a team session game, or a stored Flex game). */
+export interface TeamGameScore {
+  puuid: string
+  matchId: string
+  queueId: number
+  win: boolean
+  score: number | null
+}
+
+const riotIdKey = (name: unknown, tag: unknown): string | null =>
+  typeof name === 'string' && name.trim() ? `${name.trim().toLowerCase()}#${typeof tag === 'string' ? tag.trim().toLowerCase() : ''}` : null
+
+/**
+ * The scores of the roster's players on the team's side of a team session game (team_session_games.match_json).
+ * A participant is a roster player by puuid, else (a custom game read from the client keeps the app's puuid only when
+ * it knew the Riot ID) by Riot ID « name#tag », else by name alone when only one roster player has it. The team's
+ * side: `ourTeamId` when stored, else the side with the most roster players. Solo/Duo, remakes and unreadable bodies
+ * give nothing; so does a custom game whose team side holds anyone but the roster's players, or fewer than
+ * MVP_CUSTOM_MIN_ROSTER of them (DECISIONS 06/12).
+ */
+export function sessionGameScores(game: { matchJson: unknown; ourTeamId?: 100 | 200 | null }, roster: readonly SessionRosterPlayer[]): TeamGameScore[] {
+  const info = (game.matchJson as { info?: any } | null)?.info
+  if (!info || !Array.isArray(info.participants) || num(info.queueId) === SOLO_QUEUE_ID) return []
+  const byPuuid = new Map(roster.map((r) => [r.puuid, r]))
+  const byRiotId = new Map<string, SessionRosterPlayer>()
+  const byName = new Map<string, SessionRosterPlayer | null>()
+  for (const r of roster) {
+    for (const id of r.riotIds ?? []) {
+      const key = id.trim().toLowerCase()
+      if (!key) continue
+      byRiotId.set(key.includes('#') ? key : `${key}#`, r)
+      const name = key.split('#')[0]
+      byName.set(name, byName.has(name) && byName.get(name) !== r ? null : r)
+    }
+  }
+  const matched: Array<{ participant: any; player: SessionRosterPlayer }> = []
+  const taken = new Set<string>()
+  for (const p of info.participants) {
+    if (!p || typeof p !== 'object') continue
+    const key = riotIdKey(p.riotIdGameName ?? p.summonerName, p.riotIdTagline)
+    const player = (typeof p.puuid === 'string' ? byPuuid.get(p.puuid) : undefined)
+      ?? (key ? byRiotId.get(key) ?? byName.get(key.split('#')[0]) ?? undefined : undefined)
+    if (!player || taken.has(player.puuid) || typeof p.puuid !== 'string' || !p.puuid) continue
+    taken.add(player.puuid)
+    matched.push({ participant: p, player })
+  }
+  if (matched.length === 0) return []
+  // Every roster player of the lobby takes their roster lane (custom game, or no position): the lobby is read with it.
+  const lane: Record<ScoreRole, string> = { TOP: 'TOP', JUNGLE: 'JUNGLE', MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' }
+  const custom = num(info.queueId) === 0
+  const byParticipant = new Map(matched.map((m) => [m.participant, m.player]))
+  const body = {
+    ...(game.matchJson as object),
+    info: {
+      ...info,
+      participants: info.participants.map((p: any) => {
+        const player = byParticipant.get(p)
+        const own = toScoreRole(p?.teamPosition) ?? toScoreRole(p?.individualPosition)
+        return player?.role && (custom || !own) ? { ...p, teamPosition: lane[player.role], individualPosition: lane[player.role] } : p
+      }),
+    },
+  }
+  let side = game.ourTeamId ?? null
+  if (side !== 100 && side !== 200) {
+    const blue = matched.filter((m) => num(m.participant.teamId) === 100).length
+    side = blue >= matched.length - blue ? 100 : 200
+  }
+  // DECISIONS 06/12: a custom game counts only when the team's side is the roster's players alone, MVP_CUSTOM_MIN_ROSTER or more.
+  const ourSide = info.participants.filter((p: any) => p && typeof p === 'object' && num(p.teamId) === side)
+  const customCounts = ourSide.length >= MVP_CUSTOM_MIN_ROSTER && ourSide.every((p: any) => byParticipant.has(p))
+  return matched.flatMap(({ participant, player }) => {
+    if (num(participant.teamId) !== side) return []
+    if (custom && !customCounts) return []
+    const s = scoreGame(body, participant.puuid, 'any', player.role)
+    return s ? [{ puuid: player.puuid, matchId: s.matchId, queueId: s.queueId, win: s.win, score: s.score }] : []
+  })
+}
+
+/**
+ * The MVP's games of a week (see the module doc): the team session games' scores, plus the stored Flex games played by
+ * MVP_MIN_TOGETHER roster players on the same side and not already counted from a session. Solo/Duo never.
+ */
+export function mvpTeamGames<T extends TeamGameScore>(stored: readonly T[], session: readonly TeamGameScore[]): TeamGameScore[] {
+  const fromSessions = new Set(session.map((g) => `${g.puuid}|${g.matchId}`))
+  const flex = teamGamesOnly(stored.filter((g) => g.queueId === FLEX_QUEUE_ID && g.score !== null))
+    .filter((g) => !fromSessions.has(`${g.puuid}|${g.matchId}`))
+  return [...session.filter((g) => g.queueId !== SOLO_QUEUE_ID && g.score !== null), ...flex]
 }
 
 // ── Weekly rankings ────────────────────────────────────────────────────────

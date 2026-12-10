@@ -153,6 +153,8 @@ export function registerAnalyticsHandlers() {
         date: s.date.toISOString(),
         aiSummary: s.aiSummary,
         sessionConclusion: s.sessionConclusion ?? null,
+        // 10/12: the unplanned team session it was turned into (Historique edit, src/lib/unplannedTeamSessionCore.ts).
+        teamSessionId: s.teamSessionId ?? null,
         gamesPlayed: countedGames.length,
         reviewsCompleted: reviews.length,
         wins,

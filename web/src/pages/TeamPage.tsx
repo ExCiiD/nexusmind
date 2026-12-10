@@ -120,7 +120,7 @@ export function TeamPage() {
 
   return (
     // Refonte v2 (lot 4, A-5 / S-4): the common rule — the title then the group on a phone, tabs that scroll sideways.
-    <div className={cn('animate-fade-in', tab === 'roster' && !isPhone ? 'flex min-h-[calc(100dvh-4rem)] flex-col gap-4' : 'space-y-4')}>
+    <div className={cn('animate-fade-in', tab === 'roster' && !isPhone ? 'flex min-h-full flex-col gap-4' : 'space-y-4')}>
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="t-section md:t-page">{activeGroup?.name ?? t('web.team.title', { defaultValue: 'Team' })}</h1>
         {teamGroups.length > 1 && (

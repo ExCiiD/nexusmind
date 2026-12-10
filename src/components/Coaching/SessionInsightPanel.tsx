@@ -5,7 +5,8 @@ import type { TFunction } from 'i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BarChart3, CheckCircle2, Clock, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react'
 import { useLocalizedFundamentalList } from '@/lib/constants/useFundamentals'
-import { findFundamentalLabel } from '@/lib/fundamentals'
+import { findFundamentalLabel, findKpiLabel } from '@/lib/fundamentals'
+import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface Review {
@@ -27,6 +28,10 @@ interface Game {
 interface SessionInsightPanelProps {
   games: Game[]
   objectiveIds: string
+  /** The session's locked KPIs: their average over the reviewed games, one line each. */
+  kpiIds?: string[]
+  /** Where the KPI lines show (e.g. only on tall screens). */
+  kpiClassName?: string
 }
 
 interface InsightLine {
@@ -68,7 +73,7 @@ function buildSessionInsights(games: Game[], t: TFunction): InsightLine[] {
   if (reviewed === counted.length && reviewed > 0) {
     lines.push({
       icon: CheckCircle2,
-      text: t('session.insight.allReviewed', { reviewed, total: counted.length }),
+      text: t('session.insight.allReviewed', { count: reviewed, total: counted.length }),
       variant: 'positive',
     })
   } else if (pending > 0) {
@@ -127,7 +132,7 @@ function buildSessionInsights(games: Game[], t: TFunction): InsightLine[] {
   return lines
 }
 
-export function SessionInsightPanel({ games, objectiveIds }: SessionInsightPanelProps) {
+export function SessionInsightPanel({ games, objectiveIds, kpiIds, kpiClassName }: SessionInsightPanelProps) {
   const { t } = useTranslation()
   const parsedObjectiveIds = useMemo(() => {
     try { return JSON.parse(objectiveIds) as string[] } catch { return [objectiveIds] }
@@ -143,6 +148,16 @@ export function SessionInsightPanel({ games, objectiveIds }: SessionInsightPanel
     () => buildSessionInsights(games, t),
     [games, t],
   )
+
+  // Audit v2 follow-up: each locked KPI's average over the reviewed games (the summary only gave the overall one).
+  const kpiLines = useMemo(() => (kpiIds ?? []).map((id) => {
+    const vals: number[] = []
+    for (const g of games) {
+      if (g.reviewStatus === 'to_be_reviewed' || !g.review) continue
+      try { const v = (JSON.parse(g.review.kpiScores) as Record<string, number>)[id]; if (typeof v === 'number' && v > 0) vals.push(v) } catch { /* ignore */ }
+    }
+    return { id, label: findKpiLabel(id, allFundamentals), avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null }
+  }), [kpiIds, games, allFundamentals])
 
   if (insights.length === 0) return null
 
@@ -167,6 +182,19 @@ export function SessionInsightPanel({ games, objectiveIds }: SessionInsightPanel
             </div>
           )
         })}
+        {kpiLines.length > 0 && (
+          <div className={cn('border-t border-hextech-border-dim pt-2', kpiClassName)}>
+            <p className="text-xs font-semibold text-hextech-text-dim">{t('session.insight.kpiBreakdown')}</p>
+            <ul className="mt-1 space-y-1">
+              {kpiLines.map((k) => (
+                <li key={k.id} className="flex items-baseline gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-hextech-text" title={k.label}>{k.label}</span>
+                  <span className={cn('shrink-0 tabular-nums', k.avg == null ? 'text-hextech-text-dim' : k.avg >= 7 ? 'text-hextech-green' : k.avg >= 5 ? 'text-hextech-text' : 'text-hextech-red')}>{k.avg == null ? '—' : `${nf(k.avg, 1)}/10`}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </CardContent>
     </Card>
   )

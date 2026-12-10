@@ -36,14 +36,25 @@ export function KeepPage() {
   const labels = useKeepLabels(view)
   const asked = (params.get('view') as KeepScreen | null) ?? null
   const screen = screenOf(view, asked)
-  if (!on) return <EmptyState title={t('keep.offTitle')} description={t('keep.off')} />
-  if (failed) return <EmptyState title={t('keep.failedTitle')} description={t('keep.failed')} />
+  const back = <button type="button" onClick={() => navigate('/record')} className="inline-flex h-8 items-center rounded-md border border-rule-strong px-3 text-[13px] text-ink-hi hover:border-brand/60">‹ {t('keep.back')}</button>
+  // Off / unreadable: the page keeps its title and a way out (audit v2, 07/12), not a lone card.
+  if (!on || failed) {
+    return (
+      <div className="flex h-full w-full flex-col gap-3 py-3" data-testid="keep-page" data-screen={!on ? 'off' : 'failed'}>
+        <PageHeader title={t('keep.title')}>{back}</PageHeader>
+        <div className="flex min-h-0 flex-1 items-center justify-center pb-10">
+        {!on
+          ? <EmptyState art="empty-moments" className="w-full max-w-xl" title={t('keep.offTitle')} description={t('keep.off')} />
+          : <EmptyState art="empty-moments" title={t('keep.failedTitle')} description={t('keep.failed')} className="w-full max-w-xl" action={{ label: t('keep.retry'), onClick: () => { void reload() } }} />}
+        </div>
+      </div>
+    )
+  }
   if (!view) return <Loader2 className="m-4 h-5 w-5 animate-spin text-brand" />
   const patch = view.clientPatch
-  const back = <button type="button" onClick={() => navigate('/record')} className="inline-flex h-8 items-center rounded-md border border-rule-strong px-3 text-[13px] text-ink-hi hover:border-brand/60">‹ {t('keep.back')}</button>
 
   return (
-    <div className="flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="keep-page" data-screen={screen}>
+    <div className="flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="keep-page" data-screen={screen}>
       {screen === 'choose' && <Choose view={view} labels={labels} back={back} onStarted={() => { void reload() }} />}
       {screen === 'queue' && <Queue view={view} labels={labels} />}
       {screen === 'done' && <Done view={view} labels={labels} back={back} onChanged={() => { void reload() }} />}
@@ -51,7 +62,7 @@ export function KeepPage() {
       {screen === 'nothing' && (
         <>
           <PageHeader title={t('keep.title')} subtitle={patch ? t('keep.patch', { patch }) : undefined}>{back}</PageHeader>
-          <EmptyState title={t('keep.nothingTitle')} description={t('keep.nothing')} />
+          <EmptyState art="empty-moments" title={t('keep.nothingTitle')} description={t('keep.nothing')} />
         </>
       )}
     </div>

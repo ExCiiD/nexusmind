@@ -5,12 +5,12 @@
  * « no tournament » (null / []), never as an error.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { BestOf, Stage } from './bracketCore'
+import { bracketSizeFor, cleanBoByPhase, type BestOf, type Stage } from './bracketCore'
 import type { GroupLogoImage } from './collab'
 import type {
   MatchResult, PlayerTrophy, Tournament, TournamentBundle, TournamentInput, TournamentMatch, TournamentMatchInput,
   TournamentOtherMatch, TournamentOtherMatchInput, TournamentPlayerRecord, TournamentSeries, TournamentSeriesInput, TournamentTeam,
-  TournamentTeamInput, TournamentWeek,
+  TournamentImportSource, TournamentTeamInput, TournamentWeek,
 } from './tournaments'
 
 type PgError = { message: string; code?: string } | null
@@ -58,9 +58,16 @@ export function stageColumns(stage: Stage | null | undefined): StageColumns {
 // ── Reads ───────────────────────────────────────────────────────────────────
 
 const toSeries = (r: any): TournamentSeries => ({ id: r.id, groupId: r.group_id, name: r.name, color: r.color, logoPath: r.logo_path ?? null })
+const toImport = (x: any): TournamentImportSource | null => {
+  if (!x || typeof x !== 'object' || !['toornament', 'leamateur', 'other'].includes(x.provider)) return null
+  const url = typeof x.url === 'string' && /^https:\/\/\S+$/.test(x.url) ? x.url : null
+  const externalId = typeof x.external_id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(x.external_id) ? x.external_id : null
+  return { provider: x.provider, url, externalId }
+}
 const toTournament = (r: any): Tournament => ({
   id: r.id, groupId: r.group_id, seriesId: r.series_id ?? null, name: r.name, color: r.color, logoPath: r.logo_path ?? null,
-  kind: r.kind, format: r.format, bracketSize: r.bracket_size ?? null, grandFinalReset: !!r.grand_final_reset,
+  kind: r.kind, format: r.format ?? null, bracketSize: r.bracket_size ?? null, teamCount: r.team_count ?? null,
+  boByPhase: cleanBoByPhase(r.bo_by_phase), importSource: toImport(r.import_source), grandFinalReset: !!r.grand_final_reset,
   thirdPlaceMatch: !!r.third_place_match, startsOn: r.starts_on, endsOn: r.ends_on, gamesPerWeek: r.games_per_week ?? null,
   defaultBo: r.default_bo as BestOf, reminderWeekday: r.reminder_weekday ?? null, reminderHour: r.reminder_hour ?? null,
   status: r.status, finalPlaceFrom: r.final_place_from ?? null, finalPlaceTo: r.final_place_to ?? null, finishedAt: r.finished_at ?? null,
@@ -125,21 +132,79 @@ export const saveSeries = (sb: SupabaseClient, groupId: string, seriesId: string
   rpc<string>(sb, 'save_tournament_series', { p_group: groupId, p_series: seriesId, p_name: input.name, p_color: input.color, p_logo_path: input.logoPath ?? null })
 export const deleteSeries = (sb: SupabaseClient, seriesId: string) => rpc<void>(sb, 'delete_tournament_series', { p_series: seriesId })
 
-/** The RPC's payload of a tournament (snake_case, nulls kept: the server replaces the whole row). */
+/**
+ * The RPC's payload of a tournament (snake_case, nulls kept: the server replaces the whole row). A draft keeps its
+ * format, games a week and reminder null (v2). The bracket's size follows the team count (the v2 server derives it
+ * again); defaultBo follows the bracket's format of boByPhase when it is not given.
+ */
 export function tournamentPayload(input: TournamentInput): Record<string, unknown> {
+  const format = input.format ?? null
+  const bracket = format === null || format === 'league'
+  const teams = input.teamCount && Number.isInteger(input.teamCount) ? input.teamCount : null
+  const bo = cleanBoByPhase(input.boByPhase)
+  const imp = input.importSource ?? null
+  const remind = input.kind === 'regular' && input.reminderWeekday != null && input.reminderHour != null
   return {
     series_id: input.seriesId ?? null, name: input.name?.trim() || null, color: input.color ?? null, logo_path: input.logoPath ?? null,
-    kind: input.kind, format: input.format, bracket_size: input.format === 'league' ? null : input.bracketSize ?? null,
+    kind: input.kind, format, bracket_size: bracket ? null : teams ? bracketSizeFor(teams) : input.bracketSize ?? null,
+    team_count: teams, bo_by_phase: bo,
+    import_source: imp ? { provider: imp.provider, ...(imp.url ? { url: imp.url } : {}), ...(imp.externalId ? { external_id: imp.externalId } : {}) } : null,
     grand_final_reset: !!input.grandFinalReset, third_place_match: !!input.thirdPlaceMatch,
     starts_on: input.startsOn, ends_on: input.endsOn,
-    games_per_week: input.kind === 'regular' ? input.gamesPerWeek ?? 1 : null, default_bo: input.defaultBo ?? 'bo3',
-    reminder_weekday: input.kind === 'regular' ? input.reminderWeekday ?? null : null,
-    reminder_hour: input.kind === 'regular' ? input.reminderHour ?? null : null,
+    games_per_week: input.kind === 'regular' ? input.gamesPerWeek ?? null : null, default_bo: input.defaultBo ?? bo?.bracket ?? 'bo3',
+    reminder_weekday: remind ? input.reminderWeekday : null,
+    reminder_hour: remind ? input.reminderHour : null,
     status: input.status ?? 'planned',
   }
 }
-export const saveTournament = (sb: SupabaseClient, groupId: string, tournamentId: string | null, input: TournamentInput) =>
-  rpc<string>(sb, 'save_tournament', { p_group: groupId, p_tournament: tournamentId, p: tournamentPayload(input) })
+
+/**
+ * The payload for a server without v2 (20261206000000 not applied): a draft gets the Lot 26 defaults (single
+ * elimination of 8 · regular: 1 game a week, Monday 10:00) so it still saves; a 2-team bracket becomes 4.
+ */
+export function legacyTournamentPayload(input: TournamentInput): Record<string, unknown> {
+  const p = tournamentPayload(input)
+  const format = (p.format as string | null) ?? 'single_elim'
+  const size = format === 'league' ? null : Math.max(4, (p.bracket_size as number | null) ?? 8)
+  const { team_count: _tc, bo_by_phase: _bo, import_source: _imp, ...rest } = p
+  return {
+    ...rest, format, bracket_size: size,
+    ...(input.kind === 'regular' ? {
+      games_per_week: p.games_per_week ?? 1, reminder_weekday: p.reminder_weekday ?? 1, reminder_hour: p.reminder_hour ?? 10,
+    } : {}),
+  }
+}
+
+/** Whether the server has the v2 columns (one probe a client; an error other than « no such column » says yes). */
+const v2Probe = new WeakMap<SupabaseClient, Promise<boolean>>()
+export function hasTournamentsV2(sb: SupabaseClient): Promise<boolean> {
+  let p = v2Probe.get(sb)
+  if (!p) {
+    p = (async () => {
+      const { error } = await sb.from('tournaments').select('team_count, bo_by_phase, import_source').limit(0)
+      return !(error && (error.code === '42703' || error.code === 'PGRST204' || /column .* does not exist|could not find .* column/i.test(error.message ?? '')))
+    })().catch(() => true)
+    v2Probe.set(sb, p)
+  }
+  return p
+}
+
+/**
+ * Counter-audit N19: the v2 fields a save to a server without v2 cannot keep (team count of a league, BO by phase other
+ * than the bracket's, import source), for the screen to say so.
+ */
+export function droppedWithoutV2(input: TournamentInput): Array<'teamCount' | 'boByPhase' | 'importSource'> {
+  const out: Array<'teamCount' | 'boByPhase' | 'importSource'> = []
+  if (input.teamCount && input.format === 'league') out.push('teamCount')
+  if (input.boByPhase && Object.keys(input.boByPhase).some((k) => k !== 'bracket')) out.push('boByPhase')
+  if (input.importSource) out.push('importSource')
+  return out
+}
+
+export async function saveTournament(sb: SupabaseClient, groupId: string, tournamentId: string | null, input: TournamentInput): Promise<string> {
+  const v2 = await hasTournamentsV2(sb)
+  return rpc<string>(sb, 'save_tournament', { p_group: groupId, p_tournament: tournamentId, p: v2 ? tournamentPayload(input) : legacyTournamentPayload(input) })
+}
 export const deleteTournament = (sb: SupabaseClient, tournamentId: string) => rpc<void>(sb, 'delete_tournament', { p_tournament: tournamentId })
 export const setReminder = (sb: SupabaseClient, tournamentId: string, weekday: number, hour: number) =>
   rpc<void>(sb, 'set_tournament_reminder', { p_tournament: tournamentId, p_weekday: weekday, p_hour: hour })

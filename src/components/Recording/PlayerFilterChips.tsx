@@ -22,7 +22,7 @@ export interface FilterChip {
  * as a segmented control, then one outlined chip per kind of marker with its count in the marker's colour. A pressed
  * chip clicked again hides its markers (dimmed and struck through, « Annuler » by clicking it again).
  */
-export function PlayerFilterChips({ mode, onMode, chips }: { mode: EventFilterMode; onMode: (m: EventFilterMode) => void; chips: FilterChip[] }) {
+export function PlayerFilterChips({ mode, onMode, chips, wrap }: { mode: EventFilterMode; onMode: (m: EventFilterMode) => void; chips: FilterChip[]; wrap?: boolean }) {
   const { t } = useTranslation()
   const modes: Array<{ id: EventFilterMode; label: string; title: string }> = [
     { id: 'mine', label: t('record.player.modeMine'), title: t('record.player.modeMineHint') },
@@ -30,7 +30,7 @@ export function PlayerFilterChips({ mode, onMode, chips }: { mode: EventFilterMo
     { id: 'objectives', label: t('record.player.modeObjectives'), title: t('record.player.modeObjectivesHint') },
   ]
   return (
-    <div className="flex min-w-0 flex-nowrap items-center gap-3" data-testid="player-filter-chips">
+    <div className={cn('flex min-w-0 items-center gap-3', wrap ? 'flex-wrap gap-y-1.5' : 'flex-nowrap')} data-testid="player-filter-chips">
       <div className="flex shrink-0 items-center rounded-md border border-rule p-0.5" role="radiogroup" aria-label={t('recording.layers.filters')}>
         {modes.map(({ id, label, title }) => (
           <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => onMode(id)} title={title}
@@ -40,8 +40,9 @@ export function PlayerFilterChips({ mode, onMode, chips }: { mode: EventFilterMo
           </button>
         ))}
       </div>
-      {/* One line only (review R-4, 29/11): the chips scroll sideways instead of adding a row under the bar. */}
-      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:thin]">
+      {/* One line only (review R-4, 29/11): the chips scroll sideways instead of adding a row under the bar. The record
+          player wraps them instead (audit v2 07/12: at 1024 the 7th chip was cut and the last ones out of reach). */}
+      <div className={cn('flex min-w-0 items-center gap-1.5', wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto [scrollbar-width:thin]')}>
         {chips.map((c) => (
           <button key={c.key} type="button" aria-pressed={c.on} onClick={c.onToggle} data-testid={`filter-chip-${c.key}`}
             title={c.on ? t('record.player.hideX', { x: c.label }) : t('record.player.showX', { x: c.label })}

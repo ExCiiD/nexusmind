@@ -13,9 +13,12 @@ import { OPPONENT_ROLES, ROLE_SHORT, opponentRoleChange } from '@/lib/matchEvent
 /** One of our players on the slot, with their answer (calendarRespond). */
 export interface MatchPlayerLine { userId: string; name: string; role: OpponentRole | null; response: 'confirmed' | 'declined' | null; note: string | null }
 
-const Block = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="space-y-2 border-t border-hextech-border-dim pt-3">
-    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{title}</h4>
+const Block = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => (
+  <section className="space-y-1.5 border-t border-hextech-border-dim pt-2">
+    <div className="flex items-center justify-between gap-2">
+      <h4 className="text-[11px] font-semibold uppercase tracking-wider text-hextech-text-dim">{title}</h4>
+      {action}
+    </div>
     {children}
   </section>
 )
@@ -25,6 +28,9 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
  * players, the opponent, links, preparation, linked drafts, after the match (+ the discussion thread), edit / delete.
  * Rights (contract § 3): `canEditSlot` (canEditCalendar) edits the slot and its opponent; `canEditPrep` (that, or
  * legacy staff) writes the preparation, the review, the status and the drafts. Players read.
+ * 05/12 (Refonte Management + Planning: the Planning's side panel no longer scrolls): the blocks are in three tabs under
+ * the header — « Match » (our players, the opponent, the links), « Prépa » (preparation, drafts), « Après » (review,
+ * status, discussion).
  */
 export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEditPrep, drafts, discussion, onRespond, onPatch, onOpenScouting, onPrepareDraft, onEdit, onDelete, onClose }: {
   detail: MatchEventDetail
@@ -48,6 +54,7 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
   const [prep, setPrep] = useState(detail.prepNotes ?? '')
   const [review, setReview] = useState(detail.reviewNotes ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [part, setPart] = useState<'match' | 'prep' | 'after'>('match')
   const ev = detail.event
   const day = new Date(ev.startsAt).toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
   const hour = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
@@ -58,27 +65,37 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
   const patch = (p: MatchDetailPatch) => onPatch?.(p)
 
   return (
-    <div className="space-y-3 text-sm">
-      {/* 1. Header */}
-      <header className="space-y-1">
+    <div className="space-y-2.5 text-sm">
+      {/* 1. Header (05/12: the kind and status on the date's line) */}
+      <header className="space-y-0.5">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-hextech-gold">{t(`planning.match.kind.${detail.kind}`)}</span>
-            <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold',
-              detail.status === 'done' ? 'bg-hextech-green/15 text-hextech-green' : detail.status === 'cancelled' ? 'bg-hextech-red/15 text-hextech-red' : 'bg-hextech-elevated text-hextech-text')}>
-              {t(`planning.match.status.${detail.status}`)}
-            </span>
-          </div>
-          {onClose && <button type="button" onClick={onClose} aria-label={t('common.close')} className="text-hextech-text-dim hover:text-hextech-text-bright"><X className="h-3.5 w-3.5" /></button>}
+          <h3 className="min-w-0 truncate font-display text-lg leading-tight text-hextech-text-bright">
+            {detail.opponent
+              ? <>{t('planning.match.vs', { name: detail.opponent.name })}{detail.opponent.tag && <span className="text-hextech-text-dim"> ({detail.opponent.tag})</span>}</>
+              : ev.title}
+          </h3>
+          {onClose && <button type="button" onClick={onClose} aria-label={t('common.close')} className="mt-1 shrink-0 text-hextech-text-dim hover:text-hextech-text-bright"><X className="h-3.5 w-3.5" /></button>}
         </div>
-        <h3 className="font-display text-lg text-hextech-text-bright">
-          {detail.opponent
-            ? <>{t('planning.match.vs', { name: detail.opponent.name })}{detail.opponent.tag && <span className="text-hextech-text-dim"> ({detail.opponent.tag})</span>}</>
-            : ev.title}
-        </h3>
-        <p className="text-xs text-hextech-text">{day} · {hour(ev.startsAt)}–{hour(ev.endsAt)}{detail.boFormat && ` · ${detail.boFormat.toUpperCase()}`}</p>
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-hextech-text">
+          <span className="rounded bg-hextech-gold/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-hextech-gold">{t(`planning.match.kind.${detail.kind}`)}</span>
+          <span className={cn('rounded px-1.5 py-px text-[10px] font-semibold',
+            detail.status === 'done' ? 'bg-hextech-green/15 text-hextech-green' : detail.status === 'cancelled' ? 'bg-hextech-red/15 text-hextech-red' : 'bg-hextech-elevated text-hextech-text')}>
+            {t(`planning.match.status.${detail.status}`)}
+          </span>
+          <span>{day} · {hour(ev.startsAt)}–{hour(ev.endsAt)}{detail.boFormat && ` · ${detail.boFormat.toUpperCase()}`}</span>
+        </p>
       </header>
 
+      <div className="flex overflow-hidden rounded-md border border-hextech-border-dim" role="tablist" aria-label={t('planning.match.parts')}>
+        {(['match', 'prep', 'after'] as const).map((p) => (
+          <button key={p} type="button" role="tab" aria-selected={part === p} onClick={() => setPart(p)}
+            className={cn('flex-1 py-1 text-xs font-semibold', part === p ? 'bg-hextech-gold/15 text-hextech-gold' : 'text-hextech-text hover:text-hextech-text-bright')}>
+            {t(`planning.match.part.${p}`)}
+          </button>
+        ))}
+      </div>
+
+      {part === 'match' && <>
       {/* 2. Our players */}
       <Block title={t('planning.match.ourPlayers')}>
         <ul className="space-y-1">
@@ -103,12 +120,11 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
 
       {/* 3. Opponent */}
       {detail.opponent && (
-        <Block title={t('planning.match.opponent')}>
-          {detail.opponent.opggUrl && (
-            <a href={detail.opponent.opggUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-hextech-border px-2 py-1 text-xs text-hextech-text-bright hover:border-hextech-gold">
+        <Block title={t('planning.match.opponent')} action={detail.opponent.opggUrl && (
+            <a href={detail.opponent.opggUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-hextech-border px-1.5 py-0.5 text-[11px] text-hextech-text-bright hover:border-hextech-gold">
               {t('planning.match.opggMulti')}<ExternalLink className="h-3 w-3" aria-hidden />
             </a>
-          )}
+          )}>
           <ul className="space-y-1">
             {[...detail.opponent.players].sort((x, y) => OPPONENT_ROLES.indexOf(x.role) - OPPONENT_ROLES.indexOf(y.role)).map((o) => (
               <li key={o.riotId ?? o.role} className="flex items-center gap-2 text-xs">
@@ -131,16 +147,10 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
         </Block>
       )}
 
-      {/* 4. Links */}
-      {(onOpenScouting || onPrepareDraft) && (
-        <Block title={t('planning.match.links')}>
-          <div className="flex flex-wrap gap-2">
-            {onOpenScouting && detail.opponent && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenScouting}>{t('planning.match.openScouting')}</Button>}
-            {onPrepareDraft && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={onPrepareDraft}><Swords className="h-3 w-3" />{t('planning.match.prepareDraft')}</Button>}
-          </div>
-        </Block>
-      )}
 
+      </>}
+
+      {part === 'prep' && <>
       {/* 5. Preparation */}
       <Block title={t('planning.match.prep')}>
         <ul className="space-y-1">
@@ -195,6 +205,9 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
         )}
       </Block>
 
+      </>}
+
+      {part === 'after' && <>
       {/* 7. After the match */}
       <Block title={t('planning.match.after')}>
         {canEditPrep ? (
@@ -210,11 +223,15 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
         {discussion && <section aria-label={t('planning.match.discussionLabel')}>{discussion}</section>}
       </Block>
 
-      {/* 8. Footer */}
-      {canEditSlot && (onEdit || onDelete) && (
-        <footer className="flex justify-between border-t border-hextech-border-dim pt-3">
-          {onEdit && <Button size="sm" variant="outline" className="gap-1" onClick={onEdit}><Pencil className="h-3.5 w-3.5" />{t('planning.match.edit')}</Button>}
-          {onDelete && <Button size="sm" variant="outline" className="gap-1 text-hextech-red hover:bg-hextech-red/10" onClick={() => setConfirmDelete(true)}><Trash2 className="h-3.5 w-3.5" />{t('common.delete')}</Button>}
+      </>}
+
+      {/* 4. Links and 8. footer, on one line (05/12: the side panel no longer scrolls). */}
+      {(onOpenScouting || onPrepareDraft || (canEditSlot && (onEdit || onDelete))) && (
+        <footer className="flex flex-wrap items-center gap-1.5 border-t border-hextech-border-dim pt-2" aria-label={t('planning.match.links')}>
+          {onOpenScouting && detail.opponent && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenScouting}>{t('planning.match.openScouting')}</Button>}
+          {onPrepareDraft && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={onPrepareDraft}><Swords className="h-3 w-3" />{t('planning.match.prepareDraft')}</Button>}
+          {canEditSlot && onEdit && <Button size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs" onClick={onEdit}><Pencil className="h-3 w-3" />{t('planning.match.edit')}</Button>}
+          {canEditSlot && onDelete && <Button size="sm" variant="outline" className={cn('h-7 gap-1 text-xs text-hextech-red hover:bg-hextech-red/10', !onEdit && 'ml-auto')} onClick={() => setConfirmDelete(true)} aria-label={t('common.delete')} title={t('common.delete')}><Trash2 className="h-3 w-3" /></Button>}
         </footer>
       )}
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={t('planning.match.deleteTitle')} description={t('planning.match.deleteDesc')}

@@ -78,7 +78,8 @@ export function ExperimentPanel({
           return (
             <span
               key={i}
-              className={cn('h-2 w-6 rounded-full', !r ? 'bg-hextech-elevated' : r.passed ? 'bg-hextech-green' : 'bg-[#E24C3A]/80')}
+              // Audit v2: an empty segment is an outline in the text tone, visible on every palette (elevated was ~invisible on Cendre et or).
+              className={cn('h-2 w-6 rounded-full', !r ? 'border border-ink-low/70 bg-ink-low/15' : r.passed ? 'bg-hextech-green' : 'bg-[#E24C3A]/80')}
             />
           )
         })}

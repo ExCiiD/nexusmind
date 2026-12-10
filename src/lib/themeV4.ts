@@ -5,7 +5,7 @@
  * kit docs/design/refonte-ui/v2/themes-v4/kit.js: keep both in step (tests/unit/themeV4.test.ts compares with themes-v4.json).
  * Nothing here ever refuses a choice: the check returns what is below its threshold, the interface warns.
  */
-import { seriesColors } from './themeV3'
+import { seriesColors, SERIES_HUES, type SeriesId } from './themeV3'
 
 // ── Colour maths (same as themes-v3/color.mjs) ─────────────────────────────────────────────────────
 const s2l = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
@@ -83,13 +83,16 @@ export interface ThemeTokens extends PaletteSource {
   statusStarter: string; statusSub: string; statusTrial: string
 }
 
-export const PALETTE_IDS = ['cendre-or', 'arene', 'mocha', 'latte', 'nord', 'dracula', 'gruvbox', 'rosepine', 'dawn', 'ayu-light', 'solar-dark', 'solar-light', 'everforest', 'kanagawa'] as const
+export const PALETTE_IDS = ['obsidian', 'cendre-or', 'arene', 'mocha', 'latte', 'nord', 'dracula', 'gruvbox', 'rosepine', 'dawn', 'ayu-light', 'solar-dark', 'solar-light', 'everforest', 'kanagawa'] as const
 export type PaletteId = (typeof PALETTE_IDS)[number]
 
 export interface PaletteInfo { id: PaletteId; name: string; origin: string; licence: string; url: string; light: boolean; source: PaletteSource; tokens: ThemeTokens; adjusted: string[] }
 
 // [id, name, origin, licence, url, values]
 const P: Array<[PaletteId, string, string, string, string, PaletteSource]> = [
+  // 06/12 (DECISIONS: « garde uniquement la nouvelle palette graphique »): Void / Slate / Raised, Molten Gold, Ivory, Steel,
+  // signals blue / green / orange / red. The default since 07/12 (src/lib/theme.ts).
+  ['obsidian', 'Obsidian & Molten Gold', 'Ascend (refonte v2, 06/12)', 'Ascend', '', { sidebar: '#0E1118', ground: '#07080C', surface: '#0E1118', raised: '#161C28', rule: '#1C2333', ruleStrong: '#2C3548', textHi: '#F4F6FA', text: '#B4BCCD', textLow: '#6E7891', accent: '#E5A93C', fatale: '#FF5E5B', grave: '#FF9F43', win: '#2ED573', blue: '#4DA3FF' }],
   ['cendre-or', 'Cendre et or', 'Ascend (Lot 14)', 'Ascend', '', { sidebar: '#120D08', ground: '#0D0A06', surface: '#1C140C', raised: '#2A1D11', rule: '#3D2F1F', ruleStrong: '#6B5330', textHi: '#F5E3BE', text: '#D9CDB8', textLow: '#A8987D', accent: '#D4A24C', fatale: '#F08A7E', grave: '#F0A860', win: '#7FCB8E', blue: '#81BCEF' }],
   ['arene', 'Arène', 'Ascend, inspiré des habillages esport', 'Ascend', '', { sidebar: '#080C18', ground: '#0B1020', surface: '#131A2E', raised: '#1C2540', rule: '#26304D', ruleStrong: '#3A4670', textHi: '#EEF2FF', text: '#C9D2EE', textLow: '#8E99BF', accent: '#2EE6C5', fatale: '#FF7A8A', grave: '#FFB357', win: '#7DDC6A', blue: '#6AB8FF' }],
   ['mocha', 'Catppuccin Mocha', 'Catppuccin', 'MIT', 'https://github.com/catppuccin/palette', { sidebar: '#11111B', ground: '#1E1E2E', surface: '#313244', raised: '#45475A', rule: '#45475A', ruleStrong: '#585B70', textHi: '#CDD6F4', text: '#BAC2DE', textLow: '#A6ADC8', accent: '#CBA6F7', fatale: '#F38BA8', grave: '#FAB387', win: '#A6E3A1', blue: '#89B4FA' }],
@@ -328,7 +331,7 @@ export function decodeShare(code: string): CustomInput | null {
 // ── CSS ────────────────────────────────────────────────────────────────────────────────────────────
 /** The custom properties of a token set (src/index.css names). `--ground` is the ONE app ground: the background setting sits over it. */
 export function tokensToCss(t: ThemeTokens): Record<string, string> {
-  const series = seriesColors({ ground: t.ground, surface: t.surface, raised: t.raised })
+  const series = goldFollowsAccent(seriesColors({ ground: t.ground, surface: t.surface, raised: t.raised }), t.accent)
   return {
     ...Object.fromEntries(Object.entries(series).map(([k, v]) => [`--series-${k}`, v])),
     '--ground': t.ground, '--surface': t.surface, '--raised': t.raised,
@@ -342,6 +345,21 @@ export function tokensToCss(t: ThemeTokens): Record<string, string> {
     '--status-starter': t.statusStarter, '--status-sub': t.statusSub, '--status-trial': t.statusTrial,
     '--wr-high': t.win, '--wr-mid': t.behind, '--wr-low': t.grave, '--wr-bad': t.fatale,
   }
+}
+
+/**
+ * Audit 10/12 (Latte « restes or / olive »): `--series-gold` also dresses the chrome (tab underlines, progress bars,
+ * active chips). On a palette whose accent is not gold (Latte's violet…), that gold reads as an olive leftover. There the
+ * gold slot takes the accent and the series nearest to the accent's hue takes the old gold, so the six data series stay
+ * six distinct colours.
+ */
+export function goldFollowsAccent(series: Record<SeriesId, string>, accent: string): Record<SeriesId, string> {
+  const [, C, H] = oklch(accent)
+  const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d) }
+  if (C < 0.05 || gap(H, SERIES_HUES.gold) <= 40) return series
+  const near = (Object.keys(SERIES_HUES) as SeriesId[]).filter((k) => k !== 'gold')
+    .sort((a, b) => gap(H, SERIES_HUES[a]) - gap(H, SERIES_HUES[b]))[0]
+  return { ...series, gold: accent, [near]: series.gold }
 }
 
 // ── Migration of what was stored before Lot 17 ─────────────────────────────────────────────────────

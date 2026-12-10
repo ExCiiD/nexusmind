@@ -1,14 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { staleDays, type KpiCatalogEntry, type PointStatus, type TrackedKpi } from './followupTypes'
-import { kpiCatalog } from './useTeamFollowup'
+import { staleDays, type PointStatus, type TrackedKpi } from './followupTypes'
 import { KpiCurve, Panel, StatusPill, kpiReading, useAgo, useDayMonth, useKpiFormat } from './followupUi'
 import { Evolution, PointForm, kpiOf, sortPoints, type FollowupCtx } from './followupShared'
 import { lastValue } from './FollowupWeek'
+import { FollowKpiPicker } from './FollowupKpiPicker'
 
 type Filter = 'all' | 'active' | 'reached'
 
@@ -39,7 +38,7 @@ export function FollowupPointsKpi({ ctx }: { ctx: FollowupCtx }) {
         }>
         {adding && <PointForm ctx={ctx} onDone={() => setAdding(false)} />}
         {points.length === 0 ? <p className="text-[13px] text-ink">{t('followup.empty.points')}</p> : (
-          <div className="max-h-[13.5rem] overflow-y-auto">
+          <div className="max-h-[6.75rem] overflow-y-auto xl:max-h-[13.5rem]">
             <table className="w-full text-[13px]">
               <thead className="sticky top-0 bg-surface">
                 <tr className="t-colhead text-left [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
@@ -88,7 +87,7 @@ export function FollowupPointsKpi({ ctx }: { ctx: FollowupCtx }) {
           : ctx.data.kpis.slice(0, 4).map((k, i) => <KpiCard key={k.id} kpi={k} ctx={ctx} className={i >= 2 ? 'hidden min-[1200px]:flex' : undefined} />)}
       </div>
 
-      {ctx.canEdit && <FollowKpi ctx={ctx} />}
+      {ctx.canEdit && <FollowKpiPicker ctx={ctx} />}
     </div>
   )
 }
@@ -101,7 +100,7 @@ function KpiCard({ kpi, ctx, className }: { kpi: TrackedKpi; ctx: FollowupCtx; c
   const stale = point ? staleDays(point) : null
   const sources = kpi.sources.map((s) => t(`followup.kpis.source.${s}`)).join(' · ')
   return (
-    <section className={cn('flex min-h-[16rem] flex-col rounded-lg border border-rule bg-surface px-3.5 py-3', className)} data-testid="followup-kpi-card">
+    <section className={cn('flex min-h-[14.5rem] flex-col rounded-lg border border-rule bg-surface px-3.5 py-3 xl:min-h-[16rem]', className)} data-testid="followup-kpi-card">
       <header className="flex items-start gap-2">
         <h3 className="min-w-0 flex-1 font-condensed text-[15px] font-bold leading-5 text-ink-hi">{kpi.label}</h3>
         {ctx.canEdit && <Button size="icon" variant="ghost" className="-mr-1.5 -mt-1 h-7 w-7" aria-label={t('followup.kpis.unfollow')} onClick={() => void ctx.f.run('teamFollowupUnfollowKpi', kpi.id)} disabled={!ctx.f.can('teamFollowupUnfollowKpi')}><X className="h-3.5 w-3.5" /></Button>}
@@ -126,33 +125,3 @@ function KpiCard({ kpi, ctx, className }: { kpi: TrackedKpi; ctx: FollowupCtx; c
     </section>
   )
 }
-
-/** « Ajouter un KPI suivi »: search the KPIs of Stats collectives and of the session sheets, with an optional target. */
-function FollowKpi({ ctx }: { ctx: FollowupCtx }) {
-  const { t } = useTranslation()
-  const [query, setQuery] = useState('')
-  const [target, setTarget] = useState('')
-  const catalog: KpiCatalogEntry[] = useMemo(() => kpiCatalog(t), [t])
-  const followed = useMemo(() => new Set(ctx.data.kpis.map((k) => k.key)), [ctx.data.kpis])
-  const options = catalog.filter((c) => !followed.has(c.key))
-  const picked = options.find((c) => c.label.toLowerCase() === query.trim().toLowerCase()) ?? null
-  const follow = async () => {
-    if (!picked) return
-    const n = target.trim() ? Number(target.replace(',', '.')) : null
-    const ok = await ctx.f.run('teamFollowupFollowKpi', ctx.groupId, { key: picked.key, target: n != null && Number.isFinite(n) ? n : null })
-    if (ok) { setQuery(''); setTarget('') }
-  }
-  return (
-    <section className="shrink-0 rounded-lg border border-rule bg-surface px-3.5 py-2.5" data-testid="followup-follow-kpi">
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void follow() }}>
-        <label htmlFor="followup-kpi-search" className="text-[14px] font-semibold text-ink-hi">{t('followup.kpis.addTitle')}</label>
-        <Input id="followup-kpi-search" list="followup-kpi-catalog" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 min-w-[14rem] flex-1 text-[13px]" placeholder={t('followup.kpis.search')} />
-        <datalist id="followup-kpi-catalog">{options.map((c) => <option key={c.key} value={c.label} />)}</datalist>
-        <Input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="decimal" className="h-9 w-36 text-[13px]" placeholder={t('followup.kpis.target')} aria-label={t('followup.kpis.target')} />
-        <Button type="submit" size="sm" className="h-9" disabled={!picked || !ctx.f.can('teamFollowupFollowKpi')}>{t('followup.kpis.follow')}</Button>
-      </form>
-      <p className="mt-1.5 text-[12px] text-ink-low">{t('followup.kpis.addHint')}</p>
-    </section>
-  )
-}
-

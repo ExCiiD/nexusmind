@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Segmented } from '@/components/analyst/shared'
 import { RangeBar } from '@/components/ui/range-bar'
 import { formatIndicator, trendWord } from '@/lib/progressView'
@@ -48,6 +50,8 @@ export function InsightsLoading() {
   return <div className="flex items-center gap-3 py-16 text-ink-low" role="status"><Loader2 className="h-5 w-5 animate-spin" /> {t('statsInsights.loading')}</div>
 }
 
+const ALL_PATCHES = '__all'
+
 /** Queue and patch filters (they also drive the season views and the engine figures). */
 export function InsightFilters({ queue, patch, onQueue, onPatch, progress }: {
   queue: ProgressQueue; patch: string | null; onQueue: (q: ProgressQueue) => void; onPatch: (p: string | null) => void; progress: ProgressData | null
@@ -57,11 +61,14 @@ export function InsightFilters({ queue, patch, onQueue, onPatch, progress }: {
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('statsInsights.v2.filters')}>
       <Segmented label={t('statsInsights.v2.queue')} value={queue} onChange={onQueue}
         options={[{ id: 'both', label: t('statsInsights.v2.queueBoth') }, { id: 'soloq', label: 'Solo/Duo' }, { id: 'flex', label: 'Flex' }]} />
-      <label className="sr-only" htmlFor="st-patch">{t('statsInsights.v2.patch')}</label>
-      <select id="st-patch" value={patch ?? ''} onChange={(e) => onPatch(e.target.value || null)} className="h-8 rounded-sm border border-rule-strong bg-transparent px-2 text-[13px] font-medium text-ink-hi">
-        <option value="">{t('statsInsights.v2.patchAll')}</option>
-        {(progress?.patches ?? []).map((p) => <option key={p.patch} value={p.patch}>{p.patch} ({p.games})</option>)}
-      </select>
+      {/* Contre-audit (10/12): the app's select, not the native one. */}
+      <Select value={patch ?? ALL_PATCHES} onValueChange={(v) => onPatch(v === ALL_PATCHES ? null : v)}>
+        <SelectTrigger id="st-patch" aria-label={t('statsInsights.v2.patch')} className="h-8 w-auto gap-2 px-2.5 text-[13px]"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_PATCHES}>{t('statsInsights.v2.patchAll')}</SelectItem>
+          {(progress?.patches ?? []).map((p) => <SelectItem key={p.patch} value={p.patch}>{p.patch} ({p.games})</SelectItem>)}
+        </SelectContent>
+      </Select>
     </div>
   )
 }
@@ -237,12 +244,21 @@ function LeadScatter({ progress }: { progress: ProgressData }) {
   const points = progress.stats.points
   const { ahead, behind } = progress.stats.leadAt15
   const max = Math.max(3000, ...points.map((p) => Math.abs(p.goldDiff15)))
-  const W = 420
+  // Contre-audit (10/12): drawn at the box's pixel width, so the text stays 10-11 px and the points stay round at any size.
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(420)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(Math.max(240, Math.round(el.getBoundingClientRect().width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const x = (g: number) => W / 2 + (g / max) * (W / 2 - 14)
   const rate = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)} %`)
   return (
-    <div>
-      <svg viewBox={`0 0 ${W} 104`} className="w-full" role="img" aria-label={t('statsInsights.v2.leadTitle')}>
+    <div ref={box}>
+      <svg viewBox={`0 0 ${W} 104`} width={W} height={104} className="block max-w-full" role="img" aria-label={t('statsInsights.v2.leadTitle')}>
         <rect x={W / 2} y="14" width={W / 2} height="66" fill="var(--win)" opacity="0.07" />
         <line x1={W / 2} y1="10" x2={W / 2} y2="84" stroke="var(--rule-strong)" />
         <text x={W / 2 - 6} y="10" fontSize="10.5" textAnchor="end" fill="var(--text-low)">{t('statsInsights.v2.leadBehind', { rate: rate(behind.winRate) })}</text>

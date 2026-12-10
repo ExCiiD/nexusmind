@@ -53,7 +53,7 @@ export function ExternalSheet() {
   const label = who === 'opponent' ? them : us
 
   return (
-    <div className="flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="external-sheet">
+    <div className="flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="external-sheet">
       <PageHeader title={view.name} subtitle={t('external.sheet.subtitle', { us, them, n: rows.length, patch: rows[0]?.patch ?? '—' })}>
         <button type="button" className="inline-flex cursor-help items-center gap-1 text-[12px] text-ink-low" title={t('external.sheet.endOfGameHint')} aria-label={`${t('external.sheet.endOfGame')} : ${t('external.sheet.endOfGameHint')}`}>{t('external.sheet.endOfGame')}<Info className="h-3.5 w-3.5" aria-hidden /></button>
         <SeriesActionsInline seriesId={view.id} />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink, MoreHorizontal, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { FollowupResource, TeamFollowup } from './followupTypes'
 import { FitList, LinkChip, Panel, useDayMonth } from './followupUi'
@@ -36,10 +37,13 @@ export function FollowupNotes({ ctx }: { ctx: FollowupCtx }) {
         {ctx.canEdit && (
           <LineComposer placeholder={t('followup.notes.placeholder')} action={t('common.add')} disabled={!ctx.f.can('teamFollowupAddNote')}
             extra={openPoints.length > 0 && (
-              <select value={pointId} onChange={(e) => setPointId(e.target.value)} aria-label={t('followup.notes.linkTo')} className="h-9 w-28 shrink-0 rounded-md border min-[1200px]:w-40 border-rule-strong bg-surface px-2 text-[13px] text-ink">
-                <option value="">{t('followup.notes.noPoint')}</option>
-                {openPoints.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-              </select>
+              <Select value={pointId || 'none'} onValueChange={(v) => setPointId(v === 'none' ? '' : v)}>
+                <SelectTrigger aria-label={t('followup.notes.linkTo')} className="h-9 w-28 shrink-0 text-[13px] min-[1200px]:w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t('followup.notes.noPoint')}</SelectItem>
+                  {openPoints.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
+                </SelectContent>
+              </Select>
             )}
             onSubmit={async (body) => { const ok = await ctx.f.run('teamFollowupAddNote', ctx.groupId, { body, pointId: pointId || null }); if (ok) setPointId(''); return ok }} />
         )}

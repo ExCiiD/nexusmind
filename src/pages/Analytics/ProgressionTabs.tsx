@@ -8,6 +8,7 @@ import { FundamentalFilter } from './FundamentalFilter'
 import { ProgressSummary } from './ProgressSummary'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 type Point = { date: string; fundamentalId: string; score: number }
 type SubTab = 'compare' | 'bilan' | 'skills'
@@ -54,19 +55,22 @@ export function ProgressionTabs({ progressData, kpiPoints, latestDate }: { progr
     { id: 'skills', label: t('analytics.progressTabs.skills') },
   ]
   return (
-    <div className="space-y-3">
-      <div role="tablist" aria-label={t('analytics.progressTabs.label')} className="flex gap-1 border-b border-rule">
+    // Audit v2 (07/12): a full-height column; each sub-tab fills (or scrolls in) the panel under the tab bar.
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div role="tablist" aria-label={t('analytics.progressTabs.label')} className="flex shrink-0 gap-1 border-b border-rule">
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={sub === x.id} onClick={() => setSub(x.id)}
-            className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors', sub === x.id ? 'border-[var(--series-gold)] text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
+            className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors', sub === x.id ? 'border-brand text-ink-hi' : 'border-transparent text-ink-low hover:text-ink')}>
             {x.label}
           </button>
         ))}
         <Link to="/history" className="ml-auto self-center text-[13px] text-ink-low hover:text-ink-hi hover:underline">{t('analytics.progressTabs.history')}</Link>
       </div>
-      {sub === 'compare' && <StatsLandingPage />}
-      {sub === 'bilan' && <BilanTab latest={latest} previous={previous} labelOf={labelOf} latestDate={latestDate} />}
-      {sub === 'skills' && <SkillsTab progressData={progressData} kpiPoints={kpiPoints} latest={latest} previous={previous} labelOf={labelOf} />}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
+        {sub === 'compare' && <StatsLandingPage />}
+        {sub === 'bilan' && <BilanTab latest={latest} previous={previous} labelOf={labelOf} latestDate={latestDate} />}
+        {sub === 'skills' && <SkillsTab progressData={progressData} kpiPoints={kpiPoints} latest={latest} previous={previous} labelOf={labelOf} />}
+      </div>
     </div>
   )
 }
@@ -78,22 +82,27 @@ function BilanTab({ latest, previous, labelOf, latestDate }: { latest: Record<st
     .map((id) => ({ id, d: latest[id] - previous[id] }))
     .filter((m) => Math.abs(m.d) >= 0.05)
     .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+  // Audit v2 (07/12): the summary and the moves side by side, both full height (no empty band under them); the moves on
+  // one column of rows that share the height (two columns past 14).
+  const cols = moved.length > 14 ? 2 : 1
+  const rows = Math.max(1, Math.ceil(moved.length / cols))
+  const hasPrevious = Object.keys(previous).length > 0
   return (
-    <div className="space-y-3">
+    <div className="grid min-h-full gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
       <ProgressSummary latest={latest} previous={previous} labelOf={labelOf} latestDate={latestDate} />
-      {moved.length > 0 && (
-        <section className="rounded-lg border border-rule bg-surface px-3.5 py-3" aria-label={t('analytics.progressTabs.movedTitle')}>
-          <h3 className="t-panel mb-1.5">{t('analytics.progressTabs.movedTitle')} <span className="text-[13px] font-normal text-ink-low">{t('analytics.progressTabs.movedCount', { count: moved.length })}</span></h3>
-          <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="flex flex-col rounded-lg border border-rule bg-surface px-3.5 py-3" aria-label={t('analytics.progressTabs.movedTitle')}>
+        <h3 className="t-panel mb-1.5 shrink-0">{t('analytics.progressTabs.movedTitle')} {moved.length > 0 && <span className="text-[13px] font-normal text-ink-low">{t('analytics.progressTabs.movedCount', { count: moved.length })}</span>}</h3>
+        {moved.length === 0 ? <p className="py-3 text-sm text-ink-low">{t(hasPrevious ? 'analytics.summary.stable' : 'analytics.summary.firstAssessment')}</p> : (
+          <ul className={cn('grid flex-1 gap-x-6', cols === 2 && 'sm:grid-flow-col sm:grid-cols-2')} style={{ gridTemplateRows: `repeat(${rows}, minmax(30px, 1fr))` }}>
             {moved.map((m) => (
-              <li key={m.id} className="flex h-[30px] items-center justify-between gap-2 border-b border-rule text-[13px]">
-                <span className="truncate text-ink">{labelOf(m.id)}</span>
+              <li key={m.id} className="flex items-center justify-between gap-2 border-b border-rule text-[13px]">
+                <span className="truncate text-ink" title={labelOf(m.id)}>{labelOf(m.id)}</span>
                 <span className={cn('shrink-0 font-semibold tabular-nums', m.d > 0 ? 'text-win' : 'text-fatale')}>{m.d > 0 ? '+' : ''}{nf(m.d, 1)}</span>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   )
 }
@@ -126,21 +135,24 @@ function SkillsTab({ progressData, kpiPoints, latest, previous, labelOf }: {
   }, [live, kpiPoints, sessionCount, shownIds, latest, previous])
   const sorted = [...rows].sort((a, b) => Math.abs((b.prev != null ? b.score - b.prev : 0)) - Math.abs((a.prev != null ? a.score - a.prev : 0)))
   const withData = useMemo(() => new Set((live ? kpiPoints : progressData).map((d) => d.fundamentalId)), [live, kpiPoints, progressData])
-  const chip = (on: boolean) => cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', on ? 'border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_12%,transparent)] text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')
+  const chip = (on: boolean) => cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', on ? 'border-brand bg-brand/10 text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-h-full flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <button type="button" aria-pressed={!live} className={chip(!live)} onClick={() => setLive(false)}>{t('analytics.charts.modeBilan')}</button>
         <button type="button" aria-pressed={live} className={chip(live)} onClick={() => setLive(true)}>{t('analytics.charts.modeSession')}</button>
         {live && (
-          <select value={sessionCount} onChange={(e) => setSessionCount(e.target.value as SessionCountOption)} aria-label={t('analytics.compare.sessions')}
-            className="h-8 rounded-full border border-rule bg-transparent px-3 text-[12.5px] text-ink-hi">
-            <option value="current">{t('analytics.charts.sessionCount_current')}</option>
-            <option value="last">{t('analytics.charts.sessionCount_last')}</option>
-            {(['3', '5', '10'] as const).map((n) => <option key={n} value={n}>{t('analytics.charts.sessionCount_n', { count: Number(n) })}</option>)}
-            <option value="all">{t('analytics.charts.sessionCount_all')}</option>
-          </select>
+          // Audit v2 (07/12): the app's select, not the native one.
+          <Select value={sessionCount} onValueChange={(v) => setSessionCount(v as SessionCountOption)}>
+            <SelectTrigger aria-label={t('analytics.compare.sessions')} className="h-8 w-auto gap-2 rounded-full px-3 text-[12.5px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="current">{t('analytics.charts.sessionCount_current')}</SelectItem>
+              <SelectItem value="last">{t('analytics.charts.sessionCount_last')}</SelectItem>
+              {(['3', '5', '10'] as const).map((n) => <SelectItem key={n} value={n}>{t('analytics.charts.sessionCount_n', { count: Number(n) })}</SelectItem>)}
+              <SelectItem value="all">{t('analytics.charts.sessionCount_all')}</SelectItem>
+            </SelectContent>
+          </Select>
         )}
         <details className="relative">
           <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full border border-rule px-3 text-[12.5px] text-ink hover:text-ink-hi">
@@ -152,20 +164,21 @@ function SkillsTab({ progressData, kpiPoints, latest, previous, labelOf }: {
         </details>
       </div>
 
-      <section className="rounded-lg border border-rule bg-surface px-3.5 py-3" aria-label={t('analytics.progressTabs.skillsTitle', { count: sorted.length })}>
-        <h3 className="t-panel mb-1">
+      <section className="flex flex-1 flex-col rounded-lg border border-rule bg-surface px-3.5 py-3" aria-label={t('analytics.progressTabs.skillsTitle', { count: sorted.length })}>
+        <h3 className="t-panel mb-1 shrink-0">
           {t('analytics.progressTabs.skillsTitle', { count: sorted.length })}{' '}
           <span className="text-[12.5px] font-normal text-ink-low">{live ? t('analytics.progressTabs.skillsLegendLive') : t('analytics.progressTabs.skillsLegend')}</span>
         </h3>
         {sorted.length === 0 ? <p className="py-3 text-sm text-ink-low">{t('analytics.charts.noStats')}</p> : (
-          <ul className="grid gap-x-8 lg:grid-flow-col lg:grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(sorted.length / 2)}, auto)` }}>
+          <ul className="grid flex-1 gap-x-8 lg:grid-flow-col lg:grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(sorted.length / 2)}, minmax(30px, auto))` }}>
             {sorted.map((r) => {
               const d = r.prev != null ? r.score - r.prev : 0
               return (
-                <li key={r.id} className="grid h-[30px] grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3rem] items-center gap-3 border-b border-rule text-[13px]">
-                  <span className="truncate text-ink">{labelOf(r.id)}</span>
+                // Contre-audit N8 (10/12): a wider name column from 1280 px, and the name wraps instead of being cut.
+                <li key={r.id} className="grid min-h-[30px] grid-cols-[minmax(0,13rem)_minmax(0,1fr)_3rem] items-center gap-3 border-b border-rule text-[13px] xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_3rem]">
+                  <span className="py-0.5 leading-tight text-ink [overflow-wrap:anywhere]">{labelOf(r.id)}</span>
                   <span className="relative h-2 rounded-full bg-raised" aria-hidden>
-                    <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--series-gold)]" style={{ width: `${Math.max(0, Math.min(100, r.score * 10))}%` }} />
+                    <span className="absolute inset-y-0 left-0 rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, r.score * 10))}%` }} />
                     {r.prev != null && <span className="absolute -inset-y-1 w-0.5 bg-ink-low" style={{ left: `calc(${Math.max(0, Math.min(100, r.prev * 10))}% - 1px)` }} />}
                   </span>
                   <span className={cn('text-right font-semibold tabular-nums', d > 0.05 ? 'text-win' : d < -0.05 ? 'text-fatale' : 'text-ink-hi')}

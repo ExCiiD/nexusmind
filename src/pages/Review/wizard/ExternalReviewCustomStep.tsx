@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Check } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
@@ -10,10 +11,13 @@ interface Props {
   onChange: (partial: Partial<WizardState>) => void
   creating: boolean
   onCreate: () => void
-  /** Override primary button label (e.g. post-game flow) */
+  /** 07/12: shown above the title (the YouTube step's link field); the title then waits for it instead of taking the focus. */
+  lead?: ReactNode
+  /** 07/12: false while the lead is not filled in right (an invalid YouTube link). */
+  canCreate?: boolean
 }
 
-export function ExternalReviewCustomStep({ state, onChange, creating, onCreate }: Props) {
+export function ExternalReviewCustomStep({ state, onChange, creating, onCreate, lead, canCreate = true }: Props) {
   const { t } = useTranslation()
   const toggleObjective = (id: string) => {
     const ids = state.objectiveIds.includes(id)
@@ -32,12 +36,13 @@ export function ExternalReviewCustomStep({ state, onChange, creating, onCreate }
 
   return (
     <div className="space-y-4 pt-1">
+      {lead}
       {/* Title */}
       <div className="space-y-1">
         <label htmlFor="ext-review-title" className="text-xs font-medium text-hextech-text-dim uppercase tracking-wider">{t('externalReview.custom.title')}</label>
         <input
           id="ext-review-title"
-          autoFocus
+          autoFocus={!lead}
           type="text"
           value={state.title}
           onChange={(e) => onChange({ title: e.target.value })}
@@ -74,7 +79,7 @@ export function ExternalReviewCustomStep({ state, onChange, creating, onCreate }
 
       <Button
         onClick={onCreate}
-        disabled={creating || !state.title.trim()}
+        disabled={creating || !state.title.trim() || !canCreate}
         className="w-full"
         size="lg"
       >

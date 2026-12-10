@@ -14,6 +14,7 @@ import { GAME_PLAN_MAX } from '@/lib/analystViews'
 import { ChampIcon, NoticeBanner, ProgressBanner, analystPanel } from './shared'
 import { ControlTiles } from './ObjectivesView'
 import { DraftLogTable } from './DraftLogView'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 /**
  * #40 · 3/3, Coaching → Scouting → « Dossier » (docs/DESIGN_STATE.md § 12), on the Back-end contract
@@ -43,11 +44,13 @@ export function dossierInputOf(view: OpponentDossierView): OpponentDossierInput 
 
 type HeaderData = Pick<OpponentDossierView, 'opponentName' | 'opponentTag' | 'dossier'>
 
-export function DossierHeader({ data, canEdit, onBack, onRefresh, onCopy, onPublish, onUnpublish, busy }: {
+export function DossierHeader({ data, canEdit, onBack, onRefresh, onCancelRefresh, onCopy, onPublish, onUnpublish, busy }: {
   data: HeaderData
   canEdit: boolean
   onBack: () => void
   onRefresh?: () => void
+  /** 10/12 « chargement infini »: stops a running « Actualiser les données ». */
+  onCancelRefresh?: () => void
   onCopy?: () => void
   onPublish?: () => void
   onUnpublish?: () => void
@@ -77,6 +80,7 @@ export function DossierHeader({ data, canEdit, onBack, onRefresh, onCopy, onPubl
         {canEdit && (
           <span className="ml-auto flex flex-wrap gap-2">
             {onRefresh && <Button variant="outline" size="sm" className="gap-1.5" onClick={onRefresh} disabled={busy}><RefreshCw className={cn('h-3.5 w-3.5', busy && 'animate-spin')} />{t('analyst.dossier.refresh')}</Button>}
+            {onCancelRefresh && <CancelLoadButton busy={!!busy} onCancel={onCancelRefresh} />}
             {onCopy && <Button variant="outline" size="sm" className="gap-1.5" onClick={onCopy}><ClipboardCopy className="h-3.5 w-3.5" />{t('analyst.dossier.copy')}</Button>}
             {published
               ? onUnpublish && <Button variant="outline" size="sm" className="gap-1.5" onClick={onUnpublish} disabled={busy}><EyeOff className="h-3.5 w-3.5" />{t('analyst.dossier.unpublish')}</Button>
@@ -255,12 +259,13 @@ export type DossierState =
   | { kind: 'error'; cause: string }
   | { kind: 'ready'; view: OpponentDossierView }
 
-export function DossierView({ state, canEdit, onBack, onRetry, onRefresh, onCopy, onPublish, onUnpublish, onSave, onAddPlayers, onFixPlayer }: {
+export function DossierView({ state, canEdit, onBack, onRetry, onRefresh, onCancelRefresh, onCopy, onPublish, onUnpublish, onSave, onAddPlayers, onFixPlayer }: {
   state: DossierState
   canEdit: boolean
   onBack: () => void
   onRetry?: () => void
   onRefresh?: () => void
+  onCancelRefresh?: () => void
   onCopy?: () => void
   onPublish?: () => void
   onUnpublish?: () => void
@@ -280,7 +285,7 @@ export function DossierView({ state, canEdit, onBack, onRetry, onRefresh, onCopy
   const header = state.kind === 'ready' ? state.view : state.header
   return (
     <div className="space-y-4">
-      <DossierHeader data={header} canEdit={canEdit} onBack={onBack} onRefresh={onRefresh} onCopy={onCopy} onPublish={onPublish} onUnpublish={onUnpublish} busy={state.kind === 'loading'} />
+      <DossierHeader data={header} canEdit={canEdit} onBack={onBack} onRefresh={onRefresh} onCancelRefresh={onCancelRefresh} onCopy={onCopy} onPublish={onPublish} onUnpublish={onUnpublish} busy={state.kind === 'loading'} />
       {state.kind === 'loading' && (
         <>
           {/* total 0: one call whose progress is not known (first load, or « Actualiser les données »). */}

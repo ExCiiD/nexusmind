@@ -4,7 +4,7 @@ import { AlertTriangle, HeartPulse, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { PipScale, Stepper } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { collabErrorKey, type Group } from '@/lib/collab'
 import { canReadWellbeing, playsInGroup } from '@/lib/permissions'
@@ -12,11 +12,13 @@ import { computeEnergyWinrateCorrelation, computeMoodDeclineAlert } from '@/lib/
 import type { WellbeingCheckin } from '@/lib/wellbeing'
 import type { NameOf } from '@/hooks/useCollab'
 import { useWellbeingConsent } from '@/hooks/useWellbeingConsent'
+import { useWellbeingScaleMin } from '@/hooks/useWellbeingScaleMin'
+import { cn } from '@/lib/utils'
 import { WellbeingConsentDialog } from '@/components/Wellbeing/WellbeingConsentDialog'
+import { WellbeingSharePreview } from '@/components/Wellbeing/WellbeingSharePreview'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, userKey } from '@/lib/groupQueries'
 
-const SCALE = [1, 2, 3, 4, 5]
 const NO_CHECKINS: WellbeingCheckin[] = []
 const NO_GAMES: Array<{ win: boolean; gameEndAt: number | string | null }> = []
 
@@ -28,16 +30,18 @@ export function WellbeingSection({ groups, myUserId, nameOf }: Props) {
   // #39: only staff whose main role is not player read the shared wellbeing (private.can_read_wellbeing).
   const staffGroups = groups.filter((g) => canReadWellbeing(g.myRole, g.myStaffRoles, g.myAlsoPlays === true))
 
+  // Audit v2 (07/12, 300-330 px empty at 1440 / 1920): the card fills the tab, the team's wellbeing takes the rest of
+  // the height (one tile a player with the recent trend), scrolling inside when the roster is long.
   return (
-    <Card>
-      <CardHeader>
+    <Card className="flex h-full min-h-0 flex-col">
+      <CardHeader className="shrink-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <HeartPulse className="h-5 w-5 text-hextech-gold" />{t('wellbeing.title', { defaultValue: 'Wellbeing' })}
         </CardTitle>
         <CardDescription>{t('wellbeing.desc', { defaultValue: 'A quick, optional check-in before a session — private unless you opt in to share it with a group\'s staff.' })}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <MyCheckin myUserId={myUserId} />
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-4">
+        <div className="shrink-0"><MyCheckin myUserId={myUserId} /></div>
         {staffGroups.length > 0 && <TeamWellbeing staffGroups={staffGroups} nameOf={nameOf} />}
       </CardContent>
     </Card>
@@ -53,6 +57,8 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
   const [sleep, setSleep] = useState('3')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  // Audit v2 B3: 0 only once the server accepts it.
+  const scaleMin = useWellbeingScaleMin()
   // Consent to storing check-ins (privacy policy v0.3 § 3 bis): asked before
   // the first one is saved, and from users who already have some without it.
   const { granted, loading: consentLoading, available: consentApi, set: setConsent } = useWellbeingConsent()
@@ -86,10 +92,11 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
   const saveCheckin = async () => {
     setSaving(true)
     try {
-      await window.api.wellbeingAddCheckin({ energy: Number(energy), mood: Number(mood), sleep: Number(sleep), note: note.trim() || null })
+      const saved = await window.api.wellbeingAddCheckin({ energy: Number(energy), mood: Number(mood), sleep: Number(sleep), note: note.trim() || null })
       setNote('')
       await load()
-      toast({ title: t('wellbeing.saved', { defaultValue: 'Check-in saved' }), variant: 'gold' })
+      // Audit v2 B3: a server still on 1-5 got 1 instead of 0; the check-in is saved, the player is told.
+      toast({ title: t(saved && saved.zeroRaised ? 'wellbeingAlerts.zeroRaised' : 'wellbeing.saved', { defaultValue: 'Check-in saved' }), variant: 'gold' })
     } catch (err) {
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })
     } finally {
@@ -102,27 +109,30 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
   return (
     <div className="space-y-3 rounded-lg border border-hextech-border-dim p-3">
       <h4 className="text-sm font-medium text-hextech-text-bright">{t('wellbeing.myCheckin', { defaultValue: 'Quick check-in' })}</h4>
-      <div className="flex flex-wrap gap-3">
+      {/* 06/12 (user: « arrêter d'utiliser des formulaires génériques »): three pip meters instead of 1-5 dropdowns. */}
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
         {([
-          ['energy', energy, setEnergy, 'wellbeing.energy'],
-          ['mood', mood, setMood, 'wellbeing.mood'],
-          ['sleep', sleep, setSleep, 'wellbeing.sleep'],
-        ] as const).map(([key, value, setter, label]) => (
-          <label key={key} className="flex items-center gap-2 text-sm text-hextech-text">
-            {t(label, { defaultValue: key })}
-            <Select value={value} onValueChange={setter}>
-              <SelectTrigger aria-label={t('a11y.scoreValue')} className="w-16"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {SCALE.map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </label>
+          ['energy', energy, setEnergy, 'wellbeing.energy', 'Energy'],
+          ['mood', mood, setMood, 'wellbeing.mood', 'Mood'],
+          ['sleep', sleep, setSleep, 'wellbeing.sleep', 'Sleep'],
+        ] as const).map(([key, value, setter, label, k]) => (
+          <PipScale key={key} id={`checkin-${key}`} min={scaleMin} label={t(label, { defaultValue: key })} value={Number(value)} onChange={(v) => setter(String(v))}
+            lowLabel={t(`wellbeing.scale${k}Low`)} highLabel={t(`wellbeing.scale${k}High`)} />
         ))}
       </div>
-      <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} maxLength={500} placeholder={t('wellbeing.notePlaceholder', { defaultValue: 'Anything to add? (optional)' })} />
-      <Button size="sm" onClick={save} disabled={saving || (consentApi && consentLoading)}>
-        {saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('wellbeing.save', { defaultValue: 'Log check-in' })}
-      </Button>
+      {/* 07/12: 0-5 (0 = au plus bas); a low or a 0 shows what each group's staff will see, before saving. */}
+      <WellbeingSharePreview energy={Number(energy)} mood={Number(mood)} sleep={Number(sleep)} />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="min-w-0 flex-1 space-y-1">
+          <span className="block text-xs font-medium text-ink-low">{t('wellbeing.scaleNoteLabel')}</span>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} maxLength={500}
+            className="min-h-[38px] resize-none border-rule-strong bg-ground/50 focus-visible:border-brand"
+            placeholder={t('wellbeing.notePlaceholder', { defaultValue: 'Anything to add? (optional)' })} />
+        </label>
+        <Button onClick={save} disabled={saving || (consentApi && consentLoading)} className="h-[38px] shrink-0 gap-1.5 px-5 font-semibold">
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <HeartPulse className="h-3.5 w-3.5" aria-hidden />}{t('wellbeing.save', { defaultValue: 'Log check-in' })}
+        </Button>
+      </div>
 
       {correlation && (correlation.lowEnergyGames > 0 || correlation.otherGames > 0) && (
         <p className="text-xs text-hextech-text-dim">
@@ -215,43 +225,60 @@ function TeamWellbeing({ staffGroups, nameOf }: { staffGroups: Group[]; nameOf: 
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-hextech-border-dim p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-[220px] flex-1 flex-col gap-2 rounded-lg border border-hextech-border-dim p-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-medium text-hextech-text-bright">{t('wellbeing.team', { defaultValue: 'Team wellbeing' })}</h4>
       </div>
       {loadThreshold !== null && (
-        <label className="flex items-center gap-2 text-xs text-hextech-text-dim">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-hextech-text-dim">
           {t('wellbeing.loadThresholdLabel', { defaultValue: 'Alert staff when a player (sharing both stats & wellbeing) plays more than' })}
-          <input
-            type="number" min={1} max={100} value={loadThreshold} disabled={savingThreshold}
-            onChange={(e) => setLoadThreshold(Number(e.target.value))}
-            onBlur={(e) => saveThreshold(Number(e.target.value))}
-            className="w-16 rounded border border-hextech-border-dim bg-hextech-elevated px-1.5 py-0.5 text-center text-hextech-text"
-          />
+          <Stepper label={t('wellbeing.loadThresholdLabel', { defaultValue: 'Load threshold' })} value={loadThreshold} min={1} max={100} suffix="h"
+            disabled={savingThreshold} onChange={setLoadThreshold} onCommit={(v) => { void saveThreshold(v) }} />
           {t('wellbeing.loadThresholdSuffix', { defaultValue: 'h/week with a declining mood.' })}
-        </label>
+        </div>
       )}
       {byPlayer === null ? (
         <Loader2 className="h-4 w-4 animate-spin text-hextech-text-dim" />
       ) : byPlayer.size === 0 ? (
         <p className="text-xs text-hextech-text-dim">{t('wellbeing.noShared', { defaultValue: 'No player has shared their wellbeing check-ins in this group yet.' })}</p>
       ) : (
-        <ul className="space-y-1">
+        <div className="xl:relative xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+        <ul className="grid min-h-full auto-rows-[minmax(116px,1fr)] gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="team-wellbeing" /* audit 10/12: under 1280 px only the page panel scrolls */>
           {[...byPlayer.entries()].map(([userId, checkins]) => {
             const alert = computeMoodDeclineAlert(checkins)
             const latest = checkins[0]
+            // The last check-ins, oldest first: the trend under each figure (it is what the « declining » alert reads).
+            const recent = checkins.slice(0, 10).reverse()
             return (
-              <li key={userId} className="flex items-center justify-between text-sm text-hextech-text">
-                <span>{nameOf(userId)} — {t('wellbeing.energyShort', { defaultValue: 'E' })}{latest.energy} {t('wellbeing.moodShort', { defaultValue: 'M' })}{latest.mood} {t('wellbeing.sleepShort', { defaultValue: 'S' })}{latest.sleep}</span>
-                {alert && (
-                  <span className="flex items-center gap-1 rounded bg-[#E24C3A]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#E24C3A]">
-                    <AlertTriangle className="h-3 w-3" />{t('wellbeing.moodDeclining', { defaultValue: 'Mood declining' })}
-                  </span>
-                )}
+              <li key={userId} className={cn('flex min-w-0 flex-col gap-2 rounded-md border bg-ground/40 px-3 py-2.5', alert ? 'border-grave/50' : 'border-rule')}>
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-ink-hi">{nameOf(userId)}</span>
+                  {alert && (
+                    <span className="flex shrink-0 items-center gap-1 rounded bg-grave/10 px-1.5 py-0.5 text-[10px] font-medium text-grave">
+                      <AlertTriangle className="h-3 w-3" aria-hidden />{t('wellbeing.moodDeclining', { defaultValue: 'Mood declining' })}
+                    </span>
+                  )}
+                </div>
+                <div className="grid flex-1 grid-cols-3 gap-3">
+                  {(['energy', 'mood', 'sleep'] as const).map((k) => (
+                    <div key={k} className="flex min-w-0 flex-col">
+                      <span className="text-[11px] text-ink-low">{t(`wellbeing.${k}`)}</span>
+                      <span className="font-condensed text-xl font-extrabold leading-tight tabular-nums text-ink-hi">{latest[k]}<span className="text-xs font-semibold text-ink-low">/5</span></span>
+                      <span role="img" className="mt-2 flex min-h-6 flex-1 items-end gap-1"
+                        aria-label={t('wellbeing.recentTrend', { label: t(`wellbeing.${k}`), values: recent.map((c) => c[k]).join(', ') })}>
+                        {recent.map((c) => (
+                          <i key={c.id} className={cn('block min-w-0 max-w-[14px] flex-1 rounded-[2px]', c[k] <= 2 ? 'bg-grave/70' : 'bg-[var(--series-gold)] opacity-70')}
+                            style={{ height: `${Math.max(8, (c[k] / 5) * 100)}%` }} />
+                        ))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </li>
             )
           })}
         </ul>
+        </div>
       )}
     </div>
   )

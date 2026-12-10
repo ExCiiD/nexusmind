@@ -1,6 +1,10 @@
 import { sb, currentUserId } from './supabase'
 import * as core from '@/lib/tournamentsCore'
+import { bracketProxyGet } from '@/lib/bracketImportCore'
 import type { TournamentsApi } from '@/lib/tournaments'
+
+/** The Worker that also serves the bracket import's read-only route (cloudflare/riot-proxy, /bracket/...). */
+const PROXY_BASE = ((import.meta.env.WEB_RIOT_PROXY_URL as string | undefined) ?? '').trim().replace(/\/+$/, '')
 
 /**
  * Lot 26 on the web: tournaments and trophy rooms, the same core as the desktop (electron/main/ipc/tournaments.ipc.ts).
@@ -12,6 +16,7 @@ export const tournamentsWebApi: TournamentsApi = {
   tournamentDeleteSeries: (seriesId) => core.deleteSeries(sb, seriesId),
   tournamentUploadLogo: (groupId, image) => core.uploadTournamentLogo(sb, groupId, image),
   tournamentSave: (groupId, tournamentId, input) => core.saveTournament(sb, groupId, tournamentId, input),
+  tournamentsServerV2: () => core.hasTournamentsV2(sb),
   tournamentDelete: (tournamentId) => core.deleteTournament(sb, tournamentId),
   tournamentSetReminder: (tournamentId, weekday, hour) => core.setReminder(sb, tournamentId, weekday, hour),
   tournamentSaveTeam: (tournamentId, teamId, input) => core.saveTeam(sb, tournamentId, teamId, input),
@@ -24,6 +29,7 @@ export const tournamentsWebApi: TournamentsApi = {
   tournamentComputeResult: (matchId) => core.computeResult(sb, matchId),
   tournamentSkipWeek: (tournamentId, weekKey) => core.skipWeek(sb, tournamentId, weekKey),
   tournamentFinish: (tournamentId, placeFrom, placeTo) => core.finishTournament(sb, tournamentId, placeFrom, placeTo),
+  tournamentImportGet: async (path, range) => bracketProxyGet(PROXY_BASE, (await sb.auth.getSession()).data.session?.access_token ?? null, path, range),
   trophiesOf: (userId) => core.trophiesOf(sb, userId),
   trophiesSetPublic: (isPublic) => core.setTrophiesPublic(sb, isPublic),
   trophiesGetPublic: async () => core.getTrophiesPublic(sb, await currentUserId()),

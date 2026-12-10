@@ -108,6 +108,8 @@ export const userUpdateSchema = z
     autoYoutubeUpload: z.object({ enabled: z.boolean(), visibility: z.enum(['public', 'unlisted', 'private']), audio: z.enum(['all', 'none']) }).partial().strip().nullable(),
     /** Lot 25 (04/12/2026): the clock format, 12 h / 24 h / the language's (synced UserPreference); null = default. */
     clockFormat: z.enum(['auto', '24h', '12h']).nullable(),
+    /** 10/12 « Traitement du micro »: gate + compressor on the recorded mic (synced UserPreference); null = default (on, medium). */
+    micProcessing: z.object({ enabled: z.boolean(), intensity: z.enum(['light', 'medium', 'strong']) }).partial().strip().nullable(),
   })
   .partial()
   .strip()

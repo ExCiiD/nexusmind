@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carte MVP du tournoi · exemple</title>
+<style>
+  @font-face { font-family: 'Sofia Sans'; src: url('./sofia-sans-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Big Shoulders Display'; src: url('./big-shoulders-display.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --void: #07080C; --slate: #0E1118; --ivory: #F4F6FA; --steel: #6E7891; --gold: #E5A93C; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: radial-gradient(ellipse at 50% 30%, #11151F 0%, var(--void) 70%); color: var(--ivory); font: 14px/1.45 'Sofia Sans', system-ui, sans-serif; padding: 36px 40px 44px;} .row{ padding-top: 40px; }
+  h1 { font: 800 34px 'Big Shoulders Display'; text-transform: uppercase; letter-spacing: .01em; }
+  .lead { color: var(--steel); margin: 4px 0 30px; max-width: 980px; }
+  .row { display: flex; gap: 34px; align-items: flex-end; justify-content: center; }
+  .slot { width: 280px; text-align: center; }
+  .slot .cap { margin-top: 30px; font-size: 13px; color: var(--steel); }
+  .slot .cap b { display: block; color: var(--ivory); font-size: 14px; }
+
+  /* The card: 4:7, obsidian frame, procedural veins in an SVG overlay. */
+  .card { position: relative; width: 280px; aspect-ratio: 4 / 7; border-radius: 16px; overflow: visible; --t: #E5A93C; }
+  .frame { position: absolute; inset: 0; border-radius: 16px;
+    background: linear-gradient(145deg, #1a1d26 0%, #07080c 38%, #12141b 62%, #050608 100%);
+    box-shadow: 0 0 0 1px #000, 0 24px 60px -20px color-mix(in oklab, var(--t) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.12); }
+  .art { position: absolute; inset: 14px; border-radius: 9px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, color-mix(in oklab, var(--t) 38%, #0b0d14) 0%, #07080C 72%); }
+  .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(7,8,12,.96) 0%, rgba(7,8,12,.55) 26%, transparent 48%); }
+  .beam { position: absolute; left: 50%; top: -10%; width: 46%; height: 90%; transform: translateX(-50%);
+    background: linear-gradient(to bottom, color-mix(in oklab, var(--t) 55%, transparent), transparent 80%); filter: blur(14px); opacity: .55; }
+  .embers { position: absolute; inset: 0; }
+  /* Skin: overflows the top of the frame (hors cadre). */
+  .skinbox { position: absolute; left: 14px; right: 14px; top: -34px; bottom: 34%; z-index: 3; overflow: hidden; clip-path: inset(0 0 0 0 round 0 0 9px 9px); -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, #000 82%, transparent 100%); }
+  .skin { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: 118%; transform: translateX(-50%); object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+  .veins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .inner { position: absolute; inset: 14px; border-radius: 9px; border: 1px solid color-mix(in oklab, var(--t) 70%, transparent); z-index: 4; pointer-events: none; }
+  .holo { position: absolute; inset: 0; border-radius: 16px; z-index: 5; pointer-events: none; mix-blend-mode: color-dodge; opacity: 0;
+    background: linear-gradient(var(--ha, 115deg), transparent 20%, rgba(255,90,200,.35) 34%, rgba(90,220,255,.35) 46%, rgba(255,230,120,.35) 58%, transparent 72%); }
+  .card.prism .holo { opacity: .55; }
+  .card.prism .frame { background: linear-gradient(145deg, #1d2030 0%, #08090f 40%, #151827 64%, #06070b 100%); }
+  .text { position: absolute; left: 14px; right: 14px; bottom: 74px; z-index: 4; text-align: center; }
+  .text .kicker { font: 700 11px 'Sofia Sans'; letter-spacing: .22em; text-transform: uppercase; color: var(--t); }
+  .text .name { font: 800 34px/1 'Big Shoulders Display'; text-transform: uppercase; margin-top: 3px; }
+  .text .tour { font-size: 12px; color: #C8CEDB; margin-top: 3px; }
+  .serial { position: absolute; z-index: 4; left: 0; right: 0; bottom: 40px; font: 600 9.5px 'Consolas', monospace; letter-spacing: .14em; color: color-mix(in oklab, var(--t) 80%, #fff); text-align: center; opacity: .9; }
+  /* Seal: astride the bottom edge of the art. */
+  .seal { position: absolute; z-index: 6; bottom: -14px; width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, color-mix(in oklab, var(--t) 85%, #fff) 0%, var(--t) 45%, color-mix(in oklab, var(--t) 55%, #000) 100%);
+    box-shadow: 0 0 0 2px #07080C, 0 0 0 3px color-mix(in oklab, var(--t) 80%, transparent), 0 6px 16px rgba(0,0,0,.6), 0 0 22px color-mix(in oklab, var(--t) 50%, transparent);
+    display: grid; place-items: center; }
+  .seal svg { width: 26px; height: 26px; }
+  .seal.left { left: 28px; } .seal.center { left: calc(50% - 23px); } .seal.right { right: 28px; }
+  .card.crowned .frame { box-shadow: 0 0 0 1px #000, 0 0 0 4px color-mix(in oklab, var(--t) 70%, #000), 0 24px 60px -16px color-mix(in oklab, var(--t) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.14); }
+  .edition { position: absolute; z-index: 6; top: 22px; left: 22px; font: 700 9.5px 'Sofia Sans'; letter-spacing: .16em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 99px; background: rgba(7,8,12,.75); border: 1px solid color-mix(in oklab, var(--t) 70%, transparent); color: var(--t); }
+  .stars { position: absolute; z-index: 6; top: 22px; right: 22px; color: var(--t); font-size: 12px; letter-spacing: 2px; }
+
+  /* Back side */
+  .back .frame { background: linear-gradient(160deg, #10131b 0%, #07080c 55%, #0c0e15 100%); }
+  .back .grid { position: absolute; inset: 14px; border-radius: 9px; overflow: hidden;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 18px 18px; }
+  .back .content { position: absolute; inset: 30px 26px; z-index: 4; display: flex; flex-direction: column; }
+  .back .head { text-align: center; }
+  .back .head .k { font: 700 10px 'Sofia Sans'; letter-spacing: .22em; color: var(--t); text-transform: uppercase; }
+  .back .head .n { font: 800 26px/1.05 'Big Shoulders Display'; text-transform: uppercase; margin-top: 4px; }
+  .back .head .d { font-size: 11.5px; color: var(--steel); margin-top: 2px; }
+  .back .stats { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .back .stat { background: rgba(14,17,24,.85); border: 1px solid #1f2533; border-radius: 8px; padding: 8px 10px; text-align: left; }
+  .back .stat small { display: block; color: var(--steel); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+  .back .stat b { font: 700 18px 'Consolas', monospace; color: var(--ivory); }
+  .back .stat.hl b { color: var(--t); }
+  .back .best { margin-top: 10px; background: rgba(14,17,24,.85); border: 1px solid color-mix(in oklab, var(--t) 40%, #1f2533); border-radius: 8px; padding: 9px 10px; text-align: left; font-size: 12px; }
+  .back .best small { display: block; color: var(--steel); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+  .back .foot { margin-top: auto; text-align: center; font: 600 9.5px 'Consolas', monospace; letter-spacing: .14em; color: color-mix(in oklab, var(--t) 80%, #fff); }
+  .legend { margin: 34px auto 0; max-width: 1240px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .legend div { background: var(--slate); border: 1px solid #1c2230; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: #C8CEDB; }
+  .legend b { color: var(--gold); display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+  <h1>Carte MVP du tournoi · exemple</h1>
+  <p class="lead">Maquette générée en code : la même base, mais chaque carte a son propre motif de veines d'or, calculé à partir de la graine (tournoi + joueur), la couleur de son tournoi, le champion joué et son édition. Les cadres Midjourney (kintsugi) remplaceront le cadre dessiné ici en dégradés.</p>
+  <div class="row" id="row"></div>
+  <div class="legend">
+    <div><b>Graine</b>tournoi + joueur : la carte est toujours redessinée pareil, et jamais deux cartes ne se ressemblent.</div>
+    <div><b>Veines d'or</b>motif de fractures calculé par carte, teinté à la couleur du tournoi.</div>
+    <div><b>Édition</b>standard, invaincu (prismatique), couronnée (MVP et vainqueur), étoiles de série.</div>
+    <div><b>Hors cadre</b>le skin dépasse en haut du cadre, ce que les cartes du Lobby ne font jamais.</div>
+  </div>
+<script>
+// Seeded PRNG (mulberry32) from a string.
+function seedOf(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19) } return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); let t = (h ^= h >>> 16) >>> 0; t += 0x6D2B79F5; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296 } }
+
+// Kintsugi veins: cracks start on the frame edge and wander inward, branching; drawn twice (glow + core).
+function veins(rand, color, W = 280, H = 490) {
+  const paths = []
+  const n = 5 + Math.floor(rand() * 4)
+  for (let k = 0; k < n; k++) {
+    const side = Math.floor(rand() * 4)
+    let x = side === 0 ? rand() * W : side === 1 ? W : side === 2 ? rand() * W : 0
+    let y = side === 0 ? 0 : side === 1 ? rand() * H : side === 2 ? H : rand() * H
+    let a = Math.atan2(H / 2 - y, W / 2 - x) + (rand() - .5) * 1.2
+    const len = 6 + Math.floor(rand() * 10)
+    let d = `M${x.toFixed(1)},${y.toFixed(1)}`
+    for (let i = 0; i < len; i++) {
+      a += (rand() - .5) * 0.9
+      const step = 9 + rand() * 16
+      x += Math.cos(a) * step; y += Math.sin(a) * step
+      // Stay on the frame band and the lower half of the art (keep the skin readable).
+      d += ` L${x.toFixed(1)},${y.toFixed(1)}`
+      if (rand() < 0.22) {
+        let bx = x, by = y, ba = a + (rand() < .5 ? 1 : -1) * (0.6 + rand() * 0.7), bd = `M${bx.toFixed(1)},${by.toFixed(1)}`
+        for (let j = 0; j < 3 + Math.floor(rand() * 3); j++) { ba += (rand() - .5) * .8; const s = 6 + rand() * 10; bx += Math.cos(ba) * s; by += Math.sin(ba) * s; bd += ` L${bx.toFixed(1)},${by.toFixed(1)}` }
+        paths.push({ d: bd, w: 0.8 + rand() * .6 })
+      }
+    }
+    paths.push({ d, w: 1.1 + rand() * 1.3 })
+  }
+  const body = paths.map((p) => `<path d="${p.d}" stroke="${color}" stroke-width="${(p.w * 3.2).toFixed(2)}" opacity=".28" filter="url(#b)"/><path d="${p.d}" stroke="${color}" stroke-width="${p.w.toFixed(2)}"/><path d="${p.d}" stroke="#FFF3D6" stroke-width="${(p.w * .35).toFixed(2)}" opacity=".7"/>`).join('')
+  // Mask: veins live on the frame band and the bottom of the art only.
+  return `<svg class="veins" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><filter id="b"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <mask id="m"><rect width="${W}" height="${H}" fill="white"/><rect x="26" y="26" width="${W - 52}" height="${H * 0.62}" rx="8" fill="black"/><rect x="40" y="${H - 190}" width="${W - 80}" height="150" rx="10" fill="black"/></mask></defs><g mask="url(#m)">${body}</g></svg>`
+}
+function embers(rand, color) {
+  let s = ''
+  const n = 14 + Math.floor(rand() * 18)
+  for (let i = 0; i < n; i++) s += `<circle cx="${(rand() * 100).toFixed(1)}%" cy="${(20 + rand() * 60).toFixed(1)}%" r="${(0.6 + rand() * 1.6).toFixed(2)}" fill="${color}" opacity="${(0.3 + rand() * .6).toFixed(2)}"/>`
+  return `<svg class="embers" width="100%" height="100%">${s}</svg>`
+}
+const CROWN = '<svg viewBox="0 0 24 24" fill="none" stroke="#1A1206" stroke-width="2" stroke-linejoin="round"><path d="M3 18h18M4 16l-1-9 5 4 4-6 4 6 5-4-1 9z"/></svg>'
+
+const CARDS = [
+  { player: 'Kaito', champ: 'TwistedFate_9', tour: 'Ligue Nova · Div 2', date: '5 oct. → 16 déc. 2026 · 10 semaines', color: '#E5A93C', serial: 'MVP · 001', edition: null, games: '14 / 16', mvp: '58,4', kda: '5,12', wr: '71 %', best: 'Semaine 6 vs Kryptos · 9/1/14 · TF' },
+  { player: 'Vexa', champ: 'XinZhao_5', tour: 'Coupe Hextech', date: '3 → 4 déc. 2026 · 2 jours', color: '#4DA3FF', serial: 'MVP · 002', edition: 'Invaincu', games: '7 / 7', mvp: '61,0', kda: '6,40', wr: '100 %', best: 'Finale vs Obsidian Five · 11/2/9 · Xin Zhao' },
+  { player: 'Nyra', champ: 'Jayce_34', tour: 'Nova Open #5', date: '12 → 13 déc. 2026 · 2 jours', color: '#A855F7', serial: 'MVP · 003', edition: 'Couronnée', stars: 2, games: '9 / 10', mvp: '63,7', kda: '7,05', wr: '89 %', best: 'Demi-finale vs KCB Academy · 12/0/7 · Jayce' },
+]
+
+const row = document.getElementById('row')
+for (const c of CARDS) {
+  const rand = seedOf(c.tour + '|' + c.player)
+  const sealPos = ['left', 'center', 'right'][Math.floor(rand() * 3)]
+  const ha = Math.floor(80 + rand() * 80) + 'deg'
+  const cls = ['card', c.edition === 'Invaincu' ? 'prism' : '', c.edition === 'Couronnée' ? 'crowned' : ''].join(' ')
+  row.insertAdjacentHTML('beforeend', `<div class="slot"><div class="${cls}" style="--t:${c.color};--ha:${ha}">
+    <div class="frame"></div><div class="art"><div class="beam"></div>${embers(rand, c.color)}</div>
+    ${veins(rand, c.color)}<div class="inner"></div>
+    <div class="skinbox"><img class="skin" src="img/${c.champ}.webp" alt=""></div>
+    <div class="text"><div class="kicker">MVP du tournoi</div><div class="name">${c.player}</div><div class="tour">${c.tour}</div></div>
+    <div class="serial">${c.serial} · ${c.date.split(' · ')[0]}</div>
+    <div class="seal ${sealPos}">${CROWN}</div>
+    ${c.edition ? `<div class="edition">${c.edition}</div>` : ''}${c.stars ? `<div class="stars">${'★'.repeat(c.stars)}</div>` : ''}
+    <div class="holo"></div></div><div class="cap"><b>${c.edition ?? 'Standard'}</b>${c.tour}</div></div>`)
+}
+// The back of the first card.
+{
+  const c = CARDS[0], rand = seedOf(c.tour + '|' + c.player)
+  row.insertAdjacentHTML('beforeend', `<div class="slot"><div class="card back" style="--t:${c.color}">
+    <div class="frame"></div><div class="grid"></div>${veins(rand, c.color)}<div class="inner"></div>
+    <div class="content"><div class="head"><div class="k">MVP du tournoi</div><div class="n">${c.player}</div><div class="d">${c.tour}<br>${c.date}</div></div>
+      <div class="stats"><div class="stat hl"><small>Score MVP moy.</small><b>${c.mvp}</b></div><div class="stat"><small>Games</small><b>${c.games}</b></div>
+      <div class="stat"><small>KDA</small><b>${c.kda}</b></div><div class="stat"><small>Victoires</small><b>${c.wr}</b></div></div>
+      <div class="best"><small>Meilleur match</small>${c.best}</div>
+      <div class="foot">${c.serial} · ASCEND</div></div></div><div class="cap"><b>Verso</b>la fiche de stats du tournoi</div></div>`)
+}
+</script>
+</body>
+</html>

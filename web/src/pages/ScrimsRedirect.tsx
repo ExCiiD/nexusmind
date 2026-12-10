@@ -18,7 +18,7 @@ export function ScrimsRedirect() {
   useEffect(() => {
     let alive = true
     const go = (eventId: string | null) => {
-      if (alive) navigate(eventId ? `/management?tab=planning&event=${encodeURIComponent(eventId)}` : '/management?tab=planning', { replace: true })
+      if (alive) navigate(eventId ? `/planning?event=${encodeURIComponent(eventId)}` : '/planning', { replace: true })
     }
     if (!scrimId) { go(null); return }
     scrimCalendarEventId(scrimId).then(go, () => go(null))

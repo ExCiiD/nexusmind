@@ -6,6 +6,19 @@ import { formatMs } from '@/lib/mediaCore'
 
 export type SideTab = 'notes' | 'mistakes' | 'bookmarks'
 
+/** A page's own tab after Notes · Erreurs · Repères (the record player's Clips and Partager, audit v2 07/12). */
+export interface SideExtraTab {
+  id: string
+  /** The tab's visible label (an icon and a count fit the 248 px panel); `title` names it. */
+  label: ReactNode
+  title: string
+  content: ReactNode
+  /** Its lines again under another tab's (the « rest » of the panel); none: it is not repeated. */
+  restContent?: ReactNode
+  /** The count shown in its « rest » heading. */
+  count?: number
+}
+
 /** One annotated line: time, glyph, fact, and its sub-line (« Critique · toi »). */
 export interface SideRow {
   id: string
@@ -36,10 +49,10 @@ export function tabArrows<T extends string>(ids: readonly T[], current: T, selec
     document.getElementById(idPrefix + next)?.focus()
   }
 }
-function readTab(): SideTab {
+function readTab(): string {
   try {
     const v = localStorage.getItem(TAB_KEY)
-    if (v === 'notes' || v === 'mistakes' || v === 'bookmarks') return v
+    if (v) return v
   } catch { /* per-device convenience */ }
   return 'mistakes'
 }
@@ -50,25 +63,32 @@ function readTab(): SideTab {
  * the × on hover deletes; a note's text is edited in place. While the detected mistakes are on their way
  * (« replay instantané »), the Erreurs tab says so over empty lines. The chosen tab is kept per device.
  */
-export function RecordSidePanel({ side, rows, counts, mistakesPending, dialog, onHide }: {
+export function RecordSidePanel({ side, rows, counts, mistakesPending, dialog, onHide, extraTabs = [], baseTabs = SIDE_TABS, hideLabel }: {
   side: 'left' | 'right'
   rows: Record<SideTab, SideRow[]>
   counts: Record<SideTab, number | null>
   mistakesPending?: boolean
   /** The open pop-over's tab: the panel shows it while it is open (E → Erreurs, B → Repères, N → Notes). */
   dialog?: SideTab | null
-  onHide: () => void
+  onHide?: () => void
+  /** Tabs after the base ones (the record player's Clips · Partager): their content scrolls in the same panel. */
+  extraTabs?: SideExtraTab[]
+  /** The base tabs shown (none on a YouTube-only recording). */
+  baseTabs?: SideTab[]
+  hideLabel?: string
 }) {
   const { t } = useTranslation()
-  const [picked, setPicked] = useState<SideTab>(readTab)
-  const tab = dialog ?? picked
-  const pick = (next: SideTab) => {
+  const [picked, setPicked] = useState<string>(readTab)
+  const ids = [...baseTabs, ...extraTabs.map((x) => x.id)]
+  const tab = dialog ?? (ids.includes(picked) ? picked : ids[0])
+  const extra = extraTabs.find((x) => x.id === tab)
+  const pick = (next: string) => {
     setPicked(next)
     try { localStorage.setItem(TAB_KEY, next) } catch { /* per-device convenience */ }
   }
   const labels: Record<SideTab, string> = { notes: t('record.player.notes'), mistakes: t('record.player.mistakesLabel'), bookmarks: t('record.player.marks') }
   const empty: Record<SideTab, string> = { notes: t('recordPlayer.emptyNotes'), mistakes: t('recordPlayer.emptyMistakes'), bookmarks: t('recordPlayer.emptyMarks') }
-  const list = rows[tab]
+  const list = extra ? [] : rows[tab as SideTab]
 
   return (
     <aside className={cn('absolute inset-0 flex flex-col overflow-hidden rounded-md border border-rule bg-surface', side === 'left' && 'order-first')}
@@ -76,19 +96,27 @@ export function RecordSidePanel({ side, rows, counts, mistakesPending, dialog, o
       {/* R-2 (29/11): only the tabs are in the tablist; ← → move between them, one Tab stop. */}
       <div className="flex items-stretch border-b border-rule px-2">
       <div className="flex flex-1 items-stretch" role="tablist" aria-label={t('recordPlayer.tabs.label')}>
-        {SIDE_TABS.map((id) => (
+        {ids.map((id) => {
+          const x = extraTabs.find((e) => e.id === id)
+          return (
           <button key={id} id={`side-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="side-tabpanel" tabIndex={tab === id ? 0 : -1}
-            onClick={() => pick(id)} onMouseDown={(e) => e.preventDefault()} onKeyDown={tabArrows(SIDE_TABS, tab, pick, 'side-tab-')} data-testid={`side-tab-${id}`}
-            className={cn('-mb-px flex-1 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-3 text-[13px] transition-colors',
+            title={x?.title} aria-label={x?.title}
+            onClick={() => pick(id)} onMouseDown={(e) => e.preventDefault()} onKeyDown={tabArrows(ids, tab, pick, 'side-tab-')} data-testid={`side-tab-${id}`}
+            className={cn('-mb-px flex flex-1 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-3 text-[12px] transition-colors min-[1440px]:text-[13px]',
+              x && 'flex-none px-1.5',
               tab === id ? 'border-brand font-semibold text-ink-hi' : 'border-transparent text-ink hover:text-ink-hi')}>
-            {labels[id]} <span className="tabular-nums">{counts[id] ?? t('recordPlayer.pending')}</span>
+            {x ? x.label : <>{labels[id as SideTab]} <span className="tabular-nums">{counts[id as SideTab] ?? t('recordPlayer.pending')}</span></>}
           </button>
-        ))}
+          )
+        })}
       </div>
-        <button type="button" onClick={onHide} title={t('recordPlayer.bar.hidePanel')} aria-label={t('recordPlayer.bar.hidePanel')}
-          className="my-auto ml-1 flex h-6 w-6 items-center justify-center rounded-md text-ink-low hover:bg-raised hover:text-ink-hi"><X className="h-3.5 w-3.5" /></button>
+        {onHide && (
+        <button type="button" onClick={onHide} title={hideLabel ?? t('recordPlayer.bar.hidePanel')} aria-label={hideLabel ?? t('recordPlayer.bar.hidePanel')}
+          className="my-auto ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-low hover:bg-raised hover:text-ink-hi"><X className="h-3.5 w-3.5" /></button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5" role="tabpanel" id="side-tabpanel" aria-labelledby={`side-tab-${tab}`} tabIndex={0}>
+        {extra?.content}
         {tab === 'mistakes' && mistakesPending && (
           <div className="px-4 pb-2 pt-2.5" data-testid="side-mistakes-pending">
             <p className="text-[13px] font-semibold text-ink-hi">{t('recordPlayer.detectingTitle')}</p>
@@ -103,10 +131,35 @@ export function RecordSidePanel({ side, rows, counts, mistakesPending, dialog, o
             <span className="flex-1 space-y-2"><span className="block h-2 rounded-sm bg-raised" /><span className="block h-2 w-1/2 rounded-sm bg-raised" /></span>
           </div>
         ))}
-        {list.length === 0 && !(tab === 'mistakes' && mistakesPending) && (
-          <p className="px-4 py-3 text-[12px] text-ink-low">{empty[tab]}</p>
+        {!extra && list.length === 0 && !(tab === 'mistakes' && mistakesPending) && (
+          <p className="px-4 py-3 text-[12px] text-ink-low">{empty[tab as SideTab]}</p>
         )}
+        {/* Audit v2 (07/12, user: no frame emptier than its content): the chosen tab comes first, then the other lists of
+            the game under their heading (a click on one opens its tab). The panel is as tall as the video: it shows them. */}
+        {baseTabs.filter((id) => id !== tab && rows[id].length > 0).map((id) => (
+          <section key={`rest-${id}`} className="mt-1 border-t border-rule/70 pt-1" data-testid={`side-rest-${id}`}>
+            <button type="button" onClick={() => pick(id)} className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-low hover:text-ink-hi">
+              {labels[id]} <span className="tabular-nums">{rows[id].length}</span>
+            </button>
+            {rows[id].map((r) => <Row key={r.id} r={r} />)}
+          </section>
+        ))}
+        {extraTabs.filter((x) => x.id !== tab && x.restContent).map((x) => (
+          <section key={`rest-${x.id}`} className="mt-1 border-t border-rule/70 pt-1" data-testid={`side-rest-${x.id}`}>
+            <button type="button" onClick={() => pick(x.id)} className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-low hover:text-ink-hi">
+              {x.title}{x.count != null && <span className="tabular-nums"> {x.count}</span>}
+            </button>
+            {x.restContent}
+          </section>
+        ))}
       </div>
+      {/* The base tabs end on how to add a line (the panel is as tall as the video: it says what fills it). */}
+      {!extra && (
+        <p className="shrink-0 border-t border-rule px-4 py-2 text-[11px] leading-4 text-ink-low" data-testid="side-panel-hint">
+          <kbd className="mr-1.5 rounded border border-rule px-1 font-sans text-[10px] text-ink">{({ notes: 'N', mistakes: 'E', bookmarks: 'B' } as Record<SideTab, string>)[tab as SideTab]}</kbd>
+          {t(`recordPlayer.addHint.${tab}`)}
+        </p>
+      )}
     </aside>
   )
 }

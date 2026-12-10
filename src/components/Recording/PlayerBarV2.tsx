@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Bookmark, Keyboard, Minus, Pause, Pencil, Play, Plus, SkipBack, SkipForward, Skull, Target, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatMs } from '@/lib/mediaCore'
-import { groupMarkers, markerOpacity, rowOfLayer, type PlayerLayer, type PlayerLayers } from '@/lib/playerLayers'
+import { dotAt, groupMarkers, leadInLayout, markerOpacity, pillLeft, rowOfLayer, type PlayerLayer, type PlayerLayers } from '@/lib/playerLayers'
 import { DATA_COLOR, SEVERITY_COLOR, SEVERITY_GLYPH, type Severity } from './annotation'
 
 /** Colours and glyphs of the markers (spec § 19), kept for the chips and the legacy views. */
@@ -23,8 +23,13 @@ export const LAYER_STYLE: Record<PlayerLayer, { color: string; Icon: LucideIcon 
 }
 
 /** A timeline marker; `severity` makes it a mistake glyph (`?!` `?` `??`). */
-export interface BarMarker { time: number; layer: PlayerLayer; label: string; severity?: Severity }
+/** 10/12: `leadFrom`, where a jump to it starts (a few seconds before a detected event): drawn as a band up to `time`. */
+// `showLead`: the band and point stay drawn (a mistake's long lead-in); otherwise only while that jump is in progress.
+export interface BarMarker { time: number; layer: PlayerLayer; label: string; severity?: Severity; leadFrom?: number; showLead?: boolean }
 export interface BarClipWindow { start: number; end: number }
+/** « Fiches matchup » (10/12): a strong-timing window of the matchup card, in video seconds; tone = whose timing it is. */
+export interface BarTimingWindow { start: number; end: number; tone: 'me' | 'them' | 'both'; label: string }
+const TIMING_TONE: Record<BarTimingWindow['tone'], string> = { me: 'bg-win/60', them: 'bg-fatale/60', both: 'bg-series-gold/60' }
 
 const fmt = (sec: number) => formatMs(Math.max(0, sec) * 1000)
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -106,6 +111,8 @@ export function PlayerBarV2(p: {
   hideMistakes?: boolean
   /** The filter chips (beta.20), the last row of the bar. */
   filters?: ReactNode
+  /** The filters may take a second line (the record player at 1024) instead of a fixed 32 px row. */
+  wrapFilters?: boolean
   /** Timeline zoom (1, 2, 5, 10): the track shows a window of duration / zoom around the playhead. */
   zoom?: number
   onZoom?: (dir: 1 | -1) => void
@@ -127,12 +134,16 @@ export function PlayerBarV2(p: {
   overlay?: ReactNode
   /** Right end of the controls: Barre, Panneau, fullscreen (and the page's extras). */
   trailing?: ReactNode
+  /** « Fiches matchup »: the card's strong-timing windows, drawn at z-[1] under the played part, the lead-in bands and the points. */
+  timingWindows?: BarTimingWindow[]
 }) {
   const { t } = useTranslation()
   const trackRef = useRef<HTMLDivElement>(null)
   // The track's width for the 26 px grouping (a hidden pane renders no frames: 680 px until measured).
   const [width, setWidth] = useState(680)
   const [hover, setHover] = useState<{ x: number; sec: number } | null>(null)
+  // 10/12: the marker just jumped to (its lead-in band and point are drawn while the playhead is around it).
+  const [active, setActive] = useState<BarMarker | null>(null)
   useLayoutEffect(() => {
     const el = trackRef.current
     if (!el) return
@@ -183,8 +194,22 @@ export function PlayerBarV2(p: {
   const self = groupMarkers(visible.filter((m) => rowOfLayer(m.layer) === 'self'), span, width).map((g) => ({ ...g, time: g.time + vs }))
   const game = groupMarkers(visible.filter((m) => rowOfLayer(m.layer) === 'game'), span, width).map((g) => ({ ...g, time: g.time + vs }))
   const sorted = [...p.markers].sort((a, b) => a.time - b.time)
-  const prevMoment = [...sorted].reverse().find((m) => m.time < p.currentTime - 1)
-  const nextMoment = sorted.find((m) => m.time > p.currentTime + 1)
+  // 10/12: the lead-in bands and the event points on the track (layering: src/lib/playerLayers.ts leadInLayout).
+  // A long game holds hundreds of events: the band and the point are drawn for the jump in progress (until the playhead
+  // is 5 s past the event, or leaves its lead-in) and for the markers that keep theirs (showLead).
+  const activeOn = !!active && active.leadFrom != null && p.currentTime >= active.leadFrom - 1 && p.currentTime <= active.time + 5
+  const lead = leadInLayout([...p.markers.filter((m) => m.showLead), ...(activeOn && active && !active.showLead ? [active] : [])], vs, span, width)
+  const hoverDot = hover ? dotAt(lead.dots, (hover.x / Math.max(1, width)) * 100, width) : null
+  const jumpOf = (m: BarMarker) => {
+    const led = m.leadFrom != null && m.leadFrom < m.time
+    setActive(led ? m : null)
+    return led ? m.leadFrom! : m.time
+  }
+  // In the lead-in of the event just jumped to, « previous » / « next » are counted from that event (else « next » would
+  // land on it again).
+  const here = activeOn && active ? active.time : p.currentTime
+  const prevMoment = [...sorted].reverse().find((m) => m.time < here - 1)
+  const nextMoment = sorted.find((m) => m.time > here + 1)
 
   const secAtX = (clientX: number) => {
     const box = trackRef.current?.getBoundingClientRect()
@@ -196,9 +221,9 @@ export function PlayerBarV2(p: {
         const first = g.items[0]
         const tip = g.items.map((m) => `${fmt(m.time + vs)} · ${m.label}`).join('\n')
         return (
-          <button key={`${testid}-${g.time}`} type="button" title={tip} aria-label={[visibleText(g.glyphs, g.items, t), tip].filter(Boolean).join(' · ')} onClick={() => p.onSeek(first.time + vs)}
+          <button key={`${testid}-${g.time}`} type="button" title={tip} aria-label={[visibleText(g.glyphs, g.items, t), tip].filter(Boolean).join(' · ')} onClick={() => p.onSeek(jumpOf({ ...first, time: first.time + vs, leadFrom: first.leadFrom }))}
             className="absolute top-1/2 flex h-[17px] min-w-[17px] -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 rounded-[4px] border bg-surface px-[3px] text-[10px] leading-none transition-transform hover:z-10 [@media(hover:hover)]:hover:scale-110"
-            style={{ left: `${pct(g.time)}%`, opacity: markerOpacity(g.time, win), borderColor: pillColor(g.glyphs[0], g.items) }}>
+            style={{ left: pillLeft(pct(g.time), g.widthPx), opacity: markerOpacity(g.time, win), borderColor: pillColor(g.glyphs[0], g.items) }}>
             {g.glyphs.map((l) => <MarkerGlyph key={l} layer={l} items={g.items} />)}
             {g.count > 1 && <span className="text-[9px] font-semibold tabular-nums text-ink-low">{g.count}</span>}
           </button>
@@ -286,8 +311,22 @@ export function PlayerBarV2(p: {
           if (e.key === 'ArrowLeft') { e.preventDefault(); p.onSkip(-5) }
           if (e.key === 'ArrowRight') { e.preventDefault(); p.onSkip(5) }
         }}>
-        <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-rule" />
-        <div className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-brand" style={{ width: `${pct(p.currentTime)}%` }} />
+        {/* z-0 rule · z-[1] free (timing windows) · z-[2] played · z-[3] lead-in bands · z-[4] event points · z-[5] knob. */}
+        <div className="absolute inset-x-0 top-1/2 z-0 h-[3px] -translate-y-1/2 rounded-full bg-rule" />
+        {(p.timingWindows ?? []).map((w, i) => w.end > vs && w.start < vs + span && (
+          <div key={`tw-${i}`} aria-hidden data-testid="timing-window" data-tone={w.tone} className={cn('pointer-events-none absolute top-1/2 z-[1] h-[5px] -translate-y-1/2 rounded-[2px]', TIMING_TONE[w.tone])}
+            style={{ left: `${pct(w.start)}%`, width: `${Math.max(0.4, pct(w.end) - pct(w.start))}%` }} />
+        ))}
+        <div className="absolute left-0 top-1/2 z-[2] h-[3px] -translate-y-1/2 rounded-full bg-brand" style={{ width: `${pct(p.currentTime)}%` }} />
+        {lead.bands.map((b, i) => (
+          <div key={`lead-${i}`} aria-hidden data-testid="lead-band" className="pointer-events-none absolute top-1/2 z-[3] h-[7px] -translate-y-1/2 rounded-[2px] bg-[#F2C94C]/70"
+            style={{ left: `${b.left}%`, width: `${b.width}%` }} />
+        ))}
+        {lead.dots.map((d) => (
+          <span key={`dot-${d.time}`} aria-hidden data-testid="event-dot"
+            className={cn('pointer-events-none absolute top-1/2 z-[4] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#E5484D] ring-2 ring-ground transition-transform', hoverDot === d ? 'h-[11px] w-[11px]' : 'h-[8px] w-[8px]')}
+            style={{ left: `${d.pct}%` }} />
+        ))}
         {p.clipEdit && (
           <div aria-hidden className={cn('pointer-events-none absolute top-1/2 z-[5] h-[11px] -translate-y-1/2 rounded-sm border', p.clipEdit.hold ? 'border-brand/20 bg-brand/10' : 'border-brand bg-brand/15')}
             style={{ left: `${pct(p.clipEdit.start)}%`, width: `${Math.max(0, pct(p.clipEdit.end) - pct(p.clipEdit.start))}%` }} />
@@ -296,25 +335,35 @@ export function PlayerBarV2(p: {
           <div aria-hidden data-testid="clip-window" className="absolute top-1/2 h-[9px] -translate-y-1/2 rounded-sm border border-brand/70 bg-brand/[0.14]"
             style={{ left: `${pct(p.clipWindow.start)}%`, width: `${Math.max(0, pct(p.clipWindow.end) - pct(p.clipWindow.start))}%` }} />
         )}
-        {hover && (
+        {hover && (hoverDot ? (
+          // 10/12: over an event point, its label and exact time (several merged points: each one, 3 at most).
+          <span aria-hidden data-testid="bar-hover-event" className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-raised px-1.5 py-1 text-[11px] leading-[15px] text-ink-hi shadow-[0_8px_24px_rgb(0_0_0/.45)]"
+            style={{ left: `clamp(80px, ${hoverDot.pct}%, calc(100% - 80px))` }}>
+            {hoverDot.items.slice(0, 3).map((m, i) => (
+              <span key={i} className="flex items-center gap-1.5"><span className="font-semibold tabular-nums text-[#E5484D]">{fmt(m.time)}</span><span>{m.label}</span></span>
+            ))}
+            {hoverDot.items.length > 3 && <span className="block text-ink-low">+{hoverDot.items.length - 3}</span>}
+          </span>
+        ) : (
           <span aria-hidden data-testid="bar-hover-time" className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 rounded-[4px] bg-raised px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-hi shadow-[0_8px_24px_rgb(0_0_0/.45)]"
-            style={{ left: hover.x }}>{fmt(hover.sec)}</span>
-        )}
+            style={{ left: hover.x }}>{fmt(hover.sec)}{(() => { const w = (p.timingWindows ?? []).find((x) => hover.sec >= x.start && hover.sec < x.end); return w ? <span className="ml-1.5 font-normal text-ink">{w.label}</span> : null })()}</span>
+        ))}
         <span aria-hidden className="pointer-events-none absolute bottom-1/2 w-px bg-ink-hi/40" style={{ left: `${pct(p.currentTime)}%`, height: 48 }} />
-        <span aria-hidden className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-hi" style={{ left: `${pct(p.currentTime)}%` }} />
+        {/* The knob stays inside the track at 0:00 and at the end (audit v2 07/12: it stuck out on the left). */}
+        <span aria-hidden className="pointer-events-none absolute top-1/2 z-[5] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-hi" style={{ left: `clamp(6px, ${pct(p.currentTime)}%, calc(100% - 6px))` }} />
       </div>
 
       {/* Controls. */}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-1" data-testid="bar-transport">
-          <IconBtn label={t('recording.bar.prevMoment')} disabled={!prevMoment} onClick={() => prevMoment && p.onSeek(prevMoment.time)}><SkipBack className="h-3.5 w-3.5 fill-current" /></IconBtn>
+          <IconBtn label={t('recording.bar.prevMoment')} disabled={!prevMoment} onClick={() => prevMoment && p.onSeek(jumpOf(prevMoment))}><SkipBack className="h-3.5 w-3.5 fill-current" /></IconBtn>
           <TextBtn label={t('recording.bar.back10')} onClick={() => p.onSkip(-10)}>−10</TextBtn>
           <button type="button" onClick={p.onTogglePlay} aria-label={p.playing ? t('recording.bar.pause') : t('recording.bar.play')}
             className="mx-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-ground hover:bg-ink-hi">
             {p.playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
           </button>
           <TextBtn label={t('recording.bar.fwd10')} onClick={() => p.onSkip(10)}>+10</TextBtn>
-          <IconBtn label={t('recording.bar.nextMoment')} disabled={!nextMoment} onClick={() => nextMoment && p.onSeek(nextMoment.time)}><SkipForward className="h-3.5 w-3.5 fill-current" /></IconBtn>
+          <IconBtn label={t('recording.bar.nextMoment')} disabled={!nextMoment} onClick={() => nextMoment && p.onSeek(jumpOf(nextMoment))}><SkipForward className="h-3.5 w-3.5 fill-current" /></IconBtn>
           <span className="ml-2 whitespace-nowrap text-sm tabular-nums" data-testid="bar-time" aria-live="off">
             <span className="font-semibold text-ink-hi">{fmt(p.currentTime)}</span>
             <span className="text-ink-low"> / {fmt(p.duration)}</span>
@@ -356,7 +405,7 @@ export function PlayerBarV2(p: {
 
       {/* Filters, zoom and the shortcut sheet. In clip mode the clip block takes the filters' place: the bar keeps its
           height (review R-7, 29/11). */}
-      <div className="mt-2 flex h-8 flex-nowrap items-center gap-2">
+      <div className={cn('mt-2 flex items-center gap-2', p.wrapFilters ? 'min-h-8 flex-wrap' : 'h-8 flex-nowrap')}>
         {p.clipBlock ? <div className="min-w-0 flex-1">{p.clipBlock}</div> : p.filters && <div className="min-w-0 flex-1">{p.filters}</div>}
         <div className="ml-auto flex items-center gap-1.5">
           {p.onZoom && (

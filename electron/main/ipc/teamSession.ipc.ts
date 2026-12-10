@@ -3,6 +3,7 @@ import { validatedHandle } from './validate'
 import * as teamSessions from '../cloud/teamSessions'
 import { quietWhenSignedOut } from './quietSignedOut'
 import { getLiveSessionsCached, refreshLiveSessions } from '../sync/syncService'
+import * as unplanned from '../unplannedTeamSession'
 
 const uuid = z.string().uuid()
 const objectiveId = z.string().min(1).max(64)
@@ -14,6 +15,26 @@ const queueFilter = z.enum(['flex', 'scrim', 'ranked5', 'all']).nullable()
  *  sessions by the main process itself (reportGameToLiveTeamSessions in
  *  index.ts), not through IPC. */
 export function registerTeamSessionHandlers() {
+  // 10/12 sessions d'équipe non planifiées: a local session (cuid) ↔ an unplanned team session (uuid).
+  const localId = z.string().min(1).max(64)
+  validatedHandle('unplanned:available', z.tuple([]), () => unplanned.unplannedServerReady().catch(() => false))
+  validatedHandle('unplanned:group-choices', z.tuple([localId]), (_e, id) => unplanned.groupChoicesForSession(id))
+  validatedHandle('unplanned:to-team', z.tuple([localId, uuid]), async (_e, id, groupId) => {
+    const res = await unplanned.switchToTeam(id, groupId)
+    void refreshLiveSessions()
+    return res
+  })
+  validatedHandle('unplanned:to-solo', z.tuple([z.object({ localSessionId: localId.optional(), teamSessionId: uuid.optional() }).strict()]),
+    async (_e, ref) => {
+      const res = await unplanned.switchToSolo(ref)
+      void refreshLiveSessions()
+      return res
+    })
+  validatedHandle('unplanned:answer', z.tuple([localId, z.boolean(), uuid.nullable()]), async (_e, id, yes, groupId) => {
+    const res = await unplanned.answerTeamPrompt(id, yes, groupId)
+    void refreshLiveSessions()
+    return res
+  })
   validatedHandle('team-session:get-by-event', z.tuple([uuid]), (_e, calendarEventId) => teamSessions.teamSessionGetByEvent(calendarEventId))
   // Starting or ending a session refreshes the shared live list at once (pushed as 'team-session:live').
   validatedHandle('team-session:start', z.tuple([uuid, z.array(uuid).min(1).max(10), queueFilter]),

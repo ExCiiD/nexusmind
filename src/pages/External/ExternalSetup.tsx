@@ -62,7 +62,7 @@ export function ExternalSetup() {
   }
 
   return (
-    <div className="flex w-full max-w-[1600px] flex-col gap-3 py-3 lg:h-full" data-testid="external-setup">
+    <div className="flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="external-setup">
       <PageHeader title={t('external.setup.title')} subtitle={t('external.setup.subtitle')}>
         <button type="button" onClick={() => { void cancel() }} className="inline-flex h-8 items-center rounded-md border border-rule-strong px-3 text-[13px] text-ink-hi hover:border-brand/60">{t('common.cancel')}</button>
       </PageHeader>

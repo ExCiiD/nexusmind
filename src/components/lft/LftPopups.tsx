@@ -25,7 +25,8 @@ import { addFreeTrait, cardRankSetting, minutesAgo, pickShownRank, type LftQueue
 import { skinLocale, skinTiles, type SkinTile } from '@/lib/cardChampionView'
 import type { AwardFrameId } from '@/lib/cardAwardCore'
 import type { TeamMember } from '@/lib/ipc'
-import { ASCEND_BACKDROPS } from './LftPoster'
+import { ASCEND_BACKDROPS, backdropSrc } from './LftPoster'
+import { BackgroundPicker } from '@/components/backgrounds/BackgroundPicker'
 import { hostedCutouts } from './LftCardPicker'
 import { fundamentalCatalog, fundamentalLabel, isFundamentalId } from './fundamentals'
 import { DEFAULT_DESIGN, PROFILE_MAX, SEAT_TEXT_MAX, type CardOptions, type Draft, type PosterLang } from './lftDraft'
@@ -735,7 +736,7 @@ export function StylePopup({ anchor, ctx, onClose }: { anchor: Box; ctx: EditorC
   const [reading, setReading] = useState(false)
   const kinds: Array<{ id: LftBackdrop['kind']; label: string; style: React.CSSProperties }> = [
     { id: 'cards', label: t('team.lft.editor.bgCards'), style: { background: 'linear-gradient(135deg,#3a2a18,#120d08)' } },
-    { id: 'ascend', label: t('team.lft.editor.bgAscend'), style: { backgroundImage: `url("${ASCEND_BACKDROPS[b.ascend]}")`, backgroundSize: 'cover' } },
+    { id: 'ascend', label: t('team.lft.editor.bgAscend'), style: { backgroundImage: `url("${backdropSrc(b.ascend, true)}")`, backgroundSize: 'cover' } },
     { id: 'image', label: t('team.lft.editor.bgImage'), style: b.image ? { backgroundImage: `url("${b.image.src}")`, backgroundSize: 'cover' } : { background: '#120d08' } },
     { id: 'color', label: t('team.lft.editor.bgColor'), style: { background: b.color } },
   ]
@@ -764,13 +765,16 @@ export function StylePopup({ anchor, ctx, onClose }: { anchor: Box; ctx: EditorC
           ))}
         </div>
         {b.kind === 'ascend' && (
-          <div role="radiogroup" aria-label={t('team.lft.editor.bgAscend')} className="flex gap-1.5">
-            {(Object.keys(ASCEND_BACKDROPS) as Array<LftBackdrop['ascend']>).map((id) => (
-              <button key={id} type="button" role="radio" aria-checked={b.ascend === id} onClick={() => setBackdrop({ ascend: id })}
-                className={cn('h-10 w-16 rounded border-2 bg-cover bg-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link', b.ascend === id ? 'border-hextech-gold' : 'border-hextech-border-dim')}
-                style={{ backgroundImage: `url("${ASCEND_BACKDROPS[id]}")` }} title={t(`team.lft.editor.ascendBg.${id}`)} />
-            ))}
-          </div>
+          // 06/12: Ascend's three pictures, then the shared background catalog (the app palette's own first); its own scroll.
+          <BackgroundPicker value={b.ascend} onPick={(bg) => setBackdrop({ ascend: bg.id })} cols="grid-cols-4" dense exclude={['swirl']}
+            className="max-h-[15rem] overflow-y-auto pr-1"
+            leading={(Object.keys(ASCEND_BACKDROPS) as Array<keyof typeof ASCEND_BACKDROPS>).map((id) => (
+              <button key={id} type="button" role="radio" aria-checked={b.ascend === id} onClick={() => setBackdrop({ ascend: id })} title={t(`team.lft.editor.ascendBg.${id}`)}
+                className={cn('relative aspect-video overflow-hidden rounded-md border-2 bg-cover bg-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', b.ascend === id ? 'border-brand' : 'border-transparent hover:border-rule-strong')}
+                style={{ backgroundImage: `url("${ASCEND_BACKDROPS[id]}")` }}>
+                <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-0.5 text-left text-[10px] font-medium text-white">{t(`team.lft.editor.ascendBg.${id}`)}</span>
+              </button>
+            ))} />
         )}
         {b.kind === 'image' && (
           <div className="space-y-2">

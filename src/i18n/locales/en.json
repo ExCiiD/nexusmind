@@ -1,4 +1,16 @@
 {
+  "datePicker": {
+    "prev": "Previous month",
+    "next": "Next month"
+  },
+  "planningPage": {
+    "tabs": {
+      "calendar": "Calendar",
+      "tournaments": "Tournaments",
+      "label": "Planning views"
+    },
+    "subtitle": "The group's events, availability and common slots"
+  },
   "playerStatus": {
     "starter": "Starter",
     "sub": "Sub",
@@ -91,7 +103,9 @@
       "objective": "useless ward before the objective at {{at}}",
       "tower": "useless ward before the tower at {{at}}",
       "fight": "useless ward before the fight at {{at}}"
-    }
+    },
+    "cancel": "Cancel",
+    "cancelHint": "Stops the current loading"
   },
   "nav": {
     "sessionsReview": "Sessions review",
@@ -129,7 +143,9 @@
     "trials": "Tryouts",
     "planning": "Planning",
     "auto": "Auto",
-    "external": "Outside replays"
+    "external": "Outside replays",
+    "teamLab": "Team lab",
+    "matchups": "Matchup sheets"
   },
   "playerSheet": {
     "title": "Player sheet",
@@ -408,6 +424,7 @@
     },
     "totals": "{{sessions}} sessions · {{games}} games · {{wins}} W – {{losses}} L",
     "notDeployed": "The team sessions history is coming with the next server update.",
+    "objectiveUnknown": "Objective not found",
     "loadFailed": "The team sessions couldn’t be loaded",
     "loadFailedCause": "Check your connection and try again.",
     "showOlder": "Show older sessions",
@@ -682,9 +699,20 @@
     },
     "meetingNoReview": "Meetings have no games: the Team / Individual review covers the game sessions. The list on the right keeps the meetings.",
     "reviewNo": "The session’s number in the review (« S3·G2 » = session 3, game 2)",
-    "liveBanner": "Session in progress"
+    "liveBanner": "Session in progress",
+    "unplanned": {
+      "title": "Unplanned team session",
+      "badge": "Unplanned",
+      "badgeTitle": "Unplanned team session: played together without a Planning slot"
+    }
   },
   "sessionsPage": {
+    "periodMoments": {
+      "title": "Moments to rewatch",
+      "meta": "{{count}} · {{period}}",
+      "byKind": "By type",
+      "byPlayer": "By player"
+    },
     "subtitle": "What happened, session by session",
     "toStats": "Team trends: Team stats ›",
     "tabs": {
@@ -945,6 +973,85 @@
       "plates_one": "{{count}} enemy plate right after",
       "plates_other": "{{count}} enemy plates right after",
       "objective": "objective given up right after"
+    },
+    "dismiss": {
+      "button": "Not a moment to review",
+      "buttonHint": "Ascend got it wrong: remove this moment for the whole group",
+      "buttonShort": "Remove",
+      "title": "Not a moment to review?",
+      "desc": "The moment leaves “To review” for the whole group. Your reason helps Ascend fix its detection.",
+      "why": "Why? (optional)",
+      "placeholder": "E.g. we were 3, this is not an isolated death",
+      "hint": "Your reason is read by the staff and the Ascend team to fix the detection. Without one, the removal still counts.",
+      "confirm": "Remove the moment",
+      "done": "Moment removed",
+      "undo": "Undo",
+      "undoFailed": "Undo failed (more than 15 min?).",
+      "forbidden": "You can only remove moments of your games (your death or the team’s).",
+      "unavailable": "Removal is not available on the server yet.",
+      "failed": "Removal failed, try again.",
+      "tooMany": "Too many moments removed at once: try again later or ask the staff.",
+      "removed": "Removed · {{count}}",
+      "removedHint": "Moments the group removed: the staff can put them back",
+      "restore": "Put back in To review",
+      "restored": "Moment put back in To review",
+      "restoreFailed": "The moment could not be put back, try again."
+    }
+  },
+  "teamRofl": {
+    "title": "Replays",
+    "none": "No replay for this session.",
+    "waiting": "pending",
+    "oldPatch": "no longer plays",
+    "oldPatchHint": "Replay of patch {{patch}}: the League client only plays replays of its own patch. It will be deleted.",
+    "clientPatch": "Your client: {{patch}}",
+    "launchGame": "Launch the G{{n}} replay",
+    "auto": "Auto",
+    "autoHint": "Off by default. When on and you are a session's responsible, Ascend downloads each game's replay from your League client and sends it as it is to the sheet (8 per hour at most).",
+    "autoConfirm": {
+      "title": "Turn on the automatic replay download?",
+      "body": "After each game of a session you are responsible for, Ascend downloads the replay from your League client (it counts in your Riot limit of 10 per hour) and sends it, as it is, to Ascend's servers. It holds the in-game names of the 10 players, opponents included. The staff, the assistant coaches and the session's responsibles see it; it is deleted at the next patch, and after 30 days at most.",
+      "confirm": "Turn on"
+    },
+    "autoFailed": "The setting could not be saved, try again.",
+    "recordingSaved": "G{{n}} review saved in the sheet.",
+    "recordFailed": "The recording could not start or stop, try again.",
+    "prompt": {
+      "title": "G{{n}} replay",
+      "question": "Record your review?",
+      "whole": "Your whole screen is filmed with your mic: windowed replay, alt-tab and annotation tools (Epic Pen, Magic Pen…) included. A REC pill stays visible at the top right of that screen; it does not show in the video.",
+      "sound": "Sound recorded",
+      "micOnly": "Mic only",
+      "micAndPc": "Mic + PC sound",
+      "pcSoundHint": "The PC sound holds the replay sound, but also the voices of a call in progress (Discord…) and notification sounds.",
+      "dnd": "Turn on Windows « Do not disturb » before launching: notifications and any window open on this screen will be filmed.",
+      "display": "Screen to film",
+      "screen": "Screen {{n}}",
+      "primary": "primary",
+      "replaces": "This game already has a recorded review: the new one will replace it in the sheet.",
+      "desktopOnly": "Recording the review is only available in the desktop app.",
+      "launchOnly": "Launch without recording",
+      "launchRecord": "Launch and record"
+    },
+    "bar": {
+      "recording": "G{{n}} review",
+      "paused": "Paused",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop"
+    },
+    "launchButton": "Launch replay",
+    "launch": {
+      "ok": "The replay opens in League of Legends.",
+      "noGame": "League of Legends was not found on this PC.",
+      "inGame": "A game or a queue is running: launch the replay after it.",
+      "patching": "The League client is updating: try again when it is done.",
+      "oldPatch": "Replay of an old patch: the League client can no longer play it.",
+      "busy": "A replay is already launching, wait a few seconds.",
+      "noReplay": "This game’s replay is not in the sheet yet.",
+      "downloadFailed": "The replay could not be fetched, check your connection.",
+      "badFile": "The replay file does not match this game: it was not opened.",
+      "failed": "The replay could not be launched."
     }
   },
   "pov": {
@@ -1191,7 +1298,9 @@
       "footer": "Ascend · end-of-game sheet read from the replays (.rofl) · no timeline",
       "pageOf": "page {{n}} / {{total}}",
       "perGameTitle": "Per game"
-    }
+    },
+    "players": "Followed players",
+    "dmgShare": "{{pct}}% dmg"
   },
   "keep": {
     "title": "Keep as video",
@@ -1371,7 +1480,8 @@
     },
     "row": {
       "game": "Game · {{champion}}"
-    }
+    },
+    "retry": "Retry"
   },
   "settings": {
     "recParts": {
@@ -1379,7 +1489,7 @@
       "general": "General",
       "quality": "Quality and capture",
       "files": "Files and sound",
-      "needsAuto": "Quality and capture are set when auto-record is on (General tab)."
+      "needsAuto": "Quality and capture are set once auto-record is on (above)."
     },
     "title": "Settings",
     "subtitle": "Manage your accounts and preferences",
@@ -1510,7 +1620,23 @@
       "clearFolder": "Clear folder",
       "qualityEco": "1080p eco",
       "qualityEcoBadge": "ECO",
-      "qualityEcoNote": "1080p eco: 3 Mb/s, ≈ 0.45 GB per game instead of 0.9. HUD, minimap and health bars stay sharp; effects slightly softer in teamfights."
+      "qualityEcoNote": "1080p eco: 3 Mb/s, ≈ 0.45 GB per game instead of 0.9. HUD, minimap and health bars stay sharp; effects slightly softer in teamfights.",
+      "micProcessing": {
+        "title": "Mic processing",
+        "desc": "Lowers the mic between sentences (breathing, keyboard) and evens out your voice. Applies from the next recording.",
+        "intensity": "Intensity",
+        "level": {
+          "light": "Light",
+          "medium": "Medium",
+          "strong": "Strong"
+        },
+        "hint": {
+          "light": "Cuts little: keeps distant voices",
+          "medium": "Recommended",
+          "strong": "For a sensitive mic or a noisy room"
+        },
+        "saveFailed": "The mic setting was not saved."
+      }
     },
     "danger": {
       "range24h": "24h",
@@ -1746,9 +1872,15 @@
       "label": "Settings sections",
       "comptes": "Accounts",
       "enregistrement": "Recording",
-      "videos": "Videos and YouTube",
+      "videos": "Videos, files and sound",
+      "notifications": "Notifications",
       "confidentialite": "Privacy and data",
       "apparence": "Appearance"
+    },
+    "groupSharing": {
+      "title": "What your groups can see",
+      "desc": "For each group, the data of yours it can read. The same settings as in Management › Groups.",
+      "owner": "You own it: you read what its members share, you share nothing to it."
     }
   },
   "sidebar": {
@@ -1843,6 +1975,7 @@
         "crumb": "Team ›",
         "dueBefore": "by {{date}}",
         "see": "See ›",
+        "seeFollowup": "See the team follow-up",
         "agendaTonight_one": "Tonight's session agenda ({{count}} item)",
         "agendaTonight_other": "Tonight's session agenda ({{count}} items)",
         "agendaNext_one": "Next session agenda, {{day}} ({{count}} item)",
@@ -2027,7 +2160,14 @@
     "reassessmentBanner": {
       "title": "Time for your periodic assessment",
       "statGapDesc": "Your recent stats have clearly shifted on {{n}} fundamentals compared to your last self-assessment. Worth updating it.",
-      "cta": "Start Assessment"
+      "cta": "Start Assessment",
+      "later": "Later",
+      "reason": {
+        "coach": "Your coach asks you to redo the full reassessment of your fundamentals.",
+        "split": "New split: redo your full reassessment to start from an up-to-date base.",
+        "sixWeeks": "Your last full reassessment is more than 6 weeks old.",
+        "never": "You have not done a full reassessment of your fundamentals yet."
+      }
     },
     "activeSession": {
       "title": "Active Session",
@@ -2062,7 +2202,7 @@
       "title": "Performance footprint",
       "score": "Score: {{score}}/100",
       "recentLabel": "Recent ({{count}} games)",
-      "snapshotLabel": "Snapshot ({{count}} games)",
+      "snapshotLabel": "Baseline ({{count}} games)",
       "fullBreakdown": "See details",
       "modalTitle": "Detailed fundamentals breakdown",
       "supportBadge": "Support",
@@ -2262,10 +2402,12 @@
     "insight": {
       "title": "Session so far",
       "subtitle": "Session · {{objectives}}",
-      "record": "{{wins}}W {{losses}}L — {{wr}}% win rate this session",
-      "allReviewed": "All games reviewed ({{reviewed}}/{{total}})",
+      "record": "{{wins}}W · {{losses}}L — {{wr}}% win rate this session",
+      "allReviewed_one": "{{count}} of {{total}} game reviewed: all done",
+      "allReviewed_other": "{{count}} of {{total}} games reviewed: all done",
       "pending_one": "{{count}} game waiting for review",
       "pending_other": "{{count}} games waiting for review",
+      "kpiBreakdown": "Session KPIs",
       "kpiAverage": "Session KPI average: {{avg}}/10",
       "objectiveRate": "Objective met in {{rate}}% of reviewed games",
       "reviewMore": "Less than half of the games are reviewed — don’t forget to fill in your reviews"
@@ -2317,7 +2459,8 @@
     "statusLine": "Session in progress",
     "gamesPlayedCount_one": "game played",
     "gamesPlayedCount_other": "games played",
-    "reviewsDone": "{{done}} of {{total}} reviewed",
+    "reviewsDone_one": "{{count}} of {{total}} game reviewed",
+    "reviewsDone_other": "{{count}} of {{total}} games reviewed",
     "nextGameWaiting": "Game {{n}}: waiting. Start a game, the recording starts by itself.",
     "endNote": "The summary shows at the end. Nothing is lost if you close the app.",
     "betweenGames": {
@@ -2530,7 +2673,8 @@
       "moments": "Moments",
       "momentsCount": "Moments ({{count}} to qualify)",
       "scores": "Scores and notes"
-    }
+    },
+    "externalReviewButton": "External review"
   },
   "analytics": {
     "progressTabs": {
@@ -2778,9 +2922,45 @@
         "solo": "Solo",
         "auto": "Solo · auto"
       }
+    },
+    "unplanned": {
+      "toTeam": "Team session",
+      "toTeamTitle": "Turn into a team session",
+      "toTeamHint": "Played with your team without a Planning slot? It becomes an unplanned team session: it joins Team sessions and its stats are computed for every player involved.",
+      "group": "Team",
+      "teammates_one": "{{count}} teammate detected on your side",
+      "teammates_other": "{{count}} teammates detected on your side",
+      "noneDetected": "No teammate detected on your side",
+      "noGroup": "You are not in any Ascend team.",
+      "loading": "Looking for teammates…",
+      "confirm": "Turn into a team session",
+      "cancel": "Cancel",
+      "toSolo": "Back to solo",
+      "toSoloAsk": "Remove it from Team sessions?",
+      "toSoloDetail": "The team session is deleted for the whole team, with its team stats. Your games stay in your History.",
+      "toSoloConfirm": "Yes, back to solo",
+      "done": "Session turned into a team session",
+      "undone": "Session back to solo",
+      "error": {
+        "offline": "Sign in to change a team session.",
+        "noGames": "No game to send in this session.",
+        "forbidden": "Only the player who created it or the team's staff can turn it back to solo.",
+        "generic": "The change did not go through. Try again.",
+        "staffOnly": "Teammates already took part (review, feedback or joined session): only the staff can turn it back to solo.",
+        "tooMany": "Limit reached: 20 unplanned team sessions a day.",
+        "tooOld": "Only sessions from the last 14 days can become a team session.",
+        "notAvailable": "Unplanned team sessions are not available on the server yet."
+      }
     }
   },
   "statsSections": {
+    "recent": {
+      "hint": "{{count}} games, latest first",
+      "date": "Date",
+      "result": "Res.",
+      "vision": "Vision",
+      "duration": "Length"
+    },
     "label": "Analysis sections",
     "tab": {
       "semaine": "Your week",
@@ -2930,7 +3110,8 @@
       "BOTTOM": "ADC",
       "UTILITY": "Support",
       "NONE": "—"
-    }
+    },
+    "pickGame": "Count the game of {{date}}"
   },
   "statsAvg": {
     "totalsLine": "{{games}} games in total · average KDA {{kda}} · CS/min {{cs}} · vision {{vision}} · objectives met {{objectives}} % · {{sessions}} sessions",
@@ -2954,6 +3135,7 @@
     "progTable": {
       "counts": "{{valued}} measures with a value · {{empty}} without data, grouped below",
       "noData": "No data in these snapshots:",
+      "noValue": "no data",
       "stat": "Stat",
       "snapshot": "Snapshot {{n}}",
       "diff": "Change",
@@ -3104,6 +3286,7 @@
     "you": "You"
   },
   "gamification": {
+    "level": "Level {{level}}",
     "badges": {
       "first_review": "First Steps",
       "first_review_desc": "Complete your first game review",
@@ -3126,7 +3309,7 @@
       "rank_up": "Climber",
       "rank_up_desc": "Rank up while using Ascend",
       "locked": "Locked",
-      "fundamental_graduated": "Graduate",
+      "fundamental_graduated": "Mastered",
       "fundamental_graduated_desc": "Validate a fundamental in two experiments in a row"
     },
     "streak": {
@@ -3233,76 +3416,269 @@
   },
   "help": {
     "title": "Help",
-    "subtitle": "Learn how to get the most out of Ascend.",
-    "toc": "Table of Contents",
-    "whatIs": {
-      "title": "What is Ascend?",
-      "body": "Ascend is a League of Legends self-coaching desktop app. It helps you improve through a structured workflow: assessments, focused sessions, game reviews, detailed stats, and progression tracking over time — all local-first, with no cloud dependency.",
-      "why": "No more scattered tools: one place to set your focus areas, review your games, and measure your progress."
+    "subtitle": "Ascend’s pages in pictures, the progress cycle and the shortcuts.",
+    "toc": "Contents",
+    "replayTour": "Replay the tour",
+    "try": "Try it",
+    "shotAlt": "Capture of the {{page}} page",
+    "tabs": {
+      "discover": "Discover the app",
+      "cycle": "The cycle",
+      "tips": "Tips and shortcuts"
     },
-    "workflow": {
-      "title": "How does it work?",
-      "body": "The Ascend improvement cycle has 5 steps:",
-      "steps": [
-        "Periodic Fundamental Assessment — Rate your skills across the game's core fundamentals when you feel you've reached a milestone, or periodically.",
-        "Session — Pick one or more objectives and start playing.",
-        "Recording — Auto-record your games or link external VODs for later review.",
-        "Review — After each game, score your KPIs, add timestamped notes, and rate your objectives.",
-        "Stats — Check detailed game stats and progression trends at the end of each session."
-      ]
+    "discover": {
+      "forWho": "Pages for",
+      "player": "Player",
+      "staff": "Staff"
     },
-    "featuresTitle": "Features",
-    "features": {
+    "pages": {
       "dashboard": {
         "title": "Dashboard",
-        "body": "An overview of your progress: level, streak, suggested next session, recent results, and quick trends.",
-        "why": "See everything that matters at a glance before you queue up."
+        "tag": "Today’s essentials",
+        "body": "Your last game, your rank, your goal and the next scrim at a glance.",
+        "points": [
+          "Last game",
+          "Footprint",
+          "Next scrim"
+        ]
       },
       "session": {
         "title": "Session",
-        "body": "Create a practice session by selecting one or more objectives (fundamentals). Ascend auto-detects when your games end and prompts you to review them.",
-        "why": "Stay focused on specific goals instead of playing on autopilot."
+        "tag": "Play with a goal",
+        "body": "Pick one or two fundamentals and play: Ascend follows every game.",
+        "points": [
+          "Session goal",
+          "Live summary",
+          "Assistant brief"
+        ]
       },
       "record": {
-        "title": "Recording",
-        "body": "Auto-record your games with the built-in capture (ffmpeg). You can also manually link video files or YouTube/Insight Capture links. Recordings are tied to games for easy review access.",
-        "why": "Having the VOD at hand during review dramatically improves the quality of your analysis."
+        "title": "Recordings",
+        "tag": "Every game on video",
+        "body": "Every game records itself. Make clips and share them on YouTube or Discord.",
+        "points": [
+          "Auto recording",
+          "Clips",
+          "YouTube sharing"
+        ]
       },
       "review": {
         "title": "Review",
-        "body": "After each game, rate your KPIs on the selected objectives, add timestamped notes on the timeline, and log your impressions. You can also access external reviews shared by other players.",
-        "why": "Structured review turns a simple 'GG / FF' into concrete learning."
-      },
-      "history": {
-        "title": "History",
-        "body": "Browse all your past games with filters by account, role, and champion. Jump to the review or detailed stats for any game.",
-        "why": "Spot recurring patterns by browsing your complete history."
+        "tag": "Watch and annotate",
+        "body": "The player puts the detected mistakes on the timeline. Add your notes at the timer.",
+        "points": [
+          "Auto mistakes",
+          "Note: N key",
+          "Coach notes"
+        ]
       },
       "stats": {
-        "title": "Detailed Stats",
-        "body": "Explore detailed stats for each game: CS, vision, damage, gold, timeline, and rank average comparison.",
-        "why": "Hard numbers to understand what worked and what didn't in every game."
+        "title": "Statistics",
+        "tag": "What makes you win",
+        "body": "Your week, your levers, your tempo and your progress on the fundamentals.",
+        "points": [
+          "Priority of the week",
+          "Progress",
+          "Champions"
+        ]
       },
-      "analytics": {
-        "title": "Analytics / Progression",
-        "body": "Visualize your skill progression over time with trend charts. Compare fundamental assessments, session averages, and track your trends by objective.",
-        "why": "Measure real progress instead of relying on gut feeling."
+      "teamStats": {
+        "title": "Team stats",
+        "tag": "The team’s numbers",
+        "body": "Flex, scrims and tournaments together: winrate, gold, vision and each player’s share.",
+        "points": [
+          "Shared filters",
+          "Player sheet",
+          "Objectives"
+        ]
+      },
+      "planning": {
+        "title": "Planning",
+        "tag": "Scrims, availability, tournaments",
+        "body": "Everyone’s availability, the common slots and all the group’s events.",
+        "points": [
+          "My availability",
+          "Common slots",
+          "Tournaments"
+        ]
+      },
+      "lobby": {
+        "title": "Team Lobby",
+        "tag": "The roster and its cards",
+        "body": "The players’ cards, the next match and the team’s form.",
+        "points": [
+          "Player cards",
+          "Next match",
+          "Trophy room"
+        ]
+      },
+      "management": {
+        "title": "Management",
+        "tag": "Run the group",
+        "body": "Each player’s form, wellbeing, tasks and tryouts.",
+        "points": [
+          "Staff board",
+          "Wellbeing",
+          "Tryouts"
+        ]
       },
       "settings": {
         "title": "Settings",
-        "body": "Manage your Riot accounts, configure auto-recording (folder, audio sources, mic), Discord webhooks, YouTube links, and experimental options.",
-        "why": "Tailor Ascend to your setup for a smooth workflow."
+        "tag": "Accounts and preferences",
+        "body": "Your Riot accounts, recording, microphone, notifications and look.",
+        "points": [
+          "Linked accounts",
+          "Recording",
+          "Appearance"
+        ]
+      }
+    },
+    "cycle": {
+      "next": "Next step",
+      "assessment": {
+        "title": "Assessment",
+        "body": "Rate yourself on the fundamentals to know what to work on.",
+        "points": [
+          "Open the assessment",
+          "Rate each fundamental from 1 to 10",
+          "Redo it at each milestone"
+        ]
+      },
+      "session": {
+        "title": "Session",
+        "body": "A session = one precise goal during your games.",
+        "points": [
+          "Pick 1 or 2 fundamentals",
+          "Play your games",
+          "Follow the live summary"
+        ]
+      },
+      "record": {
+        "title": "Recording",
+        "body": "All your games are filmed without doing anything.",
+        "points": [
+          "Turn on auto recording",
+          "Play as usual",
+          "Find the video after the game"
+        ]
+      },
+      "review": {
+        "title": "Review",
+        "body": "Watch the key moments, not the whole game.",
+        "points": [
+          "Open the last game",
+          "Jump to the detected mistakes",
+          "Note with N, mark a mistake with E"
+        ]
+      },
+      "stats": {
+        "title": "Statistics",
+        "body": "Check whether your goal paid off, then pick the next one.",
+        "points": [
+          "Look at your priority of the week",
+          "Compare with the week before",
+          "Pick your next goal"
+        ]
       }
     },
     "tips": {
-      "title": "Tips & Shortcuts",
+      "title": "Tips and shortcuts",
+      "tipsTitle": "Tips",
       "items": [
-        "Enable auto-recording in settings so you never forget to capture a game.",
-        "Use timestamped notes during review to mark key moments in the game using the 'mark' button to gain more time",
-        "Compare fundamental assessments to see your progress between evaluations.",
-        "Filter by account and role in history to analyze a specific champion pool.",
-        "Share your reviews via Discord webhook to get feedback from your community."
+        "Turn on auto recording so you never miss a game.",
+        "In review, the N key notes a moment without leaving the video.",
+        "Compare two assessments to see your progress.",
+        "Filter the history by account and by role.",
+        "Link Discord to share your reviews."
       ]
+    },
+    "shortcuts": {
+      "title": "Video player shortcuts",
+      "hint": "In the Recordings and Review player. The keyboard icon under the video lists them."
+    },
+    "riotNote": "Official wording required by Riot Games."
+  },
+  "tour": {
+    "progress": "{{n}}/{{total}}",
+    "welcome": "Welcome to Ascend",
+    "next": "Next",
+    "prev": "Back",
+    "skip": "Skip",
+    "finish": "Finish",
+    "never": "Don’t show again",
+    "steps": {
+      "noGroup": {
+        "title": "Join a team",
+        "body": "With an invite code you join your team: Lobby, Planning and team stats show up here."
+      },
+      "player": {
+        "dashboard": {
+          "title": "Dashboard",
+          "body": "Your starting point: last game, rank, goal and next scrim."
+        },
+        "record": {
+          "title": "Recordings",
+          "body": "Your games record themselves. Find them here, with your clips."
+        },
+        "review": {
+          "title": "Review",
+          "body": "Watch a game back: detected mistakes are on the timeline, note with N."
+        },
+        "stats": {
+          "title": "Statistics",
+          "body": "What makes you win, your priority of the week and your progress."
+        },
+        "planning": {
+          "title": "Planning",
+          "body": "Set your availability and find the team’s scrims and tournaments."
+        },
+        "group": {
+          "title": "Team Lobby",
+          "body": "Your roster, the players’ cards and the next match."
+        },
+        "settings": {
+          "title": "Settings",
+          "body": "Riot accounts, recording, microphone and look: set it all here."
+        },
+        "help": {
+          "title": "Help",
+          "body": "The pages in pictures and this tour, to replay whenever you like."
+        }
+      },
+      "staff": {
+        "dashboard": {
+          "title": "Dashboard",
+          "body": "Your starting point: the next scrim and today’s essentials."
+        },
+        "record": {
+          "title": "Recordings",
+          "body": "The games’ videos: scrims, players’ POVs and clips."
+        },
+        "review": {
+          "title": "Review",
+          "body": "Watch your players’ games and leave notes at the timer."
+        },
+        "stats": {
+          "title": "Team stats",
+          "body": "The team’s numbers over flex, scrims and tournaments, player by player."
+        },
+        "planning": {
+          "title": "Planning",
+          "body": "Create scrims, see availability and common slots."
+        },
+        "group": {
+          "title": "Management",
+          "body": "Each player’s form, wellbeing, tasks and tryouts."
+        },
+        "settings": {
+          "title": "Settings",
+          "body": "Accounts, notifications and look: set it all here."
+        },
+        "help": {
+          "title": "Help",
+          "body": "The pages in pictures and this tour, to replay whenever you like."
+        }
+      }
     }
   },
   "recording": {
@@ -3711,7 +4087,12 @@
       },
       "backToCards": "Back to the cards",
       "fullTable": "Full table (23 columns)",
-      "fullTableHint": "The name stays pinned on the left while you scroll the columns."
+      "fullTableHint": "The name stays pinned on the left while you scroll the columns.",
+      "noSheet": "No player sheet for this player",
+      "noSheetFor": "No player sheet for {{name}}",
+      "noSheetBody": "No game with the team over the chosen sessions and period. The sheet appears after their first game with the team.",
+      "noSheetBack": "See the team’s sheets",
+      "cancel": "Cancel"
     },
     "activeTeam": "Active team",
     "tabs": {
@@ -3810,20 +4191,24 @@
           "streak_one": "{{count}} week in a row",
           "streak_other": "{{count}} weeks in a row",
           "explain": {
-            "mvp": "Week of {{week}}. Each team game (3+ roster players on the same side, Solo/Duo or Flex) gets a score out of 100: KDA, KP, damage share, gold, CS and vision, each compared with the lobby and with the role played, plus 10 for a win. The MVP has the best average, with 3 team games minimum.",
+            "mvp": "Week of {{week}}. Only team games count: scrims, tournament matches and flex of the team sessions (custom games included, with the roster role), and flex played by 3+ roster players on the same side. Never Solo/Duo. Each game gets a performance: KDA, KP, damage share, gold, CS and vision, compared with the lobby and with the role played. It is then ranked out of 100 among thousands of games with the same result: a loss against losses, a win against wins (70 = better than 70% of them). The MVP has the best average, with 3 team games minimum.",
             "grinder": "Week of {{week}}. Solo/Duo LP won between the first and the last rank reading of the week.",
             "addicted": "Week of {{week}}. Games played, every queue, remakes left out; 5 minimum."
           },
           "mvpLine": "Team performance score this week: {{pts}} pts",
           "mvpGap": "{{gap}} behind the MVP",
           "mvpMin": "3 games min.",
-          "mvpLineHint": "Average MVP score out of 100 over their team games of the week (3+ roster players on the same side): KDA, KP, damage share, gold, CS and vision against the lobby and the role, +10 per win. The MVP has the best average with 3 games minimum.",
+          "mvpLineHint": "Average MVP score out of 100 over their team games of the week (scrims, tournament, team flex; never Solo/Duo): KDA, KP, damage share, gold, CS and vision against the lobby and the role, then ranked among games with the same result (losses against losses, wins against wins). The MVP has the best average with 3 games minimum.",
           "mvpGames_one": "{{count}} game",
           "mvpGames_other": "{{count}} games",
           "showRace": "See the ranking",
           "hideRace": "Hide the ranking",
           "raceEmpty": "No ranking kept for that week.",
-          "unit": { "mvp": "pts", "grinder": "LP", "addicted": "games" },
+          "unit": {
+            "mvp": "pts",
+            "grinder": "LP",
+            "addicted": "games"
+          },
           "gap": "{{gap}} behind",
           "notQualified": "not enough to win",
           "unknownPlayer": "Former player"
@@ -3908,6 +4293,7 @@
         "analysed_other": "{{count}} games analysed",
         "updated": "updated {{when}}",
         "distribution": "Games per champion",
+        "top3Short": "Top 3",
         "top3": "Top 3 = {{pct}}% of games",
         "gamesShort": "{{count}} g",
         "remove": "Remove from pool",
@@ -4088,7 +4474,10 @@
       "action": {
         "ban": "bans",
         "pick": "picks"
-      }
+      },
+      "defaultName": "New draft",
+      "addingToSlot": "Adding to: {{slot}} ({{side}})",
+      "roleFilterTitle": "Champions played as {{role}}"
     },
     "dashboard": {
       "subtitleCombined": "Combined stats: flex (≥{{n}} together) + all imported scrim & tournament games",
@@ -4119,6 +4508,12 @@
         "perfIndex": "The player's latest fundamentals self-assessment: the average of their scores (1 to 10), times 10, so out of 100. “—” until the player has done an assessment. It is the player's own rating, not a measure taken from their games."
       },
       "vsTeam": "vs team",
+      "empty": {
+        "noAccount": "No linked account yet: games arrive once it is linked",
+        "tryout": "In trial · games arrive with the first tracked session",
+        "staff": "Staff · not playing in the roster",
+        "noGames": "No tracked game yet"
+      },
       "games_one": "{{count}} game",
       "games_other": "{{count}} games",
       "pending": "pending",
@@ -5087,6 +5482,137 @@
         "herald": "Herald",
         "baron": "Baron"
       }
+    },
+    "v2": {
+      "tabs": {
+        "recap": "Recap",
+        "games": "Games",
+        "players": "Players"
+      },
+      "games_one": "{{count}} game",
+      "games_other": "{{count}} games",
+      "noTimeline": "No game with a timeline in these filters.",
+      "noPositions": "No position read in these games.",
+      "objectiveAria": "{{name}}: {{share}} taken by us",
+      "mostTaken": "Most taken objective",
+      "mostTakenHint": "most taken: {{name}}",
+      "us": "Us",
+      "them": "Them",
+      "perGameLegend": "share · per game us / them",
+      "heatAria": "Team positions in the early game over {{games}} games; busiest zones (column/row): {{zones}}",
+      "goldCurveAria": "Mean gold at {{m}} min: us {{ours}}, them {{theirs}}",
+      "sides": "Winrate per side",
+      "sideBetterBlue": "blue side +{{pts}} pts",
+      "sideBetterRed": "red side +{{pts}} pts",
+      "bySource": "By game type",
+      "byDuration": "mean {{avg}}",
+      "objectives": "Objectives taken",
+      "heatmap": "Early game activity",
+      "heatmapHint": "{{from}}–{{to}} min, seen from our base",
+      "goldCurve": "Team mean gold",
+      "goldGap": "Gold gap",
+      "taken": "Taken",
+      "conceded": "Conceded",
+      "times_one": "{{count}} time",
+      "times_other": "{{count}} times",
+      "goldUnit": "gold",
+      "swing": "gap",
+      "wrWhen": "Winrate by objective",
+      "firstDragon": "First drake",
+      "soul": "Soul",
+      "herald": "Herald",
+      "grubs": "Grubs (2 or 3)",
+      "grubsByCount": "Winrate by grubs taken",
+      "grubsAria": "{{n}} grubs taken: {{wr}} over {{count}} games",
+      "grubsN_one": "{{count}} grub",
+      "grubsN_other": "{{count}} grubs",
+      "goldAfter": "Gold after a major objective",
+      "goldAfterHint": "Gold the team earns in the {{min}} min after it, and how the gap moves.",
+      "afterBaron": "After a nash",
+      "afterElder": "After an elder",
+      "tradeBaronElder": "Nash for elder",
+      "tradeElderBaron": "Elder for nash",
+      "tradeHint": "We take one while they take the other (less than {{sec}} s apart).",
+      "firsts": "Winrate by the first",
+      "firstBloodUs": "First blood for us",
+      "firstBloodThem": "First blood for them",
+      "firstTowerUs": "First tower for us",
+      "firstTowerThem": "First tower for them",
+      "noRecording": "No recording of this moment",
+      "noRecordingBody": "No Ascend recording on this PC and no YouTube POV: the game sheet opens.",
+      "coverage_one": "{{count}} game together (flex {{flex}}, scrim {{scrim}}, tournament {{tournament}})",
+      "coverage_other": "{{count}} games together (flex {{flex}}, scrim {{scrim}}, tournament {{tournament}})",
+      "coverageTimeline": "{{n}} with a timeline, including those of {{sessions}} team sessions",
+      "coverageMissing_one": "{{count}} without a timeline: end-of-game stats only",
+      "coverageMissing_other": "{{count}} without a timeline: end-of-game stats only",
+      "noTimelineWhy": "Scrims imported without a timeline only have the result and the end-of-game stats.",
+      "roleHint": "{{name}} played several roles with the team: pick the role whose stats count.",
+      "roleOf": "{{name}}’s role",
+      "allRoles": "All roles",
+      "unplanned": "Unplanned sessions",
+      "unplannedHint": "Count the unplanned team sessions (not everyone may be there).",
+      "wrAndGold": "Winrate and gold",
+      "needsRefresh": "These figures predate the team stats: refresh to see the recap, the games and the objectives over every game.",
+      "minChoice_one": "At least {{count}} player together",
+      "minChoice_other": "At least {{count}} players together",
+      "firstRun": {
+        "title": "Run the first team stats calculation",
+        "body": "« Refresh » reads every game played together (flex before Ascend included), its timeline and the team’s positions.",
+        "staleTitle": "These figures predate the team stats",
+        "staleBody": "One calculation shows the recap, the games frieze and the winrates per objective over every game played together.",
+        "cta": "Refresh",
+        "time": "One to two minutes the first time, a few seconds after: the result is kept.",
+        "recap": {
+          "title": "Recap",
+          "body": "Winrate per side and length, objectives taken, gold, heatmaps."
+        },
+        "games": {
+          "title": "Games",
+          "body": "Every game on a frieze: an objective opens the video at that moment."
+        },
+        "objectives": {
+          "title": "Objectives",
+          "body": "Winrate with drake, soul, Herald, grubs; gold after a nashor or an elder."
+        }
+      },
+      "sheet": {
+        "win": "Victory",
+        "loss": "Defeat",
+        "vs": "vs {{name}}",
+        "roster": "Players in the game",
+        "objectives": "Objectives",
+        "us": "Us",
+        "them": "Them",
+        "myStats": "My stats for this game"
+      },
+      "gamesPanel": {
+        "sheet": "Team sheet",
+        "frieze": "Games frieze"
+      },
+      "sheetMeta": "{{games}} games together · {{timeline}} with a timeline · {{sessions}} team sessions",
+      "sheetEmptyTitle": "No game with a timeline",
+      "sheetEmptyBody": "The sheet figures need the game timeline. Widen the period or refresh.",
+      "badgeRole_one": "{{count}} role",
+      "badgeRole_other": "{{count}} roles",
+      "badgePlanned": "planned",
+      "roleLabel": "Role counted",
+      "byDurationTitle": "Winrate by length",
+      "goldAtHint": "us against them, every 5 min",
+      "leadCol": "lead",
+      "vsSessions_one": "vs the team sessions’ game",
+      "vsSessions_other": "vs the {{count}} team sessions’ games",
+      "noSessions": "no team session to compare with",
+      "allGamesShort": "Every game",
+      "sessionsShort": "Team sessions",
+      "zonesTitle": "Our time per zone",
+      "zones": {
+        "top": "Top lane",
+        "mid": "Mid",
+        "bot": "Bot lane",
+        "ourJungle": "Our jungle",
+        "river": "River",
+        "theirJungle": "Enemy jungle"
+      }
     }
   },
   "statsSeason": {
@@ -5232,7 +5758,8 @@
     "yes": "yes",
     "no": "no",
     "skipToContent": "Skip to content",
-    "formerMember": "Former member"
+    "formerMember": "Former member",
+    "cancelLoad": "Stop the current loading"
   },
   "discussion": {
     "title": "Discussion",
@@ -5427,7 +5954,8 @@
       "trials": "Trials",
       "players": "Players",
       "workspace": "Team Lobby",
-      "groups": "Groups"
+      "groups": "Groups",
+      "tournaments": "Tournaments"
     },
     "overview": {
       "noGroups": "No groups yet — create or join one in the Groups tab to get started."
@@ -5452,6 +5980,10 @@
       "joinButton": "Join",
       "joined": "You joined the group",
       "invite": "Create invite code",
+      "ownerHolds": "Every role and every right in the group: invites, roles, staff, deletion.",
+      "inviteTitle": "Invite to the group",
+      "membersLabel": "Group members",
+      "captain": "Captain",
       "inviteHint": "Valid 7 days, up to 10 people.",
       "copy": "Copy",
       "copied": "Code copied",
@@ -5507,11 +6039,32 @@
       "alsoPlays": {
         "label": "I play too",
         "hint": "You appear in the roster. Like any staff member who plays, you no longer see your teammates’ shared wellbeing."
+      },
+      "roleConfirm": {
+        "title": "Change {{name}}’s role?",
+        "desc": "{{name}} will become {{role}}: their rights in the group change at once.",
+        "confirm": "Change the role"
+      },
+      "transfer": {
+        "button": "Hand over the owner role",
+        "title": "Make {{name}} the group’s owner?",
+        "desc": "{{name}} will run the group: roles, invites, members, deletion. A group has one owner: choose what you become below.",
+        "myRole": "My role afterwards",
+        "confirm": "Hand over",
+        "done": "{{name}} is now the group’s owner",
+        "hint": {
+          "analyst": "You still see the team’s data, without running it.",
+          "coach": "You coach the team and see its data.",
+          "manager": "You organise the planning, without seeing game data.",
+          "player": "You stay in the roster as a player.",
+          "none": "You leave the group: you no longer see anything of the team."
+        },
+        "leave": "Leave the group"
       }
     },
     "sharing": {
       "title": "What this group can see",
-      "reviews": "Sessions, games, reviews and mistakes (coaches/analysts)",
+      "reviews": "Sessions, games, reviews and mistakes (coaches/analysts). Your mistakes from games played with 5 roster players also go to the Team lab, which your starter and sub teammates see",
       "stats": "Assessments and stats (coaches/analysts)",
       "team": "Team data: rosters, champion pools, drafts (whole group)",
       "wellbeing": "Wellbeing check-ins (energy, mood, sleep): only the staff who don’t play (owner, coaches, analysts whose main role isn’t player). A teammate who also coaches never sees them.",
@@ -5528,6 +6081,13 @@
       "noReview": "Not reviewed yet."
     },
     "assign": {
+      "stepObjective": "The objective",
+      "stepInstruction": "The instruction",
+      "suggestions": "Instruction suggestions",
+      "dueNone": "No due date",
+      "dueThisWeek": "This week",
+      "dueTwoWeeks": "In 2 weeks",
+      "duePick": "Pick…",
       "write": "Write the objective…",
       "list": "List",
       "tooShort": "The objective needs at least {{min}} characters.",
@@ -5602,7 +6162,9 @@
       "WELLBEING_CONSENT_REQUIRED": "Sharing your wellbeing needs your agreement to store your check-ins first.",
       "INVALID_ROLE": "This role can’t be given here.",
       "OWNER_HAS_ALL_ROLES": "The owner already holds every role.",
-      "NOT_FOUND": "This member is no longer in the group."
+      "NOT_FOUND": "This member is no longer in the group.",
+      "ALREADY_OWNER": "This member already owns the group.",
+      "INVALID_TARGET": "Pick another member of the group."
     },
     "dossier": {
       "pickPlayer": "Player",
@@ -5697,6 +6259,12 @@
       "reviewRateLow": "Review rate: <red>{{rate}}%</red> — review more games for accurate data",
       "reviewRate": "Review rate: <green>{{rate}}%</green>",
       "reviewRateDetail": "{{complete}} complete, {{partial}} partial (a partial counts for half)"
+    },
+    "reassessRequest": {
+      "ask": "Ask for a reassessment",
+      "done": "Reassessment asked",
+      "sent": "Reassessment asked of {{name}}: the task closes once it is done.",
+      "hint": "Adds a task for the player: redo the full reassessment of their fundamentals. It closes by itself once they have done it."
     }
   },
   "assistant": {
@@ -5759,7 +6327,7 @@
     "weekly": {
       "summary": "{{games}} games this week, {{wins}} wins ({{winrate}}%), {{reviewed}} reviewed.",
       "noGames": "No games this week yet.",
-      "vsPrevious": "Previous week: {{winrate}}% wins."
+      "vsPrevious": "Previous week: {{winrate}}% wins."
     },
     "drivers": {
       "title": "What matters for you",
@@ -5978,6 +6546,7 @@
       "team": "Team",
       "account": "Account",
       "management": "Management",
+      "planning": "Planning",
       "teamStats": "Team stats",
       "teamSessions": "Team sessions"
     },
@@ -6014,7 +6583,13 @@
     },
     "account": {
       "deleteHint": "To delete your account and cloud data, use Settings → Ascend account in the desktop app.",
-      "desktop": "Ascend for Windows: recording, live game detection, reviews."
+      "desktop": "Ascend for Windows: recording, live game detection, reviews.",
+      "tabs": {
+        "account": "Account",
+        "notifications": "Notifications",
+        "privacy": "Privacy",
+        "discord": "Discord"
+      }
     },
     "scrims": {
       "title": "Scrims",
@@ -6301,14 +6876,21 @@
       "noTarget": "No target",
       "stalePoint": "Point « {{title}} » with no news for {{days}} d",
       "addTitle": "Track a KPI",
-      "search": "Search the KPIs of Team stats and session sheets…",
+      "search": "Search a KPI: recap, objectives, games, gold, map…",
       "target": "Target (optional)",
       "follow": "Track",
-      "addHint": "A tracked KPI has an (optional) target; it goes to the top of Team stats and session sheets, marked « tracked by the coach ».",
+      "addHint": "A tracked KPI has an (optional) target; it goes to the top of Team stats and the team sheet, marked « tracked by the coach ».",
       "source": {
         "collective": "Team stats",
-        "sheet": "session sheets"
-      }
+        "sheet": "team sheet"
+      },
+      "views": "Panel view",
+      "view": {
+        "kpis": "KPIs",
+        "maps": "Maps"
+      },
+      "mapsTitle": "This week’s maps",
+      "mapsMeta": "this week vs the 5 before"
     },
     "empty": {
       "points": "No open point. A point is a focus for the whole team, with a deadline and a KPI to see if it moves.",
@@ -6372,9 +6954,71 @@
       "feedback": "Your coach's feedback",
       "noFeedback": "No 1:1 feedback yet.",
       "moreFeedback": "+{{n}} older feedback"
+    },
+    "kpiCat": {
+      "hint": "Pick a KPI: its current value and a suggested target show before you follow it.",
+      "kpi": "KPI",
+      "choose": "Choose among {{count}} KPIs",
+      "listLabel": "KPIs to follow",
+      "categories": "Categories",
+      "all": "All",
+      "none": "No KPI matches.",
+      "now": "Current value (last 3 weeks)",
+      "pickFirst": "Pick a KPI",
+      "loading": "Computing the values…",
+      "noTrend": "not enough weeks for a trend",
+      "trend": "{{delta}} over 6 weeks",
+      "target": "Target",
+      "suggested": "suggested",
+      "useSuggestion": "Suggestion: {{v}}",
+      "flat": "flat",
+      "better": "improving",
+      "worse": "declining",
+      "cat": {
+        "result": "Results",
+        "objectives": "Objectives",
+        "gold": "Gold",
+        "fights": "Fights",
+        "vision": "Vision",
+        "map": "Map"
+      },
+      "unit": {
+        "gold": "gold",
+        "perGame": "/ game",
+        "perMin": "/ min",
+        "ratio": "",
+        "score": "pts"
+      },
+      "k": {
+        "deathsPerGame": "Deaths per game",
+        "wardsPlaced": "Wards placed per game",
+        "wardsKilled": "Wards cleared per game",
+        "wrBlue": "Blue side winrate",
+        "wrRed": "Red side winrate",
+        "dragonShare": "Drake control",
+        "grubsShare": "Grubs control",
+        "heraldShare": "Herald control",
+        "baronShare": "Nashor control",
+        "towerShare": "Tower control",
+        "wrFirstDragon": "Winrate with first drake",
+        "wrHerald": "Winrate with Herald",
+        "wrGrubs": "Winrate with 2-3 grubs",
+        "wrSoul": "Winrate with soul",
+        "baronEfficiency": "Baron efficiency",
+        "elderEfficiency": "Elder efficiency",
+        "enemyJungleEarly": "Time in the enemy jungle (1-14 min)",
+        "riverEarly": "Time in the river (1-14 min)",
+        "isolatedDeathsEarly": "Isolated deaths before 14 min"
+      }
     }
   },
   "devPlan": {
+    "noPlayerNote": "No word from the player yet.",
+    "playerSaysDone": "the player says it is done",
+    "axisMenu": "State and deletion of “{{name}}”",
+    "noCheckins": "No 1:1 point yet.",
+    "todayDate": "Today · {{date}}",
+    "sendCheckin": "Add the point",
     "title": "Development plan",
     "desc": "2-3 focus axes for the quarter, with progress and 1:1 notes.",
     "none": "No development plan yet.",
@@ -6383,6 +7027,9 @@
       "done": "Done",
       "dropped": "Dropped"
     },
+    "markedDoneShort": "Done for me",
+    "noteUnsaved": "Not sent yet",
+    "noteSent": "Seen by your coach",
     "markedDone": "I consider this done",
     "notePlaceholder": "How is it going? (visible to your coach)",
     "saveNote": "Save note",
@@ -6607,7 +7254,9 @@
       "starters": "{{n}}/{{n}} starters",
       "book": "Scrim",
       "free": "Free · Ready to book",
-      "busy": "Taken ({{title}})"
+      "busy": "Taken ({{title}})",
+      "more_one": "+{{count}} more window, on the grid",
+      "more_other": "+{{count}} more windows, on the grid"
     },
     "inspector": {
       "empty": "Click an event in the grid to see its details and who is free.",
@@ -6617,7 +7266,14 @@
       "edit": "Edit",
       "confirmDelete": "Confirm?",
       "confirmed": "Present",
-      "declined": "Absent"
+      "declined": "Absent",
+      "weekTitle": "This week",
+      "weekNone": "No event this week.",
+      "attendance": "{{present}}/{{total}} present",
+      "freeTitle": "Common free slots left",
+      "freeNone": "No common free slot left this week.",
+      "nextWeekTitle": "Next week",
+      "nextWeekNone": "Nothing planned next week."
     },
     "legend": "Legend",
     "legendFree": "All starters free",
@@ -6640,7 +7296,8 @@
       "legendOff": "Unavailable",
       "legendUnknown": "Not set",
       "fromRoster": "Starters of the roster published to the group.",
-      "fromGroup": "Every player of the group: no roster with linked accounts has been published."
+      "fromGroup": "Every player of the group: no roster with linked accounts has been published.",
+      "staffTag": "Staff"
     },
     "newEvent": "New event",
     "myAvailability": {
@@ -6754,6 +7411,12 @@
         "INVALID_DETAIL": "This change isn’t valid: check the preparation, or the opponent’s roles (each role once, players of this team only).",
         "notDeployed": "Scrims in the Planning are coming with the next server update. Try again after it.",
         "generic": "Something went wrong. Try again."
+      },
+      "parts": "Detail sections",
+      "part": {
+        "match": "Match",
+        "prep": "Prep",
+        "after": "After"
       }
     },
     "copyWeek": {
@@ -6835,6 +7498,25 @@
       },
       "withdraw": "Withdraw",
       "withdrawn": "Request withdrawn"
+    },
+    "side": {
+      "label": "Planning panel",
+      "week": "Availability",
+      "detail": "Detail"
+    },
+    "saved": {
+      "created": "Slot created: {{title}}",
+      "updated": "Slot updated: {{title}}"
+    },
+    "tasks": {
+      "title_one": "My task for the day",
+      "title_other": "My {{count}} tasks for the day",
+      "due": "Due {{date}}.",
+      "markDone": "Mark “{{title}}” as done",
+      "reopen": "Reopen “{{title}}”",
+      "all": "All my tasks",
+      "chip_one": "{{count}} task this day ({{open}} to do), open",
+      "chip_other": "{{count}} tasks this day ({{open}} to do), open"
     }
   },
   "teamSession": {
@@ -6987,6 +7669,15 @@
       "absent": "Absent",
       "unmarked": "Not marked",
       "noPeople": "Nobody is concerned by this meeting."
+    },
+    "unplannedPrompt": {
+      "title": "Team session?",
+      "question_one": "You're playing with {{count}} teammate from your team: is this an unplanned team session?",
+      "question_other": "You're playing with {{count}} teammates from your team: is this an unplanned team session?",
+      "detail": "Yes: this session and its next games count as a team session for {{group}} (Team sessions, team stats). You can turn it back to solo from the History.",
+      "yes": "Yes, team session",
+      "no": "No, solo session",
+      "done": "Unplanned team session started"
     }
   },
   "vodReview": {
@@ -6999,7 +7690,6 @@
     "linkScrim": "Link to a scrim (optional)",
     "linkedScrim": "Scrim: {{title}}",
     "comments": "Timestamped comments",
-    "seconds": "sec",
     "tag": {
       "none": "No tag",
       "rotation": "Rotation",
@@ -7012,17 +7702,41 @@
     "actionPlaceholder": "New action item…",
     "assignments": "Watch assignments",
     "pickPlayer": "Pick a player",
-    "startSec": "start sec",
-    "endSec": "end sec",
     "assign": "Assign",
     "markPending": "Mark pending",
     "markDone": "Mark done",
     "status": {
       "pending": "pending",
       "done": "done"
-    }
+    },
+    "newSessionTitle": "New review session",
+    "create": "Create",
+    "linkYoutube": "YouTube detected: the player will show here and give the times.",
+    "linkOther": "Not a YouTube link: type the times by hand (m:ss).",
+    "deleteSession": "Delete the session",
+    "addComment": "Comment",
+    "shortcutHint": "N: comment now",
+    "videoTime": "Video time",
+    "clearTime": "Remove the time",
+    "takeTime": "Take the time",
+    "send": "Send the comment",
+    "noComments": "No comment yet.",
+    "start": "Start",
+    "end": "End",
+    "startNow": "Start = now",
+    "endNow": "End = now",
+    "rangeInvalid": "The end must come after the start.",
+    "clockInvalid": "Format m:ss or h:mm:ss",
+    "seekTo": "Go to {{time}}"
   },
   "wellbeing": {
+    "scaleEnergyLow": "Drained",
+    "scaleEnergyHigh": "Full",
+    "scaleMoodLow": "Tilted",
+    "scaleMoodHigh": "Great",
+    "scaleSleepLow": "Short night",
+    "scaleSleepHigh": "Rested",
+    "scaleNoteLabel": "A note for yourself (optional)",
     "title": "Wellbeing",
     "desc": "A quick, optional check-in before a session — private unless you opt in to share it with a group’s staff who don’t play (a teammate who also coaches never sees it).",
     "myCheckin": "Quick check-in",
@@ -7069,7 +7783,8 @@
       "withdrawConfirm": "Withdraw and delete",
       "withdrawn": "Agreement withdrawn: your check-ins were deleted.",
       "failed": "Couldn’t update your agreement"
-    }
+    },
+    "recentTrend": "{{label}}, last check-ins: {{values}}"
   },
   "mgmt": {
     "overviewViews": {
@@ -7099,6 +7814,11 @@
       "roster": "Roster",
       "members_one": "{{count}} member",
       "members_other": "{{count}} members"
+    },
+    "signals": {
+      "next": "Next event: {{title}}, {{when}}",
+      "tasks_one": "{{count}} open task",
+      "tasks_other": "{{count}} open tasks"
     }
   },
   "teamOps": {
@@ -7123,13 +7843,25 @@
     },
     "assignedCount_one": "{{count}} person",
     "assignedCount_other": "{{count}} people",
+    "assignees": "Assigned to",
     "everyone": "Everyone",
     "title": "Tasks",
     "desc": "Assignable to-do tasks for the group.",
     "tasks": "Tasks",
     "taskTitlePlaceholder": "e.g. Prep scouting for Rival",
     "unassigned": "Unassigned",
-    "noTasks": "No tasks yet."
+    "noTasks": "No tasks yet.",
+    "allDone": "All done: no open task.",
+    "load": {
+      "title": "Load per member",
+      "none": "Nothing assigned",
+      "open_one": "{{count}} to do",
+      "open_other": "{{count}} to do",
+      "late_one": "{{count}} late",
+      "late_other": "{{count}} late",
+      "done_one": "{{count}} done",
+      "done_other": "{{count}} done"
+    }
   },
   "access": {
     "title": "Invite to Ascend",
@@ -7167,6 +7899,36 @@
         "used": "Used",
         "expired": "Expired",
         "revoked": "Revoked"
+      }
+    },
+    "team": {
+      "title": "Team link · {{count}} seats",
+      "desc": "One action creates a new team group you own, and {{count}} single-use links. Everyone who creates their account with one of them joins that group as a player.",
+      "nameLabel": "Group name",
+      "namePlaceholder": "Team name",
+      "create": "Generate {{count}} links",
+      "rules": "Links last 7 days, one account each. At most 3 teams a day. You can hand the owner role to a member from Groups.",
+      "freshTitle": "The 7 links, valid until {{date}}",
+      "freshHint": "They are shown only here, once: copy them now. Already copied to the clipboard.",
+      "copyAll": "Copy all",
+      "copiedAll": "The 7 links are copied",
+      "copyOne": "Copy link {{n}}",
+      "copiedOne": "Link {{n}} copied",
+      "mine": "My team links",
+      "joined": "{{joined}}/{{count}} signed up",
+      "pending_one": "{{count}} link still valid until {{date}}",
+      "pending_other": "{{count}} links still valid until {{date}}",
+      "noPending": "no valid link left",
+      "revoke": "Revoke the links",
+      "revokeTitle": "Revoke the links of “{{name}}”?",
+      "revokeDesc_one": "The link still valid will stop working. Members who already joined stay in the group.",
+      "revokeDesc_other": "The {{count}} links still valid will stop working. Members who already joined stay in the group.",
+      "deletedGroup": "Group deleted",
+      "errors": {
+        "rate": "Limit reached: 3 team links a day.",
+        "quota": "Too many pending links: revoke some or wait until they are used.",
+        "groups": "You already own 10 groups.",
+        "name": "Give the group a name (80 characters at most)."
       }
     }
   },
@@ -7232,10 +7994,12 @@
   "plan": {
     "tabs": {
       "label": "Plan sections",
-      "plan": "What the app suggests",
-      "coach": "From your coach",
-      "history": "Experiments history",
-      "noHistory": "No finished experiment yet."
+      "focus": "Focus & experiments",
+      "coach": "Coach objectives",
+      "devplan": "Development plan",
+      "review": "My review",
+      "noCoach": "No objective from your coach for now: objectives, upcoming team sessions and VOD review actions will show up here.",
+      "noDevPlan": "No development plan yet: when your staff gives you one, its axes and your 1:1 notes show up here."
     },
     "weekStreak_one": "This week: {{count}} session",
     "weekStreak_other": "This week: {{count}} sessions",
@@ -7249,7 +8013,6 @@
     "otherDesc": "Lower priority than the focus, but worth keeping in mind.",
     "why": "Why?",
     "historyTitle": "Experiment history",
-    "graduatedTitle": "Graduated fundamentals",
     "verdict": {
       "acquired": "Acquired",
       "progressing": "Progressing",
@@ -7262,7 +8025,7 @@
       "lastNote": "last note by {{name}} on {{date}}",
       "givenBy": "Plan given by {{name}} ({{group}})"
     },
-    "coachGoals": "My coach’s goals",
+    "coachGoals": "Your coach’s goals for the next sessions",
     "vodActions": "To work on (VOD review)",
     "markActionDone": "Mark « {{text}} » as done",
     "next": {
@@ -7385,6 +8148,53 @@
         "title": "Reply to {{eventTitle}}",
         "prefLabel": "Event reply reminder",
         "body": "Your staff is waiting for your answer: will you be there?"
+      },
+      "wellbeing_low_suggestion": {
+        "title": "{{playerName}}: low wellbeing today",
+        "prefLabel": "A player’s low wellbeing (suggestion)",
+        "body": "{{statesText}}. Consider moving “{{eventTitle}}” or easing the week’s pace."
+      },
+      "wellbeing_event_at_risk": {
+        "title": "{{playerName}}: possible unavailability",
+        "prefLabel": "Possible unavailability before an event",
+        "body": "“{{eventTitle}}” ({{scheduledAt}}) is greyed in the planning. They will be asked the day before to confirm they can make it."
+      },
+      "wellbeing_recovery_check": {
+        "title": "Feeling better?",
+        "prefLabel": "“Feeling better?” before an event",
+        "body": "Before “{{eventTitle}}” ({{scheduledAt}}): answer before {{deadlineAtText}}, or your staff will plan without you."
+      },
+      "wellbeing_scrim_cancel_planned": {
+        "title": "Cancellation planned: {{eventTitle}}",
+        "prefLabel": "Planned automatic scrim cancellation",
+        "body": "{{playerName}} has not confirmed they can make it: the scrim will be cancelled {{cancelAtText}}. Open the planning to keep it."
+      },
+      "wellbeing_sub_needed": {
+        "title": "Sub needed",
+        "prefLabel": "Sub needed",
+        "body": "A sub is needed for {{playerName}} at “{{eventTitle}}” ({{scheduledAt}})."
+      },
+      "wellbeing_event_cleared": {
+        "title": "{{playerName}} is available again, “{{eventTitle}}” goes ahead",
+        "prefLabel": "Player back for an event",
+        "body": "{{scheduledAt}}: the event is no longer greyed, the planned cancellation and the sub request are withdrawn."
+      },
+      "wellbeing_scrim_auto_cancelled": {
+        "title": "Scrim cancelled: {{eventTitle}}",
+        "prefLabel": "Scrim cancelled automatically",
+        "body": "{{playerName}} is still unavailable or has not confirmed: the scrim on {{scheduledAt}} was cancelled. A sub is requested."
+      },
+      "group_ownership_received": {
+        "title": "You now own a group",
+        "body": "{{byName}} handed you the owner role of “{{groupName}}”: you run its roles, invites and members."
+      },
+      "review_shared": {
+        "title": "Review received",
+        "body": "{{senderName}} sent you a review: \"{{title}}\""
+      },
+      "review_coach_note": {
+        "title": "Coach notes",
+        "body": "Coach {{coachName}} added more notes to the review \"{{title}}\""
       }
     },
     "bellLabel_one": "Notifications, {{count}} unread",
@@ -7402,13 +8212,32 @@
     "title": "Notification preferences",
     "muteByType": "Mute by type",
     "quietHours": "Quiet hours",
-    "quietHoursDesc": "No notifications are created for you during this window (UTC).",
+    "quietHoursDesc": "No notifications are created for you during this window. Hours in UTC, 24 h format (hh:mm).",
     "quietHoursDisabled": "Disabled",
     "from": "From",
     "to": "To",
     "save": "Save preferences",
     "saved": "Preferences saved",
-    "saveFailed": "Couldn’t save the preferences"
+    "saveFailed": "Couldn’t save the preferences",
+    "desc": "Pick the notifications you get and the hours when Ascend stays quiet.",
+    "receivedTypes": "Notifications you get",
+    "receivedCount": "{{n}} / {{total}} on",
+    "receivedHint": "A lit chip reaches you; click it to mute it (struck through = muted).",
+    "fromAria": "Quiet hours start (hh:mm, UTC)",
+    "toAria": "Quiet hours end (hh:mm, UTC)",
+    "invalidHour": "Invalid time: type e.g. 23:30",
+    "quietHoursClear": "Turn quiet hours off",
+    "quietHoursOff": "Quiet hours off",
+    "family": {
+      "coaching": "Reviews, goals and tasks",
+      "planning": "Planning and scrims",
+      "tournaments": "Tournaments",
+      "wellbeing": "Wellbeing"
+    },
+    "recent": {
+      "title": "Received lately",
+      "desc": "Ascend’s latest notifications: spot the ones to mute above. A click opens the page they are about."
+    }
   },
   "weeklyReport": {
     "title": "Weekly report",
@@ -7448,7 +8277,8 @@
       "topMistake": "Top mistake",
       "objectives": "Objectives",
       "experiments": "Experiments"
-    }
+    },
+    "verdictLine": "{{problem}}: {{verdict}}"
   },
   "trials": {
     "title": "Trials",
@@ -7998,6 +8828,11 @@
       "titles": "Titles",
       "edit": "Customise",
       "path": "Ascension path"
+    },
+    "mastered": {
+      "title": "Mastered fundamentals",
+      "none": "None yet: a fundamental validated in two experiments in a row shows up here.",
+      "reassess": "Reassess my fundamentals"
     }
   },
   "mistakeLab": {
@@ -8186,7 +9021,7 @@
     }
   },
   "record": {
-    "title": "Record Hub",
+    "title": "Recordings",
     "scan": "Scan",
     "loading": "Loading…",
     "prev": "Prev",
@@ -8242,7 +9077,8 @@
       "clipping": "Clipping…",
       "none": "No clips yet",
       "playHint": "Play this clip in the player",
-      "needsRecording": "File must be linked to a recording to create clips"
+      "needsRecording": "File must be linked to a recording to create clips",
+      "openLatest": "Open the latest recording"
     },
     "selection": {
       "count_one": "{{count}} selected",
@@ -8257,7 +9093,9 @@
       "tryLink": "Try link",
       "tryLinkHint": "Look this recording up in Riot match history",
       "linking": "Linking…",
-      "reviewed": "Rev"
+      "reviewed": "Rev",
+      "winShort": "W",
+      "lossShort": "L"
     },
     "toast": {
       "scanDone": "Scan complete",
@@ -8337,7 +9175,9 @@
       "exportHint": "Export clip mp4 and reveal it in Explorer"
     },
     "share": {
-      "tab": "Share"
+      "tab": "Share",
+      "discord": "Send to Discord",
+      "youtubeLink": "YouTube link"
     },
     "youtube": {
       "upload": "Upload to YouTube",
@@ -8437,7 +9277,11 @@
         "left": "left",
         "hidden": "hidden"
       },
-      "backPrev": "Back"
+      "backPrev": "Back",
+      "relinkFile": "Link a file",
+      "removeRecording": "Remove the recording",
+      "removeConfirmTitle": "Remove this recording?",
+      "removeConfirmDesc": "It leaves the list with its clips. The game, its notes and its mistakes stay in Ascend."
     },
     "select": {
       "group": "Select every recording of this group",
@@ -8488,7 +9332,8 @@
       "copyAsText": "Copy as text",
       "copyAsTextHint": "Markdown — paste anywhere"
     },
-    "tempLinkWarning": "Temporary link hosted by litterbox.catbox.moe (an anonymous service): readable by anyone who has the link, for up to 72 h, and it can’t be deleted earlier."
+    "tempLinkWarning": "Temporary link hosted by litterbox.catbox.moe (an anonymous service): readable by anyone who has the link, for up to 72 h, and it can’t be deleted earlier.",
+    "sentDiscord": "Sent to Discord"
   },
   "microReview": {
     "title": "45-second micro-review",
@@ -9092,7 +9937,7 @@
   },
   "management": {
     "title": "Management",
-    "subtitle": "Running the group: overview, planning, wellbeing, tasks, trials and groups."
+    "subtitle": "Running the group: overview, wellbeing, tasks, trials and groups."
   },
   "teamSpace": {
     "title": "Team Lobby",
@@ -9167,7 +10012,9 @@
       "custom": "Custom review",
       "customDesc": "Give it a title and optionally link a recording from any source.",
       "player": "External player",
-      "playerDesc": "Look up any player’s history and pick a specific game to review."
+      "playerDesc": "Look up any player’s history and pick a specific game to review.",
+      "youtube": "YouTube video",
+      "youtubeDesc": "Paste a video link (VOD, stream, pro replay) and review it here, with times taken from the player."
     },
     "custom": {
       "title": "Review title",
@@ -9192,7 +10039,8 @@
       "title": "External Review",
       "back": "Back",
       "needTitle": "Please enter a title",
-      "createFailed": "Couldn’t create the review"
+      "createFailed": "Couldn’t create the review",
+      "description": "Pick the kind of external review, then fill in its fields."
     },
     "list": {
       "title": "External Reviews",
@@ -9226,6 +10074,34 @@
       "thoughtsPlaceholder": "What stood out? What would you do differently?",
       "savedButton": "Saved ✓",
       "save": "Save review"
+    },
+    "youtube": {
+      "link": "YouTube link",
+      "ok": "YouTube video recognised",
+      "startsAt": "starts at {{time}}",
+      "invalid": "This is not a YouTube link (watch, youtu.be, shorts or live).",
+      "hint": "Paste a youtube.com, youtu.be, shorts or live link — with or without t=.",
+      "linkGame": "Also link a player’s game (optional)",
+      "linkGameHint": "Fetch a player’s history and pick the game in this video: its stats show in the review.",
+      "addNote": "Take a note",
+      "shortcutHint": "N: note now",
+      "videoTime": "Video time",
+      "clockInvalid": "Format m:ss or h:mm:ss",
+      "clearTime": "Remove the time",
+      "takeTime": "Take the time",
+      "notePlaceholder": "What you see at this moment…",
+      "send": "Add the note",
+      "kindLabel": "Note type",
+      "kind": {
+        "note": "Note",
+        "moment": "Key moment",
+        "mistake": "Mistake"
+      },
+      "noNotes": "No note yet: pause or press N during the video.",
+      "seekTo": "Go to {{time}}",
+      "editNote": "Edit the note",
+      "saveEdit": "Save the note",
+      "localOnly": "Clips and recorder markers need the video file on your PC."
     }
   },
   "dataState": {
@@ -9256,7 +10132,8 @@
   },
   "riotErrors": {
     "rateLimited_one": "Too many Riot requests right now. Try again in about {{count}} second.",
-    "rateLimited_other": "Too many Riot requests right now. Try again in about {{count}} seconds."
+    "rateLimited_other": "Too many Riot requests right now. Try again in about {{count}} seconds.",
+    "stalled": "Loading stopped responding and was stopped. Try again with « Refresh »."
   },
   "analyst": {
     "common": {
@@ -9310,10 +10187,10 @@
         "baron": "Baron",
         "firstBlood": "First blood",
         "firstTower": "First tower",
-        "firstDrake": "1st drake: {{pct}} %",
-        "soul": "soul: {{ours}} / {{games}}",
-        "firstCamp": "1st camp: {{pct}} %",
-        "baronToWin": "Baron → win: {{pct}} %"
+        "firstDrake": "1st drake: {{pct}} %",
+        "soul": "soul: {{ours}} / {{games}}",
+        "firstCamp": "1st camp: {{pct}} %",
+        "baronToWin": "Baron → win: {{pct}} %"
       },
       "lanes": {
         "TOP": "top",
@@ -9344,7 +10221,9 @@
         "event": "{{name}} · {{time}} · {{who}}",
         "prev": "Previous games",
         "next": "Next games",
-        "range": "{{from}}–{{to}} / {{total}}"
+        "range": "{{from}}–{{to}} / {{total}}",
+        "openGame": "Open the game sheet",
+        "openMoment": "open this moment of the recording"
       },
       "timings": {
         "title": "Mean timings",
@@ -10191,6 +11070,11 @@
       "deleteVideo": "Delete the video",
       "deleteReview": "Delete the review",
       "filesToggle": "File, clips and YouTube"
+    },
+    "addHint": {
+      "notes": "adds a note at the video’s moment",
+      "mistakes": "marks a mistake at the video’s moment",
+      "bookmarks": "drops a marker at the video’s moment"
     }
   },
   "guestMark": {
@@ -10288,12 +11172,13 @@
     },
     "detail": {
       "playerSheet": "See their player sheet",
-      "guestLine": "Guest, no Ascend account · {{region}} · {{state}}",
+      "guestLine": "No Ascend account: tracked by Riot ID · {{region}} · {{state}}",
       "nameOnly": "Candidate with no linked Riot account",
       "found": "Riot account found",
       "notFound": "Riot account not found",
       "toCheck": "account to check",
-      "noRiot": "no Riot account"
+      "noRiot": "no Riot account",
+      "noPlayerSheet": "No player sheet: no linked account"
     },
     "riotLink": {
       "label": "Riot ID",
@@ -10396,7 +11281,9 @@
       "freeAdd": "Add",
       "freeLabel": "Free criterion",
       "save": "Save the evaluation",
-      "mine": "You start from your own ratings. Hover an underlined criterion to see the other staff members’."
+      "mine": "You start from your own ratings. Hover an underlined criterion to see the other staff members’.",
+      "saved_one": "Evaluation saved ({{count}} criterion)",
+      "saved_other": "Evaluation saved ({{count}} criteria)"
     },
     "remove": {
       "action": "Remove the candidate",
@@ -10602,7 +11489,13 @@
     "declares": "{{name}} declares this account",
     "verify": "Check",
     "change": "{{name}}’s role in the team",
-    "staffNote": "The staff (owner, coach, manager) change a role on the line. Players see it without being able to change it."
+    "staffNote": "The staff (owner, coach, manager) change a role on the line. Players see it without being able to change it.",
+    "declaresUnknown": "A member declares this account",
+    "emptySubs": "No subs yet.",
+    "emptyTryouts": "Nobody on tryout yet.",
+    "emptyStaff": "No non-playing staff.",
+    "emptyTrials": "No tryout in progress. Add a candidate from the Tryouts page.",
+    "trialSheet": "Tryout sheet"
   },
   "severity": {
     "fatale": "blunder",
@@ -10689,7 +11582,8 @@
     "vodViews": {
       "label": "VOD review view",
       "sessions": "VOD sessions",
-      "codex": "Team Codex"
+      "codex": "Team Codex",
+      "shared": "Players' reviews"
     },
     "tabs": {
       "label": "Player dossier",
@@ -11004,7 +11898,9 @@
     "end": {
       "champion": "Champion",
       "place": "{{n}}th place",
-      "top": "Top {{from}}-{{to}}"
+      "top": "Top {{from}}-{{to}}",
+      "poolsOut": "Out in the pools",
+      "unknown": "Place not given"
     },
     "prefill": {
       "won": "Pre-filled from our path: {{team}} won its {{stage}} on {{date}}, its next match is: {{next}}.",
@@ -11035,7 +11931,15 @@
       "foot": "The result is computed from the games won in the {{bo}}.",
       "pickFirst": "Pick a tournament, or create it.",
       "create": "Create the match",
-      "nameSaved": "“{{name}}” saved"
+      "nameSaved": "“{{name}}” saved",
+      "matchOf": "{{name}} match",
+      "newTournament": "New tournament",
+      "change": "Change",
+      "noActive": "No ongoing tournament. The staff creates it here or in Management › Tournaments.",
+      "datesLine": "From {{from}} to {{to}}",
+      "perWeekLine_one": "{{count}} {{bo}} a week",
+      "perWeekLine_other": "{{count}} {{bo}} a week",
+      "reminderLine": "reminder on {{day}}"
     },
     "identity": {
       "color": "Tournament colour",
@@ -11061,6 +11965,7 @@
       "from": "From",
       "to": "To",
       "datesInvalid": "The end is before the start.",
+      "oneDay": "A regular tournament lasts several weeks: pick an end date after the start (or switch to one-shot).",
       "perWeek": "Games a week",
       "perWeekHint": "used for the reminders",
       "less": "One game less",
@@ -11070,6 +11975,7 @@
       "teams_one": "{{count}} team",
       "teams_other": "{{count}} teams",
       "bracketHint": "It pre-fills the match type (a semi-final lost in the winner bracket leads to the loser bracket).",
+      "bracketHintSingle": "It pre-fills the next round’s match type (a win leads to the next round).",
       "leagueHint": "A league with no bracket: the final place is typed at the end.",
       "reminder": "Reminder to the referent manager",
       "noReferent": "No referent manager: the managers (or the owner) get the reminder.",
@@ -11222,10 +12128,10 @@
       "ongoing": "Ongoing",
       "finalPlace": "Final place · optional",
       "inNote": "“Our path” opens and pre-fills the first step: {{stage}}. You can change it.",
-      "outNote": "The tournament ends for the team. Set the final place if you know it.",
+      "outNote": "The tournament ends for the team. Set the final place if you know it; without one, it closes as “Out in the pools”.",
       "who": "Only the owner, the managers and the head coach set the qualification.",
       "validate": "Confirm and open our path",
-      "validateOut": "Confirm",
+      "validateOut": "Close the tournament",
       "wins_one": "{{count}} win",
       "wins_other": "{{count}} wins",
       "losses_one": "{{count}} loss",
@@ -11268,6 +12174,193 @@
     "side": {
       "upper": "Winner bracket",
       "lower": "Loser bracket"
+    },
+    "missing": {
+      "badge": "to complete",
+      "line": "To complete: {{fields}}.",
+      "complete": "Complete",
+      "format": "format",
+      "teams": "number of teams",
+      "reminder": "reminder",
+      "gamesPerWeek": "games a week"
+    },
+    "setup": {
+      "kicker": "Tournament // setup",
+      "kickerEdit": "Tournament // edit",
+      "title": "New tournament",
+      "required": "The essentials",
+      "later": "Complete later",
+      "optional": "optional",
+      "serverOld": "The server does not have the tournaments update yet: a league’s team count, the BO per phase and the import source are not kept for now.",
+      "notKept": "Saved, except: {{fields}} (the server does not have the tournaments update yet).",
+      "notKeptField": {
+        "teamCount": "team count",
+        "boByPhase": "BO per phase",
+        "importSource": "import source"
+      },
+      "savedName": "Saved name: its colour and logo are used.",
+      "kindHint": {
+        "regular": "Matches every week, over a period.",
+        "oneshot": "An event over one or a few days."
+      },
+      "tab": {
+        "format": "Format",
+        "games": "Games",
+        "teams": "Teams",
+        "reminder": "Reminder"
+      },
+      "format": "Tournament format",
+      "formatLater": "To decide later",
+      "teams": "Number of teams",
+      "teamsQualified": "Teams qualified for the bracket",
+      "teamsHint": "Odd numbers work: the byes are computed.",
+      "lessTeams": "One team less",
+      "moreTeams": "One team more",
+      "bracketOf_one": "Bracket of {{size}} · {{count}} bye in round 1",
+      "bracketOf_other": "Bracket of {{size}} · {{count}} byes in round 1",
+      "bracketOf_zero": "Bracket of {{size}}, full",
+      "boByPhase": "Games format by phase",
+      "boHint": "“same” uses the bracket’s format. It pre-fills each match’s format.",
+      "same": "same",
+      "phase": {
+        "pool": "Pools",
+        "bracket": "Bracket",
+        "semi": "Semi-finals",
+        "final": "Final",
+        "grand_final": "Grand final",
+        "third_place": "Third-place match"
+      },
+      "teamsOpgg": "Tournament teams (OP.GG)",
+      "players_one": "{{count}} player",
+      "players_other": "{{count}} players",
+      "remindOn": "Weekly reminder",
+      "foot": "The rest can be completed later, from Management › Tournaments.",
+      "footRequired": "Required: the name, the type and the dates.",
+      "save": "Save",
+      "edit": "Edit",
+      "created": "“{{name}}” created",
+      "saved": "“{{name}}” saved"
+    },
+    "manage": {
+      "unavailable": "Tournaments come with the next server update.",
+      "intro": "The group’s tournaments: pools, path and bracket of each.",
+      "bannerTitle": "Tournaments",
+      "introStaff": "The group’s tournaments. A tournament is created with its name and dates; the rest is completed later.",
+      "emptyTitle": "No tournament",
+      "empty": "The staff has not created a tournament yet.",
+      "emptyStaff": "Create the first one: a name, dates, regular or one-shot. Format, teams and BOs are completed later.",
+      "active_one": "Ongoing and upcoming · {{count}}",
+      "active_other": "Ongoing and upcoming · {{count}}",
+      "past_one": "Finished · {{count}}",
+      "past_other": "Finished · {{count}}",
+      "noActive": "No ongoing or upcoming tournament.",
+      "teams": "Teams",
+      "teamCount_one": "{{count}} team",
+      "teamCount_other": "{{count}} teams",
+      "byes_one": "{{count}} bye",
+      "byes_other": "{{count}} byes",
+      "opgg_one": "{{count}} OP.GG",
+      "opgg_other": "{{count}} OP.GG",
+      "record": "Our matches",
+      "recordLine_one": "{{wins}} W · {{losses}} L over {{count}} match",
+      "recordLine_other": "{{wins}} W · {{losses}} L over {{count}} matches",
+      "noMatch": "no match yet",
+      "noMatchTracked": "no match tracked",
+      "top": "Top {{label}}",
+      "open": "Open",
+      "openHint": "Open its pools, our path and the bracket"
+    },
+    "import": {
+      "title": "Import from a link",
+      "placeholder": "Leamateur or Toornament link…",
+      "read": "Read",
+      "badLink": "Link not recognised: a Leamateur (lol.leamateur.pro/tournaments/…) or Toornament tournament.",
+      "hint": "The format, teams (OP.GG) and matches are filled from the tournament's site, read only.",
+      "storedHint": "Imported from {{provider}}: Refresh adds new matches and scores, never deletes anything.",
+      "refresh": "Refresh from {{provider}}",
+      "summary": "{{teams}} teams · {{matches}} matches",
+      "division": "Division",
+      "ourTeam": "Our team",
+      "ourTeamNone": "Our team: none (bracket only)",
+      "use": "Use",
+      "used": "Import ready: {{teams}} teams, {{matches}} matches, written on save.",
+      "written": "Import: {{teams}} teams and {{matches}} matches written.",
+      "refreshed": "Refreshed: {{teams}} teams and {{matches}} matches updated.",
+      "skipped_one": "{{count}} item left out (limit reached).",
+      "skipped_other": "{{count}} items left out (limit reached).",
+      "errors": {
+        "LOGIN_REQUIRED": "Sign in to your Ascend account to import.",
+        "NOT_CONFIGURED": "Link import is not enabled for this source yet (no paid key). Use « Pasted text » or the Ascend extension.",
+        "NOT_FOUND": "Tournament not found on the site.",
+        "IMPORT_RATE_LIMITED": "Too many reads in a row: try again in a minute.",
+        "IMPORT_INVALID": "The site answered in an unexpected format.",
+        "IMPORT_UNSUPPORTED": "Tournament format not supported (swiss, FFA…).",
+        "IMPORT_FAILED": "Cannot read it right now."
+      },
+      "rostersMissing_one": "{{count}} roster not read yet (reads-per-minute limit): « Refresh » in a minute will complete it.",
+      "rostersMissing_other": "{{count}} rosters not read yet (reads-per-minute limit): « Refresh » in a minute will complete them.",
+      "modeLink": "Link",
+      "modeText": "Pasted text",
+      "analyse": "Analyse",
+      "textPlaceholder": "Paste the bracket's text here (Ctrl+A then Ctrl+C on the page)…",
+      "textHint": "You check and correct it before anything is saved."
+    },
+    "review": {
+      "kicker": "Bracket // {{source}}",
+      "title": "Check the bracket",
+      "hint": "Fix names, scores and rounds if needed. Nothing is saved before “Use this bracket”.",
+      "empty": "No match read.",
+      "nothing": "No match recognised in this text.",
+      "fromText": "Pasted text",
+      "score": "Score",
+      "team": "Team",
+      "tbd": "To be decided",
+      "newTeam": "A team this tournament does not know yet: it will be added.",
+      "sectionKind": "Bracket part",
+      "kind": {
+        "single": "Single elimination",
+        "upper": "Winner bracket",
+        "lower": "Loser bracket",
+        "grand_final": "Grand final"
+      },
+      "rounds_one": "{{count}} round",
+      "rounds_other": "{{count}} rounds",
+      "addRound": "Round",
+      "addMatch": "Match",
+      "addSection": "Bracket part",
+      "removeSection": "Remove this part",
+      "removeRound": "Remove this round",
+      "removeMatch": "Remove this match",
+      "pools": "Group stage",
+      "poolName": "Pool name",
+      "poolUnnamed": "The page doesn't say which pool is shown: rename it.",
+      "addPool": "Pool",
+      "removePool": "Remove this pool",
+      "standings": "Standings",
+      "standingWins": "W",
+      "standingLosses": "L",
+      "standingPoints": "Pts",
+      "poolsSummary_one": "{{count}} pool",
+      "poolsSummary_other": "{{count}} pools",
+      "pages_one": "{{count}} page read",
+      "pages_other": "{{count}} pages read, joined",
+      "roundN": "Round {{n}}",
+      "weekN": "Week {{n}}",
+      "roundTitle": "Round name",
+      "summary": "{{matches}} matches · {{teams}} teams",
+      "unknown_one": "{{count}} new team",
+      "unknown_other": "{{count}} new teams",
+      "confirm": "Use this bracket"
+    },
+    "incoming": {
+      "title": "Bracket link received · {{source}}",
+      "hint": "Pick the tournament, then check it before saving. Another page read (another pool, another round) is added here.",
+      "staffOnly": "Only the owner, managers and head coach can import it.",
+      "target": "Tournament",
+      "pickTarget": "Pick the tournament…",
+      "review": "Check",
+      "ignore": "Ignore",
+      "claimed": "page given by the link: {{host}}"
     }
   },
   "rewards": {
@@ -11280,9 +12373,12 @@
     "profileTabs": "Profile views",
     "profileTab": {
       "profile": "My profile",
-      "trophies": "My trophy room"
+      "trophies": "My trophy room",
+      "tournaments": "Tournaments",
+      "scrims": "Scrims"
     },
     "top": "Top {{label}}",
+    "poolsOut": "Out in the pools",
     "tier": {
       "gold": "Legendary card",
       "silver": "Epic card",
@@ -11320,9 +12416,9 @@
     "emptyPlayerOther": "{{name}} has no reward yet.",
     "totalsTeam": "{{first}} 1st place(s) · {{podium}} podium(s) · {{tops}} top(s)",
     "loading": "Loading…",
-    "public": "Make my trophy room public",
-    "publicOff": "Closed: only you and your groups see it.",
-    "publicOn": "Open: every signed-in user sees your teams, the tournament names, your places and your games played.",
+    "public": "Public profile",
+    "publicOff": "Closed: only you, your groups and their staff see your profile (trophy room, tournaments, scrims).",
+    "publicOn": "Open: every signed-in user sees your profile: your teams, your tournaments and places, and your tournament and scrim stats.",
     "publicFailed": "The setting could not be saved.",
     "totals": {
       "first": "1st places",
@@ -11382,7 +12478,10 @@
       "empty": "No card this season.",
       "prevYear": "Previous year",
       "nextYear": "Next year"
-    }
+    },
+    "byTeam": "By team",
+    "teamLine_one": "{{first}} × 1st · {{second}} × 2nd · {{third}} × 3rd · {{count}} tournament",
+    "teamLine_other": "{{first}} × 1st · {{second}} × 2nd · {{third}} × 3rd · {{count}} tournaments"
   },
   "requestReview": {
     "button": "Ask for a review",
@@ -11402,5 +12501,1310 @@
     "openGame": "Open the game (File, clips and YouTube to upload it)",
     "notOnPc": "This game is no longer on this PC.",
     "video": "YouTube VOD of the game"
+  },
+  "teamLab": {
+    "title": "Team mistake lab",
+    "subtitle_one": "Games with {{count}} roster player",
+    "subtitle_other": "Games with {{count}} roster players",
+    "player": "Player",
+    "allPlayers": "All players",
+    "error": "The team lab could not be loaded",
+    "notOpen": "The team lab is not open yet",
+    "notOpenHint": "It opens with the next server update. Your mistakes stay on your PC meanwhile.",
+    "empty_one": "No team game with {{count}} player in this period",
+    "empty_other": "No team game with {{count}} players in this period",
+    "emptyHint_one": "A game enters here when {{count}} roster player is on the same side.",
+    "emptyHint_other": "A game enters here when {{count}} roster players (starters and subs) are on the same side. Each player needs the app and to share their reviews with the group.",
+    "needVerified": "{{n}} of {{count}} roster players have a verified Riot account: {{count}} are needed to recognise a team game.",
+    "noMistakes_one": "{{count}} team game, no shared mistake",
+    "noMistakes_other": "{{count}} team games, no shared mistake",
+    "colPerGame": "Per game",
+    "colCost": "Effect on wins",
+    "costHelp": "Team win-rate gap between the team games where the mistake happens and those where it does not.",
+    "verdict": {
+      "kicker": "The team's #1 mistake",
+      "line": "{{label}} — {{count}} times, {{perGame}} per game",
+      "meta": "{{games}} team games · {{players}} players · {{total}} mistakes"
+    },
+    "delta": {
+      "kicker_one": "Mistakes per game, over {{count}} game",
+      "kicker_other": "Mistakes per game, last {{count}} games",
+      "unit": "1st half → 2nd half"
+    },
+    "ranking": {
+      "legend_one": "Only games with {{count}} roster player count, subs included.",
+      "legend_other": "Only games with {{count}} roster players on the same side count, subs included. A game counts once, however many players shared it."
+    },
+    "players": {
+      "title": "Per player",
+      "games": "Games",
+      "top": "Their #1 mistake",
+      "legend": "Click a player to see only their mistakes, a mistake to open it. Per game: the player's mistakes divided by their team games."
+    },
+    "trend": {
+      "title": "Evolution",
+      "mode_one": "{{count}} team game",
+      "mode_other": "Last {{count}} team games",
+      "total": "All mistakes",
+      "hint": "One mark per team game, oldest to newest; a game without mistakes counts 0."
+    },
+    "inspector": {
+      "summary_one": "{{count}} times in {{games}} of {{total}} team game.",
+      "summary_other": "{{count}} times in {{games}} of {{total}} team games.",
+      "who": "Who makes it",
+      "youtube": "YouTube",
+      "videoAt": "Video on {{name}}'s PC"
+    }
+  },
+  "backgrounds": {
+    "suggested": "Your palette",
+    "light": "Light",
+    "pickerLabel": "Backgrounds",
+    "name": {
+      "swirl": "Hextech",
+      "abysse": "Abyss",
+      "ecarlate": "Scarlet",
+      "braise": "Ember",
+      "fracture": "Fracture",
+      "obsidian": "Obsidian",
+      "cendre-or": "Ash and gold",
+      "arene": "Arena",
+      "mocha": "Mocha nebula",
+      "latte": "Latte mist",
+      "dracula": "Dracula moon",
+      "rosepine": "Rosé pines",
+      "solar-dark": "Ocean",
+      "everforest": "Misty forest",
+      "kanagawa": "Kanagawa wave"
+    }
+  },
+  "levelUp": {
+    "title": "Level {{level}} reached",
+    "desc": "Every review and every session moves you up. Keep going.",
+    "ok": "Continue"
+  },
+  "staffXp": {
+    "pending": "Action saved. Staff XP for group actions comes with the next server update.",
+    "actions": {
+      "event_create": "Event created",
+      "match_create": "Scrim or match scheduled",
+      "event_edit": "Event edited",
+      "scrim_prep": "Scrim prep filled in",
+      "scrim_result": "Scrim debrief written",
+      "event_request_create": "Event request sent",
+      "event_request_schedule": "Event request scheduled",
+      "event_request_answer": "Event request answered",
+      "event_remind": "Response reminder sent",
+      "calendar_ics": "ICS calendar created",
+      "announcement_create": "Announcement posted",
+      "announcement_pin": "Announcement pinned",
+      "discussion_add": "Discussion message",
+      "wellbeing_threshold": "Load threshold set",
+      "task_create": "Task created",
+      "task_done": "Task completed",
+      "pov_request": "POV requested",
+      "review_request": "Review requested",
+      "trial_create": "Trial candidate added",
+      "trial_update": "Candidate sheet updated",
+      "trial_status": "Trial stage moved",
+      "trial_verdict": "Trial verdict given",
+      "trial_evaluation": "Trial evaluation",
+      "group_create": "Group created",
+      "group_logo": "Group logo",
+      "invite_create": "Invite created",
+      "member_roles": "Member roles",
+      "member_remove": "Member removed",
+      "guest_add": "Member added",
+      "guest_update": "Member edited",
+      "guest_merge": "Member sheet merged",
+      "roster_lineup": "Lineup set",
+      "stats_selection": "Stats selection",
+      "lft_export": "LFT post exported",
+      "report_share": "Weekly report shared",
+      "tournament_create": "Tournament created",
+      "tournament_edit": "Tournament edited",
+      "tournament_series": "Tournament series created",
+      "tournament_team": "Tournament team added",
+      "tournament_match": "Tournament match added",
+      "tournament_other_match": "Other match result",
+      "tournament_result": "Tournament result entered",
+      "tournament_finish": "Tournament closed",
+      "game_comment": "Game comment",
+      "comment_resolve": "Comment resolved",
+      "objective_assign": "Objective assigned",
+      "objective_close": "Objective closed",
+      "devplan_create": "Development plan created",
+      "devplan_axis": "Plan axis added",
+      "devplan_axis_status": "Plan axis updated",
+      "devplan_checkin": "Plan check-in",
+      "devplan_progress": "Plan progress",
+      "micro_correction": "Micro-review corrected",
+      "codex_rule": "Team codex rule",
+      "staff_note": "Staff note",
+      "vod_session_create": "VOD session created",
+      "vod_comment": "VOD annotated",
+      "vod_action_item": "VOD action item",
+      "vod_assignment": "VOD clip assigned",
+      "vod_assignment_done": "VOD clip done",
+      "followup_agenda": "Follow-up agenda",
+      "followup_agenda_publish": "Agenda published",
+      "followup_point": "Follow-up point added",
+      "followup_note": "Follow-up note",
+      "followup_kpi": "Follow-up KPI added",
+      "followup_resource": "Resource added",
+      "followup_week_coach": "Week review",
+      "team_session_start": "Team session started",
+      "team_session_end": "Team session ended",
+      "team_session_attendance": "Attendance taken",
+      "team_session_objectives": "Session objectives set",
+      "team_session_game_info": "Team game info",
+      "team_session_objective_result": "Session objective graded",
+      "team_session_review": "Team session review",
+      "team_session_feedback": "Session feedback sent",
+      "group_fundamental": "Team fundamental added",
+      "prep_message": "Prep message",
+      "prep_player_objectives": "Player objectives set",
+      "prep_draft": "Draft added to prep",
+      "prep_reorder": "Prep reordered",
+      "draft_log": "Draft logged",
+      "draft_log_edit": "Draft log edited",
+      "dossier_save": "Opponent dossier written",
+      "dossier_publish": "Opponent dossier published",
+      "dossier_refresh": "Opponent dossier refreshed",
+      "team_create": "Team created",
+      "team_member_add": "Player added to a team",
+      "team_pool": "Champion pool edited",
+      "team_publish": "Team published to the group",
+      "roster_link": "Player linked to roster",
+      "team_scout": "Team scouted",
+      "draft_plan": "Draft planned",
+      "game_import": "Game imported",
+      "rofl_import": ".rofl replay imported",
+      "external_import": "External replays imported",
+      "custom_csv_import": "Custom games imported",
+      "moment_dismiss": "False moment removed",
+      "moment_dismiss_solo": "False moment removed (solo game)"
+    },
+    "toast": "+{{xp}} XP · {{action}}",
+    "historyTitle": "XP history",
+    "historyHint": "XP earned by organising, coaching and running the team.",
+    "historyEmpty": "Nothing yet: every staff action (planning, trials, corrections, follow-up…) earns XP.",
+    "revoked": "taken back",
+    "level": "Level {{level}} · {{xp}} XP",
+    "levelTitle": "Level",
+    "levelSplit": "{{local}} game XP (desktop app) + {{staff}} staff XP"
+  },
+  "wellbeingAlerts": {
+    "zeroRaised": "Check-in saved with 1 instead of 0: the server does not accept 0 yet.",
+    "state": {
+      "energy": "energy",
+      "mood": "mood",
+      "sleep": "sleep"
+    },
+    "and": " and ",
+    "theScrim": "the scrim",
+    "grid": {
+      "atRisk": "{{name}} may miss it",
+      "subNeeded": "Sub for {{name}}"
+    },
+    "banner": {
+      "title_one": "Wellbeing · 1 alert",
+      "title_other": "Wellbeing · {{count}} alerts",
+      "see": "View",
+      "low": "{{name}} reported low {{states}} today.",
+      "lowMoveEvent": "Consider moving “{{title}}” ({{day}}) or easing the week’s pace.",
+      "lowLighten": "Consider easing the week’s pace.",
+      "openToMove": "Open the event",
+      "later": "Later",
+      "cancelPlanned": "“{{title}}” will be cancelled at {{time}}: {{name}} has not confirmed they can make it.",
+      "keep": "Keep the scrim",
+      "open": "View",
+      "kept": "Scrim kept: it will not be cancelled automatically."
+    },
+    "prompt": {
+      "title": "Feeling better?",
+      "body": "You reported a state at its lowest. Will you be fit for “{{title}}” ({{when}})?",
+      "bodyNoTitle": "You reported a state at its lowest. Will you be fit for tomorrow’s event?",
+      "deadline": "Answer before {{deadline}}. If you are not feeling better or do not answer, a scrim is cancelled and your staff looks for a sub.",
+      "line": "Feeling better for “{{title}}” ({{when}})?",
+      "hide": "Hide for 2 h (the question will come back)",
+      "yes": "Yes",
+      "no": "No",
+      "unsure": "I don’t know",
+      "doneYes": "Noted, your staff knows you are available again.",
+      "doneSub": "Noted, your staff has been told. Take care."
+    },
+    "preview": {
+      "title": "What the staff will see",
+      "details": "{{group}}: {{states}}",
+      "unavailability": "{{group}}: “possible unavailability” on your events of the next 2 days, no details",
+      "nothing": "{{group}}: nothing",
+      "criticalHint": "A 0 greys your events of the next 2 days and tells the coach and managers. The day before, you will be asked whether you feel better: “Yes” puts them back to normal.",
+      "zeroLabel": "at its lowest"
+    }
+  },
+  "tournamentCards": {
+    "section": "Tournament cards",
+    "sectionCount_one": "{{count}} card",
+    "sectionCount_other": "{{count}} cards",
+    "empty": "No tournament card yet.",
+    "loading": "Loading the cards…",
+    "tier": {
+      "participant": "Participant",
+      "mvp": "Tournament MVP",
+      "staff": "Staff"
+    },
+    "rarity": {
+      "commune": "Common",
+      "rare": "Rare",
+      "epique": "Epic",
+      "mythique": "Mythic"
+    },
+    "edition": {
+      "standard": "Standard",
+      "invaincu": "Undefeated",
+      "couronnee": "Crowned"
+    },
+    "role": {
+      "owner": "Owner",
+      "coach": "Coach",
+      "assistant_coach": "Assistant coach",
+      "analyst": "Analyst",
+      "manager": "Manager"
+    },
+    "series_one": "{{count}} MVP title in a row",
+    "series_other": "{{count}} MVP titles in a row",
+    "serialMvp": "MVP · {{n}}",
+    "serialStaff": "STAFF · {{role}}",
+    "serialParticipant": "PARTICIPANT",
+    "dates": "{{from}} → {{to}}",
+    "stat": {
+      "games": "Games played",
+      "mvpGames": "Games",
+      "kda": "KDA",
+      "champion": "Champion",
+      "winRate": "Win rate",
+      "wins": "Wins",
+      "avgScore": "Avg MVP score",
+      "place": "Team place",
+      "bestMatch": "Best match",
+      "title": "Drawn title"
+    },
+    "bestMatchLine": "{{opponent}} · {{kills}}/{{deaths}}/{{assists}} · {{champion}}",
+    "unknownOpponent": "Opponent",
+    "titleLine": "{{title}} · draw no. {{n}}",
+    "drawNo": "No. {{n}}",
+    "drawnOn": "{{role}} · drawn on {{date}}",
+    "contribution": {
+      "scrims": "Scrims prepared",
+      "reviews": "Reviews done",
+      "matches": "Matches planned",
+      "results": "Results entered",
+      "drafts": "Drafts prepared",
+      "tasks": "Tasks done"
+    },
+    "none": "—",
+    "flip": "Flip",
+    "open": "Open the card {{name}}",
+    "reveal": "New card: click to turn it over",
+    "zoomTitle": "Tournament card",
+    "award": {
+      "button": "Give the cards",
+      "given": "Cards given",
+      "title": "Tournament cards",
+      "lead": "The MVP is computed from the tournament's games: best average MVP score, with at least 60% of the team's games; on a tie, the best KDA. Confirm it or pick another one.",
+      "computed": "Computed",
+      "noMvp": "No MVP",
+      "noneEligible": "Nobody played 60% of the games with a score: no computed MVP.",
+      "player": "Player",
+      "below": "below 60%",
+      "noScore": "no score",
+      "staffNote": "The staff (owner, coaches, analyst, manager) get a card drawn at random when the cards are given, once, with no re-roll.",
+      "guestsNote": "Guests without an account get no card.",
+      "confirm": "Give the cards",
+      "reading": "Reading the tournament's games…",
+      "failed": "The cards could not be given.",
+      "readFailed": "The tournament's games can't be read right now.",
+      "done_one": "{{count}} card given",
+      "done_other": "{{count}} cards given",
+      "already": "This tournament's cards were already given.",
+      "notReady": "Tournament cards come with the next server update.",
+      "cancel": "Later",
+      "weekLimit": "Limit reached: {{count}} card awards a week per team. Try again in a few days.",
+      "noPlay": "No cards for this tournament: it needs at least one match with a result and one player with games."
+    },
+    "titles": {
+      "owner": {
+        "0": "Architect of the title",
+        "1": "Team builder",
+        "2": "Keeper of the banner",
+        "3": "Founder of the line",
+        "4": "Heart of the project",
+        "5": "Patron of the arena",
+        "6": "Standard-bearer",
+        "7": "Master of the house"
+      },
+      "coach": {
+        "0": "Voice of the shotcall",
+        "1": "Draft architect",
+        "2": "Rift strategist",
+        "3": "Master of tempo",
+        "4": "Game reader",
+        "5": "Game-plan smith",
+        "6": "Team compass",
+        "7": "Macro mind"
+      },
+      "assistant_coach": {
+        "0": "Coach's right hand",
+        "1": "Eye of the bench",
+        "2": "Keeper of the reviews",
+        "3": "Scrim memory",
+        "4": "Second wind",
+        "5": "Shadow preparer",
+        "6": "Staff relay",
+        "7": "Sentinel of details"
+      },
+      "analyst": {
+        "0": "Scouting eye",
+        "1": "VOD reader",
+        "2": "Draft decoder",
+        "3": "Rift cartographer",
+        "4": "Data master",
+        "5": "Pattern hunter",
+        "6": "Shadow analyst",
+        "7": "Stats oracle"
+      },
+      "manager": {
+        "0": "Keeper of the schedule",
+        "1": "Conductor",
+        "2": "Pillar of the organisation",
+        "3": "Timekeeper",
+        "4": "Team anchor",
+        "5": "Scrim diplomat",
+        "6": "Title logistician",
+        "7": "Roster watcher"
+      }
+    }
+  },
+  "playerProfile": {
+    "player": "Player",
+    "back": "Back",
+    "palmares": "Trophy room",
+    "open": "Profile",
+    "tabsLabel": "Player stats",
+    "visibleTo": "Profile visible to their groups and staff",
+    "state": {
+      "loading": "Loading the profile…",
+      "private": "Only the player, their groups and their staff see this profile.",
+      "unavailable": "Tournament and scrim stats come with the next server update.",
+      "error": "Could not load the profile stats.",
+      "privateTitle": "Private profile",
+      "unavailableTitle": "Stats coming soon",
+      "errorTitle": "Profile unavailable"
+    },
+    "scoreHint": "Average MVP score, 0 to 100: each game compared with games of the same result.",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "gamesWr_one": "{{count}} game · {{wr}}%",
+    "gamesWr_other": "{{count}} games · {{wr}}%",
+    "winRateOf": "{{wr}}% wins",
+    "kpi": {
+      "games": "Games",
+      "winRate": "Win rate",
+      "kda": "KDA",
+      "csPerMin": "CS/min",
+      "damageShare": "DMG %",
+      "kp": "KP",
+      "visionPerMin": "Vision/min",
+      "avgScore": "MVP score",
+      "tournaments": "Tournaments",
+      "titles": "Titles",
+      "podiums": "Podiums",
+      "bestPlace": "Best place",
+      "gamesPlayed": "Games played"
+    },
+    "kpiShort": {
+      "games": "G",
+      "winRate": "WR %",
+      "kda": "KDA",
+      "csPerMin": "CS/min",
+      "kp": "KP %",
+      "avgScore": "MVP"
+    },
+    "roles": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "tournaments": {
+      "career": "Tournament career",
+      "list": "Tournaments played",
+      "empty": "No tournament played yet. Your tournaments, all teams together, will show here.",
+      "emptyOther": "No tournament played yet.",
+      "status": {
+        "planned": "Upcoming",
+        "ongoing": "Ongoing",
+        "finished": "Finished",
+        "cancelled": "Cancelled"
+      },
+      "played": "{{played}}/{{total}} games",
+      "dates": "{{from}} → {{to}}",
+      "place": "Place",
+      "gamesLabel": "Games played",
+      "seriesLabel": "Series",
+      "series": "{{won}}W · {{lost}}L",
+      "champions": "Champions played",
+      "matches": "Team matches",
+      "noMatches": "No match recorded.",
+      "noGames": "No game recorded for this player in this tournament.",
+      "unknownOpponent": "Unknown opponent",
+      "result": {
+        "win": "Win",
+        "loss": "Loss",
+        "forfeit_win": "Win (forfeit)",
+        "forfeit_loss": "Loss (forfeit)",
+        "pending": "To play"
+      },
+      "phase": {
+        "pool": "Pools",
+        "single": "Bracket",
+        "upper": "Upper bracket",
+        "lower": "Lower bracket",
+        "third_place": "Third-place match",
+        "grand_final": "Grand final"
+      },
+      "myGames": "Their games in the tournament",
+      "emptyTitle": "No tournament"
+    },
+    "scrims": {
+      "periodLabel": "Period",
+      "period": {
+        "30d": "30 days",
+        "90d": "90 days",
+        "season": "Season",
+        "all": "All"
+      },
+      "team": "Team",
+      "allTeams": "All teams",
+      "teamOption_one": "{{name}} ({{count}} game)",
+      "teamOption_other": "{{name}} ({{count}} games)",
+      "totals": "Scrim totals",
+      "roles": "By role",
+      "role": "Role",
+      "trend": "Monthly trend",
+      "pool": "Scrim champion pool",
+      "matchups": "Matchups",
+      "matchupsMin_one": "from {{count}} game",
+      "matchupsMin_other": "from {{count}} games",
+      "best": "Best",
+      "worst": "Hardest",
+      "vs": "vs",
+      "noMatchups": "Not enough games yet.",
+      "empty": "No scrim recorded yet. Your scrims, all teams together, will show here.",
+      "emptyOther": "No scrim recorded yet.",
+      "emptyFilter": "No scrim in this period for this team.",
+      "champion": "Champion",
+      "latest": "Latest games",
+      "emptyTitle": "No scrim"
+    },
+    "trendLine_one": "{{count}} game · {{wr}}%",
+    "trendLine_other": "{{count}} games · {{wr}}%",
+    "public": {
+      "on": "Open",
+      "off": "Closed",
+      "onToast": "Public profile: every signed-in user now sees your profile.",
+      "offToast": "Profile closed: only you, your groups and their staff see it."
+    },
+    "gamesTable": {
+      "date": "Date",
+      "matchup": "Matchup",
+      "kda": "K/D/A",
+      "result": "Result",
+      "win": "Win",
+      "loss": "Loss"
+    },
+    "summary": {
+      "title": "Competition",
+      "scrimGames": "Scrim games",
+      "openTournaments": "See my tournaments →",
+      "openScrims": "See my scrims →"
+    }
+  },
+  "shareCoach": {
+    "menu": "Send to coach",
+    "menuHint": "Video and notes, seen in Ascend",
+    "title": "Send to coach",
+    "desc": "Your coach finds it in Coaching › VOD review, with the YouTube video, your clickable notes and your thoughts.",
+    "group": "Team",
+    "videoOfReview": "Review video:",
+    "urlLabel": "YouTube link of the game",
+    "urlHintGame": "Your recording stays on your PC: put the game's video on YouTube (unlisted is perfect) and paste the link.",
+    "urlHintExternal": "The coach watches it in Ascend's YouTube player: paste the video's link (unlisted is perfect).",
+    "urlOk": "YouTube video recognised",
+    "urlBad": "This is not a YouTube video link (youtube.com/watch?v=… or youtu.be/…).",
+    "destLabel": "How to send it",
+    "destTask": "Complete a task",
+    "destTaskDesc_one": "{{count}} open task: it gets marked done",
+    "destTaskDesc_other": "{{count}} open tasks: the one you pick gets marked done",
+    "noTasks": "No open task in this team",
+    "loadingTasks": "Loading tasks…",
+    "destDirect": "Send directly",
+    "destDirectDesc": "To the team's coach, no task",
+    "taskPicker": "Task to complete",
+    "taskFrom": "Given by {{name}}",
+    "contains": "Sent:",
+    "notesCount_one": "{{count}} note",
+    "notesCount_other": "{{count}} notes",
+    "withAnalysis": "thoughts and analysis",
+    "withVideo": "YouTube video",
+    "already": "Already sent to {{group}} on {{date}}: sending again updates the same review.",
+    "unshare": "Take back",
+    "unshared": "Review taken back",
+    "unsharedTask": "The task it completed is open again.",
+    "send": "Send",
+    "sendTask": "Send and complete",
+    "update": "Update",
+    "sent": "Review sent to the coach",
+    "sentTask": "Review sent, task completed",
+    "updated": "Review updated",
+    "sentDesc": "{{group}} · Coaching › VOD review",
+    "untitled": "Review",
+    "errors": {
+      "rateLimited": "Too many sends at once: try again in a while.",
+      "taskNotOpen": "This task is no longer open.",
+      "invalid": "The review could not be sent as is (invalid link or notes).",
+      "forbidden": "You don't play in this team.",
+      "unavailable": "Sending to the coach is not available on the server yet.",
+      "generic": "Sending failed."
+    },
+    "unlistedNote": "An unlisted video can still be watched by anyone who has its link."
+  },
+  "sharedReviews": {
+    "listTitle": "Reviews received",
+    "source": {
+      "external": "External review",
+      "game": "Own game"
+    },
+    "sentBy": "Sent by {{name}} · {{date}}",
+    "answersTask": "Task: {{title}}",
+    "taskDone": "Task completed",
+    "noNotes": "No timeline notes.",
+    "noAnalysis": "No thoughts written.",
+    "emptyStaff": "No review received yet",
+    "emptyPlayer": "You haven't sent any review",
+    "emptyHint": "From a review, Share › Send to coach: it lands here with the YouTube video, the notes and the thoughts.",
+    "openFromTask": "Open the review sent",
+    "full": "Full review",
+    "exitFull": "Exit full review"
+  },
+  "packOversight": {
+    "title": "{{name}} keeps staff access during the beta",
+    "body": "“{{group}}” was created by {{name}} (the Ascend team) with a team link. During the beta, {{name}} stays in the group as {{role}} and sees what you share with the staff: wellbeing, reviews and notes. {{where}}",
+    "whereDock": "You choose what you share in Management › Groups.",
+    "whereHere": "You choose what you share below, in “What this group can see”.",
+    "ok": "Got it"
+  },
+  "personalReview": {
+    "title": "My review",
+    "back": "Back to My plan",
+    "draft": "Draft",
+    "doneOn": "Finished on {{date}}",
+    "autosave": "The draft is saved at every step.",
+    "stepsLabel": "Review steps",
+    "prev": "Previous",
+    "next": "Next",
+    "finish": "Finish the review",
+    "save": "Save",
+    "finishBlocked": "Complete every step to finish the review.",
+    "saveError": "The review could not be saved.",
+    "finishedTitle": "Review finished",
+    "savedTitle": "Review saved",
+    "finishedDesc": "Your next automatic sessions will take your plan as their objectives.",
+    "issues": {
+      "retroEmpty": "Write at least one reason for your gains or losses.",
+      "noFact": "Write down at least one game fact.",
+      "noLink": "Link at least one fact to a fundamental.",
+      "noFocus": "Pick at least one KPI to prioritise.",
+      "noPlan": "Add at least one fundamental to your plan.",
+      "noStart": "Give every plan item a start date.",
+      "notAssessed": "Give every fundamental a score.",
+      "tooFewAssessed": "Score at least 3 fundamentals."
+    },
+    "steps": {
+      "retro": {
+        "title": "Retrospective",
+        "intro": "The LP you won or lost since your last review, and why, in your own words. Stay nuanced: neither all doom nor all ego, as objective as you can.",
+        "prompt1": "Compare your LP with how you feel: a losing streak can hide real progress.",
+        "prompt2": "Separate what depends on you from what does not (duo, others tilting, lag).",
+        "prompt3": "One sentence per idea is enough: you will read this again in a few weeks."
+      },
+      "facts": {
+        "title": "Game facts",
+        "intro": "What you noticed in your games, grouped by theme (e.g. LANING PHASE, NO IMPACT IN MID GAME). One line per fact, Enter for the next one.",
+        "prompt1": "Write what you saw, not what you feel: « I die to ganks before 10:00 », not « I play badly ».",
+        "prompt2": "Sort your facts by game phase: laning phase, mid game, teamfights.",
+        "prompt3": "Your reviews and your Mistake lab are good sources."
+      },
+      "points": {
+        "title": "Points to work on",
+        "intro": "Ascend links each fact to the fundamentals of your personal assessment. These are only suggestions: you choose the links, and you can add others.",
+        "prompt1": "Keep the links that really explain the fact, even if Ascend suggests others.",
+        "prompt2": "One fact can touch two fundamentals: tempo and vision, for example.",
+        "prompt3": "The fundamentals that come back most become your points to work on."
+      },
+      "focus": {
+        "title": "Focus",
+        "intro": "The KPIs to prioritise in your sessions. Keep the ones Ascend suggests or pick your own. A KPI can be unmeasurable (e.g. how to approach a teamfight): you judge it yourself, or your coach does.",
+        "prompt1": "3 to 5 KPIs are enough: beyond that, you stop thinking of them in game.",
+        "prompt2": "A non-measurable KPI must be judged in one sentence after the game.",
+        "prompt3": "Pick « Coach » if you want their eye on it in review."
+      },
+      "plan": {
+        "title": "Plan",
+        "intro": "What to work on, from when and for how long. Each item has its deadline; sessions started automatically take the running items as their objectives.",
+        "prompt1": "One thing at a time: 2 weeks per fundamental is a good pace.",
+        "prompt2": "Write how you will go about it: a drill, a champion, a queue.",
+        "prompt3": "Your automatic sessions follow the current point on its dates."
+      },
+      "assess": {
+        "title": "Where are you at?",
+        "intro": "Score yourself from 1 to 10 on the fundamentals you linked to your game facts, 3 to 6 of them (under 3, Ascend adds one or two, marked « To score »). The scores start from what your stats say (else from your last assessment): keep them or correct them.",
+        "prompt1": "Score your last 10 games, not your best one.",
+        "prompt2": "5/10: right most of the time. 8/10: a reflex, even under pressure.",
+        "prompt3": "A gap with your stats? Keep your score, your coach will talk it through with you."
+      }
+    },
+    "retro": {
+      "wentWell": "What won me LP",
+      "wentWellHint": "What you did well yourself.",
+      "wentWellPlaceholder": "e.g. Good farm, I stay in the game even when we are behind",
+      "costMe": "What cost me LP",
+      "costMeHint": "What depended on you.",
+      "costMePlaceholder": "e.g. I often die in lane before 10 minutes",
+      "outsideControl": "What did not depend on me",
+      "outsideControlHint": "Say it once, without making it the whole story.",
+      "outsideControlPlaceholder": "e.g. Several games with an AFK",
+      "hints": {
+        "addWentWell": "To stay nuanced, also write what you did well.",
+        "addCostMe": "To stay objective, also write what depended on you.",
+        "onlyOutside": "You only wrote what did not depend on you: what did, for better and for worse?"
+      }
+    },
+    "lp": {
+      "title": "LP since the last review",
+      "unknown": "Rank unknown for now (unranked or not read yet).",
+      "noBase": "No starting point yet: this review will be the reference for the next one.",
+      "sinceReview": "since your last review",
+      "sinceSeason": "since the start of the season (first review)",
+      "games_one": "{{count}} ranked game · {{wins}} W · {{losses}} L",
+      "games_other": "{{count}} ranked games · {{wins}} W · {{losses}} L",
+      "now": "Now: {{rank}}",
+      "hint": "Computed by Ascend from your Solo/Duo rank, frozen when you finish the review."
+    },
+    "facts": {
+      "groupN": "Category {{n}}",
+      "groupTitle": "Category title",
+      "groupPlaceholder1": "e.g. LANING PHASE",
+      "groupPlaceholder2": "e.g. NO IMPACT IN MID GAME",
+      "factN": "Fact {{n}}",
+      "factPlaceholder1": "e.g. I mostly die to ganks",
+      "factPlaceholder2": "e.g. Often late to objectives",
+      "addFact": "Add a fact",
+      "removeFact": "Remove this fact",
+      "addGroup": "Add a category",
+      "removeGroup": "Remove this category"
+    },
+    "points": {
+      "suggested": "Suggested by Ascend",
+      "because": "Recognised in your text: {{cues}}",
+      "other": "Other fundamental",
+      "noSuggestion": "Ascend recognised nothing in this fact: pick the fundamental yourself.",
+      "noFacts": "Write your game facts in the previous step first.",
+      "pickerLabel": "Every fundamental",
+      "summaryTitle": "Your points to work on",
+      "summaryEmpty": "Link your facts to fundamentals: they show up here, the most cited first.",
+      "facts_one": "{{count}} fact",
+      "facts_other": "{{count}} facts"
+    },
+    "focus": {
+      "noPoints": "Link your facts to fundamentals first (previous step).",
+      "measured": "also measured by Ascend",
+      "freeTitle": "Unmeasurable KPI",
+      "freeHint": "Something Ascend cannot measure, judged by you or your coach.",
+      "freePlaceholder": "e.g. How to approach a teamfight (positioning, discipline, damage dealt and taken)",
+      "freeFundamental": "Linked fundamental",
+      "noFundamental": "None",
+      "judgeLabel": "Who judges",
+      "judge": {
+        "ascend": "Ascend",
+        "self": "Me",
+        "coach": "Coach"
+      },
+      "add": "Add",
+      "listTitle": "Your focus ({{count}}/{{max}})",
+      "listEmpty": "Pick the KPIs to prioritise in the fundamentals on the left.",
+      "unmeasured": "unmeasurable",
+      "remove": "Remove from the focus",
+      "examplesTitle": "Examples (click to use)",
+      "example1": "How to approach a teamfight",
+      "example2": "Communicate before every objective",
+      "example3": "Stay calm after a death",
+      "example4": "Pick the right moment to roam",
+      "example5": "Follow the team call without hesitating",
+      "example6": "Stay focused after a lost game"
+    },
+    "plan": {
+      "pickTitle": "Fundamentals to work on",
+      "pickHint": "Each new item starts when the previous one ends: one thing at a time. You can change the dates.",
+      "noFocus": "Pick your focus first (previous step).",
+      "empty": "Pick on the left the fundamentals of your focus to put in your plan.",
+      "deadline": "Deadline: {{date}}",
+      "kpis": "KPIs to prioritise",
+      "noKpi": "No KPI of this fundamental in your focus.",
+      "note": "Note",
+      "notePlaceholder": "How you will go about it (optional)",
+      "start": "From",
+      "pickDate": "Pick…",
+      "duration": "For",
+      "weeksSuffix": "wk",
+      "previewTitle": "Your automatic sessions",
+      "previewEmpty": "Tick a fundamental: your automatic sessions will follow it on its dates."
+    },
+    "card": {
+      "title": "Do my own review",
+      "emptyIntro": "Every few weeks, take stock yourself: your LP since the last review and why, what you notice in your games, the fundamentals to work on, your focus and your plan with deadlines. Your automatic sessions then take your plan as their objectives.",
+      "start": "Do my own review",
+      "resume": "Resume my draft",
+      "open": "Read again",
+      "draftSaved": "Draft saved on {{date}}",
+      "latest": "My latest review",
+      "focusTitle": "My focus",
+      "planTitle": "My work plan",
+      "phase": {
+        "upcoming": "upcoming",
+        "current": "running",
+        "past": "done"
+      },
+      "window_one": "From {{from}} to {{to}} · {{count}} week",
+      "window_other": "From {{from}} to {{to}} · {{count}} weeks",
+      "sessionGoals": "Objectives of your automatic sessions: {{list}}.",
+      "historyTitle": "Previous reviews",
+      "delete": "Delete this review",
+      "deleteTitle": "Delete this review?",
+      "deleteDesc": "It leaves your history, on all your devices."
+    },
+    "help": {
+      "open": "How to do my review",
+      "title": "How to do your own review",
+      "intro": "Redo a review every few weeks. It helps you step back from your games and decide yourself what to work on. Take 15 minutes, calmly, not on tilt.",
+      "retro": "Look at the LP you won or lost since your last review (Ascend computes it). Write why in your own words: what you did well, what cost you LP, and what did not depend on you. Stay nuanced: neither all doom nor all ego, as objective as you can.",
+      "facts": "Write what you noticed in your games, grouped by theme, one line per fact. For example:",
+      "factsExample": "LANING PHASE\n– I die a lot in lane\n– Sloppy trading pattern\n– I mostly die to ganks\n– Sloppy wave management\n\nHUGE LACK OF IMPACT SINCE THE FALL DOWN\n– Sloppy tempo (often late to objectives)\n– Sloppy lane assignment: hard to tell when to be first or pressure side; I TP side but the team loses the fight before my TP lands (TP too late? before or during the fight?)\n– Result: I miss a lot of waves (gold and XP lost)",
+      "points": "For each fact, Ascend proposes the fundamentals of your personal assessment it touches. Keep the ones that ring true, add the ones it missed: you make the links between your game facts and the fundamentals.",
+      "focus": "Pick the KPIs to prioritise in your sessions, from the suggestions or your own. Some cannot be measured (e.g. how to approach a teamfight: positioning, discipline, damage dealt and taken): you judge them yourself, or your coach does if you have one.",
+      "plan": "For each fundamental: which KPIs, from when and for how many weeks. One thing at a time beats everything at once. The deadline tells you when to take stock again.",
+      "sessionsTitle": "What next?",
+      "sessions": "When a session starts automatically at the beginning of a game, it takes as objectives the fundamentals and KPIs of the running plan of your latest review. You can always change them in the session.",
+      "assess": "Score yourself from 1 to 10, only on the fundamentals linked to your points (3 to 6). Ascend starts from your stats: keep the score or correct it. When you finish the review, these scores update your personal assessment; the other fundamentals keep theirs."
+    },
+    "assess": {
+      "noTargets": "Link your facts to fundamentals first (previous step).",
+      "score": "My score",
+      "low": "to build",
+      "high": "mastered",
+      "previous": "Last assessment: {{score}}/10",
+      "neverScored": "Never assessed",
+      "stats": "Your stats: {{score}}/10",
+      "toScore": "To score",
+      "linkedFacts": "Your linked facts",
+      "added": "Added to score at least 3 fundamentals: Ascend read it in your facts or it was your weakest point.",
+      "thinkOf": "To score yourself, think of"
+    },
+    "companion": {
+      "label": "Pointers for this step",
+      "promptsTitle": "Pointers for this step",
+      "previousTitle": "Your previous review ({{date}})",
+      "previousNone": "Your previous review",
+      "firstReview": "This is your first review. Next time, today’s answer will show here to compare.",
+      "nothing": "Nothing at this step in your previous review."
+    }
+  },
+  "heatCarousel": {
+    "label": "Heatmaps",
+    "prev": "Previous map",
+    "next": "Next map",
+    "none": "No data for this map",
+    "aria": "{{title}} over {{games}} games, seen from our base",
+    "vsBefore": "vs weeks before",
+    "title": {
+      "activity": "Early game activity",
+      "fights": "Fights and skirmishes",
+      "visionEarly": "Early game vision",
+      "visionLate": "Mid / late game vision",
+      "visionAll": "Whole-game vision"
+    },
+    "sub": {
+      "activity": "{{from}}–{{to}} min, team positions · {{games}} games",
+      "fights": "after {{to}} min, where kills happen (weighted by the players in them) · {{games}} games",
+      "visionEarly": "wards placed before {{to}} min · the placer position (approx., Riot gives no ward position) · {{games}} games",
+      "visionLate": "wards placed after {{to}} min · the placer position (approx., Riot gives no ward position) · {{games}} games",
+      "visionAll": "all our wards · the placer position (approx., Riot gives no ward position) · {{games}} games"
+    },
+    "zonesTitle": {
+      "activity": "Our time per zone",
+      "fights": "Our fights per zone",
+      "visionEarly": "Our wards per zone",
+      "visionLate": "Our wards per zone",
+      "visionAll": "Our wards per zone"
+    },
+    "orient": {
+      "ours": "seen from our base",
+      "true": "true map orientation"
+    },
+    "noSide": {
+      "blue": "No game on blue side",
+      "red": "No game on red side"
+    }
+  },
+  "coachNotes": {
+    "tag": "Coach · {{name}}",
+    "placeholder": "Your coach note at this moment…",
+    "add": "Add the note",
+    "cardTitle": "Coach notes",
+    "watch": "Watch with the video",
+    "annotate": "Note",
+    "gameClock": "Player's note at {{time}} (game clock)"
+  },
+  "matchups": {
+    "title": "Matchup sheets",
+    "desktopOnly": "Matchup sheets are filled in the Ascend app on PC.",
+    "viewLabel": "View",
+    "view": {
+      "board": "Matchups",
+      "runes": "Runes",
+      "team": "Team"
+    },
+    "myChampions": "My champions",
+    "addChampion": "Add a champion",
+    "pickFirst": "Pick a champion to open its sheet.",
+    "pickOpponent": "Against which champion?",
+    "searchChampion": "Search a champion…",
+    "search": "Search a matchup…",
+    "lane": "Lane",
+    "anyLane": "Any lane",
+    "lanes": {
+      "top": "Top",
+      "jgl": "Jungle",
+      "mid": "Mid",
+      "adc": "ADC",
+      "supp": "Support"
+    },
+    "cardsCount_one": "{{count}} matchup",
+    "cardsCount_other": "{{count}} matchups",
+    "verdict": "Verdict",
+    "noVerdict": "No verdict",
+    "verdicts": {
+      "free": "Free lane",
+      "favorable": "Favorable",
+      "skill": "Skill matchup",
+      "hard": "Hard",
+      "counter": "Counter"
+    },
+    "filledOnly": "Filled only",
+    "clearFilters": "Clear",
+    "noMatch": "No matchup matches the filters.",
+    "addMatchup": "Add a matchup",
+    "noRecap": "No recap yet.",
+    "fill": "Sheet filled: {{n}}/{{max}}",
+    "editorHint": "Fill what matters, the rest can wait.",
+    "tabsLabel": "Sheet parts",
+    "tab": {
+      "recap": "Recap and runes",
+      "build": "Lane: build and trades",
+      "timings": "Key timings",
+      "wincon": "Win condition"
+    },
+    "recapHint": "(one line that reads in 3 seconds)",
+    "field": {
+      "recap": "Recap",
+      "runes": "Runes",
+      "summoners": "Summoners",
+      "build_start": "Start",
+      "build_core": "Core",
+      "build_situational": "Situational",
+      "trades": "Trades",
+      "patterns": "Patterns",
+      "spells": "Key spells and cooldowns",
+      "watch": "Watch for",
+      "abuse": "Abuse / punish",
+      "never": "Never do",
+      "earlyPrio": "Early prio",
+      "lvl6": "Level 6",
+      "lvl6Note": "Level 6 note",
+      "general": "Laning phase (general thoughts)"
+    },
+    "placeholder": {
+      "recap": "E.g. respect his level 2, farm under tower until Sheen, he wins every all-in before 6",
+      "summoners": "Flash + TP",
+      "build_start": "Doran’s Blade + potion",
+      "build_core": "Eclipse → Sterak’s",
+      "build_situational": "Bramble vs heavy healing",
+      "trades": "When to trade, with what, for how long…",
+      "patterns": "His habits: level 3 in jungle, back at 1100 gold…",
+      "watch": "E.g. his E on cooldown, the jungler coming top",
+      "abuse": "E.g. punish every melee last-hit",
+      "never": "E.g. never trade when his passive is up",
+      "timingAt": "lvl 3, 6, Sheen…",
+      "timingNote": "What changes then",
+      "cd": "14 s",
+      "spellNote": "What to know",
+      "lvl6Note": "E.g. his R wins every all-in",
+      "general": "What matters over the whole lane: jungler, waves, bushes…",
+      "item": "Search an item…"
+    },
+    "timingsHint": "The matchup’s powerspikes, level or item, and who they favour.",
+    "timingAt": "Timing",
+    "timingKind": "Timing type",
+    "timingWho": "Whose",
+    "timingNote": "Timing note",
+    "kind": {
+      "level": "Level",
+      "item": "Item",
+      "other": "Other"
+    },
+    "who": {
+      "me": "Me",
+      "them": "Them",
+      "both": "Both"
+    },
+    "addTiming": "Add a timing",
+    "addSpell": "Add a spell",
+    "remove": "Remove",
+    "spellSlot": "Spell",
+    "spellNote": "Spell note",
+    "cooldown": "Cooldown",
+    "summonerShort": "Sum",
+    "slot": {
+      "P": "Passive",
+      "Q": "Q",
+      "W": "W",
+      "E": "E",
+      "R": "Ultimate",
+      "S": "Summoner spell"
+    },
+    "save": "Save",
+    "saveError": "The sheet could not be saved.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the matchup against {{name}}?",
+    "exported": {
+      "csv": "Sheet exported as CSV.",
+      "pdf": "Sheet exported as PDF."
+    },
+    "exportEmpty": "Nothing to export for this lane.",
+    "exportFailed": "The export failed.",
+    "share": {
+      "button": "Share with the team",
+      "title": "Share this sheet",
+      "hint": "The group’s members will see it read-only. Sharing again updates it.",
+      "done": "Sheet shared with the team.",
+      "empty": "This sheet is empty: nothing to share.",
+      "failed": "Sharing failed.",
+      "remove": "Stop sharing",
+      "open": "Share",
+      "teamTitle": "With my team",
+      "fileTitle": "As a file",
+      "fileHint": "CSV: re-importable by any player (Ascend or a spreadsheet). PDF: to read or print.",
+      "code": {
+        "title": "With any player",
+        "hint": "A 16-character code: the player types it in “Import” and gets a copy (runes included). Valid 30 days, you can revoke it.",
+        "create": "Create a code",
+        "copy": "Copy the code",
+        "copied": "Code copied.",
+        "mine": "My codes",
+        "until": "until {{date}}",
+        "revoke": "Revoke this code",
+        "empty": "This sheet is empty: nothing to share.",
+        "limit": "Too many codes: 10 an hour, 20 active at most.",
+        "failed": "The code could not be created (sign in to your Ascend account)."
+      }
+    },
+    "team": {
+      "hint": "The sheets the group’s players shared.",
+      "none": "Nobody has shared a sheet in this group yet.",
+      "back": "All sheets",
+      "group": "Group",
+      "by": "Shared by {{name}} · {{date}}"
+    },
+    "runes": {
+      "title": "Rune selector",
+      "pickHint": "Click a keystone to see your builds that use it.",
+      "keystones": "Keystones",
+      "keystone": "Keystone",
+      "loading": "Loading the patch’s runes…",
+      "add": "Add a rune build",
+      "addTitle": "New rune build",
+      "editTitle": "Edit the rune build",
+      "editHint": "As in the client: a keystone and one rune per row, two secondary runes from two different rows, three shards.",
+      "primary": "Primary tree",
+      "secondary": "Secondary tree",
+      "shards": "Shards",
+      "row": "Row {{n}}",
+      "shardRow": "Shard {{n}}",
+      "name": "Build name",
+      "namePlaceholder": "E.g. Conqueror vs tanks",
+      "scope": "For",
+      "scopeChampion": "{{name}} only",
+      "scopeAny": "Every champion",
+      "save": "Save the build",
+      "saved": "Rune build saved.",
+      "saveError": "The build could not be saved.",
+      "allPages": "All my builds",
+      "none": "No build with this keystone yet.",
+      "noneForKeystone": "No build here: add one.",
+      "pagesCount_one": "{{count}} build",
+      "pagesCount_other": "{{count}} builds",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the build “{{name}}”?",
+      "deleteHint": "The matchups that use it will have no runes.",
+      "import": "Import into the client",
+      "problem": {
+        "name": "Name the build.",
+        "styles": "Pick two different trees.",
+        "keystone": "Pick a keystone.",
+        "primary": "Pick one rune per row of the primary tree.",
+        "secondary": "Pick two secondary runes from two different rows.",
+        "shards": "Pick the three shards.",
+        "champion": "Invalid champion."
+      }
+    },
+    "shard": {
+      "adaptive": "Adaptive Force",
+      "attackSpeed": "Attack Speed",
+      "haste": "Ability Haste",
+      "moveSpeed": "Move Speed",
+      "healthScaling": "Health Scaling",
+      "health": "Health",
+      "tenacity": "Tenacity and Slow Resist"
+    },
+    "import": {
+      "ok": "Page “{{name}}” imported into the client.",
+      "client-closed": "The LoL client is not open.",
+      "busy": "An import is already running.",
+      "too-soon": "Wait a few seconds before another import.",
+      "no-slot": "No free page: free one in the client (Ascend only replaces its own pages).",
+      "refused": "The client refused the page.",
+      "not-found": "This build no longer exists."
+    },
+    "auto": {
+      "title": "Import my runes automatically in champ select",
+      "hint": "Once your champion is locked, Ascend imports YOUR saved page for that champion and lane (or the matchup’s when the opponent is shown). Off by default.",
+      "rulesTitle": "What Ascend writes into the client",
+      "rules": "Only pages you built yourself, never a page picked for you. Ascend only replaces its own “Ascend · …” page and never touches your other pages. No information during the game.",
+      "done": "Runes imported: {{name}}",
+      "vs": "Matchup page against {{name}}"
+    },
+    "edge": {
+      "me": "Me",
+      "them": "Them",
+      "even": "Even"
+    },
+    "prioShort": "Prio",
+    "builds": "Rune builds",
+    "allBuilds": "See all",
+    "noBuilds": "No build for this champion on this lane.",
+    "toFill_one": "{{count}} to fill",
+    "toFill_other": "{{count}} to fill",
+    "todo": "To fill",
+    "todoTitle_one": "To fill · {{count}} lane champion",
+    "todoTitle_other": "To fill · {{count}} lane champions",
+    "addMatchupHint": "For an off-lane opponent (e.g. Neeko top)",
+    "startLevel": "Start level",
+    "endLevel": "End level",
+    "endsAtLevel": "Ends at a level?",
+    "item": "Item",
+    "review": {
+      "title": "Matchup sheet",
+      "level": "lvl {{n}}",
+      "strip": "Strong timings",
+      "windowLabel": {
+        "me": "My strong timing: {{what}}",
+        "them": "{{name}}’s strong timing: {{what}}",
+        "both": "Strong timing (both): {{what}}"
+      },
+      "whose": {
+        "me": "my strong timing",
+        "them": "{{name}}’s strong timing",
+        "both": "both sides’ strong timing"
+      },
+      "question": "On your matchup sheet, you set {{what}} as a strong timing: did you use it?",
+      "questionThem": "On your matchup sheet, you set {{name}}’s {{what}} as a strong timing: did you respect it?",
+      "answer": {
+        "me": {
+          "yes": "Yes, I used it",
+          "partly": "Partly",
+          "no": "No, missed it"
+        },
+        "them": {
+          "yes": "Yes, respected",
+          "partly": "Partly",
+          "no": "No, I got punished"
+        }
+      },
+      "note": "Matchup sheet · {{what}} ({{whose}}): {{answer}}"
+    },
+    "live": {
+      "title": "Matchup sheet",
+      "noOpponent": "Opponent?",
+      "phase": {
+        "champselect": "Champ select",
+        "ingame": "In game",
+        "idle": "Waiting"
+      },
+      "pick": "Your lane opponent:",
+      "notHim": "Not him?",
+      "waiting": "Waiting for champ select. The sheet opens once your champion and your lane opponent are known.",
+      "pickHint": "Pick your lane opponent above to show your sheet.",
+      "noCard": "No sheet against {{name}} yet: fill it in Ascend › Matchup sheets.",
+      "askTitle": "Open the matchup sheet on your second screen?",
+      "askHint": "A separate window (not an overlay on the game) with your matchup sheet, for your second screen. It follows your champ select, then your game. You can change this in Matchup sheets › Runes.",
+      "askYes": "Yes, every game",
+      "askNo": "No",
+      "settingTitle": "Matchup sheet on the second screen",
+      "settingHint": "A separate window, never an overlay: it opens once your lane opponent is known and stays readable during the game.",
+      "pref": {
+        "ask": "Ask",
+        "on": "Always",
+        "off": "Never"
+      },
+      "openNow": "Open the window"
+    },
+    "fillOffer": {
+      "title": "Matchup sheet",
+      "question": "You haven’t filled a sheet for this matchup ({{champion}} vs {{opponent}}). Fill it now?",
+      "now": "Fill it now",
+      "later": "Later"
+    },
+    "bulk": {
+      "button": "Import",
+      "title": "Import sheets",
+      "hint": "Fill several sheets at once: nothing is written before “Import”, the preview shows each row.",
+      "source": "Source",
+      "fromFile": "CSV file",
+      "fromSheet": "Google Sheets link",
+      "fromCode": "Share code",
+      "pickFile": "Choose a file",
+      "fileHint": "CSV or TSV: an Ascend export, or your spreadsheet saved as CSV (Excel, Google Sheets, LibreOffice).",
+      "load": "Load",
+      "sheetHint": "The Google Sheet must be shared “Anyone with the link”. Only the linked tab is read.",
+      "codeHint": "The 16-character code a player gave you.",
+      "noHeader": "No header row recognised (e.g. Matchup, Opponent, Trades, Runes…).",
+      "noRows": "The header is read, but no row has an opponent.",
+      "tooBig": "File too large (2 MB max).",
+      "sheet": {
+        "bad-link": "This is not a Google Sheets link (docs.google.com/spreadsheets/…).",
+        "private": "This Sheet is private: share it “Anyone with the link”, or export it as CSV.",
+        "not-found": "Sheet not found.",
+        "failed": "The Sheet could not be loaded."
+      },
+      "code": {
+        "limit": "Too many code attempts: try again in an hour.",
+        "failed": "The code could not be read (sign in to your Ascend account).",
+        "unknown": "Unknown, expired or revoked code."
+      },
+      "columns": "Columns recognised",
+      "codeBoard": "{{name}} · {{lane}} · {{count}} shared matchups",
+      "mode": "When a sheet already exists",
+      "modes": {
+        "fill": "Keep mine",
+        "merge": "Fill the gaps",
+        "replace": "Replace"
+      },
+      "action": {
+        "create": "New",
+        "update": "Updated",
+        "skip": "Skipped",
+        "unknown": "Unknown champion",
+        "other": "—"
+      },
+      "legal": "Your own content only: no copying of third-party guides.",
+      "run_one": "Import {{count}} sheet",
+      "run_other": "Import {{count}} sheets",
+      "done_one": "{{count}} sheet imported.",
+      "done_other": "{{count}} sheets imported.",
+      "failed_one": "Import stopped after {{count}} sheet.",
+      "failed_other": "Import stopped after {{count}} sheets.",
+      "field": {
+        "mine": "my champion",
+        "opponent": "opponent",
+        "lane": "lane",
+        "verdict": "verdict",
+        "recap": "recap",
+        "earlyPrio": "early prio",
+        "lvl6": "level 6",
+        "runes": "runes (text)",
+        "summoners": "summoners",
+        "buildStart": "starting build",
+        "buildCore": "core build",
+        "buildSituational": "situational build",
+        "trades": "trades",
+        "patterns": "patterns",
+        "timings": "timings",
+        "spells": "spells",
+        "watch": "watch for",
+        "abuse": "abuse",
+        "never": "never do",
+        "general": "laning phase",
+        "ignore": "ignored",
+        "none": "not read"
+      }
+    },
+    "skill": {
+      "title": "Skill order",
+      "priority": "Max priority",
+      "hint": "Click the spell taken at each level (left to right).",
+      "clear": "Clear",
+      "level": "Level {{n}}"
+    },
+    "guides": {
+      "title": "Guides",
+      "hint": "Links to the guides you follow (Mobafire, u.gg…): they open in your browser, nothing is copied into Ascend.",
+      "add": "Add a link"
+    },
+    "icons": {
+      "addItem": "Item"
+    }
+  },
+  "inputDisplay": {
+    "overlayLabel": "Keys and mouse of the game",
+    "overlayHint": "Click: settings · drag: change corner",
+    "show": "Show keyboard/mouse inputs",
+    "hide": "Hide keyboard/mouse inputs",
+    "chat": "Chat open · not recorded",
+    "panelTitle": "Input display",
+    "close": "Close",
+    "layout": "Layout",
+    "layoutDetected": "This PC: {{layout}}",
+    "opacity": "Opacity",
+    "size": "Size",
+    "mouse": "Mouse clicks",
+    "edit": "Edit keys",
+    "editDone": "Done",
+    "editing": "Editing",
+    "editHint": "Click a key, then press the one to show in its place. Esc cancels.",
+    "addHint": "Press the key to add. Esc cancels.",
+    "pressKey": "Press a key…",
+    "add": "Add",
+    "reset": "Reset",
+    "removeKey": "Remove {{key}}",
+    "space": "Space",
+    "cornerHint": "Drag the display to a corner of the video to move it.",
+    "setting": {
+      "title": "Record keyboard and mouse inputs",
+      "desc": "Only during a recorded game: Ascend notes which keys and clicks are pressed, and sends nothing to the game. Nothing while the chat is open or outside the game window, and only the keys of the display. Shown in the player, never in game. Stays on this PC.",
+      "saveFailed": "Setting not saved, try again."
+    }
   }
 }

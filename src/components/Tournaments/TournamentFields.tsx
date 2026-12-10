@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, Plus } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BestOf, Stage } from '@/lib/bracketCore'
 import type { Group } from '@/lib/collab'
 import type { Tournament, TournamentBundle, TournamentMatch } from '@/lib/tournaments'
 import {
-  TOURNAMENT_COLORS, bracketConfig, hasPools, isDouble, isWin, matchAt, ourMatches, prefillNext, roundMenu, stageFromMenu, stageLabel,
+  TOURNAMENT_COLORS, boOf, bracketConfig, hasPools, isDouble, isWin, matchAt, missingFields, ourMatches, prefillNext, roundMenu, sortTournaments, stageFromMenu, stageLabel,
 } from '@/lib/tournamentView'
 import { TeamBadge, TournamentPill } from './TournamentPill'
+import { TournamentSelect } from './TournamentSelect'
+import { useTournamentsV2 } from './useTournamentsV2'
 import { tournamentLogoOf } from './useTournaments'
 
 /** What the « Tournoi » part of the event pop-up holds (maquettes 52-tournoi-1 and -3). */
@@ -45,7 +47,7 @@ export function draftFor(b: TournamentBundle, t: Tournament, eventId: string | n
   const next = prefillNext(t, mine)
   const planned = next.stage ? matchAt(mine.filter((m) => !m.calendarEventId && !m.result), next.stage) : null
   return {
-    tournamentId: t.id, typed: t.name, kind: t.kind, bo: t.defaultBo, ...fromStage(next.stage),
+    tournamentId: t.id, typed: t.name, kind: t.kind, bo: boOf(t, next.stage), ...fromStage(next.stage),
     opponentTeamId: planned?.opponentTeamId ?? null, matchId: planned?.id ?? null, prefilled: !!next.after || (!!next.stage && next.stage.phase !== 'pool'),
   }
 }
@@ -78,17 +80,20 @@ export function PrefillBanner({ b, t, teamName, events }: { b: TournamentBundle;
 }
 
 /**
- * Lot 26 · the « Tournoi » part of the event pop-up: the name (saved names with their state, « Sauvegarder »), régulier
- * / one-shot, the format and the match type pre-filled from our path, the opponent of the tournament's teams, our roster.
+ * Lot 26 · the « Tournoi » part of the event pop-up. Tournois v2 (05/12, DECISIONS « Tournois v2 »): no Régulier /
+ * One-shot toggle any more — « Match de <tournoi> » for each active tournament (planned or ongoing), and « Nouveau
+ * tournoi », which opens the setup dialog (with no active tournament the pop-up opens it straight away). Then the format
+ * (from the tournament's format of that phase) and the match type pre-filled from our path, the opponent, our roster.
  */
-export function TournamentFields({ b, group, draft, onChange, onNewRegular, onNewOneshot, onSaveName, roster, canManage }: {
+export function TournamentFields({ b, group, draft, onChange, onNewTournament, onEditTournament, roster, canManage }: {
   b: TournamentBundle
   group: Group | null
   draft: TournamentDraft
   onChange: (d: TournamentDraft) => void
-  onNewRegular: (name: string) => void
-  onNewOneshot: (name: string) => void
-  onSaveName: (name: string) => Promise<void>
+  /** « Nouveau tournoi »: the setup dialog. */
+  onNewTournament: () => void
+  /** « Compléter »: the setup dialog on that tournament. */
+  onEditTournament?: (tournamentId: string) => void
   /** Our five (lane, name, availability on the slot). */
   roster: Array<{ role: string; name: string | null; available: boolean | null }>
   canManage: boolean
@@ -96,102 +101,78 @@ export function TournamentFields({ b, group, draft, onChange, onNewRegular, onNe
   const { t, i18n } = useTranslation()
   const label = 'mb-1.5 block font-mono text-[11px] uppercase tracking-[0.12em] text-hextech-text'
   const tour = b.tournaments.find((x) => x.id === draft.tournamentId) ?? null
-  const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
   const menuBox = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!open && !menu) return undefined
-    const away = (e: MouseEvent) => {
-      if (open && box.current && !box.current.contains(e.target as Node)) setOpen(false)
-      if (menu && menuBox.current && !menuBox.current.contains(e.target as Node)) setMenu(false)
-    }
+    if (!menu) return undefined
+    const away = (e: MouseEvent) => { if (menuBox.current && !menuBox.current.contains(e.target as Node)) setMenu(false) }
     document.addEventListener('mousedown', away)
     return () => document.removeEventListener('mousedown', away)
-  }, [open, menu])
+  }, [menu])
 
-  const q = draft.typed.trim().toLowerCase()
-  const suggestions = useMemo(() => {
-    const live = b.tournaments.filter((x) => x.status !== 'cancelled')
-    const rows = live.map((x) => ({ id: x.id, name: x.name, color: x.color, logoPath: x.logoPath, state: `${t(`tournament.kind.${x.kind}`)} · ${t(`tournament.status.${x.status}`)}`, order: x.status === 'finished' ? 1 : 0 }))
-    return rows.filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, c) => a.order - c.order || a.name.localeCompare(c.name)).slice(0, 6)
-  }, [b.tournaments, q, t])
-  const savedName = !!tour?.seriesId || b.series.some((s) => s.name.toLowerCase() === q && q.length > 0)
+  const active = useMemo(() => sortTournaments(b.tournaments).active, [b.tournaments])
   const pick = (id: string) => {
     const x = b.tournaments.find((y) => y.id === id)
-    if (!x) return
-    onChange(draftFor(b, x, null, new Map()))
-    setOpen(false)
+    if (x) onChange(draftFor(b, x, null, new Map()))
   }
   const cfg = tour ? bracketConfig(tour) : null
   const rounds = cfg ? roundMenu(cfg, hasPools(tour!)) : []
   const stage = draftStage(tour, draft)
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
   const weekday = (n: number) => new Date(2026, 10, 29 + n).toLocaleDateString(i18n.language, { weekday: 'long' }) // 30/11/2026 = Monday
+  const serverV2 = useTournamentsV2()
+  const missing = tour ? missingFields(tour, serverV2) : []
+  const setRound = (roundFromEnd: number | null, side: 'upper' | 'lower') => {
+    if (!tour || !cfg) return
+    onChange({ ...draft, roundFromEnd, side, bo: boOf(tour, stageFromMenu(cfg, roundFromEnd, side)), prefilled: false })
+  }
+  const tourLine = tour ? [
+    t('tournament.fields.datesLine', { from: day(tour.startsOn), to: day(tour.endsOn) }),
+    tour.kind === 'regular' && tour.gamesPerWeek ? t('tournament.fields.perWeekLine', { count: tour.gamesPerWeek, bo: tour.defaultBo.toUpperCase() }) : null,
+    tour.kind === 'regular' && tour.reminderWeekday ? t('tournament.fields.reminderLine', { day: weekday(tour.reminderWeekday) }) : null,
+  ].filter(Boolean).join(' · ') : ''
 
   return (
     <div className="space-y-3" data-testid="tournament-fields">
-      <section ref={box} className="relative">
+      <section>
         <span className={label}>{t('tournament.fields.tournament')}</span>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            {tour && <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><TournamentPill name={tour.name} color={tour.color} logoUrl={tournamentLogoOf(tour.logoPath, group)} size={18} /></span>}
-            <input
-              value={draft.typed}
-              onChange={(e) => { onChange({ ...emptyDraft(), kind: draft.kind, typed: e.target.value }); setOpen(true) }}
-              onFocus={() => setOpen(true)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setOpen(false) } if (e.key === 'Escape') setOpen(false) }}
-              placeholder={t('tournament.fields.namePlaceholder')}
-              aria-label={t('tournament.fields.tournament')}
-              maxLength={80}
-              className={cn('h-9 w-full rounded-md border border-hextech-border-dim bg-hextech-black/60 pr-3 text-sm font-medium text-hextech-text-bright outline-none focus:border-hextech-gold', tour ? 'pl-9' : 'pl-3')}
-            />
-          </div>
-          {savedName || tour
-            ? <span className="flex shrink-0 items-center gap-1 text-xs text-hextech-green"><Check className="h-3.5 w-3.5" />{t('tournament.fields.saved')}</span>
-            : canManage && draft.typed.trim() && (
-              <button type="button" onClick={() => { void onSaveName(draft.typed.trim()) }}
-                className="h-8 shrink-0 rounded-md border border-hextech-gold/60 px-2.5 text-xs font-semibold text-hextech-gold hover:bg-hextech-gold/10">{t('tournament.fields.save')}</button>
+        {tour ? (
+          <div className="flex items-center gap-2 rounded-md border border-hextech-gold/50 bg-hextech-gold/5 px-2.5 py-2">
+            <TournamentPill name={tour.name} color={tour.color} logoUrl={tournamentLogoOf(tour.logoPath, group)} size={22} />
+            <div className="min-w-0 flex-1">
+              <b className="block truncate text-sm text-hextech-text-bright">{t('tournament.fields.matchOf', { name: tour.name })}</b>
+              <span className="block truncate text-[11px] text-hextech-text-dim">{t(`tournament.kind.${tour.kind}`)} · {t(`tournament.status.${tour.status}`)} · {tourLine}</span>
+            </div>
+            {(active.length > 1 || canManage) && (
+              <button type="button" onClick={() => onChange(emptyDraft())} className="shrink-0 text-xs font-semibold text-hextech-gold hover:underline">{t('tournament.fields.change')}</button>
             )}
-        </div>
-        {open && suggestions.length > 0 && (
-          <div role="listbox" aria-label={t('tournament.fields.savedNames')} className="absolute left-0 right-0 top-full z-30 mt-1 rounded-lg border border-hextech-border bg-hextech-dark p-1.5 shadow-xl">
-            <p className="px-2 pb-1 pt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-hextech-text">{t('tournament.fields.savedNames')}</p>
-            {suggestions.map((s) => (
-              <button key={s.id} type="button" role="option" aria-selected={s.id === draft.tournamentId} onClick={() => pick(s.id)}
-                className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hextech-elevated', s.id === draft.tournamentId && 'bg-hextech-elevated')}>
-                <TournamentPill name={s.name} color={s.color} logoUrl={tournamentLogoOf(s.logoPath, group)} size={18} />
-                <b className="min-w-0 flex-1 truncate text-hextech-text-bright">{s.name}</b>
-                <span className="shrink-0 text-[11px] text-hextech-text-dim">{s.state}</span>
+          </div>
+        ) : (
+          <div className="space-y-1.5" role="listbox" aria-label={t('tournament.fields.tournament')}>
+            {active.map((x) => (
+              <button key={x.id} type="button" role="option" aria-selected={false} onClick={() => pick(x.id)}
+                className="flex w-full items-center gap-2 rounded-md border border-hextech-border-dim px-2.5 py-2 text-left hover:border-hextech-gold/60 hover:bg-hextech-elevated">
+                <TournamentPill name={x.name} color={x.color} logoUrl={tournamentLogoOf(x.logoPath, group)} size={20} />
+                <b className="min-w-0 flex-1 truncate text-sm text-hextech-text-bright">{t('tournament.fields.matchOf', { name: x.name })}</b>
+                {missingFields(x, serverV2).length > 0 && <span className="shrink-0 rounded-full border border-hextech-gold/50 px-1.5 text-[10px] text-hextech-gold">{t('tournament.missing.badge')}</span>}
+                <span className="shrink-0 text-[11px] text-hextech-text-dim">{t(`tournament.kind.${x.kind}`)} · {t(`tournament.status.${x.status}`)}</span>
               </button>
             ))}
-            {draft.typed.trim() && <p className="px-2 pb-1 pt-1.5 text-[11px] text-hextech-text-dim">{t('tournament.fields.keepTyped', { name: draft.typed.trim() })}</p>}
+            {canManage ? (
+              <button type="button" onClick={onNewTournament} data-testid="tournament-new"
+                className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-hextech-gold/60 px-2.5 py-2 text-sm font-semibold text-hextech-gold hover:bg-hextech-gold/10">
+                <Plus className="h-3.5 w-3.5" aria-hidden />{t('tournament.fields.newTournament')}
+              </button>
+            ) : active.length === 0 && <p className="rounded-md border border-hextech-border-dim px-3 py-2 text-xs text-hextech-text-dim">{t('tournament.fields.noActive')}</p>}
           </div>
         )}
-      </section>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex overflow-hidden rounded-md border border-hextech-border-dim" role="radiogroup" aria-label={t('tournament.fields.kind')}>
-          {(['regular', 'oneshot'] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={(tour?.kind ?? draft.kind) === k} disabled={!!tour}
-              onClick={() => { onChange({ ...draft, kind: k }); if (!tour && draft.typed.trim() && canManage) (k === 'regular' ? onNewRegular : onNewOneshot)(draft.typed.trim()) }}
-              className={cn('px-3 py-1.5 text-xs font-semibold', (tour?.kind ?? draft.kind) === k ? 'bg-hextech-gold/15 text-hextech-gold' : 'text-hextech-text hover:text-hextech-text-bright', tour && 'cursor-default')}>
-              {t(`tournament.kind.${k}`)}
-            </button>
-          ))}
-        </div>
-        {canManage && (
-          <button type="button" onClick={() => onNewRegular(tour ? '' : draft.typed.trim())} className="flex items-center gap-0.5 text-xs font-semibold text-hextech-gold hover:underline">
-            <Plus className="h-3 w-3" aria-hidden />{t('tournament.fields.newRegular')}
-          </button>
+        {tour && missing.length > 0 && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-hextech-text-dim">
+            {t('tournament.missing.line', { fields: missing.map((m) => t(`tournament.missing.${m}`)).join(', ') })}
+            {canManage && onEditTournament && <button type="button" onClick={() => onEditTournament(tour.id)} className="font-semibold text-hextech-gold hover:underline">{t('tournament.missing.complete')}</button>}
+          </p>
         )}
-      </div>
-      {tour?.kind === 'regular' && (
-        <p className="border-l-2 border-hextech-red/70 pl-2 text-xs text-hextech-text">
-          {t('tournament.fields.regularLine', { from: day(tour.startsOn), to: day(tour.endsOn), count: tour.gamesPerWeek ?? 1, bo: tour.defaultBo.toUpperCase(), day: tour.reminderWeekday ? weekday(tour.reminderWeekday) : '—' })}
-        </p>
-      )}
-      {!tour && draft.typed.trim() && <p className="text-xs text-hextech-text-dim">{t('tournament.fields.unknownName')}</p>}
+      </section>
 
       {tour && cfg && (
         <>
@@ -219,7 +200,7 @@ export function TournamentFields({ b, group, draft, onChange, onNewRegular, onNe
                       {rounds.map((r) => {
                         const on = r.roundFromEnd === draft.roundFromEnd
                         return (
-                          <button key={r.key} type="button" role="option" aria-selected={on} onClick={() => { onChange({ ...draft, roundFromEnd: r.roundFromEnd, prefilled: false }); setMenu(false) }}
+                          <button key={r.key} type="button" role="option" aria-selected={on} onClick={() => { setRound(r.roundFromEnd, draft.side); setMenu(false) }}
                             className={cn('rounded-md px-2 py-1.5 text-left text-sm hover:bg-hextech-elevated', on ? 'bg-hextech-elevated text-hextech-text-bright' : 'text-hextech-text')}>
                             {r.roundFromEnd === null ? <>{t('tournament.stage.pool')} <span className="text-[10px] text-hextech-text-dim">{t('tournament.fields.noSide')}</span></> : t(`tournament.roundMenu.${r.roundFromEnd}`)}
                           </button>
@@ -232,7 +213,7 @@ export function TournamentFields({ b, group, draft, onChange, onNewRegular, onNe
               {isDouble(tour) && draft.roundFromEnd !== null && (
                 <div className="flex overflow-hidden rounded-md border border-hextech-border-dim" role="radiogroup" aria-label={t('tournament.fields.side')}>
                   {(['upper', 'lower'] as const).map((s) => (
-                    <button key={s} type="button" role="radio" aria-checked={draft.side === s} onClick={() => onChange({ ...draft, side: s, prefilled: false })}
+                    <button key={s} type="button" role="radio" aria-checked={draft.side === s} onClick={() => setRound(draft.roundFromEnd, s)}
                       className={cn('px-3 py-1.5 text-xs font-semibold', draft.side === s ? 'bg-hextech-gold/15 text-hextech-gold' : 'text-hextech-text hover:text-hextech-text-bright')}>
                       {t(`tournament.side.${s}`)}
                     </button>
@@ -283,17 +264,9 @@ export function OpponentSelect({ id, b, tournamentId, value, onChange, disabled 
 }) {
   const { t } = useTranslation()
   const teams = b.teams.filter((x) => x.tournamentId === tournamentId)
-  const cur = teams.find((x) => x.id === value) ?? null
   return (
-    <div className="relative">
-      {cur && <TeamBadge name={cur.name} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />}
-      <select id={id} value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}
-        className={cn('h-9 w-full appearance-none rounded-md border border-hextech-border-dim bg-hextech-black/60 pr-8 text-sm text-hextech-text-bright outline-none focus:border-hextech-gold', cur ? 'pl-8' : 'pl-3')}>
-        <option value="">{t('tournament.fields.opponentUnknown')}</option>
-        {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hextech-text-dim" />
-    </div>
+    <TournamentSelect id={id} value={value} onChange={onChange} disabled={disabled} noneLabel={t('tournament.fields.opponentUnknown')} className="h-9 w-full text-sm"
+      options={teams.map((x) => ({ value: x.id, label: <span className="flex items-center gap-1.5"><TeamBadge name={x.name} />{x.name}</span> }))} />
   )
 }
 

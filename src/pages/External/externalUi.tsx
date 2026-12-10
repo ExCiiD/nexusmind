@@ -31,7 +31,7 @@ export function Panel({ title, meta, action, className, bodyClassName, children,
     <section data-testid={testId} className={cn('flex min-h-0 min-w-0 flex-col rounded-lg border border-rule bg-surface px-3.5 py-3', className)}>
       <header className="flex min-h-7 min-w-0 shrink-0 items-center gap-x-2">
         <h2 className="shrink-0 font-condensed text-[15px] font-bold uppercase leading-5 text-ink-hi">{title}</h2>
-        {meta && <span className="min-w-0 truncate text-[12px] text-ink-low">{meta}</span>}
+        {meta && <span className="min-w-0 truncate text-[12px] text-ink-low" title={typeof meta === 'string' ? meta : undefined}>{meta}</span>}
         {action && <div className="ml-auto flex shrink-0 items-center gap-1.5">{action}</div>}
       </header>
       <div className={cn('mt-2 flex min-h-0 flex-1 flex-col', bodyClassName)}>{children}</div>

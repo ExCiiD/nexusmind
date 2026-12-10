@@ -23,8 +23,11 @@ import {
 } from '../recorder'
 import { getAudioDevicesSummary, resolveMicDeviceName } from '../audio'
 import { existsSync, readdirSync, statSync, unlinkSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { inputTrackPathFor } from '../../../src/lib/inputTrackCore'
 import { join, extname, dirname, basename } from 'path'
 import { matchRecordingToGame } from '../recordingMatch'
+import { getMicProcessing } from './preferences.ipc'
+import { DEFAULT_MIC_PROCESSING } from '../../../src/lib/micProcessingPref'
 import {
   getAnyQueueMatchIds,
   getMatch,
@@ -69,6 +72,11 @@ export function dismissPath(filePath: string): void {
 export function deleteMediaFiles(media: { filePath?: string | null; thumbnailPath?: string | null }) {
   if (media.filePath && existsSync(media.filePath)) {
     try { unlinkSync(media.filePath) } catch { /* ignore */ }
+  }
+  // 10/12 « Affichage des inputs »: the keys / mouse track beside a game video goes with it.
+  if (media.filePath) {
+    const track = inputTrackPathFor(media.filePath)
+    if (existsSync(track)) { try { unlinkSync(track) } catch { /* ignore */ } }
   }
   if (media.thumbnailPath && existsSync(media.thumbnailPath)) {
     try { unlinkSync(media.thumbnailPath) } catch { /* ignore */ }
@@ -876,7 +884,11 @@ export function registerRecordingHandlers() {
     return { ...status, ffmpegAvailable: isFfmpegAvailable() }
   })
 
-  ipcMain.handle('recording:start-capture', async () => {
+  // 10/12 (team replay review): an optional whole display to film instead of the game window (Electron display id).
+  ipcMain.handle('recording:start-capture', async (_event, opts?: { displayId?: unknown }) => {
+    const captureDisplayId = typeof opts?.displayId === 'string' && /^\d{1,20}$/.test(opts.displayId) ? opts.displayId : null
+    // 10/12 (team replay review): false = the mic only, never the PC's sound (absent = as before).
+    const captureDesktopAudio = (opts as { desktopAudio?: unknown } | undefined)?.desktopAudio === false ? false : undefined
     const prisma = getPrisma()
     const user = await prisma.user.findFirst({ where: { isActive: true } })
 
@@ -904,6 +916,9 @@ export function registerRecordingHandlers() {
       audioDesktopDevice: user?.recordAudioDesktopDevice,
       audioMicEnabled: micEnabled,
       audioMicDevice: micDeviceName,
+      micProcessing: await getMicProcessing().catch(() => DEFAULT_MIC_PROCESSING),
+      captureDisplayId,
+      captureDesktopAudio,
     })
     // 02/12/2026: a manual capture is a meeting / review recording (or the Settings test): Ascend stays on screen.
     // Only a recorded game goes to the background (index.ts, Settings → Recording → "arrière-plan").

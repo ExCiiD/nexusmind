@@ -18,6 +18,8 @@ import { importGroupOpponents } from './opponentImport'
 import * as vodReview from '../../../src/lib/vodReviewCore'
 import * as wellbeing from '../../../src/lib/wellbeingCore'
 import * as teamOps from '../../../src/lib/teamOpsCore'
+import * as sharedReviews from '../../../src/lib/sharedReviewsDb'
+import type { CoachNoteInput, SharedReviewInput, SharedReviewSource } from '../../../src/lib/sharedReviews'
 import * as announcements from '../../../src/lib/announcementsCore'
 import * as report from '../../../src/lib/reportCore'
 import type { TeamWeeklyReport } from '../../../src/lib/report'
@@ -27,7 +29,7 @@ import * as discussion from '../../../src/lib/discussionCore'
 import * as microReview from '../../../src/lib/microReviewCloudCore'
 import type { MicroVerdictInput, TeamCodexRuleInput } from '../../../src/lib/microReview/types'
 import type { DiscussionSubjectType } from '../../../src/lib/discussion'
-import type { AssignedObjective, GroupKind, GroupLogoImage, GroupRole, GroupSharing, StaffRole } from '../../../src/lib/collab'
+import type { AssignedObjective, GroupKind, GroupLogoImage, GroupRole, GroupSharing, HandoverRole, StaffRole } from '../../../src/lib/collab'
 import type { AxisStatus, NewAxisInput, NewDevPlanPeriod } from '../../../src/lib/devPlan'
 import type { NewAvailabilityExceptionInput, NewAvailabilityRuleInput, NewEventInput, NewEventRequestInput, EventRequestStatus, EventResponseStatus, ScheduleEventInput } from '../../../src/lib/calendar'
 import type { CoachLevel } from '../../../src/lib/collab'
@@ -278,6 +280,8 @@ export const deleteGroup = (groupId: string) => changesGroups(core.deleteGroup(g
 export const removeMember = (groupId: string, userId: string) => changesGroups(core.removeMember(getSupabase(), groupId, userId))
 export const setCaptain = (groupId: string, userId: string, isCaptain: boolean) => changesGroups(core.setCaptain(getSupabase(), groupId, userId, isCaptain))
 export const setMemberRole = (groupId: string, userId: string, role: Exclude<GroupRole, 'owner'>) => changesGroups(core.setMemberRole(getSupabase(), groupId, userId, role))
+export const listMyTeamPackGroups = () => core.listMyTeamPackGroups(getSupabase())
+export const transferGroupOwnership = (groupId: string, userId: string, myNewRole: HandoverRole) => changesGroups(core.transferGroupOwnership(getSupabase(), groupId, userId, myNewRole))
 export const setMemberStaffRoles = (groupId: string, userId: string, roles: StaffRole[]) => changesGroups(core.setMemberStaffRoles(getSupabase(), groupId, userId, roles))
 export const setMyAlsoPlays = (groupId: string, plays: boolean) => changesGroups(core.setMyAlsoPlays(getSupabase(), groupId, plays))
 // Lot 25: the owner's staff tags.
@@ -363,12 +367,18 @@ export const vodReviewSetAssignmentStatus = (id: string, status: AssignmentStatu
 export const vodReviewDeleteAssignment = (id: string) => vodReview.deleteAssignment(getSupabase(), id)
 
 export const wellbeingAddCheckin = (input: NewWellbeingCheckinInput) => wellbeing.addCheckin(getSupabase(), input)
+export const wellbeingScaleMin = () => wellbeing.getScaleMin(getSupabase())
 export const wellbeingListMine = async (limit?: number) => wellbeing.listMine(getSupabase(), await me(), limit)
 export const wellbeingListForGroup = (playerIds: string[]) => wellbeing.listForGroup(getSupabase(), playerIds)
 export const wellbeingGetLoadThreshold = (groupId: string) => wellbeing.getWeeklyLoadThreshold(getSupabase(), groupId)
 export const wellbeingSetLoadThreshold = (groupId: string, hours: number) => wellbeing.setWeeklyLoadThreshold(getSupabase(), groupId, hours)
 export const wellbeingConsentGet = async () => wellbeing.getConsent(getSupabase(), await me())
 export const wellbeingConsentSet = async (granted: boolean, version: 'v0.3') => wellbeing.setConsent(getSupabase(), await me(), granted, version)
+// 07/12: alerts on the Planning.
+export const wellbeingEventAlerts = (groupId: string) => wellbeing.listEventAlerts(getSupabase(), groupId)
+export const wellbeingMyRecoveryChecks = async () => wellbeing.listMyRecoveryChecks(getSupabase(), await me())
+export const wellbeingAnswerRecovery = (alertId: string, answer: 'yes' | 'no' | 'unsure') => wellbeing.answerRecovery(getSupabase(), alertId, answer)
+export const wellbeingKeepScrim = (alertId: string) => wellbeing.keepScrim(getSupabase(), alertId)
 
 export const announcementsList = (groupId: string) => announcements.listAnnouncements(getSupabase(), groupId)
 export const announcementsCreate = (groupId: string, input: NewAnnouncementInput) => announcements.createAnnouncement(getSupabase(), groupId, input)
@@ -386,6 +396,15 @@ export const tasksRequestReview = (groupId: string, req: { matchId: string; labe
 export const tasksMarkOpened = (id: string) => teamOps.markTaskOpened(getSupabase(), id)
 export const gameVodLinks = (playerId: string, matchIds: string[]) => teamOps.listGameVodLinks(getSupabase(), playerId, matchIds)
 export const tasksDelete = (id: string) => teamOps.deleteTask(getSupabase(), id)
+// 10/12: a player sends a review to their coach (migration 20261210214500).
+export const sharedReviewSend = (input: SharedReviewInput) => sharedReviews.shareReview(getSupabase(), input)
+export const sharedReviewsList = (groupId: string) => sharedReviews.listSharedReviews(getSupabase(), groupId)
+export const sharedReviewsMine = async (source: SharedReviewSource, localRef: string) => sharedReviews.listMySharedReviews(getSupabase(), await requireSessionUserId(), source, localRef)
+export const sharedReviewUnshare = (id: string) => sharedReviews.unshareReview(getSupabase(), id)
+export const sharedReviewNotes = (reviewIds: string[]) => sharedReviews.listCoachNotes(getSupabase(), reviewIds)
+export const sharedReviewNoteAdd = (reviewId: string, input: CoachNoteInput) => sharedReviews.addCoachNote(getSupabase(), reviewId, input)
+export const sharedReviewNoteUpdate = (id: string, input: CoachNoteInput) => sharedReviews.updateCoachNote(getSupabase(), id, input)
+export const sharedReviewNoteDelete = (id: string) => sharedReviews.deleteCoachNote(getSupabase(), id)
 
 export const staffNotesList = (groupId: string, playerId: string) => teamOps.listStaffNotes(getSupabase(), groupId, playerId)
 export const staffNotesAdd = (groupId: string, playerId: string, body: string) => teamOps.addStaffNote(getSupabase(), groupId, playerId, body)
@@ -403,6 +422,7 @@ export const trialsCreate = (groupId: string, input: NewTrialCandidateInput) => 
 export const trialsSetStatus = (id: string, status: TrialStatus) => trials.setCandidateStatus(getSupabase(), id, status)
 export const trialsDelete = (id: string) => trials.deleteCandidate(getSupabase(), id)
 export const trialsAddEvaluation = (candidateId: string, input: NewTrialEvaluationInput) => trials.addEvaluation(getSupabase(), candidateId, input)
+export const trialsAddEvaluations = (candidateId: string, inputs: NewTrialEvaluationInput[]) => trials.addEvaluations(getSupabase(), candidateId, inputs)
 export const trialsDeleteEvaluation = (id: string) => trials.deleteEvaluation(getSupabase(), id)
 
 export const scrimsListForGroup = (groupId: string) => scrimsRead.listScrimsForGroup(getSupabase(), groupId)

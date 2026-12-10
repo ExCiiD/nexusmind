@@ -24,7 +24,8 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     aria-label={placeholderOf(children)}
     className={cn(
-      'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-hextech-border-field bg-hextech-elevated px-3 py-2 text-sm text-hextech-text-bright shadow-sm ring-offset-background placeholder:text-hextech-text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+      // 06/12 (« formulaires génériques »): the game controls' look — dark field, strong rule, gold on hover and when open.
+      'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-rule-strong bg-ground/60 px-3 py-2 text-sm font-medium text-ink-hi shadow-sm ring-offset-background transition-colors placeholder:text-ink-low hover:border-brand/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-brand [&>span]:line-clamp-1 [&>svg]:text-brand',
       className,
     )}
     {...props}
@@ -45,7 +46,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-hextech-border-dim bg-hextech-dark text-hextech-text-bright shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+        'relative z-dropdown max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-hextech-border-dim bg-hextech-dark text-hextech-text-bright shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
         position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
         className,
       )}

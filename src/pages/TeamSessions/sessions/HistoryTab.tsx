@@ -18,9 +18,9 @@ import { DeleteSessionsDialog, deleteInChunks, type DeleteTarget } from '@/compo
 import { historyApi } from '../historyContract'
 import { mySheetHref, sessionHref } from '../sessionLinks'
 import { FitList } from '@/pages/Coaching/followup/followupUi'
-import { ExampleTag, MomentLine, Panel, ResultChip, useDay, useShortDate, useTime } from './sessionsUi'
+import { ExampleTag, MomentLine, Panel, ResultChip, UnplannedBadge, momentTone, useDay, useShortDate, useTime } from './sessionsUi'
 import { MeetingView } from './MeetingView'
-import { bandOf, cutsClientSide, mineFirst, type SessionsBand } from './sessionsView'
+import { MOMENT_KINDS, bandOf, cutsClientSide, mineFirst, type SessionsBand } from './sessionsView'
 import { canMarkReviews, forgetDetails, markReviewsDone, useDetail, useMySessionStats } from './useSessionsData'
 import type { SessionsCtx } from './sessionsCtx'
 import { nf } from '@/lib/format'
@@ -50,9 +50,16 @@ export function HistoryTab({ ctx, selectedId, onSelect, afterChange }: {
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="sessions-history">
       <Band band={band} empty={empty} />
       {empty && <EmptyBanner ctx={ctx} />}
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)]">
-        {empty ? <GhostList /> : <SessionsList ctx={ctx} selectedId={selected?.sessionId ?? null} onSelect={onSelect} afterChange={afterChange} />}
-        {empty ? <GhostPreview /> : selected ? <Preview ctx={ctx} row={selected} /> : <Panel title=" "><Loader2 className="h-4 w-4 animate-spin text-brand" /></Panel>}
+      {/* Audit v2 (07/12): two equal columns under 1200 px (the preview was ~300 px, everything cut). From 1200 px the list
+          takes the height its sessions need and the period's moments fill the rest of the column (the card was empty). */}
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-2 min-[1200px]:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)]">
+        {empty ? <GhostList /> : (
+          <div className="flex min-h-0 min-w-0 flex-col gap-3">
+            <SessionsList ctx={ctx} selectedId={selected?.sessionId ?? null} onSelect={onSelect} afterChange={afterChange} capped={ctx.moments.length > 0} />
+            {ctx.moments.length > 0 && <PeriodMoments ctx={ctx} />}
+          </div>
+        )}
+        {empty ? <GhostPreview /> : selected ? <SessionPreview ctx={ctx} row={selected} /> : <Panel title=" "><Loader2 className="h-4 w-4 animate-spin text-brand" /></Panel>}
       </div>
     </div>
   )
@@ -65,7 +72,7 @@ function Tile({ label, value, foot, footTone }: { label: string; value: string; 
     <div className="min-w-0 border-b border-r border-rule px-3.5 py-2 lg:border-b-0 [&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:last:border-r-0">
       <p className="truncate text-[12px] text-ink-low">{label}</p>
       <p className="font-condensed text-[24px] font-bold leading-7 tabular-nums text-ink-hi">{value}</p>
-      <p className={cn('truncate text-[12px]', footTone ?? 'text-ink-low')}>{foot ?? ' '}</p>
+      <p className={cn('truncate text-[12px]', footTone ?? 'text-ink-low')} title={foot}>{foot ?? ' '}</p>
     </div>
   )
 }
@@ -96,7 +103,7 @@ function EmptyBanner({ ctx }: { ctx: SessionsCtx }) {
       </div>
       <div className="flex shrink-0 gap-2">
         {ctx.period !== 'season' && <button type="button" onClick={() => ctx.setPeriod('season')} className="h-8 rounded-md border border-rule-strong px-3 text-[13px] text-ink-hi hover:border-brand/60">{t('sessionsPage.empty.season')}</button>}
-        <Link to="/management?tab=planning" className="inline-flex h-8 items-center rounded-md bg-brand px-3 text-[13px] font-semibold text-brand-on">{t('sessionsPage.empty.planning')}</Link>
+        <Link to="/planning" className="inline-flex h-8 items-center rounded-md bg-brand px-3 text-[13px] font-semibold text-brand-on">{t('sessionsPage.empty.planning')}</Link>
       </div>
     </div>
   )
@@ -115,7 +122,7 @@ function RowCheckbox({ checked, indeterminate, onChange, label }: { checked: boo
   )
 }
 
-function SessionsList({ ctx, selectedId, onSelect, afterChange }: { ctx: SessionsCtx; selectedId: string | null; onSelect: (id: string) => void; afterChange: () => void }) {
+function SessionsList({ ctx, selectedId, onSelect, afterChange, capped }: { ctx: SessionsCtx; selectedId: string | null; onSelect: (id: string) => void; afterChange: () => void; capped?: boolean }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const rows = ctx.rows
@@ -154,11 +161,11 @@ function SessionsList({ ctx, selectedId, onSelect, afterChange }: { ctx: Session
   }
 
   return (
-    <Panel title={t('sessionsPage.list.title')} meta={`${rows.length}${ctx.page?.hasMore ? '+' : ''} · ${t(`sessionsPage.period.${ctx.period}`)} · ${t('sessionsPage.list.newestFirst')}`} testId="sessions-list" className="min-h-[24rem] lg:min-h-0">
+    <Panel title={t('sessionsPage.list.title')} meta={`${rows.length}${ctx.page?.hasMore ? '+' : ''} · ${t(`sessionsPage.period.${ctx.period}`)} · ${t('sessionsPage.list.newestFirst')}`} testId="sessions-list" className={cn('min-h-[24rem] lg:min-h-0', 'flex-1', capped && 'min-[1200px]:max-h-[62%] min-[1200px]:flex-none')}>
       {select && (
         <div className="mb-1.5 hidden h-9 shrink-0 items-center gap-2 rounded-md border border-rule px-2.5 md:flex" role="toolbar" aria-label={t('sessionsPage.list.selection')}>
           <RowCheckbox checked={all} indeterminate={pickedRows.length > 0} onChange={() => setPicked(all ? new Set() : new Set(rows.map((r) => r.sessionId)))} label={t('teamSessions.delete.selectAll')} />
-          <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{pickedRows.length ? t('sessionsPage.list.selected', { count: pickedRows.length }) : t('teamSessions.delete.selectAll')}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{pickedRows.length ? t('sessionsPage.list.selected', { count: pickedRows.length }) : <span className="hidden min-[1200px]:inline">{t('teamSessions.delete.selectAll')}</span>}</span>
           {canMarkReviews() && <ToolButton disabled={!pickedRows.length || marking} onClick={() => { void reviewPicked() }}>{t('sessionsPage.list.reviewDone')}</ToolButton>}
           <ToolButton disabled={!pickedRows.length} onClick={() => { void exportPicked() }}>{t('sessionsPage.list.export')}</ToolButton>
           <ToolButton disabled={!pickedRows.length} onClick={() => setDialog(pickedRows.map((r) => ({ sessionId: r.sessionId, title: r.title, when: new Date(r.startsAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) })))}>{t('sessionsPage.list.delete')}</ToolButton>
@@ -227,15 +234,18 @@ function SessionRow({ row, ctx, on, onSelect, select }: { row: TeamSessionHistor
         <span className="hidden w-[4.6rem] shrink-0 truncate text-[12px] text-ink-low min-[1200px]:inline">{day(row.startsAt)}</span>
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className="hidden shrink-0 text-[12px] text-ink-low min-[1200px]:inline">{t(`teamSessions.type.${row.kind}`)}</span>
-          <span className="min-w-0 truncate font-semibold text-ink-hi">{row.title}</span>
+          {/* I-10.10: no slot, so no title of its own: the badge says what it is (full words on hover). */}
+          {row.unplanned
+            ? <UnplannedBadge className="self-center" />
+            : <span className="min-w-0 truncate font-semibold text-ink-hi" title={row.title}>{row.title}</span>}
         </span>
         {!meeting && row.games.length > 0 && <span className="w-9 shrink-0 text-right font-condensed text-[15px] font-bold tabular-nums text-ink-hi">{row.wins}–{row.losses}</span>}
-        <span className={cn('flex w-[3.9rem] shrink-0 gap-0.5', meeting && 'hidden')}>{row.games.slice(0, 3).map((g) => <ResultChip key={g.gameId} win={g.win} />)}</span>
+        <span className={cn('hidden w-[3.9rem] shrink-0 gap-0.5 min-[1200px]:flex', meeting && 'min-[1200px]:hidden')}>{row.games.slice(0, 3).map((g) => <ResultChip key={g.gameId} win={g.win} />)}</span>
         <span className="hidden w-12 shrink-0 text-[12px] tabular-nums text-ink-low min-[1200px]:inline">{played ?? ''}</span>
         <span className="hidden w-11 shrink-0 items-center gap-0.5 text-[12px] tabular-nums text-ink-low min-[1200px]:flex" title={t('sessionsPage.list.objectivesTitle')}>
           <Target className="h-3 w-3" aria-hidden />{row.objectives.total ? `${row.objectives.held}/${row.objectives.total}` : '—'}
         </span>
-        <span className={cn('w-[4.4rem] shrink-0 truncate text-[12px] font-medium min-[1200px]:w-[5.7rem]', review?.tone)} title={review?.text}>{review?.text ?? ''}</span>
+        <span className={cn('w-[5.7rem] shrink-0 truncate text-[12px] font-medium', review?.tone)} title={review?.text}>{review?.text ?? ''}</span>
         {ctx.isStaff && <span className="hidden w-7 shrink-0 items-center gap-0.5 text-[12px] text-ink-low min-[1200px]:flex">{row.hasNotes && <PenLine className="h-3 w-3" aria-label={t('sessionsPage.list.hasNotes')} />}</span>}
       </button>
       {!ctx.isStaff && (mine && !meeting ? <Link to={mine} className="w-[3.9rem] shrink-0 text-right text-[12px] font-semibold text-brand hover:underline">{t('sessionsPage.list.mySheet')}</Link> : <span className="w-[3.9rem] shrink-0" />)}
@@ -243,16 +253,66 @@ function SessionRow({ row, ctx, on, onSelect, select }: { row: TeamSessionHistor
   )
 }
 
+/* ── The period's moments (under the list): by type and by player, each opening « À revoir » filtered ── */
+
+function PeriodMoments({ ctx }: { ctx: SessionsCtx }) {
+  const { t } = useTranslation()
+  const byKind = MOMENT_KINDS.map((k) => ({ k, n: ctx.moments.filter((m) => m.kind === k).length })).filter((x) => x.n > 0)
+  const byPlayer = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; n: number }>()
+    for (const m of ctx.moments) {
+      const id = m.memberId ?? 'team'
+      const cur = map.get(id) ?? { id, name: m.memberId == null ? t('sessionsPage.team') : m.memberId === ctx.me ? t('sessionsPage.you') : m.playerName ?? '—', n: 0 }
+      cur.n++
+      map.set(id, cur)
+    }
+    return [...map.values()].sort((a, b) => b.n - a.n)
+  }, [ctx.moments, ctx.me, t])
+  const max = Math.max(1, ...byKind.map((x) => x.n), ...byPlayer.map((x) => x.n))
+  return (
+    <Panel title={t('sessionsPage.periodMoments.title')} meta={t('sessionsPage.periodMoments.meta', { count: ctx.moments.length, period: t(`sessionsPage.period.${ctx.period}`) })}
+      className="hidden min-h-[9rem] flex-1 min-[1200px]:flex" testId="period-moments"
+      action={<button type="button" onClick={() => ctx.openMoments({})} className="whitespace-nowrap text-[12px] font-semibold text-brand hover:underline">{t('sessionsPage.tabs.moments')} ›</button>}>
+      {/* Side by side; on a tall screen (1080 px) one under the other, so the panel is not half empty. */}
+      <div className="grid min-h-0 flex-1 content-start gap-x-6 gap-y-2 overflow-y-auto pr-1 md:grid-cols-2 [@media(min-height:1000px)]:grid-cols-1">
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold text-brand">{t('sessionsPage.periodMoments.byKind')}</p>
+          <ul>{byKind.map((x) => <CountRow max={max} key={x.k} label={t(`sessionsPage.kinds.${x.k}`)} n={x.n} tone={momentTone(x.k)} onClick={() => ctx.openMoments({ kinds: [x.k] })} />)}</ul>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold text-brand">{t('sessionsPage.periodMoments.byPlayer')}</p>
+          <ul>{byPlayer.map((x) => <CountRow max={max} key={x.id} label={x.name} n={x.n} onClick={() => ctx.openMoments({ player: x.id })} />)}</ul>
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
+function CountRow({ label, n, max, tone, onClick }: { label: string; n: number; max: number; tone?: string; onClick: () => void }) {
+  return (
+    <li>
+      <button type="button" onClick={onClick} className="flex h-7 w-full items-center gap-2 border-b border-rule/70 text-left text-[13px] hover:bg-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+        <span className={cn('min-w-0 flex-1 truncate font-medium', tone ?? 'text-ink-hi')}>{label}</span>
+        <span aria-hidden className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-rule"><span className="block h-full rounded-full bg-brand/70" style={{ width: `${Math.round((n / max) * 100)}%` }} /></span>
+        <span className="w-8 shrink-0 text-right tabular-nums text-ink">{n}</span>
+      </button>
+    </li>
+  )
+}
+
 /* ── The preview ── */
 
-function Preview({ ctx, row }: { ctx: SessionsCtx; row: TeamSessionHistoryRow }) {
+/** The chosen session's preview; also used by Reviews et notes (notes hidden there: they are listed above it). */
+export function SessionPreview({ ctx, row, hideNotes }: { ctx: SessionsCtx; row: TeamSessionHistoryRow; hideNotes?: boolean }) {
   const { t } = useTranslation()
   const day = useDay()
   const time = useTime()
   const { detail } = useDetail(row.sessionId)
   const meeting = row.kind === 'meeting'
   const meta = `${day(row.startsAt)} · ${time(row.startsAt)} — ${time(row.endsAt)}${row.format ? ` · ${row.format.charAt(0).toUpperCase()}${row.format.slice(1)}` : ''}`
-  const head = `${t(`teamSessions.type.${row.kind}`)} ${row.title}`
+  const head = row.unplanned
+    ? <span className="inline-flex items-center gap-2">{t(`teamSessions.type.${row.kind}`)}<UnplannedBadge /></span>
+    : `${t(`teamSessions.type.${row.kind}`)} ${row.title}`
   if (meeting) {
     return (
       <Panel title={head} meta={meta} testId="sessions-preview">
@@ -261,13 +321,13 @@ function Preview({ ctx, row }: { ctx: SessionsCtx; row: TeamSessionHistoryRow })
     )
   }
   return (
-    <Panel title={head} meta={meta} testId="sessions-preview" className="min-h-[30rem] lg:min-h-0">
-      <SessionPreviewBody ctx={ctx} row={row} detail={detail} />
+    <Panel title={head} meta={<span title={meta}>{meta}</span>} testId="sessions-preview" className="min-h-[30rem] lg:min-h-0">
+      <SessionPreviewBody ctx={ctx} row={row} detail={detail} hideNotes={hideNotes} />
     </Panel>
   )
 }
 
-function SessionPreviewBody({ ctx, row, detail }: { ctx: SessionsCtx; row: TeamSessionHistoryRow; detail: ReturnType<typeof useDetail>['detail'] }) {
+function SessionPreviewBody({ ctx, row, detail, hideNotes }: { ctx: SessionsCtx; row: TeamSessionHistoryRow; detail: ReturnType<typeof useDetail>['detail']; hideNotes?: boolean }) {
   const { t } = useTranslation()
   const short = useShortDate()
   const player = !ctx.isStaff
@@ -288,7 +348,7 @@ function SessionPreviewBody({ ctx, row, detail }: { ctx: SessionsCtx; row: TeamS
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-3">
         <span className="font-condensed text-[34px] font-bold leading-9 tabular-nums text-ink-hi">{row.wins} – {row.losses}</span>
-        <span className="min-w-0 flex-1 truncate text-[12px] text-ink-low">
+        <span className="min-w-0 flex-1 truncate text-[12px] text-ink-low" title={sessionReview ? t('sessionsPage.preview.reviewBy', { name: sessionReview.recordedBy ? ctx.nameOf(sessionReview.recordedBy) : '—', date: short(sessionReview.updatedAt) }) : undefined}>
           {sessionReview ? t('sessionsPage.preview.reviewBy', { name: sessionReview.recordedBy ? ctx.nameOf(sessionReview.recordedBy) : '—', date: short(sessionReview.updatedAt) }) : t('sessionsPage.preview.noReview')}
         </span>
         <Link to={sessionHref(row)} className="inline-flex h-8 shrink-0 items-center rounded-md bg-brand px-3 text-[13px] font-semibold text-brand-on hover:bg-brand/90">{t('sessionsPage.preview.open')}</Link>
@@ -356,7 +416,7 @@ function SessionPreviewBody({ ctx, row, detail }: { ctx: SessionsCtx; row: TeamS
             {sheet && <Link to={sheet} className="ml-auto shrink-0 text-[12px] font-semibold text-brand hover:underline">{t('sessionsPage.preview.openShort')}</Link>}
           </div>
         </div>
-      ) : notes.length > 0 && (
+      ) : !hideNotes && notes.length > 0 && (
         <div className="mt-2 hidden shrink-0 min-[1200px]:block">
           <p className="text-[12px] font-semibold text-brand">{t('sessionsPage.preview.notes', { count: notes.length })}</p>
           <ul>

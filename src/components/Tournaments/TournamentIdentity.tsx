@@ -67,19 +67,21 @@ export function ColorPicker({ name, value, onChange, group, logoPath, onLogo }: 
   )
 }
 
-/** « Reset de grande finale » and « Match pour la 3e place » (P4, P5: off by default). */
-export function BracketOptions({ reset, third, onReset, onThird }: { reset: boolean; third: boolean; onReset: (v: boolean) => void; onThird: (v: boolean) => void }) {
+/** « Reset de grande finale » and « Match pour la 3e place » (P4, P5: off by default); one of them hidden when the format has none. */
+export function BracketOptions({ reset, third, onReset, onThird, hideThird, hideReset }: {
+  reset: boolean; third: boolean; onReset: (v: boolean) => void; onThird: (v: boolean) => void; hideThird?: boolean; hideReset?: boolean
+}) {
   const { t } = useTranslation()
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-2.5 text-xs">
+      {!hideThird && <div className="flex items-center gap-2.5 text-xs">
         <Switch checked={third} onCheckedChange={onThird} aria-label={t('tournament.options.third')} />
         <span><b className="text-hextech-text-bright">{t('tournament.options.third')}</b> <span className="text-hextech-text-dim">· {t('tournament.options.thirdHint')}</span></span>
-      </div>
-      <div className="flex items-center gap-2.5 text-xs">
+      </div>}
+      {!hideReset && <div className="flex items-center gap-2.5 text-xs">
         <Switch checked={reset} onCheckedChange={onReset} aria-label={t('tournament.options.reset')} />
         <span><b className="text-hextech-text-bright">{t('tournament.options.reset')}</b> <span className="text-hextech-text-dim">· {t('tournament.options.resetHint')}</span></span>
-      </div>
+      </div>}
     </div>
   )
 }

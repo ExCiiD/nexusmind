@@ -30,6 +30,8 @@ import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { setCached } from '@/lib/queryCache'
 import { lanePhaseKey } from '@/lib/pageQueries'
 import { nf } from '@/lib/format'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 // ── Grade color mapping ─────────────────────────────────────────────────────
 const GRADE_COLORS: Record<LanePhaseGrade, { text: string; bg: string; border: string }> = {
@@ -94,11 +96,16 @@ export function LanePhasePage() {
   const loading = query.loading
   const [refreshing, setRefreshing] = useState(false)
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const load = useCancellableLoad()
   async function handleRefresh() {
     if (!gameId || !key) return
     setRefreshing(true)
     try {
-      setCached(key, await window.api.refreshLanePhase(gameId))
+      const res = await load.run(() => window.api.refreshLanePhase(gameId))
+      if (res !== undefined) setCached(key, res)
+    } catch (err) {
+      console.warn('[LanePhasePage] refresh failed', err)
     } finally {
       setRefreshing(false)
     }
@@ -134,6 +141,7 @@ export function LanePhasePage() {
             {t('lanePhase.refresh')}
           </Button>
         )}
+        <CancelLoadButton busy={load.busy} onCancel={load.cancel} />
       </div>
 
       {loading && (

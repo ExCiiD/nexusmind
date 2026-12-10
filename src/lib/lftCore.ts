@@ -391,7 +391,7 @@ export function isLftSize(width: number, height: number): boolean {
  * (the policy allows none, and the window has JavaScript off); pictures come
  * from the app (`self`: its fonts, logo) and the two Riot art hosts.
  */
-export function lftPosterDocument(p: { markup: string; css: string; width: number; height: number; self: string }): string {
+export function lftPosterDocument(p: { markup: string; css: string; width: number; height: number; self: string; transparent?: boolean }): string {
   // 'self' too: the page has the app's origin, and an explicit origin isn't
   // a valid source when its host is an IPv6 literal ([::1]).
   const policy = [
@@ -407,7 +407,7 @@ export function lftPosterDocument(p: { markup: string; css: string; width: numbe
     '<!doctype html><html><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     `<style>${css}</style>`,
-    `<style>html,body{margin:0;padding:0;width:${p.width}px;height:${p.height}px;overflow:hidden;background:#000}</style>`,
+    `<style>html,body{margin:0;padding:0;width:${p.width}px;height:${p.height}px;overflow:hidden;background:${p.transparent ? 'transparent' : '#000'}}</style>`,
     `</head><body>${p.markup}</body></html>`,
   ].join('')
 }

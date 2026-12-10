@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Target, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -135,7 +135,7 @@ function pathOf(series: Array<number | null>, maxAbs: number): string {
   return d.trim()
 }
 
-export function GoldDiffChart({ curve, side, fill = false }: { curve: TeamObjectivesSummary['goldCurve']; side: ObjectivesFilterState['side']; /** 04/12: from xl, the drawing takes its card's height (no empty band under it). */ fill?: boolean }) {
+export function GoldDiffChart({ curve, side, fill = false, title }: { curve: TeamObjectivesSummary['goldCurve']; side: ObjectivesFilterState['side']; /** 04/12: from xl, the drawing takes its card's height (no empty band under it). */ fill?: boolean; /** v2 (10/12): « Écart de gold » in Stats collectives › Récap. */ title?: string }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<number | null>(null)
   const showSides = side === 'both' && curve.blue.some((v) => v != null) && curve.red.some((v) => v != null)
@@ -147,12 +147,12 @@ export function GoldDiffChart({ curve, side, fill = false }: { curve: TeamObject
   return (
     <section className={cn(analystPanel, 'p-4', fill && 'xl:flex xl:flex-col')} aria-labelledby="gold-diff-title">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="gold-diff-title" className="text-sm font-semibold text-hextech-text-bright">{t('analyst.objectives.gold.title')}</h3>
+        <h3 id="gold-diff-title" className="text-sm font-semibold text-hextech-text-bright">{title ?? t('analyst.objectives.gold.title')}</h3>
         {showSides && (
           <span className="flex items-center gap-3 text-[11px] text-hextech-text-dim">
             <span className="flex items-center gap-1"><span aria-hidden className="h-0.5 w-4 bg-hextech-gold" />{t('analyst.objectives.gold.all')}</span>
-            <span className="flex items-center gap-1"><span aria-hidden className="h-px w-4 bg-sky-400" />{t('analyst.common.side.blue')}</span>
-            <span className="flex items-center gap-1"><span aria-hidden className="h-px w-4 bg-rose-400" />{t('analyst.common.side.red')}</span>
+            <span className="flex items-center gap-1"><span aria-hidden className="h-0.5 w-4 bg-side" />{t('analyst.common.side.blue')}</span>
+            <span className="flex items-center gap-1"><span aria-hidden className="h-0.5 w-4 bg-series-rose" />{t('analyst.common.side.red')}</span>
           </span>
         )}
       </div>
@@ -172,8 +172,9 @@ export function GoldDiffChart({ curve, side, fill = false }: { curve: TeamObject
           onMouseLeave={() => setHover(null)}
         >
           <line x1={PAD} x2={W - PAD} y1={H / 2} y2={H / 2} className="stroke-hextech-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          {showSides && <path d={pathOf(curve.blue, maxAbs)} fill="none" className="stroke-sky-400" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
-          {showSides && <path d={pathOf(curve.red, maxAbs)} fill="none" className="stroke-rose-400" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+          {/* Audit 10/12: the side curves were pale in Latte (fixed sky / rose 400, 1 px): the theme's side colours, 1.5 px. */}
+          {showSides && <path d={pathOf(curve.blue, maxAbs)} fill="none" className="stroke-side" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
+          {showSides && <path d={pathOf(curve.red, maxAbs)} fill="none" className="stroke-series-rose" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
           <path d={pathOf(curve.all, maxAbs)} fill="none" className="stroke-hextech-gold" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           {hover != null && (
             <line x1={PAD + (hover / last) * (W - 2 * PAD)} x2={PAD + (hover / last) * (W - 2 * PAD)} y1={PAD} y2={H - PAD} className="stroke-hextech-text-dim" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
@@ -207,6 +208,45 @@ function Marker({ kind, ours, neutral = false }: { kind: ObjectiveKind; ours: bo
   return <span className={cn('inline-flex rounded-full', !neutral && (ours ? 'ring-1 ring-hextech-gold' : 'ring-1 ring-wr-bad'))}><GameIcon kind="kills" size={14} label="" /></span>
 }
 
+/**
+ * Audit 10/12 (markers overlapping at 1024): events closer than `gap` (share of the game) than the one before alternate
+ * above and below the bar's middle, so two close markers stay both visible. Returns a vertical offset (px) per event.
+ */
+export function friezeNudges(events: ReadonlyArray<{ atSec: number }>, durationSec: number, gap = 0.04): number[] {
+  // Final audit (◐ at 1024, Latte): a run of close markers alternates from its first one (−6, +6, −6…), so the
+  // second sits clear of the first; a lone marker stays on the middle line. `gap` comes from the track's real width.
+  const order = events.map((e, i) => ({ at: e.atSec / Math.max(1, durationSec), i })).sort((a, b) => a.at - b.at)
+  const out = new Array<number>(events.length).fill(0)
+  let run: number[] = []
+  const flush = () => { if (run.length > 1) run.forEach((i, k) => { out[i] = k % 2 === 0 ? -FRIEZE_NUDGE : FRIEZE_NUDGE }); run = [] }
+  let prev = -1
+  for (const { at, i } of order) {
+    if (prev >= 0 && at - prev >= gap) flush()
+    run.push(i); prev = at
+  }
+  flush()
+  return out
+}
+
+/** Vertical offset (px) of a nudged marker: 16 px markers on a 24 px track overlap by 4 px at most. */
+const FRIEZE_NUDGE = 6
+/** A marker's width (px): two markers closer than this on the track would overlap. */
+const FRIEZE_MARKER = 16
+
+/** The share of the game one marker covers on the frieze's track (all rows share the track width). */
+function useFriezeGap(listRef: RefObject<HTMLUListElement | null>, fallback = 0.04): number {
+  const [gap, setGap] = useState(fallback)
+  useLayoutEffect(() => {
+    const track = () => listRef.current?.querySelector<HTMLElement>('[data-frieze-track]')
+    const measure = () => { const w = track()?.getBoundingClientRect().width ?? 0; if (w > 0) setGap(FRIEZE_MARKER / w) }
+    measure()
+    const ro = typeof ResizeObserver !== 'undefined' && listRef.current ? new ResizeObserver(measure) : null
+    if (listRef.current) ro?.observe(listRef.current)
+    return () => ro?.disconnect()
+  }, [listRef])
+  return gap
+}
+
 const DRAGON_TYPES = new Set(['FIRE', 'WATER', 'EARTH', 'AIR', 'HEXTECH', 'CHEMTECH'])
 
 function eventLabel(t: (k: string, o?: Record<string, unknown>) => string, e: TeamTimelineEvent): string {
@@ -229,11 +269,16 @@ export function FriezeLegend() {
   )
 }
 
-/** A frieze row's height (p-1 around the 24 px bar, 4 px between rows). */
+/** A frieze row's height (p-1 around the 24 px bar, 4 px between rows); below xl the game line sits above the bar. */
 const FRIEZE_ROW = 36
+/** Final audit (markers grouped at 1024): below xl the game's line goes above a full-width track, which doubles its room. */
+const FRIEZE_LI = 'flex w-full flex-col items-stretch gap-0.5 xl:flex-row xl:items-center xl:gap-3'
+const FRIEZE_INFO = 'flex w-full shrink-0 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs xl:w-[300px]'
 
-export function GamesFrieze({ games, onOpenGame, pageSize = 10, fit = false }: {
+export function GamesFrieze({ games, onOpenGame, onOpenEvent, pageSize = 10, fit = false }: {
   games: TeamGameTimeline[]; onOpenGame?: (gameId: string) => void; pageSize?: number
+  /** v2 (10/12): each event is a button that opens the recording at that moment (Stats collectives › Parties). */
+  onOpenEvent?: (gameId: string, atSec: number) => void
   /** 03/12 (no page scroll): as many games as the window holds under the list's top, page by page. */
   fit?: boolean
 }) {
@@ -247,12 +292,23 @@ export function GamesFrieze({ games, onOpenGame, pageSize = 10, fit = false }: {
     const measure = () => {
       const top = listRef.current?.getBoundingClientRect().top ?? 0
       // FRIEZE_ROW px a game; the room under the list: the panel's padding and the page's bottom margin.
-      setRows(Math.max(2, Math.min(20, Math.floor((window.innerHeight - top - 44) / FRIEZE_ROW))))
+      // v2 (10/12): inside a host panel (Stats collectives › Parties), the room is the panel's, not the window's.
+      const host = listRef.current?.closest('[data-frieze-host]')
+      const bottom = host ? host.getBoundingClientRect().bottom - 10 : window.innerHeight - 44
+      // The real row height (one or two lines by width), plus the list's 4 px spacing.
+      const li = listRef.current?.querySelector('li')?.getBoundingClientRect().height
+      const row = li ? li + 4 : FRIEZE_ROW
+      setRows(Math.max(2, Math.min(20, Math.floor((bottom - top) / row))))
     }
     measure()
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    // v2: the host panel settles after the first frame (its header can wrap): measure again when it resizes.
+    const host = listRef.current?.closest('[data-frieze-host]')
+    const ro = host && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (host) ro?.observe(host)
+    return () => { window.removeEventListener('resize', measure); ro?.disconnect() }
   }, [fit])
+  const gap = useFriezeGap(listRef)
   const pages = fit ? Math.max(1, Math.ceil(games.length / rows)) : 1
   const at = Math.min(page, pages - 1)
   const list = fit ? games.slice(at * rows, at * rows + rows) : games.slice(0, shown)
@@ -270,31 +326,56 @@ export function GamesFrieze({ games, onOpenGame, pageSize = 10, fit = false }: {
         )}
       </div>
       <ul ref={listRef} className={fit ? 'space-y-1' : 'space-y-1.5'}>
-        {list.map((g) => (
+        {onOpenEvent && list.map((g) => (
+          <li key={g.gameId} className={cn(FRIEZE_LI, 'rounded-md transition-colors hover:bg-hextech-elevated', fit ? 'p-1' : 'p-1.5')} data-frieze-row>
+            <button type="button" onClick={() => onOpenGame?.(g.gameId)} disabled={!onOpenGame} title={t('analyst.objectives.frieze.openGame')}
+              className={cn(FRIEZE_INFO, 'rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link')}>
+              <span className="shrink-0 font-mono text-hextech-text-dim">{new Date(g.playedAt).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' })}</span>
+              <span className="min-w-0 truncate font-medium text-hextech-text-bright underline-offset-2 hover:underline" title={g.opponentName ?? undefined}>{g.opponentName ?? t('analyst.common.unknownOpponent')}</span>
+              <span className="shrink-0"><SidePill side={g.side} /></span>
+              <span className="shrink-0"><ResultBadge win={g.win} /></span>
+              <span className="shrink-0 font-mono text-hextech-text-dim">{clock(g.durationSec)}</span>
+            </button>
+            <span className="relative h-6 min-w-0 rounded bg-hextech-black/40 xl:flex-1" data-frieze-track>
+              {friezeTicks(g.durationSec).map((m) => (
+                <span key={m} aria-hidden className="absolute top-0 h-full w-px bg-hextech-border-dim" style={{ left: `${((m * 60) / g.durationSec) * 100}%` }} />
+              ))}
+              {(() => { const dy = friezeNudges(g.events, g.durationSec, gap); return g.events.map((e, i) => (
+                <button key={i} type="button" title={`${eventLabel(t, e)} · ${t('analyst.objectives.frieze.openMoment')}`} aria-label={`${eventLabel(t, e)} · ${t('analyst.objectives.frieze.openMoment')}`}
+                  onClick={() => onOpenEvent(g.gameId, e.atSec)}
+                  className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link"
+                  style={{ left: `${Math.min(100, (e.atSec / g.durationSec) * 100)}%`, marginTop: dy[i] }}>
+                  <Marker kind={e.kind} ours={e.ours} />
+                </button>
+              )) })()}
+            </span>
+          </li>
+        ))}
+        {!onOpenEvent && list.map((g) => (
           <li key={g.gameId}>
             <button
               type="button"
               onClick={() => onOpenGame?.(g.gameId)}
               disabled={!onOpenGame}
-              className={cn('flex w-full items-center gap-3 rounded-md text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default', fit ? 'p-1' : 'p-1.5')}
+              className={cn(FRIEZE_LI, 'rounded-md text-left transition-colors hover:bg-hextech-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:cursor-default', fit ? 'p-1' : 'p-1.5')}
             >
               {/* One line (03/12): the opponent's name is what gives way. */}
-              <span className="flex w-[300px] shrink-0 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs">
+              <span className={FRIEZE_INFO}>
                 <span className="shrink-0 font-mono text-hextech-text-dim">{new Date(g.playedAt).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' })}</span>
                 <span className="min-w-0 truncate font-medium text-hextech-text-bright" title={g.opponentName ?? undefined}>{g.opponentName ?? t('analyst.common.unknownOpponent')}</span>
                 <span className="shrink-0"><SidePill side={g.side} /></span>
                 <span className="shrink-0"><ResultBadge win={g.win} /></span>
                 <span className="shrink-0 font-mono text-hextech-text-dim">{clock(g.durationSec)}</span>
               </span>
-              <span className="relative h-6 min-w-0 flex-1 rounded bg-hextech-black/40" aria-hidden>
+              <span className="relative h-6 min-w-0 rounded bg-hextech-black/40 xl:flex-1" aria-hidden data-frieze-track>
                 {friezeTicks(g.durationSec).map((m) => (
                   <span key={m} className="absolute top-0 h-full w-px bg-hextech-border-dim" style={{ left: `${((m * 60) / g.durationSec) * 100}%` }} />
                 ))}
-                {g.events.map((e, i) => (
-                  <span key={i} title={eventLabel(t, e)} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${Math.min(100, (e.atSec / g.durationSec) * 100)}%` }}>
+                {(() => { const dy = friezeNudges(g.events, g.durationSec, gap); return g.events.map((e, i) => (
+                  <span key={i} title={eventLabel(t, e)} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${Math.min(100, (e.atSec / g.durationSec) * 100)}%`, marginTop: dy[i] }}>
                     <Marker kind={e.kind} ours={e.ours} />
                   </span>
-                ))}
+                )) })()}
               </span>
               {/* Text version of the frieze for screen readers. */}
               <span className="sr-only">{g.events.map((e) => eventLabel(t, e)).join('; ')}</span>
@@ -357,7 +438,7 @@ export type ObjectivesState =
 type ObjectivesPanel = 'gold' | 'frieze' | 'timings'
 const PANEL_KEY = 'ascend_objectives_panel'
 
-function ObjectivesPanels({ summary, side, onOpenGame, sideControl, fill = false }: { summary: TeamObjectivesSummary; side: ObjectivesFilterState['side']; onOpenGame?: (gameId: string) => void; /** Lot 20: the side switch at the right of the sub-tabs (the page's filter bar has no side). */ sideControl?: ReactNode; /** 04/12: from xl, fill the grid cell's height. */ fill?: boolean }) {
+function ObjectivesPanels({ summary, side, onOpenGame, onOpenEvent, sideControl, fill = false, lead }: { summary: TeamObjectivesSummary; side: ObjectivesFilterState['side']; onOpenGame?: (gameId: string) => void; onOpenEvent?: (gameId: string, atSec: number) => void; /** Lot 20: the side switch at the right of the sub-tabs (the page's filter bar has no side). */ sideControl?: ReactNode; /** 04/12: from xl, fill the grid cell's height. */ fill?: boolean; /** v2 (10/12): the first panel in place of the gold gap (moved to Stats collectives › Récap). */ lead?: { label: string; node: ReactNode } }) {
   const { t } = useTranslation()
   const hasTimings = summary.avgTimings.length > 0
   const [panel, setPanelState] = useState<ObjectivesPanel>(() => {
@@ -366,7 +447,7 @@ function ObjectivesPanels({ summary, side, onOpenGame, sideControl, fill = false
   const setPanel = (v: ObjectivesPanel) => { setPanelState(v); try { localStorage.setItem(PANEL_KEY, v) } catch { /* convenience */ } }
   const shown: ObjectivesPanel = panel === 'timings' && !hasTimings ? 'gold' : panel
   const tabs: Array<{ id: ObjectivesPanel; label: string }> = [
-    { id: 'gold', label: t('analyst.objectives.gold.title') },
+    { id: 'gold', label: lead?.label ?? t('analyst.objectives.gold.title') },
     { id: 'frieze', label: t('analyst.objectives.frieze.title') },
     ...(hasTimings ? [{ id: 'timings' as const, label: t('analyst.objectives.timings.title') }] : []),
   ]
@@ -383,15 +464,17 @@ function ObjectivesPanels({ summary, side, onOpenGame, sideControl, fill = false
         {sideControl && <div className="ml-auto flex items-center pb-1">{sideControl}</div>}
       </div>
       <div id="obj-panel" role="tabpanel" aria-labelledby={`obj-panel-${shown}`} className={cn(fill && 'xl:flex xl:flex-1 xl:flex-col xl:[&>*]:flex-1')}>
-        {shown === 'gold' && <GoldDiffChart curve={summary.goldCurve} side={side} fill={fill} />}
-        {shown === 'frieze' && <GamesFrieze games={summary.timeline} onOpenGame={onOpenGame} fit />}
+        {shown === 'gold' && (lead ? lead.node : <GoldDiffChart curve={summary.goldCurve} side={side} fill={fill} />)}
+        {shown === 'frieze' && <GamesFrieze games={summary.timeline} onOpenGame={onOpenGame} onOpenEvent={onOpenEvent} fit />}
         {shown === 'timings' && <TimingsTable timings={summary.avgTimings} />}
       </div>
     </div>
   )
 }
 
-export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWiden, onOpenPlanning, onOpenGame, embedded, aside }: {
+export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWiden, onOpenPlanning, onOpenGame, onOpenEvent, embedded, aside, lead }: {
+  onOpenEvent?: (gameId: string, atSec: number) => void
+  lead?: { label: string; node: ReactNode }
   /**
    * Lot 20 (Stats collectives › Objectifs): the page's filter bar drives the period and source, so the view keeps only
    * the side (beside the sub-tabs), and `aside` (préparation par objectif, crossmap) stands at the right of the panels.
@@ -449,10 +532,10 @@ export function ObjectivesView({ state, filters, onFiltersChange, onRetry, onWid
         {/* 03/12 (no page scroll at 1024 / 1440 / 1920): the gold curve, the frieze and the timings are sub-tabs. */}
         {aside ? (
           <div className="grid gap-3 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} fill />
+            <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} onOpenEvent={onOpenEvent} sideControl={embedded ? sideSwitch : undefined} fill lead={lead} />
             {aside}
           </div>
-        ) : <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} sideControl={embedded ? sideSwitch : undefined} />}
+        ) : <ObjectivesPanels summary={state.summary} side={filters.side} onOpenGame={onOpenGame} onOpenEvent={onOpenEvent} sideControl={embedded ? sideSwitch : undefined} lead={lead} />}
       </div>
     )
   }

@@ -1,0 +1,36 @@
+{
+ "sections": [],
+ "pools": [
+  {
+   "name": "Group 1",
+   "standings": [],
+   "rounds": [
+    {
+     "title": "Round 1",
+     "matches": [
+      {
+       "a": {
+        "name": "Yaks Apostles",
+        "score": 2
+       },
+       "b": {
+        "name": "Hesang",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "Open To Prem",
+        "score": null
+       },
+       "b": {
+        "name": "CH Black",
+        "score": null
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

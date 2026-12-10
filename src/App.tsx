@@ -7,17 +7,24 @@ import { SessionPage } from '@/pages/Session/SessionPage'
 import { ReviewHub } from '@/pages/Review/ReviewHub'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { GameEndNav } from '@/components/GameEndNav'
+import { BracketImportNav } from '@/components/Tournaments/BracketImportNav'
 import { PageCacheWarmup } from '@/components/PageCacheWarmup'
 import { RealtimeCacheBridge } from '@/components/RealtimeCacheBridge'
 import { DevToolbar } from '@/components/Dev/DevToolbar'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { Toaster } from '@/components/ui/toaster'
+import { StaffXpToasts } from '@/components/xp/StaffXp'
+import { LevelUpDialog } from '@/components/art/LevelUpDialog'
 import { BackgroundJobsIndicator } from '@/components/BackgroundJobsIndicator'
 import { AutoSessionBubble } from '@/components/Session/AutoSessionBubble'
 import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
+import { WellbeingRecoveryPrompt } from '@/components/Wellbeing/WellbeingRecoveryPrompt'
+import { PackOversightNotice } from '@/components/team/PackOversightNotice'
+import { MatchupAutoImportToast } from '@/pages/Matchups/MatchupAutoImportToast'
 import { TeamSessionBanner } from '@/components/TeamSession/TeamSessionBanner'
 import { EndOfGamePrompt } from '@/components/TeamSession/EndOfGamePrompt'
+import { UnplannedTeamPrompt } from '@/components/TeamSession/UnplannedTeamPrompt'
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { startCollab, useCollab } from '@/hooks/useCollab'
 import { dropCachedData, scopeChanged } from '@/lib/queryCache'
@@ -25,7 +32,11 @@ import { dropCachedData, scopeChanged } from '@/lib/queryCache'
 // UI-09 (26/11/2026): the routes outside the start-up path load on first visit (Dashboard, Session, Review and
 // Onboarding stay in the main bundle). recharts and the big pages leave the start-up parse.
 const ProfilePage = lazy(() => import('@/pages/Profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const PlayerProfilePage = lazy(() => import('@/pages/Profile/PlayerProfilePage').then((m) => ({ default: m.PlayerProfilePage })))
 const MyPlanPage = lazy(() => import('@/pages/Plan/MyPlanPage').then((m) => ({ default: m.MyPlanPage })))
+const PersonalReviewPage = lazy(() => import('@/pages/Plan/PersonalReviewPage').then((m) => ({ default: m.PersonalReviewPage })))
+// 10/12/2026 « Fiches matchup » (desktop: the page says so on the web).
+const MatchupsPage = lazy(() => import('@/pages/Matchups/MatchupsPage').then((m) => ({ default: m.MatchupsPage })))
 const AnalyticsPage = lazy(() => import('@/pages/Analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
 const ReassessmentPage = lazy(() => import('@/pages/Assessment/ReassessmentPage').then((m) => ({ default: m.ReassessmentPage })))
 const HistoryPage = lazy(() => import('@/pages/History/HistoryPage').then((m) => ({ default: m.HistoryPage })))
@@ -40,6 +51,7 @@ const HelpPage = lazy(() => import('@/pages/Help/HelpPage').then((m) => ({ defau
 const TeamPage = lazy(() => import('@/pages/Team/TeamPage').then((m) => ({ default: m.TeamPage })))
 const CoachingPage = lazy(() => import('@/pages/Coaching/CoachingPage').then((m) => ({ default: m.CoachingPage })))
 const ManagementPage = lazy(() => import('@/pages/Management/ManagementPage').then((m) => ({ default: m.ManagementPage })))
+const PlanningPage = lazy(() => import('@/pages/Planning/PlanningPage').then((m) => ({ default: m.PlanningPage })))
 const TeamSpacePage = lazy(() => import('@/pages/TeamSpace/TeamSpacePage').then((m) => ({ default: m.TeamSpacePage })))
 const TeamSessionPage = lazy(() => import('@/pages/TeamSession/TeamSessionPage').then((m) => ({ default: m.TeamSessionPage })))
 // Lot 21 « Replays extérieurs » (desktop only: the web build has neither the route nor the menu entry).
@@ -50,6 +62,7 @@ const ExternalSetup = lazy(() => import('@/pages/External/ExternalSetup').then((
 const ExternalPdf = lazy(() => import('@/pages/External/ExternalPdf').then((m) => ({ default: m.ExternalPdf })))
 const ExternalSheet = lazy(() => import('@/pages/External/ExternalSheet').then((m) => ({ default: m.ExternalSheet })))
 const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.TeamSessionsPage })))
+const TeamMistakeLabPage = lazy(() => import('@/pages/TeamLab/TeamMistakeLabPage').then((m) => ({ default: m.TeamMistakeLabPage })))
 const IndividualRedirect = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.IndividualRedirect })))
 const SoloSessionSheetPage = lazy(() => import('@/pages/History/SoloSessionSheetPage').then((m) => ({ default: m.SoloSessionSheetPage })))
 const PlayerSheetPage = lazy(() => import('@/pages/TeamSessions/PlayerSheetPage').then((m) => ({ default: m.PlayerSheetPage })))
@@ -83,6 +96,8 @@ export function App() {
   return (
     <>
       <GameEndNav />
+      {/* 06/12: a bracket sent by the browser extension (ascend:// link) opens Management › Tournois. */}
+      <BracketImportNav />
       {/* Route only once the stored user is known: routing on the initial
           `null` sent every launch through /onboarding for a moment. */}
       {!userLoading && (
@@ -97,7 +112,11 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/player/:userId" element={<PlayerProfilePage />} />
             <Route path="/plan" element={<MyPlanPage />} />
+            <Route path="/plan/bilan" element={<PersonalReviewPage />} />
+            <Route path="/plan/bilan/:id" element={<PersonalReviewPage />} />
+            <Route path="/matchups" element={<PanelErrorBoundary label="Matchups"><MatchupsPage /></PanelErrorBoundary>} />
             <Route path="/session" element={<SessionPage />} />
             <Route path="/record" element={<RecordPage />} />
             <Route path="/record/keep" element={<PanelErrorBoundary label="Keep replays"><KeepPage /></PanelErrorBoundary>} />
@@ -115,9 +134,11 @@ export function App() {
             <Route path="/team" element={<PanelErrorBoundary label="Team page"><TeamPage /></PanelErrorBoundary>} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/management" element={<PanelErrorBoundary label="Management page"><ManagementPage /></PanelErrorBoundary>} />
+            <Route path="/planning" element={<PanelErrorBoundary label="Planning page"><PlanningPage /></PanelErrorBoundary>} />
             <Route path="/team-space" element={<PanelErrorBoundary label="Team Lobby page"><TeamSpacePage /></PanelErrorBoundary>} />
             <Route path="/coaching" element={<PanelErrorBoundary label="Coaching page"><CoachingPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
+            <Route path="/team-lab" element={<PanelErrorBoundary label="Team mistake lab"><TeamMistakeLabPage /></PanelErrorBoundary>} />
             <Route path="/external" element={<PanelErrorBoundary label="External replays"><ExternalReplaysPage /></PanelErrorBoundary>} />
             <Route path="/external/import/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSetup /></PanelErrorBoundary>} />
             <Route path="/external/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSheet /></PanelErrorBoundary>} />
@@ -150,7 +171,15 @@ export function App() {
       {user && <AutoSessionBubble />}
       {user && <TeamSessionBanner />}
       {user && <EndOfGamePrompt />}
+      {user && <UnplannedTeamPrompt />}
       {user && <SessionCheckinToast />}
+      {/* 07/12: « Tu vas mieux ? », the day before an event, after a 0 declared in the check-in. */}
+      {user && <WellbeingRecoveryPrompt />}
+      {/* 10/12 (Cyber IP1): once per team-link group, its creator keeps staff access during the beta. */}
+      {user && <PackOversightNotice />}
+      {user && <MatchupAutoImportToast />}
+      {user && <StaffXpToasts />}
+      {user && <LevelUpDialog />}
       <Toaster />
     </>
   )

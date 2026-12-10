@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { appEmbedUrl } from '@/lib/youtubeEmbed'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, ClipboardCopy, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -75,7 +76,7 @@ export function MeetingHistoryView({ detail, calendarEventId, canManage, nameOf 
         <div className="flex flex-wrap gap-2">
           {calendarEventId && (
             <Button asChild variant="outline" size="sm">
-              <Link to={`/management?tab=planning&event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
+              <Link to={`/planning?event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => { void exportSummary() }}><ClipboardCopy className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.export')}</Button>
@@ -173,7 +174,7 @@ function Player({ recording, seekTo, nameOf }: { recording: NonNullable<TeamSess
         <iframe
           title={t('teamSessions.meeting.recording')}
           // A time marker reloads the embed at that second.
-          src={`https://www.youtube.com/embed/${yt}?rel=0${seekTo != null ? `&start=${Math.floor(seekTo)}&autoplay=1` : ''}`}
+          src={appEmbedUrl(`https://www.youtube.com/embed/${yt}?rel=0${seekTo != null ? `&start=${Math.floor(seekTo)}&autoplay=1` : ''}`)}
           className="aspect-video w-full max-w-3xl rounded-md bg-black"
           allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen

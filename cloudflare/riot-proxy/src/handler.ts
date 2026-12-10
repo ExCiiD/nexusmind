@@ -57,10 +57,11 @@ export interface HandlerDeps {
 export const CORS_HEADERS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, OPTIONS',
-  'access-control-allow-headers': 'authorization, x-nxm-priority',
+  // range: the bracket import's Toornament pages (bracketRoute.ts).
+  'access-control-allow-headers': 'authorization, x-nxm-priority, range',
   'access-control-max-age': '600',
   // Without this a browser hides retry-after and x-rate-limit-type from the web client (not CORS-safelisted).
-  'access-control-expose-headers': 'retry-after, x-rate-limit-type',
+  'access-control-expose-headers': 'retry-after, x-rate-limit-type, content-range',
 }
 
 /** P1-2: `background` for scouts and synergy, anything else (or nothing, older apps) counts as interactive. */

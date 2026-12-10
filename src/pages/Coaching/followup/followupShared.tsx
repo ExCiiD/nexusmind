@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePickerChip } from '@/components/ui/date-picker'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { FollowupHandle } from './useTeamFollowup'
 import type { AgendaItem, FollowupPoint, PlanningSession, TeamFollowup, TrackedKpi } from './followupTypes'
@@ -61,13 +63,14 @@ export function Evolution({ kpi }: { kpi: TrackedKpi | null }) {
 }
 
 /** One agenda line: kind, label, minutes (or « à voir avant » for a resource). */
-export function AgendaRow({ item, lead, trail, className }: { item: AgendaItem; lead?: React.ReactNode; trail?: React.ReactNode; className?: string }) {
+/** `oneLine`: the label truncates (its full text in the tooltip), so a row keeps 40 px in a list that fits its panel. */
+export function AgendaRow({ item, lead, trail, className, oneLine }: { item: AgendaItem; lead?: React.ReactNode; trail?: React.ReactNode; className?: string; oneLine?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className={cn('flex min-h-10 items-center gap-3 border-b border-rule py-1.5', className)}>
       {lead}
       <KindChip kind={item.kind} />
-      <span className="min-w-0 flex-1 text-[14px] text-ink-hi">{item.label}</span>
+      <span className={cn('min-w-0 flex-1 text-[14px] text-ink-hi', oneLine && 'truncate')} title={oneLine ? item.label : undefined}>{item.label}</span>
       <span className="shrink-0 text-[12px] tabular-nums text-ink-low">{item.minutes != null ? t('followup.minutes', { n: item.minutes }) : item.kind === 'resource' ? t('followup.seeBefore') : ''}</span>
       {trail}
     </div>
@@ -109,12 +112,14 @@ export function PointForm({ ctx, onDone, initialTitle = '' }: { ctx: FollowupCtx
     <form className="flex flex-wrap items-center gap-2 border-b border-rule pb-2" onSubmit={(e) => { e.preventDefault(); void submit() }}>
       <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="h-8 min-w-[12rem] flex-1 text-[13px]"
         placeholder={t('followup.points.titlePlaceholder')} aria-label={t('followup.points.titlePlaceholder')} />
-      <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-8 w-36 text-[13px]" aria-label={t('followup.points.due')} />
-      <select value={kpiId} onChange={(e) => setKpiId(e.target.value)} aria-label={t('followup.points.kpi')}
-        className="h-8 max-w-[12rem] rounded-md border border-rule-strong bg-surface px-2 text-[13px] text-ink">
-        <option value="">{t('followup.points.noKpi')}</option>
-        {ctx.data.kpis.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-      </select>
+      <DatePickerChip value={due} onChange={setDue} drop="down" label={t('followup.points.due')} />
+      <Select value={kpiId || 'none'} onValueChange={(v) => setKpiId(v === 'none' ? '' : v)}>
+        <SelectTrigger aria-label={t('followup.points.kpi')} className="h-8 w-auto max-w-[12rem] text-[13px]"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">{t('followup.points.noKpi')}</SelectItem>
+          {ctx.data.kpis.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Button type="submit" size="sm" disabled={busy || !title.trim() || !ctx.f.can('teamFollowupAddPoint')}>
         {busy && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('common.add')}
       </Button>

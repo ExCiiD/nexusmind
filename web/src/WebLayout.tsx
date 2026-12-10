@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Briefcase, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon } from 'lucide-react'
+import { BarChart3, Briefcase, CalendarDays, FileSearch, GraduationCap, History, Home, MoreHorizontal, Swords, UserCircle, X, type LucideIcon } from 'lucide-react'
 import { useCollab } from '@/hooks/useCollab'
 import { cn } from '@/lib/utils'
 import { FeedbackButton } from '@/components/Feedback/FeedbackDialog'
@@ -9,10 +9,13 @@ import { NotificationBell } from '@/components/Notifications/NotificationBell'
 import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
 import { RealtimeCacheBridge } from '@/components/RealtimeCacheBridge'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
+import { StaffXpToasts } from '@/components/xp/StaffXp'
 import { TeamSessionBanner } from '@/components/TeamSession/TeamSessionBanner'
 import { BackgroundJobsIndicator } from '@/components/BackgroundJobsIndicator'
 import { AscendMark } from '@/components/Brand/AscendMark'
 import { SkipLink } from '@/components/Layout/SkipLink'
+import { NoticeDock } from '@/components/Layout/NoticeDock'
+import { useMinWidth } from '@/hooks/useMinWidth'
 import { useLatestRelease } from './useLatestRelease'
 import './phoneTargets.css'
 
@@ -27,13 +30,15 @@ const NAV: NavItem[] = [
   { to: '/team-stats', icon: BarChart3, key: 'web.nav.teamStats' },
   { to: '/coaching', icon: GraduationCap, key: 'web.nav.coaching' },
   { to: '/management', icon: Briefcase, key: 'web.nav.management' },
+  // 06/12: the Planning is its own page (it was a Management tab).
+  { to: '/planning', icon: CalendarDays, key: 'web.nav.planning' },
 ]
 const ACCOUNT: NavItem = { to: '/account', icon: UserCircle, key: 'web.nav.account' }
 /** Lot 6: the phone's bottom bar keeps 4 entries and « Plus », which opens the others. */
 const PHONE_TABS = ['/', '/reviews', '/team', '/coaching']
 
 /** § 18.2: the team entries hidden without a group (/team then shows « Rejoins une équipe »). */
-const TEAM_ONLY = new Set(['/management', '/coaching', '/team-stats', '/team-sessions', '/sessions-review'])
+const TEAM_ONLY = new Set(['/management', '/planning', '/coaching', '/team-stats', '/team-sessions', '/sessions-review'])
 
 /**
  * The web app's shell, refonte v2 (lot 6, v2/29-web-coque-accueil.png; lot 4, v2/8 to 11 for the phone):
@@ -52,6 +57,9 @@ export function WebLayout() {
   const { url } = useLatestRelease()
   const { pathname } = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
+  // 07/12 (audit v2): from 768 px the page fits the window like the desktop (AppLayout): only the main panel scrolls,
+  // and notices/toasts sit in the in-flow dock under it instead of covering the content. The phone keeps its scroll.
+  const wide = useMinWidth(768)
   useEffect(() => { setMoreOpen(false) }, [pathname])
   useEffect(() => {
     if (!moreOpen) return
@@ -67,7 +75,7 @@ export function WebLayout() {
   const moreActive = !!current && !PHONE_TABS.includes(current.to)
 
   return (
-    <div className="min-h-screen bg-ground text-ink">
+    <div className="min-h-screen bg-ground text-ink md:flex md:h-screen md:min-h-0 md:overflow-hidden">
       <SkipLink />
       {/* Sidebar (768 px and up). */}
       <aside className="fixed inset-y-0 left-0 hidden w-[232px] flex-col border-r border-rule bg-surface md:flex" data-testid="web-sidebar">
@@ -109,10 +117,13 @@ export function WebLayout() {
       {/* The progressive scout runs in the store: its pill stays visible on every page (above the mobile tab bar). */}
       <BackgroundJobsIndicator bottomClass="bottom-20 md:bottom-4" />
 
-      <main id="main" tabIndex={-1} className="phone-targets px-4 pb-32 pt-4 focus:outline-none md:ml-[232px] md:px-8 md:pb-8 md:pt-8">
-        <div className="w-full min-w-0">
-          <Outlet />
+      <main id="main" tabIndex={-1} className="phone-targets focus:outline-none md:ml-[232px] md:flex md:min-w-0 md:flex-1 md:flex-col">
+        <div data-scroll-root={wide ? '' : undefined} className="px-4 pb-32 pt-4 md:relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overflow-x-hidden md:px-8 md:pb-4 md:pt-8">
+          <div className="w-full min-w-0 md:h-full">
+            <Suspense fallback={null}><Outlet /></Suspense>
+          </div>
         </div>
+        {wide && <NoticeDock />}
       </main>
 
       {/* Phone bottom tab bar: 4 entries and « Plus ». */}
@@ -159,6 +170,8 @@ export function WebLayout() {
       <AnnouncementBubbleStack />
       <TeamSessionBanner />
       <SessionCheckinToast />
+      {/* 06/12: « +N XP · action » after a write the server paid (web/src/staffXpWeb.ts). */}
+      <StaffXpToasts />
     </div>
   )
 }

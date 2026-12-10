@@ -1,0 +1,162 @@
+{
+ "sections": [
+  {
+   "kind": "single",
+   "title": null,
+   "rounds": [
+    {
+     "title": "Round 1",
+     "matches": [
+      {
+       "a": {
+        "name": "Origins Nebula",
+        "score": 0
+       },
+       "b": null
+      },
+      {
+       "a": {
+        "name": "FASCINATION Azalée",
+        "score": 2
+       },
+       "b": {
+        "name": "Expedition 60",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "SoS Orion",
+        "score": 0
+       },
+       "b": null
+      },
+      {
+       "a": {
+        "name": "Looney Clowns",
+        "score": 0
+       },
+       "b": null
+      },
+      {
+       "a": {
+        "name": "ARK AKABU",
+        "score": 0
+       },
+       "b": null
+      },
+      {
+       "a": {
+        "name": "Vieux rouillés",
+        "score": 0
+       },
+       "b": {
+        "name": "FOR VICTORY TEAM ESPORT",
+        "score": 2
+       }
+      },
+      {
+       "a": {
+        "name": "GENESIS PULSAR",
+        "score": 0
+       },
+       "b": null
+      },
+      {
+       "a": {
+        "name": "Arès Heart",
+        "score": 0
+       },
+       "b": null
+      }
+     ]
+    },
+    {
+     "title": "Round 2",
+     "matches": [
+      {
+       "a": {
+        "name": "Origins Nebula",
+        "score": 2
+       },
+       "b": {
+        "name": "FASCINATION Azalée",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "SoS Orion",
+        "score": 2
+       },
+       "b": {
+        "name": "Looney Clowns",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "ARK AKABU",
+        "score": 2
+       },
+       "b": {
+        "name": "FOR VICTORY TEAM ESPORT",
+        "score": 1
+       }
+      },
+      {
+       "a": {
+        "name": "GENESIS PULSAR",
+        "score": 1
+       },
+       "b": {
+        "name": "Arès Heart",
+        "score": 2
+       }
+      }
+     ]
+    },
+    {
+     "title": "Semi-final",
+     "matches": [
+      {
+       "a": {
+        "name": "Origins Nebula",
+        "score": 2
+       },
+       "b": {
+        "name": "SoS Orion",
+        "score": 0
+       }
+      },
+      {
+       "a": {
+        "name": "ARK AKABU",
+        "score": 2
+       },
+       "b": {
+        "name": "Arès Heart",
+        "score": 0
+       }
+      }
+     ]
+    },
+    {
+     "title": "Final",
+     "matches": [
+      {
+       "a": {
+        "name": "Origins Nebula",
+        "score": 1
+       },
+       "b": {
+        "name": "ARK AKABU",
+        "score": 2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

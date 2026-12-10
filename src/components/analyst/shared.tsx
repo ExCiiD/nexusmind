@@ -147,7 +147,7 @@ export function NoticeBanner({ tone = 'gold', children }: { tone?: 'gold' | 'amb
   const Icon = tone === 'gold' ? Info : AlertTriangle
   return (
     <div role="status" className={cn('flex items-start gap-2 rounded-lg border p-3 text-xs',
-      tone === 'gold' ? 'border-hextech-gold/40 bg-hextech-gold/5 text-hextech-gold' : 'border-amber-400/40 bg-amber-400/5 text-amber-200')}>
+      tone === 'gold' ? 'border-hextech-gold/40 bg-hextech-gold/5 text-hextech-gold' : /* 10/12: amber-200 text was unreadable on Latte; the text follows the theme, the icon stays amber. */ 'border-amber-400/40 bg-amber-400/5 text-ink [&>svg]:text-amber-500')}>
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
       <div>{children}</div>
     </div>

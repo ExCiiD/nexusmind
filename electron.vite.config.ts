@@ -27,7 +27,9 @@ const RENDERER_CSP = [
   "img-src 'self' data: blob: nxm: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://*.supabase.co https://ascend-cutouts.nexusmind-riot-proxy.workers.dev https://i.ytimg.com",
   "media-src 'self' blob: nxm:",
   "connect-src 'self' nxm: https://ddragon.leagueoflegends.com https://raw.communitydragon.org",
-  "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+  // http://ascend-player.localhost: the in-app YouTube player page (electron/main/youtubeRelay.ts, audit v2 « Error 153 »):
+  // the file:// renderer frames it, it frames YouTube.
+  "frame-src http://ascend-player.localhost https://www.youtube.com https://www.youtube-nocookie.com",
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'none'",
@@ -72,7 +74,9 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'electron/preload/index.ts')
+          index: resolve(__dirname, 'electron/preload/index.ts'),
+          // 10/12/2026 « Fiches matchup » second-screen window: its own three-call bridge.
+          matchupLive: resolve(__dirname, 'electron/preload/matchupLive.ts')
         }
       }
     }

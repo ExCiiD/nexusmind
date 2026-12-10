@@ -28,7 +28,7 @@ import { loadNextScrim } from '../../src/lib/dashboardExtrasData'
 import { loadLobbyForm, type LobbyFormDeps } from '../../src/lib/lobbyFormData'
 import { loadTeamHome, type TeamHome } from '../../src/lib/teamHomeData'
 import type { LobbyForm } from '../../src/lib/lobbyFormCore'
-import { buildStatsNight, type ReviewedObjectives, type StatsNight, type StatsNightQuery } from '../../src/lib/statsNightCore'
+import { buildStatsNight, pairsWithNames, type ReviewedObjectives, type StatsNight, type StatsNightQuery } from '../../src/lib/statsNightCore'
 import { OFF_SESSION_OBJECTIVE, customResultsOf } from '../../src/lib/statsNightData'
 import { listRoster } from '../../src/lib/tryoutsCore'
 import { PREVIEW_ROLE_GAMES, buildAccountPreview, createPreviewCache, isNotFound, type RiotAccountPreview } from '../../src/lib/riotAccountPreviewCore'
@@ -279,7 +279,7 @@ export function statsNightGet(query: StatsNightQuery = {}): Promise<StatsNight> 
     ])
     return buildStatsNight({
       rows, query, myPuuids: (await activeAccounts(null)).map((a) => a.puuid), reviews, now,
-      teammates: team?.[0] ?? [], teamPairs: team?.[1].pairs ?? [], tzOffsetMin: new Date(now).getTimezoneOffset(),
+      teammates: team?.[0] ?? [], teamPairs: pairsWithNames(team?.[0] ?? [], team?.[1].pairs ?? []), tzOffsetMin: new Date(now).getTimezoneOffset(),
     })
   }).finally(() => nightInFlight.delete(key))
   nightInFlight.set(key, p)

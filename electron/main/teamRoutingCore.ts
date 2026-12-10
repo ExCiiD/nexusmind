@@ -3,7 +3,7 @@
  * context (DECISIONS 20/11): no automatic solo session, the game goes to the team session. Pure rules + the provider
  * of the live team sessions (set by index.ts from the sync service, so this module imports nothing heavy).
  */
-export interface LiveTeamSessionLite { id: string; status?: string; queueFilter?: string | null }
+export interface LiveTeamSessionLite { id: string; status?: string; queueFilter?: string | null; unplanned?: boolean }
 
 let provider: (() => Promise<LiveTeamSessionLite[]>) | null = null
 
@@ -16,7 +16,9 @@ export function setLiveTeamSessionsProvider(fn: (() => Promise<LiveTeamSessionLi
 export async function liveTeamSessions(): Promise<LiveTeamSessionLite[]> {
   if (!provider) return []
   try {
-    return (await provider()).filter((s) => !s.status || s.status === 'live')
+    // 10/12: an unplanned team session takes only its own players' linked sessions (unplannedTeamSession.ts): it
+    // neither pulls games out of a solo session nor collects the customs of the group.
+    return (await provider()).filter((s) => (!s.status || s.status === 'live') && !s.unplanned)
   } catch {
     return []
   }
@@ -32,7 +34,7 @@ export function routeNewGame(active: { id: string; autoStarted: boolean } | null
 
 /** The live sessions a custom game belongs to (match-v5 never serves customs: reported from the game log's id). */
 export function sessionsTakingCustoms<T extends LiveTeamSessionLite>(sessions: readonly T[]): T[] {
-  return sessions.filter((s) => !s.queueFilter || s.queueFilter === 'scrim' || s.queueFilter === 'all')
+  return sessions.filter((s) => !s.unplanned && (!s.queueFilter || s.queueFilter === 'scrim' || s.queueFilter === 'all'))
 }
 
 /** After this many Riot lookups with nothing (~30 s after the game), a game-log id is treated as a custom. */

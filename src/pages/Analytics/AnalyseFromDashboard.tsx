@@ -82,12 +82,13 @@ export function ProfileFootprint({ role }: { role: string | null }) {
           {score !== null && t('dashboard.radar.score', { score })}
           {reference && points.some((p) => p.scale === 'percentile') && <span title={t('refonte.reference.help')}>{score !== null && ' · '}{t('dashboard.radar.percentileOf', { label: t(`refonte.reference.${reference.source}`) })}</span>}
         </p>
-        <div className="relative min-h-[240px] w-full flex-1">
-          <FootprintRadar points={points} counts={counts} weakest={weakest?.key ?? null} active={active} onActive={setActive} />
+        {/* Contre-audit N8 (10/12): under 1280 px the narrow column draws the radar ~190 px high; the box no longer reserves 240. */}
+        <div className="relative min-h-[190px] w-full flex-1 xl:min-h-[240px]">
+          <FootprintRadar points={points} counts={counts} weakest={weakest?.key ?? null} active={active} onActive={setActive} maxLabelPx={14} />
         </div>
-        <p className="flex items-center gap-4 text-xs text-ink-low">
-          <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_30%,transparent)]" />{t('dashboard.radar.recentLabel', { count: data.recentGameCount })}</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block h-0 w-4 border-t border-dashed border-[var(--text-low)]" />{t('dashboard.radar.snapshotLabel', { count: data.snapshotGameCount })}</span>
+        <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-low">
+          <span className="flex items-center gap-1.5 whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_30%,transparent)]" />{t('dashboard.radar.recentLabel', { count: data.recentGameCount })}</span>
+          <span className="flex items-center gap-1.5 whitespace-nowrap"><span className="inline-block h-0 w-4 border-t border-dashed border-[var(--text-low)]" />{t('dashboard.radar.snapshotLabel', { count: data.snapshotGameCount })}</span>
         </p>
         {weakest && (
           <p className="text-sm text-ink">

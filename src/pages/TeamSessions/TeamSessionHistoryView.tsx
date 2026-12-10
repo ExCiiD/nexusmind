@@ -27,6 +27,7 @@ import { ChampName } from '@/components/ChampName'
 import { championDisplayName } from '@/lib/championDisplay'
 import { sortByRole } from '@/lib/roleOrder'
 import { PovStrip } from '@/components/TeamSession/sessionPov'
+import { SessionReplays } from '@/components/TeamSession/SessionReplays'
 import { useCollab } from '@/hooks/useCollab'
 
 const panel = 'rounded-md border border-rule bg-surface p-4'
@@ -109,9 +110,12 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
     })()
   }, [detail, load])
 
-  const gameIndex = detail ? parseGameParam(params.get('game'), detail.games) : null
+  // Audit 10/12 (I-10.8): Stats collectives opens a game of the session by its match id (?match=).
+  const matchParam = params.get('match')
+  const gameIndex = detail ? parseGameParam(params.get('game'), detail.games) ?? (matchParam ? detail.games.find((g) => g.matchId === matchParam)?.index ?? null : null) : null
   const pickGame = (index: number | null) => setParams((p) => {
     const n = new URLSearchParams(p)
+    n.delete('match')
     if (index == null) n.delete('game'); else n.set('game', String(index))
     return n
   }, { replace: true })
@@ -192,7 +196,7 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
         <div className="ml-auto flex flex-wrap gap-2">
           {calendarEventId && (
             <Button asChild variant="outline" size="sm">
-              <Link to={`/management?tab=planning&event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
+              <Link to={`/planning?event=${encodeURIComponent(calendarEventId)}`}><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{t('teamSessions.detail.openPlanning')}</Link>
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => { void exportSummary() }}>
@@ -231,6 +235,9 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
               ))}
             </div>
           </div>
+
+          {/* 10/12: the games' .rofl replays, « Lancer le replay » and the recorded review (hidden on the web). */}
+          <SessionReplays sessionId={sessionId} games={detail.games} canManage={canManage} endedAt={h.endsAt} />
 
           {view !== 'notes' && (sel.game && sel.game.stats !== 'ready' ? (
             <p className={cn(panel, 'text-sm text-ink-low')}>

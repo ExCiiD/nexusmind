@@ -3,15 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { useShareReview, type ShareReviewData } from '@/hooks/useShareReview'
 import { useDiscordWebhooks, type DiscordWebhook } from '@/hooks/useDiscordWebhooks'
 import { useToast } from '@/hooks/useToast'
-import { Share2, ChevronDown, Copy, Loader2, ExternalLink } from 'lucide-react'
+import { Share2, ChevronDown, Copy, Loader2, ExternalLink, GraduationCap } from 'lucide-react'
+import { SendToCoachDialog, useCanSendToCoach, type SendToCoachSource } from './SendToCoachDialog'
 import { cn } from '@/lib/utils'
 
 interface Props {
   data: ShareReviewData
   className?: string
+  /** 10/12: « Envoyer au coach » (shown when I play in a group). */
+  coach?: SendToCoachSource
 }
 
-export function ShareButton({ data, className }: Props) {
+export function ShareButton({ data, className, coach }: Props) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const { buildEmbed, buildText } = useShareReview()
@@ -21,6 +24,8 @@ export function ShareButton({ data, className }: Props) {
   const [sendingId, setSendingId] = useState<string | null>(null)
   const [copying, setCopying] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const [coachOpen, setCoachOpen] = useState(false)
+  const showCoach = useCanSendToCoach() && !!coach
 
   const hasWebhooks = webhooks.length > 0
   const isBusy = sendingId !== null || copying
@@ -145,6 +150,25 @@ export function ShareButton({ data, className }: Props) {
             </div>
           )}
 
+          {/* 10/12: to the coach, inside Ascend (Coaching › Review VOD). */}
+          {showCoach && (
+            <>
+              <button
+                type="button"
+                onClick={() => { setOpen(false); setCoachOpen(true) }}
+                data-testid="share-to-coach"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors hover:bg-white/5"
+              >
+                <GraduationCap className="h-3.5 w-3.5 text-hextech-gold shrink-0" aria-hidden />
+                <div>
+                  <p className="font-medium text-hextech-text-bright text-xs">{t('shareCoach.menu')}</p>
+                  <p className="text-[10px] text-hextech-text-dim">{t('shareCoach.menuHint')}</p>
+                </div>
+              </button>
+              <div className="h-px bg-hextech-border-dim/60 mx-2 my-1" />
+            </>
+          )}
+
           {/* Copy as text */}
           <button
             type="button"
@@ -159,6 +183,7 @@ export function ShareButton({ data, className }: Props) {
           </button>
         </div>
       )}
+      {showCoach && coach && <SendToCoachDialog open={coachOpen} onOpenChange={setCoachOpen} src={coach} />}
     </div>
   )
 }

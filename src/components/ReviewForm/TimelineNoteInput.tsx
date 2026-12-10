@@ -13,6 +13,8 @@ export interface TimelineNote {
   videoTime?: number
   /** Pre-filled by the app from this game's own events/mistakes (R1) — cleared on the first edit. */
   auto?: boolean
+  /** 07/12 (YouTube external review): a key moment or a mistake; absent = a plain note. */
+  kind?: 'moment' | 'mistake'
 }
 
 interface TimelineNoteInputProps {

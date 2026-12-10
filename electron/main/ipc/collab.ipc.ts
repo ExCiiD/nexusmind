@@ -34,6 +34,8 @@ export function registerCollabHandlers() {
   validatedHandle('collab:remove-member', z.tuple([uuid, uuid]), (_e, groupId, userId) => collab.removeMember(groupId, userId))
   validatedHandle('collab:set-captain', z.tuple([uuid, uuid, z.boolean()]), (_e, groupId, userId, isCaptain) => collab.setCaptain(groupId, userId, isCaptain))
   validatedHandle('collab:set-member-role', z.tuple([uuid, uuid, role]), (_e, groupId, userId, r) => collab.setMemberRole(groupId, userId, r))
+  validatedHandle('collab:my-team-pack-groups', z.tuple([]), () => collab.listMyTeamPackGroups())
+  validatedHandle('collab:transfer-ownership', z.tuple([uuid, uuid, z.enum(['coach', 'manager', 'analyst', 'player', 'none'])]), (_e, groupId, userId, r) => collab.transferGroupOwnership(groupId, userId, r))
   // #39: the whole list of extra staff roles, at most the three of them, each once.
   validatedHandle('collab:set-member-staff-roles',
     z.tuple([uuid, uuid, z.array(z.enum(['coach', 'manager', 'analyst'])).max(3).refine((a) => new Set(a).size === a.length, 'duplicate role')]),
@@ -263,10 +265,12 @@ export function registerCollabHandlers() {
   validatedHandle('team-codex:delete', z.tuple([uuid]), (_e, id) => collab.teamCodexDelete(id))
 
   const checkinInput = z.object({
-    energy: z.number().int().min(1).max(5), mood: z.number().int().min(1).max(5), sleep: z.number().int().min(1).max(5),
+    // 07/12: 0-5 (0 = au plus bas).
+    energy: z.number().int().min(0).max(5), mood: z.number().int().min(0).max(5), sleep: z.number().int().min(0).max(5),
     note: z.string().max(500).nullable().optional(),
   })
   validatedHandle('wellbeing:add-checkin', z.tuple([checkinInput]), (_e, input) => collab.wellbeingAddCheckin(input))
+  validatedHandle('wellbeing:scale-min', z.tuple([]), quietWhenSignedOut(() => collab.wellbeingScaleMin(), () => 1 as const))
   validatedHandle('wellbeing:list-mine', z.tuple([z.number().int().min(1).max(200).optional()]), (_e, limit) => collab.wellbeingListMine(limit))
   validatedHandle('wellbeing:list-for-group', z.tuple([z.array(uuid).max(50)]), (_e, playerIds) => collab.wellbeingListForGroup(playerIds))
   validatedHandle('wellbeing:get-load-threshold', z.tuple([uuid]), (_e, groupId) => collab.wellbeingGetLoadThreshold(groupId))
@@ -275,6 +279,11 @@ export function registerCollabHandlers() {
   // 30/11/2026: signed out = no consent given (the check-in is not offered).
   validatedHandle('wellbeing:consent-get', z.tuple([]), quietWhenSignedOut(() => collab.wellbeingConsentGet(), () => ({ status: 'none' as const, version: null, grantedAt: null, withdrawnAt: null })))
   validatedHandle('wellbeing:consent-set', z.tuple([z.boolean(), z.literal('v0.3')]), (_e, granted, version) => collab.wellbeingConsentSet(granted, version))
+  // 07/12: alerts on the Planning (migration 20261207120000).
+  validatedHandle('wellbeing:event-alerts', z.tuple([uuid]), quietWhenSignedOut((_e, groupId: string) => collab.wellbeingEventAlerts(groupId), () => []))
+  validatedHandle('wellbeing:my-recovery-checks', z.tuple([]), quietWhenSignedOut(() => collab.wellbeingMyRecoveryChecks(), () => []))
+  validatedHandle('wellbeing:answer-recovery', z.tuple([uuid, z.enum(['yes', 'no', 'unsure'])]), (_e, alertId, answer) => collab.wellbeingAnswerRecovery(alertId, answer))
+  validatedHandle('wellbeing:keep-scrim', z.tuple([uuid]), (_e, alertId) => collab.wellbeingKeepScrim(alertId))
 
   const announcementInput = z.object({ title: z.string().trim().min(1).max(120), body: z.string().trim().min(1).max(4000), pinned: z.boolean().optional() })
   validatedHandle('announcements:list', z.tuple([uuid]), (_e, groupId) => collab.announcementsList(groupId))
@@ -298,6 +307,28 @@ export function registerCollabHandlers() {
     (_e, groupId, req) => collab.tasksRequestReview(groupId, req))
   validatedHandle('tasks:mark-opened', z.tuple([uuid]), (_e, id) => collab.tasksMarkOpened(id))
   validatedHandle('game-vods:list', z.tuple([uuid, z.array(matchId).max(200)]), (_e, playerId, ids) => collab.gameVodLinks(playerId, ids))
+  // 10/12: « Envoyer au coach » (migration 20261210214500): the server checks the same limits.
+  const sharedNote = z.object({ time: z.string().max(12), note: z.string().trim().min(1).max(2000), sec: z.number().min(0).max(86400).optional(), kind: z.enum(['moment', 'mistake']).optional() }).strict()
+  const sharedMeta = z.object({
+    champion: z.string().max(40).optional(), opponentChampion: z.string().max(40).optional(), role: z.string().max(20).optional(), win: z.boolean().optional(),
+    kills: z.number().int().min(0).max(999).optional(), deaths: z.number().int().min(0).max(999).optional(), assists: z.number().int().min(0).max(999).optional(),
+    durationSec: z.number().min(0).max(86400).optional(), gameEndAt: z.string().max(40).optional(),
+  }).strict()
+  const sharedSource = z.enum(['external', 'game'])
+  const localRef = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+  validatedHandle('shared-reviews:send', z.tuple([z.object({
+    groupId: uuid, taskId: uuid.nullable(), source: sharedSource, localRef, title: z.string().trim().min(1).max(200),
+    youtubeVideoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), videoStart: z.number().int().min(0).max(86400).nullable(),
+    notes: z.array(sharedNote).max(300), analysis: z.string().max(8000), matchId: matchId.nullable(), meta: sharedMeta.nullable(),
+  }).strict()]), (_e, input) => collab.sharedReviewSend(input))
+  validatedHandle('shared-reviews:list', z.tuple([uuid]), quietWhenSignedOut((_e, groupId: string) => collab.sharedReviewsList(groupId), () => []))
+  validatedHandle('shared-reviews:mine', z.tuple([sharedSource, localRef]), quietWhenSignedOut((_e, source: 'external' | 'game', ref: string) => collab.sharedReviewsMine(source, ref), () => []))
+  validatedHandle('shared-reviews:unshare', z.tuple([uuid]), (_e, id) => collab.sharedReviewUnshare(id))
+  const coachNote = z.object({ sec: z.number().min(0).max(86400), kind: z.enum(['moment', 'mistake']).nullable(), note: z.string().trim().min(1).max(2000) }).strict()
+  validatedHandle('shared-reviews:notes', z.tuple([z.array(uuid).max(200)]), quietWhenSignedOut((_e, ids: string[]) => collab.sharedReviewNotes(ids), () => []))
+  validatedHandle('shared-reviews:note-add', z.tuple([uuid, coachNote]), (_e, reviewId, input) => collab.sharedReviewNoteAdd(reviewId, input))
+  validatedHandle('shared-reviews:note-update', z.tuple([uuid, coachNote]), (_e, id, input) => collab.sharedReviewNoteUpdate(id, input))
+  validatedHandle('shared-reviews:note-delete', z.tuple([uuid]), (_e, id) => collab.sharedReviewNoteDelete(id))
 
   validatedHandle('staffnotes:list', z.tuple([uuid, uuid]), (_e, groupId, playerId) => collab.staffNotesList(groupId, playerId))
   validatedHandle('staffnotes:add', z.tuple([uuid, uuid, z.string().trim().min(1).max(4000)]), (_e, groupId, playerId, body) => collab.staffNotesAdd(groupId, playerId, body))
@@ -337,6 +368,7 @@ export function registerCollabHandlers() {
   validatedHandle('trials:set-status', z.tuple([uuid, trialStatus]), (_e, id, status) => collab.trialsSetStatus(id, status))
   validatedHandle('trials:delete', z.tuple([uuid]), (_e, id) => collab.trialsDelete(id))
   validatedHandle('trials:add-evaluation', z.tuple([uuid, evaluationInput]), (_e, candidateId, input) => collab.trialsAddEvaluation(candidateId, input))
+  validatedHandle('trials:add-evaluations', z.tuple([uuid, z.array(evaluationInput).max(60)]), (_e, candidateId, inputs) => collab.trialsAddEvaluations(candidateId, inputs))
   validatedHandle('trials:delete-evaluation', z.tuple([uuid]), (_e, id) => collab.trialsDeleteEvaluation(id))
 
   validatedHandle('scrims:list-for-group', z.tuple([uuid]), (_e, groupId) => collab.scrimsListForGroup(groupId))

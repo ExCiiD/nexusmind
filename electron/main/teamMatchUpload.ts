@@ -38,6 +38,8 @@ export async function uploadTeamMatchJson(matchId: string, match: unknown, selfT
     console.log(`[main] data of ${matchId} uploaded to ${filled} team game(s)`)
     // 03/12: the session game exists now: this PC's recording of it may go up as the player's POV.
     if (filled > 0) void queuePovOfMatch(matchId)
+    // 06/12: the weekly MVP counts team session games: the live race is computed again and published to the group.
+    if (filled > 0) void import('./weeklyAwards').then((m) => m.refreshAwardsAfterTeamGame()).catch(() => {})
   } catch (err) {
     console.warn('[main] uploadTeamMatchJson failed:', (err as Error)?.message)
   }

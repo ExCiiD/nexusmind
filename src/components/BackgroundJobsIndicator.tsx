@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { BarChart3, Loader2, X, Database, Search, Wand2 } from 'lucide-react'
 import { useBackgroundJobsStore, type BackgroundJobKind } from '@/store/useBackgroundJobsStore'
 import { cn } from '@/lib/utils'
+import { DockPortal } from '@/components/Layout/NoticeDock'
 
 /**
  * Persistent corner pill that shows every background job currently running
@@ -40,7 +41,7 @@ export function BackgroundJobsIndicator({ bottomClass = 'bottom-4' }: { bottomCl
     // Bottom-right, above the toast slot. z-50 to clear the AppLayout
     // headers; pointer-events on inner pills only so the empty wrapper
     // doesn't intercept clicks on whatever's behind it.
-    <div className={cn('fixed right-4 z-50 flex flex-col gap-2 pointer-events-none', bottomClass)}>
+    <DockPortal side="end" fixedClassName={cn('fixed right-4 z-toast', bottomClass)} className="flex flex-col gap-2 pointer-events-none">
       {jobs.map((job) => {
         const Icon = KIND_ICON[job.kind]
         // Progress can briefly be > total if a loop completes its last
@@ -110,6 +111,6 @@ export function BackgroundJobsIndicator({ bottomClass = 'bottom-4' }: { bottomCl
           </div>
         )
       })}
-    </div>
+    </DockPortal>
   )
 }

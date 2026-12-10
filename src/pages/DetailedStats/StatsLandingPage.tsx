@@ -15,6 +15,7 @@ import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { invalidateCached } from '@/lib/queryCache'
 import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
 import { nf, fmtDate } from '@/lib/format'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const NO_ACCOUNTS: any[] = []
 const NO_SNAPSHOTS: any[] = []
@@ -75,9 +76,9 @@ export function StatsLandingPage() {
   }
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="flex min-h-full flex-col gap-3 animate-fade-in">
       {autoSnapMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-hextech-cyan/30 bg-hextech-cyan/5 px-4 py-2 text-sm text-hextech-cyan">
+        <div className="flex shrink-0 items-center gap-2 rounded-lg border border-hextech-cyan/30 bg-hextech-cyan/5 px-4 py-2 text-sm text-hextech-cyan">
           <TrendingUp className="h-4 w-4 shrink-0" />
           {autoSnapMsg}
         </div>
@@ -165,7 +166,8 @@ export function AveragesTab() {
 
       {averages && (
         <>
-          <div className="st-panel grid grid-cols-3 divide-rule sm:grid-cols-5 lg:grid-cols-9 lg:divide-x">
+          {/* Contre-audit N8 (10/12): 9 tiles on one row only from 1280 px; at 1024 they read whole on two rows (5 + 4). */}
+          <div className="st-panel grid grid-cols-3 divide-rule sm:grid-cols-5 xl:grid-cols-9 xl:divide-x">
             <MiniStat label={t('statsAvg.winRate')} value={`${nf(averages.meta.winRate)} %`} trend={d((s) => s.meta.winRate)} />
             <MiniStat label="KDA" value={`${nf(averages.meta.avgKills, 1)}/${nf(averages.meta.avgDeaths, 1)}/${nf(averages.meta.avgAssists, 1)}`} trend={d(kdaRatio)} />
             <MiniStat label={t('statsAvg.csMin')} value={nf(averages.economy.csPerMin, 1)} trend={d((s) => s.economy.csPerMin)} />
@@ -262,7 +264,7 @@ function TrendLine({ trend }: { trend: { diff: number; higherIsBetter: boolean }
 
 function MiniStat({ label, value, trend }: { label: string; value: any; trend?: { diff: number; higherIsBetter: boolean } | null }) {
   return (
-    <div className="min-w-0 px-3 py-2">
+    <div className="min-w-0 px-2.5 py-2">
       <div className="truncate text-[11px] text-ink-low">{label}</div>
       <div className="st-num truncate text-[19px] font-bold leading-tight text-ink-hi">{value ?? '—'}</div>
       <TrendLine trend={trend} />
@@ -293,10 +295,10 @@ function highlightMoves(snapshots: any[]): { best: Move; worst: Move } | null {
 /** « Plus forte progression » / « À surveiller » as the last two tiles of the indicator strip. */
 function MoveStat({ move, positive }: { move: Move | null; positive: boolean }) {
   const { t } = useTranslation()
-  if (!move) return <div className="hidden lg:block" />
+  if (!move) return <div className="hidden xl:block" />
   const fmt = move.row.format ?? ((v: number) => nf(v))
   return (
-    <div className="min-w-0 px-3 py-2">
+    <div className="min-w-0 px-2.5 py-2">
       <div className="truncate text-[11px] text-ink-low">{positive ? t('statsAvg.highlights.improved') : t('statsAvg.highlights.regressed')}</div>
       <div className="truncate text-[13px] font-semibold leading-snug text-ink-hi" title={statRowLabel(t, move.row.id)}>{statRowLabel(t, move.row.id)}</div>
       <span className={cn('block text-[11px] font-semibold tabular-nums', positive ? 'text-win' : 'text-grave')}>
@@ -317,7 +319,7 @@ function AvgCard({ title, rows }: { title: string; rows: Array<{ label: string; 
       <dl className="divide-y divide-rule/60">
         {shown.map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3 py-[3px]">
-            <dt className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink">{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="truncate">{row.label}</span></dt>
+            <dt className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink">{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="leading-tight [overflow-wrap:anywhere]">{row.label}</span></dt>
             <dd className={cn('text-[13px] font-semibold tabular-nums',
               row.diff && typeof row.value === 'number' ? (row.value > 0 ? 'text-win' : row.value < 0 ? 'text-grave' : 'text-ink-hi') : 'text-ink-hi')}>
               {row.diff && typeof row.value === 'number' && row.value > 0 ? `+${nf(row.value)}` : typeof row.value === 'number' ? nf(row.value) : row.value}
@@ -383,7 +385,7 @@ function statRowLabel(t: TFunction, id: StatRowId): string {
 }
 
 const STAT_ROWS: StatRowDef[] = [
-  { id: 'winRate', path: (s) => s.meta?.winRate, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'winRate', path: (s) => s.meta?.winRate, higherIsBetter: true, format: (v) => `${nf(v)}\u00a0%` },
   { id: 'kills', path: (s) => s.meta?.avgKills, higherIsBetter: true },
   { id: 'deaths', path: (s) => s.meta?.avgDeaths, higherIsBetter: false },
   { id: 'assists', path: (s) => s.meta?.avgAssists, higherIsBetter: true },
@@ -399,13 +401,13 @@ const STAT_ROWS: StatRowDef[] = [
   { id: 'dmgDiff15', path: (s) => s.laning?.damageDiff15, higherIsBetter: true },
   { id: 'plates15', path: (s) => s.laning?.turretPlates15, higherIsBetter: true, icon: 'tower' },
   { id: 'platesTotal', path: (s) => s.objectives?.turretPlates, higherIsBetter: true, icon: 'tower' },
-  { id: 'kp', path: (s) => s.combat?.killParticipation, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'kp', path: (s) => s.combat?.killParticipation, higherIsBetter: true, format: (v) => `${nf(v)}\u00a0%` },
   { id: 'dmgMin', path: (s) => s.combat?.damagePerMin, higherIsBetter: true },
   { id: 'epicDmg', path: (s) => s.objectives?.damageToEpicMonsters, higherIsBetter: true },
-  { id: 'epicDmgPct', path: (s) => s.objectives?.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'epicDmgPct', path: (s) => s.objectives?.teamEpicMonsterDmgPercent, higherIsBetter: true, format: (v) => `${nf(v)}\u00a0%` },
   { id: 'buildingDmg', path: (s) => s.objectives?.damageToBuildings, higherIsBetter: true, icon: 'tower' },
   { id: 'inhibs', path: (s) => s.objectives?.inhibitorTakedowns, higherIsBetter: true, icon: 'inhibitor' },
-  { id: 'teamDmgPct', path: (s) => s.combat?.teamDamagePercent, higherIsBetter: true, format: (v) => `${v}%` },
+  { id: 'teamDmgPct', path: (s) => s.combat?.teamDamagePercent, higherIsBetter: true, format: (v) => `${nf(v)}\u00a0%` },
   { id: 'soloKills', path: (s) => s.combat?.soloKills, higherIsBetter: true },
   { id: 'visionMin', path: (s) => s.vision?.visionScorePerMin, higherIsBetter: true },
   { id: 'controlWards', path: (s) => s.vision?.controlWardsPurchased, higherIsBetter: true },
@@ -430,62 +432,79 @@ function ProgressionTab({ snapshots }: { snapshots: any[] }) {
 
   const base = snapshots[baseIdx]
   const target = snapshots[targetIdx]
-  const optionLabel = (s: any, i: number) => `${t('statsAvg.progTable.snapshot', { n: i + 1 })} · ${fmtDate(s.lastGameAt)}`
+  // Audit v2 (07/12): the bilan's date (its last game, else when it was computed); no « · — » when there is none.
+  const dateOf = (s: any): string | null => { const d = s.lastGameAt ?? s.createdAt ?? null; const f = d ? fmtDate(d) : '—'; return f === '—' ? null : f }
+  const optionLabel = (s: any, i: number) => {
+    const date = dateOf(s)
+    const count = typeof s.gameCount === 'number' ? ` (${t('statsAvg.avgOf', { count: s.gameCount })})` : ''
+    return `${t('statsAvg.progTable.snapshot', { n: i + 1 })}${date ? ` · ${date}` : ''}${count}`
+  }
   const rows = STAT_ROWS.map((row) => ({ row, a: row.path(base.stats), b: row.path(target.stats) }))
   const valued = rows.filter((r) => r.a != null && r.b != null)
   const empty = rows.filter((r) => r.a == null || r.b == null)
-  const half = Math.ceil(valued.length / 2)
-  const select = 'h-8 rounded-full border border-[var(--series-gold)] bg-transparent px-3 text-[12.5px] text-ink-hi'
+  // Audit v2 (07/12): the measures without data are dimmed rows after the valued ones (« regroupées en bas »), and the
+  // two tables share one row count whose rows grow to the panel's height: equal tables, no empty band under them.
+  const all = [...valued, ...empty]
+  const half = Math.ceil(all.length / 2)
+  const cell = 'flex min-w-0 items-center border-b border-rule'
+  // One grid per table (auto number columns); the rule runs under every cell, so the column gap is padding.
+  const num = 'pl-2 xl:pl-6'
 
-  const table = (list: typeof valued) => (
-    <section className="rounded-lg border border-rule bg-surface px-3.5 py-2">
-      <div className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-xs font-semibold text-ink-low">
-        <span>{t('statsAvg.progTable.stat')}</span>
-        <span className="text-right">{t('statsAvg.progTable.snapshot', { n: baseIdx + 1 })}</span>
-        <span className="text-right">{t('statsAvg.progTable.snapshot', { n: targetIdx + 1 })}</span>
-        <span className="text-right">{t('statsAvg.progTable.diff')}</span>
-      </div>
+  const table = (list: typeof all) => (
+    <section className="grid min-h-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] rounded-lg border border-rule bg-surface px-3.5 py-1.5"
+      style={{ gridTemplateRows: `30px repeat(${half}, minmax(28px, auto))` }}>
+      <span className={cn(cell, 'text-xs font-semibold text-ink-low')}>{t('statsAvg.progTable.stat')}</span>
+      <span className={cn(cell, num, 'justify-end text-xs font-semibold text-ink-low')}>{t('statsAvg.progTable.snapshot', { n: baseIdx + 1 })}</span>
+      <span className={cn(cell, num, 'justify-end text-xs font-semibold text-ink-low')}>{t('statsAvg.progTable.snapshot', { n: targetIdx + 1 })}</span>
+      <span className={cn(cell, num, 'justify-end text-xs font-semibold text-ink-low')}>{t('statsAvg.progTable.diff')}</span>
       {list.map(({ row, a, b }) => {
+        const label = statRowLabel(t, row.id)
+        if (a == null || b == null) {
+          return [
+            <span key={row.id} className={cn(cell, 'gap-1.5 text-[12.5px] text-ink-low xl:text-[13px]')}>{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="py-0.5 leading-tight [overflow-wrap:anywhere]">{label}</span></span>,
+            <span key={`${row.id}-a`} className={cn(cell, num, 'justify-end text-[13px] text-ink-low')}>—</span>,
+            <span key={`${row.id}-b`} className={cn(cell, num, 'justify-end text-[13px] text-ink-low')}>—</span>,
+            <span key={`${row.id}-d`} className={cn(cell, num, 'justify-end text-[12px] text-ink-low')}>{t('statsAvg.progTable.noValue')}</span>,
+          ]
+        }
         const fmt = row.format ?? ((v: number) => nf(v))
-        const diff = (b as number) - (a as number)
+        const diff = b - a
         const good = row.higherIsBetter === false ? diff < 0 : diff > 0
         const bad = row.higherIsBetter === false ? diff > 0 : diff < 0
-        return (
-          <div key={row.id} className="grid h-[30px] grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] items-center gap-2 border-b border-rule text-[13px] last:border-b-0">
-            <span className="flex min-w-0 items-center gap-1.5 text-ink">{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="truncate">{statRowLabel(t, row.id)}</span></span>
-            <span className="text-right tabular-nums text-ink-low">{fmt(a as number)}</span>
-            <span className="text-right font-semibold tabular-nums text-ink-hi">{fmt(b as number)}</span>
-            <span className={cn('text-right font-semibold tabular-nums', good ? 'text-win' : bad ? 'text-fatale' : 'text-ink-low')}>
-              {diff === 0 ? nf(0, 1) : `${good ? '▲' : '▼'} ${diff > 0 ? '+' : ''}${nf(diff, 1)}`}
-            </span>
-          </div>
-        )
+        return [
+          <span key={row.id} className={cn(cell, 'gap-1.5 text-[12.5px] text-ink xl:text-[13px]')}>{row.icon && <GameIcon kind={row.icon} size={14} label="" />}<span className="py-0.5 leading-tight [overflow-wrap:anywhere]">{label}</span></span>,
+          <span key={`${row.id}-a`} className={cn(cell, num, 'justify-end text-[13px] tabular-nums text-ink-low')}>{fmt(a)}</span>,
+          <span key={`${row.id}-b`} className={cn(cell, num, 'justify-end text-[13px] font-semibold tabular-nums text-ink-hi')}>{fmt(b)}</span>,
+          <span key={`${row.id}-d`} className={cn(cell, num, 'justify-end whitespace-nowrap text-[13px] font-semibold tabular-nums', good ? 'text-win' : bad ? 'text-fatale' : 'text-ink-low')}>
+            {diff === 0 ? nf(0, 1) : `${good ? '▲' : '▼'} ${diff > 0 ? '+' : ''}${nf(diff, 1)}`}
+          </span>,
+        ]
       })}
     </section>
   )
+  const picker = (value: number, onChange: (i: number) => void, label: string) => (
+    <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
+      <SelectTrigger aria-label={label} className="h-8 w-auto gap-2 rounded-full border-[var(--series-gold)] px-3 text-[12.5px]"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {snapshots.map((s, i) => <SelectItem key={s.id ?? `snap-${i}`} value={String(i)}>{optionLabel(s, i)}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-low">
+    <div className="flex flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 text-[13px] text-ink-low">
         <span>{t('statsAvg.progTable.compareFrom')}</span>
-        <select value={baseIdx} onChange={(e) => setBaseIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareFrom')}>
-          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)}{typeof s.gameCount === 'number' ? ` (${t('statsAvg.avgOf', { count: s.gameCount })})` : ''}</option>)}
-        </select>
+        {picker(baseIdx, setBaseIdx, t('statsAvg.progTable.compareFrom'))}
         <span>{t('statsAvg.progTable.compareTo')}</span>
-        <select value={targetIdx} onChange={(e) => setTargetIdx(Number(e.target.value))} className={select} aria-label={t('statsAvg.progTable.compareTo')}>
-          {snapshots.map((s, i) => <option key={s.id} value={i}>{optionLabel(s, i)}{typeof s.gameCount === 'number' ? ` (${t('statsAvg.avgOf', { count: s.gameCount })})` : ''}</option>)}
-        </select>
+        {picker(targetIdx, setTargetIdx, t('statsAvg.progTable.compareTo'))}
         <span className="ml-auto">{t('statsAvg.progTable.counts', { valued: valued.length, empty: empty.length })}</span>
       </div>
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        {table(valued.slice(0, half))}
-        {valued.length > half && table(valued.slice(half))}
+      {/* Contre-audit (10/12): under 1280 px the second table (the long names of the measures without data) gets more room. */}
+      <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:grid-cols-2">
+        {table(all.slice(0, half))}
+        {all.length > half && table(all.slice(half))}
       </div>
-      {empty.length > 0 && (
-        <p className="rounded-lg border border-rule px-3.5 py-2 text-[12.5px] text-ink-low">
-          {t('statsAvg.progTable.noData')} {empty.map((r) => statRowLabel(t, r.row.id)).join(', ')}.
-        </p>
-      )}
     </div>
   )
 }

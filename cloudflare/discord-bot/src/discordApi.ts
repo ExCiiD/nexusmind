@@ -27,7 +27,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
 /** Opens (or reuses) the direct-message channel with a Discord user and
  *  posts there. Someone who doesn't accept DMs from this bot's servers just
  *  doesn't get it: false, logged, never thrown. */
-export async function sendDirectMessage(botToken: string, discordUserId: string, content: string): Promise<boolean> {
+export async function sendDirectMessage(botToken: string, discordUserId: string, content: string, components?: unknown[]): Promise<boolean> {
   const res = await fetch('https://discord.com/api/v10/users/@me/channels', {
     method: 'POST',
     headers: { Authorization: `Bot ${botToken}`, 'content-type': 'application/json' },
@@ -40,14 +40,14 @@ export async function sendDirectMessage(botToken: string, discordUserId: string,
   const channel = (await res.json().catch(() => null)) as { id?: string } | null
   if (!channel?.id) return false
   // A DM never pings anyone, whatever its text (CyberSecurity, beta.14).
-  await postChannelMessage(botToken, channel.id, content, { noMentions: true })
+  await postChannelMessage(botToken, channel.id, content, { noMentions: true, components })
   return true
 }
 
 /** Posts a message to a channel using the bot token — used by the
  *  reminder cron (not a reply to an interaction, so it needs the full
  *  REST API rather than an interaction response). */
-export async function postChannelMessage(botToken: string, channelId: string, content: string, opts: { noMentions?: boolean; suppressEmbeds?: boolean } = {}): Promise<string | null> {
+export async function postChannelMessage(botToken: string, channelId: string, content: string, opts: { noMentions?: boolean; suppressEmbeds?: boolean; imageUrl?: string; components?: unknown[] } = {}): Promise<string | null> {
   const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bot ${botToken}`, 'content-type': 'application/json' },
@@ -56,6 +56,10 @@ export async function postChannelMessage(botToken: string, channelId: string, co
       ...(opts.noMentions ? { allowed_mentions: { parse: [] } } : {}),
       // 4 = SUPPRESS_EMBEDS: no link preview fetched by Discord.
       ...(opts.suppressEmbeds ? { flags: 4 } : {}),
+      // 06/12: one picture shown under the text (the weekly awards header), from our own site.
+      ...(opts.imageUrl ? { embeds: [{ image: { url: opts.imageUrl } }] } : {}),
+      // 07/12: buttons (the « Tu vas mieux ? » answers).
+      ...(opts.components ? { components: opts.components } : {}),
     }),
   })
   if (!res.ok) {

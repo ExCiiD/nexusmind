@@ -17,6 +17,8 @@ export interface TeamSession {
   startedAt: string | null
   endedAt: string | null
   createdAt: string
+  /** 10/12: a session the players made of games played together without a Planning slot (no calendar event). */
+  unplanned?: boolean
 }
 
 export interface TeamSessionObjectives {

@@ -30,8 +30,8 @@ import { samePerson } from '@/lib/personMatch'
 import { formatMinutes } from '@/lib/clockFormat'
 import type { Stage } from '@/lib/bracketCore'
 import type { TournamentBundle } from '@/lib/tournaments'
-import { stageLabel, bracketConfig } from '@/lib/tournamentView'
-import { PrefillBanner, TournamentFields, draftFor, draftStage, emptyDraft, saveTournamentMatch, DEFAULT_TOURNAMENT_COLOR, type TournamentDraft } from '@/components/Tournaments/TournamentFields'
+import { stageLabel, bracketConfig, isActiveTournament } from '@/lib/tournamentView'
+import { PrefillBanner, TournamentFields, draftFor, draftStage, emptyDraft, saveTournamentMatch, type TournamentDraft } from '@/components/Tournaments/TournamentFields'
 import { invalidateTournaments } from '@/components/Tournaments/useTournaments'
 import { useClockMode } from '@/hooks/useClockFormat'
 import {
@@ -99,8 +99,10 @@ interface Props {
   /** The week's slots (start times), for « Notre parcours ». */
   tournamentEvents?: ReadonlyMap<string, { startsAt: string }>
   canManageTournaments?: boolean
-  /** « + Nouveau tournoi régulier » / a one-shot typed in the name field. */
-  onNewTournament?: (kind: 'regular' | 'oneshot', name: string) => void
+  /** Tournois v2: « Nouveau tournoi » (and « Tournoi » with no active tournament): the setup dialog. */
+  onNewTournament?: () => void
+  /** « Compléter » a draft tournament: the setup dialog on it. */
+  onEditTournament?: (tournamentId: string) => void
   /** The team's name in the banners (« SLAY a gagné son quart… »). */
   teamName?: string
 }
@@ -114,7 +116,7 @@ interface Props {
  * with « Avec qui · 2 personnes au plus » (the head coach or the referent manager preselected); the same form asks for
  * an event (request) or places a request (place).
  */
-export function EventPopup({ groupId, members, myUserId, group, mode = 'create', request = null, roster = [], starterIds = [], rules = [], exceptions = [], recentTitles = [], initialRange, newSlot = null, weekDays, commonFree = [], starterCount = 0, editingEvent, canDelete, onClose, onSaved, tournaments = null, tournamentPreset = null, tournamentEvents, canManageTournaments = false, onNewTournament, teamName = '' }: Props) {
+export function EventPopup({ groupId, members, myUserId, group, mode = 'create', request = null, roster = [], starterIds = [], rules = [], exceptions = [], recentTitles = [], initialRange, newSlot = null, weekDays, commonFree = [], starterCount = 0, editingEvent, canDelete, onClose, onSaved, tournaments = null, tournamentPreset = null, tournamentEvents, canManageTournaments = false, onNewTournament, onEditTournament, teamName = '' }: Props) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -346,10 +348,11 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
   }, [open, titleTouched, editingEvent, tournamentMode, tourSel, tDraft, t])
   // Keep the pre-filled title in sync until the user types their own.
   useEffect(() => {
-    if (!open || titleTouched || editingEvent || placing || tournamentMode || (matchMode && matchDraft?.name.trim())) return
+    // Audit v2 (07/12): a Tournoi slot with no tournament picked yet is titled « Tournoi » (it kept « Scrim »).
+    if (!open || titleTouched || editingEvent || placing || (tournamentMode && tourSel) || (matchMode && matchDraft?.name.trim())) return
     setTitle(proposedTitle(kind, attendeeScope, attendeeIds))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, oneKind, attendeeScope, attendeeIds, open, titleTouched, editingEvent])
+  }, [kind, oneKind, attendeeScope, attendeeIds, open, titleTouched, editingEvent, tournamentMode, tourSel?.id])
 
   // Autocomplete candidates: every kind's usual titles + titles used this week.
   const candidates = useMemo(() => {
@@ -369,6 +372,9 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
   const pickKind = (chip: Chip) => {
     const k: CalendarEventKind = chip === 'interview' ? 'one_on_one' : chip
     const sub: OneOnOneKind = chip === 'interview' ? 'interview' : 'coaching'
+    // Tournois v2: « Tournoi » with no planned or ongoing tournament opens the setup dialog straight away.
+    if (k === 'tournament' && kind !== 'tournament' && !editingEvent && !asking && !placing && tournaments && canManageTournaments
+      && !tournaments.tournaments.some(isActiveTournament)) onNewTournament?.()
     if (!editingEvent && !placing && isMatchKind(k) && !isMatchKind(kind) && window.api.calendarSaveMatchEvent && !asking) setEndMin(endMinFor(startMin, matchDraft?.bo ?? 'bo3'))
     if (k === 'one_on_one') {
       if (!pickTouched || kind !== 'one_on_one') setPick(defaultPick(sub))
@@ -475,6 +481,7 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
         await saveTournamentMatch(tourSel, tDraft, eventId, existing)
         invalidateGroupCalendar(groupId)
         invalidateTournaments(groupId)
+        savedToast()
         onSaved()
         onClose()
         return
@@ -490,6 +497,7 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
         }, toMatchInput(matchDraft))
         // Lot 12: the guests of our five, set after the slot (contract § 8.5).
         if (guestsOn && eventId && (slotGuests.length || editingEvent)) await guestAttendanceApi().calendarSetEventGuests!(eventId, slotGuests)
+        savedToast()
         onSaved()
         onClose()
         return
@@ -511,8 +519,8 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
           await window.api.calendarSetRequestStatus(request.id, 'accepted')
         }
         toast({ title: t('planning.requests.placed', { name: request.requestedBy ? shortName(request.requestedBy) : '' }), variant: 'gold' })
-      } else if (editingEvent) await window.api.calendarUpdateEvent(editingEvent.id, payload)
-      else await window.api.calendarCreateEvent(groupId, payload)
+      } else if (editingEvent) { await window.api.calendarUpdateEvent(editingEvent.id, payload); savedToast() }
+      else { await window.api.calendarCreateEvent(groupId, payload); savedToast() }
       invalidateGroupCalendar(groupId) // perf gain 3: every cached copy of the group's calendar refetches
       onSaved()
       onClose()
@@ -521,6 +529,11 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Audit v2 (07/12): the event created / saved says so (nothing did before). */
+  function savedToast() {
+    toast({ title: t(editingEvent ? 'planning.saved.updated' : 'planning.saved.created', { title: title.trim() }), variant: 'gold' })
   }
 
   const remove = async () => {
@@ -593,7 +606,7 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent
-        className="max-h-[92vh] w-[95vw] max-w-[880px] overflow-y-auto border-hextech-gold/30 bg-hextech-dark p-0 [&>button.absolute]:hidden"
+        className="flex max-h-[92vh] w-[95vw] max-w-[880px] flex-col gap-0 overflow-hidden border-hextech-gold/30 bg-hextech-dark p-0 [&>button.absolute]:hidden"
         onOpenAutoFocus={(e) => {
           returnTo.current = document.activeElement as HTMLElement | null
           // #36: from the "+ New event" button, start on Start; from a grid drag, on Type.
@@ -608,9 +621,11 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
           if (el && el !== document.body && el.isConnected) { e.preventDefault(); el.focus() }
         }}
       >
-        <div className={cn('p-5', tournamentMode ? 'space-y-3' : 'space-y-4')}>
+        {/* Audit v2 (07/12): the dialog fits the window — its header and its footer (Annuler / Créer) stay, the body
+            between them scrolls (at 1024 × 768 the buttons were under the fold). */}
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-hextech-border-dim pb-3">
+          <div className="mx-5 mt-5 flex shrink-0 items-start justify-between gap-3 border-b border-hextech-border-dim pb-3">
             <div>
               <DialogDescription className="font-mono text-[11px] uppercase tracking-[0.14em] text-hextech-gold">
                 {asking ? t('planning.requests.kicker') : placing ? t('planning.requests.placeKicker', { name: requester }) : `${t('planning.popup.kicker')} // ${start?.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'short' }) ?? ''}`}
@@ -622,6 +637,7 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
             <button onClick={onClose} aria-label={t('common.close')} className="rounded p-1 text-hextech-text hover:bg-hextech-elevated hover:text-hextech-text-bright"><X className="h-4 w-4" /></button>
           </div>
 
+          <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', tournamentMode ? 'space-y-3' : 'space-y-4')}>
           {tournamentMode && tourSel && !editingEvent && tournaments && <PrefillBanner b={tournaments} t={tourSel} teamName={teamName} events={tEvents} />}
           <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
             {/* ── Left: when, then the type ── */}
@@ -700,11 +716,7 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
               {tournamentMode && tournaments && (
                 <TournamentFields b={tournaments} group={group ?? null} draft={tDraft} canManage={canManageTournaments}
                   onChange={(d) => { if (d.bo !== tDraft.bo && !editingEvent) setEndMin(endMinFor(startMin, d.bo)); setTDraft(d) }}
-                  onNewRegular={(name) => onNewTournament?.('regular', name)} onNewOneshot={(name) => onNewTournament?.('oneshot', name)}
-                  onSaveName={async (name) => {
-                    try { await window.api.tournamentSaveSeries(groupId, null, { name, color: DEFAULT_TOURNAMENT_COLOR }); invalidateTournaments(groupId); toast({ title: t('tournament.fields.nameSaved', { name }) }) }
-                    catch (err) { toast({ title: t(errorKeyOf(err)), variant: 'destructive' }) }
-                  }}
+                  onNewTournament={() => onNewTournament?.()} onEditTournament={onEditTournament}
                   roster={starterSlots().map((x) => ({ role: x.role, name: x.name ? x.name.split('#')[0] : null, available: x.available }))} />
               )}
               {matchMode && matchDraft && (
@@ -796,8 +808,9 @@ export function EventPopup({ groupId, members, myUserId, group, mode = 'create',
             </Button>
           )}
 
+          </div>
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hextech-border-dim pt-3">
+          <div className="mx-5 mb-5 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hextech-border-dim pt-3">
             {editingEvent && canDelete ? (
               <Button variant="ghost" onClick={remove} disabled={saving} className="text-hextech-red">
                 <Trash2 className="mr-1 h-3.5 w-3.5" />{t('common.delete', { defaultValue: 'Delete' })}

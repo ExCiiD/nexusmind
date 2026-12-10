@@ -1,0 +1,270 @@
+/*
+ * game-controls.tsx, 06/12: the app's own form controls. Theme tokens only (--accent is the Molten Gold of the
+ * default palette `obsidian`, src/lib/themeV4.ts; every other theme follows). Angled edges (clip-path) and lit states instead of plain boxes.
+ */
+
+/* ── Pip scale ─────────────────────────────────────────────── */
+.gc-pips { display: flex; flex-direction: column; gap: 6px; min-width: 9.5rem; }
+.gc-pips-value {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 18px; font-weight: 800; line-height: 1; color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+}
+.gc-pips-row { display: flex; align-items: flex-end; gap: 4px; height: 30px; }
+.gc-pip {
+  flex: 1; height: var(--gc-h, 100%); min-width: 18px;
+  border-radius: 3px 3px 1px 1px;
+  border: 1px solid var(--rule-strong);
+  background: color-mix(in srgb, var(--text-low) 14%, transparent);
+  transition: background-color 120ms, border-color 120ms, transform 120ms;
+  cursor: pointer;
+}
+.gc-pip:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.gc-pip[data-on] { border-color: transparent; background: var(--gc-fill, var(--accent)); box-shadow: 0 0 10px -3px var(--gc-fill, var(--accent)); }
+.gc-pips[data-tone='low'] { --gc-fill: var(--grave); }
+.gc-pips[data-tone='mid'] { --gc-fill: var(--accent); }
+.gc-pips[data-tone='high'] { --gc-fill: var(--win); }
+.gc-pip:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.gc-pip:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ── Toggle chip ───────────────────────────────────────────── */
+.gc-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px 0 7px;
+  border: 1px solid var(--rule-strong); border-radius: 6px;
+  background: transparent; color: var(--text);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.gc-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--text-hi); }
+.gc-chip[data-on] {
+  border-color: var(--accent); color: var(--text-hi);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.gc-chip-box {
+  display: inline-grid; place-items: center; width: 15px; height: 15px; flex: none;
+  border: 1.5px solid var(--rule-strong); border-radius: 4px; color: var(--on-accent);
+}
+.gc-chip[data-on] .gc-chip-box { background: var(--accent); border-color: var(--accent); }
+.gc-chip:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.gc-chip:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ── Choice rail ───────────────────────────────────────────── */
+.gc-rail {
+  display: inline-flex; align-items: stretch; gap: 2px; padding: 2px;
+  border: 1px solid var(--rule-strong); border-radius: 8px;
+  background: color-mix(in srgb, var(--ground) 60%, transparent);
+}
+.gc-rail-opt {
+  position: relative; padding: 6px 13px; border-radius: 6px;
+  font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
+  transition: background-color 120ms, color 120ms;
+}
+.gc-rail-sm .gc-rail-opt { padding: 3px 9px; font-size: 12px; }
+.gc-rail-opt:hover:not(:disabled):not([aria-checked='true']) { color: var(--text-hi); background: color-mix(in srgb, var(--text-low) 12%, transparent); }
+.gc-rail-opt[aria-checked='true'] {
+  color: var(--on-accent); background: var(--accent);
+  box-shadow: 0 4px 14px -6px var(--accent);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+.gc-rail-opt:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.gc-rail-opt:disabled { cursor: not-allowed; opacity: 0.45; }
+.gc-rail[aria-busy='true'] { opacity: 0.7; }
+
+/* ── Stepper ───────────────────────────────────────────────── */
+.gc-stepper {
+  display: inline-flex; align-items: center; height: 30px;
+  border: 1px solid var(--rule-strong); border-radius: 7px;
+  background: color-mix(in srgb, var(--ground) 60%, transparent);
+}
+.gc-stepper > button {
+  display: grid; place-items: center; width: 28px; height: 100%; color: var(--text);
+  transition: color 120ms, background-color 120ms;
+}
+.gc-stepper > button:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); }
+.gc-stepper > button:first-child { border-radius: 6px 0 0 6px; }
+.gc-stepper > button:last-child { border-radius: 0 6px 6px 0; }
+.gc-stepper > button:disabled { opacity: 0.35; cursor: not-allowed; }
+.gc-stepper > button:focus-visible, .gc-stepper > input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.gc-stepper > input {
+  width: 3ch; min-width: 2.6rem; height: 100%; padding: 0 2px; text-align: center;
+  background: transparent; border-inline: 1px solid var(--rule);
+  font-family: 'Big Shoulders Display', var(--font-condensed); font-size: 16px; font-weight: 800; color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+}
+.gc-stepper-suffix { padding: 0 6px 0 4px; font-size: 11px; color: var(--text-low); }
+
+/* ── Toggle panel ──────────────────────────────────────────── */
+.gc-panel {
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--raised) 55%, transparent);
+  transition: border-color 140ms, background-color 140ms;
+}
+.gc-panel[data-on] { border-color: color-mix(in oklab, var(--accent) 60%, var(--rule)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.gc-panel-btn { display: flex; width: 100%; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; }
+.gc-panel-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.gc-panel-btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.gc-switch {
+  position: relative; flex: none; width: 40px; height: 22px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text-low) 25%, transparent); border: 1px solid var(--rule-strong);
+  transition: background-color 140ms, border-color 140ms;
+}
+.gc-switch > i {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text-hi); transition: transform 140ms;
+}
+.gc-panel[data-on] .gc-switch { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px -3px var(--accent); }
+.gc-panel[data-on] .gc-switch > i { transform: translateX(18px); background: var(--on-accent); }
+
+/* ── Code ticket ───────────────────────────────────────────── */
+.gc-ticket {
+  display: inline-flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px;
+  border: 1px dashed color-mix(in oklab, var(--accent) 70%, var(--rule));
+  border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.gc-ticket-code {
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 16px; font-weight: 700;
+  letter-spacing: 0.18em; color: var(--accent);
+}
+.gc-ticket-copy { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--text); }
+.gc-ticket-copy:hover { color: var(--on-accent); background: var(--accent); }
+.gc-ticket-copy:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+
+/* ── Block frame ───────────────────────────────────────────── */
+.gc-block {
+  position: relative; padding: 12px 14px;
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--raised) 45%, transparent);
+}
+/* 07/12: no decorative corner on the block (it read as a stray pink corner on the logo box). */
+.gc-block-title {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 15px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-hi);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-pip, .gc-chip, .gc-rail-opt, .gc-switch, .gc-switch > i, .gc-panel { transition: none; }
+  .gc-pip:hover:not(:disabled) { transform: none; }
+}
+
+/* ── Roster card (a member, a candidate…) ──────────────────── */
+.gc-card {
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 11px;
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
+  transition: border-color 140ms;
+}
+.gc-card:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--rule)); }
+.gc-card::before {
+  content: ''; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--gc-card-edge, var(--rule-strong));
+}
+.gc-card[data-tone='staff'] { --gc-card-edge: var(--accent); }
+.gc-card[data-tone='owner'] { --gc-card-edge: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.gc-card[data-tone='warn'] { --gc-card-edge: var(--grave); }
+.gc-avatar {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: color-mix(in srgb, var(--accent) 22%, var(--raised));
+  font-family: 'Big Shoulders Display', var(--font-condensed); font-size: 15px; font-weight: 800; color: var(--text-hi);
+}
+.gc-icon-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--text-low);
+  transition: color 120ms, background-color 120ms;
+}
+.gc-icon-btn:hover:not(:disabled) { color: var(--text-hi); background: color-mix(in srgb, var(--text-low) 15%, transparent); }
+.gc-icon-btn[data-danger]:hover:not(:disabled) { color: var(--grave); }
+.gc-icon-btn[aria-pressed='true'] { color: var(--accent); }
+.gc-icon-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.gc-tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.gc-tag[data-muted] { color: var(--text); background: color-mix(in srgb, var(--text-low) 14%, transparent); }
+.gc-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-low); }
+.gc-code-input { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* ── Done check ────────────────────────────────────────────── */
+.gc-done {
+  display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; margin-top: 1px;
+  border: 1.5px solid var(--rule-strong); border-radius: 50%; color: var(--on-accent);
+  transition: background-color 120ms, border-color 120ms;
+}
+.gc-done:hover:not(:disabled) { border-color: var(--accent); }
+.gc-done[data-on] { background: var(--win); border-color: var(--win); }
+.gc-done:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+/* Inside a roster card the chips are compact, so a member's three staff roles stay on one line. */
+.gc-card .gc-chip { height: 24px; padding: 0 8px 0 5px; gap: 5px; font-size: 12px; }
+.gc-card .gc-chip-box { width: 13px; height: 13px; }
+.gc-card .gc-label { letter-spacing: 0.04em; }
+
+/* ── Member card (07/12): profile background on the top 40 %, icon centred on it, the rest centred ── */
+.gc-member { height: 100%; min-height: 232px; padding: 0; gap: 0; overflow: hidden; align-items: center; text-align: center; }
+.gc-member::before { display: none; }
+.gc-member-band {
+  position: absolute; inset: 0 0 auto 0; height: 40%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 38%, var(--raised)), var(--raised) 55%, color-mix(in srgb, var(--blue, var(--link)) 26%, var(--raised)));
+  border-bottom: 1px solid var(--rule);
+}
+.gc-member-band > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gc-member-band::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), transparent 45%, color-mix(in srgb, var(--surface) 55%, transparent)); }
+.gc-member[data-tone='warn'] .gc-member-band { border-bottom-color: var(--grave); }
+/* 10/12: above .gc-member-top (z-index 1, later in the card), which covered the corner buttons and took their clicks. */
+.gc-member-corners { position: absolute; inset: 8px 8px auto 8px; display: flex; justify-content: space-between; z-index: 2; }
+.gc-corner-btn {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  color: var(--text-hi); background: color-mix(in srgb, var(--ground) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-hi) 14%, transparent); backdrop-filter: blur(4px);
+  transition: color 120ms, background-color 120ms;
+}
+.gc-corner-btn:hover:not(:disabled) { background: var(--ground); }
+.gc-corner-btn[aria-pressed='true'] { color: var(--accent); }
+.gc-corner-btn[data-danger]:hover:not(:disabled) { color: var(--grave); }
+.gc-corner-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.gc-member-icon {
+  position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); flex: none;
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; overflow: hidden;
+  border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--raised));
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.7);
+  font-family: 'Big Shoulders Display', var(--font-condensed); font-size: 24px; font-weight: 800; color: var(--text-hi);
+}
+.gc-member-icon > img { width: 100%; height: 100%; object-fit: cover; }
+.gc-member-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 0 0 40%; width: 100%; padding: 0 46px 30px; }
+/* 10/12: two buttons in a top corner (captain + owner hand-over): the name keeps clear of them. */
+.gc-member[data-two-corners] .gc-member-top { padding-left: 76px; padding-right: 76px; }
+/* The name sits on the picture: a soft dark blur behind its letters keeps it readable on any background. */
+.gc-member-name {
+  display: flex; min-width: 0; max-width: 100%; align-items: center; gap: 6px;
+  font-family: 'Big Shoulders Display', var(--font-condensed); font-size: 19px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* Counter-audit 10/12 (N15): no profile background, the band is the theme's own gradient — on a light palette (Latte)
+   the name takes the theme's text colour without the dark halo; dark palettes keep white on the halo. */
+.gc-member-band:not(:has(img)) ~ .gc-member-top .gc-member-name {
+  color: light-dark(var(--text-hi), #fff);
+  text-shadow: 0 0 2px light-dark(transparent, rgba(0, 0, 0, 0.95)), 0 0 8px light-dark(transparent, rgba(0, 0, 0, 0.9)), 0 0 16px light-dark(transparent, rgba(0, 0, 0, 0.75)), 0 1px 3px light-dark(transparent, rgba(0, 0, 0, 0.9));
+}
+.gc-member-body { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-width: 0; padding: 36px 12px 12px; }
+
+/* ── Clock field (clock-field.tsx, 07/12): « m:ss » typed, or the captured time as a gold chip ── */
+.cf-input {
+  height: 32px; width: 5.5rem; padding: 0 10px; border-radius: 7px; text-align: center;
+  border: 1px solid var(--rule-strong); background: color-mix(in srgb, var(--ground) 60%, transparent);
+  font: 700 14px var(--font-mono, ui-monospace, monospace); color: var(--text-hi); font-variant-numeric: tabular-nums;
+  transition: border-color 120ms;
+}
+.cf-input::placeholder { color: var(--text-low); font-weight: 500; }
+.cf-input:hover { border-color: color-mix(in oklab, var(--accent) 60%, var(--rule-strong)); }
+.cf-input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.cf-input.cf-invalid { border-color: var(--grave); }
+.cf-chip {
+  display: inline-flex; align-items: center; height: 32px; border-radius: 999px; overflow: hidden;
+  border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.cf-chip-time { padding: 0 10px; height: 100%; font: 800 14px var(--font-mono, ui-monospace, monospace); color: var(--accent); font-variant-numeric: tabular-nums; }
+.cf-chip-x { display: grid; place-items: center; width: 26px; height: 100%; color: var(--text-low); border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.cf-chip-x:hover { color: var(--text-hi); }
+.cf-chip button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }

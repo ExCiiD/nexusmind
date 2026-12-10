@@ -24,7 +24,17 @@ export interface SessionsCtx {
   listState: 'loading' | 'ready' | 'error' | 'unavailable'
   review: SessionsReview | null
   reviewLoading: boolean
+  /** The moments still to rewatch: the ones removed by a member (« Ce n'est pas un moment à revoir ») are left out. */
   moments: Moment[]
+  /** 05/12: removing a moment the engine got wrong (dismissals.ts). Absent where the API is not there. */
+  dismissals?: {
+    can: (m: Moment) => boolean
+    dismiss: (m: Moment, reason: string | null) => Promise<import('./dismissals').DismissOutcome>
+    undo: (id: string) => Promise<boolean>
+    /** Staff only (Cyber D2): the removed moments of the period, and putting one back. */
+    removed: Array<{ moment: Moment; id: string }>
+    restore: ((id: string) => Promise<boolean>) | null
+  }
   /** gameId → recording id on this PC (null: none). */
   recordings: Record<string, string | null>
   /** « Scrim 02/12 » of a session id. */

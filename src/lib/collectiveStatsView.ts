@@ -237,6 +237,10 @@ export type ViewStats = {
   previousSessionSheets?: SessionSheets | null
   /** Contract § 7: the same view without the flex games (source « all » only). */
   withoutFlex?: ViewStats | null
+  /** v2 (10/12): every game the shared filters keep (teamRecapCore), the roles per row, the sheets over every game. */
+  games?: import('./teamRecapCore').TeamGameRecord[]
+  rolesPlayed?: Record<string, Array<{ role: string; games: number }>>
+  allSheets?: SessionSheets | null
 }
 
 interface LotWeek { from: number; games: number; wins: number; kda: number | null; goldPerMin?: number | null; visionPerGame?: number | null }
@@ -251,6 +255,9 @@ export function fromCollective(res: {
   sessionSheets?: SessionSheets | null
   previousSessionSheets?: SessionSheets | null
   withoutFlex?: Parameters<typeof fromCollective>[0] | null
+  games?: import('./teamRecapCore').TeamGameRecord[]
+  rolesPlayed?: Record<string, Array<{ role: string; games: number }>>
+  allSheets?: SessionSheets | null
 }): ViewStats {
   const prev = res.previousTeam && res.previousTeam.games > 0 ? res.previousTeam : null
   return {
@@ -265,6 +272,7 @@ export function fromCollective(res: {
     sessionSheets: res.sessionSheets ?? null,
     previousSessionSheets: res.previousSessionSheets ?? null,
     withoutFlex: res.withoutFlex ? fromCollective(res.withoutFlex) : null,
+    games: res.games, rolesPlayed: res.rolesPlayed, allSheets: res.allSheets ?? null,
   }
 }
 

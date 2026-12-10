@@ -62,7 +62,11 @@ export function SkillSlider({
           {value > 0 ? `${value}/10 — ${scoreLabel}` : t('skillSlider.notRated')}
         </span>
       </div>
-      <Slider value={[value]} onValueChange={([v]) => onChange(v)} max={10} min={1} step={1} aria-label={label} />
+      {/* Audit v2 (07/12): a visible track; unrated, no filled range and a hollow dashed thumb (it no longer reads as 1). */}
+      <Slider value={[value]} onValueChange={([v]) => onChange(v)} max={10} min={1} step={1} aria-label={label}
+        trackClassName="h-2 bg-rule-strong"
+        rangeClassName={value > 0 ? undefined : 'hidden'}
+        thumbClassName={value > 0 ? undefined : 'h-5 w-5 border-2 border-dashed border-ink-low bg-ground'} />
     </div>
   )
 }

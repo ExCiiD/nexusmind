@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@/i18n/config'
@@ -6,30 +6,37 @@ import '@/index.css'
 import { installWebApi } from './api'
 import { CloudGate } from '@/components/Cloud/CloudGate'
 import { Toaster } from '@/components/ui/toaster'
-import { CoachingPage } from '@/pages/Coaching/CoachingPage'
-import { ManagementPage } from '@/pages/Management/ManagementPage'
-import { TeamSessionPage } from '@/pages/TeamSession/TeamSessionPage'
-import { IndividualRedirect, TeamSessionsPage } from '@/pages/TeamSessions/TeamSessionsPage'
-import { TeamSessionByIdPage } from '@/pages/TeamSessions/TeamSessionByIdPage'
-import { SessionsReviewPage } from '@/pages/TeamSessions/SessionsReviewPage'
 import { WebLayout } from './WebLayout'
 import { HomePage } from './pages/HomePage'
-import { MyReviewsPage } from './pages/MyReviewsPage'
 import { ScrimsRedirect } from './pages/ScrimsRedirect'
-import { TeamPage } from './pages/TeamPage'
-import { TeamStatsPage } from './pages/TeamStatsPage'
-import { AccountPage } from './pages/AccountPage'
 import { DownloadLink } from './DownloadButton'
 import { installDiagnostics } from '@/lib/diagnostics'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 import { applyAppearance, getStoredAppearance, loadCustomBackground } from '@/lib/appearance'
+
+// 07/12 (audit v2, web build): the pages load on demand, so the first paint doesn't wait for one 4 MB bundle.
+// WebLayout wraps the page in <Suspense>; the shell stays on screen while a page loads.
+const CoachingPage = lazy(() => import('@/pages/Coaching/CoachingPage').then((m) => ({ default: m.CoachingPage })))
+const ManagementPage = lazy(() => import('@/pages/Management/ManagementPage').then((m) => ({ default: m.ManagementPage })))
+const PlanningPage = lazy(() => import('@/pages/Planning/PlanningPage').then((m) => ({ default: m.PlanningPage })))
+const TeamSessionPage = lazy(() => import('@/pages/TeamSession/TeamSessionPage').then((m) => ({ default: m.TeamSessionPage })))
+const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.TeamSessionsPage })))
+const IndividualRedirect = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.IndividualRedirect })))
+const TeamSessionByIdPage = lazy(() => import('@/pages/TeamSessions/TeamSessionByIdPage').then((m) => ({ default: m.TeamSessionByIdPage })))
+const SessionsReviewPage = lazy(() => import('@/pages/TeamSessions/SessionsReviewPage').then((m) => ({ default: m.SessionsReviewPage })))
+// « Voir le profil » (Coaching › Joueurs, Espace équipe) links to /player/:userId (src/lib/playerProfilePath.ts).
+const PlayerProfilePage = lazy(() => import('@/pages/Profile/PlayerProfilePage').then((m) => ({ default: m.PlayerProfilePage })))
+const MyReviewsPage = lazy(() => import('./pages/MyReviewsPage').then((m) => ({ default: m.MyReviewsPage })))
+const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })))
+const TeamStatsPage = lazy(() => import('./pages/TeamStatsPage').then((m) => ({ default: m.TeamStatsPage })))
+const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })))
 
 // Must run before any shared component calls window.api.
 installWebApi()
 // Last client errors, attached to bug reports only if the user agrees.
 installDiagnostics()
 // Before the first paint, so there's no flash of the default theme.
-applyTheme(getStoredTheme())
+applyTheme(getStoredTheme(), undefined, false)
 applyAppearance(getStoredAppearance(), false)
 // The user's own background lives in IndexedDB (async); shows once loaded.
 void loadCustomBackground()
@@ -51,6 +58,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             {/* #49: scrims are planned in the Planning; old links land there. */}
             <Route path="/scrims" element={<ScrimsRedirect />} />
             <Route path="/management" element={<ManagementPage />} />
+            <Route path="/planning" element={<PlanningPage />} />
             <Route path="/coaching" element={<CoachingPage />} />
             <Route path="/team-sessions" element={<TeamSessionsPage />} />
             <Route path="/team-sessions/individuel" element={<IndividualRedirect />} />
@@ -59,6 +67,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/sessions-review" element={<SessionsReviewPage />} />
             <Route path="/team-session/:calendarEventId" element={<TeamSessionPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/player/:userId" element={<PlayerProfilePage />} />
             <Route path="/team-stats" element={<TeamStatsPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

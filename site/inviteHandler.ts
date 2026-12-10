@@ -2,7 +2,9 @@
  * The showcase site's invite link routes (docs/prod/LIEN_INVITATION.md, 02/12/2026). NOT DEPLOYED: Cyber review, then
  * the user's go.
  *
- *   POST /api/invite/check   { token }                   → { status: 'valid' | 'used' | 'expired' | 'invalid' }
+ *   POST /api/invite/check   { token }                   → { status: 'valid' | 'used' | 'expired' | 'invalid', team?: true }
+ *     (10/12/2026, Cyber IP1: `team: true` only for a valid team-link token, from public.invite_link_is_team: the page
+ *     then says that the group's creator keeps staff access during the beta. Nothing else about the group.)
  *   POST /api/invite/redeem  { token, email, password }  → { result: 'ok' | 'used' | 'expired' | 'invalid' | … }
  *
  * The token arrives in a POST body only (the page reads it from the URL fragment, never sent to a server), is hashed
@@ -80,15 +82,21 @@ export async function handleInvite(req: Request, env: InviteEnv, fetchFn: typeof
   if (path === INVITE_CHECK_PATH) {
     // A malformed token is just invalid: nothing is asked.
     if (!isInviteToken(body.token)) return reply(200, { status: 'invalid' })
-    const res = await fetchFn(`${env.SUPABASE_URL}/rest/v1/rpc/invite_link_status`, {
+    const hash = await sha256Hex(body.token)
+    const apikey = env.SUPABASE_PUBLISHABLE_KEY
+    const rpc = (fn: string) => fetchFn(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
-      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ p_token_hash: await sha256Hex(body.token) }),
+      headers: { apikey, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_token_hash: hash }),
     }).catch(() => null)
+    // Both at once (no extra wait). The team flag is optional: a server without it, or any error, just omits it.
+    const [res, teamRes] = await Promise.all([rpc('invite_link_status'), rpc('invite_link_is_team')])
     if (!res?.ok) return reply(503, { result: 'unavailable' })
     const status: unknown = await res.json().catch(() => null)
     // Fail closed: anything unexpected is « invalid ».
-    return reply(200, { status: typeof status === 'string' && STATUSES.has(status) ? status : 'invalid' })
+    const safe = typeof status === 'string' && STATUSES.has(status) ? status : 'invalid'
+    const team = safe === 'valid' && teamRes?.ok ? (await teamRes.json().catch(() => null)) === true : false
+    return reply(200, team ? { status: safe, team: true } : { status: safe })
   }
 
   if (path === INVITE_REDEEM_PATH) {

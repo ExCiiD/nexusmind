@@ -124,7 +124,8 @@ export function progressRowOf(match: any, timeline: any | null, puuid: string): 
     visionPerMin: round((me.visionScore ?? 0) / minutes, 2),
     goldDiff15, deathsBefore15,
     allies: (info.participants as Participant[]).filter((p) => p.teamId === me.teamId && p.puuid && p.puuid !== puuid).map((p) => p.puuid as string),
-    score: scored?.score != null ? round(scored.score / 10, 1) : null,
+    // 06/12: the raw lobby score (the MVP reads it against the same result, weeklyAwardsCore.resultPercentile).
+    score: scored?.raw != null ? round(scored.raw / 10, 1) : null,
   }
 }
 

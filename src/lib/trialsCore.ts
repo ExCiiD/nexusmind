@@ -129,6 +129,15 @@ export async function addEvaluation(sb: SupabaseClient, candidateId: string, inp
   if (error) fail(error, 'add evaluation')
 }
 
+/** Audit v2 (07/12): a whole evaluation grid in one insert (it was one call a criterion). */
+export async function addEvaluations(sb: SupabaseClient, candidateId: string, inputs: NewTrialEvaluationInput[]): Promise<void> {
+  if (inputs.length === 0) return
+  const { error } = await sb.from('trial_evaluations').insert(inputs.map((input) => ({
+    candidate_id: candidateId, criterion: input.criterion, score: input.score, note: input.note ?? null,
+  })))
+  if (error) fail(error, 'add evaluations')
+}
+
 export async function deleteEvaluation(sb: SupabaseClient, id: string): Promise<void> {
   const { error } = await sb.from('trial_evaluations').delete().eq('id', id)
   if (error) fail(error, 'delete evaluation')

@@ -46,7 +46,7 @@ export async function autoCloseIdleSessions(now = Date.now(), gameRunning = fals
   const sessions = await prisma.session.findMany({
     where: { status: 'active' },
     select: {
-      id: true, date: true, autoStarted: true, objectiveId: true, objectiveIds: true, customObjectives: true, selectedKpiIds: true,
+      id: true, date: true, autoStarted: true, objectiveId: true, objectiveIds: true, customObjectives: true, selectedKpiIds: true, personalReviewId: true,
       games: { select: { gameEndAt: true, win: true } },
     },
   })
@@ -60,7 +60,9 @@ export async function autoCloseIdleSessions(now = Date.now(), gameRunning = fals
       gamesPlayed: s.games.length,
       wins: s.games.filter((g) => g.win).length,
     }
-    const action = autoCloseAction({ ...info, autoStarted: s.autoStarted, hasObjectiveOrKpi: hasObjectiveOrKpi(s) }, now, gameRunning)
+    // 10/12/2026: objectives copied from the personal review are not the player's own choice: an empty automatic session
+    // that only has them is still thrown away.
+    const action = autoCloseAction({ ...info, autoStarted: s.autoStarted, hasObjectiveOrKpi: !s.personalReviewId && hasObjectiveOrKpi(s) }, now, gameRunning)
     if (action === 'keep') continue
     try {
       if (action === 'delete') await deleteSessionCore(s.id)

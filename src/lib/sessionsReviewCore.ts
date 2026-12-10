@@ -24,7 +24,18 @@ import { guestIdOfKey } from './sessionRosterCore'
 
 export type ReviewSource = 'all' | GameSource
 export type ReviewPeriod = 'all' | '30d' | 'split'
-export interface SessionsReviewOptions { source: ReviewSource; period: ReviewPeriod; refresh?: boolean }
+export interface SessionsReviewOptions {
+  source: ReviewSource; period: ReviewPeriod; refresh?: boolean
+  /**
+   * v2 Stats collectives (10/12): the page's shared filters, keyed by the review's player id (user id or guest:<id>):
+   * « compter les sessions d'équipe non planifiées » (default true), « min du roster » over the players still counted,
+   * the role chosen per player, the players « Joueurs » unchecked.
+   */
+  unplanned?: boolean
+  minTogether?: number
+  roles?: Record<string, string>
+  excluded?: string[]
+}
 
 /** A team session of the group (team_sessions), as the review lists it. */
 export interface ReviewSessionMeta {
@@ -34,6 +45,8 @@ export interface ReviewSessionMeta {
   eventKind: string | null
   /** The event's start, else the session's start, else its creation (ms). */
   startsAt: number | null
+  /** 10/12: an unplanned team session (team_sessions.unplanned; false when the column is not there yet). */
+  unplanned?: boolean
 }
 
 /** How many sessions and games a figure is computed on. */

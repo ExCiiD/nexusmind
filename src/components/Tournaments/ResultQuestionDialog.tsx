@@ -10,7 +10,7 @@ import type { Tournament, TournamentBundle, TournamentMatch } from '@/lib/tourna
 import { bracketConfig, branches, endLabel, poolRecord, stageLabel, teamById } from '@/lib/tournamentView'
 import { formatTime } from '@/lib/clockFormat'
 import { useClockMode } from '@/hooks/useClockFormat'
-import { tournamentErrorKey } from './RegularTournamentDialog'
+import { tournamentErrorKey } from './TournamentSetupDialog'
 import { invalidateTournaments } from './useTournaments'
 
 /** The scores a BO allows for a win (« 2–0 », « 2–1 »), ours first. */

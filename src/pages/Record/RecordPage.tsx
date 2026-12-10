@@ -18,6 +18,9 @@ import { toNxmUrl } from '@/lib/mediaCore'
 import { buildPageNumbers, getDateKey, matchesRecordFilters, parseStoredFolders } from '@/lib/recordPageCore'
 import { fmtBytes } from '@/lib/format'
 import { KeepBanner } from './keep/KeepBanner'
+import { LineArt } from '@/components/art/LineArt'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -177,10 +180,13 @@ export function RecordPage() {
     return () => { cancelled = true }
   }, [loadRecords])
 
+  // 10/12 « chargement infini »: the manual scan is cancellable and given up after a stall (useCancellableLoad).
+  const scanLoad = useCancellableLoad({ stallMs: 180_000 })
   const handleScan = async () => {
     setScanning(true)
     try {
-      const result = await window.api.scanRecordings()
+      const result = await scanLoad.run(() => window.api.scanRecordings())
+      if (result === undefined) return
       await loadRecords()
       // Surface what the Riot-history backfill found if it ran — useful
       // feedback for the user (otherwise "0 new orphans" feels broken when
@@ -267,6 +273,22 @@ export function RecordPage() {
     }
     return Array.from(map.entries()).sort(([a], [b]) => b.localeCompare(a))
   }, [pageRecords])
+
+  // Follow-up audit v2 (07/12, user: no frame emptier than its content): a short list fills the page with its cards.
+  const few = pageRecords.length > 0 && pageRecords.length <= 6 && folders.length === 0 && filters.content === 'all'
+  const clipsInGrid = few && !loading && allClips.length === 0
+  const clipsEmptyCell = (
+    <div className="flex min-h-[10rem] flex-col items-center justify-center gap-2 rounded-lg border border-hextech-border-dim/60 bg-hextech-elevated/40 p-3 text-center [grid-column-end:-1]" data-testid="record-clips-zone">
+      <LineArt id="empty-moments" size={96} />
+      <p className="flex items-center gap-1.5 text-sm font-medium text-hextech-text-bright"><Scissors className="h-3.5 w-3.5 text-hextech-gold" />{t('record.clips.empty')}</p>
+      <p className="max-w-sm text-xs text-hextech-text-dim">{t('record.clips.emptyDesc')}</p>
+      {pageRecords[0] && (
+        <Button variant="outline" size="sm" className="mt-1 h-auto min-h-8 gap-1.5 whitespace-normal" onClick={() => navigate(`/record/${pageRecords[0].recordingId}`)}>
+          <Scissors className="h-3.5 w-3.5 shrink-0" />{t('record.clips.openLatest')}
+        </Button>
+      )}
+    </div>
+  )
 
   const folderGroups = useMemo(() =>
     folders.map(f => ({ folder: f, records: filtered.filter(r => f.recordingIds.includes(r.recordingId)) })),
@@ -391,10 +413,12 @@ export function RecordPage() {
     && (filters.content !== 'all' || allClips.length === 0)
 
   return (
-    <div className="animate-fade-in pb-20" style={{ minHeight: 'calc(100vh - 3.25rem)' }}>
+    // Audit v2 (07/12): the page fits the window (h-full column); the list scrolls inside its own panel and the
+    // clips zone takes what is left below the cards, so a short list leaves no empty band.
+    <div className="animate-fade-in flex h-full min-h-0 flex-col">
 
       {/* ── Header ── */}
-      <div className="flex items-center gap-3 pb-4">
+      <div className="flex shrink-0 items-center gap-3 pb-4">
         <h1 className="font-display text-xl font-bold text-hextech-gold-bright shrink-0">{t('record.title')}</h1>
         <span className="text-xs text-hextech-text-dim bg-hextech-elevated border border-hextech-border-dim rounded px-2 py-0.5 shrink-0">
           {filters.content === 'clips'
@@ -413,10 +437,14 @@ export function RecordPage() {
         <Button variant="outline" size="sm" onClick={handleScan} disabled={scanning} className="gap-1.5 h-7 text-xs">
           {scanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}{t('record.scan')}
         </Button>
+        <CancelLoadButton busy={scanLoad.busy} onCancel={scanLoad.cancel} />
       </div>
 
       {/* Lot 23: the replays of the patch that ends, to keep as videos (off while REPLAY_KEEP_ENABLED is false). */}
-      <KeepBanner />
+      <div className="shrink-0"><KeepBanner /></div>
+
+      <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-1" data-testid="record-list-scroll">
+      <div className={cn('flex min-h-full flex-col', selectedIds.size > 0 && 'pb-20')}>
 
       {/* ── Filters panel ── */}
       {showFilters && (
@@ -474,7 +502,7 @@ export function RecordPage() {
       )}
       {isEmpty && (
         <Card><CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-          <Film className="h-10 w-10 opacity-30 text-hextech-text-dim" />
+          <LineArt id="empty-games" size={112} className="mb-1" />
           <p className="text-sm font-medium text-hextech-text-bright">{t('record.empty.title')}</p>
           <p className="text-xs text-hextech-text-dim max-w-xs">{t('record.empty.desc')}</p>
           <Button variant="outline" size="sm" onClick={handleScan} disabled={scanning} className="gap-2 mt-2">
@@ -484,7 +512,7 @@ export function RecordPage() {
       )}
       {noMatch && (
         <Card><CardContent className="flex flex-col items-center gap-3 py-8 text-center">
-          <Filter className="h-8 w-8 opacity-30 text-hextech-text-dim" />
+          <LineArt id="empty-search" size={96} />
           <p className="text-sm font-medium text-hextech-text-bright">{t('record.noMatch')}</p>
           <Button variant="ghost" size="sm" onClick={() => { const r: Filters = { content: 'all', mode: 'all', review: 'all', source: 'all' }; setFilters(r); saveFilters(r) }}>{t('record.filters.reset')}</Button>
         </CardContent></Card>
@@ -494,7 +522,7 @@ export function RecordPage() {
       {!loading && filters.content === 'clips' && (
         allClips.length === 0 ? (
           <Card><CardContent className="flex flex-col items-center gap-3 py-8 text-center">
-            <Scissors className="h-8 w-8 opacity-30 text-hextech-text-dim" />
+            <LineArt id="empty-moments" size={96} />
             <p className="text-sm font-medium text-hextech-text-bright">{t('record.clips.empty')}</p>
             <p className="text-xs text-hextech-text-dim max-w-xs">{t('record.clips.emptyDesc')}</p>
           </CardContent></Card>
@@ -552,11 +580,12 @@ export function RecordPage() {
           onDelete={handleDelete}
           onRemoveFromFolder={(recordingId) => handleRemoveFromFolder(folder.id, recordingId)}
           onTryLink={handleBackfillOne}
+          few={few}
         />
       ))}
 
       {/* ── Date groups ── */}
-      {!loading && filters.content !== 'clips' && dateGroups.map(([dateKey, recs]) => (
+      {!loading && filters.content !== 'clips' && dateGroups.map(([dateKey, recs], gi) => (
         <RecordGroupSection
           key={dateKey}
           label={<span className="capitalize">{formatDateLabel(dateKey)}</span>}
@@ -569,6 +598,8 @@ export function RecordPage() {
           onOpen={handleOpen}
           onDelete={handleDelete}
           onTryLink={handleBackfillOne}
+          few={few}
+          trailing={clipsInGrid && gi === dateGroups.length - 1 ? clipsEmptyCell : undefined}
         />
       ))}
 
@@ -624,10 +655,10 @@ export function RecordPage() {
         </div>
       )}
 
-      {/* ── Clips section (only in 'all' mode — keeps records as the primary list) ── */}
-      {!loading && filters.content === 'all' && allClips.length > 0 && (
-        <div className="pt-6 space-y-3">
-          <div className="flex items-center gap-2">
+      {/* ── Clips section (only in 'all' mode — keeps records as the primary list). It fills the rest of the panel. ── */}
+      {!loading && filters.content === 'all' && !isEmpty && !clipsInGrid && (
+        <div className="flex min-h-[11rem] flex-1 flex-col gap-3 rounded-lg border border-hextech-border-dim/60 bg-hextech-elevated/40 p-3" data-testid="record-clips-zone">
+          <div className="flex shrink-0 items-center gap-2">
             <Scissors className="h-4 w-4 text-hextech-gold" />
             <h2 className="text-sm font-semibold text-hextech-text-bright">
               {t('record.filters.clips')}
@@ -636,6 +667,18 @@ export function RecordPage() {
               </span>
             </h2>
           </div>
+          {allClips.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+              <LineArt id="empty-moments" size={64} />
+              <p className="text-sm font-medium text-hextech-text-bright">{t('record.clips.empty')}</p>
+              <p className="max-w-sm text-xs text-hextech-text-dim">{t('record.clips.emptyDesc')}</p>
+              {pageRecords[0] && (
+                <Button variant="outline" size="sm" className="mt-1 gap-1.5" onClick={() => navigate(`/record/${pageRecords[0].recordingId}`)}>
+                  <Scissors className="h-3.5 w-3.5" />{t('record.clips.openLatest')}
+                </Button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {allClips.map((clip) => (
               <ClipCard key={clip.clipId} clip={clip} onOpen={() => navigate(`/record/${clip.recordingId}?clipId=${clip.clipId}`)} onDelete={async () => {
@@ -648,8 +691,11 @@ export function RecordPage() {
               }} />
             ))}
           </div>
+          )}
         </div>
       )}
+      </div>
+      </div>
 
       {/* ── Bulk action bar ── */}
       {selectedIds.size > 0 && (
@@ -715,16 +761,20 @@ interface RecordGroupSectionProps {
   onDelete: (r: RecordEntry) => void
   onRemoveFromFolder?: (recordingId: string) => void
   onTryLink?: (recordingId: string) => void
+  /** Few recordings (≤ 6): bigger cards on 3 columns, so a short list fills the page (follow-up audit v2 07/12). */
+  few?: boolean
+  /** The last grid cell(s): « Aucun clip » next to the cards of a short list. */
+  trailing?: React.ReactNode
 }
 
-function RecordGroupSection({ label, records, selectedIds, collapsed, onToggleCollapse, onToggleGroupSelect, onToggleCard, onOpen, onDelete, onRemoveFromFolder, onTryLink }: RecordGroupSectionProps) {
+function RecordGroupSection({ label, records, selectedIds, collapsed, onToggleCollapse, onToggleGroupSelect, onToggleCard, onOpen, onDelete, onRemoveFromFolder, onTryLink, few, trailing }: RecordGroupSectionProps) {
   const ids = records.map(r => r.recordingId)
   const allSelected = ids.length > 0 && ids.every(id => selectedIds.has(id))
   const someSelected = ids.some(id => selectedIds.has(id))
   const { t } = useTranslation()
 
   return (
-    <div className="mb-6">
+    <div className={cn('mb-6', few && !collapsed && 'flex min-h-0 flex-1 flex-col')}>
       {/* Group header */}
       <div className="flex items-center gap-3 mb-3">
         <Checkbox checked={allSelected} indeterminate={someSelected && !allSelected} onChange={onToggleGroupSelect} label={t('record.select.group')} />
@@ -742,7 +792,7 @@ function RecordGroupSection({ label, records, selectedIds, collapsed, onToggleCo
         records.length === 0 ? (
           <p className="text-xs text-hextech-text-dim/50 pl-7 py-2">{t('record.folder.empty')}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className={cn('grid grid-cols-2 gap-3 md:grid-cols-3', few ? 'flex-1 auto-rows-fr' : 'lg:grid-cols-4 xl:grid-cols-5')}>
             {records.map(r => (
               <RecordCard
                 key={r.recordingId}
@@ -755,6 +805,7 @@ function RecordGroupSection({ label, records, selectedIds, collapsed, onToggleCo
                 onTryLink={onTryLink}
               />
             ))}
+            {trailing}
           </div>
         )
       )}
@@ -784,7 +835,7 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
   return (
     <div
       className={cn(
-        'group relative rounded-lg border bg-hextech-elevated transition-colors overflow-hidden',
+        'group relative flex flex-col rounded-lg border bg-hextech-elevated transition-colors overflow-hidden',
         isSelected ? 'border-hextech-gold/60 ring-1 ring-hextech-gold/30' : 'border-hextech-border-dim hover:border-hextech-gold/40',
       )}
       onMouseLeave={() => setConfirmDelete(false)}
@@ -792,27 +843,32 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
       {/* Checkbox — always visible */}
       <Checkbox checked={isSelected} onChange={onToggleSelect} className="absolute top-1.5 left-1.5 z-20 shadow-md" label={t('record.select.recording', { name: r.champion })} />
 
-      {/* Delete button — on hover */}
+      {/* Top-right row: source / clip badges, then the delete button (on hover), side by side: nothing covers a badge. */}
+      <div className="absolute top-1.5 right-1.5 z-20 flex items-center gap-1">
+        {r.youtubeUrl && <span className="rounded bg-red-600/80 px-1 py-0.5 text-[9px] font-bold text-white flex items-center gap-0.5"><Youtube className="h-2.5 w-2.5" /> YT</span>}
+        {r.clipCount > 0 && <span className="rounded bg-hextech-gold/80 px-1 py-0.5 text-[9px] font-bold text-hextech-dark flex items-center gap-0.5"><Scissors className="h-2 w-2" /> {r.clipCount}</span>}
       <button
         onClick={() => confirmDelete ? onDelete(r) : setConfirmDelete(true)}
         title={confirmDelete ? t('record.card.confirmHint') : t('record.card.delete')}
+        aria-label={confirmDelete ? t('record.card.confirmHint') : t('record.card.delete')}
         className={cn(
-          'absolute top-1.5 right-1.5 z-20 transition-all flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-medium backdrop-blur-sm',
+          'transition-all flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-medium backdrop-blur-sm',
           confirmDelete
             ? 'opacity-100 bg-red-600/90 text-white border border-red-500'
             : 'opacity-0 group-hover:opacity-100 bg-black/60 text-white/70 border border-white/20 hover:bg-red-600/80 hover:text-white hover:border-red-500',
         )}
       >
         <Trash2 className="h-2.5 w-2.5" />
-        {confirmDelete ? t('record.card.confirm') : t('common.delete')}
+        {confirmDelete && t('record.card.confirm')}
       </button>
+      </div>
 
       {/* Thumbnail */}
       <div
         role="button"
         tabIndex={0}
         aria-label={t('record.select.open', { name: r.champion })}
-        className="relative w-full cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative w-full flex-1 cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         style={{ paddingTop: '56.25%' }}
         onClick={() => onOpen(r)}
         onKeyDown={onActivateKey(() => onOpen(r))}
@@ -824,12 +880,6 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
         </div>
         {!r.isOrphaned && <div className={`absolute inset-y-0 left-0 w-1 ${r.win ? 'bg-hextech-teal' : 'bg-[#E24C3A]'}`} />}
-
-        {/* Badges top-right of thumbnail */}
-        <div className="absolute top-1.5 right-8 flex items-center gap-1">
-          {r.youtubeUrl && <span className="rounded bg-red-600/80 px-1 py-0.5 text-[9px] font-bold text-white flex items-center gap-0.5"><Youtube className="h-2.5 w-2.5" /> YT</span>}
-          {r.clipCount > 0 && <span className="rounded bg-hextech-gold/80 px-1 py-0.5 text-[9px] font-bold text-hextech-dark flex items-center gap-0.5"><Scissors className="h-2 w-2" /> {r.clipCount}</span>}
-        </div>
 
         {/* Bottom overlay */}
         <div className="absolute bottom-0 left-0 right-0 px-2 pb-1.5">
@@ -844,7 +894,7 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
             </div>
             {!r.isOrphaned && (
               <span className={`text-[10px] font-bold leading-none px-1.5 py-0.5 rounded shrink-0 ${r.win ? 'bg-hextech-teal/90 text-white' : 'bg-[#E24C3A]/90 text-white'}`}>
-                {r.win ? 'W' : 'L'}
+                {r.win ? t('record.card.winShort') : t('record.card.lossShort')}
               </span>
             )}
           </div>
@@ -852,7 +902,7 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
       </div>
 
       {/* Footer */}
-      <div className="px-2 py-1.5 h-[3.25rem] flex flex-col justify-between overflow-hidden">
+      <div className="px-2 py-1.5 h-[3.25rem] shrink-0 flex flex-col justify-between overflow-hidden">
         {!r.isOrphaned ? (
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-mono text-hextech-text-bright">{r.kills}/{r.deaths}/{r.assists}</span>

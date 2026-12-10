@@ -46,6 +46,7 @@ import {
   type EditorCtx,
 } from './LftPopups'
 import type { LftCardFrame, LftContent, LftDesign, LftPlayerView } from './types'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 const roleRank = (m: TeamMember) => {
   const r = asLftRole(m.role)
@@ -357,6 +358,7 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
       popupId={popup?.id ?? null}
       reload={ranks.available ? () => { void ranks.reload(); setPeakTick((n) => n + 1) } : null}
       reloading={ranks.loading}
+      cancelReload={'cancel' in ranks ? ranks.cancel : undefined}
     />
   )
 
@@ -466,7 +468,7 @@ export function LftDialog({ team, open, onOpenChange, soloRank, lookingFor }: Lf
 
 // ── The bar (a rail beyond 1600 px) ────────────────────────────────────────
 
-function EditorBar({ draft, set, setDesign, compact, rail, openBar, popupId, reload, reloading }: {
+function EditorBar({ draft, set, setDesign, compact, rail, openBar, popupId, reload, reloading, cancelReload }: {
   draft: Draft
   set: (patch: Partial<Draft>) => void
   setDesign: (patch: Partial<LftDesign>) => void
@@ -476,6 +478,8 @@ function EditorBar({ draft, set, setDesign, compact, rail, openBar, popupId, rel
   popupId: string | null
   reload: (() => void) | null
   reloading: boolean
+  /** 10/12: stops a running ranks refresh. */
+  cancelReload?: () => void
 }) {
   const { t } = useTranslation()
   const d = draft.design
@@ -533,6 +537,7 @@ function EditorBar({ draft, set, setDesign, compact, rail, openBar, popupId, rel
           <span className={cn(!rail && 'hidden 2xl:inline')}>{t('team.lft.ranks.refresh')}</span>
         </button>
       )}
+      {!compact && reload && cancelReload && <CancelLoadButton busy={reloading} onCancel={cancelReload} className="h-8" />}
     </>
   )
   if (rail) return <div className="flex flex-col gap-2.5">{items}</div>

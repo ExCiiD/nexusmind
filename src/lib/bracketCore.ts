@@ -12,16 +12,23 @@
  *  - Pools: only our matches are followed (P10); the manager says « qualifiés » and the bracket starts at firstStage.
  *  - Rounds are counted from the end (0 = final, 1 = semi, 2 = quarters, 3 = « 8e de finale » …): the user's menu
  *    « 64e … finale », whatever the bracket's size. In the lower bracket, beyond the quarters: « Tour n » from its start.
+ *
+ * Tournois v2 (05/12, DECISIONS « Tournois v2 »): any number of teams (odd too). The bracket is the power of 2 at or
+ * above it (bracketSizeFor) and the missing teams are byes, given in the first round (upper round 1): a team with a
+ * bye starts in round 2 (firstStage(cfg, { bye: true })). Places count only the real teams (« Top 5-6 » with 6 teams,
+ * not « Top 5-8 »). One format per phase (pools BO1, bracket BO3, final BO5 …): boForStage.
  */
 
 export type BracketFormat = 'single' | 'double'
-export const BRACKET_SIZES = [4, 8, 16, 32, 64, 128] as const
+export const BRACKET_SIZES = [2, 4, 8, 16, 32, 64, 128] as const
 export type BracketSize = (typeof BRACKET_SIZES)[number]
 
 export interface BracketConfig {
   format: BracketFormat
-  /** Teams in the bracket (the power of 2 above the number of teams). */
+  /** Teams in the bracket (the power of 2 at or above the number of teams). */
   size: BracketSize
+  /** The real number of teams (size − teamCount byes); the bracket's size when left out. */
+  teamCount?: number
   /** Double elimination: the grand final is played again when the lower-bracket team wins it (P4, off by default). */
   grandFinalReset: boolean
   /** Single elimination: the two semi-final losers play for third place (P5). */
@@ -44,6 +51,22 @@ export type Next =
 
 const log2 = (n: number) => Math.round(Math.log2(n))
 
+/** The bracket for that many teams: the power of 2 at or above it (2 … 128). */
+export function bracketSizeFor(teams: number): BracketSize {
+  const n = Math.max(2, Math.min(128, Math.ceil(Number.isFinite(teams) ? teams : 2)))
+  return (BRACKET_SIZES.find((s) => s >= n) ?? 128) as BracketSize
+}
+
+/** The real teams of a bracket (its size when the count is unknown or does not fit). */
+export function teamsOf(cfg: Pick<BracketConfig, 'size' | 'teamCount'>): number {
+  const n = cfg.teamCount
+  // A count the size does not fit (a bracket twice too big) reads as a full bracket.
+  return n && Number.isInteger(n) && n > cfg.size / 2 && n <= cfg.size ? n : cfg.size
+}
+
+/** The byes of the first round: size − teams. */
+export const byeCount = (cfg: Pick<BracketConfig, 'size' | 'teamCount'>): number => cfg.size - teamsOf(cfg)
+
 /** Rounds of the upper (or single-elimination) bracket: 3 for 8 teams (quarters, semi, final). */
 export const upperRounds = (size: BracketSize): number => log2(size)
 /** Rounds of the lower bracket: 4 for 8 teams (Tour 1, quarters, semi, final), as in the user's example. */
@@ -54,9 +77,30 @@ export function lowerRoundMatches(size: BracketSize, j: number): number {
   return j === 1 ? size / 4 : size / 2 ** (Math.ceil(j / 2) + 1)
 }
 
-/** The first bracket match (the upper bracket in double elimination). */
-export function firstStage(cfg: BracketConfig): Stage {
-  return { phase: cfg.format === 'double' ? 'upper' : 'single', roundFromEnd: upperRounds(cfg.size) - 1 }
+/** The first bracket match (the upper bracket in double elimination); a team with a bye starts one round later. */
+export function firstStage(cfg: BracketConfig, opts: { bye?: boolean } = {}): Stage {
+  const first = upperRounds(cfg.size) - 1
+  const e = opts.bye && byeCount(cfg) > 0 && first > 0 ? first - 1 : first
+  return { phase: cfg.format === 'double' ? 'upper' : 'single', roundFromEnd: e }
+}
+
+/**
+ * The teams knocked out in each lower round (index j − 1), counting the byes: upper round 1 has teams − size/2 real
+ * matches, its losers enter lower round 1; a lower round with fewer teams than its slots gives byes too.
+ */
+export function lowerEliminations(cfg: Pick<BracketConfig, 'size' | 'teamCount'>): number[] {
+  const size = cfg.size
+  const rounds = lowerRounds(size)
+  const out: number[] = []
+  let survivors = 0
+  for (let j = 1; j <= rounds; j++) {
+    const dropIns = j === 1 ? teamsOf(cfg) - size / 2 : j % 2 === 0 ? size / 2 ** (j / 2 + 1) : 0
+    const entrants = survivors + dropIns
+    const eliminated = Math.max(0, entrants - lowerRoundMatches(size, j))
+    out.push(eliminated)
+    survivors = entrants - eliminated
+  }
+  return out
 }
 
 /** Whether a stage exists in that bracket (a stage typed by the manager is checked before the engine reads it). */
@@ -67,7 +111,7 @@ export function isValidStage(cfg: BracketConfig, stage: Stage): boolean {
     case 'third_place': return cfg.format === 'single' && cfg.thirdPlaceMatch
     case 'upper': return cfg.format === 'double' && Number.isInteger(stage.roundFromEnd) && stage.roundFromEnd >= 0 && stage.roundFromEnd < upperRounds(cfg.size)
     case 'lower': return cfg.format === 'double' && Number.isInteger(stage.roundFromEnd) && stage.roundFromEnd >= 0 && stage.roundFromEnd < lowerRounds(cfg.size)
-    case 'grand_final': return cfg.format === 'double' && (!stage.reset || cfg.grandFinalReset)
+    case 'grand_final': return cfg.format === 'double' && lowerRounds(cfg.size) > 0 && (!stage.reset || cfg.grandFinalReset)
   }
 }
 
@@ -87,12 +131,14 @@ export function nextStage(cfg: BracketConfig, stage: Stage, outcome: Outcome): N
       if (win) return e === 0 ? { kind: 'champion' } : match({ phase: 'single', roundFromEnd: e - 1 })
       if (e === 0) return out(2, 2)
       if (e === 1 && cfg.thirdPlaceMatch) return match({ phase: 'third_place' })
-      return out(2 ** e + 1, 2 ** (e + 1))
+      return out(2 ** e + 1, Math.min(2 ** (e + 1), teamsOf(cfg)))
     }
     case 'third_place':
       return win ? out(3, 3) : out(4, 4)
     case 'upper': {
       const e = stage.roundFromEnd
+      // A 2-team « double elimination » has no lower bracket: the final decides.
+      if (lowerRounds(cfg.size) === 0) return win ? { kind: 'champion' } : out(2, 2)
       if (win) return e === 0 ? match({ phase: 'grand_final', fromLower: false, reset: false }) : match({ phase: 'upper', roundFromEnd: e - 1 })
       const r = upperRounds(cfg.size) - e // 1-based from the start
       const j = r === 1 ? 1 : 2 * (r - 1)
@@ -102,10 +148,11 @@ export function nextStage(cfg: BracketConfig, stage: Stage, outcome: Outcome): N
       const e = stage.roundFromEnd
       if (win) return e === 0 ? match({ phase: 'grand_final', fromLower: true, reset: false }) : match({ phase: 'lower', roundFromEnd: e - 1 })
       const j = lowerRounds(cfg.size) - e
-      let before = 0
-      for (let i = 1; i < j; i++) before += lowerRoundMatches(cfg.size, i)
-      const here = lowerRoundMatches(cfg.size, j)
-      return out(cfg.size - before - here + 1, cfg.size - before)
+      const elim = lowerEliminations(cfg)
+      const before = elim.slice(0, j - 1).reduce((a, x) => a + x, 0)
+      const here = Math.max(1, elim[j - 1] ?? 1)
+      const last = teamsOf(cfg) - before
+      return out(Math.max(3, last - here + 1), last)
     }
     case 'grand_final': {
       if (stage.reset) return win ? { kind: 'champion' } : out(2, 2)
@@ -151,6 +198,44 @@ export function stageName(cfg: BracketConfig, stage: Stage):
 export type BestOf = 'bo1' | 'bo3' | 'bo5'
 export const winsNeeded = (bo: BestOf): number => (bo === 'bo1' ? 1 : bo === 'bo3' ? 2 : 3)
 export const maxGames = (bo: BestOf): number => (bo === 'bo1' ? 1 : bo === 'bo3' ? 3 : 5)
+export const BEST_OFS: readonly BestOf[] = ['bo1', 'bo3', 'bo5']
+export const isBestOf = (x: unknown): x is BestOf => x === 'bo1' || x === 'bo3' || x === 'bo5'
+
+/** The phases a tournament gives a format to (tournaments.bo_by_phase). */
+export type BoPhase = 'pool' | 'bracket' | 'semi' | 'final' | 'grand_final' | 'third_place'
+export const BO_PHASES: readonly BoPhase[] = ['pool', 'bracket', 'semi', 'final', 'grand_final', 'third_place']
+export type BoByPhase = Partial<Record<BoPhase, BestOf>>
+
+/**
+ * The format of a stage: the pools read « pool »; the final (single, or the winner bracket's) « final »; its semi
+ * « semi »; the grand final « grand_final », else « final »; the third-place match « third_place », else « semi »; every
+ * other bracket round (the lower bracket's included) « bracket ». A phase left out falls back to « bracket », then to
+ * the tournament's default.
+ */
+export function boForStage(map: BoByPhase | null | undefined, stage: Stage | null | undefined, fallback: BestOf): BestOf {
+  const m = map ?? {}
+  const pick = (...keys: BoPhase[]): BestOf => {
+    for (const k of keys) if (isBestOf(m[k])) return m[k]!
+    return fallback
+  }
+  if (!stage) return pick('bracket')
+  switch (stage.phase) {
+    case 'pool': return pick('pool')
+    case 'grand_final': return pick('grand_final', 'final', 'bracket')
+    case 'third_place': return pick('third_place', 'semi', 'bracket')
+    case 'single': case 'upper':
+      return stage.roundFromEnd === 0 ? pick('final', 'bracket') : stage.roundFromEnd === 1 ? pick('semi', 'bracket') : pick('bracket')
+    case 'lower': return pick('bracket')
+  }
+}
+
+/** A stored map, cleaned: only the known phases and formats (anything else from the base is dropped). */
+export function cleanBoByPhase(raw: unknown): BoByPhase | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: BoByPhase = {}
+  for (const k of BO_PHASES) { const v = (raw as Record<string, unknown>)[k]; if (isBestOf(v)) out[k] = v }
+  return Object.keys(out).length ? out : null
+}
 
 /**
  * A series' result from the games counted (the same rule as the server's private.tournament_match_tally): one side
@@ -165,10 +250,18 @@ export function seriesResult(bo: BestOf, wins: number, losses: number): 'win' | 
 }
 
 /** The trophy room's reward for a final place: trophy (1), medal (2, 3), « Top x » beyond (shared places: « Top 5-6 », P6). */
+/**
+ * Counter-audit N18 (10/12): a place range closing at this value is open-ended (« Éliminée en poule », place not
+ * given: tournamentView.poolsOutPlace). It is never a podium nor a best place, and it sorts after every known place.
+ */
+export const OPEN_PLACE = 512
+export const isOpenPlace = (placeFrom: number, placeTo: number | null | undefined) => (placeTo ?? placeFrom) >= OPEN_PLACE && (placeTo ?? placeFrom) > placeFrom
+
 export function rewardOf(placeFrom: number, placeTo: number = placeFrom): { tier: 'trophy' | 'medal' | 'top'; label: string } {
   if (placeFrom === 1) return { tier: 'trophy', label: '1' }
   if (placeFrom <= 3 && placeTo === placeFrom) return { tier: 'medal', label: String(placeFrom) }
-  return { tier: 'top', label: placeTo > placeFrom ? `${placeFrom}-${placeTo}` : String(placeFrom) }
+  // 512 closes an open range (out in the pools, place unknown): « 9+ ».
+  return { tier: 'top', label: placeTo >= 512 && placeTo > placeFrom ? `${placeFrom}+` : placeTo > placeFrom ? `${placeFrom}-${placeTo}` : String(placeFrom) }
 }
 
 /**

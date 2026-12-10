@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { useCollab } from '@/hooks/useCollab'
 import { useTeamSection } from '@/components/team/TeamSection'
@@ -15,6 +16,7 @@ import { TeamSessionHistoryView } from './TeamSessionHistoryView'
  * view, with the group picked in the section (its staff rights and fundamentals).
  */
 export function TeamSessionByIdPage() {
+  const { t } = useTranslation()
   const { sessionId } = useParams<{ sessionId: string }>()
   const { myUserId, nameOf, loading } = useCollab()
   const { group } = useTeamSection()
@@ -37,7 +39,7 @@ export function TeamSessionByIdPage() {
         calendarEventId={null}
         canManage={canManage}
         nameOf={nameOf}
-        objectiveLabel={(id) => all.find((f) => f.id === id)?.label ?? id}
+        objectiveLabel={(id) => all.find((f) => f.id === id)?.label ?? t('teamSessions.objectiveUnknown')}
       />
     </div>
   )

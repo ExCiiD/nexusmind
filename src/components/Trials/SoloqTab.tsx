@@ -8,6 +8,8 @@ import { soloqSummary } from '@/lib/trialSoloqCore'
 import { tryoutsErrorKey } from '@/lib/tryoutsView'
 import type { SoloqGameRow, SoloqGamesResult, TrialCandidate } from '@/lib/trials'
 import { nf } from '@/lib/format'
+import { useCancellableLoad } from '@/hooks/useCancellableLoad'
+import { CancelLoadButton } from '@/components/ui/cancel-load-button'
 
 const fmtDuration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -30,11 +32,15 @@ export function SoloqTab({ candidate, locale, canResolve, onResolved }: {
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
+  // 10/12 « chargement infini »: cancellable, given up after a stall (useCancellableLoad).
+  const fetcher = useCancellableLoad()
+  const fetchRun = fetcher.run
   const load = useCallback(async (offset: number, refresh = false) => {
     setState(offset === 0 ? 'loading' : 'more'); setError(null)
     try {
-      const r = await window.api.trialsSoloqGames(candidate.id, { offset, refresh })
+      const r = await fetchRun(() => window.api.trialsSoloqGames(candidate.id, { offset, refresh }))
       if (!alive.current) return
+      if (r === undefined) { setState('ready'); return }
       setRows((cur) => (offset === 0 ? r.games : [...cur, ...r.games]))
       setNext(r.hasMore ? r.nextOffset : null)
       setMeta({ unreadable: r.unreadable, fetchedAt: r.fetchedAt })
@@ -44,7 +50,7 @@ export function SoloqTab({ candidate, locale, canResolve, onResolved }: {
       setError({ key: tryoutsErrorKey(err), noAccount: /NO_RIOT_ACCOUNT/.test((err as Error)?.message ?? '') })
       setState('error')
     }
-  }, [candidate.id])
+  }, [candidate.id, fetchRun])
   useEffect(() => { setRows([]); setNext(null); void load(0) }, [load])
   // After « Chercher plus », the keyboard lands on the first new row instead of falling back to the page.
   useEffect(() => { if (focusFrom.current != null && state === 'ready') { body.current?.rows[focusFrom.current]?.focus(); focusFrom.current = null } }, [rows.length, state])
@@ -129,6 +135,7 @@ export function SoloqTab({ candidate, locale, canResolve, onResolved }: {
         <span className="flex items-center gap-2 text-xs text-ink-low">
           {t('tryouts.soloq.shown', { count: rows.length })}{meta && ` · ${t('tryouts.soloq.updated', { minutes: ago })}`}
           <Button variant="ghost" size="sm" className="h-6 px-1.5" aria-label={t('tryouts.soloq.refresh')} title={t('tryouts.soloq.refresh')} onClick={() => { setRows([]); setNext(null); void load(0, true) }}><RefreshCw className="h-3.5 w-3.5" /></Button>
+          <CancelLoadButton compact busy={fetcher.busy} onCancel={fetcher.cancel} />
         </span>
       </div>
     </div>

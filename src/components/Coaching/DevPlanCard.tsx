@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, Loader2, Plus, Trash2 } from 'lucide-react'
+import { Check, ClipboardList, Loader2, MoreHorizontal, Plus, Send, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DoneCheck } from '@/components/ui/game-controls'
+import './DevPlanCard.css'
 import { useToast } from '@/hooks/useToast'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
@@ -96,15 +99,16 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare, hideCheckins 
           </div>
         ) : (
           <div className="mt-2 space-y-3">
-            <div className={mode === 'staff' ? '' : 'space-y-2'}>
+            {/* 07/12: the staff sees the axes as cards side by side, the « add an axis » card among them. */}
+            <div className={mode === 'staff' ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-2'}>
               {plan.axes.map((axis) => (
                 <AxisRow key={axis.id} axis={axis} mode={mode} label={labelOf(axis.fundamentalId)} onChanged={load} />
               ))}
-              {plan.axes.length === 0 && <p className="text-sm text-ink">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
+              {plan.axes.length === 0 && mode !== 'staff' && <p className="text-sm text-ink">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
+              {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
+                <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
+              )}
             </div>
-            {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
-              <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
-            )}
             {!hideCheckins && <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />}
           </div>
         )}
@@ -133,21 +137,22 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare, hideCheckins 
               <span className="flex flex-wrap items-center gap-2">
                 {(plan.periodStart || plan.periodEnd) && (
                   <span className="text-xs text-hextech-text-dim">
-                    {plan.periodStart ?? '…'} → {plan.periodEnd ?? '…'}
+                    {/* Audit v2 (07/12): « 27 nov. → 27 déc. », not the ISO dates. */}
+                    {periodDay(plan.periodStart, i18n.language)} → {periodDay(plan.periodEnd, i18n.language)}
                   </span>
                 )}
                 {endedBadge}
               </span>
             </div>
-            <div className={mode === 'staff' ? '' : 'space-y-2'}>
+            <div className={mode === 'staff' ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-2'}>
               {plan.axes.map((axis) => (
                 <AxisRow key={axis.id} axis={axis} mode={mode} label={labelOf(axis.fundamentalId)} onChanged={load} />
               ))}
-              {plan.axes.length === 0 && <p className="text-sm text-hextech-text-dim">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
+              {plan.axes.length === 0 && mode !== 'staff' && <p className="text-sm text-hextech-text-dim">{t('devPlan.noAxes', { defaultValue: 'No axis this quarter.' })}</p>}
+              {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
+                <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
+              )}
             </div>
-            {mode === 'staff' && phase === 'current' && plan.axes.length < 3 && (
-              <AddAxisForm planId={plan.id} usedPositions={plan.axes.map((a) => a.position)} allFundamentals={allFundamentals} onAdded={load} />
-            )}
             {!hideCheckins && <CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode={mode} onAdded={load} />}
           </>
         )}
@@ -156,11 +161,21 @@ export function DevPlanCard({ groupId, playerId, mode, meta, bare, hideCheckins 
   )
 }
 
+/** A plan's period bound (« 2026-11-27 ») as the reader says it (« 27 nov. »), at noon so no time zone moves the day. */
+function periodDay(d: string | null | undefined, lang: string): string {
+  if (!d) return '…'
+  const at = new Date(`${d.slice(0, 10)}T12:00:00`)
+  return Number.isNaN(at.getTime()) ? d : at.toLocaleDateString(lang, { day: 'numeric', month: 'short' })
+}
+
 function AxisRow({ axis, mode, label, onChanged }: { axis: DevPlan['axes'][number]; mode: 'staff' | 'player'; label: string; onChanged: () => void }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [note, setNote] = useState(axis.progress?.playerNote ?? '')
   const [saving, setSaving] = useState(false)
+  const savedNote = axis.progress?.playerNote ?? ''
+  const dirty = note.trim() !== savedNote.trim()
+  const doneOn = axis.progress?.playerMarkedDone ?? false
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const remove = async () => {
@@ -204,57 +219,101 @@ function AxisRow({ axis, mode, label, onChanged }: { axis: DevPlan['axes'][numbe
     }
   }
 
-  // Layout audit 02/12 (Coaching › Joueurs): for the staff, one row per axis (fundamental, target, state, delete) and
-  // the player's note under it, instead of a card each.
+  // 07/12 (user: « formulaire encore trop générique ici »): for the staff, each axis is a card — its name, the
+  // instruction, the player's quote; the state is the card's look (active: gold edge; done: muted with a check;
+  // dropped: struck and dim), changed from the card's own menu, where delete lives too.
   if (mode === 'staff') {
     return (
-      <div className="border-b border-rule py-1.5 last:border-b-0">
-        <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-3">
-          <span className="truncate text-[13px] font-semibold text-ink-hi">{label}</span>
-          <p className="min-w-0 text-[13px] text-ink">{axis.targetText}</p>
-          <div className="flex items-center gap-1.5">
-            <Select value={axis.status} onValueChange={(v) => setStatus(v as 'active' | 'done' | 'dropped')}>
-              <SelectTrigger aria-label={t('a11y.axisStatus')} className="h-8 w-28"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">{t('devPlan.status.active', { defaultValue: 'Active' })}</SelectItem>
-                <SelectItem value="done">{t('devPlan.status.done', { defaultValue: 'Done' })}</SelectItem>
-                <SelectItem value="dropped">{t('devPlan.status.dropped', { defaultValue: 'Dropped' })}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button size="sm" variant="ghost" onClick={remove} onBlur={() => setConfirmingDelete(false)}
-              aria-label={t('devPlan.deleteAxis', { defaultValue: 'Delete this axis' })}
-              className={cn('h-8 gap-1 text-hextech-red hover:text-hextech-red', !confirmingDelete && 'px-2')}>
-              <Trash2 className="h-3.5 w-3.5" />{confirmingDelete && t('devPlan.confirmDeleteAxis', { defaultValue: 'Delete?' })}
-            </Button>
-          </div>
-        </div>
-        {axis.progress?.playerNote && <p className="mt-0.5 pl-[calc(11rem+0.75rem)] text-xs italic text-ink-low">« {axis.progress.playerNote} »</p>}
-      </div>
+      <article className="dp-axis" data-status={axis.status} data-testid="dev-plan-axis">
+        <header className="flex items-start gap-2">
+          {axis.status === 'done' && <Check className="mt-0.5 h-4 w-4 shrink-0 text-win" aria-hidden />}
+          <h4 className="dp-axis-name min-w-0 flex-1">{label}</h4>
+          <AxisMenu status={axis.status} label={label} confirmingDelete={confirmingDelete}
+            onStatus={(v) => { void setStatus(v) }} onDelete={() => { void remove() }} onClose={() => setConfirmingDelete(false)} />
+        </header>
+        <p className="dp-axis-target">{axis.targetText}</p>
+        {axis.progress?.playerNote
+          ? <blockquote className="dp-axis-quote">« {axis.progress.playerNote} »</blockquote>
+          : <p className="text-xs text-ink-low">{t('devPlan.noPlayerNote')}</p>}
+        <span className="dp-axis-state">{t(`devPlan.status.${axis.status}`)}{axis.progress?.playerMarkedDone && ` · ${t('devPlan.playerSaysDone')}`}</span>
+      </article>
     )
   }
 
-  // Layout audit 02/12 (Mon plan): the axis on one line (fundamental, target, state), then « done » + my note + save
-  // on one line (the 2-row text area and its button under it took 210 px an axis).
+  // 10/12 (user: no generic forms on Mon plan): the axis is the same card as the staff view (name, instruction, state
+  // as its edge), « acquis pour moi » is a check that lights up, and the note is the plan's chat-style composer — it
+  // grows with the text and its round send lights up only when the note changed (Entrée sends, Maj+Entrée = new line).
   return (
-    <div className="space-y-1.5 rounded-lg border border-hextech-border-dim px-3 py-2">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span className="text-xs font-medium uppercase tracking-wide text-hextech-gold">{label}</span>
-        <p className="min-w-0 flex-1 text-sm text-hextech-text">{axis.targetText}</p>
-        <span className={cn('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', axis.status === 'done' ? 'bg-hextech-green/10 text-hextech-green' : axis.status === 'dropped' ? 'bg-hextech-text-dim/10 text-hextech-text-dim' : 'bg-hextech-gold/10 text-hextech-gold')}>
-          {t(`devPlan.status.${axis.status}`)}
+    <article className="dp-axis" data-status={axis.status} data-testid="dev-plan-axis">
+      <header className="flex items-start gap-2">
+        <h4 className="dp-axis-name min-w-0 flex-1">{label}</h4>
+        <span className="dp-axis-state shrink-0">{t(`devPlan.status.${axis.status}`)}</span>
+      </header>
+      <p className="dp-axis-target">{axis.targetText}</p>
+      <div className="flex items-center gap-2">
+        <DoneCheck checked={doneOn} onCheckedChange={() => { void toggleDone() }} label={t('devPlan.markedDone', { defaultValue: 'I consider this done' })} />
+        <button type="button" className={cn('text-xs font-semibold', doneOn ? 'text-win' : 'text-ink hover:text-ink-hi')} onClick={() => { void toggleDone() }} tabIndex={-1} aria-hidden>
+          {t('devPlan.markedDoneShort', { defaultValue: 'Done for me' })}
+        </button>
+        <span className="ml-auto text-[11px] text-ink-low" aria-live="polite">
+          {dirty ? t('devPlan.noteUnsaved', { defaultValue: 'Not sent yet' }) : savedNote ? t('devPlan.noteSent', { defaultValue: 'Seen by your coach' }) : ''}
         </span>
       </div>
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void saveNote() }}>
-        <label className="flex shrink-0 items-center gap-2 text-[13px] text-hextech-text">
-          <input type="checkbox" checked={axis.progress?.playerMarkedDone ?? false} onChange={toggleDone} className="h-4 w-4 accent-hextech-gold" />
-          {t('devPlan.markedDone', { defaultValue: 'I consider this done' })}
-        </label>
-        <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="h-8 min-w-[12rem] flex-1 text-[13px]"
+      <form className="dp-composer" data-testid="dev-plan-composer" onSubmit={(e) => { e.preventDefault(); if (dirty) void saveNote() }}>
+        <textarea value={note} rows={1} maxLength={1000} className="[field-sizing:content]"
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (dirty) void saveNote() } }}
           placeholder={t('devPlan.notePlaceholder', { defaultValue: 'How is it going? (visible to your coach)' })} aria-label={t('devPlan.notePlaceholder', { defaultValue: 'How is it going? (visible to your coach)' })} />
-        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={saving}>
-          {saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t('devPlan.saveNote', { defaultValue: 'Save note' })}
-        </Button>
+        <button type="submit" className="dp-send" disabled={!dirty || saving}
+          aria-label={t('devPlan.saveNote', { defaultValue: 'Save note' })} title={t('devPlan.saveNote', { defaultValue: 'Save note' })}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+        </button>
       </form>
+    </article>
+  )
+}
+
+/** 07/12: the axis card's own menu — its state (radio items) and, apart, deleting it (asked twice). */
+function AxisMenu({ status, label, confirmingDelete, onStatus, onDelete, onClose }: {
+  status: 'active' | 'done' | 'dropped'
+  label: string
+  confirmingDelete: boolean
+  onStatus: (s: 'active' | 'done' | 'dropped') => void
+  onDelete: () => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) { setOpen(false); onClose() } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); onClose() } }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
+  }, [open, onClose])
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button type="button" className="gc-icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t('devPlan.axisMenu', { name: label })} onClick={() => setOpen((o) => !o)}>
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+      {open && (
+        <div role="menu" aria-label={t('devPlan.axisMenu', { name: label })} className="absolute right-0 top-full z-dropdown mt-1 w-48 rounded-md border border-rule-strong bg-surface p-1 shadow-menu">
+          {(['active', 'done', 'dropped'] as const).map((s) => (
+            <button key={s} type="button" role="menuitemradio" aria-checked={status === s} onClick={() => { setOpen(false); if (s !== status) onStatus(s) }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-ink hover:bg-raised hover:text-ink-hi">
+              <span className="flex h-3.5 w-3.5 items-center justify-center">{status === s && <Check className="h-3.5 w-3.5 text-brand" />}</span>
+              {t(`devPlan.status.${s}`)}
+            </button>
+          ))}
+          <div role="separator" className="my-1 border-t border-rule" />
+          <button type="button" role="menuitem" onClick={onDelete}
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] font-semibold text-grave hover:bg-grave/10">
+            <Trash2 className="h-3.5 w-3.5" />{confirmingDelete ? t('devPlan.confirmDeleteAxis', { defaultValue: 'Delete?' }) : t('devPlan.deleteAxis', { defaultValue: 'Delete this axis' })}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -273,7 +332,11 @@ function AddAxisForm({ planId, usedPositions, allFundamentals, onAdded }: {
 
   if (!position) return null
   if (!open) {
-    return <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus className="mr-1 h-3.5 w-3.5" />{t('devPlan.addAxis', { defaultValue: 'Add axis' })}</Button>
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="dp-axis dp-axis-add">
+        <Plus className="h-5 w-5" aria-hidden />{t('devPlan.addAxis', { defaultValue: 'Add axis' })}
+      </button>
+    )
   }
 
   const add = async () => {
@@ -290,24 +353,27 @@ function AddAxisForm({ planId, usedPositions, allFundamentals, onAdded }: {
   }
 
   return (
-    <div className="flex flex-wrap gap-2 rounded-lg border border-dashed border-hextech-border-dim p-3">
+    <div className="dp-axis flex flex-col gap-2" data-status="draft">
       <Select value={fundamentalId} onValueChange={setFundamentalId}>
-        <SelectTrigger className="w-56"><SelectValue placeholder={t('devPlan.pickFundamental', { defaultValue: 'Pick a fundamental' })} /></SelectTrigger>
+        <SelectTrigger className="w-full"><SelectValue placeholder={t('devPlan.pickFundamental', { defaultValue: 'Pick a fundamental' })} /></SelectTrigger>
         <SelectContent>
           {allFundamentals.map((f) => <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>)}
         </SelectContent>
       </Select>
-      <Input value={targetText} onChange={(e) => setTargetText(e.target.value)} maxLength={500} className="flex-1 min-w-[12rem]"
-        placeholder={t('devPlan.targetPlaceholder', { defaultValue: 'Target for this axis…' })} />
-      <Button size="sm" onClick={add} disabled={adding || !fundamentalId || !targetText.trim()}>
-        {adding ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}{t('devPlan.addAxis', { defaultValue: 'Add axis' })}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
+      <Textarea value={targetText} onChange={(e) => setTargetText(e.target.value)} maxLength={500} rows={2} className="min-h-0 resize-none border-rule-strong bg-ground/60 text-[13px]"
+        placeholder={t('devPlan.targetPlaceholder', { defaultValue: 'Target for this axis…' })} aria-label={t('devPlan.targetPlaceholder', { defaultValue: 'Target for this axis…' })} />
+      <div className="mt-auto flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
+        <Button size="sm" onClick={add} disabled={adding || !fundamentalId || !targetText.trim()}>
+          {adding ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}{t('devPlan.addAxis', { defaultValue: 'Add axis' })}
+        </Button>
+      </div>
     </div>
   )
 }
 
-function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: string; checkins: DevPlan['checkins']; locale: string; mode: 'staff' | 'player'; onAdded: () => void }) {
+/** The 1:1 notes as a timeline (exported 07/12: Mon plan shows them as their own card on its one-view layout). */
+export function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: string; checkins: DevPlan['checkins']; locale: string; mode: 'staff' | 'player'; onAdded: () => void }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const [note, setNote] = useState('')
@@ -327,25 +393,40 @@ function CheckinSection({ planId, checkins, locale, mode, onAdded }: { planId: s
     }
   }
 
+  // 07/12 (user: « trop générique »): the 1:1 points as a timeline (a dot and its date, the note), and at its end a
+  // composer like a chat: a text area that grows, today's date written for you, a round send button. Enter sends,
+  // Shift+Enter goes to a new line.
+  const grow = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 160)}px` }
+  const todayLabel = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   return (
-    <div className="space-y-1.5 border-t border-hextech-border-dim pt-2">
-      <h4 className="text-sm font-medium text-hextech-text-bright">{t('devPlan.checkins', { defaultValue: '1:1 check-ins' })}</h4>
-      {checkins.length > 0 && (
-        <ul className="space-y-1 text-xs text-hextech-text-dim">
-          {checkins.map((c) => (
-            <li key={c.id}><span className="text-hextech-text">{new Date(c.createdAt).toLocaleDateString(locale)}</span> — {c.note}</li>
-          ))}
-        </ul>
-      )}
-      {mode === 'staff' && (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
-          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={4000} className="h-9 flex-1" placeholder={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} aria-label={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} />
-          <Button type="submit" size="sm" className="h-9" aria-label={t('common.add')} disabled={adding || !note.trim()}>
-            {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-          </Button>
-        </form>
-      )}
-    </div>
+    <section className="dp-checkins" aria-labelledby={`checkins-${planId}`}>
+      <h4 id={`checkins-${planId}`} className="t-panel text-sm">{t('devPlan.checkins', { defaultValue: '1:1 check-ins' })}</h4>
+      <ol className="dp-timeline">
+        {checkins.length === 0 && mode !== 'staff' && <li className="text-xs text-ink-low">{t('devPlan.noCheckins')}</li>}
+        {checkins.map((c) => (
+          <li key={c.id} className="dp-tl-item">
+            <span className="dp-tl-dot" aria-hidden />
+            <time dateTime={c.createdAt} className="dp-tl-date">{new Date(c.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+            <p className="dp-tl-note">{c.note}</p>
+          </li>
+        ))}
+        {mode === 'staff' && (
+          <li className="dp-tl-item dp-tl-compose">
+            <span className="dp-tl-dot" data-new aria-hidden />
+            <span className="dp-tl-date">{t('devPlan.todayDate', { date: todayLabel })}</span>
+            <form className="dp-composer" onSubmit={(e) => { e.preventDefault(); void add() }}>
+              <textarea value={note} rows={1} maxLength={4000}
+                onChange={(e) => { setNote(e.target.value); grow(e.currentTarget) }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void add() } }}
+                placeholder={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} aria-label={t('devPlan.checkinPlaceholder', { defaultValue: 'Note from the 1:1…' })} />
+              <button type="submit" className="dp-send" aria-label={t('devPlan.sendCheckin')} title={t('devPlan.sendCheckin')} disabled={adding || !note.trim()}>
+                {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </button>
+            </form>
+          </li>
+        )}
+      </ol>
+    </section>
   )
 }
 

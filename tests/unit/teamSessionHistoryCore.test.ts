@@ -441,7 +441,8 @@ describe('a session kept after its slot was deleted', () => {
     const { sb, calls } = fakeSupabase(t, undefined, ['team_sessions.event_id'])
     const page = await listTeamSessionHistory(sb, 'me', 'G', { kind: 'all', period: '30d' }, NOW)
     expect(page.sessions.map((s) => s.sessionId)).toEqual(['s1', 's2'])
-    expect(calls.filter(([table]) => table === 'team_sessions')).toHaveLength(2)
+    // 10/12: with the unplanned flag (20261210170000), then with the copy, then without: three reads.
+    expect(calls.filter(([table]) => table === 'team_sessions')).toHaveLength(3)
     expect((await getTeamSessionHistoryDetail(sb, 's1')).header.title).toBe('vs Aegis')
   })
 })

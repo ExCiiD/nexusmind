@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  BRACKET_SIZES, afterPools, firstStage, isValidStage, lowerRoundMatches, lowerRounds, nextStage, rewardOf, rewardOpacity,
+  BRACKET_SIZES, afterPools, boForStage, bracketSizeFor, byeCount, cleanBoByPhase, firstStage, lowerEliminations, isValidStage, lowerRoundMatches, lowerRounds, nextStage, rewardOf, rewardOpacity,
   seriesResult, stageName, upperRounds, type BracketConfig, type Next, type Outcome, type Stage,
 } from '../../src/lib/bracketCore'
 
@@ -169,5 +169,123 @@ describe('pools, checks and rewards', () => {
     expect(rewardOpacity(3, 0)).toBe(1)
     // A league finished 4th reads « Top 4 ».
     expect(rewardOf(4)).toEqual({ tier: 'top', label: '4' })
+  })
+})
+
+// ── Tournois v2: odd team counts (byes) and one format per phase ────────────────────────────────────────────────────
+
+/** Every place reached by every path of a bracket (champion = 1), each path's end once. */
+function allEnds(c: BracketConfig, start: Stage = firstStage(c)): Array<[number, number]> {
+  const ends: Array<[number, number]> = []
+  const walk = (stage: Stage) => {
+    for (const o of ['win', 'loss'] as const) {
+      const n = nextStage(c, stage, o)
+      if (n.kind === 'match') walk(n.stage)
+      else if (n.kind === 'champion') ends.push([1, 1])
+      else ends.push([n.placeFrom, n.placeTo])
+    }
+  }
+  walk(start)
+  return ends
+}
+
+describe('any team count (byes)', () => {
+  it('derives the bracket: the power of 2 at or above the teams', () => {
+    expect([2, 3, 4, 5, 7, 8, 9, 17, 100, 128].map(bracketSizeFor)).toEqual([2, 4, 4, 8, 8, 8, 16, 32, 128, 128])
+    expect(bracketSizeFor(1)).toBe(2)
+    expect(bracketSizeFor(500)).toBe(128)
+    expect(byeCount(cfg('single', 8, { teamCount: 5 }))).toBe(3)
+    expect(byeCount(cfg('single', 8))).toBe(0)
+    // A count the size does not fit reads as a full bracket.
+    expect(byeCount(cfg('single', 16, { teamCount: 5 }))).toBe(0)
+  })
+
+  it('a team with a bye starts in round 2', () => {
+    const c = cfg('double', 8, { teamCount: 6 })
+    expect(firstStage(c)).toEqual({ phase: 'upper', roundFromEnd: 2 })
+    expect(firstStage(c, { bye: true })).toEqual({ phase: 'upper', roundFromEnd: 1 })
+    // No bye in a full bracket, whatever is asked.
+    expect(firstStage(cfg('single', 8), { bye: true })).toEqual({ phase: 'single', roundFromEnd: 2 })
+  })
+
+  it('single elimination, 6 teams: quarters losers are 5-6, not 5-8', () => {
+    const c = cfg('single', 8, { teamCount: 6 })
+    expect(nextStage(c, { phase: 'single', roundFromEnd: 2 }, 'loss')).toEqual({ kind: 'out', placeFrom: 5, placeTo: 6 })
+    expect(nextStage(c, { phase: 'single', roundFromEnd: 1 }, 'loss')).toEqual({ kind: 'out', placeFrom: 3, placeTo: 4 })
+    const five = cfg('single', 8, { teamCount: 5 })
+    expect(nextStage(five, { phase: 'single', roundFromEnd: 2 }, 'loss')).toEqual({ kind: 'out', placeFrom: 5, placeTo: 5 })
+  })
+
+  it('double elimination, 6 teams: lower eliminations 0, 2, 1, 1 → places 5-6, 4, 3', () => {
+    const c = cfg('double', 8, { teamCount: 6 })
+    expect(lowerEliminations(c)).toEqual([0, 2, 1, 1])
+    expect(nextStage(c, { phase: 'lower', roundFromEnd: 2 }, 'loss')).toEqual({ kind: 'out', placeFrom: 5, placeTo: 6 })
+    expect(nextStage(c, { phase: 'lower', roundFromEnd: 1 }, 'loss')).toEqual({ kind: 'out', placeFrom: 4, placeTo: 4 })
+    expect(nextStage(c, { phase: 'lower', roundFromEnd: 0 }, 'loss')).toEqual({ kind: 'out', placeFrom: 3, placeTo: 3 })
+  })
+
+  it('a full bracket keeps the Lot 26 places (lower eliminations = its matches)', () => {
+    for (const size of BRACKET_SIZES) {
+      const full = lowerEliminations(cfg('double', size))
+      expect(full).toEqual(Array.from({ length: lowerRounds(size) }, (_, i) => lowerRoundMatches(size, i + 1)))
+    }
+  })
+
+  it('every odd or uneven count: the eliminations add up to teams − 2, and no place is beyond the teams', () => {
+    for (let n = 3; n <= 128; n++) {
+      const size = bracketSizeFor(n)
+      const d = cfg('double', size, { teamCount: n })
+      if (size >= 4) expect(lowerEliminations(d).reduce((a, x) => a + x, 0)).toBe(n - 2)
+      for (const format of ['single', 'double'] as const) {
+        const c = cfg(format, size, { teamCount: n })
+        for (const start of [firstStage(c), firstStage(c, { bye: true })]) {
+          for (const [from, to] of allEnds(c, start)) {
+            expect(from).toBeGreaterThanOrEqual(1)
+            expect(to).toBeLessThanOrEqual(n)
+            expect(to).toBeGreaterThanOrEqual(from)
+          }
+        }
+      }
+    }
+  })
+
+  it('2 teams: one final, in single or « double » elimination', () => {
+    for (const format of ['single', 'double'] as const) {
+      const c = cfg(format, 2, { teamCount: 2 })
+      expect(firstStage(c)).toEqual({ phase: format === 'double' ? 'upper' : 'single', roundFromEnd: 0 })
+      expect(nextStage(c, firstStage(c), 'win')).toEqual({ kind: 'champion' })
+      expect(nextStage(c, firstStage(c), 'loss')).toEqual({ kind: 'out', placeFrom: 2, placeTo: 2 })
+    }
+    expect(isValidStage(cfg('double', 2), { phase: 'grand_final', fromLower: false, reset: false })).toBe(false)
+  })
+})
+
+describe('one format per phase', () => {
+  const map = { pool: 'bo1', bracket: 'bo3', final: 'bo5' } as const
+  it('pools BO1, play-offs BO3, final BO5 (the user example)', () => {
+    expect(boForStage(map, { phase: 'pool' }, 'bo3')).toBe('bo1')
+    expect(boForStage(map, { phase: 'single', roundFromEnd: 2 }, 'bo1')).toBe('bo3')
+    expect(boForStage(map, { phase: 'single', roundFromEnd: 1 }, 'bo1')).toBe('bo3')
+    expect(boForStage(map, { phase: 'single', roundFromEnd: 0 }, 'bo1')).toBe('bo5')
+    expect(boForStage(map, { phase: 'upper', roundFromEnd: 0 }, 'bo1')).toBe('bo5')
+    // The lower bracket's final is not the final.
+    expect(boForStage(map, { phase: 'lower', roundFromEnd: 0 }, 'bo1')).toBe('bo3')
+    expect(boForStage(map, { phase: 'grand_final', fromLower: false, reset: false }, 'bo1')).toBe('bo5')
+    expect(boForStage(map, { phase: 'third_place' }, 'bo1')).toBe('bo3')
+  })
+  it('the more precise phase wins, then falls back to bracket, then to the default', () => {
+    const m = { semi: 'bo5', grand_final: 'bo5', third_place: 'bo1' } as const
+    expect(boForStage(m, { phase: 'single', roundFromEnd: 1 }, 'bo3')).toBe('bo5')
+    expect(boForStage(m, { phase: 'third_place' }, 'bo3')).toBe('bo1')
+    expect(boForStage(m, { phase: 'single', roundFromEnd: 0 }, 'bo3')).toBe('bo3')
+    expect(boForStage(null, { phase: 'pool' }, 'bo1')).toBe('bo1')
+    expect(boForStage({}, null, 'bo5')).toBe('bo5')
+    expect(boForStage({ semi: 'bo1' }, { phase: 'third_place' }, 'bo3')).toBe('bo1')
+  })
+  it('a stored map is cleaned (unknown phases and formats dropped)', () => {
+    expect(cleanBoByPhase({ pool: 'bo1', quarter: 'bo3', final: 'bo7', bracket: 'bo5' })).toEqual({ pool: 'bo1', bracket: 'bo5' })
+    expect(cleanBoByPhase(['bo1'])).toBeNull()
+    expect(cleanBoByPhase('bo1')).toBeNull()
+    expect(cleanBoByPhase({})).toBeNull()
   })
 })

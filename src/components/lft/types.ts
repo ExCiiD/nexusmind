@@ -13,7 +13,8 @@ export type LftCardFrame = DefaultFrameId | AwardFrameId
 export interface LftBackdrop {
   /** cards: as the cards (art or pattern, `LftDesign.art`); ascend: one of Ascend's pictures; image: a picture from the PC; color: plain. */
   kind: 'cards' | 'ascend' | 'image' | 'color'
-  ascend: 'swirl-1' | 'swirl-2' | 'hero'
+  /** 'swirl-1' | 'swirl-2' | 'hero' (Ascend's own), or an id of the shared background catalog (06/12, backgroundCatalog.ts). */
+  ascend: string
   /** `#rrggbb`. */
   color: string
   /** The picture (a data: URL, downscaled) and its framing: zoom 1 = cover, x / y the focus in % of the picture. */

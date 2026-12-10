@@ -35,6 +35,7 @@ import { noteReviewAction } from '../reviewProgress'
 import { ensureGameAnalysis } from './microReview.ipc'
 import { isGarbageTime, winProbAt } from '../../../src/lib/microReview/winProbability'
 import { mistakeSlug } from '../../../src/lib/mistakeSlug'
+import type { MistakeOccurrence } from '../../../src/lib/mistakeInsights'
 
 /** Games analysed per Mistake Lab load when their analysis is not cached yet (cached timelines only, no Riot call). */
 const ANALYSIS_BACKFILL = 10
@@ -279,7 +280,14 @@ export function registerMistakeHandlers() {
    * to. Same window/role/champion filters as the other stats handlers.
    * Read-only.
    */
-  ipcMain.handle('mistake-stats:occurrences', async (_e, opts?: { days?: number; role?: string | null; champion?: string | null }) => {
+  ipcMain.handle('mistake-stats:occurrences', (_e, opts?: { days?: number; role?: string | null; champion?: string | null }) => listMistakeOccurrences(opts))
+}
+
+/**
+ * The Mistake Lab's occurrences (tiers, garbage time, recording): the solo Lab's IPC, and the Team Lab's publisher
+ * (electron/main/teamLabPublish.ts), which sends the same lines for the team games.
+ */
+export async function listMistakeOccurrences(opts?: { days?: number; role?: string | null; champion?: string | null }): Promise<MistakeOccurrence[]> {
     const prisma = getPrisma()
     const days = Math.max(1, opts?.days ?? 30)
     const since = new Date(Date.now() - days * 86_400_000)
@@ -334,7 +342,4 @@ export function registerMistakeHandlers() {
           duration: m.game!.duration,
         },
       }))
-  })
-
-
 }

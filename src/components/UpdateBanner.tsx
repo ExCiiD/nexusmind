@@ -3,6 +3,7 @@ import { Download, RefreshCw, AlertTriangle, X, CheckCircle2 } from 'lucide-reac
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { watchFocusedEdits } from '@/lib/unsavedEdits'
+import { DockPortal } from '@/components/Layout/NoticeDock'
 
 type UpdateState = 'idle' | 'available' | 'downloading' | 'downloaded' | 'error' | 'updated' | 'restart-offered'
 
@@ -69,7 +70,7 @@ export function UpdateBanner() {
 
   if (state === 'updated' && updatedVersion) {
     return (
-      <div role="status" className="fixed bottom-4 right-4 z-50 flex items-start gap-3 rounded-lg border border-hextech-green/40 bg-hextech-bg/95 backdrop-blur px-4 py-3 shadow-lg max-w-sm animate-in slide-in-from-bottom-2">
+      <DockPortal side="end" role="status" fixedClassName="fixed bottom-4 right-4 z-toast" className="flex items-start gap-3 rounded-lg border border-hextech-green/40 bg-hextech-bg/95 backdrop-blur px-4 py-3 shadow-lg max-w-sm animate-in slide-in-from-bottom-2">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-hextech-green/15">
           <CheckCircle2 className="h-4 w-4 text-hextech-green" />
         </div>
@@ -91,7 +92,7 @@ export function UpdateBanner() {
         >
           <X className="h-3.5 w-3.5" />
         </button>
-      </div>
+      </DockPortal>
     )
   }
 
@@ -108,7 +109,7 @@ export function UpdateBanner() {
       : 'bg-hextech-gold/10'
 
   return (
-    <div className={`fixed bottom-4 right-4 z-50 flex items-start gap-3 rounded-lg border ${borderClass} bg-hextech-bg/95 backdrop-blur px-4 py-3 shadow-lg max-w-sm animate-in slide-in-from-bottom-2`}>
+    <DockPortal side="end" fixedClassName="fixed bottom-4 right-4 z-toast" className={`flex items-start gap-3 rounded-lg border ${borderClass} bg-hextech-bg/95 backdrop-blur px-4 py-3 shadow-lg max-w-sm animate-in slide-in-from-bottom-2`}>
       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconBgClass}`}>
         {isError
           ? <AlertTriangle className="h-4 w-4 text-red-400" />
@@ -166,6 +167,6 @@ export function UpdateBanner() {
           <X className="h-3.5 w-3.5" />
         </button>
       )}
-    </div>
+    </DockPortal>
   )
 }

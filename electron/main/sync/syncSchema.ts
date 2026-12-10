@@ -48,7 +48,12 @@ export const SYNC_TABLES: SyncTableSpec[] = [
   // Coaching engine: advice already shown (anti-repetition across devices).
   { table: 'AdviceLog', userColumns: ['userId'], naturalKey: ['userId', 'problemId', 'day'] },
   { table: 'CoachingExperiment', userColumns: ['userId'] },
+  // 10/12/2026: « Faire mon propre bilan » (Mon plan), personal — never shared with a group.
+  { table: 'PersonalReview', userColumns: ['userId'] },
   { table: 'MistakeTagTuning', userColumns: ['userId'], fks: { tagId: 'MistakeTag' }, naturalKey: ['userId', 'tagId'] },
+  // 10/12/2026: « Fiches matchup », personal (a board is shared with a group only through matchup_boards_shared).
+  { table: 'RunePage', userColumns: ['userId'] },
+  { table: 'MatchupNote', userColumns: ['userId'], fks: { runePageId: 'RunePage' }, naturalKey: ['userId', 'champion', 'lane', 'opponent'] },
 ]
 
 export const SYNC_TABLE_NAMES = SYNC_TABLES.map((t) => t.table)
