@@ -20,11 +20,11 @@ import { existsSync, readFileSync } from 'node:fs'
 const REPO = 'ExCiiD/nexusmind'
 const root = new URL('../../', import.meta.url)
 
-/** Last release published on GitHub (beta.22, from its latest.yml, 21/11/2026). */
+/** Last release published on GitHub (v2.0.0-beta.1, from its latest.yml, 10/12/2026). */
 const PUBLISHED = {
-  version: '1.0.0-beta.22',
-  bytes: 267076867,
-  sha512: 'pDxoNITVTcJdNHLf+o4GjAGrtAeuBASgPbKM0FccGdnnXzI/wXte+j8Xp7oPzWEhCnPpg9gO0zaaXfTKqGlnfA==',
+  version: '2.0.0-beta.1',
+  bytes: 230001389,
+  sha512: '5YsHR+kowyGVAAggm3cbvJoScycwXclPgT/KZxr7hrIIdnYnz+Nq/829i0XaqkOtECTKYElx4PMvdre7VHGsQQ==',
 }
 
 const appVersion = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')).version

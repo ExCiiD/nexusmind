@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 0.5 · updated December 6, 2026 · applies to the desktop application, the web app and this website
+Version 0.6 · updated December 10, 2026 · applies to the desktop application, the web app and this website
 
 ## 1. Who is responsible for your data
 
@@ -124,7 +124,7 @@ Encrypted connections (HTTPS), desktop session protected by the Windows keychain
 
 ## 11. Changes
 
-This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.5 is one: it will be announced in the app the first time you open it after its publication.
+This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.6 is one: it will be announced in the app the first time you open it after its publication.
 
 ## Riot Games notice
 

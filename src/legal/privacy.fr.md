@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-Version 0.5 · mise à jour le 6 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
+Version 0.6 · mise à jour le 10 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
 
 ## 1. Qui est responsable de vos données
 
@@ -124,7 +124,7 @@ Connexions chiffrées (HTTPS), session de l'application de bureau protégée par
 
 ## 11. Modifications
 
-Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.5 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
+Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.6 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
 
 ## Mentions Riot Games
 

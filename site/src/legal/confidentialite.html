@@ -1,5 +1,5 @@
 <h1>Politique de confidentialité</h1>
-<p class="meta">Version 0.5 · mise à jour le 6 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
+<p class="meta">Version 0.6 · mise à jour le 10 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
 
 <h2>1. Qui est responsable de vos données</h2>
 <p>Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
@@ -70,13 +70,15 @@
   <li><strong>Groupes créés par un lien d'équipe (bêta).</strong> Le compte de l'équipe Ascend qui a créé le groupe en reste membre pendant la bêta, avec un rôle de staff (analyste par défaut), même après avoir transmis le rôle de propriétaire. Comme le reste du staff, il voit ce que vous partagez avec le staff (bien-être, reviews, notes et statistiques), selon vos réglages de partage. L'app vous en prévient dans ce groupe ; vous pouvez retirer ce partage à tout moment, et le propriétaire du groupe peut retirer ce compte.</li>
   <li><strong>Vos coéquipiers</strong> voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine) et les Riot ID de vos comptes secondaires liés, jamais vos reviews personnelles.</li>
   <li><strong>Les membres du groupe</strong> voient les tournois de l'équipe, y compris les rosters adverses importés, jamais en dehors du groupe.</li>
+  <li><strong>Votre profil de joueur</strong> (palmarès, tournois joués et vos statistiques de tournois et de scrims, toutes équipes confondues : champion, rôle, résultat, KDA, CS, dégâts, vision, score MVP de chaque game) est vu par vous, par les membres et le staff des groupes dont vous faites partie, et par tout utilisateur connecté seulement si vous activez « Profil public » (désactivé par défaut). Ces statistiques ne contiennent que vos propres chiffres, jamais ceux des autres joueurs de la partie ; ceux qui voient votre profil voient aussi le nom de vos groupes, des tournois et des équipes adverses, et les scores de vos matchs déjà joués.</li>
+  <li><strong>Replays des parties de session d'équipe (désactivé par défaut).</strong> Si le responsable d'une session active le téléchargement automatique, le replay (.rofl) de chaque partie de cette session est envoyé tel quel sur nos serveurs. Il contient les noms en jeu (Riot ID) des 10 joueurs de la partie, <strong>adversaires compris</strong>. Le voient, tant qu'ils sont membres du groupe : les responsables de session du groupe (propriétaire, coach principal, manager, capitaine), les coachs assistants et les responsables de cette session. Quand un coach enregistre sa review d'un replay (son écran et son micro), cet enregistrement reste sur son PC ; il ne part que s'il le publie lui-même sur YouTube (§ 4 bis).</li>
   <li><strong>Sans connexion</strong> : toute personne qui a le lien d'un rapport partagé, l'adresse d'abonnement au calendrier ou l'adresse du logo de l'équipe. Le staff peut révoquer les deux premiers à tout moment.</li>
   <li>Vous pouvez quitter un groupe ou retirer un partage à tout moment ; l'accès cesse immédiatement.</li>
 </ul>
 
 <h2>6. Hébergeurs et destinataires</h2>
 <ul>
-  <li><strong>Supabase</strong> : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés et calendriers. Hébergement Union européenne / Suisse (région Zurich).</li>
+  <li><strong>Supabase</strong> : comptes, synchronisation, sauvegardes, fonctions de groupe, logos d'équipe, rapports partagés, calendriers et replays des sessions d'équipe. Hébergement Union européenne / Suisse (région Zurich).</li>
   <li><strong>Cloudflare</strong> : relais vers l'API Riot Games, lecture des pages publiques de tournoi (Leamateur, Toornament) quand le staff importe un tournoi par son lien, app web, bot Discord et ce site (réseau mondial).</li>
   <li><strong>Riot Games</strong> : reçoit les requêtes d'API nécessaires, selon sa propre politique de confidentialité.</li>
   <li><strong>Discord</strong> : si vous utilisez cette intégration, et pour les demandes d'accès à la bêta : un avis (Riot ID, région, rôle) dans un salon privé de l'équipe Ascend.</li>
@@ -96,7 +98,9 @@
   <li>Rapports partagés et adresses de calendrier : jusqu'à leur révocation par le staff, ou la suppression du groupe.</li>
   <li>Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.</li>
   <li>Rosters des équipes adverses d'un tournoi (Riot ID et rôles) : supprimés 6 mois après la fin du tournoi ; les noms d'équipes et les résultats restent dans l'historique du groupe.</li>
+  <li>Statistiques de votre profil (vos chiffres de chaque scrim et game de tournoi) : gardées quand vous quittez un groupe ou qu'il est supprimé, supprimées avec votre compte ; une game retirée de sa session par le groupe disparaît de votre profil.</li>
   <li>Scouting des équipes adverses (fiches, rosters et champions scoutés) et dossiers adverses : supprimés automatiquement 1 mois après leur dernière modification ; un scrim prévu contre l'équipe garde sa fiche jusqu'à un mois après ce scrim.</li>
+  <li>Replays des parties de session d'équipe : supprimés au patch suivant de League of Legends (ils ne se lisent plus), et dans tous les cas 30 jours au plus après leur envoi ; supprimés aussi avec leur partie, leur session ou leur groupe.</li>
   <li>Lien reçu de l'extension de navigateur : gardé 10 minutes au plus sur votre ordinateur, puis effacé, qu'il ait été utilisé ou non.</li>
   <li>Cache des parties Riot du relais : 90 jours.</li>
   <li>Signalements de bug : jusqu'à leur traitement, puis supprimés sur simple demande.</li>
@@ -122,7 +126,7 @@
 <p>Connexions chiffrées (HTTPS), session de l'application de bureau protégée par le trousseau de Windows, accès aux données contrôlé ligne par ligne côté serveur (chacun ne lit que ce qui lui est destiné ou partagé), clé d'API Riot jamais présente dans l'application. Les liens publics (rapports, calendrier) reposent sur des jetons longs et aléatoires : ne les partagez qu'avec les personnes concernées.</p>
 
 <h2>11. Modifications</h2>
-<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.5 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
+<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.6 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
 
 <h2>Mentions Riot Games</h2>
 <p lang="en">Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
