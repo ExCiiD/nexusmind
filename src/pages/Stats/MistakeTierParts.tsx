@@ -5,6 +5,7 @@ import {
   TIERS, fmtClock, pipsOf, tierSegments,
   type MistakeOccurrence, type MistakeTier, type TierCounts, type TierFilter, type TierKey, type TierReason,
 } from '@/lib/mistakeInsights'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 /**
  * Tier marks of the Mistake Lab (docs/design/TIERS_ERREURS_LABO.md): the family hue never changes, the tier is the opacity
@@ -119,19 +120,22 @@ const signedGold = (n: number, lang: string) => `${n < 0 ? '−' : '+'}${Math.ab
 /** Second row of chips under the families: « Tous les tiers · ●●● Fatales 7 · … » (combinable with the family filter). */
 export function TierChips({ value, onChange, counts, showTrivial }: { value: TierFilter; onChange: (v: TierFilter) => void; counts: TierCounts; showTrivial: boolean }) {
   const { t } = useTranslation()
-  const chip = (active: boolean) => cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-    active ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')
   const tiers = TIERS.filter((x) => x !== 'trivial' || showTrivial)
+  // DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills.
   return (
-    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('mistakeLab.tier.filter')}>
+    <div className="flex flex-wrap items-center gap-1">
       <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-hextech-text-dim">{t('mistakeLab.tier.label')}</span>
-      <button type="button" aria-pressed={value === 'all'} onClick={() => onChange('all')} className={chip(value === 'all')}>{t('mistakeLab.tier.all')}</button>
-      {tiers.map((x) => (
-        <button key={x} type="button" aria-pressed={value === x} onClick={() => onChange(x)} className={chip(value === x)} aria-label={`${t(`mistakeLab.tier.plural.${x}`, { count: 2 })} ${counts[x]}`}>
-          <span aria-hidden className="font-mono text-[9px] tracking-tight text-hextech-gold">{pipsOf(x)}</span>
-          {t(`mistakeLab.tier.chip.${x}`)} <span className="text-hextech-text-dim">{counts[x]}</span>
-        </button>
-      ))}
+      <FramedTabs<TierFilter> role="radiogroup" size="sm" wrap label={t('mistakeLab.tier.filter')} value={value} onChange={onChange}
+        items={[
+          { id: 'all', label: t('mistakeLab.tier.all') },
+          ...tiers.map((x) => ({
+            id: x,
+            ariaLabel: `${t(`mistakeLab.tier.plural.${x}`, { count: 2 })} ${counts[x]}`,
+            lead: <span aria-hidden className="font-mono text-[9px] tracking-tight text-hextech-gold">{pipsOf(x)}</span>,
+            label: t(`mistakeLab.tier.chip.${x}`),
+            trail: <span className="font-normal text-ink-low">{counts[x]}</span>,
+          })),
+        ]} />
     </div>
   )
 }

@@ -34,9 +34,9 @@ export interface TeamGameRecord {
   /** The timeline was read: events, gold and positions below are known. */
   hasTimeline: boolean
   events: TeamTimelineEvent[]
-  /** Our total gold minus theirs per minute (0..30). */
+  /** Our total gold minus theirs per minute frame, the whole game (the last frame is the game's end). */
   goldDiff: number[]
-  /** Our total gold per minute (0..30). */
+  /** Our total gold per minute frame, the whole game (the curves read 0..CURVE_MINUTES). */
   teamGold: number[]
   /**
    * 10/12 heatmaps, sparse ([cell, weight] pairs on a HEAT × HEAT grid, row-major, y from the bottom, seen from our
@@ -145,11 +145,14 @@ export function earlyHeat(summary: TeamGameTimeline | null, ourTeamId: 100 | 200
   return denseOf(heatsOf(summary, ourTeamId)?.activity)
 }
 
-/** Our side's total gold per minute, from the summary's per-player series (0..30). */
+/**
+ * Our side's total gold per minute frame, from the summary's per-player series. The whole game: v2.0 feedback (11/12)
+ * the series stopped at minute 30, so no elder (all taken after 29:00 on the cached games) ever had a window.
+ */
 function teamGoldOf(summary: TeamGameTimeline | null, ourTeamId: 100 | 200): number[] {
   const players = summary?.players?.players?.filter((p) => p.teamId === ourTeamId && p.gold?.length) ?? []
   if (!players.length) return []
-  const len = Math.min(CURVE_MINUTES + 1, Math.max(...players.map((p) => p.gold.length)))
+  const len = Math.max(...players.map((p) => p.gold.length))
   return Array.from({ length: len }, (_, m) => players.reduce((s, p) => s + (p.gold[m] ?? p.gold[p.gold.length - 1] ?? 0), 0))
 }
 
@@ -185,7 +188,7 @@ export function recordOfGame(g: RecordInput): TeamGameRecord {
     sessionId: g.sessionId, unplanned: g.unplanned, roster,
     hasTimeline: !!s,
     events: s?.events ?? [],
-    goldDiff: (s?.goldDiffByMinute ?? []).slice(0, CURVE_MINUTES + 1),
+    goldDiff: s?.goldDiffByMinute ?? [],
     teamGold: teamGoldOf(s, g.ourTeamId),
     heat: heatsOf(s, g.ourTeamId),
     opponentName: s?.opponentName ?? null,
@@ -321,13 +324,40 @@ export function grubsTaken(g: TeamGameRecord): { ours: number; theirs: number } 
   return { ours, theirs }
 }
 
-/** Our gold gained and the gap's change over the AFTER_MIN minutes from the minute of `atSec`; null when the game ends before. */
-export function goldWindow(g: Pick<TeamGameRecord, 'teamGold' | 'goldDiff'>, atSec: number): { gained: number | null; swing: number | null } {
-  const m = Math.floor(atSec / 60)
-  const end = m + AFTER_MIN
-  const gained = g.teamGold.length > end ? g.teamGold[end] - g.teamGold[m] : null
-  const swing = g.goldDiff.length > end ? g.goldDiff[end] - g.goldDiff[m] : null
-  return { gained, swing }
+/** A window shorter than this (the game ended right after the take) says nothing: no gold for it. */
+export const MIN_WINDOW_SEC = 60
+
+/**
+ * A per-frame series at `sec`, linearly between the frames. Frame i is at i × 60 s, except the last one, which is the
+ * game's end (match-v5: a 39:10 game has frames 0..39 at whole minutes, then one at 39:10). Null outside the series.
+ */
+export function seriesAt(series: readonly number[], sec: number, durationSec: number): number | null {
+  if (!series.length || sec < 0) return null
+  const last = series.length - 1
+  const timeOf = (i: number) => (i === last && durationSec > 0 ? Math.max((last - 1) * 60, Math.min(i * 60, durationSec)) : i * 60)
+  if (sec > timeOf(last)) return null
+  const i = Math.min(last, Math.floor(sec / 60))
+  if (i === last) return series[last]
+  const t0 = timeOf(i), t1 = timeOf(i + 1)
+  const f = t1 > t0 ? Math.min(1, (sec - t0) / (t1 - t0)) : 0
+  return series[i] + (series[i + 1] - series[i]) * f
+}
+
+/**
+ * Our gold gained and the gap's change in the AFTER_MIN minutes from the take (`atSec`), read at that second, not at
+ * the minute before it. v2.0 feedback (11/12): a take whose game ends sooner (an elder usually ends it) reads until the
+ * game's end, scaled to AFTER_MIN minutes so short and full windows average together; under MIN_WINDOW_SEC: null.
+ */
+export function goldWindow(g: Pick<TeamGameRecord, 'teamGold' | 'goldDiff' | 'durationSec'>, atSec: number): { gained: number | null; swing: number | null } {
+  const span = AFTER_MIN * 60
+  const read = (series: readonly number[]) => {
+    const endOfSeries = series.length ? (g.durationSec > 0 ? Math.min(g.durationSec, (series.length - 1) * 60) : (series.length - 1) * 60) : 0
+    const end = Math.min(atSec + span, endOfSeries)
+    if (end - atSec < MIN_WINDOW_SEC) return null
+    const a = seriesAt(series, atSec, g.durationSec), b = seriesAt(series, end, g.durationSec)
+    return a == null || b == null ? null : Math.round(((b - a) * span) / (end - atSec))
+  }
+  return { gained: read(g.teamGold), swing: read(g.goldDiff) }
 }
 
 function goldAfter(items: Array<{ g: TeamGameRecord; atSec: number }>): GoldAfter {

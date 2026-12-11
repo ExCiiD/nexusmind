@@ -52,7 +52,7 @@ export const SYNC_TABLES: SyncTableSpec[] = [
   { table: 'PersonalReview', userColumns: ['userId'] },
   { table: 'MistakeTagTuning', userColumns: ['userId'], fks: { tagId: 'MistakeTag' }, naturalKey: ['userId', 'tagId'] },
   // 10/12/2026: « Fiches matchup », personal (a board is shared with a group only through matchup_boards_shared).
-  { table: 'RunePage', userColumns: ['userId'] },
+  { table: 'RunePage', userColumns: ['userId'], fks: { baseId: 'RunePage' } },
   { table: 'MatchupNote', userColumns: ['userId'], fks: { runePageId: 'RunePage' }, naturalKey: ['userId', 'champion', 'lane', 'opponent'] },
 ]
 

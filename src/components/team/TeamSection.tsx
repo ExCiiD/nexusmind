@@ -32,9 +32,11 @@ export function TeamSectionHeader({ title, subtitle, section }: {
   return (
     // Layout audit 02/12: one line of 40 px (title, context as secondary text on the same line, the group on the right).
     <div className="flex flex-col gap-3 md:min-h-10 md:flex-row md:items-center md:justify-between" data-testid="team-section-header">
-      <div className="flex min-w-0 items-baseline gap-3 md:flex-1">
+      <div className="flex min-w-0 items-center gap-3 md:flex-1">
         <h1 className="t-section shrink-0 md:t-page">{title}</h1>
-        <p className="hidden truncate text-sm text-ink-low md:block" title={subtitle}>{subtitle}</p>
+        {/* Audit beta2 (10/12): the subtitle wraps on 2 lines instead of an ellipsis (it was cut at 1024),
+            centred on the title so 2 lines (32 px) stay inside the 40 px header. */}
+        <p className="hidden text-sm leading-4 text-ink-low md:line-clamp-2" title={subtitle}>{subtitle}</p>
       </div>
       {/* 06/12: the switcher keeps its width; the subtitle truncates first (it stuck out by 90 px at 1024). */}
       {available && groups.length > 0 && <div className="md:shrink-0"><GroupSwitcher groups={groups} active={group} /></div>}

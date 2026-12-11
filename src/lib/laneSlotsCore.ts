@@ -18,7 +18,11 @@ export type PlayerStatus = 'starter' | 'sub' | 'trial'
 
 export type LaneOption =
   /** A team member; `candidate` when they are also a trial candidate (one person: the pool here, the trial there). */
-  | { key: string; kind: 'member'; status: PlayerStatus | null; member: TeamMember; name: string; candidate?: TrialCandidate }
+  /**
+   * A team member; `candidate` when they are also a trial candidate (one person: the pool here, the trial there).
+   * `offRole` (11/12): offered in a lane that is not their main one (played there in team games, or added by hand).
+   */
+  | { key: string; kind: 'member'; status: PlayerStatus | null; member: TeamMember; name: string; candidate?: TrialCandidate; offRole?: boolean }
   | { key: string; kind: 'trial'; status: 'trial'; candidate: TrialCandidate; name: string }
 
 export interface LaneSlot {
@@ -60,6 +64,8 @@ export function laneSlots(
   roster: readonly RosterEntry[],
   trials: readonly TrialCandidate[],
   chosen: Partial<Record<Lane, string>> = {},
+  /** 11/12: the lanes a member is also offered in besides their main one (poolRolesCore.extraLanesOf). */
+  extraLanes: (m: TeamMember) => readonly Lane[] = () => [],
 ): LaneSlot[] {
   return LANES.map((lane) => {
     // One member per person: the line with the most pool wins (a roster line and its copy).
@@ -89,11 +95,20 @@ export function laneSlots(
       })
       // Starters, subs, trying out, then unknown; ties keep the team's order.
       .sort((a, b) => (RANK[a.status ?? ''] ?? 3) - (RANK[b.status ?? ''] ?? 3))
+    // 11/12: the members of other lanes who also play this one (team games, or added by hand), after its own players.
+    const off: LaneOption[] = []
+    for (const m of members) {
+      if (laneOf(m.role) === lane || !extraLanes(m).includes(lane)) continue
+      const keys = memberKeys(m, roster)
+      if (people.some((x) => samePerson(x.keys, keys)) || off.some((o) => o.kind === 'member' && samePerson(memberKeys(o.member, roster), keys))) continue
+      off.push({ key: memberKey(m.id), kind: 'member', member: m, name: m.displayName, status: rosterEntryOf(m, roster)?.status ?? null, offRole: true })
+    }
     const tri: LaneOption[] = trialsLeft
       .map((c) => ({ key: trialKey(c.id), kind: 'trial' as const, status: 'trial' as const, candidate: c, name: c.guest ? `${c.guest.gameName}#${c.guest.tagLine}` : c.displayName }))
-    const options = [...mem, ...tri]
+    const options = [...mem, ...off, ...tri]
     const pick = chosen[lane]
-    const shown = options.find((o) => o.key === pick || (o.kind === 'member' && o.candidate && trialKey(o.candidate.id) === pick)) ?? options[0] ?? null
+    // A player of another lane is shown only when chosen: nothing is invented for a lane (an empty one stays empty).
+    const shown = options.find((o) => o.key === pick || (o.kind === 'member' && o.candidate && trialKey(o.candidate.id) === pick)) ?? [...mem, ...tri][0] ?? null
     return { lane, options, shown }
   })
 }

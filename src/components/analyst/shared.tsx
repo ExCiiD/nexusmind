@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Progress } from '@/components/ui/progress'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { useChampionIconUrl } from '@/hooks/useChampionIconUrl'
 import type { TeamSide } from '@/lib/analyst'
 
@@ -39,42 +40,14 @@ export function AnalystTile({ label, icon, value, valueClass, foot, note }: {
   )
 }
 
-/** Segmented control (one choice), a radiogroup: one tab stop (the checked option), ← / → (or ↑ / ↓) move the choice. */
+/** Segmented control (one choice), a radiogroup: the shared framed tabs (DECISIONS 10/12 « Onglets »). */
 export function Segmented<T extends string>({ label, options, value, onChange }: {
   label: string
   options: Array<{ id: T; label: string }>
   value: T
   onChange: (v: T) => void
 }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-rule-strong p-0.5">
-      {options.map((o, i) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          tabIndex={value === o.id ? 0 : -1}
-          onClick={() => onChange(o.id)}
-          onKeyDown={(e) => {
-            const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-            if (!d) return
-            e.preventDefault()
-            const next = options[(i + d + options.length) % options.length]
-            onChange(next.id)
-            const group = e.currentTarget.parentElement
-            setTimeout(() => (group?.querySelectorAll<HTMLButtonElement>('[role=radio]')[options.indexOf(next)])?.focus(), 0)
-          }}
-          className={cn(
-            'rounded-sm px-3 py-1 text-[13px] font-medium transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-            value === o.id ? 'bg-raised font-semibold text-ink-hi' : 'text-ink hover:text-ink-hi',
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <FramedTabs role="radiogroup" label={label} items={options} value={value} onChange={onChange} />
 }
 
 /** Toggle chip (several can be on). */

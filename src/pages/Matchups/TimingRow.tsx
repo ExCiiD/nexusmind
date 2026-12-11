@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ChoiceRail, Stepper, ToggleChip } from '@/components/ui/game-controls'
 import { DDRAGON_BASE, getDdragonVersion } from '@/lib/ddragon'
+import type { PickItem } from '@/lib/matchupIconsCore'
 import { MATCHUP_LIMITS, MAX_LEVEL, TIMING_KINDS, TIMING_WHO, type MatchupTiming } from '@/lib/matchupBoardCore'
 
-export interface ItemMeta { id: number; name: string; icon: string }
+/** An item of the current patch: name (UI language), icon, and what the picker filters on (matchupIconsCore.PickItem). */
+export interface ItemMeta extends PickItem { icon: string }
 
 /** Items buyable on Summoner's Rift (Data Dragon item.json, UI language), one request per launch and language. */
 const itemLists = new Map<string, Promise<ItemMeta[]>>()
@@ -20,14 +22,14 @@ export function useItems(): ItemMeta[] {
     if (!p) {
       p = getDdragonVersion().then(async (v) => {
         const r = await fetch(`${DDRAGON_BASE}/cdn/${v}/data/${lang}/item.json`)
-        const data = (await r.json()) as { data?: Record<string, { name?: string; image?: { full?: string }; gold?: { purchasable?: boolean; total?: number }; maps?: Record<string, boolean> }> }
+        const data = (await r.json()) as { data?: Record<string, { name?: string; image?: { full?: string }; gold?: { purchasable?: boolean; total?: number }; maps?: Record<string, boolean>; tags?: string[]; from?: string[]; into?: string[]; requiredChampion?: string; requiredAlly?: string; inStore?: boolean; hideFromAll?: boolean }> }
         const seen = new Set<string>()
         const out: ItemMeta[] = []
         for (const [id, it] of Object.entries(data.data ?? {})) {
           const n = Number(id)
-          if (!Number.isInteger(n) || !it.name || !it.gold?.purchasable || !it.maps?.['11'] || (it.gold.total ?? 0) <= 0 || seen.has(it.name)) continue
+          if (!Number.isInteger(n) || !it.name || !it.gold?.purchasable || !it.maps?.['11'] || (it.gold.total ?? 0) <= 0 || seen.has(it.name) || it.requiredChampion || it.requiredAlly || it.inStore === false || it.hideFromAll) continue
           seen.add(it.name)
-          out.push({ id: n, name: it.name.replace(/<[^>]*>/g, '').slice(0, 60), icon: `${DDRAGON_BASE}/cdn/${v}/img/item/${it.image?.full ?? `${n}.png`}` })
+          out.push({ id: n, name: it.name.replace(/<[^>]*>/g, '').slice(0, 60), tags: (it.tags ?? []).slice(0, 30), gold: it.gold.total ?? 0, from: !!it.from?.length, into: !!it.into?.length, icon: `${DDRAGON_BASE}/cdn/${v}/img/item/${it.image?.full ?? `${n}.png`}` })
         }
         return out.sort((a, b) => a.name.localeCompare(b.name))
       }).catch(() => { itemLists.delete(lang); return [] })

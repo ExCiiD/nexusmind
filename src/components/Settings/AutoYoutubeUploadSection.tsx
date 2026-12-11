@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { ChoiceRail } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { useUserStore } from '@/store/useUserStore'
 import { useYoutubeQueue } from '@/hooks/useYoutubeQueue'
@@ -54,16 +54,12 @@ export function AutoYoutubeUploadSection() {
     void save(next)
   }
 
+  // Audit beta.2 I9 (DECISIONS 10/12 « Onglets »): the settings page's framed one-choice rail, no more pills.
   const choice = <K extends 'visibility' | 'audio'>(key: K, options: readonly AutoYoutubeUpload[K][], label: string, textKey: string) => (
-    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={label}>
-      <span className="text-xs text-hextech-text-dim">{label}</span>
-      {options.map((v) => (
-        <button key={v} type="button" role="radio" aria-checked={value[key] === v} onClick={() => change({ ...value, [key]: v })}
-          className={cn('rounded-full border px-2.5 py-0.5 text-xs transition-colors',
-            value[key] === v ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-gold/50')}>
-          {t(`${textKey}.${v}`)}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-hextech-text-dim" aria-hidden>{label}</span>
+      <ChoiceRail size="sm" label={label} value={value[key] as string} onChange={(v) => change({ ...value, [key]: v })}
+        options={options.map((v) => ({ id: v as string, label: t(`${textKey}.${v}`) }))} />
     </div>
   )
 

@@ -19,7 +19,7 @@ import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupSessions } from '@/lib/groupQueries'
 import { useSessionsReview } from './SessionsReviewPage'
 import type { ReviewSource } from '@/lib/sessionsReviewCore'
-import { individualHref, statsHref } from './sessionLinks'
+import { individualHref, statsHref, teamSessionPageHref } from './sessionLinks'
 import { HistoryTab } from './sessions/HistoryTab'
 import { MomentsBarFilters, MomentsTab } from './sessions/MomentsTab'
 import { ReviewsNotesTab } from './sessions/ReviewsNotesTab'
@@ -225,7 +225,7 @@ export function TeamSessionsPage() {
           </div>
 
           {liveHere.map((x) => (
-            <Link key={x.id} to={`/team-session/${encodeURIComponent(x.calendarEventId)}`} data-live-session
+            <Link key={x.id} to={teamSessionPageHref(x)} data-live-session
               className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-fatale/40 bg-fatale/10 px-3.5 text-sm font-semibold text-ink-hi hover:bg-fatale/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
               <Radio className="h-4 w-4 text-fatale" aria-hidden />{t('teamSessions.liveBanner')}<ChevronRight className="h-4 w-4 text-ink-low" aria-hidden />
             </Link>

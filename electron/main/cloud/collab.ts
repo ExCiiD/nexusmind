@@ -280,7 +280,6 @@ export const deleteGroup = (groupId: string) => changesGroups(core.deleteGroup(g
 export const removeMember = (groupId: string, userId: string) => changesGroups(core.removeMember(getSupabase(), groupId, userId))
 export const setCaptain = (groupId: string, userId: string, isCaptain: boolean) => changesGroups(core.setCaptain(getSupabase(), groupId, userId, isCaptain))
 export const setMemberRole = (groupId: string, userId: string, role: Exclude<GroupRole, 'owner'>) => changesGroups(core.setMemberRole(getSupabase(), groupId, userId, role))
-export const listMyTeamPackGroups = () => core.listMyTeamPackGroups(getSupabase())
 export const transferGroupOwnership = (groupId: string, userId: string, myNewRole: HandoverRole) => changesGroups(core.transferGroupOwnership(getSupabase(), groupId, userId, myNewRole))
 export const setMemberStaffRoles = (groupId: string, userId: string, roles: StaffRole[]) => changesGroups(core.setMemberStaffRoles(getSupabase(), groupId, userId, roles))
 export const setMyAlsoPlays = (groupId: string, plays: boolean) => changesGroups(core.setMyAlsoPlays(getSupabase(), groupId, plays))

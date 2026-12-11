@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import type { PlayerStatsSheet, SheetGamePoint } from '@/lib/playerStatsSheetCore'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
 import { formatClock } from '@/lib/teamSessionHistoryView'
@@ -395,12 +396,9 @@ function GameByGamePanel({ sheet, onPickGame }: { sheet: PlayerStatsSheet; onPic
   const trend = played.length >= 2 ? played[played.length - 1][m.key]! - played[0][m.key]! : null
   return (
     <Section title={t('playerSheet.byGame')} right={(
-      <div role="radiogroup" aria-label={t('playerSheet.metric')} className="inline-flex gap-1">
-        {metrics.map((x) => (
-          <button key={x.key} type="button" role="radio" aria-checked={x.key === m.key} onClick={() => setMetric(x.key)}
-            className={cn('rounded-full border px-2.5 py-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', x.key === m.key ? 'border-hextech-gold text-hextech-gold' : 'border-hextech-border-dim text-ink hover:text-ink-hi')}>{x.label}</button>
-        ))}
-      </div>
+      // DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills.
+      <FramedTabs role="radiogroup" size="sm" label={t('playerSheet.metric')} value={m.key} onChange={setMetric}
+        items={metrics.map((x) => ({ id: x.key, label: x.label }))} />
     )}>
       <p className="sr-only">{t('playerSheet.chartSummary', { metric: m.label, values: values.map((v) => num(v, m.d)).join(', '), avg: num(avg, m.d), count: sheet.gamesCounted })}</p>
       <ul className={cn(sheet.series.length > 2 ? 'grid grid-cols-2 gap-x-5 [&>li]:border-b [&>li]:border-hextech-border-dim/60' : 'divide-y divide-hextech-border-dim/60')}>

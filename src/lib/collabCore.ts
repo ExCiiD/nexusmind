@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CUSTOM_OBJECTIVE_ID, DEFAULT_HANDOVER_ROLE, type HandoverRole, type TeamPackGroup } from './collab'
+import { CUSTOM_OBJECTIVE_ID, type HandoverRole } from './collab'
 import type {
   AssignedObjective,
   CoachLevel,
@@ -396,20 +396,9 @@ export async function setMemberRole(sb: SupabaseClient, groupId: string, userId:
 
 /**
  * 10/12/2026, owner only (enforced by the `transfer_group_ownership` RPC): makes a member the owner. A group has one
- * owner, so the caller steps down to `myNewRole` (analyst by default: still reads the team's data, no coaching rights).
+ * owner, so the caller says what they become (`myNewRole`; 'none': they leave). 11/12: no default any more.
  */
-/** 10/12/2026 (Cyber IP1): the team-pack groups I am in whose creator keeps staff access. A server without the
- *  migration answers an empty list. */
-export async function listMyTeamPackGroups(sb: SupabaseClient): Promise<TeamPackGroup[]> {
-  const { data, error } = await sb.rpc('my_team_pack_groups')
-  if (error || !Array.isArray(data)) return []
-  return (data as Array<Record<string, unknown>>).map((r) => ({
-    groupId: String(r.group_id), groupName: String(r.group_name ?? ''), creatorId: String(r.creator_id),
-    creatorName: typeof r.creator_name === 'string' ? r.creator_name : null, creatorRole: r.creator_role as TeamPackGroup['creatorRole'],
-  }))
-}
-
-export async function transferGroupOwnership(sb: SupabaseClient, groupId: string, userId: string, myNewRole: HandoverRole = DEFAULT_HANDOVER_ROLE): Promise<void> {
+export async function transferGroupOwnership(sb: SupabaseClient, groupId: string, userId: string, myNewRole: HandoverRole): Promise<void> {
   const { error } = await sb.rpc('transfer_group_ownership', { p_group: groupId, p_user: userId, p_my_new_role: myNewRole })
   if (error) {
     for (const code of ['ALREADY_OWNER', 'INVALID_TARGET', 'NOT_FOUND']) if (error.message?.includes(code)) throw new Error(code)

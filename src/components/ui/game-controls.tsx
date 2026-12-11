@@ -135,7 +135,8 @@ export function ChoiceRail<T extends string>({ label, options, value, onChange, 
           type="button"
           role="radio"
           aria-checked={value === o.id}
-          tabIndex={value === o.id ? 0 : -1}
+          // Nothing chosen yet (11/12, the hand-over): the first option takes the focus stop.
+          tabIndex={value === o.id || (!ids.includes(value) && o.id === ids[0]) ? 0 : -1}
           title={o.title}
           disabled={disabled || o.disabled}
           onClick={() => onChange(o.id)}

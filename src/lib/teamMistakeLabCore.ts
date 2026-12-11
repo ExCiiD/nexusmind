@@ -39,6 +39,11 @@ export interface TeamLabPlayer {
   name: string
   /** Server-verified puuids (main and linked accounts). */
   puuids: string[]
+  /**
+   * 11/12 (migration 20261211120000): a teammate's app may detect and send this player's mistakes (a member of the
+   * roster who shares their reviews and did not refuse it in Paramètres). Absent on an older server: false.
+   */
+  detect?: boolean
 }
 
 export interface TeamLabRoster {
@@ -55,7 +60,7 @@ export function parseTeamLabRoster(raw: unknown): TeamLabRoster | null {
   for (const p of o.players as Array<Record<string, unknown>>) {
     if (!p || typeof p.key !== 'string') continue
     const puuids = Array.isArray(p.puuids) ? (p.puuids as unknown[]).filter((x): x is string => typeof x === 'string' && PUUID_RE.test(x)) : []
-    players.push({ key: p.key, userId: typeof p.userId === 'string' ? p.userId : null, name: typeof p.name === 'string' && p.name ? p.name : '?', puuids })
+    players.push({ key: p.key, userId: typeof p.userId === 'string' ? p.userId : null, name: typeof p.name === 'string' && p.name ? p.name : '?', puuids, ...(typeof p.detect === 'boolean' ? { detect: p.detect } : {}) })
   }
   return { min: typeof o.min === 'number' && o.min > 0 ? o.min : TEAM_LAB_MIN_PLAYERS, me: typeof o.me === 'string' ? o.me : null, players }
 }
@@ -64,6 +69,15 @@ export function parseTeamLabRoster(raw: unknown): TeamLabRoster | null {
 export function rosterKeysOnSide(allies: readonly string[], roster: readonly Pick<TeamLabPlayer, 'key' | 'puuids'>[]): string[] {
   const side = new Set(allies)
   return [...new Set(roster.filter((p) => p.puuids.some((x) => side.has(x))).map((p) => p.key))].sort()
+}
+
+/**
+ * 11/12 (« Labo d'équipe : tout le roster »): the teammates this app detects mistakes for in one of my games: the
+ * other roster players on my side who have an account and allow it (`detect`). Guests never (no account to consent).
+ */
+export function peerTargets(allies: readonly string[], roster: readonly TeamLabPlayer[], myUserId: string): TeamLabPlayer[] {
+  const side = new Set(allies)
+  return roster.filter((p) => p.userId && p.userId !== myUserId && p.detect === true && p.puuids.some((x) => side.has(x)))
 }
 
 /** The rule of the Team Lab: at least `min` roster players (starters and subs) together on one side. */
@@ -211,6 +225,8 @@ export interface TeamLabGame {
   durationSec: number
   rosterKeys: string[]
   hasVideo: boolean
+  /** 11/12: null = the player's own line; a user id = detected for the player by that teammate's app. */
+  submittedBy?: string | null
 }
 
 export interface TeamLabMistake {
@@ -258,6 +274,8 @@ export interface TeamOccurrence extends MistakeOccurrence {
   player: { userId: string; name: string }
   mine: boolean
   replay: TeamLabReplay
+  /** 11/12 (Cyber, confidentialité): detected by this teammate's app (their name), null for the player's own line. */
+  detectedBy?: string | null
 }
 
 /**
@@ -301,6 +319,7 @@ export function teamOccurrences(data: Pick<TeamLabData, 'roster' | 'games' | 'mi
       player: { userId: m.userId, name: names.get(m.userId) ?? '?' },
       mine,
       replay,
+      detectedBy: g.submittedBy ? names.get(g.submittedBy) ?? '?' : null,
       tag: { id: m.slug, slug: m.slug, label: m.label, category: m.category, color: null },
       severity: m.severity,
       gameTimeSec: m.gameTimeSec,
@@ -350,6 +369,31 @@ export interface PlayerLabRow {
   topCount: number
   /** Count per tag slug. */
   bySlug: Record<string, number>
+}
+
+/** Why a roster player has no row in the Lab. */
+export type LabAbsence = 'noApp' | 'noGames' | 'refused'
+
+/**
+ * v2.0 feedback (11/12, « le Labo ne montre que 2 joueurs »): each player's mistakes are detected by their own app on
+ * their own games and sent by it (submit_team_lab_game refuses another player's game). So the Lab covers the roster
+ * players who run Ascend and share their reviews; this says who is covered and why the others are not.
+ * `noApp`: a guest (no account, so no app); `noGames`: an account that sent no team game in the window (Ascend not
+ * running on their PC, or « partager mes reviews » off).
+ * 11/12: a teammate's app now detects for the others too; `refused`: the server says no teammate may (`detect` false:
+ * the player refused it in Paramètres, or does not share their reviews with the group).
+ */
+export function labCoverage(roster: readonly Pick<TeamLabPlayer, 'key' | 'userId' | 'name' | 'detect'>[], games: readonly Pick<TeamLabGame, 'userId' | 'matchId'>[], matchIds?: ReadonlySet<string>): {
+  covered: string[]; absent: Array<{ key: string; name: string; why: LabAbsence }>
+} {
+  const senders = new Set(games.filter((g) => !matchIds || matchIds.has(g.matchId)).map((g) => g.userId))
+  const covered: string[] = []
+  const absent: Array<{ key: string; name: string; why: LabAbsence }> = []
+  for (const p of roster) {
+    if (p.userId && senders.has(p.userId)) covered.push(p.name)
+    else absent.push({ key: p.key, name: p.name, why: !p.userId ? 'noApp' : p.detect === false ? 'refused' : 'noGames' })
+  }
+  return { covered, absent }
 }
 
 /**
@@ -429,12 +473,47 @@ export async function submitTeamLabGame(sb: SupabaseClient, groupId: string, pay
   if (error) throw error
 }
 
+/** 11/12: a teammate's detections for one game; `stored: false` when the player's own line or another copy is there. */
+export async function submitTeamLabPeerGame(sb: SupabaseClient, groupId: string, targetUserId: string, payload: TeamLabPayload): Promise<{ stored: boolean; reason: string | null }> {
+  const { data, error } = await sb.rpc('submit_team_lab_peer_game', { p_group: groupId, p_target: targetUserId, p_game: payload.game, p_mistakes: payload.mistakes })
+  if (error) throw error
+  const r = data as { stored?: boolean; reason?: string } | null
+  return { stored: r?.stored === true, reason: typeof r?.reason === 'string' ? r.reason : null }
+}
+
+export type DetectionVerdict = { kind: 'dismiss' } | { kind: 'tier'; tier: MistakeTier } | { kind: 'dismissGame' }
+
+/** 11/12: the player's verdict on a mistake a teammate's app detected for them (or on the whole game). */
+export async function reviewTeamLabDetection(sb: SupabaseClient, groupId: string, matchId: string, slug: string | null, gameTimeSec: number | null, v: DetectionVerdict): Promise<number> {
+  const whole = v.kind === 'dismissGame'
+  const { data, error } = await sb.rpc('review_team_lab_detection', {
+    p_group: groupId, p_match: matchId, p_slug: whole ? null : slug, p_game_time: whole ? null : gameTimeSec,
+    p_verdict: v.kind === 'tier' ? 'tier' : 'dismissed', p_tier: v.kind === 'tier' ? v.tier : null,
+  })
+  if (error) fail(error, 'team lab review')
+  return typeof data === 'number' ? data : 0
+}
+
+/** 11/12: whether my teammates' apps may detect my mistakes (Paramètres); null while the server has no such setting. */
+export async function getTeamLabPeerDetection(sb: SupabaseClient, myUserId: string | null): Promise<boolean | null> {
+  if (!myUserId) return null
+  const { data, error } = await sb.from('team_lab_peer_optout').select('user_id').eq('user_id', myUserId).maybeSingle()
+  if (error) { if (isSharedUnavailable(error)) return null; fail(error, 'team lab peer setting') }
+  return !data
+}
+
+export async function setTeamLabPeerDetection(sb: SupabaseClient, allow: boolean): Promise<boolean> {
+  const { data, error } = await sb.rpc('set_team_lab_peer_detection', { p_allow: allow })
+  if (error) fail(error, 'team lab peer setting')
+  return data === true
+}
+
 export async function forgetTeamLab(sb: SupabaseClient, groupId: string | null): Promise<void> {
   const { error } = await sb.rpc('forget_team_lab', { p_group: groupId })
   if (error) fail(error, 'team lab forget')
 }
 
-type GameRow = { match_id: string; user_id: string; champion: string; role: string | null; win: boolean; played_at: string; duration_sec: number; roster_keys: string[] | null; has_video: boolean }
+type GameRow = { match_id: string; user_id: string; champion: string; role: string | null; win: boolean; played_at: string; duration_sec: number; roster_keys: string[] | null; has_video: boolean; submitted_by?: string | null }
 type MistakeRow = { match_id: string; user_id: string; ord: number; tag_slug: string; tag_label: string; tag_category: string; game_time_sec: number; severity: number; tier: string | null; gold: number | null; garbage_time: boolean; auto_detected: boolean; has_video: boolean }
 
 /**
@@ -451,11 +530,14 @@ export async function loadTeamLab(sb: SupabaseClient, groupId: string, days: num
     if (isSharedUnavailable(err)) return { ...EMPTY_TEAM_LAB, available: false, myUserId }
     throw err
   }
-  const games = await sb.from('team_lab_games')
-    .select('match_id, user_id, champion, role, win, played_at, duration_sec, roster_keys, has_video')
+  const COLS = 'match_id, user_id, champion, role, win, played_at, duration_sec, roster_keys, has_video'
+  const read = (cols: string) => sb.from('team_lab_games').select(cols)
     .eq('group_id', groupId).gte('played_at', since).order('played_at', { ascending: false }).limit(2000)
+  // 11/12: submitted_by comes with the migration 20261211120000; a server without it still reads the Lab.
+  let games = await read(`${COLS}, submitted_by`)
+  if (games.error && /submitted_by/.test(games.error.message ?? '')) games = await read(COLS)
   if (games.error) fail(games.error, 'team lab games')
-  const gameRows = (games.data ?? []) as GameRow[]
+  const gameRows = (games.data ?? []) as unknown as GameRow[]
   const matchIds = [...new Set(gameRows.map((g) => g.match_id))]
   const mistakeRows: MistakeRow[] = []
   // Bounded IN lists (URL length).
@@ -487,7 +569,7 @@ export async function loadTeamLab(sb: SupabaseClient, groupId: string, days: num
     vods,
     games: gameRows.map((g) => ({
       matchId: g.match_id, userId: g.user_id, champion: g.champion, role: g.role, win: g.win, playedAt: g.played_at,
-      durationSec: g.duration_sec, rosterKeys: g.roster_keys ?? [], hasVideo: g.has_video,
+      durationSec: g.duration_sec, rosterKeys: g.roster_keys ?? [], hasVideo: g.has_video, submittedBy: g.submitted_by ?? null,
     })),
     mistakes: mistakeRows.map((m) => ({
       matchId: m.match_id, userId: m.user_id, ord: m.ord, slug: m.tag_slug, label: m.tag_label, category: m.tag_category,

@@ -2,10 +2,11 @@
  * The showcase site's invite link routes (docs/prod/LIEN_INVITATION.md, 02/12/2026). NOT DEPLOYED: Cyber review, then
  * the user's go.
  *
- *   POST /api/invite/check   { token }                   → { status: 'valid' | 'used' | 'expired' | 'invalid', team?: true }
- *     (10/12/2026, Cyber IP1: `team: true` only for a valid team-link token, from public.invite_link_is_team: the page
- *     then says that the group's creator keeps staff access during the beta. Nothing else about the group.)
- *   POST /api/invite/redeem  { token, email, password }  → { result: 'ok' | 'used' | 'expired' | 'invalid' | … }
+ *   POST /api/invite/check   { token }                   → { status: 'valid' | 'used' | 'expired' | 'invalid', roles? }
+ *     roles (a usable TEAM link only, DECISIONS 10/12 last line): which of the five roles are full, nothing else
+ *     ({ coach, starter, sub, manager, analyst }: true = « complet »). A single invite link has no roles.
+ *   POST /api/invite/redeem  { token, email, password, role? }  → { result: 'ok' | 'confirm' | 'role_full' | … }
+ *     role: the one picked on a team link (coach, starter, sub, manager, analyst); a single link ignores it.
  *
  * The token arrives in a POST body only (the page reads it from the URL fragment, never sent to a server), is hashed
  * here (sha256) and only the hash goes on. The check uses the publishable key (public.invite_link_status); the account
@@ -30,18 +31,32 @@ const MAX_BODY_BYTES = 2048
 export const isInviteToken = (t: unknown): t is string => typeof t === 'string' && /^[A-Za-z0-9_-]{43}$/.test(t)
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
+/** The roles a team link offers, in the page's order. */
+export const TEAM_ROLES = ['coach', 'starter', 'sub', 'manager', 'analyst'] as const
+export type TeamRole = typeof TEAM_ROLES[number]
+const isTeamRole = (r: unknown): r is TeamRole => typeof r === 'string' && (TEAM_ROLES as readonly string[]).includes(r)
+
+/** The answer of team_invite_link_roles, kept to five booleans; null for anything else (fail closed: no picker). */
+export function parseRoles(v: unknown): Record<TeamRole, boolean> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  if (!TEAM_ROLES.every((r) => typeof o[r] === 'boolean')) return null
+  return Object.fromEntries(TEAM_ROLES.map((r) => [r, o[r] as boolean])) as Record<TeamRole, boolean>
+}
+
 export async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** The fields of a sign-up, checked; null when anything is off. */
-export function parseRedeem(body: Record<string, unknown>): { token: string; email: string; password: string } | null {
+export function parseRedeem(body: Record<string, unknown>): { token: string; email: string; password: string; role?: TeamRole } | null {
   const token = body.token
   const email = String(body.email ?? '').trim().toLowerCase()
   const password = typeof body.password === 'string' ? body.password : ''
   if (!isInviteToken(token) || !EMAIL.test(email) || email.length > 254 || password.length < 8 || password.length > 72) return null
-  return { token, email, password }
+  if (body.role !== undefined && !isTeamRole(body.role)) return null
+  return isTeamRole(body.role) ? { token, email, password, role: body.role } : { token, email, password }
 }
 
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
@@ -66,7 +81,8 @@ async function readJson(req: Request): Promise<Record<string, unknown> | null> {
   } catch { return null }
 }
 
-const STATUSES = new Set(['valid', 'used', 'expired', 'invalid'])
+// 11/12 (audit beta.2): revoked and full (a team link with every role taken) are states of their own on the page.
+const STATUSES = new Set(['valid', 'used', 'full', 'expired', 'revoked', 'invalid'])
 
 export async function handleInvite(req: Request, env: InviteEnv, fetchFn: typeof fetch = fetch): Promise<Response> {
   const path = new URL(req.url).pathname
@@ -89,14 +105,14 @@ export async function handleInvite(req: Request, env: InviteEnv, fetchFn: typeof
       headers: { apikey, 'content-type': 'application/json' },
       body: JSON.stringify({ p_token_hash: hash }),
     }).catch(() => null)
-    // Both at once (no extra wait). The team flag is optional: a server without it, or any error, just omits it.
-    const [res, teamRes] = await Promise.all([rpc('invite_link_status'), rpc('invite_link_is_team')])
+    const [res, rolesRes] = await Promise.all([rpc('invite_link_status'), rpc('team_invite_link_roles')])
     if (!res?.ok) return reply(503, { result: 'unavailable' })
     const status: unknown = await res.json().catch(() => null)
     // Fail closed: anything unexpected is « invalid ».
     const safe = typeof status === 'string' && STATUSES.has(status) ? status : 'invalid'
-    const team = safe === 'valid' && teamRes?.ok ? (await teamRes.json().catch(() => null)) === true : false
-    return reply(200, team ? { status: safe, team: true } : { status: safe })
+    // Before 20261211100000 is applied the roles function does not exist: no roles, a plain link.
+    const roles = safe === 'valid' && rolesRes?.ok ? parseRoles(await rolesRes.json().catch(() => null)) : null
+    return reply(200, roles ? { status: safe, roles } : { status: safe })
   }
 
   if (path === INVITE_REDEEM_PATH) {
@@ -114,13 +130,15 @@ export async function handleInvite(req: Request, env: InviteEnv, fetchFn: typeof
         tokenHash: await sha256Hex(parsed.token),
         email: parsed.email,
         password: parsed.password,
+        ...(parsed.role ? { role: parsed.role } : {}),
         ipHash: await sha256Hex(`${env.ACCESS_IP_SALT}:invite:${ip}`),
       }),
     }).catch(() => null)
     if (!res) return reply(503, { result: 'unavailable' })
-    const out = await res.json().catch(() => ({})) as { ok?: boolean; error?: string }
-    if (res.ok && out.ok) return reply(200, { result: 'ok' })
-    const known = ['used', 'expired', 'invalid', 'account_exists', 'too_many_attempts', 'invalid_request']
+    const out = await res.json().catch(() => ({})) as { ok?: boolean; confirm?: boolean; error?: string }
+    // Cyber GI2: a team link's account confirms its address with the e-mail code before joining the team.
+    if (res.ok && out.ok) return reply(200, { result: out.confirm === true ? 'confirm' : 'ok' })
+    const known = ['used', 'full', 'expired', 'revoked', 'invalid', 'account_exists', 'too_many_attempts', 'invalid_request', 'role_full', 'role_required']
     const result = out.error && known.includes(out.error) ? out.error : 'unavailable'
     return reply(result === 'too_many_attempts' ? 429 : result === 'unavailable' ? 503 : 409, { result })
   }

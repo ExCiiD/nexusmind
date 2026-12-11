@@ -96,3 +96,77 @@ export function appendName(text: string, name: string, kind: 'item' | 'spell'): 
   const t = text.trim()
   return t ? `${t}${kind === 'item' ? ' → ' : ' + '}${name}` : name
 }
+
+/**
+ * Older cards wrote summoners as text (« Flash + TP », « flash+tp + Barrière »): the spells it names, in order, as
+ * picks — the first two are the pair, the next two alternatives. Used once when such a card is opened or shown.
+ */
+export function summonerKeysFromText(text: string, spells: readonly IconSpell[]): string[] {
+  const keys: string[] = []
+  for (const p of readIconText(text, 'spell', [], spells)) if (p.kind === 'spell' && !keys.includes(p.key)) keys.push(p.key)
+  return keys.slice(0, 4)
+}
+
+// ── Item classes and tiers (Chief 10/12: filters bruiser / tank / adc / ap / supp in the item picker) ───────────────
+
+export const ITEM_CLASSES = ['bruiser', 'tank', 'adc', 'ap', 'supp'] as const
+export type ItemClass = (typeof ITEM_CLASSES)[number]
+export const ITEM_TIERS = ['starter', 'component', 'boots', 'complete'] as const
+export type ItemTier = (typeof ITEM_TIERS)[number]
+
+/** What the picker needs of a Data Dragon item (tags, total gold, whether it builds from / into other items). */
+export interface PickItem { id: number; name: string; tags: readonly string[]; gold: number; from: boolean; into: boolean }
+
+/**
+ * The classes an item suits, from its Data Dragon tags (an item may suit several, e.g. Statikk Shiv adc + ap, Locket tank
+ * + supp; Swiftness boots suit all):
+ *   supp — support quest items (GoldPer), mana-regen utility (with an aura, an active or haste) outside lane starters, resist auras;
+ *   ap — ability power or magic penetration;
+ *   adc — critical strike, attack speed with damage and no health, life steal with damage, attack-speed boots;
+ *   tank — health / armor / magic resist without damage, ability power, crit, attack speed or mana regen; resist boots;
+ *   bruiser — damage with health, resists, tenacity or haste (no crit), damage alone (lethality), Sheen-like on-hit haste,
+ *             resist and haste boots, Doran's Shield.
+ */
+export function itemClasses(it: Pick<PickItem, 'tags' | 'gold'>): ItemClass[] {
+  const has = (t: string) => it.tags.includes(t)
+  const dmg = has('Damage'), hp = has('Health'), crit = has('CriticalStrike'), as = has('AttackSpeed'), ap = has('SpellDamage') || has('MagicPenetration')
+  const resist = has('Armor') || has('SpellBlock'), boots = has('Boots'), lane = has('Lane'), haste = has('AbilityHaste') || has('CooldownReduction')
+  const out = new Set<ItemClass>()
+  if (has('GoldPer') || (has('ManaRegen') && !lane && !dmg && !crit && (has('Aura') || has('Active') || haste || ap)) || (has('Aura') && resist)) out.add('supp')
+  if (ap) out.add('ap')
+  if (crit || (as && dmg && !hp) || (has('LifeSteal') && dmg) || (boots && as)) out.add('adc')
+  if ((hp || resist) && !dmg && !ap && !crit && !as && !has('ManaRegen') && !has('GoldPer')) out.add('tank')
+  if ((dmg && !crit && (hp || resist || has('Tenacity') || haste)) || (dmg && !crit && !as && !ap) || (has('OnHit') && haste && !as) || (boots && (resist || haste)) || (lane && hp && has('HealthRegen') && !dmg && !ap && !has('GoldPer'))) out.add('bruiser')
+  if (boots && haste) { out.add('ap'); out.add('supp') }
+  if (boots && !resist && !as && !haste && !ap) for (const c of ITEM_CLASSES) out.add(c)
+  return ITEM_CLASSES.filter((c) => out.has(c))
+}
+
+/** starter (lane / jungle starters, consumables), boots, component (builds into something), complete (the rest). */
+export function itemTier(it: Pick<PickItem, 'tags' | 'gold' | 'from' | 'into'>): ItemTier {
+  const has = (t: string) => it.tags.includes(t)
+  if (has('Consumable') || ((has('Lane') || has('Jungle')) && !it.from && it.gold <= 500)) return 'starter'
+  if (has('Boots')) return 'boots'
+  if (it.into) return 'component'
+  return 'complete'
+}
+
+/** The picker's list: tier and class filters and a search (accents and case ignored), sorted by gold then name. */
+export function filterItems<T extends PickItem>(items: readonly T[], f: { tier: ItemTier | null; cls: ItemClass | null; q: string }): T[] {
+  const fold2 = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const q = fold2(f.q.trim())
+  return items
+    .filter((i) => !q || fold2(i.name).includes(q))
+    .filter((i) => q || f.tier == null || itemTier(i) === f.tier)
+    .filter((i) => f.cls == null || itemClasses(i).includes(f.cls))
+    .sort((a, b) => a.gold - b.gold || a.name.localeCompare(b.name))
+}
+
+/** The class an item list opens on: the lane for adc / support, else the champion's first Data Dragon tag. */
+export function championItemClass(tags: readonly string[], lane: string | null): ItemClass | null {
+  if (lane === 'supp') return 'supp'
+  if (lane === 'adc') return 'adc'
+  const byTag: Record<string, ItemClass> = { Marksman: 'adc', Mage: 'ap', Tank: 'tank', Fighter: 'bruiser', Assassin: 'bruiser', Support: 'supp' }
+  for (const t of tags) if (byTag[t]) return byTag[t]
+  return null
+}

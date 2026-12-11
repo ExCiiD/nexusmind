@@ -1,4 +1,4 @@
-import type { TeamLabData } from './teamMistakeLabCore'
+import type { DetectionVerdict, TeamLabData } from './teamMistakeLabCore'
 
 export type { TeamLabData } from './teamMistakeLabCore'
 
@@ -11,4 +11,10 @@ export interface TeamMistakeLabApi {
   teamLabLoad: (groupId: string, days: number) => Promise<TeamLabData>
   /** Sends this PC's team games of the group now (desktop; the web answers 0). */
   teamLabSync: (groupId: string) => Promise<{ sent: number }>
+  /** 11/12: my verdict on a mistake a teammate's app detected for me (or on the whole game). */
+  teamLabReview?: (groupId: string, matchId: string, slug: string | null, gameTimeSec: number | null, verdict: DetectionVerdict) => Promise<number>
+  /** 11/12: whether my teammates may detect my mistakes (null: the server has no such setting yet). */
+  teamLabPeerGet?: () => Promise<boolean | null>
+  /** 11/12: allow or refuse it; refusing deletes the detections made for me. */
+  teamLabPeerSet?: (allow: boolean) => Promise<boolean>
 }

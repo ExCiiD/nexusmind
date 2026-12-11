@@ -47,22 +47,35 @@ describe('the site check (/api/invite/check): only the hash leaves the Worker, f
     expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: 'invalid' })
   })
 
-  // 10/12/2026 (Cyber IP1): a team link says so before the account exists, with one boolean and nothing else.
-  it('a valid team link adds team: true, asked by hash at the same time as the status', async () => {
-    const fetchFn = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? true : 'valid'))
-    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: 'valid', team: true })
+  // 11/12/2026 (team link, DECISIONS 10/12 last line): the status and, for a usable team link, which roles are full.
+  it('the check asks the status and the full roles, by hash, and answers nothing else', async () => {
+    const fetchFn = vi.fn(async () => okJson('valid'))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: 'valid' })
     const urls = fetchFn.mock.calls.map((c) => (c as unknown as [string])[0])
-    expect(urls).toEqual(['https://x.supabase.co/rest/v1/rpc/invite_link_status', 'https://x.supabase.co/rest/v1/rpc/invite_link_is_team'])
+    expect(urls).toEqual(['https://x.supabase.co/rest/v1/rpc/invite_link_status', 'https://x.supabase.co/rest/v1/rpc/team_invite_link_roles'])
     for (const c of fetchFn.mock.calls) expect(String((c as unknown as [string, RequestInit])[1].body)).not.toContain(TOKEN)
   })
 
-  it('the team flag never shows for a link that is not valid, nor when its call fails', async () => {
-    const used = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? true : 'used'))
-    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, used as any)).json()).toEqual({ status: 'used' })
-    const broken = vi.fn(async (url: string) => (url.endsWith('/invite_link_is_team') ? okJson({ message: 'not found' }, 404) : okJson('valid')))
-    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, broken as any)).json()).toEqual({ status: 'valid' })
-    const odd = vi.fn(async (url: string) => okJson(url.endsWith('/invite_link_is_team') ? 'yes' : 'valid'))
-    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, odd as any)).json()).toEqual({ status: 'valid' })
+  it('a team link: five booleans, nothing more; a malformed answer or a link not valid gives no roles', async () => {
+    const roles = { coach: true, starter: false, sub: false, manager: true, analyst: true }
+    const team = (status: unknown, r: unknown) => vi.fn(async (url: string) => okJson(url.endsWith('invite_link_status') ? status : r))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, team('valid', { ...roles, groupName: 'X', seats: 4 }) as any)).json()).toEqual({ status: 'valid', roles })
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, team('valid', { coach: 'yes' }) as any)).json()).toEqual({ status: 'valid' })
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, team('used', roles) as any)).json()).toEqual({ status: 'used' })
+  })
+
+  // Audit beta.2: each page state has its own status (revoked and full are no longer read as invalid / used).
+  it('passes every page state through, and nothing else', async () => {
+    for (const s of ['valid', 'used', 'full', 'expired', 'revoked', 'invalid']) {
+      const fetchFn = vi.fn(async (url: string) => okJson(url.endsWith('invite_link_status') ? s : null))
+      expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, fetchFn as any)).json()).toEqual({ status: s })
+    }
+    const odd = vi.fn(async () => okJson('closed'))
+    expect(await (await handleInvite(post(INVITE_CHECK_PATH, { token: TOKEN }), env, odd as any)).json()).toEqual({ status: 'invalid' })
+    for (const e of ['revoked', 'full']) {
+      const res = vi.fn(async () => okJson({ error: e }, 409))
+      expect(await (await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678', role: 'sub' }), env, res as any)).json()).toEqual({ result: e })
+    }
   })
 
   it('another site cannot call it; GET is refused', async () => {
@@ -81,6 +94,16 @@ describe('the sign-up (/api/invite/redeem)', () => {
     expect(parseRedeem({ token: 'bad', email: 'me@mail.com', password: '12345678' })).toBeNull()
   })
 
+  it('a team link\'s role: one of five, forwarded as is; anything else is refused', async () => {
+    expect(parseRedeem({ token: TOKEN, email: 'me@mail.com', password: '12345678', role: 'sub' })).toEqual({ token: TOKEN, email: 'me@mail.com', password: '12345678', role: 'sub' })
+    for (const role of ['owner', 'player', '', 3]) expect(parseRedeem({ token: TOKEN, email: 'me@mail.com', password: '12345678', role })).toBeNull()
+    const fetchFn = vi.fn(async () => okJson({ ok: true, confirm: true }))
+    await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678', role: 'coach' }), env, fetchFn as any)
+    expect(JSON.parse(String((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body)).role).toBe('coach')
+    const full = vi.fn(async () => okJson({ error: 'role_full' }, 409))
+    expect(await (await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678', role: 'coach' }), env, full as any)).json()).toEqual({ result: 'role_full' })
+  })
+
   it('forwards the hash (not the token) with the shared secret and a salted IP hash', async () => {
     const fetchFn = vi.fn(async () => okJson({ ok: true }))
     const res = await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678' }), env, fetchFn as any)
@@ -93,6 +116,14 @@ describe('the sign-up (/api/invite/redeem)', () => {
     expect(String(init.body)).not.toContain(TOKEN)
     expect(sent.ipHash).toMatch(/^[0-9a-f]{64}$/)
     expect(String(init.body)).not.toContain('1.2.3.4')
+  })
+
+  // Cyber GI2 (11/12): a group link's account confirms its address before joining: the page says so.
+  it('a group link answers « confirm » (only when the function says so exactly)', async () => {
+    const confirm = vi.fn(async () => okJson({ ok: true, confirm: true }))
+    expect(await (await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678' }), env, confirm as any)).json()).toEqual({ result: 'confirm' })
+    const odd = vi.fn(async () => okJson({ ok: true, confirm: 'yes' }))
+    expect(await (await handleInvite(post(INVITE_REDEEM_PATH, { token: TOKEN, email: 'me@mail.com', password: '12345678' }), env, odd as any)).json()).toEqual({ result: 'ok' })
   })
 
   it('a second use reads « used »; without the secret nothing is created', async () => {

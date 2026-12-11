@@ -7,6 +7,7 @@ import type { TeamSession } from '@/lib/teamSessions'
 import type { PendingFinalReview } from '@/lib/teamSessionReviewsCore'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
 import { DockPortal } from '@/components/Layout/NoticeDock'
+import { teamSessionPageHref } from '@/pages/TeamSessions/sessionLinks'
 
 /** Task I: live sessions come from the app's single poller (teamSessionLiveCached
  *  + the 'team-session:live' push, desktop sync / web adapter). Only the
@@ -50,9 +51,9 @@ export function TeamSessionBanner() {
   useRealtimeRefresh(['team_session_reviews'], refreshReviews, REVIEWS_SAFETY_MS, { enabled: available })
 
   // Already on that session's page: the card would only point at itself.
-  const here = (calendarEventId: string) => location.pathname === `/team-session/${calendarEventId}`
-  const visibleReviews = finalReviews.filter((r) => !here(r.calendarEventId))
-  const visibleLive = liveSessions.filter((s) => !here(s.calendarEventId))
+  const here = (href: string) => location.pathname === href
+  const visibleReviews = finalReviews.filter((r) => !here(`/team-session/${r.calendarEventId}`))
+  const visibleLive = liveSessions.filter((s) => !here(teamSessionPageHref(s)))
   if (visibleLive.length === 0 && visibleReviews.length === 0) return null
 
   return (
@@ -76,7 +77,7 @@ export function TeamSessionBanner() {
       {visibleLive.map((s) => (
         <button
           key={s.id}
-          onClick={() => navigate(`/team-session/${s.calendarEventId}`)}
+          onClick={() => navigate(teamSessionPageHref(s))}
           className="pointer-events-auto flex items-center gap-2 rounded-lg border border-hextech-green/40 bg-hextech-dark px-4 py-2.5 text-sm font-medium text-hextech-green shadow-lg transition-colors hover:bg-hextech-green/10 animate-pulse"
         >
           <CalendarClock className="h-4 w-4" />

@@ -23,7 +23,6 @@ import { DiscordUnlinkButton } from '@/components/team/DiscordUnlinkButton'
 import { PovConsentBlock } from '@/components/TeamSession/sessionPov'
 import { StaffTagMenu, WhoCanWhatCard, hasStaffTags } from '@/components/team/StaffTagMenu'
 import { TransferOwnershipDialog } from '@/components/team/TransferOwnershipDialog'
-import { PackOversightBlock } from '@/components/team/PackOversightNotice'
 import { useMemberLooks } from '@/pages/Team/ChampionPoolBoard'
 import { bannerUrl, iconUrl } from '@/lib/profile'
 import { isHeadCoach, lot25ErrorKey, type StaffTag } from '@/lib/planningStaffView'
@@ -294,8 +293,6 @@ export function GroupsSection({ groups, active, myUserId, reload, aside }: Props
                     : undefined}
                 />
               )}
-              {/* 10/12 (Cyber IP1): a team-link group whose creator keeps staff access during the beta. */}
-              <PackOversightBlock groupId={g.id} />
               {g.myRole === 'owner' && g.kind === 'team' && hasStaffTags(g) && (() => {
                 const heads = g.members.filter((m) => isHeadCoach(m)).map((m) => (m.displayName || m.riotId || '—').split('#')[0])
                 const ref = g.members.find((m) => m.userId === g.referentManager)

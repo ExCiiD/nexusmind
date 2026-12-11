@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { fmtClock } from '@/lib/mistakeInsights'
 import { invalidateCached } from '@/lib/queryCache'
 import { tagLabel } from '@/components/MicroReview/text'
@@ -177,15 +178,10 @@ export function DetectedMistakesButton({ gameId }: { gameId: string }) {
                               {t('review.detected.skip')}
                             </button>
                           </div>
-                          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('review.detected.why')}>
-                            {REASONS.map((r) => (
-                              <button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(reason === r ? null : r)}
-                                className={cn('rounded-full border px-2.5 py-0.5 text-[11px] transition-colors',
-                                  reason === r ? 'border-hextech-gold bg-hextech-gold/[0.18] text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-gold/50')}>
-                                {t(`review.detected.reasons.${r}`)}
-                              </button>
-                            ))}
-                          </div>
+                          {/* DECISIONS 10/12 « Onglets »: the shared framed bar; clicking the chosen reason clears it. */}
+                          <FramedTabs role="radiogroup" size="sm" wrap label={t('review.detected.why')} value={reason}
+                            onChange={(r) => setReason(reason === r ? null : r)}
+                            items={REASONS.map((r) => ({ id: r, label: t(`review.detected.reasons.${r}`) }))} />
                           <div className="relative">
                             <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))} rows={2} placeholder={t('review.detected.whyNote')} aria-label={t('review.detected.whyNote')}
                               className="w-full resize-none rounded-md border border-hextech-border-dim bg-hextech-black px-2.5 py-1.5 pr-14 text-sm text-hextech-text focus:border-hextech-gold focus:outline-none" />

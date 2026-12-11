@@ -32,6 +32,7 @@ import {
   type NoteTag, type SessionDay,
 } from '@/lib/playerDossier'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 interface Props {
   staffGroups: Group[]
@@ -103,29 +104,28 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
   return (
     <div className="space-y-3" data-testid="coaching-players">
       {(() => { const rosterNav = (
-      <nav aria-label={t('coachingV2.rosterLabel')}>
-        <ul className="flex flex-wrap items-center gap-1.5">
-          <li className="t-meta mr-1">{t('coachingV2.roster', { count: players.length })}</li>
-          {players.map((p) => {
+      // DECISIONS 10/12 « Onglets »: the roster is the shared framed tabs, not pills.
+      <nav aria-label={t('coachingV2.rosterLabel')} className="flex flex-wrap items-center gap-1.5">
+        <span className="t-meta mr-1">{t('coachingV2.roster', { count: players.length })}</span>
+        <FramedTabs wrap label={t('coachingV2.rosterLabel')} value={selected} onChange={setSelected}
+          items={players.map((p) => {
             const info = roster[p.userId]
-            const active = p.userId === selected
-            return (
-              <li key={p.userId}>
-                <button type="button" onClick={() => setSelected(p.userId)} aria-current={active ? 'true' : undefined} data-testid={`roster-${p.userId}`}
-                  className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] transition-colors duration-1',
-                    active ? 'border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_12%,transparent)] font-semibold text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
-                  {p.name}
-                  <span className="text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ')}</span>
+            return {
+              id: p.userId,
+              testId: `roster-${p.userId}`,
+              label: p.name,
+              trail: (
+                <>
+                  <span className="font-normal text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ')}</span>
                   {info?.alert && (
                     <span className="h-2 w-2 shrink-0 rounded-full bg-fatale" title={t('coachingV2.alertDot')}>
                       <span className="sr-only">{t('coachingV2.alertDot')}</span>
                     </span>
                   )}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+                </>
+              ),
+            }
+          })} />
       </nav>
       ); return player ? <PlayerView key={player.userId} player={player} myUserId={myUserId} nameOf={nameOf} roster={rosterNav} /> : rosterNav })()}
     </div>

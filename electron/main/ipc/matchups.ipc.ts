@@ -10,7 +10,7 @@ import { getSupabase, requireSessionUserId } from '../cloud/supabase'
 import { setAutoRunesEnabled } from '../matchupRunes'
 import { LIVE_WINDOW_KEY, openLiveWindow, readLiveWindowPref, setLiveWindowPref } from '../matchupLive'
 import {
-  LANES, VERDICTS, isContentEmpty, lcuPageBody, normalizeContent, normalizeRunePage, parsePerkIds, parseRunesReforged,
+  LANES, VERDICTS, applyVariantPlan, isContentEmpty, lcuPageBody, normalizeContent, normalizeRunePage, parsePerkIds, parseRunesReforged,
   perkNameMap, runePageProblem, CHAMPION_KEY, type Lane, type MatchupRow, type RunePageInput, type RunePageRow, type RuneStyle, type Verdict,
 } from '../../../src/lib/matchupBoardCore'
 import { boardCsv, boardHtml, pdfFooter, type ExportLang } from '../../../src/lib/matchupExportCore'
@@ -47,7 +47,7 @@ const toMatchup = (r: NoteRow): MatchupRow | null => {
 const toPage = (r: PageRow): RunePageRow => ({
   id: r.id, name: r.name, champion: r.champion, lane: (LANES as readonly string[]).includes(r.lane ?? '') ? (r.lane as Lane) : null,
   primaryStyleId: r.primaryStyleId, subStyleId: r.subStyleId, perkIds: parsePerkIds(r.perkIds), keystoneId: r.keystoneId,
-  note: r.note, updatedAt: r.updatedAt.toISOString(),
+  note: r.note, updatedAt: r.updatedAt.toISOString(), baseId: r.baseId ?? null, opponent: r.opponent ?? null,
 })
 
 export async function loadBoards(userId: string): Promise<{ rows: MatchupRow[]; pages: RunePageRow[] }> {
@@ -132,6 +132,8 @@ const pageInput = z.object({
   subStyleId: perkId,
   perkIds: z.array(perkId).length(9),
   note: z.string().max(2000),
+  baseId: id.nullable().optional(),
+  opponent: champion.nullable().optional(),
 }).strict()
 const names = z.record(z.string().regex(CHAMPION_KEY), z.string().max(40)).refine((v) => Object.keys(v).length <= 400, 'too many')
 
@@ -177,11 +179,29 @@ export function registerMatchupsHandlers() {
     return toPage(await prisma.runePage.create({ data: { userId, ...data } }))
   })
 
+  // Chief 10/12: « Appliquer à tous les matchups » — the base build takes the variant's runes, the cards that used the
+  // variant go back to the base, the variant goes.
+  validatedHandle('rune-pages:apply-variant', z.tuple([id]), async (_e, variantId) => {
+    const userId = await activeUserId()
+    const prisma = getPrisma()
+    const { rows, pages } = await loadBoards(userId)
+    const plan = applyVariantPlan(variantId, pages, rows)
+    if (!plan) return false
+    await prisma.$transaction([
+      prisma.runePage.update({ where: { id: plan.base.id }, data: { primaryStyleId: plan.base.primaryStyleId, subStyleId: plan.base.subStyleId, keystoneId: plan.base.keystoneId, perkIds: JSON.stringify(plan.base.perkIds) } }),
+      prisma.matchupNote.updateMany({ where: { userId, id: { in: plan.cards } }, data: { runePageId: plan.base.id } }),
+      prisma.runePage.deleteMany({ where: { id: plan.deleteId, userId } }),
+    ])
+    return true
+  })
+
   validatedHandle('rune-pages:delete', z.tuple([id]), async (_e, pageId) => {
     const userId = await activeUserId()
     const prisma = getPrisma()
     await prisma.$transaction([
       prisma.matchupNote.updateMany({ where: { userId, runePageId: pageId }, data: { runePageId: null } }),
+      // A deleted build's variants stay, as builds of their own.
+      prisma.runePage.updateMany({ where: { userId, baseId: pageId }, data: { baseId: null } }),
       prisma.runePage.deleteMany({ where: { id: pageId, userId } }),
     ])
     return true

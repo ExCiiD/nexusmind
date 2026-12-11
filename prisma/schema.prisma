@@ -981,6 +981,9 @@ model RunePage {
   /// JSON: 9 perk ids (keystone, 3 primary, 2 secondary, 3 shards).
   perkIds        String   @default("[]")
   note           String   @default("")
+  /// 10/12: a matchup variant: the build it was tweaked from, and the opponent it is for (null: a build of its own).
+  baseId         String?
+  opponent       String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

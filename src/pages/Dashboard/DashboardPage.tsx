@@ -34,6 +34,7 @@ import type { AssistantInsight, AssistantReport } from '@/components/Assistant/t
 import type { MyNextEvent } from '@/lib/myTeam'
 import type { NextScrimAvailability } from '@/lib/dashboardExtrasCore'
 import type { DevPlan } from '@/lib/devPlan'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import './DashboardPage.css'
 
 const NO_GAMES: RecentGame[] = []
@@ -191,15 +192,9 @@ function SecondaryTabs({ games }: { games: RecentGame[] }) {
   const pane = (id: SecondaryTab, node: ReactNode) => <div role="tabpanel" id={`dash-sec-${id}`} aria-labelledby={`dash-sec-tab-${id}`} hidden={shown !== id} className="min-h-full flex-col [&:not([hidden])]:flex [&>section]:flex-1">{node}</div>
   return (
     <div className="flex min-h-0 flex-col gap-2 lg:flex-1">
-      <div role="tablist" aria-label={t('dashboard.v3.secondary')} className="flex flex-wrap gap-1.5">
-        {tabs.map((x) => (
-          <button key={x.id} id={`dash-sec-tab-${x.id}`} type="button" role="tab" aria-selected={shown === x.id} aria-controls={`dash-sec-${x.id}`} onClick={() => setTab(x.id)}
-            className={cn('h-7 rounded-full border px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
-              shown === x.id ? 'border-[var(--series-gold)] text-ink-hi' : 'border-[color:var(--rule)] text-ink-low hover:text-ink-hi')}>
-            {x.label}
-          </button>
-        ))}
-      </div>
+      {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+      <FramedTabs wrap label={t('dashboard.v3.secondary')} value={shown} onChange={setTab} className="self-start"
+        items={tabs.map((x) => ({ ...x, domId: `dash-sec-tab-${x.id}`, controls: `dash-sec-${x.id}` }))} />
       <div className="relative min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
         {pane('recent', <RecentGamesStrip games={games} />)}
         {pane('goal', <GoalBlock />)}
@@ -777,7 +772,7 @@ function WeekBlock() {
       {(coach || focusText) && (
         <p className="mt-auto flex items-center gap-1.5 text-[13px] text-ink-low">
           <Target className="h-3.5 w-3.5 shrink-0 text-[var(--dash-gold)]" aria-hidden />
-          <span className="min-w-0 truncate" title={coach ? undefined : focusText ?? undefined}>
+          <span className="min-w-0 line-clamp-2" title={coach ? undefined : focusText ?? undefined}>
             {t('dashboard.v3.week.focus')} {coach ? t('dashboard.v3.week.coachFocus', { axis: objectiveLabel(coach) }) : `« ${focusText} »`}
             {!coach && focus && focus.support > 0 && <>, {t('dashboard.v3.week.support', { count: focus.support })}</>}
           </span>

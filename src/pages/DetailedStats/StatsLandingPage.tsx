@@ -16,6 +16,7 @@ import { invalidateCached } from '@/lib/queryCache'
 import { SNAPSHOTS_KEY, fetchSnapshots } from '@/lib/pageQueries'
 import { nf, fmtDate } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 const NO_ACCOUNTS: any[] = []
 const NO_SNAPSHOTS: any[] = []
@@ -121,7 +122,6 @@ export function AveragesTab() {
   const meta: { gameCount: number; firstGameAt: string; lastGameAt: string } | null = averageSource
     ? { gameCount: averageSource.gameCount, firstGameAt: averageSource.firstGameAt, lastGameAt: averageSource.lastGameAt }
     : null
-  const chip = (on: boolean) => cn('rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors', on ? 'border-[var(--series-gold)] text-ink-hi' : 'border-rule text-ink-low hover:text-ink')
   const moves = highlightMoves(snapshots)
   const d = (path: (s: any) => number | null) => diffFromSnapshots(snapshots, path)
 
@@ -145,14 +145,14 @@ export function AveragesTab() {
           )}
           {linkedAccounts.length > 0 && (
             <>
-              <span className="sr-only">{t('statsAvg.account')}</span>
-              <button type="button" onClick={() => setSelectedAccountPuuid('__main__')} className={chip(selectedAccountPuuid === '__main__')}>
-                {t('statsAvg.mainAccount', { name: user?.displayName || user?.summonerName || 'Main' })}
-              </button>
-              {linkedAccounts.map((acc) => (
-                <button type="button" key={acc.puuid} onClick={() => setSelectedAccountPuuid(acc.puuid)} className={chip(selectedAccountPuuid === acc.puuid)}>{acc.gameName}</button>
-              ))}
-              <button type="button" onClick={() => setSelectedAccountPuuid(null)} className={chip(selectedAccountPuuid === null)}>{t('statsAvg.allAccounts')}</button>
+              {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+              <FramedTabs role="radiogroup" size="sm" wrap label={t('statsAvg.account')}
+                value={selectedAccountPuuid ?? '__all__'} onChange={(id) => setSelectedAccountPuuid(id === '__all__' ? null : id)}
+                items={[
+                  { id: '__main__', label: t('statsAvg.mainAccount', { name: user?.displayName || user?.summonerName || 'Main' }) },
+                  ...linkedAccounts.map((acc) => ({ id: acc.puuid, label: acc.gameName })),
+                  { id: '__all__', label: t('statsAvg.allAccounts') },
+                ]} />
             </>
           )}
           {accountLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-low" />}

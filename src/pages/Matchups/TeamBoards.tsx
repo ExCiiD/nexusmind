@@ -14,7 +14,8 @@ import type { Group } from '@/lib/collab'
 import { MatchupTile } from './MatchupTile'
 import { RunePageStrip } from './RuneBits'
 import { VERDICT_VAR } from './verdict'
-import { IconText } from './IconText'
+import { IconText, SummonerPicksView } from './IconText'
+import { ItemsView } from './ItemSlotPicker'
 
 /**
  * « Équipe »: the boards the group's members shared (matchup_boards_shared, members only). Read-only: a board opens
@@ -54,7 +55,8 @@ export function TeamBoards({ groups, nameOf, index }: { groups: Group[]; nameOf:
         )}
         <span className="text-xs text-ink-low">{t('matchups.team.hint')}</span>
       </div>
-      <div className="relative min-h-0 flex-1 overflow-y-auto rounded-xl border border-rule bg-surface/30 p-3">
+      {/* Audit beta.2: the frame hugs its boards (scrolls once they pass the height) instead of running full height for 3 cards. */}
+      <div className="relative min-h-0 shrink overflow-y-auto rounded-xl border border-rule bg-surface/30 p-3">
         {boards === null ? <Loader2 className="h-5 w-5 animate-spin text-brand" /> : open ? (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -136,12 +138,13 @@ function ReadBlocks({ row }: { row: MatchupRow }) {
     <div className="grid gap-3 md:grid-cols-2">
       {block(t('matchups.field.earlyPrio'), c.earlyPrio ? t(`matchups.edge.${c.earlyPrio}`) : '')}
       {block(t('matchups.field.lvl6'), [c.lvl6 ? t(`matchups.edge.${c.lvl6}`) : '', c.lvl6Note].filter(Boolean).join(' — '))}
-      {c.summoners && <section className="min-w-0"><h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.summoners')}</h4><IconText text={c.summoners} kind="spell" /></section>}
+      {c.summoners && <section className="min-w-0"><h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.summoners')}</h4><SummonerPicksView picks={c.summonerPicks} text={c.summoners} /></section>}
       {build && (
         <section className="min-w-0"><h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.tab.build')}</h4>
-          {(['start', 'core', 'situational'] as const).filter((k) => c.build[k]).map((k) => (
-            <p key={k} className="flex items-center gap-2 text-sm"><span className="w-24 shrink-0 text-xs text-ink-low">{t(`matchups.field.build_${k}`)}</span><IconText text={c.build[k]} kind="item" /></p>
+          {(['start', 'firstBack', 'core'] as const).filter((k) => c.buildItems[k].length || c.build[k]).map((k) => (
+            <p key={k} className="flex items-center gap-2 text-sm"><span className="w-24 shrink-0 text-xs text-ink-low">{t(`matchups.field.build_${k}`)}</span><ItemsView ids={c.buildItems[k]} text={c.build[k]} slot={k} /></p>
           ))}
+          {c.build.situational && <p className="flex items-center gap-2 text-sm"><span className="w-24 shrink-0 text-xs text-ink-low">{t('matchups.field.build_situational')}</span><IconText text={c.build.situational} kind="item" /></p>}
         </section>
       )}
       {block(t('matchups.field.trades'), c.trades)}

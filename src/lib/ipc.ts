@@ -611,10 +611,24 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   accessCreateInviteLink?: (opts: { note?: string | null }) => Promise<string>
   accessListInviteLinks?: () => Promise<import('./accessCore').AccessInviteLink[]>
   accessRevokeInviteLink?: (id: string) => Promise<{ revoked: boolean }>
-  /** 10/12/2026: the team link generator (7 single-use links, one new group I own). */
-  accessCreateTeamPack?: (opts: { groupName: string; days?: number }) => Promise<import('./accessCore').TeamInvitePack>
-  accessListTeamPacks?: () => Promise<import('./accessCore').TeamInvitePackSummary[]>
-  accessRevokeTeamPack?: (id: string) => Promise<{ revoked: number }>
+  /** 11/12/2026: the DevAdmin view (app admins; src/lib/devadminCore.ts). */
+  devAdminGroups?: () => Promise<import('./devadminCore').DevAdminGroup[]>
+  devAdminOpen?: (groupId: string, role: import('./devadminCore').DevAdminRole) => Promise<{ session: import('./devadminCore').DevAdminSession; group: import('./collab').Group }>
+  devAdminClose?: () => Promise<void>
+  devAdminCurrent?: () => Promise<{ session: import('./devadminCore').DevAdminSession; group: import('./collab').Group } | null>
+  devAdminLog?: () => Promise<import('./devadminCore').DevAdminLogEntry[]>
+  /** 11/12/2026: team invite links (admin only; src/lib/teamLinkCore.ts). The full link is returned once. */
+  devAdminTeamLinks?: () => Promise<import('./teamLinkCore').TeamLink[]>
+  devAdminTeamLinkCreate?: (name: string, days: number) => Promise<{ groupId: string; url: string }>
+  devAdminTeamLinkRenew?: (groupId: string, days: number) => Promise<string>
+  devAdminTeamLinkRevoke?: (groupId: string) => Promise<{ revoked: boolean }>
+  devAdminTeamLinkSetOwner?: (groupId: string, userId: string) => Promise<void>
+  devAdminTeamLinkRemoveSeat?: (groupId: string, userId: string) => Promise<void>
+  /** Cyber DA2: the TOTP second factor the view requires. */
+  devAdminMfaStatus?: () => Promise<import('./devadminCore').DevAdminMfa>
+  devAdminMfaEnroll?: () => Promise<{ factorId: string; qr: string; secret: string }>
+  devAdminMfaVerify?: (factorId: string, code: string) => Promise<void>
+  onDevAdminChanged?: (cb: (session: import('./devadminCore').DevAdminSession | null) => void) => () => void
   cloudVerifyCode: (email: string, code: string) => Promise<CloudUser | null>
   /** Sign in with e-mail + password (only once the user has set one). */
   cloudSignInPassword: (email: string, password: string) => Promise<CloudUser | null>
@@ -854,9 +868,17 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** 10/12: stops a long refresh in the main process (`collective:<teamId>`, `review:<groupId>`). */
   cancelWork?: (key: string) => Promise<{ ok: true; found: boolean }>
   onScoutProgress?: (callback: (event: import('./scoutEngine').ScoutEvent) => void) => () => void
+  /** Beta.2 audit: the roles the staff added by hand in Champion Pool (synced preference; desktop only). */
+  poolRolesGet?: () => Promise<Record<string, string[]>>
+  poolRolesSet?: (memberId: string, lanes: string[]) => Promise<Record<string, string[]>>
+  /** 11/12: the same roles shared with the group's staff (migration 20261211130000); null while it is not applied. */
+  groupPoolRolesGet?: (groupId: string) => Promise<Record<string, string[]> | null>
+  /** Staff only (NOT_STAFF otherwise). */
+  groupPoolRolesSet?: (groupId: string, ids: { puuid?: string | null; ign?: string | null; tagLine?: string | null }, lanes: string[]) => Promise<boolean>
   autoFillPool: (
     memberId: string,
-    opts?: { matchCount?: number; masteryCount?: number; overwriteTiers?: boolean; roleOnly?: boolean },
+    /** roles (11/12): the roles the staff added by hand (Champion Pool), kept besides the main and team-game roles. */
+    opts?: { matchCount?: number; masteryCount?: number; overwriteTiers?: boolean; roleOnly?: boolean; roles?: string[] },
   ) => Promise<{ upserted: number; matchesUsed: number; masteriesUsed: number }>
   /**
    * #46 point 2: a Lobby card's first champions within seconds, from the player's champion masteries only (1 Riot

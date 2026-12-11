@@ -41,7 +41,8 @@ interface RelatedGame {
  * page; from 1280 px a tab's blocks flow in two balanced columns, three from 1600 px when the tab has enough blocks.
  */
 type PlanTab = 'focus' | 'coach' | 'devplan' | 'review'
-const PLAN_TABS: PlanTab[] = ['focus', 'coach', 'devplan', 'review']
+// 10/12 (user): « Mon bilan » matters too much to come last — right after Focus & expériences.
+const PLAN_TABS: PlanTab[] = ['focus', 'review', 'coach', 'devplan']
 
 export function MyPlanPage() {
   // The streak, weekly and discreet (decision 30/11): sessions this week (day sessions count) and weeks in a row.
@@ -173,7 +174,7 @@ export function MyPlanPage() {
           </div>
         )}
         {tab === 'review' && (
-          <div className={pane('review')}><PersonalReviewTab flow={flow(false)} /></div>
+          <div className={pane('review')}><PersonalReviewTab /></div>
         )}
       </div>
     </div>

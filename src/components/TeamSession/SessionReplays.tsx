@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import {
   defaultDisplay, elapsedLabel, launchMessageKey, recordedMs, replacesRecording, replayChipOf, reviewChoice,
   type ReplayChip, type ReviewDisplay, type SessionRofls,
@@ -196,27 +197,18 @@ function ReviewLaunchDialog({ sessionId, target, onClose }: { sessionId: string;
           <div className="space-y-2">
             <p className="text-[13px] text-ink">{t('teamRofl.prompt.whole')}</p>
             {displays.length > 1 && (
-              <div role="radiogroup" aria-label={t('teamRofl.prompt.display')} className="flex flex-wrap gap-1.5">
-                {displays.map((d, i) => (
-                  <button key={d.id} type="button" role="radio" aria-checked={displayId === d.id} onClick={() => setDisplayId(d.id)}
-                    className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] transition-colors',
-                      displayId === d.id ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
-                    <Monitor className="h-3.5 w-3.5" aria-hidden />
-                    {t('teamRofl.prompt.screen', { n: i + 1 })}
-                    <span className="tabular-nums text-ink-low">{d.width}×{d.height}</span>
-                    {d.primary && <span className="text-ink-low">· {t('teamRofl.prompt.primary')}</span>}
-                  </button>
-                ))}
-              </div>
+              // DECISIONS 10/12 « Onglets »: the shared framed bar, no more pills.
+              <FramedTabs role="radiogroup" wrap label={t('teamRofl.prompt.display')} value={displayId}
+                onChange={setDisplayId}
+                items={displays.map((d, i) => ({
+                  id: d.id,
+                  lead: <Monitor className="h-3.5 w-3.5" aria-hidden />,
+                  label: t('teamRofl.prompt.screen', { n: i + 1 }),
+                  trail: <><span className="tabular-nums text-ink-low">{d.width}×{d.height}</span>{d.primary && <span className="text-ink-low">· {t('teamRofl.prompt.primary')}</span>}</>,
+                }))} />
             )}
-            <div role="radiogroup" aria-label={t('teamRofl.prompt.sound')} className="flex flex-wrap gap-1.5">
-              {([false, true] as const).map((on) => (
-                <button key={String(on)} type="button" role="radio" aria-checked={pcSound === on} onClick={() => setPcSound(on)}
-                  className={cn('rounded-full border px-3 py-1 text-[12.5px] transition-colors', pcSound === on ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
-                  {t(on ? 'teamRofl.prompt.micAndPc' : 'teamRofl.prompt.micOnly')}
-                </button>
-              ))}
-            </div>
+            <FramedTabs role="radiogroup" label={t('teamRofl.prompt.sound')} value={pcSound ? 'pc' : 'mic'} onChange={(v) => setPcSound(v === 'pc')}
+              items={[{ id: 'mic', label: t('teamRofl.prompt.micOnly') }, { id: 'pc', label: t('teamRofl.prompt.micAndPc') }]} />
             {pcSound && <p className="text-[12px] text-ink-low">{t('teamRofl.prompt.pcSoundHint')}</p>}
             <p className="text-[12px] text-ink-low">{t('teamRofl.prompt.dnd')}</p>
             {replaces && <p className="text-[12px] text-ink-low">{t('teamRofl.prompt.replaces')}</p>}

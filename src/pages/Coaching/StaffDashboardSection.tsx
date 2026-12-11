@@ -17,6 +17,7 @@ import { RoleBadges, RolesPicker } from '@/components/team/RolesPicker'
 import type { RosterEntry } from '@/lib/trials'
 import { canManageRoster } from '@/lib/permissions'
 import { ChamferBox } from '@/components/ui/chamfer-box'
+import { useDevAdminStore } from '@/lib/devadminStore'
 import './StaffDashboardSection.css'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
@@ -42,6 +43,8 @@ function HelpHeader({ label, help }: { label: string; help: string }) {
 /** E2 (docs/PLAN_GESTION_EQUIPE.md): one box per player (06/12), shared by desktop + web. */
 export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] }) {
   const { t } = useTranslation()
+  // Audit beta.2: in the DevAdmin view the mood column stays empty on purpose (no wellbeing, Cyber DA1): say why.
+  const devAdminOn = useDevAdminStore((st) => st.session !== null)
   const groupId = staffGroups[0]?.id ?? null
   // Cached (useCachedQuery): back on the dashboard, the rows show at once and refresh behind.
   const q = useCachedQuery<PlayerDashboardRow[]>(groupId ? staffDashboardKey(groupId) : null, () => fetchStaffDashboard(groupId!))
@@ -99,7 +102,9 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
               <div className="sd-row sd-head" role="row">
                 <span role="columnheader">{t('team.dashboard.col.player', { defaultValue: 'Player' })}</span>
                 <span role="columnheader"><HelpHeader label={t('team.dashboard.col.form', { defaultValue: 'Form (10)' })} help={t('team.dashboard.colHelp.form')} /></span>
-                <span role="columnheader">{t('team.dashboard.col.mood', { defaultValue: 'Mood' })}</span>
+                <span role="columnheader">{devAdminOn
+                  ? <HelpHeader label={t('team.dashboard.col.mood', { defaultValue: 'Mood' })} help={t('devAdmin.noWellbeingShort')} />
+                  : t('team.dashboard.col.mood', { defaultValue: 'Mood' })}</span>
                 <span role="columnheader"><HelpHeader label={t('team.dashboard.col.perfIndex', { defaultValue: 'Perf index' })} help={t('team.dashboard.colHelp.perfIndex')} /></span>
                 <span role="columnheader">{t('team.dashboard.col.week', { defaultValue: 'This week' })}</span>
                 <span role="columnheader">{t('team.dashboard.col.reviews', { defaultValue: 'Reviews' })}</span>
@@ -128,7 +133,7 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                         </span>
                       )}
                     </span>
-                    <span role="cell" className="tabular-nums text-ink">{r.recentMood === null ? '—' : nf(r.recentMood, 1)}</span>
+                    <span role="cell" className="tabular-nums text-ink" title={devAdminOn ? t('devAdmin.noWellbeingShort') : undefined}>{r.recentMood === null ? '—' : nf(r.recentMood, 1)}</span>
                     <span role="cell" className="flex items-center gap-2 text-ink">
                       {r.perfIndex === null ? '—' : <>
                         <span className="sd-num w-6 tabular-nums">{r.perfIndex}</span>

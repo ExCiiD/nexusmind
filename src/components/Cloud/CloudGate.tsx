@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
-import { PASSWORD_MAX, PASSWORD_MIN, accessRequestUrl, isAcceptablePassword } from '@/lib/accessCore'
+import { OTP_MAX, OTP_MIN, PASSWORD_MAX, PASSWORD_MIN, accessRequestUrl, isAcceptablePassword, otpLength } from '@/lib/accessCore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -88,6 +88,7 @@ function errorKey(err: unknown): string {
   if (msg.includes('AUTH_NEEDS_INVITE')) return 'cloud.login.errors.needsInvite'
   if (msg.includes('INVITE_INVALID')) return 'cloud.login.errors.inviteInvalid'
   if (msg.includes('AUTH_RATE_LIMITED')) return 'cloud.login.errors.rateLimited'
+  if (msg.includes('AUTH_EMAIL_NOT_CONFIRMED')) return 'cloud.login.errors.emailNotConfirmed'
   if (msg.includes('AUTH_BAD_PASSWORD')) return 'cloud.login.errors.badPassword'
   if (msg.includes('AUTH_WEAK_PASSWORD')) return 'cloud.login.errors.weakPassword'
   if (msg.includes('AUTH_INVALID_CODE') || msg.includes('invalid code')) return 'cloud.login.errors.invalidCode'
@@ -96,6 +97,8 @@ function errorKey(err: unknown): string {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** The e-mail code's length, as set in Supabase (VITE_OTP_LENGTH; 6 by default). A longer pasted code is accepted. */
+const OTP_LENGTH = otpLength(import.meta.env.VITE_OTP_LENGTH)
 
 /**
  * Sign-in, refonte v2 lot 3 (docs/design/refonte-ui/v2/5-connexion.png, web review S-3): the promise and an annotated
@@ -113,6 +116,8 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   const [invite, setInvite] = useState(() => { const v: unknown = window.api.pendingInviteCode?.(); return typeof v === 'string' ? v : '' })
   const [showInvite, setShowInvite] = useState(invite !== '')
   const [step, setStep] = useState<'email' | 'code' | 'set-password'>('email')
+  // 11/12/2026: the address whose invite code was already redeemed: « Renvoyer » no longer sends the spent code.
+  const [redeemedFor, setRedeemedFor] = useState<string | null>(null)
   const [pendingUser, setPendingUser] = useState<CloudStatus['user']>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -165,7 +170,10 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
     setBusy(true)
     setError(null)
     try {
-      await window.api.cloudSendCode(email, showInvite && invite.trim() ? invite : undefined)
+      const address = email.trim().toLowerCase()
+      const withInvite = showInvite && invite.trim() && redeemedFor !== address ? invite : undefined
+      await window.api.cloudSendCode(email, withInvite)
+      if (withInvite) setRedeemedFor(address)
       setCode('')
       setStep('code')
     } catch (err) {
@@ -177,7 +185,7 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   }
 
   const verify = async (value = code) => {
-    if (value.length < 6 || busy) return
+    if (value.length < OTP_MIN || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -271,7 +279,7 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
                 {mode === 'code' && (
                   <div className="space-y-2">
                     <span id="code-label" className="block text-sm font-medium text-ink">{t('authV2.codeLabel')}</span>
-                    <CodeBoxes value={code} onChange={(v) => { setCode(v); setError(null) }} disabled={step !== 'code' || busy}
+                    <CodeBoxes length={OTP_LENGTH} value={code} onChange={(v) => { setCode(v); setError(null) }} disabled={step !== 'code' || busy}
                       onComplete={(v) => void verify(v)} label={t('authV2.codeLabel')} />
                     <p className="text-xs font-medium text-ink-low" aria-live="polite">
                       {step === 'code' ? t('authV2.codeSent', { email }) : t('authV2.codeInactive')}
@@ -327,32 +335,37 @@ export function CloudLogin({ onSignedIn, footer }: { onSignedIn: (user: CloudSta
   )
 }
 
-/** Six boxes for the e-mail code: inactive until the code is sent; typing moves on, a paste fills them all. */
-function CodeBoxes({ value, onChange, disabled, onComplete, label }: { value: string; onChange: (v: string) => void; disabled: boolean; onComplete: (v: string) => void; label: string }) {
+/**
+ * The boxes of the e-mail code (`length`, from the Supabase setting): inactive until the code is sent; typing moves on,
+ * a paste fills them all. 11/12/2026: a pasted code longer than `length` (up to 10 digits, if Supabase sends more than
+ * the app expects) adds the boxes it needs instead of being cut, and is sent whole.
+ */
+function CodeBoxes({ length, value, onChange, disabled, onComplete, label }: { length: number; value: string; onChange: (v: string) => void; disabled: boolean; onComplete: (v: string) => void; label: string }) {
   const refs = useRef<Array<HTMLInputElement | null>>([])
-  useEffect(() => { if (!disabled) refs.current[Math.min(value.length, 5)]?.focus() }, [disabled]) // eslint-disable-line react-hooks/exhaustive-deps -- focus once the boxes turn on
-  const set = (next: string) => {
-    const v = next.replace(/\D/g, '').slice(0, 6)
+  const boxes = Math.min(Math.max(length, value.length), OTP_MAX)
+  useEffect(() => { if (!disabled) refs.current[Math.min(value.length, boxes - 1)]?.focus() }, [disabled]) // eslint-disable-line react-hooks/exhaustive-deps -- focus once the boxes turn on
+  const set = (next: string, pasted = false) => {
+    const v = next.replace(/\D/g, '').slice(0, pasted ? OTP_MAX : Math.max(length, boxes))
     onChange(v)
-    refs.current[Math.min(v.length, 5)]?.focus()
-    if (v.length === 6) onComplete(v)
+    refs.current[Math.min(v.length, Math.max(boxes, v.length) - 1)]?.focus()
+    if (v.length === length || (pasted && v.length >= OTP_MIN)) onComplete(v)
   }
   return (
     <div className="flex gap-2" role="group" aria-label={label} data-testid="code-boxes">
-      {Array.from({ length: 6 }, (_, i) => (
+      {Array.from({ length: boxes }, (_, i) => (
         <input key={i} ref={(el) => { refs.current[i] = el }} disabled={disabled}
           inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={1}
-          aria-label={`${label} ${i + 1}/6`} value={value[i] ?? ''}
+          aria-label={`${label} ${i + 1}/${boxes}`} value={value[i] ?? ''}
           onChange={(e) => {
             const d = e.target.value.replace(/\D/g, '')
-            if (d.length > 1) { set(value.slice(0, i) + d); return }
-            set((value.slice(0, i) + d + value.slice(i + 1)).slice(0, 6))
+            if (d.length > 1) { set(value.slice(0, i) + d, true); return }
+            set((value.slice(0, i) + d + value.slice(i + 1)).slice(0, boxes))
           }}
-          onPaste={(e) => { e.preventDefault(); set(e.clipboardData.getData('text')) }}
+          onPaste={(e) => { e.preventDefault(); set(e.clipboardData.getData('text'), true) }}
           onKeyDown={(e) => {
             if (e.key === 'Backspace' && !value[i] && i > 0) { e.preventDefault(); onChange(value.slice(0, i - 1)); refs.current[i - 1]?.focus() }
             if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus()
-            if (e.key === 'ArrowRight' && i < 5) refs.current[i + 1]?.focus()
+            if (e.key === 'ArrowRight' && i < boxes - 1) refs.current[i + 1]?.focus()
           }}
           className="h-12 w-full min-w-0 rounded-md border border-field bg-ground text-center text-lg font-semibold tabular-nums text-ink-hi transition-colors duration-1 focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:border-rule disabled:bg-transparent" />
       ))}

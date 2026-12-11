@@ -16,6 +16,7 @@ import type { TeamSessionHistoryDetail, TeamSessionHistoryRow } from '@/lib/team
 import type { TrialCandidate } from '@/lib/trials'
 import { trialIdentity, trialSessions, trialWindow, type TrialSessionRow } from '@/lib/trialSessionsCore'
 import { cn } from '@/lib/utils'
+import { playerSheetHref } from '@/pages/TeamSessions/sessionLinks'
 
 const PAGE = 50
 const MAX_PAGES = 6
@@ -54,8 +55,8 @@ export function useTrialSessions(groupId: string | null, candidate: TrialCandida
 }
 
 /** The « : » of a guest key stays as is: the route does not decode %3A, so `guest%3A…` would find nobody. */
-export const sessionSheetPath = (r: Pick<TrialSessionRow, 'calendarEventId' | 'memberId'>, game?: number) =>
-  `/team-session/${encodeURIComponent(r.calendarEventId)}/player/${encodeURIComponent(r.memberId).replace(/%3A/gi, ':')}${game ? `?game=${game}` : ''}`
+export const sessionSheetPath = (r: Pick<TrialSessionRow, 'sessionId' | 'calendarEventId' | 'eventDeleted' | 'memberId'>, game?: number) =>
+  playerSheetHref(r, r.memberId, game || null).replace(/%3A/gi, ':')
 
 export function TrialSessionList({ rows, details, period }: { rows: TrialSessionRow[]; details: TeamSessionHistoryDetail[]; period: { from: number; to: number } | null }) {
   const { t } = useTranslation()

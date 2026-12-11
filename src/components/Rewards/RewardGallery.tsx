@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import type { Group } from '@/lib/collab'
 import { filterCards, isSub, placeLabel, sortCards, type KindFilter, type RewardCardData, type RewardFilter } from '@/lib/rewardCard'
 import { RewardCard, Sheen, keyTilt, rewardSilhouette, useReducedMotion, TiltReward } from './RewardCard'
@@ -21,15 +22,9 @@ export function useColumns(narrow: number, mid: number, wide: number): number {
   return n
 }
 
+/** The room's filters: the shared framed tabs (DECISIONS 10/12 « Onglets »). */
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: Array<{ id: T; label: string }>; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="flex overflow-hidden rounded-md border border-rule" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}
-          className={cn('px-3 py-1.5 text-xs font-semibold', value === o.id ? 'bg-brand/15 text-brand' : 'text-ink hover:text-ink-hi')}>{o.label}</button>
-      ))}
-    </div>
-  )
+  return <FramedTabs role="radiogroup" size="sm" label={label} items={options} value={value} onChange={onChange} />
 }
 
 /**

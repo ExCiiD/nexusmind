@@ -29,11 +29,12 @@ import {
   type MistakeFamily, type RankSort, type TierFilter,
 } from '@/lib/mistakeInsights'
 import {
-  playerBreakdown, teamGames, teamOccurrences, teamTrend, trendDelta, TEAM_LAB_MIN_PLAYERS,
+  labCoverage, playerBreakdown, teamGames, teamOccurrences, teamTrend, trendDelta, TEAM_LAB_MIN_PLAYERS,
   type TeamLabData, type TeamOccurrence, type PlayerLabRow,
 } from '@/lib/teamMistakeLabCore'
 import type { TeamMistakeLabApi } from '@/lib/teamMistakeLab'
 import { RankRow, ColHelp } from '@/pages/Stats/MistakeStatsPage'
+import { MyDetectionsPanel, myDetections } from './MyDetectionsPanel'
 import { LabFilterSelect, TierBar, TierLegend, TierPill, barLabel } from '@/pages/Stats/MistakeTierParts'
 
 const api = (): Partial<TeamMistakeLabApi> => window.api as unknown as Partial<TeamMistakeLabApi>
@@ -42,7 +43,7 @@ const TREND_GAMES = 15
 const MOMENTS_COLLAPSED = 4
 /** The evolution's lines (audit v2: close greys before): the team total in the accent, each mistake a theme data series. */
 const TREND_SERIES = ['var(--series-teal)', 'var(--series-violet)', 'var(--series-rose)']
-type Tab = 'ranking' | 'players' | 'trend' | 'detail'
+type Tab = 'ranking' | 'players' | 'trend' | 'detail' | 'mine'
 
 export function TeamMistakeLabPage() {
   const { t } = useTranslation()
@@ -63,21 +64,22 @@ export function TeamMistakeLabPage() {
   const [reload, setReload] = useState(0)
 
   // Opening the page sends this PC's latest team games first (desktop), then reads the group's Lab.
+  const groupId = group?.id
   useEffect(() => {
-    if (!group) return
+    if (!groupId) return
     let alive = true
     setError(null)
     void (async () => {
       try {
-        if (reload === 0) await api().teamLabSync?.(group.id).catch(() => null)
-        const d = await api().teamLabLoad!(group.id, days)
+        if (reload === 0) await api().teamLabSync?.(groupId).catch(() => null)
+        const d = await api().teamLabLoad!(groupId, days)
         if (alive) setData(d)
       } catch (err) {
         if (alive) { setError((err as Error)?.message ?? 'error'); setData(null) }
       }
     })()
     return () => { alive = false }
-  }, [group?.id, days, reload])
+  }, [groupId, days, reload])
 
   const names = useMemo(() => new Map((data?.roster?.players ?? []).filter((p) => p.userId).map((p) => [p.userId!, p.name])), [data])
   const games = useMemo(() => teamGames(data?.games ?? [], days), [data, days])
@@ -111,12 +113,22 @@ export function TeamMistakeLabPage() {
   const worstPhase = PHASES.reduce((a, b) => (phases[b] > phases[a] ? b : a), 'early')
   const fatal = scoped.filter((o) => o.tier === 'fatal').length
   const verifiedPlayers = (data?.roster?.players ?? []).filter((p) => p.puuids.length > 0).length
+  // v2.0 feedback: who the Lab covers (each player's app sends their own mistakes) and why the others are absent.
+  const coverage = useMemo(() => labCoverage(data?.roster?.players ?? [], data?.games ?? [], matchIds), [data, matchIds])
+  const rosterSize = coverage.covered.length + coverage.absent.length
+  // 11/12: the games a teammate's app detected for me (I correct or dismiss them), and the players covered only that way.
+  const mineCount = useMemo(() => myDetections(data).length, [data])
+  const viaTeam = useMemo(() => {
+    const own = new Set((data?.games ?? []).filter((g) => matchIds.has(g.matchId) && !g.submittedBy).map((g) => g.userId))
+    return new Set((data?.games ?? []).filter((g) => matchIds.has(g.matchId) && g.submittedBy && !own.has(g.userId)).map((g) => g.userId))
+  }, [data, matchIds])
 
   // Audit v2 (10/12): from 1280 px the evolution sits under the ranking / per player and stretches to the column's foot
   // (the left card stood empty under the table); under 1280 px it stays a tab, with the detail.
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'ranking', label: t('mistakeLab.ranking.title') },
     { id: 'players', label: t('teamLab.players.title') },
+    ...(mineCount > 0 ? [{ id: 'mine' as const, label: t('teamLab.mine.tab', { count: mineCount }) }] : []),
     ...(wide ? [] : [{ id: 'trend' as const, label: t('teamLab.trend.title') }, { id: 'detail' as const, label: t('mistakeLab.inspector.title') }]),
   ]
   const shownTab: Tab = wide && (tab === 'detail' || tab === 'trend') ? 'ranking' : tab
@@ -222,6 +234,14 @@ export function TeamMistakeLabPage() {
                       {t('teamLab.verdict.meta', { games: nGames, players: authors.length, total: scoped.length })}
                       {tiersKnown ? ` · ${t('mistakeLab.kpi.fatal')} ${fatal}` : ''} · {t('mistakeLab.kpi.phase')} {t(`mistakeLab.phase.${worstPhase}`)}
                     </p>
+                    {coverage.absent.length > 0 && (
+                      <p className="mt-1 text-xs text-ink-low" data-lab-coverage>
+                        <button type="button" onClick={() => setTab('players')} className="font-semibold text-ink hover:text-ink-hi hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+                          {t('teamLab.coverage.line', { covered: coverage.covered.length, total: rosterSize })}
+                        </button>{' '}
+                        {t('teamLab.coverage.why')}
+                      </p>
+                    )}
                   </section>
                 ) : <div />}
                 {delta && (
@@ -274,8 +294,11 @@ export function TeamMistakeLabPage() {
                       </section>
                     )}
                     {shownTab === 'players' && (
-                      <PlayersPanel fill={!wide} rows={player ? players.filter((r) => r.userId === player) : players} slugs={visible.slice(0, tagCols).map((r) => ({ slug: r.slug, label: r.label }))}
+                      <PlayersPanel fill={!wide} viaTeam={viaTeam} absent={player ? [] : coverage.absent} rows={player ? players.filter((r) => r.userId === player) : players} slugs={visible.slice(0, tagCols).map((r) => ({ slug: r.slug, label: r.label }))}
                         focus={focused?.slug ?? null} onPick={pick} onPlayer={(id) => setPlayer(id === player ? '' : id)} picked={player} />
+                    )}
+                    {shownTab === 'mine' && group && data && (
+                      <MyDetectionsPanel groupId={group.id} data={data} names={names} fill={!wide} onChanged={() => setReload((n) => n + 1)} />
                     )}
                     {shownTab === 'trend' && (
                       <section className={cn(panel, 'min-h-full p-4')} aria-labelledby="tl-trend-title">
@@ -307,9 +330,13 @@ export function TeamMistakeLabPage() {
 }
 
 /** Per player: team games, mistakes per game, their most frequent mistake, and their count on the team's top mistakes. */
-function PlayersPanel({ rows, slugs, focus, onPick, onPlayer, picked, fill }: {
+function PlayersPanel({ rows, absent, viaTeam, slugs, focus, onPick, onPlayer, picked, fill }: {
+  /** 11/12: the players whose lines all come from a teammate's app (they do not run Ascend, or not on these games). */
+  viaTeam: ReadonlySet<string>
   /** Under 1280 px the panel fills its tab. */
   fill: boolean
+  /** v2.0 feedback: the roster players the Lab does not cover, each with the reason. */
+  absent: ReturnType<typeof labCoverage>['absent']
   rows: PlayerLabRow[]
   slugs: Array<{ slug: string; label: string }>
   focus: string | null
@@ -340,6 +367,7 @@ function PlayersPanel({ rows, slugs, focus, onPick, onPlayer, picked, fill }: {
             <Tr key={r.userId} selected={picked === r.userId}>
               <Td strong>
                 <button type="button" onClick={() => onPlayer(r.userId)} aria-pressed={picked === r.userId} className="whitespace-nowrap text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{r.name}</button>
+                {viaTeam.has(r.userId) && <span className="ml-1.5 whitespace-nowrap text-[11px] font-normal text-ink-low" title={t('teamLab.coverage.viaTeamHint')} data-lab-via-team>{t('teamLab.coverage.viaTeam')}</span>}
               </Td>
               <Td numeric>{r.games}</Td>
               <Td>
@@ -359,6 +387,12 @@ function PlayersPanel({ rows, slugs, focus, onPick, onPlayer, picked, fill }: {
               </Td>
               {slugs.map((s) => <Td key={s.slug} numeric className={r.bySlug[s.slug] ? 'text-ink-hi' : 'text-ink-low'}>{r.bySlug[s.slug] ?? 0}</Td>)}
             </Tr>
+          ))}
+          {absent.map((a) => (
+            <tr key={a.key} className="border-t border-rule" data-lab-absent={a.why}>
+              <td className="whitespace-nowrap px-3 py-2 text-ink-low">{a.name}</td>
+              <td colSpan={3 + slugs.length} className="px-3 py-2 text-xs text-ink-low">{t(`teamLab.coverage.${a.why}`)}</td>
+            </tr>
           ))}
         </tbody>
       </DataTable>
@@ -437,6 +471,8 @@ function TeamInspector({ label, family, occ, tiers, games, color, tierCountsRow,
                   <span className={cn('ml-1.5 text-[10px] font-semibold', o.game.win ? 'text-win' : 'text-fatale')}>{o.game.win ? t('mistakeLab.win') : t('mistakeLab.loss')}</span>
                 </span>
                 <span className="block truncate text-[10px] text-ink-low">{fmtDate(o.game.gameEndAt)}</span>
+                {/* Cyber 11/12 (confidentialité): a mistake a teammate's app detected is marked as such. */}
+                {o.detectedBy && <span className="block truncate text-[10px] text-ink-low" title={t('teamLab.coverage.viaTeamHint')} data-lab-detected-by>{t('teamLab.detectedBy', { name: o.detectedBy })}</span>}
                 {tiers && <span className="mt-1 block"><TierPill o={o} color={color} /></span>}
               </span>
               <ReplayButton o={o} onLocal={(rid) => navigate(`/record/${rid}?at=${mistakePlayFromSec({ gameTimeSec: o.gameTimeSec, tagSlug: o.tag.slug, autoDetected: o.autoDetected })}`)} />

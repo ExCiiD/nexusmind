@@ -3,6 +3,7 @@ import { ChampIcon } from '@/components/analyst/shared'
 import { cn } from '@/lib/utils'
 import { COMPLETENESS_MAX, completeness, isPlaceholder, type MatchupRow, type RuneInfo, type RunePageRow } from '@/lib/matchupBoardCore'
 import { RuneIcon } from './RuneBits'
+import { ItemsView } from './ItemSlotPicker'
 import { useItemName } from './TimingRow'
 import { VERDICT_VAR } from './verdict'
 
@@ -56,6 +57,7 @@ export function MatchupTile({ row, name, page, index, onOpen }: {
       <span className={cn('line-clamp-2 text-[13px] leading-snug', c.recap ? 'font-medium text-ink' : 'italic text-ink-low')}>
         {c.recap || t('matchups.noRecap')}
       </span>
+      {c.buildItems.core.length > 0 && <span className="-mt-1"><ItemsView ids={c.buildItems.core.slice(0, 5)} text="" slot="core" size={18} /></span>}
       <span className="mt-auto flex min-w-0 items-center gap-1.5">
         {c.earlyPrio && <EdgeBadge label={t('matchups.prioShort')} edge={c.earlyPrio} title={t('matchups.field.earlyPrio')} />}
         {c.lvl6 && <EdgeBadge label="6" edge={c.lvl6} title={[t('matchups.field.lvl6'), c.lvl6Note].filter(Boolean).join(' — ')} />}

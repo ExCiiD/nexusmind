@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COMPLETENESS_MAX, boardTiles, canTakeSkill, guideHost, guideUrl, normalizeSkillOrder, skillPriority, type SkillKey, completeness, emptyContent, isPlaceholder, matchupSheetMissing, emptyFilter, filterBoard, groupPagesByKeystone, isContentEmpty, keystonesOf,
+  COMPLETENESS_MAX, prefillFromLastCard, stepsFilled, addBuildItem, buildItemsText, moveBuildItem, normalizeBuildItems, removeBuildItemAt, applyVariantPlan, pagesForMatchup, resolveMatchupPage, variantDiff, variantOf, addSummoner, normalizeSummonerPicks, removeSummoner, summonerText, boardTiles, canTakeSkill, guideHost, guideUrl, normalizeSkillOrder, skillPriority, type SkillKey, completeness, emptyContent, isPlaceholder, matchupSheetMissing, emptyFilter, filterBoard, groupPagesByKeystone, isContentEmpty, keystonesOf,
   laneFromPosition, lcuPageBody, normalizeContent, normalizeRunePage, parsePerkIds, parseRunesReforged, perkNameMap,
   pickChampSelectPage, runeIconUrl, runePageProblem, verdictSpread, LCU_PAGE_PREFIX, MATCHUP_LIMITS,
   type MatchupRow, type RunePageRow,
@@ -49,7 +49,7 @@ describe('normalizeContent', () => {
   it('reads stored JSON and drops unknown keys', () => {
     const c = normalizeContent(JSON.stringify({ recap: 'Respect lvl 2', hacked: 1, build: { start: 'Doran', x: 2 } }))
     expect(c.recap).toBe('Respect lvl 2')
-    expect(c.build).toEqual({ start: 'Doran', core: '', situational: '' })
+    expect(c.build).toEqual({ start: 'Doran', firstBack: '', core: '', situational: '' })
     expect((c as unknown as Record<string, unknown>).hacked).toBeUndefined()
   })
   it('never throws on garbage', () => {
@@ -89,7 +89,7 @@ describe('completeness and emptiness', () => {
     expect(completeness(row())).toBe(0)
     const full = row({
       runePageId: 'p1',
-      content: { ...emptyContent(), recap: 'r', build: { start: 's', core: '', situational: '' }, trades: 't', timings: [{ at: '3', kind: 'level', who: 'me', note: '', level: 3, itemId: null, endLevel: null }], never: 'n' },
+      content: { ...emptyContent(), recap: 'r', build: { start: 's', firstBack: '', core: '', situational: '' }, trades: 't', timings: [{ at: '3', kind: 'level', who: 'me', note: '', level: 3, itemId: null, endLevel: null }], never: 'n' },
     })
     expect(completeness(full)).toBe(COMPLETENESS_MAX)
     expect(isContentEmpty(emptyContent())).toBe(true)
@@ -281,5 +281,122 @@ describe('skill order', () => {
     expect(skillPriority(['E', 'Q', 'W'])).toEqual(['E', 'Q', 'W'])
     expect(skillPriority(['Q', 'E', 'W', 'E'])).toEqual(['E', 'Q', 'W'])
     expect(skillPriority([])).toEqual([])
+  })
+})
+
+describe('summoner picks (2 spells, then up to 2 alternatives)', () => {
+  const F = 'SummonerFlash', TP = 'SummonerTeleport', B = 'SummonerBarrier', I = 'SummonerDot', G = 'SummonerHaste'
+  const name: Record<string, string> = { [F]: 'Flash', [TP]: 'Téléportation', [B]: 'Barrière', [I]: 'Embrasement', [G]: 'Fantôme' }
+  it('fills the pair first, then alternatives, four at most, no duplicates', () => {
+    let p = normalizeSummonerPicks(null)
+    for (const k of [F, TP, F, B, I, G]) p = addSummoner(p, k)
+    expect(p).toEqual({ main: [F, TP], alts: [{ key: B, replaces: null }, { key: I, replaces: null }] })
+  })
+  it('reads the text: pair joined by +, alternatives by « ou », with what they replace', () => {
+    const p = { main: [F, TP], alts: [{ key: B, replaces: 1 as const }] }
+    expect(summonerText(p, (k) => name[k])).toBe('Flash + Téléportation ou Barrière (à la place de Téléportation)')
+    expect(summonerText({ main: [F], alts: [] }, (k) => name[k])).toBe('Flash')
+    expect(summonerText(p, (k) => name[k], { or: 'or', insteadOf: 'instead of' })).toBe('Flash + Téléportation or Barrière (instead of Téléportation)')
+  })
+  it('removing a main spell promotes the first alternative in its place', () => {
+    const p = { main: [F, TP], alts: [{ key: B, replaces: 1 as const }, { key: I, replaces: 0 as const }] }
+    expect(removeSummoner(p, TP)).toEqual({ main: [F, B], alts: [{ key: I, replaces: 0 }] })
+    expect(removeSummoner(p, I)).toEqual({ main: [F, TP], alts: [{ key: B, replaces: 1 }] })
+  })
+  it('re-checks stored picks', () => {
+    expect(normalizeSummonerPicks({ main: [F, F, 'x', TP, B], alts: [{ key: F }, { key: B, replaces: 7 }, { key: I, replaces: 0 }, { key: G }] }))
+      .toEqual({ main: [F, TP], alts: [{ key: B, replaces: null }, { key: I, replaces: 0 }] })
+    // No alternative without a full pair.
+    expect(normalizeSummonerPicks({ main: [F], alts: [{ key: B }] })).toEqual({ main: [F], alts: [] })
+    expect(isContentEmpty({ ...emptyContent(), summonerPicks: { main: [F], alts: [] } })).toBe(false)
+  })
+})
+
+describe('rune build variants (per matchup)', () => {
+  const base = conqPage({ id: 'base', name: 'Conq', updatedAt: '2026-12-01T00:00:00.000Z' })
+  const vDarius = conqPage({ id: 'vD', name: 'Conq vs Darius', baseId: 'base', opponent: 'Darius', perkIds: [8010, 9111, 9104, 8299, 8446, 8444, 5008, 5008, 5013], updatedAt: '2026-12-09T00:00:00.000Z' })
+  const vTeemo = conqPage({ id: 'vT', name: 'Conq vs Teemo', baseId: 'base', opponent: 'Teemo', updatedAt: '2026-12-08T00:00:00.000Z' })
+  const pages = [base, vDarius, vTeemo]
+  it('resolves the page a card uses, its base and whether it is a variant', () => {
+    expect(resolveMatchupPage(row({ runePageId: 'vD' }), pages)).toMatchObject({ page: { id: 'vD' }, base: { id: 'base' }, variant: true })
+    expect(resolveMatchupPage(row({ runePageId: 'base' }), pages)).toMatchObject({ page: { id: 'base' }, base: null, variant: false })
+    expect(resolveMatchupPage(row({ runePageId: 'gone' }), pages)).toBeNull()
+    // The base was deleted: the variant still resolves, without a base.
+    expect(resolveMatchupPage(row({ runePageId: 'vD' }), [vDarius])).toMatchObject({ base: null, variant: true })
+  })
+  it('lists, for a matchup, the builds and only its own variants', () => {
+    expect(pagesForMatchup(pages, 'Aatrox', 'top', 'Darius').map((p) => p.id)).toEqual(['base', 'vD'])
+  })
+  it('tells what a variant changes', () => {
+    expect(variantDiff(base, vDarius)).toEqual(['shards'])
+    expect(variantDiff(base, { ...base, subStyleId: 8100, perkIds: [8010, 9111, 9104, 8299, 8143, 8135, 5008, 5008, 5011] })).toEqual(['secondary'])
+    expect(variantDiff(base, base)).toEqual([])
+  })
+  it('auto-import in champ select takes the matchup variant, never another matchup\'s as the lane default', () => {
+    const rows = [row({ opponent: 'Darius', runePageId: 'vD' })]
+    expect(pickChampSelectPage('Aatrox', 'top', ['Darius'], rows, pages)).toMatchObject({ reason: 'matchup', page: { id: 'vD' } })
+    // No card against the enemies: the lane's own build, not the newer variant made for Darius.
+    expect(pickChampSelectPage('Aatrox', 'top', ['Garen'], rows, pages)).toMatchObject({ reason: 'lane', page: { id: 'base' } })
+  })
+  it('a new variant copies its base for one matchup', () => {
+    expect(variantOf(base, 'Aatrox', 'top', 'Darius', 'Darius')).toMatchObject({ id: null, name: 'Conq vs Darius', baseId: 'base', opponent: 'Darius', perkIds: base.perkIds })
+  })
+  it('« appliquer à tous » moves the variant\'s runes to the base and its cards back to the base', () => {
+    const rows = [row({ id: 'c1', opponent: 'Darius', runePageId: 'vD' }), row({ id: 'c2', opponent: 'Garen', runePageId: 'base' })]
+    const plan = applyVariantPlan('vD', pages, rows)!
+    expect(plan.base.perkIds).toEqual(vDarius.perkIds)
+    expect([plan.base.id, plan.deleteId, plan.cards]).toEqual(['base', 'vD', ['c1']])
+    expect(applyVariantPlan('base', pages, rows)).toBeNull()
+  })
+  it('keeps the variant fields through normalizeRunePage, drops bad ones', () => {
+    expect(normalizeRunePage({ ...vDarius })).toMatchObject({ baseId: 'base', opponent: 'Darius' })
+    expect(normalizeRunePage({ ...vDarius, baseId: '../x', opponent: "x'" })).toMatchObject({ baseId: null, opponent: null })
+  })
+})
+
+describe('picked build items (start / first reset / core)', () => {
+  it('caps and de-duplicates, but lets the start repeat (two potions)', () => {
+    expect(normalizeBuildItems({ start: [1054, 2003, 2003, 2003, 2003], firstBack: [3057, 3057, 3044, 'x', 999], core: [3047, 3051, 3078, 3071, 3053, 3075, 3065] }))
+      .toEqual({ start: [1054, 2003, 2003, 2003], firstBack: [3057, 3044], core: [3047, 3051, 3078, 3071, 3053, 3075] })
+    expect(normalizeBuildItems(null)).toEqual({ start: [], firstBack: [], core: [] })
+  })
+  it('adds, removes and reorders', () => {
+    let b = normalizeBuildItems(null)
+    for (const id of [3047, 3051, 3078]) b = addBuildItem(b, 'core', id)
+    b = addBuildItem(b, 'core', 3047)
+    expect(b.core).toEqual([3047, 3051, 3078])
+    expect(moveBuildItem(b, 'core', 2, -1).core).toEqual([3047, 3078, 3051])
+    expect(moveBuildItem(b, 'core', 0, -1).core).toEqual([3047, 3051, 3078])
+    expect(removeBuildItemAt(b, 'core', 1).core).toEqual([3047, 3078])
+  })
+  it('derives the text kept for exports', () => {
+    const n: Record<number, string> = { 1054: "Doran's Shield", 2003: 'Potion', 3047: 'Tabi', 3051: 'Axe', 3078: 'Trinity' }
+    expect(buildItemsText([1054, 2003], 'start', (i) => n[i])).toBe("Doran's Shield + Potion")
+    expect(buildItemsText([3047, 3051, 3078], 'core', (i) => n[i])).toBe('Tabi → Axe → Trinity')
+    expect(isContentEmpty({ ...emptyContent(), buildItems: { start: [1054], firstBack: [], core: [] } })).toBe(false)
+  })
+})
+
+describe('less typing: prefill and steps', () => {
+  const pBase = conqPage({ id: 'base' }), pVar = conqPage({ id: 'var', baseId: 'base', opponent: 'Darius' })
+  const full = { ...emptyContent(), recap: 'Respect lvl 2', trades: 'short', summonerPicks: { main: ['SummonerFlash', 'SummonerTeleport'], alts: [] }, buildItems: { start: [1054], firstBack: [], core: [3078] }, skillOrder: ['Q' as const] }
+  it('starts a new card from the last card of the same champion and lane (no matchup-specific text)', () => {
+    const rows = [row({ opponent: 'Darius', runePageId: 'var', content: full, updatedAt: '2026-12-09T00:00:00.000Z' }), row({ opponent: 'Garen', updatedAt: '2026-12-10T00:00:00.000Z' })]
+    const p = prefillFromLastCard(rows, [pBase, pVar], 'Aatrox', 'top', 'Teemo')!
+    expect(p.from).toBe('Darius')
+    // Darius' variant → its base build.
+    expect(p.runePageId).toBe('base')
+    expect(p.content.summonerPicks.main).toEqual(['SummonerFlash', 'SummonerTeleport'])
+    expect(p.content.buildItems.core).toEqual([3078])
+    expect([p.content.recap, p.content.trades]).toEqual(['', ''])
+  })
+  it('nothing to start from', () => {
+    expect(prefillFromLastCard([row({ opponent: 'Garen' })], [], 'Aatrox', 'top', 'Teemo')).toBeNull()
+    expect(prefillFromLastCard([row({ opponent: 'Teemo', content: full, runePageId: 'base' })], [pBase], 'Aatrox', 'top', 'Teemo')).toBeNull()
+  })
+  it('marks the steps that hold something', () => {
+    expect(stepsFilled(emptyContent(), null)).toEqual({ essentials: false, build: false, lane: false, wincon: false })
+    expect(stepsFilled(full, null)).toEqual({ essentials: true, build: true, lane: false, wincon: false })
+    expect(stepsFilled({ ...emptyContent(), patterns: 'x' }, null).lane).toBe(true)
   })
 })

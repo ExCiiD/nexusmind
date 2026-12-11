@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   FolderInput,
   ScrollText,
+  FlaskConical,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUserStore } from '@/store/useUserStore'
@@ -156,6 +157,14 @@ export function Sidebar() {
   // se font sur review externes »): an external review (/external-review/…) lights « Revue » (its « Reviews externes »
   // tab), never « Replays extérieurs », which is for the .rofl replays only.
   const hasExternal = typeof (window.api as { externalList?: unknown }).externalList === 'function'
+  // 11/12/2026: « Vue DevAdmin » in Compte, for app admins only.
+  const [isAdmin, setIsAdmin] = useState(false)
+  useEffect(() => {
+    if (!window.api.devAdminGroups) return
+    let alive = true
+    void window.api.accessIsAdmin().then((v) => { if (alive) setIsAdmin(v === true) }).catch(() => {})
+    return () => { alive = false }
+  }, [user?.id])
   const navGroups: NavGroup[] = [
     {
       id: 'practice',
@@ -163,7 +172,7 @@ export function Sidebar() {
         { to: '/', icon: LayoutDashboard, label: t('nav.dashboard'), active: path === '/', tour: 'dashboard' },
         { to: '/plan', icon: ListTodo, label: t('nav.plan'), badge: planObjectives > 0 ? { text: t('nav.objBadge', { count: planObjectives }), tone: 'dim' } : undefined },
         // 10/12/2026 « Fiches matchup »: the player's boards, one per champion and lane.
-        ...(typeof (window.api as { matchupsList?: unknown }).matchupsList === 'function' ? [{ to: '/matchups', icon: ScrollText, label: t('nav.matchups') }] : []),
+        ...(typeof (window.api as { matchupsList?: unknown }).matchupsList === 'function' ? [{ to: '/matchups', icon: ScrollText, label: t('nav.matchups'), active: path.startsWith('/matchups') }] : []),
         { to: '/session', icon: Swords, label: t('nav.session'), dot: activeSession ? 'live' : undefined },
         { to: '/record', icon: Film, label: t('nav.record'), tour: 'record', status: isRecording ? 'rec' : user?.autoRecord ? 'auto' : undefined },
       ],
@@ -207,6 +216,7 @@ export function Sidebar() {
         { to: '/profile', icon: UserCircle, label: t('nav.profile') },
         { to: '/settings', icon: Settings, label: t('nav.settings'), tour: 'settings' },
         { to: '/help', icon: HelpCircle, label: t('nav.help'), tour: 'help' },
+        ...(isAdmin ? [{ to: '/devadmin', icon: FlaskConical, label: t('nav.devAdmin') }] : []),
       ],
     },
   ]

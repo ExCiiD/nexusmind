@@ -337,6 +337,10 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+      {/* 10/12 « Affichage des inputs clavier/souris »: off by default, shown only in the replay player. Audit beta.2 I11:
+          its own card under « Rôle principal », so both columns end at the same height (it was the last block of the
+          recording card, the left column ended ≈ 280 px higher at 1440). */}
+      <Card className="p-6"><InputCaptureSetting /></Card>
       </>} right={
       /* Game Recording */
       <Card>
@@ -401,11 +405,6 @@ export function SettingsPage() {
               to manual recordings, so outside the auto-record-only quality card). */}
           <div className="border-t border-hextech-border-dim/40 pt-3">
             <MicProcessingSection />
-          </div>
-
-          {/* 10/12 « Affichage des inputs clavier/souris »: off by default, shown only in the replay player. */}
-          <div className="border-t border-hextech-border-dim/40 pt-3">
-            <InputCaptureSetting />
           </div>
 
           {/* Live recording indicator */}

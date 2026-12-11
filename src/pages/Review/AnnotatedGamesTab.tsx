@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { tagLabel } from '@/components/MicroReview/text'
 import { detectedNoteKey, localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import { DeleteNoteButton } from '@/components/TeamSession/TranscriptActions'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 /*
  * Revue › « Parties annotées » (02/12, user: « une liste des games qui ont été annotées, celles annotées par le coach en
@@ -181,15 +182,16 @@ export function AnnotatedGamesTab() {
 
   if (mine.data === undefined && !mine.error) return <p className="flex items-center gap-2 py-10 text-sm text-ink-low" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('reviewHub.loading')}</p>
 
-  const chip = (on: boolean) => cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', on ? 'border-[var(--series-gold)] bg-[color-mix(in_srgb,var(--series-gold)_12%,transparent)] text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('reviewHub.filter')} className="flex flex-wrap gap-1.5">
-          <button type="button" aria-pressed={filter === 'all'} className={chip(filter === 'all')} onClick={() => setFilter('all')}>{t('reviewHub.all', { count: games.length })}</button>
-          <button type="button" aria-pressed={filter === 'mine'} className={chip(filter === 'mine')} onClick={() => setFilter('mine')}>{t('reviewHub.mine')}</button>
-          <button type="button" aria-pressed={filter === 'coach'} className={chip(filter === 'coach')} onClick={() => setFilter('coach')}>{t('reviewHub.coach', { count: coachCount })}</button>
-        </div>
+        {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+        <FramedTabs role="radiogroup" label={t('reviewHub.filter')} value={filter} onChange={setFilter}
+          items={[
+            { id: 'all' as const, label: t('reviewHub.all', { count: games.length }) },
+            { id: 'mine' as const, label: t('reviewHub.mine') },
+            { id: 'coach' as const, label: t('reviewHub.coach', { count: coachCount }) },
+          ]} />
         {coach.loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-low" aria-label={t('reviewHub.loadingCoach')} />}
         {shown.length > 0 && (
           <button type="button" className="ml-auto text-[13px] font-medium text-ink hover:text-ink-hi hover:underline" onClick={() => { setTouched(true); setOpen(allOpen ? new Set() : new Set(shown.map((g) => g.key))) }}>

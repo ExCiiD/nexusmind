@@ -8,28 +8,30 @@
 <link rel="canonical" href="https://asc3nd.app/confidentialite">
 <link rel="alternate" hreflang="fr" href="https://asc3nd.app/confidentialite">
 <link rel="alternate" hreflang="en" href="https://asc3nd.app/en/privacy">
-<meta name="theme-color" content="#110C07">
+<meta name="theme-color" content="#06080E">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=c6d8b1ec88">
-<script src="/assets/site.js?v=ef2163ef80" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=dbc6c54583">
+<script src="/assets/site.js?v=c9890dc8f2" defer></script>
 </head>
-<body class="is-legal">
+<body class="v3 is-legal">
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="top" data-top>
   <div class="top-in">
     <a class="brand" href="/" aria-label="Ascend"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></a>
     <nav class="top-nav" id="top-nav" aria-label="Navigation principale">
-      <a href="/#comment">Comment ça marche</a>
-      <a href="/#equipes">Pour les équipes</a>
-      <a href="/#questions">FAQ</a>
+      <a href="/#fonctionnalites">Fonctionnalités</a>
+      <a href="/#demo">Démo</a>
+      <a href="/#acces">Demander l’accès</a>
+      <a href="/confidentialite">Légal</a>
+      <a class="top-login-m" href="https://app.asc3nd.app">Connexion</a>
     </nav>
     <div class="top-tools">
       <div class="lang"><span class="lang-on" aria-current="true">FR</span><a href="/en/privacy" hreflang="en" lang="en" aria-label="EN, English version">EN</a></div>
-      <a class="btn btn-ghost btn-sm top-login" href="https://app.asc3nd.app">Connexion</a>
-      <a class="btn btn-primary btn-sm top-cta" href="/#acces">Demander l’accès</a>
+      <a class="top-login" href="https://app.asc3nd.app">Connexion</a>
+      <a class="v3-btn v3-btn-gold v3-btn-sm top-cta" data-download href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.1/Ascend-Setup-2.0.0-beta.1.exe">Télécharger</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span class="vh">Menu</span></button>
     </div>
   </div>
@@ -37,7 +39,7 @@
 <main id="main" tabindex="-1">
 <article class="legal wrap">
 <h1>Politique de confidentialité</h1>
-<p class="meta">Version 0.6 · mise à jour le 10 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
+<p class="meta">Version 0.7 · mise à jour le 11 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site</p>
 
 <h2>1. Qui est responsable de vos données</h2>
 <p>Ascend est édité par ExCiiD, La Réunion, France. Contact pour toute question sur vos données : <a href="mailto:exciid501@gmail.com">exciid501@gmail.com</a>.</p>
@@ -49,15 +51,18 @@
 <table>
   <thead><tr><th scope="col">Données</th><th scope="col">Quand</th><th scope="col">Pourquoi</th></tr></thead>
   <tbody>
-    <tr><td>Adresse e-mail</td><td>À la création du compte</td><td>Connexion par code envoyé par e-mail, messages liés au service.</td></tr>
+    <tr><td>Adresse e-mail</td><td>À la création du compte</td><td>Connexion par code envoyé par e-mail, ou par mot de passe pour un compte créé avec un lien d'invitation (l'adresse est alors confirmée par un code), messages liés au service.</td></tr>
     <tr><td>Mot de passe (stocké uniquement sous forme hachée, jamais en clair)</td><td>Si vous créez votre compte avec un lien d'invitation</td><td>Connexion par e-mail et mot de passe.</td></tr>
+    <tr><td>Empreinte chiffrée de votre adresse IP (jamais l'adresse elle-même)</td><td>Quand vous utilisez un code d'invitation ou un lien d'invitation</td><td>Limiter les abus : au-delà de 10 essais refusés en une heure depuis la même empreinte, les essais suivants sont bloqués pendant une heure. Conservée 30 jours.</td></tr>
     <tr><td>Riot ID et identifiant de compte Riot (PUUID) de vos comptes liés</td><td>Quand vous liez un compte Riot</td><td>Retrouver vos parties via l'API Riot Games. Si vous êtes dans un groupe, le Riot ID, la région et le PUUID de vos comptes secondaires sont visibles par <strong>tous les membres</strong> de vos groupes, joueurs compris, pour réunir vos parties sous un seul joueur dans les statistiques d'équipe.</td></tr>
     <tr><td>Données de partie lues sur votre PC, en lecture seule : celles que le jeu expose pendant la partie, et l'historique du client League of Legends pour vos parties personnalisées (statistiques des 10 joueurs, chronologie)</td><td>Pendant et après vos parties, quand l'app Ascend est ouverte</td><td>Détecter vos parties et compléter celles que l'API Riot ne fournit pas (parties personnalisées). Ascend n'écrit rien dans le jeu ni dans le client ; ces données restent sur votre PC, sauf celles d'une partie jouée dans une session d'équipe, partagées avec les membres du groupe.</td></tr>
     <tr><td>Données de coaching : sessions, parties suivies, reviews, notes, erreurs taguées, objectifs, évaluations</td><td>Si vous avez un compte (synchronisation)</td><td>Sauvegarde, synchronisation entre vos appareils, accès depuis l'app web.</td></tr>
     <tr><td>Micro-reviews : moment de la partie, champion, rôle, votre réponse et votre note, et la correction éventuelle du coach</td><td>Quand vous répondez à une micro-review avec un compte</td><td>Votre progression ; visibles par le staff d'un groupe seulement si vous partagez vos reviews avec ce groupe.</td></tr>
     <tr><td>Groupes, rôles, invitations, réglages de partage</td><td>Si vous rejoignez une équipe ou un groupe de coaching</td><td>Faire fonctionner le travail à plusieurs, dans les limites que vous fixez.</td></tr>
+    <tr><td>Rôle choisi à l'inscription par le lien d'une équipe (coach, joueur titulaire, joueur sub, manager ou analyste)</td><td>Si vous créez votre compte avec le lien d'invitation d'une équipe</td><td>Vous placer dans l'équipe avec ce rôle, une fois votre adresse e-mail confirmée. Le premier coach qui rejoint l'équipe en devient propriétaire, et en est prévenu ; avant lui, le membre le mieux placé (manager, puis analyste, puis joueur) la tient provisoirement. L'administrateur d'Ascend, qui crée ces liens pour des équipes dont il ne fait pas partie, voit le nom affiché des membres, le rôle choisi par chacun, le propriétaire et le nombre de places prises, jamais votre adresse e-mail. Pour sécuriser l'équipe, il peut désigner son propriétaire ou retirer une place ; chacune de ces actions est journalisée et conservée 12 mois. Un membre qui quitte l'équipe pendant que le lien est valide libère sa place.</td></tr>
     <tr><td>Commentaires, objectifs assignés, scrims, disponibilités, planning, annonces, tâches, drafts</td><td>Si vous utilisez les fonctions d'équipe ou de coaching</td><td>Les partager avec les membres concernés du groupe.</td></tr>
     <tr><td>Sessions d'équipe : présence ou absence aux réunions (et qui l'a notée), parties jouées, retours et reviews de session</td><td>Quand le staff ou le capitaine organise une session d'équipe</td><td>Suivre l'assiduité et le travail collectif ; visibles par les membres du groupe.</td></tr>
+    <tr><td>Labo d'équipe : vos erreurs dans les parties jouées à au moins 5 joueurs du roster (type d'erreur, minute, gravité, coût en gold estimé), votre champion, votre rôle et le résultat</td><td>Si vous êtes titulaire ou remplaçant d'une équipe et que vous partagez vos reviews avec elle</td><td>Travailler les erreurs collectives de l'équipe. Ces lignes viennent de votre app Ascend, ou de l'app d'un coéquipier qui a joué la partie avec vous : son app détecte alors vos erreurs <strong>automatiques</strong> à partir des données de la partie que fournit Riot Games (jamais vos notes, jamais de vidéo), et chacune est marquée dans le Labo comme détectée par un coéquipier. Vous les voyez dans le Labo, vous pouvez corriger leur gravité ou les retirer, et vous pouvez refuser cette détection dans Paramètres › Confidentialité : tout ce qui avait été détecté pour vous est alors effacé. Si votre propre app envoie la partie, c'est sa version qui compte.</td></tr>
     <tr><td>Suivi d'équipe : points à travailler, notes, ressources, ordres du jour des séances, votre avis facultatif sur la semaine (note de 1 à 5 et un mot), et si vous avez ouvert l'ordre du jour et vu les ressources à regarder avant une séance</td><td>Si votre coach utilise le suivi d'équipe</td><td>Préparer les séances et suivre la progression de l'équipe. Le coach et le staff du groupe voient <strong>nominativement</strong> qui a ouvert l'ordre du jour et vu les ressources (assiduité). Votre avis sur la semaine reste privé : le staff n'en voit qu'un résumé anonyme (moyenne et mots, sans nom).</td></tr>
     <tr><td>Récompenses hebdomadaires (MVP, Grinder, Addicted)</td><td>Si vous êtes dans le roster d'une équipe</td><td>Calculées sur l'ordinateur des membres à partir de vos parties classées, et du nombre de vos parties de toutes les files pour l'Addicted (données publiques de l'API Riot), et affichées sur les cartes joueurs du groupe.</td></tr>
     <tr><td>Logo de l'équipe</td><td>Si le staff en envoie un</td><td>Afficher l'équipe. L'image est publique : quiconque a son adresse peut la voir.</td></tr>
@@ -73,6 +78,7 @@
   </tbody>
 </table>
 <p>Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD). Pour les check-ins de bien-être, qui sont des données de santé, leur <strong>enregistrement</strong> comme leur <strong>partage</strong> avec un groupe reposent sur votre consentement explicite (article 9.2.a), retirable à tout moment.</p>
+<p>Pour les erreurs que l'app d'un coéquipier détecte pour vous dans le Labo d'équipe, la base légale est l'intérêt légitime de l'équipe à travailler ses erreurs collectives (article 6.1.f du RGPD). Vous pouvez vous y opposer à tout moment, sans justification, par l'interrupteur « Mes coéquipiers peuvent détecter mes erreurs » (Paramètres › Confidentialité) : l'effet est immédiat et efface ces détections.</p>
 <p>Pour les joueurs adverses d'un tournoi, qui n'ont pas forcément de compte Ascend, la base légale est l'intérêt légitime de l'équipe à préparer ses matchs (article 6.1.f du RGPD). Ces données viennent des pages publiques du tournoi ; un joueur peut demander leur suppression à exciid501@gmail.com.</p>
 
 <h2>3 bis. Check-ins de bien-être : votre consentement</h2>
@@ -105,8 +111,9 @@
 <ul>
   <li><strong>Vous seul</strong>, par défaut.</li>
   <li><strong>Le staff d'un groupe</strong> (coach, analyste, manager) voit vos reviews, micro-reviews et statistiques seulement si vous partagez ces catégories avec ce groupe.</li>
-  <li><strong>Groupes créés par un lien d'équipe (bêta).</strong> Le compte de l'équipe Ascend qui a créé le groupe en reste membre pendant la bêta, avec un rôle de staff (analyste par défaut), même après avoir transmis le rôle de propriétaire. Comme le reste du staff, il voit ce que vous partagez avec le staff (bien-être, reviews, notes et statistiques), selon vos réglages de partage. L'app vous en prévient dans ce groupe ; vous pouvez retirer ce partage à tout moment, et le propriétaire du groupe peut retirer ce compte.</li>
-  <li><strong>Vos coéquipiers</strong> voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine) et les Riot ID de vos comptes secondaires liés, jamais vos reviews personnelles.</li>
+  <li><strong>Accès de l'administrateur (bêta).</strong> L'administrateur d'Ascend peut consulter les données des groupes pendant la bêta, en lecture seule ; chaque accès est journalisé. Il le fait pour vérifier et corriger l'application : il voit un groupe comme l'un de ses rôles (coach, analyste, joueur ou manager) le verrait, selon vos réglages de partage, sans jamais voir vos données de bien-être et sans pouvoir rien modifier ni envoyer en votre nom. Le journal des accès (groupe, rôle, date et heure) est conservé 12 mois, puis supprimé ; lui seul le voit.</li>
+  <li><strong>Vos coéquipiers</strong> voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine). Ils ne voient pas vos reviews personnelles (notes, réponses de micro-review), <strong>sauf dans le Labo d'équipe</strong> : vos erreurs des parties jouées à au moins 5 joueurs du roster, sans notes, tant que vous partagez vos reviews avec le groupe (voir la ligne suivante).</li>
+  <li><strong>Le Labo d'équipe</strong> (vos erreurs dans les parties jouées ensemble, qu'elles viennent de votre app ou de celle d'un coéquipier) est vu par les titulaires et remplaçants de l'équipe et par son staff (propriétaire, coach, analyste, manager), seulement tant que vous partagez vos reviews avec ce groupe. Les joueurs à l'essai et les autres membres ne le voient pas. Seul vous pouvez corriger ou retirer ce qu'un coéquipier a détecté pour vous.</li>
   <li><strong>Les membres du groupe</strong> voient les tournois de l'équipe, y compris les rosters adverses importés, jamais en dehors du groupe.</li>
   <li><strong>Votre profil de joueur</strong> (palmarès, tournois joués et vos statistiques de tournois et de scrims, toutes équipes confondues : champion, rôle, résultat, KDA, CS, dégâts, vision, score MVP de chaque game) est vu par vous, par les membres et le staff des groupes dont vous faites partie, et par tout utilisateur connecté seulement si vous activez « Profil public » (désactivé par défaut). Ces statistiques ne contiennent que vos propres chiffres, jamais ceux des autres joueurs de la partie ; ceux qui voient votre profil voient aussi le nom de vos groupes, des tournois et des équipes adverses, et les scores de vos matchs déjà joués.</li>
   <li><strong>Replays des parties de session d'équipe (désactivé par défaut).</strong> Si le responsable d'une session active le téléchargement automatique, le replay (.rofl) de chaque partie de cette session est envoyé tel quel sur nos serveurs. Il contient les noms en jeu (Riot ID) des 10 joueurs de la partie, <strong>adversaires compris</strong>. Le voient, tant qu'ils sont membres du groupe : les responsables de session du groupe (propriétaire, coach principal, manager, capitaine), les coachs assistants et les responsables de cette session. Quand un coach enregistre sa review d'un replay (son écran et son micro), cet enregistrement reste sur son PC ; il ne part que s'il le publie lui-même sur YouTube (§ 4 bis).</li>
@@ -132,6 +139,10 @@
 <ul>
   <li>Sauvegardes cloud : les 10 plus récentes par compte ; les plus anciennes sont supprimées automatiquement.</li>
   <li>Compte, données synchronisées et données de groupe : jusqu'à la suppression de votre compte.</li>
+  <li>Labo d'équipe : 120 jours après la partie. Supprimé aussi quand vous coupez le partage de vos reviews avec le groupe ou que vous le quittez ; les erreurs détectées pour vous par vos coéquipiers sont supprimées dès que vous refusez cette détection. Quand un joueur quitte le groupe, les erreurs que son app avait détectées pour les autres sont supprimées.</li>
+  <li>Compte créé avec le lien d'une équipe dont l'adresse e-mail n'est jamais confirmée : supprimé automatiquement 24 heures après l'inscription, avec sa place réservée.</li>
+  <li>Journal des accès de l'administrateur (groupe, rôle, date et heure) : 12 mois, puis supprimé.</li>
+  <li>Empreinte chiffrée de l'adresse IP des essais de code ou de lien d'invitation : 30 jours, puis supprimée.</li>
   <li>Check-ins de bien-être : jusqu'au retrait de votre consentement ou à la suppression de votre compte.</li>
   <li>Rapports partagés et adresses de calendrier : jusqu'à leur révocation par le staff, ou la suppression du groupe.</li>
   <li>Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.</li>
@@ -164,7 +175,7 @@
 <p>Connexions chiffrées (HTTPS), session de l'application de bureau protégée par le trousseau de Windows, accès aux données contrôlé ligne par ligne côté serveur (chacun ne lit que ce qui lui est destiné ou partagé), clé d'API Riot jamais présente dans l'application. Les liens publics (rapports, calendrier) reposent sur des jetons longs et aléatoires : ne les partagez qu'avec les personnes concernées.</p>
 
 <h2>11. Modifications</h2>
-<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.6 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
+<p>Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.7 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.</p>
 
 <h2>Mentions Riot Games</h2>
 <p lang="en">Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
@@ -172,12 +183,17 @@
 
 
 </main>
-<footer class="foot foot-art">
+<footer class="foot v3-foot">
   <div class="wrap">
-    <div class="foot-row">
-      <p class="brand" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></p>
-      <nav aria-label="Liens du site">
-        <ul class="foot-list"><li><a href="/#questions">Questions</a></li><li><a href="https://github.com/ExCiiD/nexusmind/releases">Notes de version</a></li><li><a href="https://app.asc3nd.app">Ouvrir l’app web</a></li><li><a href="mailto:exciid501@gmail.com">Nous écrire</a></li><li><a href="/conditions">Conditions d’utilisation</a></li><li><a href="/confidentialite">Politique de confidentialité</a></li></ul>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <p class="brand" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></p>
+        <p class="foot-tag">Hors partie · League of Legends · v2.0.0-beta.1</p>
+      </div>
+      <nav class="foot-cols" aria-label="Liens du site">
+        <div class="foot-col"><p class="foot-head">Produit</p><ul><li><a href="/#fonctionnalites">Fonctionnalités</a></li><li><a href="/#demo">Démo</a></li><li><a href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.1/Ascend-Setup-2.0.0-beta.1.exe" data-download>Télécharger</a></li><li><a href="https://github.com/ExCiiD/nexusmind/releases">Notes de version</a></li></ul></div>
+        <div class="foot-col"><p class="foot-head">Aide</p><ul><li><a href="/#questions">Questions</a></li><li><a href="/#acces">Demander l’accès</a></li><li><a href="https://app.asc3nd.app">Ouvrir l’app web</a></li><li><a href="mailto:exciid501@gmail.com">Nous écrire</a></li></ul></div>
+        <div class="foot-col"><p class="foot-head">Légal</p><ul><li><a href="/conditions">Conditions d’utilisation</a></li><li><a href="/confidentialite">Politique de confidentialité</a></li></ul></div>
       </nav>
     </div>
     <p class="riot-notice" lang="en">Ascend isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>

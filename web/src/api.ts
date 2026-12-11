@@ -46,6 +46,7 @@ import { sendFeedback, listMyFeedback, type FeedbackInput } from '@/lib/feedback
 import type { CloudStatus, CloudUser } from '@/lib/ipc'
 import type { GroupLogoImage } from '@/lib/collab'
 import { staffXpWebApi, noteWebWrite, WEB_WRITE_METHOD } from './staffXpWeb'
+import { fetchGroupPoolRoles, setGroupPoolRoles } from '@/lib/groupPoolRolesCore'
 import { sb, currentUserId, supabaseConfigured, supabaseUrl, supabaseAnonKey, WEB_AUTH_STORAGE_KEY } from './supabase'
 
 /** Screens to tell when a sign-out could only be done locally (see cloudSignOut). */
@@ -264,10 +265,6 @@ export const webApi = {
   accessCreateInviteLink: async (opts: { note?: string | null }) => access.inviteLinkUrl(await access.createAccessInviteLink(sb, opts)),
   accessListInviteLinks: () => access.listAccessInviteLinks(sb),
   accessRevokeInviteLink: async (id: string) => ({ revoked: await access.revokeAccessInviteLink(sb, id) }),
-  // 10/12/2026: the team link generator.
-  accessCreateTeamPack: (opts: { groupName: string; days?: number }) => access.createTeamInvitePack(sb, opts),
-  accessListTeamPacks: () => access.listTeamInvitePacks(sb),
-  accessRevokeTeamPack: async (id: string) => ({ revoked: await access.revokeTeamInvitePack(sb, id) }),
   async accessRevokeInvite(code: string) {
     await access.revokeAccessInvite(sb, access.normaliseInviteCode(code))
     return { revoked: true }
@@ -296,7 +293,6 @@ export const webApi = {
   },
   collabLeave: async (groupId: string) => core.leaveGroup(sb, await currentUserId(), groupId),
   collabSetMemberRole: (groupId: string, userId: string, role: Parameters<typeof core.setMemberRole>[3]) => core.setMemberRole(sb, groupId, userId, role),
-  collabMyTeamPackGroups: () => core.listMyTeamPackGroups(sb),
   collabTransferOwnership: (groupId: string, userId: string, myNewRole: Parameters<typeof core.transferGroupOwnership>[3] & string) => core.transferGroupOwnership(sb, groupId, userId, myNewRole),
   // #39: staff roles on top of the main role (owner only, set_member_staff_roles).
   collabSetMemberStaffRoles: (groupId: string, userId: string, roles: Parameters<typeof core.setMemberStaffRoles>[3]) =>
@@ -609,6 +605,9 @@ export const webApi = {
   },
   dedupeTeamMembers: (teamId: string) => team.dedupeRosterMembers(sb, requireActiveGroup(), scoutingIdFor(teamId)),
   listChampionPool: (memberId: string) => team.listPoolForMember(sb, memberId),
+  // 11/12: the roles added by hand, shared with the group's staff (migration 20261211130000).
+  groupPoolRolesGet: (groupId: string) => fetchGroupPoolRoles(sb, groupId),
+  groupPoolRolesSet: async (groupId: string, ids: { puuid?: string | null; ign?: string | null; tagLine?: string | null }, lanes: string[]) => { await setGroupPoolRoles(sb, groupId, ids, lanes); return true },
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Parameters<typeof team.upsertPoolEntry>[4]) =>
     team.upsertPoolEntry(sb, memberId, championKey, role, data),
   async removeChampionPoolEntry(entryId: string) {

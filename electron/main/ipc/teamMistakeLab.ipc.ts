@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { validatedHandle } from './validate'
 import { getSupabase, getSessionUserId } from '../cloud/supabase'
-import { loadTeamLab } from '../../../src/lib/teamMistakeLabCore'
+import { getTeamLabPeerDetection, loadTeamLab, reviewTeamLabDetection, setTeamLabPeerDetection } from '../../../src/lib/teamMistakeLabCore'
 import { myRecordingsByMatch, syncTeamLab } from '../teamLabPublish'
 
 const uuid = z.string().uuid()
@@ -18,4 +18,14 @@ export function registerTeamMistakeLabHandlers(): void {
     return { ...data, myRecordings: await myRecordingsByMatch(mine).catch(() => ({})) }
   })
   validatedHandle('team-lab:sync', z.tuple([uuid]), async (_e, groupId) => ({ sent: await syncTeamLab(groupId) }))
+  // 11/12 (migration 20261211120000): the player's verdicts on what teammates detected for them, and the setting.
+  const verdict = z.union([
+    z.object({ kind: z.literal('dismiss') }),
+    z.object({ kind: z.literal('dismissGame') }),
+    z.object({ kind: z.literal('tier'), tier: z.enum(['fatal', 'critical', 'medium', 'trivial']) }),
+  ])
+  validatedHandle('team-lab:review', z.tuple([uuid, z.string().regex(/^[A-Z0-9]{2,6}_[0-9]{4,20}$/), z.string().regex(/^[a-z0-9-]{1,64}$/).nullable(), z.number().int().min(0).max(7200).nullable(), verdict]),
+    async (_e, groupId, matchId, slug, t, v) => reviewTeamLabDetection(getSupabase(), groupId, matchId, slug, t, v))
+  validatedHandle('team-lab:peer-get', z.tuple([]), async () => getTeamLabPeerDetection(getSupabase(), await getSessionUserId().catch(() => null)))
+  validatedHandle('team-lab:peer-set', z.tuple([z.boolean()]), async (_e, allow) => setTeamLabPeerDetection(getSupabase(), allow))
 }

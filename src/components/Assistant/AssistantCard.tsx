@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
 import { ExperimentPanel } from './ExperimentPanel'
-import type { AssistantAction, AssistantInsight, AssistantMoment, AssistantReport, AssistantTone } from './types'
+import { assistantIntroKey, type AssistantAction, type AssistantInsight, type AssistantMoment, type AssistantReport, type AssistantTone } from './types'
 import { nf } from '@/lib/format'
 
 /** Audit v2 (07/12): the engine's decimals (6.4) in the app's locale (« 6,4 » in French), like every other figure. */
@@ -316,7 +316,7 @@ export function AssistantCard({ moment, gameId, refreshKey, className, footer }:
           <Sparkles className="h-4 w-4 text-hextech-cyan" />
           {t(`assistant.title.${moment}`)}
         </CardTitle>
-        <p className="text-xs text-hextech-text-dim">{t(report.intro.key, report.intro.params)}</p>
+        <p className="text-xs text-hextech-text-dim">{t(assistantIntroKey(report.intro.key), report.intro.params)}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {moment === 'weekly' && <AssistantWeeklySummary a={a} />}

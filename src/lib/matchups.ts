@@ -26,6 +26,8 @@ export interface MatchupsApi {
   runePagesSave: (input: RunePageInput & { id?: string | null }) => Promise<RunePageRow>
   runePagesDelete: (id: string) => Promise<boolean>
   runePagesImport: (id: string) => Promise<RuneImportResult>
+  /** « Appliquer à tous les matchups »: the base build takes the variant's runes, the variant goes. */
+  runePagesApplyVariant: (variantId: string) => Promise<boolean>
   matchupsExport: (champion: string, lane: Lane, format: 'csv' | 'pdf', lang: 'fr' | 'en', names: Record<string, string>) => Promise<'ok' | 'canceled' | 'empty'>
   matchupsSettings: () => Promise<MatchupsSettings>
   matchupsSetSettings: (s: Partial<MatchupsSettings>) => Promise<MatchupsSettings>

@@ -110,7 +110,7 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
     <div className="space-y-3 rounded-lg border border-hextech-border-dim p-3">
       <h4 className="text-sm font-medium text-hextech-text-bright">{t('wellbeing.myCheckin', { defaultValue: 'Quick check-in' })}</h4>
       {/* 06/12 (user: « arrêter d'utiliser des formulaires génériques »): three pip meters instead of 1-5 dropdowns. */}
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+      <div className="flex flex-wrap gap-x-6 gap-y-3 [&>*]:flex-[1_1_11rem]" /* beta.2 audit I5: the meters wrap on the card width (never the window) and a lone one takes the whole row */>
         {([
           ['energy', energy, setEnergy, 'wellbeing.energy', 'Energy'],
           ['mood', mood, setMood, 'wellbeing.mood', 'Mood'],
@@ -122,12 +122,12 @@ export function MyCheckin({ myUserId }: { myUserId: string }) {
       </div>
       {/* 07/12: 0-5 (0 = au plus bas); a low or a 0 shows what each group's staff will see, before saving. */}
       <WellbeingSharePreview energy={Number(energy)} mood={Number(mood)} sleep={Number(sleep)} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="min-w-0 flex-1 space-y-1">
+      <div className="flex flex-wrap items-end gap-2" /* beta.2 audit I5: wraps on the card width, the note keeps a readable width */>
+        <label className="min-w-[12rem] flex-1 space-y-1">
           <span className="block text-xs font-medium text-ink-low">{t('wellbeing.scaleNoteLabel')}</span>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} maxLength={500}
             className="min-h-[38px] resize-none border-rule-strong bg-ground/50 focus-visible:border-brand"
-            placeholder={t('wellbeing.notePlaceholder', { defaultValue: 'Anything to add? (optional)' })} />
+            placeholder={t('wellbeing.notePlaceholder', { defaultValue: 'Anything to add?' })} />
         </label>
         <Button onClick={save} disabled={saving || (consentApi && consentLoading)} className="h-[38px] shrink-0 gap-1.5 px-5 font-semibold">
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <HeartPulse className="h-3.5 w-3.5" aria-hidden />}{t('wellbeing.save', { defaultValue: 'Log check-in' })}

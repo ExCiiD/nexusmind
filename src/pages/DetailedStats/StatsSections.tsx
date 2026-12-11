@@ -7,12 +7,14 @@ import { EmptyState } from '@/components/ui/data-state'
 import { WeeklyCodex } from '@/components/MicroReview/WeeklyCodex'
 import { CoachingPatternCard } from '@/components/Coaching/CoachingPatternCard'
 import { AssistantBestWorst, AssistantDrivers, AssistantInsightList, AssistantWeeklySummary, useAssistantReport } from '@/components/Assistant/AssistantCard'
+import { assistantIntroKey } from '@/components/Assistant/types'
 import { useProgress } from '@/hooks/useProgress'
 import { useUserStore } from '@/store/useUserStore'
 import { championPool, MIN_SAMPLE, type InsightGame } from '@/lib/statsInsights'
 import type { ProgressData, ProgressQueue } from '@/lib/playerProgressCore'
 import { wrText } from '@/lib/winrate'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { ProgressBlock, ProfileFootprint } from '@/pages/Analytics/AnalyseFromDashboard'
 import { DaypartBlock, DurationBlock, IndicatorTable, InsightFilters, InsightsLoading, LeadPanel, TiltBlock, dec, enoughGames, useInsightGames } from './StatsInsightsTab'
 import { EngineView, ObjectivesView, PoolView, RolesView, SittingView, SynergyView, TimeView, useEngineFigures, useStatsNight } from './StatsSeason'
@@ -32,7 +34,7 @@ const FILTERED: ReadonlySet<StatsSection> = new Set<StatsSection>(['gagner', 'pr
 
 /**
  * Statistiques › Analyse, Lot 16 rév. 2: the former long page (≈ 25 stacked blocks) as 7 tabs that each fit one screen
- * at 1440 × 900 and 1024 × 900. A sticky bar of pills; the tab lives in the URL (?tab=<section>, AnalyticsPage). Every
+ * at 1440 × 900 and 1024 × 900. A sticky framed tab bar; the tab lives in the URL (?tab=<section>, AnalyticsPage). Every
  * figure of revision 1 stays; the donut, the 6-total row and the progression curve left as blocks (their numbers are
  * on the « Moyennes » header line and in Statistiques › Progression).
  */
@@ -47,13 +49,10 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
   return (
     <div className="st-v flex min-h-0 flex-1 flex-col">
       <div className="st-tabs sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-1 pb-2.5 pt-1">
-        <div role="tablist" aria-label={t('statsSections.label')} className="flex flex-wrap gap-1.5">
-          {STATS_SECTIONS.map((s) => (
-            <button key={s} id={`st-tab-${s}`} type="button" role="tab" aria-selected={section === s} aria-controls="st-panel" className="st-tab" onClick={() => onSection(s)}>
-              {t(`statsSections.tab.${s}`)}
-            </button>
-          ))}
-        </div>
+        {/* DECISIONS 10/12 « Onglets » (audit beta.2 I6): the shared framed tab bar, no more pills; under 1280 px the
+            options tighten so the 8 tabs stay on one line at 1024. */}
+        <FramedTabs label={t('statsSections.label')} value={section} onChange={onSection} wrap itemClassName="max-xl:px-2 max-xl:text-[12px]"
+          items={STATS_SECTIONS.map((s) => ({ id: s, label: t(`statsSections.tab.${s}`), domId: `st-tab-${s}`, controls: 'st-panel' }))} />
         {FILTERED.has(section) && (progress || progressQ.data === null) && (
           <div className="ml-auto"><InsightFilters queue={queue} patch={patch} onQueue={setQueue} onPatch={setPatch} progress={progress} /></div>
         )}
@@ -115,7 +114,7 @@ function WeekSection() {
             : (
               <>
                 <AssistantWeeklySummary a={a} className="st-verdict !text-ink-hi max-xl:!text-[19px] max-xl:!leading-snug [&>span]:font-sans [&>span]:text-sm [&>span]:font-normal" />
-                <p className="text-xs text-ink-low max-xl:hidden">{t(a.report.intro.key, a.report.intro.params)}</p>
+                <p className="text-xs text-ink-low max-xl:hidden">{t(assistantIntroKey(a.report.intro.key), a.report.intro.params)}</p>
                 <AssistantInsightList a={a} />
               </>
             )}

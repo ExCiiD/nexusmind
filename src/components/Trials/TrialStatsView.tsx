@@ -12,6 +12,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey } from '@/lib/groupQueries'
 import type { SynergyPlayerStats } from '@/lib/synergyStats'
@@ -124,19 +125,9 @@ function Curve({ data, refStats, refMin }: { data: TrialTeamStats; refStats: Syn
   return (
     <section className="min-w-0">
       <h4 className="text-xs font-semibold text-ink">{t('tryouts.stats.curveTitle', { metric: label })}</h4>
-      <div role="group" aria-label={t('tryouts.stats.curvePick')} className="mt-1.5 flex flex-wrap gap-1.5">
-        {CURVE_METRICS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={m === metric}
-            onClick={() => setMetric(m)}
-            className={cn('rounded-full border px-2.5 py-0.5 text-xs', m === metric ? 'border-brand text-brand' : 'border-rule text-ink-low hover:text-ink')}
-          >
-            {t(`tryouts.stats.fig.${m}`)}
-          </button>
-        ))}
-      </div>
+      {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+      <FramedTabs role="radiogroup" size="sm" wrap className="mt-1.5" label={t('tryouts.stats.curvePick')} value={metric} onChange={setMetric}
+        items={CURVE_METRICS.map((m) => ({ id: m, label: t(`tryouts.stats.fig.${m}`) }))} />
       {pts.length > 0 && (
         <svg
           viewBox={`0 0 ${W} ${H}`}

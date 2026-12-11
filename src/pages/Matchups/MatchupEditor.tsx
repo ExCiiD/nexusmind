@@ -1,44 +1,57 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, GitBranch, Loader2, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { ChoiceRail } from '@/components/ui/game-controls'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ChampIcon } from '@/components/analyst/shared'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
 import {
-  EDGES, MATCHUP_LIMITS, SPELL_SLOTS, VERDICTS, emptyContent, groupPagesByKeystone,
-  type Lane, type MatchupContent, type MatchupRow, type RuneInfo, type RunePageRow, type RuneStyle, type Verdict,
+  EDGES, MATCHUP_LIMITS, SPELL_SLOTS, VERDICTS, emptyContent, groupPagesByKeystone, pagesForMatchup, prefillFromLastCard, resolveMatchupPage, stepsFilled, variantDiff, variantOf,
+  type Lane, type MatchupContent, type MatchupRow, type RuneInfo, type RunePageInput, type RunePageRow, type RuneStyle, type Verdict,
 } from '@/lib/matchupBoardCore'
 import { KeystoneRail, RunePageStrip } from './RuneBits'
 import { RunePageEditor } from './RunePageEditor'
 import { useRuneImport } from './RunesPanel'
 import { TimingRow, useItems } from './TimingRow'
 import { GuideLinks, SkillOrderGrid } from './LaneExtras'
-import { BuildField, SummonerField } from './IconText'
+import { BuildField, SummonerPicker } from './IconText'
 import { VERDICT_VAR } from './verdict'
+import { ItemSlotPicker } from './ItemSlotPicker'
+import type { ItemClass } from '@/lib/matchupIconsCore'
 
 type Tab = 'recap' | 'build' | 'timings' | 'wincon'
+const TABS: Tab[] = ['recap', 'build', 'timings', 'wincon']
+const STEP_OF: Record<Tab, 'essentials' | 'build' | 'lane' | 'wincon'> = { recap: 'essentials', build: 'build', timings: 'lane', wincon: 'wincon' }
 
 /**
- * One matchup card, opened (DECISIONS 10/12): four tabs so nothing scrolls a long form — Récap & runes, Build & trades,
- * Timings clés, Win condition. Saved with « Enregistrer » (matchupsSave normalizes and caps everything again).
+ * One matchup sheet, opened as its own view inside Fiches matchup (Chief 10/12, user: not a pop-up, there is not enough
+ * room): a header with the way back, the matchup, the verdict, the four tabs and Enregistrer; the tab's content fills
+ * the page and scrolls inside (two columns from 1280 px). Saved with « Enregistrer » (matchupsSave normalizes and caps
+ * everything again), then back to where the sheet was opened from.
+ *
+ * Runes (Chief 10/12): a saved build, or a variant of it made for this matchup only (« Ajuster pour ce matchup »); a
+ * variant shows what it changes and can be « appliquée à tous les matchups ».
  */
-export function MatchupEditor({ open, onOpenChange, champion, lane, opponent, opponentName, row, pages, styles, index, onSaved, onDeleted, onPagesChange }: {
-  open: boolean
-  onOpenChange: (v: boolean) => void
+export function MatchupEditor({ champion, lane, opponent, opponentName, championName, row, rows, itemClass, pages, styles, index, backLabel, onClose, onSaved, onDeleted, onPagesChange }: {
   champion: string
   lane: Lane
   opponent: string
   opponentName: string
+  championName: string
   row: MatchupRow | null
+  /** Every card, for the pre-fill of a new one. */
+  rows: MatchupRow[]
+  /** The class the item lists open on (from the champion's Data Dragon tags and the lane). */
+  itemClass: ItemClass | null
   pages: RunePageRow[]
   styles: RuneStyle[]
   index: Map<number, RuneInfo>
+  backLabel: string
+  onClose: () => void
   onSaved: (r: MatchupRow) => void
   onDeleted: (id: string) => void
   onPagesChange: () => void
@@ -53,28 +66,34 @@ export function MatchupEditor({ open, onOpenChange, champion, lane, opponent, op
   const [pageId, setPageId] = useState<string | null>(null)
   const [keystone, setKeystone] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
+  const [runeEditor, setRuneEditor] = useState<(RunePageInput & { id: string | null }) | null | 'new'>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
     setTab('recap')
-    setC(row ? row.content : emptyContent())
+    // User 10/12 (« le moins d'effort possible »): a new card starts from the last card of this champion and lane.
+    const pre = row ? null : prefillFromLastCard(rows, pages, champion, lane, opponent)
+    setPrefilledFrom(pre?.from ?? null)
+    setC(row ? row.content : pre?.content ?? emptyContent())
     setVerdict(row?.verdict ?? null)
-    setPageId(row?.runePageId ?? null)
-    setKeystone(row?.runePageId ? pages.find((p) => p.id === row.runePageId)?.keystoneId ?? null : null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, row])
+    const startPage = row?.runePageId ?? pre?.runePageId ?? null
+    setPageId(startPage)
+    setKeystone(startPage ? pages.find((p) => p.id === startPage)?.keystoneId ?? null : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when another card opens
+  }, [row?.id, opponent])
 
-  const grouped = useMemo(() => groupPagesByKeystone(pages, styles), [pages, styles])
+  const usable = useMemo(() => pagesForMatchup(pages, champion, lane, opponent), [pages, champion, lane, opponent])
+  const grouped = useMemo(() => groupPagesByKeystone(usable, styles), [usable, styles])
   const counts = useMemo(() => new Map(grouped.groups.map((g) => [g.keystone.id, g.pages.length])), [grouped])
-  // This champion's pages first (then the generic ones, then other champions'), for the chosen keystone.
+  // This matchup's variants first, then this champion's builds for the lane, the generic ones, other champions'.
   const choices = useMemo(() => {
-    const list = keystone == null ? pages : pages.filter((p) => p.keystoneId === keystone)
-    const rank = (p: RunePageRow) => (p.champion === champion ? (p.lane === lane ? 0 : 1) : p.champion == null ? 2 : 3)
-    return [...list].sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12)
-  }, [pages, keystone, champion, lane])
-  const selected = pages.find((p) => p.id === pageId)
+    const list = keystone == null ? usable : usable.filter((p) => p.keystoneId === keystone)
+    const rank = (p: RunePageRow) => (p.baseId ? -1 : p.champion === champion ? (p.lane === lane ? 0 : 1) : p.champion == null ? 2 : 3)
+    return [...list].sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 14)
+  }, [usable, keystone, champion, lane])
+  const used = resolveMatchupPage({ runePageId: pageId }, pages)
+  const filled = stepsFilled(c, pageId)
 
   const set = <K extends keyof MatchupContent>(k: K, v: MatchupContent[K]) => setC((x) => ({ ...x, [k]: v }))
   const save = async () => {
@@ -83,7 +102,8 @@ export function MatchupEditor({ open, onOpenChange, champion, lane, opponent, op
     try {
       const saved = await window.api.matchupsSave({ champion, lane, opponent, verdict, runePageId: pageId, content: c })
       if (saved) onSaved(saved)
-      onOpenChange(false)
+      toast({ title: t('matchups.sheet.saved') })
+      onClose()
     } catch {
       toast({ title: t('matchups.saveError'), variant: 'destructive' })
     } finally { setBusy(false) }
@@ -92,33 +112,107 @@ export function MatchupEditor({ open, onOpenChange, champion, lane, opponent, op
     if (!row) return
     await window.api?.matchupsDelete?.(row.id).catch(() => {})
     onDeleted(row.id)
-    onOpenChange(false)
+    onClose()
+  }
+  const applyAll = async () => {
+    if (!used?.variant) return
+    const ok = await window.api?.runePagesApplyVariant?.(used.page.id).catch(() => false)
+    if (ok && used.base) setPageId(used.base.id)
+    toast({ title: t(ok ? 'matchups.variant.applied' : 'matchups.runes.saveError', { name: used.base?.name ?? '' }), variant: ok ? 'default' : 'destructive' })
+    onPagesChange()
   }
 
   const L = MATCHUP_LIMITS
-  const area = (k: 'trades' | 'patterns' | 'watch' | 'abuse' | 'never' | 'general', max: number, rows = 4) => (
-    <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-low">
+  const area = (k: 'trades' | 'patterns' | 'watch' | 'abuse' | 'never' | 'general', max: number, rows = 4, grow = false) => (
+    <label className={cn('flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-low', grow && 'xl:min-h-0 xl:flex-1')}>
       {t(`matchups.field.${k}`)}
       <Textarea value={c[k]} maxLength={max} rows={rows} onChange={(e) => set(k, e.target.value)} placeholder={t(`matchups.placeholder.${k}`)}
-        className="resize-none text-sm font-normal normal-case tracking-normal" />
+        className={cn('resize-none text-sm font-normal normal-case tracking-normal', grow && 'xl:min-h-[96px] xl:flex-1')} />
     </label>
+  )
+  /** A column card; from 1280 px it takes the step's full height (audit beta.2: no empty band under the cards). */
+  const col = 'flex min-w-0 flex-col gap-3 rounded-xl border border-rule bg-surface/40 p-3 xl:h-full xl:min-h-0'
+  const label = (s: string) => <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{s}</span>
+
+  const runes = (
+    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-rule bg-surface/40 p-3" data-testid="sheet-runes">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.runes')}</h4>
+        <Button size="sm" variant="outline" className="ml-auto h-7" onClick={() => setRuneEditor('new')}><Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.runes.add')}</Button>
+      </div>
+      {/* The build this matchup uses: a saved build, or this matchup's variant of one. */}
+      {used ? (
+        <div className={cn('flex flex-col gap-2 rounded-md border p-2.5', used.variant ? 'border-series-violet/60' : 'border-brand/60 bg-brand/5')}
+          style={used.variant ? { boxShadow: 'inset 3px 0 0 var(--series-violet)' } : undefined} data-testid="sheet-used-build">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.variant.used')}</span>
+            <span className="min-w-0 truncate text-sm font-semibold text-ink-hi">{used.page.name}</span>
+            {used.variant && (
+              <span className="flex items-center gap-1 rounded bg-series-violet/20 px-1.5 py-0.5 text-[11px] font-bold uppercase text-ink-hi" data-testid="variant-badge"><GitBranch className="h-3 w-3" />{t('matchups.variant.badge')}</span>
+            )}
+            {used.variant && used.base && (
+              <span className="text-[11px] text-ink-low">{t('matchups.variant.of', { name: used.base.name })}{(() => { const d = variantDiff(used.base, used.page); return d.length ? ` · ${d.map((x) => t(`matchups.variant.part.${x}`)).join(', ')}` : '' })()}</span>
+            )}
+          </div>
+          <RunePageStrip page={used.page} index={index} />
+          <div className="flex flex-wrap gap-1.5">
+            {used.variant ? (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setRuneEditor({ ...used.page })} data-testid="variant-edit"><Pencil className="mr-1 h-3.5 w-3.5" />{t('matchups.variant.edit')}</Button>
+                {used.base && <Button size="sm" variant="outline" onClick={() => void applyAll()} data-testid="variant-apply-all"><Upload className="mr-1 h-3.5 w-3.5" />{t('matchups.variant.applyAll')}</Button>}
+                {used.base && <Button size="sm" variant="ghost" onClick={() => setPageId(used.base!.id)}>{t('matchups.variant.useBase')}</Button>}
+              </>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => setRuneEditor(variantOf(used.page, champion, lane, opponent, opponentName))} data-testid="variant-create">
+                <GitBranch className="mr-1 h-3.5 w-3.5" />{t('matchups.variant.create')}
+              </Button>
+            )}
+            {typeof window.api?.runePagesImport === 'function' && (
+              <Button size="sm" variant="outline" onClick={() => void importPage(used.page)}><Download className="mr-1 h-3.5 w-3.5" />{t('matchups.runes.import')}</Button>
+            )}
+          </div>
+        </div>
+      ) : <p className="text-xs text-ink-low">{t('matchups.variant.none')}</p>}
+      <KeystoneRail styles={styles} index={index} selected={keystone} onSelect={setKeystone} counts={counts} />
+      <div className="grid content-start gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]" role="radiogroup" aria-label={t('matchups.field.runes')}>
+        {choices.length === 0 && <p className="text-xs text-ink-low">{t('matchups.runes.noneForKeystone')}</p>}
+        {choices.map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={pageId === p.id} onClick={() => setPageId(pageId === p.id ? null : p.id)}
+            className={cn('flex min-w-0 flex-col gap-1.5 rounded-md border p-2 text-left', pageId === p.id ? 'border-brand bg-brand/10' : 'border-rule hover:bg-raised')}
+            style={p.baseId ? { boxShadow: 'inset 3px 0 0 var(--series-violet)' } : undefined}>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ink-hi">
+              {p.champion && <ChampIcon championKey={p.champion} size={16} />}<span className="truncate">{p.name}</span>
+              {p.baseId && <GitBranch className="h-3 w-3 shrink-0 text-ink-low" aria-label={t('matchups.variant.badge')} />}
+            </span>
+            <RunePageStrip page={p} index={index} compact />
+          </button>
+        ))}
+      </div>
+    </section>
   )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(700px,92vh)] max-w-4xl flex-col gap-3 overflow-hidden p-5" data-testid="matchup-editor">
-        <div className="flex shrink-0 items-center gap-3 pr-8">
-          <ChampIcon championKey={champion} size={36} />
-          <span className="text-xs font-bold uppercase text-ink-low">vs</span>
-          <ChampIcon championKey={opponent} size={44} />
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-lg font-bold text-ink-hi">{opponentName}</DialogTitle>
-            <DialogDescription className="text-xs text-ink-low">{t(`matchups.lanes.${lane}`)} · {t('matchups.editorHint')}</DialogDescription>
-          </div>
+    <div className="animate-fade-in flex h-full min-h-0 flex-col gap-3" data-testid="matchup-editor">
+      {/* Header: way back, the matchup, the verdict, Enregistrer. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <Button variant="ghost" size="sm" onClick={onClose} data-testid="sheet-back"><ArrowLeft className="mr-1 h-4 w-4" />{backLabel}</Button>
+        <ChampIcon championKey={champion} size={36} />
+        <span className="text-xs font-bold uppercase text-ink-low">vs</span>
+        <ChampIcon championKey={opponent} size={44} />
+        <div className="min-w-0">
+          <h1 className="truncate font-['Big_Shoulders_Display'] text-2xl font-extrabold uppercase leading-none tracking-wide text-ink-hi">{championName} vs {opponentName}</h1>
+          <p className="mt-0.5 text-xs text-ink-low">{t(`matchups.lanes.${lane}`)} · {t('matchups.editorHint')}</p>
         </div>
+        <div className="ml-auto flex items-center gap-2">
+          {row && <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1 h-3.5 w-3.5" />{t('matchups.delete')}</Button>}
+          <Button variant="ghost" size="sm" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button size="sm" onClick={() => void save()} disabled={busy} data-testid="matchup-save">{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t('matchups.save')}</Button>
+        </div>
+      </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2" role="radiogroup" aria-label={t('matchups.verdict')}>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.verdict')}</span>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('matchups.verdict')}>
+          {label(t('matchups.verdict'))}
           {VERDICTS.map((v) => (
             <button key={v} type="button" role="radio" aria-checked={verdict === v} onClick={() => setVerdict(verdict === v ? null : v)}
               className={cn('rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors', verdict === v ? 'text-ground' : 'border-rule text-ink hover:bg-raised')}
@@ -127,134 +221,124 @@ export function MatchupEditor({ open, onOpenChange, champion, lane, opponent, op
             </button>
           ))}
         </div>
+        <ChoiceRail size="sm" className="ml-auto" label={t('matchups.tabsLabel')} value={tab} onChange={setTab}
+          options={TABS.map((id, i) => ({ id, label: <span className="flex items-center gap-1"><span className={cn('flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold', filled[STEP_OF[id]] ? 'bg-win text-ground' : 'border border-current opacity-60')}>{filled[STEP_OF[id]] ? '✓' : i + 1}</span>{t(`matchups.step.${id}`)}</span> }))} />
+        {TABS.indexOf(tab) < TABS.length - 1 && (
+          <Button size="sm" variant="outline" onClick={() => setTab(TABS[TABS.indexOf(tab) + 1])} data-testid="sheet-next">{t('matchups.step.next')} <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button>
+        )}
+      </div>
 
-        <ChoiceRail size="sm" className="shrink-0 self-start" label={t('matchups.tabsLabel')} value={tab} onChange={setTab}
-          options={(['recap', 'build', 'timings', 'wincon'] as Tab[]).map((id) => ({ id, label: t(`matchups.tab.${id}`) }))} />
-
-        {/* key: each tab opens at its top (audit 10/12: the build tab opened scrolled down). */}
-        <div key={tab} className="relative min-h-0 flex-1 overflow-y-auto pr-1">
-          {tab === 'recap' && (
-            <div className="grid gap-3">
+      {/* key: each tab opens at its top. */}
+      <div key={tab} className="relative min-h-0 flex-1 overflow-y-auto pr-1">
+        {tab === 'recap' && (
+          <div className="grid gap-3 xl:min-h-full xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[auto_minmax(140px,1fr)]">
+            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-rule bg-surface/40 p-3">
+              {prefilledFrom && (
+                <p className="flex flex-wrap items-center gap-2 rounded-md border border-series-teal/50 bg-series-teal/10 px-2.5 py-1.5 text-xs text-ink-hi" data-testid="sheet-prefilled">
+                  <ChampIcon championKey={prefilledFrom} size={18} />{t('matchups.prefill.note', { name: prefilledFrom })}
+                  <button type="button" className="ml-auto font-semibold text-link hover:underline" onClick={() => { setC(emptyContent()); setPageId(null); setPrefilledFrom(null) }}>{t('matchups.prefill.clear')}</button>
+                </p>
+              )}
               <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-low">
                 {t('matchups.field.recap')} <span className="font-normal normal-case tracking-normal">{t('matchups.recapHint')}</span>
                 <Input value={c.recap} maxLength={L.recap} onChange={(e) => set('recap', e.target.value)} placeholder={t('matchups.placeholder.recap')} className="text-sm font-semibold normal-case tracking-normal" data-testid="matchup-recap" />
               </label>
               <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.earlyPrio')}</span>
+                  {label(t('matchups.field.earlyPrio'))}
                   <ChoiceRail size="sm" label={t('matchups.field.earlyPrio')} value={c.earlyPrio ?? 'none'} onChange={(v) => set('earlyPrio', v === 'none' ? null : v)}
                     options={[{ id: 'none' as const, label: '—' }, ...EDGES.map((e) => ({ id: e, label: t(`matchups.edge.${e}`) }))]} />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.lvl6')}</span>
+                  {label(t('matchups.field.lvl6'))}
                   <ChoiceRail size="sm" label={t('matchups.field.lvl6')} value={c.lvl6 ?? 'none'} onChange={(v) => set('lvl6', v === 'none' ? null : v)}
                     options={[{ id: 'none' as const, label: '—' }, ...EDGES.map((e) => ({ id: e, label: t(`matchups.edge.${e}`) }))]} />
                 </div>
                 <Input value={c.lvl6Note} maxLength={L.lvl6Note} onChange={(e) => set('lvl6Note', e.target.value)} placeholder={t('matchups.placeholder.lvl6Note')} aria-label={t('matchups.field.lvl6Note')} className="h-8 min-w-[200px] flex-1 text-sm" />
               </div>
-              <section className="rounded-lg border border-rule bg-surface/50 p-3">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.runes')}</h4>
-                  <Button size="sm" variant="outline" className="ml-auto h-7" onClick={() => setEditorOpen(true)}><Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.runes.add')}</Button>
-                </div>
-                <KeystoneRail styles={styles} index={index} selected={keystone} onSelect={setKeystone} counts={counts} />
-                <div className="mt-2 grid gap-1.5 md:grid-cols-2" role="radiogroup" aria-label={t('matchups.field.runes')}>
-                  {choices.length === 0 && <p className="text-xs text-ink-low">{t('matchups.runes.noneForKeystone')}</p>}
-                  {choices.map((p) => (
-                    <button key={p.id} type="button" role="radio" aria-checked={pageId === p.id} onClick={() => setPageId(pageId === p.id ? null : p.id)}
-                      className={cn('flex min-w-0 flex-col gap-1.5 rounded-md border p-2 text-left', pageId === p.id ? 'border-brand bg-brand/10' : 'border-rule hover:bg-raised')}>
-                      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ink-hi">
-                        {p.champion && <ChampIcon championKey={p.champion} size={16} />}<span className="truncate">{p.name}</span>
-                      </span>
-                      <RunePageStrip page={p} index={index} compact />
-                    </button>
-                  ))}
-                </div>
-                {selected && typeof window.api?.runePagesImport === 'function' && (
-                  <Button size="sm" variant="outline" className="mt-2" onClick={() => void importPage(selected)}><Download className="mr-1 h-3.5 w-3.5" />{t('matchups.runes.import')}</Button>
-                )}
-              </section>
-              <SummonerField label={t('matchups.field.summoners')} value={c.summoners} placeholder={t('matchups.placeholder.summoners')} onChange={(v) => set('summoners', v)} />
-              <GuideLinks value={c.guides} onChange={(v) => set('guides', v)} />
+              <SummonerPicker label={t('matchups.field.summoners')} picks={c.summonerPicks} text={c.summoners} onChange={(p, text) => setC((x) => ({ ...x, summonerPicks: p, summoners: text }))} />
             </div>
-          )}
+            {runes}
+            {/* Under both cards: the general notes take the rest of the height. */}
+            <div className={cn(col, 'xl:col-span-2')}>{area('general', L.text, 3, true)}</div>
+          </div>
+        )}
 
-          {tab === 'build' && (
-            <div className="grid gap-3">
-              <div className="grid gap-2 md:grid-cols-3">
-                {(['start', 'core', 'situational'] as const).map((k) => (
-                  <BuildField key={k} label={t(`matchups.field.build_${k}`)} value={c.build[k]} placeholder={t(`matchups.placeholder.build_${k}`)}
-                    onChange={(v) => set('build', { ...c.build, [k]: v })} />
-                ))}
-              </div>
+        {tab === 'build' && (
+          <div className="grid gap-3 xl:h-full xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div className={cn(col, 'xl:overflow-y-auto')}>
+              {(['start', 'firstBack', 'core'] as const).map((k) => (
+                <ItemSlotPicker key={k} slot={k} label={t(`matchups.field.build_${k}`)} ids={c.buildItems[k]} text={c.build[k]} defaultClass={itemClass}
+                  onChange={(ids, text) => setC((x) => ({ ...x, buildItems: { ...x.buildItems, [k]: ids }, build: { ...x.build, [k]: text } }))} />
+              ))}
+            </div>
+            <div className={col}>
+              <BuildField label={t('matchups.field.build_situational')} value={c.build.situational} placeholder={t('matchups.placeholder.build_situational')}
+                onChange={(v) => set('build', { ...c.build, situational: v })} />
               <SkillOrderGrid value={c.skillOrder} onChange={(v) => set('skillOrder', v)} />
-              <div className="grid gap-3 md:grid-cols-2">
-                {area('trades', L.text, 5)}
-                {area('patterns', L.text, 5)}
-              </div>
-              {area('general', L.text, 4)}
+              {area('trades', L.text, 4, true)}
             </div>
-          )}
+          </div>
+        )}
 
-          {tab === 'timings' && (
-            <div className="grid gap-2">
-              <p className="text-xs text-ink-low">{t('matchups.timingsHint')}</p>
+        {tab === 'timings' && (
+          <div className="grid gap-3 xl:h-full xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-2">
+            <div className={col}>
+              {area('patterns', L.text, 6, true)}
+            </div>
+            <div className={cn(col, 'gap-2 xl:overflow-y-auto')}>
+            <p className="text-xs text-ink-low">{t('matchups.timingsHint')}</p>
+            <div className="grid gap-2 2xl:grid-cols-2">
               {c.timings.map((tm, i) => (
                 <TimingRow key={i} value={tm} items={items} onChange={(v) => set('timings', c.timings.map((x, j) => (j === i ? v : x)))} onRemove={() => set('timings', c.timings.filter((_, j) => j !== i))} />
               ))}
-              {c.timings.length < L.timings && (
-                <Button size="sm" variant="outline" className="w-fit" onClick={() => set('timings', [...c.timings, { at: 'lvl 6', kind: 'level', who: 'me', note: '', level: 6, itemId: null, endLevel: null }])} data-testid="add-timing">
-                  <Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.addTiming')}
+            </div>
+            {c.timings.length < L.timings && (
+              <Button size="sm" variant="outline" className="w-fit" onClick={() => set('timings', [...c.timings, { at: 'lvl 6', kind: 'level', who: 'me', note: '', level: 6, itemId: null, endLevel: null }])} data-testid="add-timing">
+                <Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.addTiming')}
+              </Button>
+            )}
+          </div>
+          </div>
+        )}
+
+        {tab === 'wincon' && (
+          <div className={col}>
+            <section className="grid gap-1.5">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.spells')}</h4>
+              {c.spells.map((s, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2">
+                  <ChoiceRail size="sm" label={t('matchups.spellSlot')} value={s.slot} onChange={(v) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, slot: v } : x)))}
+                    options={SPELL_SLOTS.map((k) => ({ id: k, label: k === 'S' ? t('matchups.summonerShort') : k, title: t(`matchups.slot.${k}`) }))} />
+                  <Input value={s.cd} maxLength={L.spellCd} onChange={(e) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, cd: e.target.value } : x)))}
+                    placeholder={t('matchups.placeholder.cd')} className="h-8 w-24 text-sm" aria-label={t('matchups.cooldown')} />
+                  <Input value={s.note} maxLength={L.spellNote} onChange={(e) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
+                    placeholder={t('matchups.placeholder.spellNote')} className="h-8 min-w-[160px] flex-1 text-sm" aria-label={t('matchups.spellNote')} />
+                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('matchups.remove')} onClick={() => set('spells', c.spells.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+                </div>
+              ))}
+              {c.spells.length < L.spells && (
+                <Button size="sm" variant="outline" className="w-fit" onClick={() => set('spells', [...c.spells, { slot: 'E', cd: '', note: '' }])}>
+                  <Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.addSpell')}
                 </Button>
               )}
+            </section>
+            <div className="grid gap-3 md:grid-cols-3 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)]">
+              {area('watch', L.winconText, 6, true)}
+              {area('abuse', L.winconText, 6, true)}
+              {area('never', L.winconText, 6, true)}
             </div>
-          )}
+            <GuideLinks value={c.guides} onChange={(v) => set('guides', v)} />
+          </div>
+        )}
+      </div>
 
-          {tab === 'wincon' && (
-            <div className="grid gap-3">
-              <section className="grid gap-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.spells')}</h4>
-                {c.spells.map((s, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-2">
-                    <ChoiceRail size="sm" label={t('matchups.spellSlot')} value={s.slot} onChange={(v) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, slot: v } : x)))}
-                      options={SPELL_SLOTS.map((k) => ({ id: k, label: k === 'S' ? t('matchups.summonerShort') : k, title: t(`matchups.slot.${k}`) }))} />
-                    <Input value={s.cd} maxLength={L.spellCd} onChange={(e) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, cd: e.target.value } : x)))}
-                      placeholder={t('matchups.placeholder.cd')} className="h-8 w-24 text-sm" aria-label={t('matchups.cooldown')} />
-                    <Input value={s.note} maxLength={L.spellNote} onChange={(e) => set('spells', c.spells.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
-                      placeholder={t('matchups.placeholder.spellNote')} className="h-8 min-w-[160px] flex-1 text-sm" aria-label={t('matchups.spellNote')} />
-                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('matchups.remove')} onClick={() => set('spells', c.spells.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-                {c.spells.length < L.spells && (
-                  <Button size="sm" variant="outline" className="w-fit" onClick={() => set('spells', [...c.spells, { slot: 'E', cd: '', note: '' }])}>
-                    <Plus className="mr-1 h-3.5 w-3.5" />{t('matchups.addSpell')}
-                  </Button>
-                )}
-              </section>
-              <div className="grid gap-3 md:grid-cols-3">
-                {area('watch', L.winconText, 5)}
-                {area('abuse', L.winconText, 5)}
-                {area('never', L.winconText, 5)}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2 border-t border-rule pt-3">
-          {row && (
-            <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1 h-3.5 w-3.5" />{t('matchups.delete')}</Button>
-          )}
-          <Button variant="ghost" className="ml-auto" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-          <Button onClick={() => void save()} disabled={busy} data-testid="matchup-save">
-            {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t('matchups.save')}
-          </Button>
-        </div>
-      </DialogContent>
-      <RunePageEditor open={editorOpen} onOpenChange={setEditorOpen} styles={styles} index={index} initial={null}
+      <RunePageEditor open={runeEditor !== null} onOpenChange={(v) => { if (!v) setRuneEditor(null) }} styles={styles} index={index}
+        initial={runeEditor === 'new' ? null : runeEditor}
         defaults={{ champion, lane, keystoneId: keystone }}
         onSaved={(p) => { setPageId(p.id); setKeystone(p.keystoneId); onPagesChange() }} />
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} destructive title={t('matchups.deleteConfirm', { name: opponentName })}
         confirmLabel={t('matchups.delete')} onConfirm={() => void remove()} />
-    </Dialog>
+    </div>
   )
 }

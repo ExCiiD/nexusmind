@@ -4,10 +4,9 @@ import { PenLine, ScrollText, X } from 'lucide-react'
 import { ChampIcon } from '@/components/analyst/shared'
 import { useAllChampions } from '@/hooks/useAllChampions'
 import { matchupSheetMissing, type MatchupRow } from '@/lib/matchupBoardCore'
-import { MatchupEditor } from './MatchupEditor'
+import { sheetPath } from './MatchupSheetPage'
 import { useItemName } from './TimingRow'
-import { useRuneIndex } from './RuneBits'
-import { useMatchupData, useRuneTree } from './useMatchupData'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { timingWindows, windowReached, type MatchupReviewTimeline, type TimingWindow } from '@/lib/matchupTimingCore'
 
 export type TimingAnswer = 'yes' | 'partly' | 'no'
@@ -116,11 +115,9 @@ const dismissKey = (gameId: string) => `ascend:matchups:fill-later:${gameId}`
  */
 export function MatchupFillOffer({ gameId, review }: { gameId: string; review: ReturnType<typeof useMatchupReview> }) {
   const { t } = useTranslation()
-  const styles = useRuneTree()
-  const index = useRuneIndex(styles)
-  const { pages, reload } = useMatchupData()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [later, setLater] = useState(() => { try { return localStorage.getItem(dismissKey(gameId)) === '1' } catch { return false } })
-  const [editing, setEditing] = useState(false)
   const tl = review.ctx?.timeline
   if (!tl || !tl.lane || !tl.opponent || typeof window.api?.matchupsSave !== 'function') return null
   const lane = tl.lane, opponent = tl.opponent
@@ -141,18 +138,13 @@ export function MatchupFillOffer({ gameId, review }: { gameId: string; review: R
           </div>
           <p className="text-sm font-semibold leading-snug text-ink-hi">{t('matchups.fillOffer.question', { champion: review.nameOf(tl.champion), opponent: review.nameOf(opponent) })}</p>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => setEditing(true)} data-testid="matchup-fill-now"
+            <button type="button" onClick={() => navigate(sheetPath(tl.champion, lane, opponent, `${location.pathname}${location.search}`))} data-testid="matchup-fill-now"
               className="flex items-center gap-1.5 rounded-md bg-brand px-2.5 py-1 text-xs font-semibold text-brand-on hover:brightness-110">
               <PenLine className="h-3.5 w-3.5" />{t('matchups.fillOffer.now')}
             </button>
             <button type="button" onClick={dismiss} className="rounded-md border border-rule px-2.5 py-1 text-xs font-semibold text-ink-hi hover:bg-raised">{t('matchups.fillOffer.later')}</button>
           </div>
         </div>
-      )}
-      {editing && (
-        <MatchupEditor open onOpenChange={(v) => { if (!v) setEditing(false) }} champion={tl.champion} lane={lane}
-          opponent={opponent} opponentName={review.nameOf(opponent)} row={review.ctx?.card ?? null} pages={pages} styles={styles} index={index}
-          onSaved={(r) => review.setCard(r)} onDeleted={() => review.setCard(null)} onPagesChange={() => void reload()} />
       )}
     </>
   )

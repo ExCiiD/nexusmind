@@ -16,6 +16,7 @@ import type { KpiCatalogEntry } from './followupTypes'
 import { kpiCatalog } from './useTeamFollowup'
 import { useKpiFormat } from './followupUi'
 import type { FollowupCtx } from './followupShared'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 type Cat = 'all' | FollowupKpiCategory
 
@@ -105,13 +106,10 @@ export function FollowKpiPicker({ ctx }: { ctx: FollowupCtx }) {
                 <input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('followup.kpis.search')} aria-label={t('followup.kpis.search')}
                   className="h-7 min-w-0 flex-1 bg-transparent text-[13px] text-ink-hi placeholder:text-ink-low focus:outline-none" />
               </div>
-              <div className="flex shrink-0 flex-wrap gap-1 border-b border-rule px-3 py-2" role="group" aria-label={t('followup.kpiCat.categories')}>
-                {(['all', ...FOLLOWUP_KPI_CATEGORIES] as const).map((c) => (
-                  <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}
-                    className={cn('h-6 rounded-full border px-2.5 text-[11.5px] font-medium', cat === c ? 'border-[var(--series-gold)] bg-[var(--series-gold)]/10 text-ink-hi' : 'border-rule text-ink-low hover:text-ink')}>
-                    {c === 'all' ? t('followup.kpiCat.all') : t(`followup.kpiCat.cat.${c}`)}
-                  </button>
-                ))}
+              {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+              <div className="shrink-0 border-b border-rule px-3 py-2">
+                <FramedTabs role="radiogroup" size="sm" wrap label={t('followup.kpiCat.categories')} value={cat} onChange={setCat}
+                  items={(['all', ...FOLLOWUP_KPI_CATEGORIES] as const).map((c) => ({ id: c, label: c === 'all' ? t('followup.kpiCat.all') : t(`followup.kpiCat.cat.${c}`) }))} />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto py-1">
                 {groups.length === 0 && <p className="px-3 py-3 text-[12.5px] text-ink-low">{t('followup.kpiCat.none')}</p>}

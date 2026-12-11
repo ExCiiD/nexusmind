@@ -221,7 +221,8 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
     <section className="space-y-2.5 rounded-lg border border-hextech-border-dim bg-hextech-dark/50 p-3 xl:space-y-4 xl:p-4" aria-label={t('teamCollective.title')}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-hextech-gold">{t('teamCollective.title')}</h2>
-        <p className="font-mono text-[11px] text-hextech-text-dim">
+        {/* A div, not a p: the staff « Auteurs » popover (SummaryAuthors) holds a div and a list (validateDOMNesting). */}
+        <div className="font-mono text-[11px] text-hextech-text-dim">
           {metaGame
             ? <>{gl.of(metaGame.gameIndex)} · <SideDot side={metaGame.side} />{sideWord(metaGame.side)} · {mmss(metaGame.durationSec)} · {t(metaGame.win ? 'teamCollective.win' : 'teamCollective.loss')}</>
             : <>
@@ -241,7 +242,7 @@ function CollectiveBody({ scope, lang, open, toggle, onExtract, extracting, matc
             </Button>
           )}
           {headerAside}
-        </p>
+        </div>
       </div>
 
       {(noTimeline.length > 0) && (

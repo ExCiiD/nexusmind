@@ -1,0 +1,222 @@
+{
+ "yi": [
+  813,
+  633,
+  66570
+ ],
+ "viktor": [
+  936,
+  502,
+  68494
+ ],
+ "card-lobby-front-fr": [
+  506,
+  800,
+  50178
+ ],
+ "card-lobby-back-fr": [
+  506,
+  800,
+  31354
+ ],
+ "card-mvp-front-fr": [
+  525,
+  800,
+  85382
+ ],
+ "card-mvp-back-fr": [
+  525,
+  800,
+  61924
+ ],
+ "card-top1-front-fr": [
+  447,
+  800,
+  90002
+ ],
+ "card-top1-back-fr": [
+  447,
+  800,
+  83456
+ ],
+ "screen-bilan-fr": [
+  1208,
+  860,
+  32826
+ ],
+ "screen-bilan-fr-760": [
+  760,
+  541,
+  17052
+ ],
+ "screen-session-fr": [
+  1208,
+  452,
+  43468
+ ],
+ "screen-session-fr-760": [
+  760,
+  284,
+  22330
+ ],
+ "screen-mistakes-fr": [
+  1208,
+  724,
+  72658
+ ],
+ "screen-mistakes-fr-760": [
+  760,
+  455,
+  37572
+ ],
+ "screen-habits-fr": [
+  1208,
+  724,
+  58090
+ ],
+ "screen-habits-fr-760": [
+  760,
+  455,
+  31884
+ ],
+ "screen-dashboard-fr": [
+  1208,
+  860,
+  50748
+ ],
+ "screen-dashboard-fr-760": [
+  760,
+  541,
+  27120
+ ],
+ "screen-dashfull-fr": [
+  1440,
+  900,
+  67616
+ ],
+ "screen-dashfull-fr-760": [
+  760,
+  475,
+  27762
+ ],
+ "screen-review-fr": [
+  420,
+  672,
+  29282
+ ],
+ "screen-teamfollow-fr": [
+  1208,
+  845,
+  68548
+ ],
+ "screen-teamfollow-fr-760": [
+  760,
+  532,
+  37128
+ ],
+ "card-lobby-front-en": [
+  506,
+  800,
+  50178
+ ],
+ "card-lobby-back-en": [
+  506,
+  800,
+  31170
+ ],
+ "card-mvp-front-en": [
+  525,
+  800,
+  86124
+ ],
+ "card-mvp-back-en": [
+  525,
+  800,
+  61648
+ ],
+ "card-top1-front-en": [
+  447,
+  800,
+  90002
+ ],
+ "card-top1-back-en": [
+  447,
+  800,
+  84008
+ ],
+ "screen-bilan-en": [
+  1208,
+  860,
+  30496
+ ],
+ "screen-bilan-en-760": [
+  760,
+  541,
+  16142
+ ],
+ "screen-session-en": [
+  1208,
+  452,
+  43758
+ ],
+ "screen-session-en-760": [
+  760,
+  284,
+  22854
+ ],
+ "screen-mistakes-en": [
+  1208,
+  704,
+  67434
+ ],
+ "screen-mistakes-en-760": [
+  760,
+  443,
+  34662
+ ],
+ "screen-habits-en": [
+  1208,
+  704,
+  54754
+ ],
+ "screen-habits-en-760": [
+  760,
+  443,
+  30364
+ ],
+ "screen-dashboard-en": [
+  1208,
+  860,
+  48406
+ ],
+ "screen-dashboard-en-760": [
+  760,
+  541,
+  26286
+ ],
+ "screen-dashfull-en": [
+  1440,
+  900,
+  62822
+ ],
+ "screen-dashfull-en-760": [
+  760,
+  475,
+  25176
+ ],
+ "screen-review-en": [
+  420,
+  672,
+  29702
+ ],
+ "screen-teamfollow-en": [
+  1208,
+  845,
+  65222
+ ],
+ "screen-teamfollow-en-760": [
+  760,
+  532,
+  35516
+ ]
+}

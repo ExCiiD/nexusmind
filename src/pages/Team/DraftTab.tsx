@@ -33,7 +33,8 @@ import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey } from '@/lib/groupQueries'
 import { useTrialPools } from '@/pages/Team/TrialPoolSection'
 import { PlayerStatusBadge } from '@/components/team/PlayerStatusBadge'
-import { buildLaneCandidates, DRAFT_LANES, lineupStorageKey, parseLineup, resolveLineup, type DraftLane, type LaneCandidate, type Lineup } from '@/lib/draftLineupCore'
+import { buildLaneCandidates, DRAFT_LANES, laneOf as draftLaneOf, lineupStorageKey, parseLineup, resolveLineup, type DraftLane, type LaneCandidate, type Lineup } from '@/lib/draftLineupCore'
+import { extraLanesOf, handPoolRoles, loadGroupPoolRoles, loadManualPoolRoles } from '@/lib/poolRolesCore'
 
 export type { ThreatLevel, ChampionThreat }
 
@@ -472,11 +473,18 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   const lineupGroup = opponentsGroupId ?? groupId ?? null
   const rosterQ = useCachedResource(lineupGroup ? groupKey(lineupGroup, 'roster') : null, () => window.api.rosterList(lineupGroup!))
   const trialPools = useTrialPools(lineupGroup)
+  // Beta.2 audit: the hand-added roles (Champion Pool) come from the synced preference, read once.
+  const [rolesTick, setRolesTick] = useState(0)
+  useEffect(() => { void loadManualPoolRoles().then(() => setRolesTick((n) => n + 1)) }, [])
+  // 11/12: the roles the group's staff added (shared).
+  useEffect(() => { void loadGroupPoolRoles(myTeam?.groupId ?? groupId ?? null).then(() => setRolesTick((n) => n + 1)) }, [myTeam?.groupId, groupId])
   const laneCandidates = useMemo(() => buildLaneCandidates(
     myTeam?.members ?? [],
     rosterQ.data ?? [],
     trialPools.available ? DRAFT_LANES.flatMap((l) => trialPools.byRole[l] ?? []) : [],
-  ), [myTeam, rosterQ.data, trialPools.available, trialPools.byRole])
+    // 11/12: a player is also offered in the lanes they play besides their main one (as in Champion Pool).
+    (m) => extraLanesOf(m as TeamMember, handPoolRoles(m as TeamMember)),
+  ), [myTeam, rosterQ.data, trialPools.available, trialPools.byRole, rolesTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const [savedLineup, setSavedLineup] = useState<Lineup | null>(null)
   useEffect(() => {
     if (!myTeam) return
@@ -1251,7 +1259,8 @@ function PoolSidebar({
               )
             }
             const header = <LanePicker lane={lane} candidates={lineup.candidates[lane]} picked={picked} onPick={(k) => lineup.onPick(lane, k)} />
-            return <MemberPoolBlock key={lane} member={m} usedChampions={usedChampions} entries={picked.memberId ? undefined : m.champPool ?? NO_ENTRIES} header={header} />
+            // The pool of the lane the player is picked in (their main pool, or their pool in that other lane).
+            return <MemberPoolBlock key={lane} member={m} role={lane} usedChampions={usedChampions} entries={picked.memberId ? undefined : m.champPool ?? NO_ENTRIES} header={header} />
           })}
           <TierLegend />
         </div>
@@ -1307,7 +1316,7 @@ function LanePicker({ lane, candidates, picked, onPick }: { lane: DraftLane; can
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {candidates.map((c) => <SelectItem key={c.key} value={c.key}>{c.name} · {c.status === 'starter' ? t('playerStatus.starter') : c.status === 'sub' ? t('playerStatus.sub') : t('playerStatus.trial')}</SelectItem>)}
+            {candidates.map((c) => <SelectItem key={c.key} value={c.key}>{c.name} · {c.offRole ? t('team.pool.slots.offRole') : c.status === 'starter' ? t('playerStatus.starter') : c.status === 'sub' ? t('playerStatus.sub') : t('playerStatus.trial')}</SelectItem>)}
           </SelectContent>
         </Select>
       ) : (
@@ -1319,7 +1328,9 @@ function LanePicker({ lane, candidates, picked, onPick }: { lane: DraftLane; can
   )
 }
 
-function MemberPoolBlock({ member, usedChampions, entries, header }: {
+function MemberPoolBlock({ member, usedChampions, entries, header, role }: {
+  /** 11/12: the lane to show (lineup); absent = the member's main role. */
+  role?: string
   /** A trial player's pool, given (not read from the team roster). */
   entries?: ChampionPoolEntry[]
   /** Replaces the name line (the lineup picker). */
@@ -1344,11 +1355,12 @@ function MemberPoolBlock({ member, usedChampions, entries, header }: {
   // shouldn't show off-role flex picks (Braum on a TOP main, etc.).
   // Pool entries from older scouts may have other roles; they're hidden but
   // still in the DB for the dedicated Champion Pool tab.
-  const memberRole = (member.role || '').toUpperCase()
+  const memberRole = (role || member.role || '').toUpperCase()
   const groups = useMemo(() => {
     const out: Record<string, ChampionPoolEntry[]> = { main: [], new: [], comfort: [], flex: [], learning: [] }
     for (const e of pool) {
-      if (e.role.toUpperCase() !== memberRole) continue
+      // Lane names on both sides (MIDDLE / MID, UTILITY / SUPPORT…): the lineup passes a lane, the pool stores a role.
+      if ((draftLaneOf(e.role) ?? e.role.toUpperCase()) !== (draftLaneOf(memberRole) ?? memberRole)) continue
       out[isTier(e.tier) ? e.tier : 'flex'].push(e)
     }
     return out

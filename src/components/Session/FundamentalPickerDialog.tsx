@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Plus, Search, Lightbulb, History, ChevronRight, Check, X } from 'lucide-react'
 import type { Fundamental, FundamentalCategory } from '@/lib/constants/fundamentals'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
 
@@ -392,34 +393,15 @@ export function FundamentalPickerDialog({
                 </div>
 
                 {/* Category pills */}
-                <div className="flex flex-wrap gap-1.5 px-3 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setActiveCategory(null)}
-                    className={cn(
-                      'rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                      activeCategory === null
-                        ? 'border-hextech-gold/50 bg-hextech-gold/10 text-hextech-gold-bright'
-                        : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border',
-                    )}
-                  >
-                    {t('session.picker.allCategories')}
-                  </button>
-                  {FUNDAMENTALS.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setActiveCategory(activeCategory === cat.id ? null : cat.id)}
-                      className={cn(
-                        'rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                        activeCategory === cat.id
-                          ? 'border-hextech-cyan/50 bg-hextech-cyan/10 text-hextech-cyan'
-                          : 'border-hextech-border-dim text-hextech-text-dim hover:border-hextech-border',
-                      )}
-                    >
-                      {cat.label.split(' — ')[1] ?? cat.label}
-                    </button>
-                  ))}
+                {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+                <div className="px-3 mb-3">
+                  <FramedTabs role="radiogroup" size="sm" wrap label={t('session.picker.allCategories')}
+                    value={activeCategory ?? '__all__'}
+                    onChange={(id) => setActiveCategory(id === '__all__' || id === activeCategory ? null : id)}
+                    items={[
+                      { id: '__all__', label: t('session.picker.allCategories') },
+                      ...FUNDAMENTALS.map((cat) => ({ id: cat.id, label: cat.label.split(' — ')[1] ?? cat.label })),
+                    ]} />
                 </div>
 
                 {/* Fundamentals list */}

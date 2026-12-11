@@ -11,6 +11,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/ui/data-state'
 import { GameFilter } from '@/components/TeamSession/GameFilter'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { PlayerSheet } from '@/components/TeamSession/PlayerSheet'
 import type { IndivState } from '@/components/TeamSession/PlayerIndivBlocks'
 import { TrialSessionList, useTrialSessions } from '@/components/Trials/TrialSessionsTab'
@@ -24,7 +25,6 @@ import { TRIAL_PLAYER_KEY, combinedTrialDetail } from '@/lib/trialSessionsCore'
 import type { TrialCandidate } from '@/lib/trials'
 import type { SharedRosterMember } from '@/lib/team'
 import { fmtDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { historyApi } from '@/pages/TeamSessions/historyContract'
 
 type Tab = 'general' | 'sessions'
@@ -95,12 +95,6 @@ export function TrialSheetPage() {
   const periodText = candidate.periodStart || candidate.periodEnd
     ? `${candidate.periodStart ? fmtDate(candidate.periodStart) : '…'} → ${candidate.periodEnd ? fmtDate(candidate.periodEnd) : '…'}`
     : t('tryouts.sheet.season')
-  const tabBtn = (id: Tab, label: string) => (
-    <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => set({ view: id === 'general' ? null : id, game: null })}
-      className={cn('h-7 rounded-full px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link', tab === id ? 'bg-[color-mix(in_srgb,var(--series-gold)_16%,transparent)] font-semibold text-ink-hi' : 'font-medium text-ink hover:text-ink-hi')}>
-      {label}
-    </button>
-  )
 
   return (
     <div className="w-full space-y-3 pb-3 pt-1 animate-fade-in">
@@ -109,10 +103,9 @@ export function TrialSheetPage() {
         <h1 className="font-condensed text-[26px] font-extrabold uppercase leading-none tracking-[0.02em] text-ink-hi">{name}</h1>
         <span className="rounded border border-hextech-gold/70 px-1.5 text-[11px] font-bold text-hextech-gold">{candidate.role === 'SUPPORT' ? 'SUP' : candidate.role === 'JUNGLE' ? 'JGL' : candidate.role}</span>
         {/* 03/12 (no page scroll): the two views sit on the title line. */}
-        <div role="tablist" aria-label={t('tryouts.sheet.tabs')} className="flex shrink-0 gap-1 rounded-full border border-rule p-0.5">
-          {tabBtn('general', t('tryouts.sheet.general'))}
-          {tabBtn('sessions', t('tryouts.sheet.sessions'))}
-        </div>
+        {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+        <FramedTabs label={t('tryouts.sheet.tabs')} value={tab} className="shrink-0" onChange={(id) => set({ view: id === 'general' ? null : id, game: null })}
+          items={[{ id: 'general' as Tab, label: t('tryouts.sheet.general') }, { id: 'sessions' as Tab, label: t('tryouts.sheet.sessions') }]} />
         <p className="min-w-0 flex-1 truncate text-[13px] text-ink-low">
           {[t('tryouts.sheet.trial', { period: periodText }), t('tryouts.sheet.summary', { sessions: rows.length, games }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`].join(' · ')}
         </p>

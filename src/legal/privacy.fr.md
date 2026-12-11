@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-Version 0.6 · mise à jour le 10 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
+Version 0.7 · mise à jour le 11 décembre 2026 · s'applique à l'application de bureau, à l'app web et à ce site
 
 ## 1. Qui est responsable de vos données
 
@@ -12,13 +12,17 @@ Par défaut, vos sessions, reviews, notes, scores, statistiques et **enregistrem
 
 ## 3. Ce que nous traitons, et pourquoi
 
-- **Adresse e-mail** — quand : À la création du compte — pourquoi : Connexion par code envoyé par e-mail, messages liés au service.
+- **Adresse e-mail** — quand : À la création du compte — pourquoi : Connexion par code envoyé par e-mail, ou par mot de passe pour un compte créé avec un lien d'invitation (l'adresse est alors confirmée par un code), messages liés au service.
+- **Mot de passe (stocké uniquement sous forme hachée, jamais en clair)** — quand : Si vous créez votre compte avec un lien d'invitation — pourquoi : Connexion par e-mail et mot de passe.
+- **Empreinte chiffrée de votre adresse IP (jamais l'adresse elle-même)** — quand : Quand vous utilisez un code d'invitation ou un lien d'invitation — pourquoi : Limiter les abus : au-delà de 10 essais refusés en une heure depuis la même empreinte, les essais suivants sont bloqués pendant une heure. Conservée 30 jours.
 - **Riot ID et identifiant de compte Riot (PUUID) de vos comptes liés** — quand : Quand vous liez un compte Riot — pourquoi : Retrouver vos parties via l'API Riot Games.
 - **Données de coaching : sessions, parties suivies, reviews, notes, erreurs taguées, objectifs, évaluations** — quand : Si vous avez un compte (synchronisation) — pourquoi : Sauvegarde, synchronisation entre vos appareils, accès depuis l'app web.
 - **Micro-reviews : moment de la partie, champion, rôle, votre réponse et votre note, et la correction éventuelle du coach** — quand : Quand vous répondez à une micro-review avec un compte — pourquoi : Votre progression ; visibles par le staff d'un groupe seulement si vous partagez vos reviews avec ce groupe.
 - **Groupes, rôles, invitations, réglages de partage** — quand : Si vous rejoignez une équipe ou un groupe de coaching — pourquoi : Faire fonctionner le travail à plusieurs, dans les limites que vous fixez.
+- **Rôle choisi à l'inscription par le lien d'une équipe (coach, joueur titulaire, joueur sub, manager ou analyste)** — quand : Si vous créez votre compte avec le lien d'invitation d'une équipe — pourquoi : Vous placer dans l'équipe avec ce rôle, une fois votre adresse e-mail confirmée. Le premier coach qui rejoint l'équipe en devient propriétaire, et en est prévenu ; avant lui, le membre le mieux placé (manager, puis analyste, puis joueur) la tient provisoirement. L'administrateur d'Ascend, qui crée ces liens pour des équipes dont il ne fait pas partie, voit le nom affiché des membres, le rôle choisi par chacun, le propriétaire et le nombre de places prises, jamais votre adresse e-mail. Pour sécuriser l'équipe, il peut désigner son propriétaire ou retirer une place ; chacune de ces actions est journalisée et conservée 12 mois. Un membre qui quitte l'équipe pendant que le lien est valide libère sa place.
 - **Commentaires, objectifs assignés, scrims, disponibilités, planning, annonces, tâches, drafts** — quand : Si vous utilisez les fonctions d'équipe ou de coaching — pourquoi : Les partager avec les membres concernés du groupe.
 - **Sessions d'équipe : présence ou absence aux réunions (et qui l'a notée), parties jouées, retours et reviews de session** — quand : Quand le staff ou le capitaine organise une session d'équipe — pourquoi : Suivre l'assiduité et le travail collectif ; visibles par les membres du groupe.
+- **Labo d'équipe : vos erreurs dans les parties jouées à au moins 5 joueurs du roster (type d'erreur, minute, gravité, coût en gold estimé), votre champion, votre rôle et le résultat** — quand : Si vous êtes titulaire ou remplaçant d'une équipe et que vous partagez vos reviews avec elle — pourquoi : Travailler les erreurs collectives de l'équipe. Ces lignes viennent de votre app Ascend, ou de l'app d'un coéquipier qui a joué la partie avec vous : son app détecte alors vos erreurs **automatiques** à partir des données de la partie que fournit Riot Games (jamais vos notes, jamais de vidéo), et chacune est marquée dans le Labo comme détectée par un coéquipier. Vous les voyez dans le Labo, vous pouvez corriger leur gravité ou les retirer, et vous pouvez refuser cette détection dans Paramètres › Confidentialité : tout ce qui avait été détecté pour vous est alors effacé. Si votre propre app envoie la partie, c'est sa version qui compte.
 - **Suivi d'équipe : points à travailler, notes, ressources, ordres du jour des séances, votre avis facultatif sur la semaine (note de 1 à 5 et un mot), et si vous avez ouvert l'ordre du jour et vu les ressources à regarder avant une séance** — quand : Si votre coach utilise le suivi d'équipe — pourquoi : Préparer les séances et suivre la progression de l'équipe. Le coach et le staff du groupe voient **nominativement** qui a ouvert l'ordre du jour et vu les ressources (assiduité). Votre avis sur la semaine reste privé : le staff n'en voit qu'un résumé anonyme (moyenne et mots, sans nom).
 - **Récompenses hebdomadaires (MVP, Grinder, Addicted)** — quand : Si vous êtes dans le roster d'une équipe — pourquoi : Calculées sur l'ordinateur des membres à partir de vos parties classées, et du nombre de vos parties de toutes les files pour l'Addicted (données publiques de l'API Riot), et affichées sur les cartes joueurs du groupe.
 - **Logo de l'équipe** — quand : Si le staff en envoie un — pourquoi : Afficher l'équipe. L'image est publique : quiconque a son adresse peut la voir.
@@ -32,6 +36,8 @@ Par défaut, vos sessions, reviews, notes, scores, statistiques et **enregistrem
 - **Tournois de l'équipe et leurs adversaires : nom des équipes, scores, tableau et poules, et pour les équipes que votre équipe peut rencontrer, le Riot ID et le rôle de leurs joueurs** — quand : Si le staff importe un tournoi depuis une page publique (Toornament, Leamateur ou un autre site : par le lien de la page, lu par notre relais Cloudflare, par l'extension de navigateur Ascend ou par un copier-coller) ou le saisit à la main — pourquoi : Préparer les matchs de l'équipe (adversaire du jour, OP.GG, scouting). Ces informations sont déjà publiées par l'organisateur du tournoi. Ascend ne les lit qu'à la demande du staff, page par page, et, à chaque import, ne garde le roster que des équipes que la vôtre peut encore croiser à ce moment-là.
 
 Base légale : l'exécution du service que vous demandez (article 6.1.b du RGPD). Pour les check-ins de bien-être, qui sont des données de santé, leur **enregistrement** comme leur **partage** avec un groupe reposent sur votre consentement explicite (article 9.2.a), retirable à tout moment.
+
+Pour les erreurs que l'app d'un coéquipier détecte pour vous dans le Labo d'équipe, la base légale est l'intérêt légitime de l'équipe à travailler ses erreurs collectives (article 6.1.f du RGPD). Vous pouvez vous y opposer à tout moment, sans justification, par l'interrupteur « Mes coéquipiers peuvent détecter mes erreurs » (Paramètres › Confidentialité) : l'effet est immédiat et efface ces détections.
 
 Pour les joueurs adverses d'un tournoi, qui n'ont pas forcément de compte Ascend, la base légale est l'intérêt légitime de l'équipe à préparer ses matchs (article 6.1.f du RGPD). Ces données viennent des pages publiques du tournoi ; un joueur peut demander leur suppression à exciid501@gmail.com.
 
@@ -62,8 +68,9 @@ Pour les joueurs adverses d'un tournoi, qui n'ont pas forcément de compte Ascen
 
 - **Vous seul**, par défaut.
 - **Le staff d'un groupe** (coach, analyste, manager) voit vos reviews, micro-reviews et statistiques seulement si vous partagez ces catégories avec ce groupe.
-- **Groupes créés par un lien d'équipe (bêta).** Le compte de l'équipe Ascend qui a créé le groupe en reste membre pendant la bêta, avec un rôle de staff (analyste par défaut), même après avoir transmis le rôle de propriétaire. Comme le reste du staff, il voit ce que vous partagez avec le staff (bien-être, reviews, notes et statistiques), selon vos réglages de partage. L'app vous en prévient dans ce groupe ; vous pouvez retirer ce partage à tout moment, et le propriétaire du groupe peut retirer ce compte.
-- **Vos coéquipiers** voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine), jamais vos reviews personnelles.
+- **Accès de l'administrateur (bêta).** L'administrateur d'Ascend peut consulter les données des groupes pendant la bêta, en lecture seule ; chaque accès est journalisé. Il le fait pour vérifier et corriger l'application : il voit un groupe comme l'un de ses rôles (coach, analyste, joueur ou manager) le verrait, selon vos réglages de partage, sans jamais voir vos données de bien-être et sans pouvoir rien modifier ni envoyer en votre nom. Le journal des accès (groupe, rôle, date et heure) est conservé 12 mois, puis supprimé ; lui seul le voit.
+- **Vos coéquipiers** voient les données d'équipe (planning, scrims, drafts, pools de champions publiés, présence aux réunions, retours de session, récompenses de la semaine). Ils ne voient pas vos reviews personnelles (notes, réponses de micro-review), **sauf dans le Labo d'équipe** : vos erreurs des parties jouées à au moins 5 joueurs du roster, sans notes, tant que vous partagez vos reviews avec le groupe (voir la ligne suivante).
+- **Le Labo d'équipe** (vos erreurs dans les parties jouées ensemble, qu'elles viennent de votre app ou de celle d'un coéquipier) est vu par les titulaires et remplaçants de l'équipe et par son staff (propriétaire, coach, analyste, manager), seulement tant que vous partagez vos reviews avec ce groupe. Les joueurs à l'essai et les autres membres ne le voient pas. Seul vous pouvez corriger ou retirer ce qu'un coéquipier a détecté pour vous.
 - **Les membres du groupe** voient les tournois de l'équipe, y compris les rosters adverses importés, jamais en dehors du groupe.
 - **Votre profil de joueur** (palmarès, tournois joués et vos statistiques de tournois et de scrims, toutes équipes confondues : champion, rôle, résultat, KDA, CS, dégâts, vision, score MVP de chaque game) est vu par vous, par les membres et le staff des groupes dont vous faites partie, et par tout utilisateur connecté seulement si vous activez « Profil public » (désactivé par défaut). Ces statistiques ne contiennent que vos propres chiffres, jamais ceux des autres joueurs de la partie ; ceux qui voient votre profil voient aussi le nom de vos groupes, des tournois et des équipes adverses, et les scores de vos matchs déjà joués.
 - **Replays des parties de session d'équipe (désactivé par défaut).** Si le responsable d'une session active le téléchargement automatique, le replay (.rofl) de chaque partie de cette session est envoyé tel quel sur nos serveurs. Il contient les noms en jeu (Riot ID) des 10 joueurs de la partie, **adversaires compris**. Le voient, tant qu'ils sont membres du groupe : les responsables de session du groupe (propriétaire, coach principal, manager, capitaine), les coachs assistants et les responsables de cette session. Quand un coach enregistre sa review d'un replay (son écran et son micro), cet enregistrement reste sur son PC ; il ne part que s'il le publie lui-même sur YouTube (§ 4 bis).
@@ -90,6 +97,10 @@ Aucune donnée n'est vendue ni utilisée à des fins publicitaires. Ce site n'ut
 
 - Sauvegardes cloud : les 10 plus récentes par compte ; les plus anciennes sont supprimées automatiquement.
 - Compte, données synchronisées et données de groupe : jusqu'à la suppression de votre compte.
+- Labo d'équipe : 120 jours après la partie. Supprimé aussi quand vous coupez le partage de vos reviews avec le groupe ou que vous le quittez ; les erreurs détectées pour vous par vos coéquipiers sont supprimées dès que vous refusez cette détection. Quand un joueur quitte le groupe, les erreurs que son app avait détectées pour les autres sont supprimées.
+- Compte créé avec le lien d'une équipe dont l'adresse e-mail n'est jamais confirmée : supprimé automatiquement 24 heures après l'inscription, avec sa place réservée.
+- Journal des accès de l'administrateur (groupe, rôle, date et heure) : 12 mois, puis supprimé.
+- Empreinte chiffrée de l'adresse IP des essais de code ou de lien d'invitation : 30 jours, puis supprimée.
 - Check-ins de bien-être : jusqu'au retrait de votre consentement ou à la suppression de votre compte.
 - Rapports partagés et adresses de calendrier : jusqu'à leur révocation par le staff, ou la suppression du groupe.
 - Journaux techniques du relais Riot : durée de rétention standard de l'hébergeur, sans conservation des requêtes par Ascend.
@@ -124,7 +135,7 @@ Connexions chiffrées (HTTPS), session de l'application de bureau protégée par
 
 ## 11. Modifications
 
-Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.6 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
+Cette politique peut évoluer avec l'application. Les changements importants seront signalés dans l'app avant de s'appliquer. La version 0.7 en est un : elle sera annoncée dans l'app à la première ouverture qui suit sa publication.
 
 ## Mentions Riot Games
 

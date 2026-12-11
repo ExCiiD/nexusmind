@@ -3379,3 +3379,146 @@ Fichiers revus : `supabase/migrations/20261210234500_team_session_rofls.sql`, `e
   30 jours (supprimés plus tôt au patch suivant), visibles des responsables de session, des coachs assistants et des responsables de la
   session ; ils contiennent les noms en jeu des 10 joueurs de la partie, adversaires compris. L'enregistrement de la review reste sur le PC
   du coach.
+
+## IN1 clos (10/12) : VirusTotal sur l'installeur v2.0
+
+`Ascend-Setup-2.0.0-beta.1.exe` (SHA-256 `7eef8ce0e8633cb245451c4d3442a53db619294e625ce815d4edf9b07db2ca32`, celui publié sur GitHub) envoyé par l'utilisateur le 10/12 : **0 / 60**, aucun éditeur ne le signale (Microsoft, BitDefender, ESET, Kaspersky… « Undetected »). L'affichage des inputs (uiohook-napi) ne déclenche pas d'heuristique keylogger sur l'installeur. Reste : un test réel avec Defender actif à la première activation.
+
+### 11/12 — Revue lien d'invitation de groupe, compte DevAdmin et correctifs d'inscription (migrations 20261211100000 et 20261211100100, non appliquées)
+
+**Verdict : lien de groupe BLOQUÉ par GI1 ; DevAdmin OK après DA1 et DA2 ; correctif d'inscription OK.**
+Fichiers revus : les deux migrations et leurs rollbacks, `supabase/functions/redeem-invite-link/index.ts`, les Edge Functions
+qui écrivent avec la clé service (verify-member-puuid, resolve-guest-puuid, team-report, team-calendar-ics, web-handoff, delete-account),
+`electron/main/cloud/devadmin.ts`, `electron/main/cloud/supabase.ts`, `src/lib/devadminCore.ts`, `src/lib/accessCore.ts` (sendSignInCode, otpLength).
+
+**Lien d'invitation de groupe**
+- **OK :** jeton de 256 bits (`gen_random_bytes(32)`), seul son sha256 est stocké, montré une fois. Les 10 places sont prises sous le verrou
+  de la ligne du groupe (`for update`, puis comptage) : pas de dépassement en concurrence. La révocation vide le hash, effet immédiat ;
+  un nouveau lien remplace l'ancien ; expiration de 1 à 30 jours ; 5 régénérations par jour. Les places restent prises quand un membre part
+  ou supprime son compte (pas de recyclage). Tables sans politique, tout passe par des fonctions definer ; `search_path = ''` partout.
+- **GI1 (élevé, bloquant) : le lien contourne la bêta fermée en chaîne.** N'importe quel compte peut créer 10 groupes (`create_group`), donc
+  10 liens de 10 places : 100 comptes sans code d'accès. Et chaque compte créé par un lien peut refaire pareil : la croissance n'a pas de
+  limite. **Correctif :** ne permettre `create_group_invite_link` qu'aux groupes dont le propriétaire est entré par la porte bêta (code
+  d'accès, lien unique ou admin), par exemple un drapeau `private.beta_access(user_id)` posé par redeem-invite et redeem-invite-link
+  (lien unique) mais pas par un lien de groupe ; en plus, un plafond global de places de lien de groupe par jour.
+- **GI2 (moyen) : aucune preuve que l'adresse e-mail appartient à la personne.** `createUser(..., email_confirm: true)` : avec un lien qui
+  circule (Discord), quelqu'un peut prendre l'adresse d'un autre et lui bloquer l'inscription. C'était acceptable pour un lien à usage
+  unique remis à une personne ; ça l'est moins pour 10 places. **Correctif :** pour un lien de groupe, créer le compte non confirmé et
+  envoyer le code par e-mail ; la place n'est liée qu'après la confirmation (ou libérée au bout de 24 h).
+- **GI3 (bas) : une place peut rester bloquée.** Une place réservée (`user_id` null) n'est rendue que si la fonction arrive à
+  `release_group_invite_link` ; si elle plante entre les deux, la place est perdue pour toujours. Ne compter que les places liées ou réservées
+  depuis moins de 10 minutes. Au passage, `group_invite_link_info` ne compte que les places liées, alors que le plafond compte aussi les
+  réservées : l'écran peut afficher 9/10 sur un lien plein.
+
+**Compte DevAdmin**
+- **OK :** la porte est `public.app_admins` (aucune politique d'écriture, ajout à la main par le propriétaire du projet). La vue ne répond que
+  dans une transaction en lecture seule (GET et HEAD de PostgREST) ; dans une transaction en écriture, l'admin n'est membre de rien. Le
+  trigger par instruction `devadmin_guard` refuse toute écriture faite avec son jeton sur le schéma public pendant que la vue est ouverte,
+  fonctions definer comprises, donc aucune notification. Les Edge Functions qui écrivent avec la clé service vérifient l'appelant dans
+  `group_members` directement : l'admin n'y est pas, elles refusent. Le seul `net.http_post` est la purge des replays (cron). L'accès est
+  journalisé (admin, groupe, rôle, heure), lisible par l'admin seul ; la vue expire au bout de 2 h. Les lectures qui passent par
+  `group_members` directement donnent moins à l'admin, jamais plus. Verrou réseau dans l'app en plus : seuls GET, le rafraîchissement du
+  jeton et l'ouverture et la fermeture de la vue partent.
+- **DA1 (élevé, RGPD art. 9) : l'admin lit le bien-être.** La branche DevAdmin de `can_read_wellbeing` donne aux vues coach et analyste les
+  check-ins partagés. Le joueur a consenti à un partage avec le staff de son groupe, pas avec l'éditeur d'Ascend. **Correctif :** retirer cette
+  branche (la vue montre alors l'écran « non partagé »), et tester le bien-être sur un groupe de test avec des données factices.
+- **DA2 (moyen) : un seul compte lit tous les groupes, et rien n'exige une double authentification.** Exiger `auth.jwt() ->> 'aal' = 'aal2'`
+  dans `devadmin_open`, `devadmin_view` et `devadmin_groups` (MFA TOTP sur le compte admin).
+- **DA3 (moyen, à vérifier avant d'appliquer) : le trigger sur `storage.objects`.** Sur Supabase, le rôle des migrations n'est plus
+  propriétaire de `storage.objects` : `create trigger` peut y être refusé et faire échouer toute la migration au moment de
+  `devadmin_guard_all()`. Tester sur une branche Supabase, pas seulement dans PGlite. Si c'est refusé, les politiques du stockage refusent
+  déjà l'écriture à l'admin, qui n'est membre de rien en écriture.
+- **DA4 (bas) : les tables créées plus tard n'ont pas le trigger** tant que personne n'appelle `devadmin_guard_all()`. Ajouter un test
+  (PGlite ou CI) qui échoue si une table du schéma public n'a pas `devadmin_guard`.
+- **DA5 (bas) : ce qui ne passe pas par Supabase.** Webhooks Discord, envoi YouTube, proxy Riot : seul le verrou des boutons de l'app les
+  arrête. Ce sont les comptes de l'admin lui-même, pas ceux du groupe : acceptable. Les jetons que le staff peut lire (lien de calendrier
+  ICS, partages de rapport) sont aussi lisibles dans la vue : à savoir.
+- **Politique de confidentialité :** une ligne qui dit que l'éditeur peut consulter un groupe pour le support et les tests, en lecture seule,
+  avec un journal des accès ; préciser la durée de conservation du journal (par exemple 12 mois) et ajouter cette purge.
+
+**Inscription et code e-mail : OK.** Quand le code d'accès est refusé (déjà consommé), l'app demande le code de connexion
+(`signInWithOtp`, `shouldCreateUser: false`). Sans compte, la réponse reste « il faut une invitation », comme une connexion ordinaire : rien
+de plus n'est révélé, et le code d'accès n'est pas consommé deux fois. La longueur du code vient de `VITE_OTP_LENGTH`, l'app accepte de 6 à
+10 chiffres, et le serveur vérifie.
+- **Recontrôle (11/12) des six points.** GI1 corrigé : `private.beta_access` (comptes existants, code d'accès via redeem-invite, lien unique,
+  admin) ; un lien de groupe exige que l'appelant ET le propriétaire y soient ; un compte venu d'un lien de groupe n'y est jamais ; plafond
+  global de 50 places par 24 h sous verrou consultatif. GI2 corrigé : compte créé non confirmé, code e-mail envoyé, place liée par un
+  trigger sur `auth.users` à la confirmation, dans les 24 h. GI3 corrigé : place réservée 10 min, en attente 24 h, places mortes effacées
+  sous verrou ; l'écran montre liées et en attente. DA1 corrigé : aucune branche DevAdmin dans `can_read_wellbeing`, et les alertes de
+  bien-être passent par `wellbeing_staff_recipients` (lit `group_members`), donc rien non plus par là. DA2 corrigé : `aal2` exigé dans
+  `devadmin_view`, `devadmin_groups` et `devadmin_open`.
+  **DA3 non traité :** le `create trigger` sur `storage.objects` est inchangé et n'a été testé que dans PGlite. S'il est refusé, la migration
+  échoue en entier (proprement, rien n'est appliqué). Avant le go : la passer sur une branche Supabase, ou entourer ce bloc d'un
+  `exception when insufficient_privilege` qui le saute (les politiques du stockage refusent déjà l'écriture à l'admin).
+  **Reste GI2 (moyen, non bloquant) :** un compte qui confirme après 24 h existe sans groupe et sans `beta_access` : c'est un compte solo
+  hors bêta, jusqu'à 50 par jour. À suivre : supprimer les comptes non confirmés d'un lien de groupe après 24 h.
+- **DA3, précision (11/12).** En prod, `postgres` a le privilège TRIGGER sur `storage.objects` (propriétaire `supabase_storage_admin`) : le
+  `create trigger` passe. Mais `drop trigger` exige d'être propriétaire de la table : une fois le trigger posé, la ré-exécution de la
+  migration et le rollback (`20261211100100_rollback.sql`, ligne 13) échouent, et le trigger resterait. Correctif demandé : attraper
+  `insufficient_privilege` autour du drop comme du create, ne créer que si `pg_trigger` ne l'a pas, et dans le rollback garder
+  `private.devadmin_guard` en fonction vide si le drop est refusé.
+
+### 11/12 — Revue « Labo d'équipe : tout le roster » (migration 20261211120000_team_lab_peer_detection, non appliquée)
+
+**Verdict : GO pour la beta.2 après TL1 ; TL2 à TL4 conseillés, non bloquants.**
+Fichiers revus : la migration et son rollback, `20261205230000_team_mistake_lab.sql` (team_lab_players, contraintes de team_lab_mistakes),
+`docs/notes/BROUILLON_CONFIDENTIALITE_LABO_EQUIPE_11-12.md`, le texte du réglage (fr.json `peerTitle` / `peerHint`).
+
+- **OK :** l'expéditeur doit être membre, titulaire ou remplaçant avec un puuid vérifié, et partager ses reviews. La cible est un AUTRE
+  joueur du roster avec un compte (`team_lab_players` ne donne pas d'user_id aux invités ; joueurs à l'essai, staff et non-membres exclus),
+  qui partage ses reviews et n'a pas refusé. Le puuid de la partie est un puuid vérifié de la cible, parmi les 5 alliés, avec un puuid de
+  l'expéditeur dans le même camp et 5 joueurs du roster. Lignes forcées en auto-détectées et sans vidéo. La ligne du joueur gagne toujours :
+  son envoi remplace la copie d'un coéquipier, et la copie d'un coéquipier n'écrase que la sienne (`on conflict ... where submitted_by =
+  v_uid`, verrou de ligne : pas de course). Le refus efface les détections (les erreurs suivent par cascade) et les verdicts, et bloque les
+  envois suivants. Verdicts et refus : lecture du seul intéressé, aucune écriture directe, correction réservée à la cible sur une ligne
+  détectée. Départ du groupe : les copies envoyées par le partant sont effacées. `search_path = ''` partout ; tables sans droit d'écriture ;
+  rollback correct (efface les copies, rend les deux fonctions d'origine).
+- **TL1 (moyen, à corriger avant la beta.2) : texte libre au nom d'un autre.** `tag_label` (60 caractères) et `tag_category` viennent de
+  l'expéditeur et s'affichent sous le nom de la cible, pour tout le roster et le staff. Un coéquipier peut y écrire n'importe quoi.
+  **Correctif :** pour une copie de coéquipier, n'accepter que les slugs connus du catalogue des détecteurs et prendre libellé et
+  catégorie côté serveur (table de référence), ou les ignorer et laisser l'app les afficher à partir du slug.
+- **TL2 (bas) : course avec le refus.** Un envoi qui a passé `team_lab_peer_target_ok` avant que le refus soit validé écrit après
+  l'effacement : une détection survit au refus. **Correctif :** `pg_advisory_xact_lock` sur la cible dans les deux fonctions (envoi et
+  refus), ou revérifier le refus juste avant l'insertion.
+- **TL3 (bas, préexistant) :** « vérifié » prouve que le Riot ID existe, pas qu'il appartient au membre (B1). Un membre qui a déclaré le
+  Riot ID d'un autre joueur de la partie peut passer le contrôle « l'expéditeur a joué ». C'est le modèle de confiance du Labo, borné par la
+  règle des 5 joueurs du roster et par le droit de retrait de la cible.
+- **TL4 (bas) : pas de limite dans le temps.** Seuls des plafonds de volume (200 lignes par envoi, 15 000 par expéditeur, 50 000 par
+  groupe). Acceptable ; une limite d'envois par heure et par expéditeur serait plus propre. Au passage, l'erreur `TARGET_OPTED_OUT` dit à
+  l'expéditeur que ce coéquipier a refusé : la fondre dans un code unique (`detect` dans le roster mêle déjà refus, consentement et roster).
+- **Brouillon de confidentialité : OK sur le fond.** Base 6.1.f avec opposition immédiate et effaçante, ce qui va avec « activé par
+  défaut, peut refuser ». À ajouter : « une erreur détectée par un coéquipier est marquée comme telle dans le Labo ». À corriger aussi : la
+  ligne actuelle du § 5 « jamais vos reviews personnelles » ne tient plus pour le Labo, il faut la nuancer.
+
+### 11/12 — Revue avant beta.2 : lien d'équipe admin (20261211100000 refaite, 100200/100300), rôles de pool partagés (20261211130000), purge des tentatives d'invitation (20261211140000/140100) — non appliquées
+
+**Verdict : GO pour la beta.2 sur les trois, avec TA1 traité côté usage avant le premier lien remis à une équipe inconnue.**
+
+**Lien d'équipe admin**
+- **OK :** création réservée à un admin avec une session `aal2` (`team_link_admin_ok`), groupe neuf et vide, l'admin n'y est jamais
+  membre, 10 liens par admin et par 24 h ; l'ancien lien fait par le propriétaire est supprimé. Jeton de 256 bits, seul le sha256 est
+  stocké. Plafonds (7 joueurs dont 5 titulaires, 3 staff) comptés par rôle sous le verrou de la ligne du lien ; plafond global de 50 places
+  par 24 h sous verrou consultatif : pas de dépassement en concurrence. Liaison seulement à la confirmation de l'e-mail, dans les 24 h,
+  sous le même verrou ; le passage de propriété automatique lit le propriétaire APRÈS le verrou, donc deux confirmations simultanées se
+  suivent. Le passage s'arrête dès qu'un propriétaire transmet à la main (`auto_owner`). Chaîne GI1 fermée : un compte venu d'un lien n'a
+  pas de `beta_access` et seuls les admins font des liens. `/invite` n'apprend que les rôles complets. Purge des comptes non confirmés :
+  plus de 24 h, sans accès bêta, sans groupe, jamais un admin ; désactivée jusqu'à `_on`.
+- **TA1 (moyen) : la propriété se prend en se déclarant coach.** Quiconque tient le lien choisit « coach » ; le premier coach confirmé
+  devient propriétaire, et un coach arrivé plus tard ne le remplace pas. Avant l'arrivée d'un coach, le propriétaire provisoire peut aussi
+  transmettre à la main à un complice : le passage automatique s'arrête et le vrai coach ne devient jamais propriétaire. Ce qui borne le
+  risque : seul un admin fait le lien, il est révocable, il expire en 30 jours au plus, il y a 3 places staff. Ce qui manque : l'admin ne voit
+  ni les noms ni le propriétaire (`admin_team_links` ne donne que des nombres), et n'a aucun moyen de reprendre la main (la vue DevAdmin est
+  en lecture seule). **À faire :** (1) en usage, envoyer le lien au seul contact connu de l'équipe, avec une durée courte (3 à 7 jours) ;
+  (2) ajouter le nom affiché du propriétaire et des inscrits à `admin_team_links` ; (3) une fonction admin `aal2`, journalisée, qui
+  désigne le propriétaire ou retire une place d'une équipe faite par lien.
+- **TA2 (bas) :** un compte qui confirme entre la 24e heure et la purge suivante (tous les jours à 04:20) existe sans groupe et sans accès
+  bêta. La fenêtre peut aller jusqu'à 24 h de plus. Passer la purge à l'heure, ou refuser dans l'app un compte sans `beta_access` ni groupe.
+- **TA3 (bas, produit) :** une place prise reste prise quand le membre quitte l'équipe : l'équipe ne peut plus se compléter par le lien.
+  Pas un problème de sécurité ; à décider.
+
+**Rôles de pool partagés (20261211130000) : OK.** Écriture seulement par `set_group_pool_roles`, staff vérifié sur la ligne de membre
+elle-même (la vue DevAdmin ne l'élargit pas), clé de joueur et voies contrôlées par regex et liste fermée, 300 lignes par groupe, lecture par
+les membres du groupe, aucune écriture directe, `search_path = ''`. Le plafond de 300 n'est pas sous verrou : sans gravité.
+
+**Purge des tentatives d'invitation à 30 jours (20261211140000/140100) : OK.** Interrupteur STABLE, désactivé jusqu'à `_on`, index
+sur `created_at`, rien n'est exposé. Les limites de débit lisent la dernière heure : non touchées.

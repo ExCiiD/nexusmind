@@ -128,6 +128,14 @@ export interface AssistantBestWorstProfile {
   indicators: AssistantProfileIndicator[]
 }
 
+/**
+ * The intro's i18n key: assistant.intro.<moment>.v<N> (electron/main/assistant/report.ts picks the variant). A key
+ * without its variant (a mock, an older report) names an object of variants, and i18next printed « returned an object
+ * instead of string » (demo 10/12): it reads the first variant instead.
+ */
+export const assistantIntroKey = (key: string): string =>
+  /^assistant\.intro\.[A-Za-z_]+$/.test(key) ? `${key}.v1` : key
+
 export interface AssistantReport {
   moment: AssistantMoment
   generatedAt: number

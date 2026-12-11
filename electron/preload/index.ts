@@ -6,6 +6,7 @@ import type { StatsNightQuery } from '../../src/lib/statsNightCore'
 import type { RosterRole } from '../../src/lib/trials'
 import type { KeepRunning, ReplayKeepView } from '../../src/lib/replayKeep'
 import { replayKeepOn, replayLaunchOn } from '../../src/lib/featureFlags'
+import { isDevAdminDryRunMethod } from '../../src/lib/devadminCore'
 
 const api = {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) =>
@@ -149,7 +150,6 @@ const api = {
   collabRemoveMember: (groupId: string, userId: string) => ipcRenderer.invoke('collab:remove-member', groupId, userId),
   collabSetCaptain: (groupId: string, userId: string, isCaptain: boolean) => ipcRenderer.invoke('collab:set-captain', groupId, userId, isCaptain),
   collabSetMemberRole: (groupId: string, userId: string, role: 'coach' | 'manager' | 'analyst' | 'player') => ipcRenderer.invoke('collab:set-member-role', groupId, userId, role),
-  collabMyTeamPackGroups: () => ipcRenderer.invoke('collab:my-team-pack-groups'),
   collabTransferOwnership: (groupId: string, userId: string, myNewRole: 'coach' | 'manager' | 'analyst' | 'player' | 'none') => ipcRenderer.invoke('collab:transfer-ownership', groupId, userId, myNewRole),
   collabSetMemberStaffRoles: (groupId: string, userId: string, roles: Array<'coach' | 'manager' | 'analyst'>) => ipcRenderer.invoke('collab:set-member-staff-roles', groupId, userId, roles),
   collabSetMyAlsoPlays: (groupId: string, plays: boolean) => ipcRenderer.invoke('collab:set-my-also-plays', groupId, plays),
@@ -228,6 +228,7 @@ const api = {
   runePagesSave: (input: unknown) => ipcRenderer.invoke('rune-pages:save', input),
   runePagesDelete: (id: string) => ipcRenderer.invoke('rune-pages:delete', id),
   runePagesImport: (id: string) => ipcRenderer.invoke('rune-pages:import', id),
+  runePagesApplyVariant: (variantId: string) => ipcRenderer.invoke('rune-pages:apply-variant', variantId),
   matchupsExport: (champion: string, lane: string, format: 'csv' | 'pdf', lang: 'fr' | 'en', names: Record<string, string>) => ipcRenderer.invoke('matchups:export', champion, lane, format, lang, names),
   matchupsSettings: () => ipcRenderer.invoke('matchups:settings'),
   matchupsSetSettings: (s: { autoRunes?: boolean; liveWindow?: 'ask' | 'on' | 'off' }) => ipcRenderer.invoke('matchups:set-settings', s),
@@ -491,6 +492,9 @@ const api = {
   // 05/12: Team Mistake Lab (src/lib/teamMistakeLab.ts)
   teamLabLoad: (groupId: string, days: number) => ipcRenderer.invoke('team-lab:load', groupId, days),
   teamLabSync: (groupId: string) => ipcRenderer.invoke('team-lab:sync', groupId),
+  teamLabReview: (groupId: string, matchId: string, slug: string | null, gameTimeSec: number | null, verdict: unknown) => ipcRenderer.invoke('team-lab:review', groupId, matchId, slug, gameTimeSec, verdict),
+  teamLabPeerGet: () => ipcRenderer.invoke('team-lab:peer-get'),
+  teamLabPeerSet: (allow: boolean) => ipcRenderer.invoke('team-lab:peer-set', allow),
   followupPointCreate: (groupId: string, input: unknown) => ipcRenderer.invoke('followup:point-create', groupId, input),
   followupPointUpdate: (pointId: string, patch: unknown) => ipcRenderer.invoke('followup:point-update', pointId, patch),
   followupPointDelete: (pointId: string) => ipcRenderer.invoke('followup:point-delete', pointId),
@@ -562,9 +566,25 @@ const api = {
   accessCreateInviteLink: (opts: { note?: string | null }) => ipcRenderer.invoke('access:create-invite-link', opts),
   accessListInviteLinks: () => ipcRenderer.invoke('access:list-invite-links'),
   accessRevokeInviteLink: (id: string) => ipcRenderer.invoke('access:revoke-invite-link', id),
-  accessCreateTeamPack: (opts: { groupName: string; days?: number }) => ipcRenderer.invoke('access:create-team-pack', opts),
-  accessListTeamPacks: () => ipcRenderer.invoke('access:list-team-packs'),
-  accessRevokeTeamPack: (id: string) => ipcRenderer.invoke('access:revoke-team-pack', id),
+  devAdminGroups: () => ipcRenderer.invoke('devadmin:groups'),
+  devAdminOpen: (groupId: string, role: 'coach' | 'analyst' | 'player' | 'manager') => ipcRenderer.invoke('devadmin:open', groupId, role),
+  devAdminClose: () => ipcRenderer.invoke('devadmin:close'),
+  devAdminCurrent: () => ipcRenderer.invoke('devadmin:current'),
+  devAdminLog: () => ipcRenderer.invoke('devadmin:log'),
+  devAdminTeamLinks: () => ipcRenderer.invoke('devadmin:team-links'),
+  devAdminTeamLinkCreate: (name: string, days: number) => ipcRenderer.invoke('devadmin:team-link-create', name, days),
+  devAdminTeamLinkRenew: (groupId: string, days: number) => ipcRenderer.invoke('devadmin:team-link-renew', groupId, days),
+  devAdminTeamLinkRevoke: (groupId: string) => ipcRenderer.invoke('devadmin:team-link-revoke', groupId),
+  devAdminTeamLinkSetOwner: (groupId: string, userId: string) => ipcRenderer.invoke('devadmin:team-link-set-owner', groupId, userId),
+  devAdminTeamLinkRemoveSeat: (groupId: string, userId: string) => ipcRenderer.invoke('devadmin:team-link-remove-seat', groupId, userId),
+  devAdminMfaStatus: () => ipcRenderer.invoke('devadmin:mfa-status'),
+  devAdminMfaEnroll: () => ipcRenderer.invoke('devadmin:mfa-enroll'),
+  devAdminMfaVerify: (factorId: string, code: string) => ipcRenderer.invoke('devadmin:mfa-verify', factorId, code),
+  onDevAdminChanged: (cb: (session: import('../../src/lib/devadminCore').DevAdminSession | null) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, s: import('../../src/lib/devadminCore').DevAdminSession | null) => cb(s)
+    ipcRenderer.on('devadmin:changed', handler)
+    return () => { ipcRenderer.removeListener('devadmin:changed', handler) }
+  },
   cloudVerifyCode: (email: string, code: string) => ipcRenderer.invoke('cloud:verify-code', email, code),
   cloudSignOut: () => ipcRenderer.invoke('cloud:sign-out'),
   cloudSignOutEverywhere: () => ipcRenderer.invoke('cloud:sign-out-everywhere'),
@@ -896,7 +916,11 @@ const api = {
     ipcRenderer.on('team:scout-progress', handler)
     return () => { ipcRenderer.removeListener('team:scout-progress', handler) }
   },
-  autoFillPool: (memberId: string, opts?: { matchCount?: number; masteryCount?: number; overwriteTiers?: boolean; roleOnly?: boolean }) =>
+  poolRolesGet: () => ipcRenderer.invoke('team:pool-roles-get'),
+  groupPoolRolesGet: (groupId: string) => ipcRenderer.invoke('team:group-pool-roles-get', groupId),
+  groupPoolRolesSet: (groupId: string, ids: { puuid?: string | null; ign?: string | null; tagLine?: string | null }, lanes: string[]) => ipcRenderer.invoke('team:group-pool-roles-set', groupId, ids, lanes),
+  poolRolesSet: (memberId: string, lanes: string[]) => ipcRenderer.invoke('team:pool-roles-set', memberId, lanes),
+  autoFillPool: (memberId: string, opts?: { matchCount?: number; masteryCount?: number; overwriteTiers?: boolean; roleOnly?: boolean; roles?: string[] }) =>
     ipcRenderer.invoke('team:auto-fill-pool', memberId, opts),
   teamCardChampions: (memberId: string) => ipcRenderer.invoke('team:card-champions', memberId),
   // Weekly MVP / Grinder awards (src/lib/weeklyAwardsCore.ts, electron/main/weeklyAwards.ts)
@@ -1040,7 +1064,23 @@ const api = {
   },
 }
 
-contextBridge.exposeInMainWorld('api', api)
+// 11/12/2026 (DevAdmin view, « essai à blanc »): while a view is open, every API action that would write answers
+// without doing anything, and the page is told (event « ascend:dry-run », a toast says it). Reads go through.
+// (The name is kept out of the event: an event crossing from the preload world carries no detail.)
+let devAdminOn = false
+ipcRenderer.on('devadmin:changed', (_e, s: unknown) => { devAdminOn = !!s })
+const guardedApi = Object.fromEntries(Object.entries(api).map(([name, fn]) => [name,
+  typeof fn === 'function' && isDevAdminDryRunMethod(name)
+    ? (...args: unknown[]) => {
+        if (!devAdminOn) return (fn as (...a: unknown[]) => unknown)(...args)
+        // DOM events reach the page's world too (the detail would not: the page needs none).
+        const g = globalThis as unknown as { dispatchEvent?: (e: unknown) => boolean; Event?: new (type: string) => unknown }
+        if (g.dispatchEvent && g.Event) g.dispatchEvent(new g.Event('ascend:dry-run'))
+        return Promise.resolve(undefined)
+      }
+    : fn])) as typeof api
+
+contextBridge.exposeInMainWorld('api', guardedApi)
 
 /** #18: checked against `AscendAPI` in web/src/apiContract.ts (a project that can see both sides). */
 export type PreloadApi = typeof api

@@ -11,6 +11,7 @@ export const REPLACEMENTS = [
   ['AIGRI', 'DEMO'],
   ['Karmine Academy', 'Nébuleuse Academy'],
   ['karmine academy', 'nébuleuse academy'],
+  ['Karmine', 'Nébuleuse'],
   ['KCorp Blue Stars', 'Marée Haute'],
   ['KCorp', 'Marée'],
   ['Solary Academy', 'Brasier Academy'],

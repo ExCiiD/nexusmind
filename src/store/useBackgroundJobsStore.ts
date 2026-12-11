@@ -4,6 +4,7 @@ import { scopeToMatchCount, type FetchScope } from '@/lib/riotLimits'
 import { isRiotRateLimited } from '@/lib/riotErrors'
 import { isCancelled, isStallTimeout, raceCancellable } from '@/lib/cancellable'
 import type { ScoutEvent } from '@/lib/scoutEngine'
+import { handPoolRoles } from '@/lib/poolRolesCore'
 import { createScoutLive, incompleteMemberIds, reduceScoutEvent, totalGames, totalProcessed, type ScoutLive } from './scoutLive'
 
 /**
@@ -367,6 +368,8 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
             matchCount,
             masteryCount: 30,
             roleOnly: true,
+            // 11/12: the roles the staff added by hand in Champion Pool (team-game roles are detected server-side).
+            roles: handPoolRoles(m),
           }))
           totalUpserted += res.upserted
           totalMatches += res.matchesUsed

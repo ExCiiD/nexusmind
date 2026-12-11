@@ -82,8 +82,6 @@ function accessForm(c) {
     </form>`
 }
 
-/** Where "request access" leads: this page's section, or the home page's. */
-const accessAnchor = (c, page) => (page.hasAccess ? `#${c.access.id}` : `${c.home}#${c.access.id}`)
 /** A section of the home page, from this page or from another one (legal pages, 404). */
 const homeAnchor = (c, page, id) => (page.isHome ? `#${id}` : `${c.home}#${id}`)
 
@@ -110,7 +108,7 @@ ${ctx.siteUrl ? `<meta property="og:url" content="${esc(abs(page.path))}">\n` : 
 <meta name="description" content="${tx(page.description, L)}">
 ${page.noindex || ctx.preview ? '<meta name="robots" content="noindex">' : ''}
 ${links}
-<meta name="theme-color" content="#110C07">
+<meta name="theme-color" content="#06080E">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${og}
@@ -130,21 +128,27 @@ function langSwitch(c, page) {
   return `<div class="lang">${L === 'fr' ? here + there : there + here}</div>`
 }
 
+/**
+ * The top bar (vitrine v3, 10/12 « bonne navbar remise »): the brand, the features, the demo, the legal texts, FR | EN,
+ * « Connexion » (the web app) and the download of the current release. Folds into a menu on small screens (main.js).
+ */
 function topBar(c, ctx, page) {
   const L = c.lang
-  const item = (id, label) => `<a href="${esc(homeAnchor(c, page, id))}">${tx(label, L)}</a>`
+  const item = (href, label) => `<a href="${esc(href)}">${tx(label, L)}</a>`
   return `<header class="top" data-top>
   <div class="top-in">
     <a class="brand" href="${esc(c.home)}" aria-label="Ascend">${brandMark()}<span>Ascend</span></a>
     <nav class="top-nav" id="top-nav" aria-label="${tx(c.navbar.label, L)}">
-      ${item(c.how.id, c.navbar.how)}
-      ${item(c.teams.id, c.navbar.teams)}
-      ${item(c.faq.id, c.navbar.faq)}
+      ${item(homeAnchor(c, page, c.features.id), c.navbar.features)}
+      ${item(homeAnchor(c, page, 'demo'), c.navbar.demo)}
+      ${item(homeAnchor(c, page, c.access.id), c.navbar.access)}
+      ${item(c.footer.privacyHref, c.navbar.legal)}
+      <a class="top-login-m" href="${esc(ctx.webApp)}">${tx(c.navbar.login, L)}</a>
     </nav>
     <div class="top-tools">
       ${langSwitch(c, page)}
-      <a class="btn btn-ghost btn-sm top-login" href="${esc(ctx.webApp)}">${tx(c.navbar.login, L)}</a>
-      <a class="btn btn-primary btn-sm top-cta" href="${esc(accessAnchor(c, page))}">${tx(c.navbar.access, L)}</a>
+      <a class="top-login" href="${esc(ctx.webApp)}">${tx(c.navbar.login, L)}</a>
+      <a class="v3-btn v3-btn-gold v3-btn-sm top-cta" data-download href="${esc(ctx.urls.download)}">${tx(c.navbar.download, L)}</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden>${icon.menu(18)}<span class="vh">${tx(c.navbar.menu, L)}</span></button>
     </div>
   </div>
@@ -167,15 +171,22 @@ export function accessSection(c, ctx) {
 </section>`
 }
 
+/** The footer (vitrine v3): brand and tagline, three columns of links, the Riot Games notice. */
 function footer(c, ctx, page) {
   const L = c.lang
-  const li = (href, label) => `<li><a href="${esc(href)}">${tx(label, L)}</a></li>`
-  return `<footer class="foot foot-art">
+  const li = (href, label, attrs = '') => `<li><a href="${esc(href)}"${attrs}>${tx(label, L)}</a></li>`
+  const col = (head, items) => `<div class="foot-col"><p class="foot-head">${tx(head, L)}</p><ul>${items.join('')}</ul></div>`
+  return `<footer class="foot v3-foot">
   <div class="wrap">
-    <div class="foot-row">
-      <p class="brand" aria-hidden="true">${brandMark()}<span>Ascend</span></p>
-      <nav aria-label="${tx(c.footer.label, L)}">
-        <ul class="foot-list">${li(homeAnchor(c, page, c.faq.id), c.footer.questions)}${li(ctx.urls.all, c.footer.releaseNotes)}${li(ctx.webApp, c.download.webApp)}${li(`mailto:${ctx.contact}`, c.footer.contact)}${li(c.footer.termsHref, c.footer.terms)}${li(c.footer.privacyHref, c.footer.privacy)}</ul>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <p class="brand" aria-hidden="true">${brandMark()}<span>Ascend</span></p>
+        <p class="foot-tag">${tx(c.footer.tagline, L)} · v${esc(ctx.release.version)}</p>
+      </div>
+      <nav class="foot-cols" aria-label="${tx(c.footer.label, L)}">
+        ${col(c.footer.product, [li(homeAnchor(c, page, c.features.id), c.navbar.features), li(homeAnchor(c, page, 'demo'), c.navbar.demo), li(ctx.urls.download, c.navbar.download, ' data-download'), li(ctx.urls.all, c.footer.releaseNotes)])}
+        ${col(c.footer.help, [li(homeAnchor(c, page, c.faq.id), c.footer.questions), li(homeAnchor(c, page, c.access.id), c.navbar.access), li(ctx.webApp, c.download.webApp), li(`mailto:${ctx.contact}`, c.footer.contact)])}
+        ${col(c.footer.legal, [li(c.footer.termsHref, c.footer.terms), li(c.footer.privacyHref, c.footer.privacy)])}
       </nav>
     </div>
     <p class="riot-notice" lang="en">${tx(c.footer.riot, 'en')}</p>
@@ -190,7 +201,7 @@ export function shell(c, ctx, page) {
 <head>
 ${head(c, ctx, page)}
 </head>
-<body${page.bodyClass ? ` class="${page.bodyClass}"` : ''}>
+<body class="v3${page.bodyClass ? ` ${page.bodyClass}` : ''}">
 <a class="skip" href="#main">${tx(c.skip, c.lang)}</a>
 ${topBar(c, ctx, page)}
 <main id="main" tabindex="-1">

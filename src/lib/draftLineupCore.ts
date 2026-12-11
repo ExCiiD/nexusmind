@@ -22,6 +22,8 @@ export interface LaneCandidate {
   memberId: string | null
   /** The trial file whose games give the pool (trial or guest player), or null. */
   trialId: string | null
+  /** 11/12: a team member offered in a lane that is not their main one (team games, or added by hand in Champion Pool). */
+  offRole?: boolean
 }
 
 export interface LineupMemberInput { id: string; displayName: string; role: string; ign?: string | null; tagLine?: string | null; puuid?: string | null }
@@ -79,6 +81,8 @@ export function buildLaneCandidates(
   members: readonly LineupMemberInput[],
   roster: readonly LineupRosterInput[],
   trials: readonly LineupTrialInput[],
+  /** 11/12: the lanes a member also plays (src/lib/poolRolesCore.ts extraLanesOf); listed there after the lane's own players. */
+  extraLanes: (m: LineupMemberInput) => readonly DraftLane[] = () => [],
 ): Record<DraftLane, LaneCandidate[]> {
   const out = Object.fromEntries(DRAFT_LANES.map((l) => [l, [] as LaneCandidate[]])) as Record<DraftLane, LaneCandidate[]>
   const used = new Set<LineupRosterInput>()
@@ -121,6 +125,16 @@ export function buildLaneCandidates(
     add({ key: `t:${c.id}`, name: c.displayName, lane, status: 'trial', memberId: null, trialId: c.id }, keys)
   }
   for (const lane of DRAFT_LANES) out[lane].sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.name.localeCompare(b.name))
+  // 11/12: the members of other lanes who also play this one, after its own players (never picked by default).
+  for (const m of members) {
+    const main = laneOf(m.role)
+    const own = out[main ?? 'TOP'].find((c) => c.key === `m:${m.id}`)
+    if (!main || !own) continue
+    for (const lane of extraLanes(m)) {
+      if (lane === main || out[lane].some((c) => c.key === own.key)) continue
+      out[lane].push({ ...own, lane, offRole: true })
+    }
+  }
   return out
 }
 
@@ -130,7 +144,8 @@ export function resolveLineup(candidates: Record<DraftLane, LaneCandidate[]>, sa
     const list = candidates[lane]
     const s = saved?.[lane]
     const kept = s ? list.find((c) => c.key === s) : undefined
-    return [lane, kept ?? list[0] ?? null]
+    // A player of another lane only when picked: an empty lane stays empty.
+    return [lane, kept ?? list.find((c) => !c.offRole) ?? null]
   })) as Record<DraftLane, LaneCandidate | null>
 }
 

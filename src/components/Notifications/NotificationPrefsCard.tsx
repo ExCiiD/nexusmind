@@ -102,9 +102,9 @@ export function NotificationPrefsCard({ className }: { className?: string }) {
         </CardTitle>
         <CardDescription>{t('notificationPrefs.desc')}</CardDescription>
       </CardHeader>
-      {/* Audit v2 (07/12): the types on the left, the quiet hours (with their UTC note) and the save button on the
-          right from 1280 px, so the card is not one long column. */}
-      <CardContent className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      {/* Audit v2 (07/12): not one long column. Audit beta.2 I12: the quiet hours beside the types left a 350 × 350 hole
+          under them (1024-1920); the types take the card's width, the quiet hours and the save button close it on one row. */}
+      <CardContent className="space-y-4">
         <div className="min-w-0">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h4 id="notif-types" className="text-sm font-medium text-hextech-text-bright">{t('notificationPrefs.receivedTypes')}</h4>
@@ -136,10 +136,12 @@ export function NotificationPrefsCard({ className }: { className?: string }) {
             })}
           </div>
         </div>
-        <div className="flex flex-col gap-4 xl:border-l xl:border-rule xl:pl-6">
-          <div>
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-t border-rule pt-4">
+          <div className="min-w-0 max-w-[46rem] flex-1 basis-[22rem]">
             <h4 id="notif-quiet" className="text-sm font-medium text-hextech-text-bright">{t('notificationPrefs.quietHours', { defaultValue: 'Quiet hours' })}</h4>
-            <p className="mb-3 mt-0.5 text-xs text-ink-low">{t('notificationPrefs.quietHoursDesc', { defaultValue: 'No notifications are created for you during this window (UTC).' })}</p>
+            <p className="mt-0.5 text-xs text-ink-low">{t('notificationPrefs.quietHoursDesc', { defaultValue: 'No notifications are created for you during this window (UTC).' })}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div role="group" aria-labelledby="notif-quiet" className="flex flex-wrap items-center gap-2 text-sm text-hextech-text">
               <span>{t('notificationPrefs.from', { defaultValue: 'From' })}</span>
               <HourField value={prefs.quietStart} label={t('notificationPrefs.fromAria')} invalidText={t('notificationPrefs.invalidHour')}
@@ -148,13 +150,13 @@ export function NotificationPrefsCard({ className }: { className?: string }) {
               <HourField value={prefs.quietEnd} label={t('notificationPrefs.toAria')} invalidText={t('notificationPrefs.invalidHour')}
                 onChange={(v) => setPrefs((p) => p && ({ ...p, quietEnd: v }))} />
             </div>
-            <div className="mt-5 flex items-center gap-2 text-xs text-ink-low">
+            <div className="flex items-center gap-2 text-xs text-ink-low">
               {quietOn
                 ? <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setPrefs((p) => p && ({ ...p, quietStart: null, quietEnd: null }))}>{t('notificationPrefs.quietHoursClear')}</Button>
                 : <span>{t('notificationPrefs.quietHoursOff')}</span>}
             </div>
           </div>
-          <Button size="sm" onClick={save} disabled={saving} className="self-start">
+          <Button size="sm" onClick={save} disabled={saving} className="ml-auto">
             {saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}{t('notificationPrefs.save', { defaultValue: 'Save preferences' })}
           </Button>
         </div>

@@ -34,7 +34,7 @@ export function registerCollabHandlers() {
   validatedHandle('collab:remove-member', z.tuple([uuid, uuid]), (_e, groupId, userId) => collab.removeMember(groupId, userId))
   validatedHandle('collab:set-captain', z.tuple([uuid, uuid, z.boolean()]), (_e, groupId, userId, isCaptain) => collab.setCaptain(groupId, userId, isCaptain))
   validatedHandle('collab:set-member-role', z.tuple([uuid, uuid, role]), (_e, groupId, userId, r) => collab.setMemberRole(groupId, userId, r))
-  validatedHandle('collab:my-team-pack-groups', z.tuple([]), () => collab.listMyTeamPackGroups())
+  // 11/12/2026: the group's invite link (owner / manager, checked by the server). The link goes back to the renderer only.
   validatedHandle('collab:transfer-ownership', z.tuple([uuid, uuid, z.enum(['coach', 'manager', 'analyst', 'player', 'none'])]), (_e, groupId, userId, r) => collab.transferGroupOwnership(groupId, userId, r))
   // #39: the whole list of extra staff roles, at most the three of them, each once.
   validatedHandle('collab:set-member-staff-roles',

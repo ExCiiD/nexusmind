@@ -8,7 +8,8 @@ import { skillPriority, type Edge } from '@/lib/matchupBoardCore'
 import { useRuneIndex, RunePageStrip } from './RuneBits'
 import { useRuneTree } from './useMatchupData'
 import { useItemName } from './TimingRow'
-import { IconText } from './IconText'
+import { SummonerPicksView } from './IconText'
+import { ItemsView } from './ItemSlotPicker'
 import { VERDICT_VAR } from './verdict'
 
 interface Bridge {
@@ -92,11 +93,12 @@ export function MatchupLiveWindow() {
             {(c.earlyPrio || c.lvl6) && (
               <div className="flex flex-wrap gap-1.5">{edge(t('matchups.field.earlyPrio'), c.earlyPrio)}{edge(t('matchups.field.lvl6'), c.lvl6, c.lvl6Note)}</div>
             )}
-            {(c.summoners || c.build.start || c.build.core) && (
+            {(c.summoners || c.build.start || c.build.core || c.buildItems.start.length || c.buildItems.firstBack.length || c.buildItems.core.length) && (
               <section className="flex flex-col gap-1.5 rounded-lg border border-rule bg-surface/70 p-2.5" data-testid="live-build">
-                {c.summoners && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.summoners')}</span><IconText text={c.summoners} kind="spell" size={26} /></div>}
-                {c.build.start && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.build_start')}</span><IconText text={c.build.start} kind="item" size={26} /></div>}
-                {c.build.core && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.build_core')}</span><IconText text={c.build.core} kind="item" size={26} /></div>}
+                {c.summoners && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.summoners')}</span><SummonerPicksView picks={c.summonerPicks} text={c.summoners} size={26} /></div>}
+                {(c.buildItems.start.length > 0 || c.build.start) && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.build_start')}</span><ItemsView ids={c.buildItems.start} text={c.build.start} slot="start" size={26} /></div>}
+                {(c.buildItems.firstBack.length > 0 || c.build.firstBack) && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.build_firstBack')}</span><ItemsView ids={c.buildItems.firstBack} text={c.build.firstBack} slot="firstBack" size={26} /></div>}
+                {(c.buildItems.core.length > 0 || c.build.core) && <div className="flex items-center gap-2"><span className="w-20 shrink-0 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.build_core')}</span><ItemsView ids={c.buildItems.core} text={c.build.core} slot="core" size={26} /></div>}
               </section>
             )}
             {c.skillOrder.length > 0 && (
@@ -142,7 +144,7 @@ export function MatchupLiveWindow() {
             {block(t('matchups.field.general'), c.general)}
             {s.page && (
               <section className="rounded-lg border border-rule bg-surface/70 p-2.5">
-                <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.runes')} · {s.page.name}</h3>
+                <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.runes')} · {s.page.name}{s.page.baseId && <span className="ml-1.5 rounded bg-series-violet/20 px-1.5 py-0.5 text-[10px] text-ink-hi" data-testid="live-variant">{t('matchups.variant.badge')}</span>}</h3>
                 <RunePageStrip page={s.page} index={index} />
               </section>
             )}

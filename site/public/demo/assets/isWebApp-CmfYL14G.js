@@ -1,0 +1,1 @@
+var p=Object.defineProperty;var n=(i,o)=>p(i,"name",{value:o,configurable:!0});function t(){var i;return typeof((i=window.api)==null?void 0:i.linkTeamToGroup)!="function"}n(t,"isWebApp");export{t as i};

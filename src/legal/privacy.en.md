@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 0.6 · updated December 10, 2026 · applies to the desktop application, the web app and this website
+Version 0.7 · updated December 11, 2026 · applies to the desktop application, the web app and this website
 
 ## 1. Who is responsible for your data
 
@@ -12,13 +12,17 @@ By default, your sessions, reviews, notes, scores, statistics and **video record
 
 ## 3. What we process, and why
 
-- **Email address** — when: When you create an account — why: Sign-in with an emailed code, service messages.
+- **Email address** — when: When you create an account — why: Sign-in with an emailed code, or with a password for an account created with an invite link (the address is then confirmed with a code), service messages.
+- **Password (stored only in hashed form, never in clear text)** — when: If you create your account with an invite link — why: Sign-in with email and password.
+- **Encrypted fingerprint of your IP address (never the address itself)** — when: When you use an invite code or an invite link — why: Limiting abuse: after 10 refused attempts in an hour from the same fingerprint, further attempts are blocked for an hour. Kept 30 days.
 - **Riot ID and Riot account identifier (PUUID) of your linked accounts** — when: When you link a Riot account — why: Retrieve your games through the Riot Games API.
 - **Coaching data: sessions, tracked games, reviews, notes, tagged mistakes, goals, assessments** — when: If you have an account (sync) — why: Backup, syncing across your devices, access from the web app.
 - **Micro-reviews: moment of the game, champion, role, your answer and your rating, and the coach's correction if any** — when: When you answer a micro-review with an account — why: Your progress; visible to a group's staff only if you share your reviews with that group.
 - **Groups, roles, invitations, sharing settings** — when: If you join a team or coaching group — why: Make collaboration work, within the limits you set.
+- **Role picked when signing up with a team's link (coach, starter, sub, manager or analyst)** — when: If you create your account with a team's invite link — why: Place you in the team with that role, once your e-mail address is confirmed. The first coach to join the team becomes its owner, and is told so; before that, the best-placed member (manager, then analyst, then player) holds it provisionally. Ascend's administrator, who creates these links for teams they are not part of, sees the members' display names, the role each picked, the owner and how many seats are taken, never your e-mail address. To keep the team safe, they can set its owner or remove a seat; each of these actions is logged and kept 12 months. A member who leaves the team while the link is valid frees their seat.
 - **Comments, assigned goals, scrims, availability, schedule, announcements, tasks, drafts** — when: If you use team or coaching features — why: Share them with the relevant group members.
 - **Team sessions: attendance at meetings (and who recorded it), games played, session feedback and reviews** — when: When the staff or the captain runs a team session — why: Track attendance and team work; visible to the group's members.
+- **Team lab: your mistakes in games played by at least 5 roster players (kind of mistake, minute, severity, estimated gold cost), your champion, role and result** — when: If you are a starter or sub of a team and share your reviews with it — why: Working on the team's collective mistakes. These lines come from your Ascend app, or from the app of a teammate who played the game with you: their app then detects your **automatic** mistakes from the game data Riot Games provides (never your notes, never video), and each one is marked in the Lab as detected by a teammate. You see them in the Lab, can correct their severity or remove them, and can refuse this detection in Settings › Privacy: everything detected for you is then deleted. When your own app sends the game, its version counts.
 - **Team follow-up: points to work on, notes, resources, session agendas, your optional opinion on the week (a 1 to 5 rating and a word), and whether you opened the agenda and viewed the resources to watch before a session** — when: If your coach uses team follow-up — why: Prepare sessions and track the team's progress. The group's coach and staff see **by name** who opened the agenda and viewed the resources (attendance). Your opinion on the week stays private: the staff only see an anonymous summary (average and words, without names).
 - **Weekly awards (MVP, Grinder, Addicted)** — when: If you are on a team's roster — why: Computed on the members' computers from your ranked games, and from how many games you played in every queue for the Addicted (public Riot API data), and shown on the group's player cards.
 - **Team logo** — when: If the staff uploads one — why: Display the team. The image is public: anyone with its address can see it.
@@ -32,6 +36,8 @@ By default, your sessions, reviews, notes, scores, statistics and **video record
 - **Your team's tournaments and their opponents: team names, scores, bracket and groups, and for the teams yours may meet, their players' Riot ID and role** — when: If the staff imports a tournament from a public page (Toornament, Leamateur or another site: through the page's link, read by our Cloudflare relay, through the Ascend browser extension or a copy-paste) or enters it by hand — why: Preparing the team's matches (opponent of the day, OP.GG, scouting). This information is already published by the tournament organizer. Ascend reads it only when the staff asks, one page at a time, and, at each import, keeps the roster only of the teams yours can still meet at that point.
 
 Legal basis: performance of the service you request (GDPR Article 6(1)(b)). Wellbeing check-ins are health data: both their **storage** and their **sharing** with a group rely on your explicit consent (Article 9(2)(a)), which you can withdraw at any time.
+
+For the mistakes a teammate's app detects for you in the Team lab, the legal basis is the team's legitimate interest in working on its collective mistakes (GDPR Article 6(1)(f)). You can object at any time, without giving a reason, with the “My teammates can detect my mistakes” switch (Settings › Privacy): it takes effect at once and deletes those detections.
 
 For a tournament's opposing players, who may not have an Ascend account, the legal basis is the team's legitimate interest in preparing its matches (GDPR Article 6(1)(f)). This data comes from the tournament's public pages; a player can ask for its deletion at exciid501@gmail.com.
 
@@ -62,8 +68,9 @@ For a tournament's opposing players, who may not have an Ascend account, the leg
 
 - **Only you**, by default.
 - **A group's staff** (coach, analyst, manager) sees your reviews, micro-reviews and statistics only if you share those categories with that group.
-- **Groups created with a team link (beta).** The Ascend team account that created the group stays a member during the beta, with a staff role (analyst by default), even after handing over the owner role. Like the rest of the staff, it sees what you share with the staff (wellbeing, reviews, notes and statistics), according to your sharing settings. The app tells you so in that group; you can withdraw that sharing at any time, and the group's owner can remove that account.
-- **Your teammates** see team data (schedule, scrims, drafts, published champion pools, meeting attendance, session feedback, weekly awards), never your personal reviews.
+- **Administrator access (beta).** Ascend's administrator may view groups' data during the beta, read-only; every access is logged. They do so to check and fix the app: they see a group as one of its roles (coach, analyst, player or manager) would, according to your sharing settings, never seeing your wellbeing data and without being able to change or send anything on your behalf. The access log (group, role, date and time) is kept 12 months, then deleted; only they see it.
+- **Your teammates** see the team data (schedule, scrims, drafts, published champion pools, meeting attendance, session feedback, weekly awards). They do not see your personal reviews (notes, micro-review answers), **except in the Team lab**: your mistakes in games played by at least 5 roster players, without notes, while you share your reviews with the group (see the next line).
+- **The Team lab** (your mistakes in games played together, from your app or a teammate's) is seen by the team's starters and subs and its staff (owner, coach, analyst, manager), only while you share your reviews with that group. Trial players and other members do not see it. Only you can correct or remove what a teammate detected for you.
 - **Group members** see the team's tournaments, including imported opposing rosters, never outside the group.
 - **Your player profile** (trophy room, tournaments played and your tournament and scrim stats, all teams together: champion, role, result, KDA, CS, damage, vision, MVP score of each game) is seen by you, by the members and staff of the groups you belong to, and by every signed-in user only if you turn on « Public profile » (off by default). These stats hold only your own figures, never the other players' of the game; whoever sees your profile also sees the names of your groups, of the tournaments and of the opposing teams, and the scores of your matches already played.
 - **Replays of team session games (off by default).** If a session's responsible turns on the automatic download, the replay (.rofl) of each game of that session is sent as it is to our servers. It holds the in-game names (Riot ID) of the 10 players of the game, **opponents included**. Who sees it, while they are members of the group: the group's session managers (owner, head coach, manager, captain), the assistant coaches and that session's responsibles. When a coach records their review of a replay (their screen and mic), that recording stays on their PC; it only leaves it if they publish it on YouTube themselves (§ 4 bis).
@@ -90,6 +97,10 @@ No data is sold or used for advertising. This website uses no cookies, no analyt
 
 - Cloud backups: the 10 most recent per account; older ones are deleted automatically.
 - Account, synced data and group data: until you delete your account.
+- Team lab: 120 days after the game. Also deleted when you stop sharing your reviews with the group or leave it; the mistakes your teammates detected for you are deleted as soon as you refuse this detection. When a player leaves the group, the mistakes their app had detected for others are deleted.
+- Account created with a team's link whose e-mail address is never confirmed: deleted automatically 24 hours after sign-up, with its reserved seat.
+- Log of the administrator's accesses (group, role, date and time): 12 months, then deleted.
+- Encrypted IP fingerprint of invite code or invite link attempts: 30 days, then deleted.
 - Wellbeing check-ins: until you withdraw your consent or delete your account.
 - Shared reports and calendar addresses: until the staff revokes them, or the group is deleted.
 - Riot relay technical logs: the hosting provider's standard retention; Ascend does not store the requests.
@@ -124,7 +135,7 @@ Encrypted connections (HTTPS), desktop session protected by the Windows keychain
 
 ## 11. Changes
 
-This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.6 is one: it will be announced in the app the first time you open it after its publication.
+This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.7 is one: it will be announced in the app the first time you open it after its publication.
 
 ## Riot Games notice
 

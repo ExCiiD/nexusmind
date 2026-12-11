@@ -8,6 +8,7 @@ import type { AgendaCandidate, AgendaItem, AttendanceRow, PlanningSession, Track
 import { loadAttendance } from './useTeamFollowup'
 import { FitList, KindChip, KpiCurve, Panel, useDayMonth } from './followupUi'
 import { AgendaRow, LineComposer, useSessionLine, type FollowupCtx } from './followupShared'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 type CandidateFilter = 'all' | 'vod' | 'point' | 'resource'
 type Draft = Omit<AgendaItem, 'id'> & { id?: string }
@@ -195,12 +196,8 @@ function Candidates({ ctx, session }: { ctx: FollowupCtx; session: PlanningSessi
   const add = (c: AgendaCandidate) => save([...items, { kind: c.kind, label: c.label, refId: c.refId, minutes: c.kind === 'resource' ? null : 5 }])
   return (
     <Panel grow title={t('followup.candidates.title')} meta={t('followup.candidates.meta')} className="md:min-h-0" testId="followup-candidates"
-      action={(['all', 'vod', 'point', 'resource'] as const).map((p) => (
-        <button key={p} type="button" onClick={() => setPick(p)} aria-pressed={pick === p}
-          className={cn('h-7 rounded-full border px-3 text-[12px] font-medium', pick === p ? 'border-[var(--series-gold)] text-ink-hi' : 'border-rule-strong text-ink-low hover:text-ink')}>
-          {t(`followup.candidates.filter.${p}`)}
-        </button>
-      ))}>
+      action={<FramedTabs role="radiogroup" size="sm" label={t('followup.candidates.title')} value={pick} onChange={setPick}
+        items={(['all', 'vod', 'point', 'resource'] as const).map((p) => ({ id: p, label: t(`followup.candidates.filter.${p}`) }))} />}>
       {list.length === 0 ? <p className="text-[13px] text-ink">{t('followup.candidates.none')}</p> : (
         <FitList more={(n) => t('followup.candidates.more', { n })}>
           {list.map((c) => (

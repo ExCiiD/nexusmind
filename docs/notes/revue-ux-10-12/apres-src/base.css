@@ -1,0 +1,26 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1440px; height: 900px; position: relative; overflow: hidden; background: #07080C; font-family: 'Sofia Sans', 'Segoe UI', system-ui, sans-serif; color: #F4F6FA; }
+.shot { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 1440px 900px; }
+.layer { position: absolute; }
+.panel { background: #0E1118; border: 1px solid #262D3D; border-radius: 6px; }
+.raised { background: #161C28; border: 1px solid #2A3244; border-radius: 6px; }
+.gold { color: #E5A93C; }
+.steel { color: #8A93AA; }
+.green { color: #2ED573; }
+.red { color: #FF5E5B; }
+.h { font-weight: 800; letter-spacing: .01em; }
+.small { font-size: 11px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid #2E3648; background: #121722; font-size: 12.5px; font-weight: 600; color: #DDE2EC; white-space: nowrap; }
+.chip.on { border-color: #E5A93C; background: rgba(229,169,60,.14); color: #F7D58E; }
+.chip.ok { border-color: rgba(46,213,115,.55); background: rgba(46,213,115,.10); color: #9BF0BE; }
+.chip.ko { border-color: rgba(255,94,91,.55); background: rgba(255,94,91,.10); color: #FFB3B1; }
+.chip.ghost { border-style: dashed; color: #8A93AA; background: transparent; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; border-radius: 5px; font-size: 13px; font-weight: 700; border: 1px solid #3A4357; color: #F4F6FA; background: #121722; }
+.btn.primary { background: #E5A93C; border-color: #E5A93C; color: #1A1206; }
+.tag { position: absolute; z-index: 50; background: #E5A93C; color: #1A1206; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 3px; }
+.note { position: absolute; z-index: 50; max-width: 300px; background: #1B1408; border: 1px solid #E5A93C; color: #F7D58E; font-size: 12px; line-height: 1.35; padding: 7px 9px; border-radius: 4px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.wrap { flex-wrap: wrap; }
+.lbl { font-size: 12px; font-weight: 700; color: #C9CFDB; margin-bottom: 6px; }
+.input { height: 34px; border: 1px solid #2E3648; background: #0A0D14; border-radius: 4px; padding: 0 10px; font-size: 13px; display: flex; align-items: center; color: #8A93AA; }
+.dim { opacity: .35; }

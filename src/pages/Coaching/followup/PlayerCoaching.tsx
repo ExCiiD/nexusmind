@@ -10,6 +10,7 @@ import { AgendaRow, Evolution, Stars, kpiOf, nextSession, pointOf, sortPoints, u
 import { EXAMPLE_KPI, KpiHead, lastValue } from './FollowupWeek'
 import type { DevPlanCheckin } from '@/lib/devPlan'
 import { ResourcesPanel } from './FollowupNotes'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 /**
  * The player's Coaching (Lot 19, maquettes 45-joueur-*): what the staff prepares for them and the team.
@@ -52,14 +53,8 @@ export function PlayerPlanTab({ ctx }: { ctx: FollowupCtx }) {
           {progress ? (
             <>
               {curves.length > 1 && (
-                <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label={t('followup.player.progress')}>
-                  {curves.map((c) => (
-                    <button key={c.key} type="button" aria-pressed={c.key === progress.key} onClick={() => setCurveKey(c.key)}
-                      className={cn('h-7 rounded-full border px-2.5 text-[12px] font-medium', c.key === progress.key ? 'border-[var(--series-gold)] text-ink-hi' : 'border-rule-strong text-ink-low hover:text-ink')}>
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
+                <FramedTabs role="radiogroup" size="sm" wrap className="mb-1.5" label={t('followup.player.progress')} value={progress.key} onChange={setCurveKey}
+                  items={curves.map((c) => ({ id: c.key, label: c.label }))} />
               )}
               <KpiHead kpi={progress} value={fmt(progress, lastValue(progress))} />
               <KpiCurve kpi={progress} className="min-h-[8rem]" />

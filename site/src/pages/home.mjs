@@ -1,150 +1,225 @@
 /**
- * The home page, refonte v2 (docs/design/refonte-ui/v2/31-site-vitrine.png, DIRECTION.md lot 7):
- * the promise and the annotated line of a game, how it works in three steps, what teams get,
- * then the access form (shell.mjs) and the questions every ranked player asks first.
+ * The home page, vitrine v3 (DECISIONS 10/12 « Site vitrine refait », mockup
+ * docs/design/refonte-v3-mockups/vitrine-ascend-complete.html): the A S C E N D hero, then the real features of the
+ * v2.0 app, each shown with a capture of the app itself (the demo build, fictional data): my plan, sessions, the
+ * micro-review (Master Yi), tracking, the team and its real cards (Lobby, tournament MVP, first place, all turnable),
+ * then the v2.0 demo (Viktor), the access form (shell.mjs) and the questions.
  *
- * The annotated line is drawn here, labelled « Exemple » on the page: it is an invented game, shown the way the
- * app shows one, until a real capture of the redesigned app replaces it (revue S-1, R55).
+ * Media: site/public/media/v3 (written by .harness/_vitrinemedia.cjs from the captures; sizes in sizes.json). The
+ * two champion cut-outs are 1215 × 717 splashes at most: the page never shows them over 1 px per CSS px.
  */
-import { esc, num, tx } from '../lib/html.mjs'
-import { demoSection } from './demo.mjs'
+import { readFileSync } from 'node:fs'
+import { esc, tx } from '../lib/html.mjs'
+import { demoCopy } from '../copy/demo.mjs'
+
+const SIZES = JSON.parse(readFileSync(new URL('../../public/media/v3/sizes.json', import.meta.url), 'utf8'))
 
 /**
  * Text with the publisher's missing facts marked: a ‹…› segment in the copy is something the user or Back must
- * provide before the site goes online (a link, a measure, a confirmation). It prints as a visible « to provide »
- * mark, never as a claim, and build.mjs refuses to build them unless asked for a draft.
+ * provide before the site goes online. It prints as a visible « to provide » mark, never as a claim, and build.mjs
+ * refuses to build them unless asked for a draft.
  */
 export const rich = (s, L) => tx(s, L)
   .replace(/‹([^›]*)›/g, '<mark class="todo">‹$1›</mark>')
   // [[words|https://…]] in the copy: a link to a source that proves the sentence (an https address only).
   .replace(/\[\[([^|\]]+)\|(https:\/\/[^\]\s]+)\]\]/g, '<a href="$2">$1</a>')
 
-/** The example game: one gold-difference curve, three moments. Minutes on x, gold on y. */
-const GAME_MIN = 24 + 31 / 60
-const CURVE = [[0, 0], [2.5, 160], [5, 330], [7.5, 290], [9.2, 420], [10.4, -260], [12.5, -120], [14.67, -230], [15.6, -1350], [17.5, -1120], [19.08, -1260], [19.9, -1780], [22.2, -1660], [GAME_MIN, -2050]]
-const GOLD_MAX = 900
-const GOLD_MIN = -2400
-/** In the order the app lists them: the costliest first. `sev` is the stored severity (3 fatale ??, 2 grave ?). */
-const MOMENTS = [
-  { at: '14:40', min: 14 + 40 / 60, sev: 3, cost: 1450 },
-  { at: '9:12', min: 9 + 12 / 60, sev: 2, cost: 620 },
-  { at: '19:05', min: 19 + 5 / 60, sev: 2, cost: 480 },
-]
-const GLYPH = { 3: '??', 2: '?' }
-const SEV = { 3: 'fatale', 2: 'grave' }
+/** An image of site/public/media/v3 with its intrinsic size (no layout shift); lazy unless said otherwise. */
+function img(name, alt, { cls = '', eager = false, lazy = true, sizes = null, small = null } = {}) {
+  const [w, h] = SIZES[name] ?? []
+  if (!w) throw new Error(`media/v3/${name}.webp is missing (node .harness/_vitrinemedia.cjs)`)
+  const srcset = small && SIZES[small] ? ` srcset="/media/v3/${small}.webp ${SIZES[small][0]}w, /media/v3/${name}.webp ${w}w" sizes="${sizes}"` : ''
+  return `<img${cls ? ` class="${cls}"` : ''} src="/media/v3/${name}.webp"${srcset} width="${w}" height="${h}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" ' : lazy ? 'loading="lazy" ' : ''}decoding="async">`
+}
+/** A capture of the app, in a framed panel. */
+const screen = (name, lang, alt, sizes = '(min-width: 64rem) 46rem, 100vw') =>
+  `<figure class="v3-shot">${img(`screen-${name}-${lang}`, alt, { sizes, small: `screen-${name}-${lang}-760` })}</figure>`
+
+/** Letters spread over the width of their line (the mockup's lock-up); the readable text is the aria-label. */
+const spread = (word) => [...word.toUpperCase()].map((ch) => (ch === ' ' ? '<span class="sp"></span>' : `<span>${esc(ch)}</span>`)).join('')
 
 /**
- * A severity glyph quoted in a sentence (« ?? fatale, ? grave, ?! moyenne ») keeps its colour and stays on the
- * line of its word. French typography puts a narrow space before « ? »; the glyph takes a no-break space after it.
+ * The « A » of the wordmark breaks into the Ascend mark (10/12, the user: « au milieu … faire penser au logo à la fin »).
+ * The mark (src/assets/brand, site/src/lib/mark.mjs) is an A cut across at mid-height: the trunk below, two shards
+ * leaning out above and a small tip. On hover: two cracks run down the middle from the apex to the counter (110 ms), cutting a narrow tip, two
+ * short cracks cross the legs at the mark's split height (90–220 ms), then the four pieces open a few pixels apart and
+ * stay (300 ms, decelerating): the mark. Pieces are copies of the same letter cut with clip-path, shown only while
+ * apart (at rest the whole letter is drawn, so no seam). No glow. Reduced motion: the mark at once.
+ * Coordinates in % of the letter box (Big Shoulders 900: flat apex 25–75 %, counter opens at 15.5 % between 41 and 61 %).
  */
-const GLYPH_CLASS = { '??': 'fatale', '?': 'grave', '?!': 'moyenne' }
-const glyphs = (html) => html.replace(/[\u202F ](\?\?|\?!|\?) /g, (_, g) => ` <b class="g g-${GLYPH_CLASS[g]}">${g}</b>\u00A0`)
+const A_CUT = {
+  // The tip: a narrow shard from the apex's middle down to the counter (the mark's top fragment); its two sides are
+  // the two middle cracks.
+  v: [[42.5, 0], [46.4, 7.6], [50, 16.2], [53.8, 7.2], [57.5, 0]],
+  // Where they meet the counter (the polygons below go on from there).
+  mid: [[50, 16.2], [50, 16.2]],
+  // Across the legs, a little higher on the inside (the mark's shards end in a slope).
+  left: [[41.5, 40], [30, 41.6], [16.5, 43.6]],
+  right: [[58.5, 40], [70, 41.6], [83.5, 43.6]],
+}
+const poly = (pts) => `polygon(${pts.map(([x, y]) => `${x}% ${y}%`).join(', ')})`
+const A_PIECES = {
+  tip: poly([[40, -6], [60, -6], ...A_CUT.v.slice().reverse()]),
+  l: poly([[-12, -6], [40, -6], ...A_CUT.v.slice(1, 3), ...A_CUT.mid.slice(1), [50.4, 40], ...A_CUT.left, [-12, 43.6]]),
+  r: poly([[112, -6], [60, -6], ...A_CUT.v.slice(2, 4).reverse(), ...A_CUT.mid.slice(1), [50.4, 40], ...A_CUT.right, [112, 43.6]]),
+  trunk: poly([[-12, 43.6], ...A_CUT.left.slice().reverse(), [50, 40], ...A_CUT.right, [112, 43.6], [112, 112], [-12, 112]]),
+}
+function crackedA() {
+  const Y = 1.715 // the SVG keeps the letter box's proportions (100 × 171.5), so strokes and dashes are not distorted
+  const line = (cls, pts) => `<polyline class="${cls}" points="${pts.map(([x, y]) => `${x},${(y * Y).toFixed(1)}`).join(' ')}" pathLength="1"/>`
+  const pieces = Object.entries(A_PIECES).map(([k, clip]) => `<span class="a-piece a-${k}" style="clip-path:${clip}" aria-hidden="true">A</span>`).join('')
+  return `<span class="a-wrap"><span class="a-letter">A</span>${pieces}<svg class="a-crack" viewBox="0 0 100 171.5" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+      ${line('k-mid', A_CUT.v.slice(0, 3))}${line('k-v2', A_CUT.v.slice(2).reverse())}${line('k-l', A_CUT.left.slice().reverse())}${line('k-r', A_CUT.right.slice().reverse())}
+    </svg></span>`
+}
 
-const W = 1000
-const H = 200
-const x = (min) => (min / GAME_MIN) * W
-const y = (gold) => ((GOLD_MAX - gold) / (GOLD_MAX - GOLD_MIN)) * H
-const pct = (min) => `${((min / GAME_MIN) * 100).toFixed(2)}%`
-
-function example(c) {
+function hero(c, ctx) {
   const L = c.lang
-  const e = c.example
-  const path = CURVE.map(([m, g], i) => `${i ? 'L' : 'M'}${x(m).toFixed(1)} ${y(g).toFixed(1)}`).join(' ')
-  const markers = MOMENTS.map((m) => `<line x1="${x(m.min).toFixed(1)}" x2="${x(m.min).toFixed(1)}" y1="0" y2="${H}" class="mk"/>`).join('')
-  const chrono = [...MOMENTS].sort((a, b) => a.min - b.min)
-  const gold = (n) => `−${num(n, c.locale)}\u00A0g`
-  return `<figure class="game" aria-labelledby="game-title">
-      <figcaption class="game-head">
-        <span id="game-title" class="game-title">${tx(e.game, L)}</span>
-        <span class="game-tag">${tx(e.label, L)}</span>
-      </figcaption>
-      <div class="curve" aria-hidden="true">
-        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" focusable="false">
-          <line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="zero"/>
-          ${markers}
-          <path d="${path}" class="line"/>
-        </svg>
-        ${chrono.map((m) => `<span class="pin pin-${SEV[m.sev]}" style="--x:${pct(m.min)}">${GLYPH[m.sev]}</span><span class="pin-at" style="--x:${pct(m.min)}">${m.at}</span>`).join('')}
-      </div>
-      <p class="vh">${tx(e.curveText, L)}</p>
-      <ol class="moments">
-        ${MOMENTS.map((m, i) => `<li class="moment">
-          <span class="m-at">${m.at}</span>
-          <span class="m-glyph m-${SEV[m.sev]}" aria-hidden="true">${GLYPH[m.sev]}</span><span class="vh">${tx(e.words[SEV[m.sev]], L)} :</span>
-          <span class="m-fact">${tx(e.moments[i], L)}</span>
-          <span class="m-cost">${gold(m.cost)}</span>
-          <span class="m-clip" aria-hidden="true">${tx(e.clip, L)}</span>
-        </li>`).join('\n        ')}
-      </ol>
-    </figure>`
+  const T = (s) => tx(s, L)
+  const h = c.hero
+  return `<section class="v3-hero" id="top" aria-labelledby="h-hero" data-hero>
+  <div class="v3-hero-in">
+    <div class="v3-lockup">
+      <p class="v3-mantra" aria-hidden="true"><span class="m-left" data-aura="left">${spread(h.left)}</span><span class="m-right" data-aura="right">${spread(h.right)}</span></p>
+      <h1 id="h-hero" class="v3-word" data-aura="center"><span class="vh">${T(h.name)}</span><span class="v3-letters" aria-hidden="true">${crackedA()}<span>S</span><span>C</span><span>E</span><span>N</span><span>D</span></span></h1>
+      <p class="v3-repeat" aria-hidden="true" data-aura="center">${spread(h.repeat)}</p>
+      <p class="vh">${T(h.left)}, ${T(h.right)}, ${T(h.repeat)}.</p>
+    </div>
+    <p class="v3-lead">${T(h.lead)}</p>
+    <div class="v3-actions">
+      <a class="v3-btn v3-btn-gold" data-download href="${esc(ctx.urls.download)}">${T(c.download.cta)}</a>
+      <a class="v3-btn v3-btn-ghost" href="#${esc(demoCopy[L].id)}">${T(h.demo)}</a>
+    </div>
+    <p class="v3-note"><span>v<span data-version>${esc(ctx.release.version)}</span></span> · ${T(h.note)} <a href="#${esc(c.access.id)}">${T(c.navbar.access)}</a></p>
+  </div>
+  <div class="v3-hero-foot" aria-hidden="true"><span>${T(h.foot[0])}</span><span>${T(h.foot[1])}</span></div>
+</section>`
+}
+
+/** Title in two parts: the second one in gold (the mockup's <em>). */
+const title = (id, [a, b], L) => `<h2 class="v3-title" id="${id}">${tx(a, L)} <em>${tx(b, L)}</em></h2>`
+
+/** The three real cards (.harness/_sitecards.mjs captures). Not lazy: Chromium never starts a lazy image inside a 3D-turned face. */
+function cards(t, L) {
+  return `<div class="v3-cards" role="group" aria-labelledby="h-cards">
+        <p class="v3-cards-title" id="h-cards">${tx(t.cardsTitle, L)} <span>${tx(t.cardsHint, L)}</span></p>
+        <ul class="v3-card-row">
+          ${t.cards.map(([id, label, front, back], i) => {
+            const [w, h] = SIZES[`card-${id}-front-${L}`]
+            return `<li class="v3-card-cell" style="--i:${i}; --r:${[-14, 10, 17][i]}deg">
+            <button type="button" class="v3-card" data-flip aria-pressed="false" style="--ar:${w} / ${h}">
+              <span class="vh">${tx(label, L)} · ${tx(t.flip, L)}</span>
+              <span class="v3-card-in">
+                <span class="v3-face v3-front">${img(`card-${id}-front-${L}`, front, { lazy: false })}</span>
+                <span class="v3-face v3-back">${img(`card-${id}-back-${L}`, back, { lazy: false })}</span>
+              </span>
+            </button>
+            <span class="v3-card-label" aria-hidden="true">${tx(label, L)}</span>
+          </li>`
+          }).join('\n          ')}
+        </ul>
+      </div>`
 }
 
 export function home(c, ctx) {
   const L = c.lang
   const T = (s) => tx(s, L)
-  const R = (s) => rich(s, L)
-  const h = c.hero
+  const F = c.features
+  const d = demoCopy[L]
+  const href = `/demo/?lang=${L}`
 
-  const hero = `<section class="hero" aria-labelledby="h-hero">
-  <div class="wrap">
-    <h1 id="h-hero">${h.title.map((s) => `<span class="ln">${T(s).replace(/(\S+-\S+)/g, '<span class="nw">$1</span>')}</span>`).join(' ')}</h1>
-    <p class="hero-lead">${T(h.lead)}</p>
-    <div class="hero-cta">
-      <a class="btn btn-primary" href="#${esc(c.access.id)}">${T(c.navbar.access)}</a>
-      <a class="hero-link" href="#${esc(c.example.id)}">${T(h.secondary)}</a>
+  const plan = `<section class="v3-sec v3-s1" id="${esc(F.id)}" aria-labelledby="h-plan">
+  <div class="v3-in v3-split">
+    <div class="v3-text">
+      <p class="v3-kicker">${T(F.plan.kicker)}</p>
+      ${title('h-plan', F.plan.title, L)}
+      <p class="v3-sec-lead">${T(F.plan.lead)}</p>
     </div>
-    <p class="hero-facts">${h.facts.map((f) => `<span>${R(f)}</span>`).join('<span aria-hidden="true"> · </span>')} <a href="#${esc(c.faq.id)}">${T(h.factsLink)}</a></p>
+    ${screen('bilan', L, F.plan.alt)}
   </div>
 </section>`
 
-  const how = `<section class="sec sec-art sec-art--planning" id="${esc(c.how.id)}" aria-labelledby="h-how">
-  <div class="wrap">
-    <h2 id="h-how">${T(c.how.title)}</h2>
-    <ol class="steps">
-      ${c.how.steps.map(([title, text], i) => `<li><span class="step-n" aria-hidden="true">${i + 1}</span><h3>${T(title)}</h3><p>${glyphs(T(text))}</p></li>`).join('\n      ')}
-    </ol>
+  const session = `<section class="v3-sec v3-s2" aria-labelledby="h-session">
+  <div class="v3-in v3-split v3-flip">
+    <div class="v3-text">
+      <p class="v3-kicker">${T(F.session.kicker)}</p>
+      ${title('h-session', F.session.title, L)}
+      <p class="v3-sec-lead">${T(F.session.lead)}</p>
+    </div>
+    ${screen('session', L, F.session.alt)}
   </div>
 </section>`
 
-  // The annotated line: one feature of the review (DECISIONS 30/11), shown on an invented game until a real capture.
-  const review = `<section class="sec sec-art sec-art--revue" id="${esc(c.example.id)}" aria-labelledby="h-example">
-  <div class="wrap">
-    <h2 id="h-example">${T(c.example.title)}</h2>
-    <p class="sec-lead">${T(c.example.lead)}</p>
-    ${example(c)}
+  // Master Yi: anchored to the section's left and bottom edges, which hide his two cut edges (the rope, the blade).
+  const [yw, yh] = SIZES.yi
+  const review = `<section class="v3-sec v3-s22" aria-labelledby="h-review">
+  <div class="v3-champ v3-yi" aria-hidden="true">${img('yi', '', { cls: 'v3-champ-img' })}</div>
+  <div class="v3-in v3-review">
+    <div class="v3-text">
+      <p class="v3-kicker">${T(F.review.kicker)}</p>
+      ${title('h-review', F.review.title, L)}
+      <p class="v3-sec-lead">${T(F.review.lead)}</p>
+    </div>
+    <figure class="v3-shot v3-shot-panel">${img(`screen-review-${L}`, F.review.alt)}</figure>
+  </div>
+</section>`.replace('<div class="v3-champ v3-yi"', `<div class="v3-champ v3-yi" style="--cw:${yw}px; --ch:${yh}px"`)
+
+  const track = `<section class="v3-sec v3-s3" aria-labelledby="h-track">
+  <div class="v3-in">
+    <div class="v3-text v3-text-wide">
+      <p class="v3-kicker">${T(F.track.kicker)}</p>
+      ${title('h-track', F.track.title, L)}
+      <p class="v3-sec-lead">${T(F.track.lead)}</p>
+    </div>
+    <div class="v3-pair">
+      <figure class="v3-shot">${img(`screen-mistakes-${L}`, F.track.labAlt, { sizes: '(min-width: 64rem) 38rem, 100vw', small: `screen-mistakes-${L}-760` })}<figcaption>${T(F.track.lab)}</figcaption></figure>
+      <figure class="v3-shot">${img(`screen-habits-${L}`, F.track.habitsAlt, { sizes: '(min-width: 64rem) 38rem, 100vw', small: `screen-habits-${L}-760` })}<figcaption>${T(F.track.habits)}</figcaption></figure>
+    </div>
   </div>
 </section>`
 
-  // The framework for players who have never reviewed (DECISIONS 30/11).
-  const method = `<section class="sec sec-art sec-art--stats" id="${esc(c.method.id)}" aria-labelledby="h-method">
-  <div class="wrap narrow">
-    <h2 id="h-method">${T(c.method.title)}</h2>
-    <p class="sec-lead">${T(c.method.lead)}</p>
-    <dl class="ledger ledger-wide">
-      ${c.method.rows.map(([k, v]) => `<div><dt>${T(k)}</dt><dd>${T(v)}</dd></div>`).join('\n      ')}
-    </dl>
+  const team = `<section class="v3-sec v3-s4" aria-labelledby="h-team">
+  <div class="v3-in v3-team">
+    <div class="v3-split">
+      <div class="v3-text">
+        <p class="v3-kicker">${T(F.team.kicker)}</p>
+        ${title('h-team', F.team.title, L)}
+        <p class="v3-sec-lead">${T(F.team.lead)}</p>
+      </div>
+      ${screen('teamfollow', L, F.team.shotAlt)}
+    </div>
+    ${cards(F.team, L)}
   </div>
 </section>`
 
-  const teams = `<section class="sec sec-art sec-art--equipe" id="${esc(c.teams.id)}" aria-labelledby="h-teams">
-  <div class="wrap narrow">
-    <h2 id="h-teams">${T(c.teams.title)}</h2>
-    <p class="sec-lead">${T(c.teams.lead)}</p>
-    <dl class="ledger">
-      ${c.teams.rows.map(([k, v]) => `<div><dt>${T(k)}</dt><dd>${T(v)}</dd></div>`).join('\n      ')}
-    </dl>
-    <p class="sec-more"><a href="${esc(ctx.webApp)}">${T(c.teams.webApp)}</a></p>
+  // Viktor (Viktor_14, the user's pick 10/12) under the demo screen: the splash's crowd is cut away at his waist, and that
+  // straight cut stands on the section's bottom edge. Text left; screen and Viktor right; one column on phones.
+  const demo = `<section class="v3-sec v3-s5" id="${esc(d.id)}" aria-labelledby="h-demo">
+  <div class="v3-in v3-demo">
+    <div class="v3-demo-text">
+      <p class="v3-kicker">${T(d.kicker)}</p>
+      <h2 class="v3-title" id="h-demo">${T(d.title)}</h2>
+      <p class="v3-sec-lead">${T(d.lead)}</p>
+      <p class="v3-demo-foot"><a href="${esc(href)}" target="_blank" rel="noopener">${T(d.full)}</a> · ${T(d.note)}</p>
+    </div>
+    <div class="v3-demo-side">
+      <div class="demo-stage v3-demo-stage" data-demo data-src="${esc(href)}" data-title="${esc(T(d.frameTitle))}" data-close="${esc(T(d.close))}">
+        <div class="demo-face">${img(`screen-dashfull-${L}`, d.preview, { cls: 'v3-demo-preview', sizes: '(min-width: 64rem) 40rem, 100vw', small: `screen-dashfull-${L}-760` })}
+          <a class="v3-btn v3-btn-gold v3-demo-go" href="${esc(href)}" data-demo-launch>${T(d.launch)}</a>
+        </div>
+      </div>
+      <div class="v3-champ v3-viktor" aria-hidden="true" style="--cw:${SIZES.viktor[0]}px">${img('viktor', '', { cls: 'v3-champ-img' })}</div>
+    </div>
   </div>
 </section>`
 
-  // The real app on fictional data, opened on demand (docs/contracts/site-demo.md, DECISIONS 30/11).
-  return { main: [hero, how, review, demoSection(c.lang), method, teams].join('\n') }
+  return { main: [hero(c, ctx), plan, session, review, track, team, demo].join('\n') }
 }
 
-/** The questions, after the access form (mockup order). Answers stay visible: they are the reassurance (R57). */
+/** The questions, after the access form. Answers stay visible: they are the reassurance (R57). */
 export function faqSection(c) {
   const L = c.lang
-  return `<section class="sec" id="${esc(c.faq.id)}" aria-labelledby="h-faq">
+  return `<section class="sec v3-faq" id="${esc(c.faq.id)}" aria-labelledby="h-faq">
   <div class="wrap">
     <h2 id="h-faq">${tx(c.faq.title, L)}</h2>
     <dl class="faq">

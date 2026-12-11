@@ -48,8 +48,11 @@ export type SpellSlot = (typeof SPELL_SLOTS)[number]
 
 export const MATCHUP_LIMITS = {
   recap: 160,
-  summoners: 60,
+  summoners: 120,
   buildField: 200,
+  /** Items per picked field (start 4, first reset and core 6). */
+  startItems: 4,
+  buildItems: 6,
   text: 1200,
   winconText: 600,
   lvl6Note: 120,
@@ -111,8 +114,17 @@ export interface MatchupContent {
   /** Who has the edge at level 6, and a word on why. */
   lvl6: Edge | null
   lvl6Note: string
+  /** Derived from summonerPicks (« Flash + Téléportation ou Barrière »), kept as text for exports and older cards. */
   summoners: string
-  build: { start: string; core: string; situational: string }
+  /**
+   * Chief 10/12 (user feedback): exactly two summoner spells (main) and up to two alternatives, each one optionally
+   * « à la place de » one of the two main spells (index 0 or 1). Data Dragon keys (« SummonerFlash »).
+   */
+  summonerPicks: SummonerPicks
+  /** start / firstBack / core: derived from buildItems (names, « + » or « → »), kept as text for exports; situational: free text. */
+  build: { start: string; firstBack: string; core: string; situational: string }
+  /** Chief 10/12: the items picked for the start, the first reset (« premier retour ») and the core build, Data Dragon ids. */
+  buildItems: BuildItems
   trades: string
   patterns: string
   timings: MatchupTiming[]
@@ -140,7 +152,7 @@ export interface MatchupRow {
 }
 
 export const emptyContent = (): MatchupContent => ({
-  recap: '', earlyPrio: null, lvl6: null, lvl6Note: '', summoners: '', build: { start: '', core: '', situational: '' }, trades: '', patterns: '',
+  recap: '', earlyPrio: null, lvl6: null, lvl6Note: '', summoners: '', summonerPicks: { main: [], alts: [] }, build: { start: '', firstBack: '', core: '', situational: '' }, buildItems: { start: [], firstBack: [], core: [] }, trades: '', patterns: '',
   timings: [], spells: [], watch: '', abuse: '', never: '', general: '', guides: [], skillOrder: [],
 })
 
@@ -162,7 +174,9 @@ export function normalizeContent(raw: unknown): MatchupContent {
     lvl6: (EDGES as readonly unknown[]).includes(o.lvl6) ? (o.lvl6 as Edge) : null,
     lvl6Note: oneLine(o.lvl6Note, L.lvl6Note),
     summoners: oneLine(o.summoners, L.summoners),
-    build: { start: oneLine(b.start, L.buildField), core: oneLine(b.core, L.buildField), situational: oneLine(b.situational, L.buildField) },
+    summonerPicks: normalizeSummonerPicks(o.summonerPicks),
+    build: { start: oneLine(b.start, L.buildField), firstBack: oneLine(b.firstBack, L.buildField), core: oneLine(b.core, L.buildField), situational: oneLine(b.situational, L.buildField) },
+    buildItems: normalizeBuildItems(o.buildItems),
     trades: str(o.trades, L.text),
     patterns: str(o.patterns, L.text),
     timings: (Array.isArray(o.timings) ? o.timings : []).slice(0, L.timings).map((t) => {
@@ -183,7 +197,7 @@ export function normalizeContent(raw: unknown): MatchupContent {
 
 /** True when the card holds nothing the player wrote (a verdict or a rune page alone count as something). */
 export function isContentEmpty(c: MatchupContent): boolean {
-  return !c.recap.trim() && !c.summoners.trim() && !c.build.start.trim() && !c.build.core.trim() && !c.build.situational.trim()
+  return !c.recap.trim() && !c.summoners.trim() && (c.summonerPicks?.main.length ?? 0) === 0 && !c.build.start.trim() && !(c.build.firstBack ?? '').trim() && !c.build.core.trim() && !c.build.situational.trim() && !buildItemsCount(c.buildItems)
     && !c.trades.trim() && !c.patterns.trim() && c.timings.length === 0 && c.spells.length === 0
     && !c.watch.trim() && !c.abuse.trim() && !c.never.trim() && !c.general.trim() && (c.guides ?? []).length === 0 && (c.skillOrder ?? []).length === 0 && !c.earlyPrio && !c.lvl6 && !c.lvl6Note.trim()
 }
@@ -194,7 +208,7 @@ export function completeness(row: Pick<MatchupRow, 'content' | 'runePageId'>): n
   return [
     !!c.recap.trim(),
     !!row.runePageId,
-    !!(c.build.start.trim() || c.build.core.trim() || c.build.situational.trim()),
+    !!(c.build.start.trim() || (c.build.firstBack ?? '').trim() || c.build.core.trim() || c.build.situational.trim() || buildItemsCount(c.buildItems)),
     !!(c.trades.trim() || c.patterns.trim() || c.general.trim()),
     c.timings.length > 0 || !!c.earlyPrio || !!c.lvl6,
     !!(c.spells.length || c.watch.trim() || c.abuse.trim() || c.never.trim()),
@@ -297,6 +311,9 @@ export interface RunePageInput {
   /** 9 ids, the client's order: keystone, 3 primary runes, 2 secondary runes, 3 shards. */
   perkIds: number[]
   note: string
+  /** Chief 10/12: a matchup variant — the build it was tweaked from, and the opponent it is for. Null: a build of its own. */
+  baseId?: string | null
+  opponent?: string | null
 }
 export interface RunePageRow extends RunePageInput { id: string; keystoneId: number; updatedAt: string }
 
@@ -332,6 +349,8 @@ export function normalizeRunePage(p: RunePageInput): RunePageInput {
     subStyleId: p.subStyleId,
     perkIds: p.perkIds.slice(0, 9),
     note: str(p.note, MATCHUP_LIMITS.runeNote),
+    baseId: typeof p.baseId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(p.baseId) ? p.baseId : null,
+    opponent: isChampionKey(p.opponent) ? p.opponent : null,
   }
 }
 
@@ -402,9 +421,11 @@ export function pickChampSelectPage(
     if (distinct.size === 1) return { page: byId.get(hits[0].runePageId as string) as RunePageRow, reason: 'matchup', opponent: hits.length === 1 ? hits[0].opponent : undefined }
   }
   const recent = (list: RunePageRow[]) => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-  const laneHit = lane ? recent(pages.filter((p) => p.champion === champion && p.lane === lane)) : undefined
+  // Variants belong to one matchup: they are picked through that matchup's card only, never as the lane's default.
+  const own = pages.filter((p) => !isVariant(p))
+  const laneHit = lane ? recent(own.filter((p) => p.champion === champion && p.lane === lane)) : undefined
   if (laneHit) return { page: laneHit, reason: 'lane' }
-  const champHit = recent(pages.filter((p) => p.champion === champion))
+  const champHit = recent(own.filter((p) => p.champion === champion))
   return champHit ? { page: champHit, reason: 'champion' } : null
 }
 
@@ -490,4 +511,188 @@ export function skillPriority(order: readonly SkillKey[]): Array<'Q' | 'W' | 'E'
   const points = (k: SkillKey) => order.filter((x) => x === k).length
   const first = (k: SkillKey) => { const i = order.indexOf(k); return i < 0 ? Infinity : i }
   return order.length === 0 ? [] : [...basics].sort((a, b) => maxedAt(a) - maxedAt(b) || points(b) - points(a) || first(a) - first(b))
+}
+
+// ── Summoner spells (Chief 10/12: 2 spells, then up to 2 alternatives) ───────────────────────────────────────────
+
+export interface SummonerAlt { key: string; replaces: 0 | 1 | null }
+export interface SummonerPicks { main: string[]; alts: SummonerAlt[] }
+export const SUMMONER_KEY = /^Summoner[A-Za-z]{2,30}$/
+
+/** Stored picks → valid picks: 2 distinct main spells at most, 2 distinct alternatives not among them, « replaces » 0 / 1 / null. */
+export function normalizeSummonerPicks(raw: unknown): SummonerPicks {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const main: string[] = []
+  for (const k of Array.isArray(o.main) ? o.main : []) if (typeof k === 'string' && SUMMONER_KEY.test(k) && !main.includes(k) && main.length < 2) main.push(k)
+  const alts: SummonerAlt[] = []
+  for (const a of Array.isArray(o.alts) ? o.alts : []) {
+    const x = a && typeof a === 'object' ? (a as Record<string, unknown>) : {}
+    const key = x.key
+    if (typeof key !== 'string' || !SUMMONER_KEY.test(key) || main.includes(key) || alts.some((y) => y.key === key) || alts.length >= 2) continue
+    const r = x.replaces === 0 || x.replaces === 1 ? x.replaces : null
+    alts.push({ key, replaces: r != null && r < main.length ? r : null })
+  }
+  // Alternatives only make sense next to two main spells.
+  return { main, alts: main.length === 2 ? alts : [] }
+}
+
+/** Adds a spell: to the main pair while it has fewer than two, then as an alternative (4 in total at most). */
+export function addSummoner(p: SummonerPicks, key: string): SummonerPicks {
+  if (!SUMMONER_KEY.test(key) || p.main.includes(key) || p.alts.some((a) => a.key === key)) return p
+  if (p.main.length < 2) return { main: [...p.main, key], alts: p.alts }
+  if (p.alts.length < 2) return { main: p.main, alts: [...p.alts, { key, replaces: null }] }
+  return p
+}
+
+/** Removes a spell; removing a main spell promotes the first alternative in its place. */
+export function removeSummoner(p: SummonerPicks, key: string): SummonerPicks {
+  const i = p.main.indexOf(key)
+  if (i >= 0) {
+    const main = p.main.filter((k) => k !== key)
+    const [first, ...rest] = p.alts
+    if (first) main.splice(i, 0, first.key)
+    return normalizeSummonerPicks({ main, alts: first ? rest.map((a) => ({ ...a, replaces: a.replaces === i ? null : a.replaces })) : p.alts.map((a) => ({ ...a, replaces: null })) })
+  }
+  return { main: p.main, alts: p.alts.filter((a) => a.key !== key) }
+}
+
+/** « Flash + Téléportation ou Barrière (à la place de Téléportation) » — the text kept in `summoners` and exported. */
+export function summonerText(p: SummonerPicks, nameOf: (key: string) => string, words: { or: string; insteadOf: string } = { or: 'ou', insteadOf: 'à la place de' }): string {
+  const main = p.main.map(nameOf).join(' + ')
+  const alts = p.alts.map((a) => `${nameOf(a.key)}${a.replaces != null && p.main[a.replaces] ? ` (${words.insteadOf} ${nameOf(p.main[a.replaces])})` : ''}`)
+  return [main, ...alts].filter(Boolean).join(` ${words.or} `).slice(0, MATCHUP_LIMITS.summoners)
+}
+
+// ── Rune build variants (Chief 10/12: « une variante liée au build de base, pour ce matchup seulement ») ────────────
+
+export const isVariant = (p: Pick<RunePageRow, 'baseId'>): boolean => !!p.baseId
+
+/** The page a card uses, the build it varies (when it is a variant and the base still exists), and whether it is one. */
+export function resolveMatchupPage(card: Pick<MatchupRow, 'runePageId'> | null, pages: readonly RunePageRow[]): { page: RunePageRow; base: RunePageRow | null; variant: boolean } | null {
+  const page = card?.runePageId ? pages.find((p) => p.id === card.runePageId) : undefined
+  if (!page) return null
+  const base = page.baseId ? pages.find((p) => p.id === page.baseId) ?? null : null
+  return { page, base, variant: isVariant(page) }
+}
+
+/** What a variant changes from its base: the parts of the page that differ. */
+export type PagePart = 'keystone' | 'primary' | 'secondary' | 'shards'
+export function variantDiff(base: Pick<RunePageRow, 'perkIds' | 'primaryStyleId' | 'subStyleId'>, v: Pick<RunePageRow, 'perkIds' | 'primaryStyleId' | 'subStyleId'>): PagePart[] {
+  const eq = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i])
+  const out: PagePart[] = []
+  if (base.perkIds[0] !== v.perkIds[0] || base.primaryStyleId !== v.primaryStyleId) out.push('keystone')
+  if (!eq(base.perkIds.slice(1, 4), v.perkIds.slice(1, 4))) out.push('primary')
+  if (base.subStyleId !== v.subStyleId || !eq(base.perkIds.slice(4, 6), v.perkIds.slice(4, 6))) out.push('secondary')
+  if (!eq(base.perkIds.slice(6, 9), v.perkIds.slice(6, 9))) out.push('shards')
+  return out
+}
+
+/**
+ * The pages a matchup card may pick: every build of its own, and the variants made for this very matchup (champion,
+ * lane, opponent) — another matchup's variants stay out of the list.
+ */
+export function pagesForMatchup(pages: readonly RunePageRow[], champion: string, lane: Lane, opponent: string): RunePageRow[] {
+  return pages.filter((p) => !isVariant(p) || (p.opponent === opponent && (p.champion == null || p.champion === champion) && (p.lane == null || p.lane === lane)))
+}
+
+/** A new variant of `base` for one matchup (the editor then changes what it needs). */
+export function variantOf(base: RunePageRow, champion: string, lane: Lane, opponent: string, opponentName: string): RunePageInput & { id: null } {
+  return {
+    id: null, name: `${base.name} vs ${opponentName}`.slice(0, MATCHUP_LIMITS.runeName), champion, lane,
+    primaryStyleId: base.primaryStyleId, subStyleId: base.subStyleId, perkIds: [...base.perkIds], note: base.note,
+    baseId: base.id, opponent,
+  }
+}
+
+/**
+ * « Appliquer à tous les matchups »: the base build takes the variant's runes, every card using the variant goes back
+ * to the base, and the variant is removed. Null when the variant has no base any more.
+ */
+export function applyVariantPlan(variantId: string, pages: readonly RunePageRow[], rows: readonly MatchupRow[]): { base: RunePageRow; deleteId: string; cards: string[] } | null {
+  const v = pages.find((p) => p.id === variantId)
+  const base = v?.baseId ? pages.find((p) => p.id === v.baseId) : undefined
+  if (!v || !base) return null
+  return {
+    base: { ...base, primaryStyleId: v.primaryStyleId, subStyleId: v.subStyleId, perkIds: [...v.perkIds], keystoneId: v.perkIds[0] ?? base.keystoneId },
+    deleteId: v.id,
+    cards: rows.filter((r) => r.runePageId === v.id).map((r) => r.id),
+  }
+}
+
+// ── Picked build items (Chief 10/12: icon picker with class filters, « premier retour ») ─────────────────────────
+
+export interface BuildItems { start: number[]; firstBack: number[]; core: number[] }
+export type BuildSlot = keyof BuildItems
+const itemId = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1000 && (v as number) <= 999_999
+
+/** Stored ids → valid ids: the start may repeat an item (two potions), the first reset and the core do not. */
+export function normalizeBuildItems(raw: unknown): BuildItems {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const list = (v: unknown, max: number, unique: boolean) => {
+    const out: number[] = []
+    for (const x of Array.isArray(v) ? v : []) if (itemId(x) && (!unique || !out.includes(x)) && out.length < max) out.push(x)
+    return out
+  }
+  return { start: list(o.start, MATCHUP_LIMITS.startItems, false), firstBack: list(o.firstBack, MATCHUP_LIMITS.buildItems, true), core: list(o.core, MATCHUP_LIMITS.buildItems, true) }
+}
+export const buildItemsCount = (b: BuildItems | undefined): number => (b ? b.start.length + b.firstBack.length + b.core.length : 0)
+
+/** Adds an item to a field (at most 4 at the start, 6 elsewhere; no repeat but at the start). */
+export function addBuildItem(b: BuildItems, slot: BuildSlot, id: number): BuildItems {
+  return normalizeBuildItems({ ...b, [slot]: [...b[slot], id] })
+}
+export function removeBuildItemAt(b: BuildItems, slot: BuildSlot, index: number): BuildItems {
+  return { ...b, [slot]: b[slot].filter((_, i) => i !== index) }
+}
+/** Moves an item one place left (-1) or right (+1) in its field (the core's order matters). */
+export function moveBuildItem(b: BuildItems, slot: BuildSlot, index: number, dir: -1 | 1): BuildItems {
+  const l = [...b[slot]]
+  const j = index + dir
+  if (j < 0 || j >= l.length) return b
+  ;[l[index], l[j]] = [l[j], l[index]]
+  return { ...b, [slot]: l }
+}
+/** The text kept in build.<slot>: « Doran's Shield + Health Potion » (start, first reset) or « A → B → C » (core). */
+export function buildItemsText(ids: readonly number[], slot: BuildSlot, nameOf: (id: number) => string): string {
+  return ids.map(nameOf).join(slot === 'core' ? ' → ' : ' + ').slice(0, MATCHUP_LIMITS.buildField)
+}
+
+// ── Less typing (user 10/12: « le remplir en faisant le moins d'effort possible ») ───────────────────────────────
+
+/**
+ * A new card starts from the player's most recent card of the same champion and lane: its runes (unless they were a
+ * variant made for another matchup), summoners, items and skill order — what rarely changes from one matchup to the
+ * next. The matchup-specific parts (recap, trades, timings…) stay empty. Null when there is nothing to start from.
+ */
+export function prefillFromLastCard(rows: readonly MatchupRow[], pages: readonly RunePageRow[], champion: string, lane: Lane, opponent: string): { from: string; runePageId: string | null; content: MatchupContent } | null {
+  const mine = rows
+    .filter((r) => r.champion === champion && r.lane === lane && r.opponent !== opponent)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const has = (r: MatchupRow) => !!r.runePageId || r.content.summonerPicks.main.length > 0 || buildItemsCount(r.content.buildItems) > 0 || r.content.skillOrder.length > 0
+  const src = mine.find(has)
+  if (!src) return null
+  const page = src.runePageId ? pages.find((p) => p.id === src.runePageId) : undefined
+  // Another matchup's variant: start from the build it varies instead.
+  const runePageId = page ? (page.baseId ? (pages.some((p) => p.id === page.baseId) ? page.baseId : null) : page.id) : null
+  const c = src.content
+  return {
+    from: src.opponent,
+    runePageId: runePageId ?? null,
+    content: {
+      ...emptyContent(),
+      summoners: c.summoners, summonerPicks: c.summonerPicks,
+      build: { start: c.build.start, firstBack: c.build.firstBack, core: c.build.core, situational: '' },
+      buildItems: c.buildItems, skillOrder: c.skillOrder,
+    },
+  }
+}
+
+/** Which of the sheet's four steps hold something (the tabs' check marks). */
+export function stepsFilled(c: MatchupContent, runePageId: string | null): { essentials: boolean; build: boolean; lane: boolean; wincon: boolean } {
+  return {
+    essentials: !!(c.recap.trim() || c.earlyPrio || c.lvl6 || runePageId || c.summonerPicks.main.length || c.general.trim()),
+    build: buildItemsCount(c.buildItems) > 0 || !!(c.build.situational.trim() || c.skillOrder.length || c.trades.trim()),
+    lane: !!(c.patterns.trim() || c.timings.length),
+    wincon: !!(c.spells.length || c.watch.trim() || c.abuse.trim() || c.never.trim() || c.guides.length),
+  }
 }

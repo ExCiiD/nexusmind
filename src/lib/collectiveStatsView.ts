@@ -241,6 +241,8 @@ export type ViewStats = {
   games?: import('./teamRecapCore').TeamGameRecord[]
   rolesPlayed?: Record<string, Array<{ role: string; games: number }>>
   allSheets?: SessionSheets | null
+  /** v2.0 feedback: the sheets over the window before (7 d / 30 d), for the team Empreinte. */
+  previousAllSheets?: SessionSheets | null
 }
 
 interface LotWeek { from: number; games: number; wins: number; kda: number | null; goldPerMin?: number | null; visionPerGame?: number | null }
@@ -258,6 +260,7 @@ export function fromCollective(res: {
   games?: import('./teamRecapCore').TeamGameRecord[]
   rolesPlayed?: Record<string, Array<{ role: string; games: number }>>
   allSheets?: SessionSheets | null
+  previousAllSheets?: SessionSheets | null
 }): ViewStats {
   const prev = res.previousTeam && res.previousTeam.games > 0 ? res.previousTeam : null
   return {
@@ -272,7 +275,7 @@ export function fromCollective(res: {
     sessionSheets: res.sessionSheets ?? null,
     previousSessionSheets: res.previousSessionSheets ?? null,
     withoutFlex: res.withoutFlex ? fromCollective(res.withoutFlex) : null,
-    games: res.games, rolesPlayed: res.rolesPlayed, allSheets: res.allSheets ?? null,
+    games: res.games, rolesPlayed: res.rolesPlayed, allSheets: res.allSheets ?? null, previousAllSheets: res.previousAllSheets ?? null,
   }
 }
 

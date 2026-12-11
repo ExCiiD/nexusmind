@@ -27,7 +27,8 @@ export const PLATFORM = `
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
+  -- email_confirmed_at: Supabase has it, and 20261211100000 puts a trigger on it (audit beta.2 I15).
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now(), email_confirmed_at timestamptz);
   create function auth.uid() returns uuid language sql stable as $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
   create function auth.role() returns text language sql stable as $f$ select nullif(current_setting('request.jwt.claim.role', true), '') $f$;
   create function auth.jwt() returns jsonb language sql stable as $f$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $f$;

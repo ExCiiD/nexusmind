@@ -1,0 +1,267 @@
+/*
+ * Vitrine v3 (DECISIONS 10/12 « Site vitrine refait », mockup docs/design/refonte-v3-mockups/vitrine-ascend-complete.html):
+ * obsidian and gold. Loaded after base.css and layout.css; every page wears it (body.v3), so the legal pages, the
+ * access form and the questions take the same palette through the tokens. The fonts stay self-hosted (CSP font-src
+ * 'self'): the mockup's Chakra Petch (Google Fonts) becomes Sofia Sans Condensed, its mono kickers become tracked
+ * condensed capitals.
+ */
+body.v3 {
+  --ground: #06080E;
+  --surface: #0D111C;
+  --raised: #151B2A;
+  --rule: #252C3B;
+  --rule-strong: #3A4357;
+  --field: #8C96AA;
+  --text-low: #9AA3B6;
+  --text: #C3CAD8;
+  --text-hi: #F5F7FC;
+  --accent: #F8D98B;
+  --on-accent: #06080E;
+  --gold: #E5A93C;
+  --gold-lo: #B87B1E;
+  --mint: #2EE0A5;
+  --v3-bg-2: #070A12;
+  --v3-line-gold: rgba(229, 169, 60, 0.28);
+  --v3-max: 77.5rem;
+  --v3-pad: clamp(1rem, 5vw, 4.5rem);
+  background: var(--ground);
+}
+body.v3 .wrap { max-width: calc(var(--v3-max) + 2 * var(--v3-pad)); padding-inline: var(--v3-pad); }
+html { scroll-padding-top: 4.5rem; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.v3-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.875rem; padding: 0.75rem 1.75rem; border-radius: 4px; font: 700 0.9375rem/1.2 var(--sans); text-decoration: none; white-space: nowrap; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+.v3-btn:hover { text-decoration: none; }
+.v3-btn:active { transform: scale(0.97); }
+.v3-btn-gold { background: linear-gradient(135deg, #F8D98B 0%, #E5A93C 52%, #C9861E 100%); color: #06080E; box-shadow: 0 10px 28px rgba(229, 169, 60, 0.22); }
+.v3-btn-gold:hover { color: #06080E; box-shadow: 0 14px 34px rgba(229, 169, 60, 0.32); }
+.v3-btn-ghost { border: 1px solid rgba(229, 169, 60, 0.4); background: rgba(10, 13, 22, 0.55); color: var(--accent); font-weight: 600; }
+.v3-btn-ghost:hover { border-color: var(--accent); background: rgba(229, 169, 60, 0.08); color: var(--accent); }
+.v3-btn-sm { min-height: 2.375rem; padding: 0.5rem 1.125rem; font-size: 0.875rem; }
+
+/* ── Top bar ─────────────────────────────────────────────────────────── */
+.v3 .top { background: rgba(6, 8, 14, 0.82); border-bottom: 1px solid rgba(229, 169, 60, 0.16); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.v3 .top-in { max-width: calc(var(--v3-max) + 2 * var(--v3-pad)); padding-inline: var(--v3-pad); height: 4.25rem; }
+.v3 .brand { font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 1.375rem; }
+.v3 .top-nav a { color: var(--text-low); font: 700 0.8125rem/1 var(--condensed); letter-spacing: 0.14em; text-transform: uppercase; }
+.v3 .top-nav a:hover { color: var(--accent); }
+.v3 .top-login { color: var(--text); font-weight: 600; font-size: 0.875rem; }
+.v3 .top-login:hover { color: var(--text-hi); }
+.v3 .top-login-m { display: none; }
+
+/* ── Hero: REACH YOUR CEILING / BREAKTHROUGH, ASCEND, REPEAT ─────────── */
+.v3-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: calc(100svh - 4.25rem); padding: clamp(2.5rem, 6vh, 4.5rem) var(--v3-pad) 1.5rem; overflow: hidden;
+  background: radial-gradient(ellipse 50% 42% at 50% 46%, rgba(229, 169, 60, 0.13), transparent 70%), radial-gradient(circle at 50% 48%, rgba(20, 26, 44, 0.9) 0%, #06080E 78%); }
+.v3-hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 400ms ease; }
+.v3-hero[data-hover='left']::after { opacity: 1; background: radial-gradient(ellipse 34% 30% at 32% 38%, rgba(248, 217, 139, 0.12), transparent 72%); }
+.v3-hero[data-hover='right']::after { opacity: 1; background: radial-gradient(ellipse 34% 30% at 68% 38%, rgba(248, 217, 139, 0.12), transparent 72%); }
+.v3-hero[data-hover='center']::after { opacity: 1; background: radial-gradient(ellipse 44% 34% at 50% 50%, rgba(248, 217, 139, 0.13), transparent 72%); }
+.v3-hero-in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.v3-lockup { width: min(57.5rem, 100%); display: flex; flex-direction: column; align-items: center; }
+.v3-mantra { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(1.25rem, 4.4vw, 4rem); width: 100%; margin-bottom: clamp(0.625rem, 1.4vw, 1.125rem); color: var(--gold); font: 600 clamp(0.75rem, 2vw, 1.75rem)/1 var(--condensed); }
+.v3-mantra > span, .v3-repeat { display: flex; justify-content: space-between; align-items: baseline; transition: color 280ms ease, transform 320ms var(--ease-out); }
+.v3-mantra .sp { width: 0.45em; }
+.v3-mantra > span:hover { color: #FFF6E0; transform: translateY(-3px); }
+.v3-word { display: block; width: 100%; font: 900 clamp(5.25rem, 13vw, 11.5rem)/0.82 var(--display); letter-spacing: 0; cursor: default; }
+.v3-letters { display: flex; justify-content: space-between; align-items: baseline; }
+.v3-letters > span:not(.a-wrap), .a-letter { display: inline-block; background: linear-gradient(180deg, #FFF9EB 10%, #F4CA73 54%, #D29027 94%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.v3-repeat { width: max(42%, 11rem); margin-top: clamp(1rem, 2vw, 1.625rem); color: #D2D8E6; font: 600 clamp(0.875rem, 2vw, 1.6875rem)/1 var(--condensed); }
+.v3-repeat:hover { color: #FFF6E0; }
+.v3-lead { max-width: 34rem; margin-top: clamp(1.75rem, 4vh, 2.5rem); font-size: clamp(1rem, 1.3vw, 1.125rem); line-height: 1.6; color: var(--text); }
+.v3-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.875rem; margin-top: 1.75rem; }
+.v3-note { margin-top: 1rem; font-size: 0.8125rem; color: var(--text-low); }
+.v3-note a { font-weight: 600; }
+.v3-hero-foot { display: flex; justify-content: space-between; gap: 1rem; max-width: var(--v3-max); width: 100%; margin: 1.5rem auto 0; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.06); color: var(--text-low); font: 700 0.6875rem/1.3 var(--condensed); letter-spacing: 0.16em; text-transform: uppercase; }
+
+/*
+ * The « A » breaks into the Ascend mark (home.mjs crackedA). Times: the cracks 0–200 ms (middle first, then the legs),
+ * the pieces open from 200 ms for 300 ms and stay; on leave they close (220 ms) and the whole letter comes back.
+ */
+.v3-letters { --gold-text: linear-gradient(180deg, #FFF9EB 10%, #F4CA73 54%, #D29027 94%); }
+.a-wrap { position: relative; display: inline-block; }
+.a-piece { position: absolute; inset: 0; display: block; background: var(--gold-text); -webkit-background-clip: text; background-clip: text; color: transparent; visibility: hidden; transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 220ms; }
+.a-letter { transition: visibility 0s linear 220ms; }
+.a-l { transform-origin: 28% 42%; }
+.a-r { transform-origin: 72% 42%; }
+.a-crack { position: absolute; left: 0; right: 0; top: 0; height: 100%; width: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity 120ms ease-out; }
+.a-crack polyline { fill: none; stroke: #0B0905; stroke-width: 1.2; stroke-linecap: butt; stroke-linejoin: miter; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0s linear 220ms; }
+/* The lines show while they run, then fade once the pieces have opened (they are gaps by then). */
+.v3-word:hover .a-crack { animation: a-crack-show 420ms linear forwards; transition: none; }
+@keyframes a-crack-show { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+.v3-word:hover .a-crack .k-mid { stroke-dashoffset: 0; transition: stroke-dashoffset 110ms cubic-bezier(0.12, 0.75, 0.25, 1); }
+.v3-word:hover .a-crack .k-v2 { stroke-dashoffset: 0; transition: stroke-dashoffset 110ms cubic-bezier(0.12, 0.75, 0.25, 1) 20ms; }
+.v3-word:hover .a-crack .k-l { stroke-dashoffset: 0; transition: stroke-dashoffset 110ms cubic-bezier(0.2, 0.7, 0.3, 1) 90ms; }
+.v3-word:hover .a-crack .k-r { stroke-dashoffset: 0; transition: stroke-dashoffset 110ms cubic-bezier(0.2, 0.7, 0.3, 1) 110ms; }
+/* At 200 ms the pieces take over from the whole letter and open; the crack lines are now gaps and fade. */
+.v3-word:hover .a-letter { visibility: hidden; transition: visibility 0s linear 200ms; }
+.v3-word:hover .a-piece { visibility: visible; transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1) 200ms, visibility 0s linear 200ms; }
+.v3-word:hover .a-tip { transform: translateY(-8%); }
+.v3-word:hover .a-l { transform: translate(-5%, -3.6%) rotate(-5deg); }
+.v3-word:hover .a-r { transform: translate(5%, -3.6%) rotate(5deg); }
+
+/* ── Sections ────────────────────────────────────────────────────────── */
+.v3-sec { position: relative; isolation: isolate; padding: clamp(4rem, 9vw, 6.75rem) var(--v3-pad); border-top: 1px solid rgba(255, 255, 255, 0.05); overflow: hidden; }
+.v3-s1, .v3-s22, .v3-s4 { background: radial-gradient(ellipse 60% 50% at 85% 20%, rgba(229, 169, 60, 0.06), transparent 65%), var(--v3-bg-2); }
+.v3-s2, .v3-s3, .v3-s5 { background: radial-gradient(ellipse 55% 48% at 18% 55%, rgba(46, 224, 165, 0.035), transparent 65%), var(--ground); }
+.v3-in { position: relative; z-index: 2; max-width: var(--v3-max); margin-inline: auto; }
+.v3-kicker { display: inline-flex; align-items: center; gap: 0.625rem; margin-bottom: 0.875rem; color: var(--gold); font: 700 0.75rem/1 var(--condensed); letter-spacing: 0.22em; text-transform: uppercase; }
+.v3-kicker::before { content: ''; width: 1.375rem; height: 1px; background: var(--gold); }
+.v3-title { font: 900 clamp(2.5rem, 5.2vw, 4.25rem)/0.94 var(--display); color: var(--text-hi); text-transform: uppercase; letter-spacing: 0.01em; text-wrap: balance; }
+.v3-title em { font-style: normal; color: var(--gold); }
+.v3-sec-lead { margin-top: 1rem; max-width: 35rem; font-size: 1rem; line-height: 1.62; color: var(--text); }
+.v3-split { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr); gap: clamp(2rem, 4vw, 3.5rem); align-items: center; }
+.v3-split.v3-flip > .v3-text { order: 2; }
+.v3-shot { margin: 0; border: 1px solid var(--v3-line-gold); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55); }
+.v3-shot img { display: block; width: 100%; height: auto; }
+.v3-shot figcaption { padding: 0.75rem 1rem; border-top: 1px solid var(--rule); color: var(--text-hi); font: 700 0.8125rem/1 var(--condensed); letter-spacing: 0.14em; text-transform: uppercase; }
+.v3-text-wide .v3-sec-lead { max-width: 44rem; }
+.v3-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 2vw, 1.5rem); margin-top: clamp(2rem, 4vw, 2.75rem); align-items: start; }
+
+/*
+ * The two champions. Each is anchored to two edges of its section (Yi: left and bottom, Viktor: right and bottom), so
+ * the edges the splash cut (Yi's rope and blade, Viktor's legs) lie on the section's boundary, never in the open. The
+ * art is 1 px per CSS px at most: --cw / --ch are its pixel size (no upscaler, 10/12).
+ */
+.v3-champ { position: absolute; bottom: 0; z-index: 1; pointer-events: none; }
+.v3-champ-img { display: block; width: 100%; height: auto; filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6)); }
+/* Yi beside the text and the micro-review panel (≥ 80rem): 44vw at most, his native width at most. */
+.v3-s22 { --yi-w: min(813px, 44vw); min-height: calc(var(--yi-w) * 0.7786 + 4rem); display: flex; align-items: center; }
+.v3-yi { left: 0; width: var(--yi-w); }
+.v3-s22 > .v3-in { width: 100%; }
+/* The first column is exactly the room Yi takes inside the content box, so text and panel never sit on him. */
+.v3-review { display: grid; grid-template-columns: calc(var(--yi-w) - max(var(--v3-pad), (100vw - 77.5rem) / 2)) minmax(0, 1fr) minmax(0, 0.8fr); gap: 2rem; align-items: center; }
+.v3-review > .v3-text { grid-column: 2; }
+.v3-review > .v3-shot-panel { grid-column: 3; }
+.v3-review .v3-title { font-size: clamp(2.5rem, 3.6vw, 3.75rem); }
+/* Demo: text left; the demo screen and Viktor right, Viktor standing on the section's bottom edge (padding-bottom 0). */
+/* Demo: the summary on top; under it the demo screen and Viktor side by side, Viktor standing on the section's bottom
+   edge (padding-bottom 0), the screen ending one section padding above it. */
+.v3-s5 { padding-bottom: 0; }
+.v3-demo { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); column-gap: clamp(2rem, 4vw, 3.5rem); align-items: end; }
+.v3-demo-text { grid-column: 1 / -1; max-width: 46rem; margin-bottom: 2rem; }
+.v3-demo-side { display: contents; }
+.v3-demo-stage { margin-bottom: clamp(4rem, 9vw, 6.75rem); }
+.v3-viktor { position: relative; bottom: auto; justify-self: end; width: min(var(--cw), 100%); }
+
+/* ── Team: chips and the three real cards ────────────────────────────── */
+.v3-cards { margin-top: clamp(2.5rem, 5vw, 3.5rem); }
+.v3-cards-title { text-align: center; color: var(--text-hi); font: 700 0.875rem/1.4 var(--condensed); letter-spacing: 0.16em; text-transform: uppercase; }
+.v3-cards-title span { display: block; margin-top: 0.25rem; color: var(--text-low); font: 400 0.8125rem/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.v3-card-row { --card-h: 25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(1.5rem, 4vw, 3.5rem); margin-top: 1.75rem; list-style: none; }
+.v3-card-cell { display: flex; flex-direction: column; align-items: center; gap: 0.875rem; }
+/* The button is the card: its box is the card image's box (front and back share it), nothing drawn around it. */
+.v3-card { display: block; height: var(--card-h); aspect-ratio: var(--ar); padding: 0; border: 0; background: none; perspective: 1400px; border-radius: 10px; transition: transform 220ms var(--ease-out); }
+.v3-card:hover { transform: translateY(-4px); }
+.v3-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.v3-card-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.v3-card[aria-pressed='true'] .v3-card-in { transform: rotateY(180deg); }
+.v3-face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.v3-face img { display: block; width: 100%; height: 100%; }
+.v3-back { transform: rotateY(180deg); }
+/* Cartes tombantes: once their row is on screen they fall, overshoot a little, settle (staggered); reduced motion or no
+   script: already in place. */
+.will-fall:not(.is-in) .v3-card-cell { opacity: 0; transform: translateY(-28vh) rotate(var(--r)); }
+.will-fall.is-in .v3-card-cell { animation: v3-card-fall 1050ms cubic-bezier(0.3, 0.7, 0.3, 1) calc(var(--i) * 150ms) both; }
+@keyframes v3-card-fall {
+  0% { opacity: 0; transform: translateY(-28vh) rotate(var(--r)); }
+  12% { opacity: 1; }
+  68% { transform: translateY(12px) rotate(calc(var(--r) * -0.12)); }
+  84% { transform: translateY(-5px) rotate(calc(var(--r) * 0.04)); }
+  100% { opacity: 1; transform: none; }
+}
+.v3-card-label { color: var(--text-low); font-size: 0.8125rem; font-weight: 600; text-align: center; }
+
+/* ── Demo ────────────────────────────────────────────────────────────── */
+.v3-demo-stage { width: 100%; border: 1px solid rgba(229, 169, 60, 0.34); border-radius: 12px; background: var(--surface); box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7); }
+.v3-demo-stage .demo-face { position: relative; display: block; height: 100%; padding: 0; }
+.v3-demo-preview { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.9; }
+.v3-demo-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.v3-demo-go:active { transform: translate(-50%, -50%) scale(0.97); }
+.v3-demo-foot { margin-top: 1rem; font-size: 0.875rem; color: var(--text-low); }
+.v3-demo-foot a { font-weight: 600; }
+
+/* ── Access, questions, footer in the v3 palette ─────────────────────── */
+.v3 .access { background: var(--v3-bg-2); border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.v3 .access h2, .v3 .v3-faq h2 { font: 900 clamp(2.25rem, 4.4vw, 3.5rem)/0.95 var(--display); text-transform: uppercase; }
+.v3 .sec + .sec > .wrap::before { display: none; }
+.v3 .v3-faq { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.v3-foot { padding-block: 3rem 2.25rem; background: #05070C; border-top: 1px solid rgba(229, 169, 60, 0.16); }
+.v3-foot .foot-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem; align-items: start; }
+.v3-foot .brand { font-size: 1.25rem; }
+.foot-tag { margin-top: 0.625rem; color: var(--gold); font: 700 0.75rem/1.4 var(--condensed); letter-spacing: 0.16em; text-transform: uppercase; }
+.foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.foot-head { color: var(--text-hi); font: 700 0.8125rem/1 var(--condensed); letter-spacing: 0.16em; text-transform: uppercase; }
+.foot-col ul { margin-top: 0.875rem; list-style: none; display: grid; gap: 0.625rem; }
+.foot-col a { color: var(--text-low); font-size: 0.875rem; }
+.foot-col a:hover { color: var(--text-hi); }
+.v3-foot .riot-notice { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); color: var(--text-low); font-size: 0.75rem; line-height: 1.6; }
+.v3-foot .riot-notice + .riot-notice { margin-top: 0.75rem; padding-top: 0; border-top: 0; }
+
+/* ── Breakpoints ─────────────────────────────────────────────────────── */
+@media (max-width: 89.99rem) {
+  .v3-review .v3-title { font-size: clamp(2.5rem, 5.2vw, 4.25rem); }
+  /* Yi under the text and the panel, standing on the section's bottom edge, against its left edge. */
+  .v3-s22 { display: flex; flex-direction: column; align-items: stretch; min-height: 0; padding-bottom: 0; }
+  .v3-s22 > .v3-in { order: 1; }
+  .v3-review { grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr); }
+  .v3-review > .v3-text { grid-column: 1; }
+  .v3-review > .v3-shot-panel { grid-column: 2; }
+  .v3-yi { position: relative; order: 2; align-self: flex-start; width: min(var(--cw), 92vw); margin: 2.5rem 0 0 calc(-1 * var(--v3-pad)); }
+}
+@media (max-width: 64rem) {
+  .v3-demo { grid-template-columns: minmax(0, 1fr); }
+  .v3-demo-stage { margin-bottom: 2.5rem; }
+  .v3-viktor { justify-self: start; margin-left: calc(-1 * var(--v3-pad)); width: min(var(--cw), 100vw); }
+  .v3-split { grid-template-columns: minmax(0, 1fr); }
+  .v3-split.v3-flip > .v3-text { order: 0; }
+
+  .v3-foot .foot-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 52rem) {
+  .v3-review { grid-template-columns: minmax(0, 1fr); }
+  .v3-review > .v3-text, .v3-review > .v3-shot-panel { grid-column: 1; }
+  .v3-shot-panel { max-width: 26.25rem; }
+  .v3 .top-in { height: 4rem; }
+  .v3 .top-nav { background: var(--ground); top: 4rem; }
+  /* Open menu: fully opaque, no blur root (a blurred bar let the page show through its dropdown in Edge). */
+  .v3 .top.is-open { background: var(--ground); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .v3 .top-nav a { font-size: 0.875rem; }
+  .v3 .top-login { display: none; }
+  .v3 .top-login-m { display: block; }
+  .v3-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .v3-hero { min-height: calc(100svh - 4rem); }
+  .v3-word { font-size: clamp(4.25rem, 24vw, 6rem); }
+  .v3-hero-foot { flex-direction: column; align-items: center; text-align: center; gap: 0.25rem; }
+  .v3-actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 22rem; }
+  .v3-card-row { --card-h: 23rem; }
+  .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The demo stays a link on a phone (client/demo.js): its preview keeps the app's 16:10. */
+  .v3-demo-stage { aspect-ratio: 16 / 10; }
+}
+@media (max-width: 34rem) {
+  /* Brand, FR | EN, Download and the menu on one line down to 320 px. */
+  .v3 .top-cta { display: inline-flex; padding-inline: 0.75rem; }
+  .v3 .top-in, .v3 .top-tools { gap: 0.5rem; }
+  .v3 .lang > * { min-width: 1.75rem; padding: 0 0.375rem; }
+  .v3 .brand { font-size: 1.1875rem; }
+}
+
+/* Reduced motion: nothing moves; the crack is shown at once, the cards turn without rotating. */
+@media (prefers-reduced-motion: reduce) {
+  .v3-btn, .v3-mantra > span, .v3-repeat, .v3-card, .v3-hero::after { transition: none; }
+  .v3-btn:active, .v3-card:hover, .v3-mantra > span:hover { transform: none; }
+  /* The mark at once: no crack drawing, the pieces already apart, no transition. */
+  .a-piece, .a-letter, .a-crack, .a-crack polyline, .v3-word:hover .a-piece, .v3-word:hover .a-letter { transition: none !important; }
+  .v3-word:hover .a-crack { display: none; }
+  .v3-card-in { transition: none; transform: none !important; }
+  .v3-face { backface-visibility: visible; }
+  .v3-back { transform: none; visibility: hidden; }
+  .v3-card[aria-pressed='true'] .v3-back { visibility: visible; }
+  .v3-card[aria-pressed='true'] .v3-front { visibility: hidden; }
+}
+@media (max-width: 22rem) {
+  /* 320 px: the mark alone (the link keeps its « Ascend » label). */
+  .v3 .top .brand > span { display: none; }
+}

@@ -48,7 +48,7 @@ export function parseCsv(text: string): string[][] {
 
 export type ImportField =
   | 'mine' | 'opponent' | 'lane' | 'verdict' | 'recap' | 'earlyPrio' | 'lvl6' | 'runes' | 'summoners'
-  | 'buildStart' | 'buildCore' | 'buildSituational' | 'trades' | 'patterns' | 'timings' | 'spells'
+  | 'buildStart' | 'buildFirstBack' | 'buildCore' | 'buildSituational' | 'trades' | 'patterns' | 'timings' | 'spells'
   | 'watch' | 'abuse' | 'never' | 'general' | 'skillOrder' | 'guides' | 'ignore'
 
 export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -65,6 +65,7 @@ const HEADERS: Array<[ImportField, RegExp]> = [
   ['recap', /^(recap|resume|summary|tl ?dr|key|cle|en bref)$/],
   ['earlyPrio', /(early prio|prio early|lane prio|^prio)/],
   ['lvl6', /(lvl ?6|niveau ?6|level ?6|^6$)/],
+  ['buildFirstBack', /(premier retour|first reset|first back|1st back|1er retour|reset|retour)/],
   ['buildStart', /(depart|start|starter|starting)/],
   ['buildSituational', /(situationnel|situational)/],
   ['buildCore', /(core|^build$|^items?$|^objets?$)/],
@@ -232,7 +233,7 @@ export function readImportTable(rows: string[][], champions: ReadonlyArray<{ key
       recap: get('recap'),
       earlyPrio: prio.edge, lvl6: six.edge, lvl6Note: six.note,
       summoners: get('summoners'),
-      build: { start: get('buildStart'), core: get('buildCore'), situational: get('buildSituational') },
+      build: { start: get('buildStart'), firstBack: get('buildFirstBack'), core: get('buildCore'), situational: get('buildSituational') },
       trades: get('trades'), patterns: get('patterns'),
       timings: parseTimings(get('timings')), spells: parseSpells(get('spells')),
       watch: get('watch'), abuse: get('abuse'), never: get('never'), general,
@@ -264,10 +265,11 @@ function mergeContent(old: MatchupContent, add: MatchupContent): MatchupContent 
   return normalizeContent({
     recap: pickS(old.recap, add.recap), earlyPrio: pickE(old.earlyPrio, add.earlyPrio), lvl6: pickE(old.lvl6, add.lvl6), lvl6Note: pickS(old.lvl6Note, add.lvl6Note),
     summoners: pickS(old.summoners, add.summoners),
-    build: { start: pickS(old.build.start, add.build.start), core: pickS(old.build.core, add.build.core), situational: pickS(old.build.situational, add.build.situational) },
+    build: { start: pickS(old.build.start, add.build.start), firstBack: pickS(old.build.firstBack, add.build.firstBack), core: pickS(old.build.core, add.build.core), situational: pickS(old.build.situational, add.build.situational) },
     trades: pickS(old.trades, add.trades), patterns: pickS(old.patterns, add.patterns),
     timings: old.timings.length ? old.timings : add.timings, spells: old.spells.length ? old.spells : add.spells,
     watch: pickS(old.watch, add.watch), abuse: pickS(old.abuse, add.abuse), never: pickS(old.never, add.never), general: pickS(old.general, add.general),
+    buildItems: old.buildItems.start.length + old.buildItems.firstBack.length + old.buildItems.core.length ? old.buildItems : add.buildItems,
     skillOrder: old.skillOrder.length ? old.skillOrder : add.skillOrder, guides: old.guides.length ? old.guides : add.guides,
   })
 }

@@ -58,7 +58,12 @@ function RecapCard({ title, hint, value, gap, vs, sub, lines, ghost }: {
   )
 }
 
-export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, onWiden, onPlan, onOpenSessions, canPlan, allGames = false }: {
+export function SheetsRecap({ sheets, previous, radarBefore, rows, counted, nameOf, roleOf, onWiden, onPlan, onOpenSessions, canPlan, allGames = false }: {
+  /**
+   * v2.0 feedback (11/12): what the team Empreinte compares with, like the solo one (the window before: « Les 30 j
+   * d'avant »). Absent: the Empreinte compares with `previous` as the cards do.
+   */
+  radarBefore?: { sheets: SessionSheets; label: string } | null
   /** v2 (10/12): the figures are over every game played together (Stats collectives › Parties), not only the sessions'. */
   allGames?: boolean
   sheets: SessionSheets | null | undefined
@@ -86,7 +91,11 @@ export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, o
     ? (previous && previous.games > 0 ? t('team.v2.vsSessions', { count: previous.games }) : t('team.v2.noSessions'))
     : previous && previous.sessions > 0 ? t('team.lot20.recap.vsBefore', { count: previous.sessions }) : t('team.lot20.noBefore')
   const teamRaw = meanRaw(nowSheets.map((s) => s.radarRaw))
-  const teamAxes = compareRaw(teamRaw, meanRaw(beforeSheets.map((s) => s.radarRaw)))
+  const radarBeforeSheets = radarBefore ? mine(radarBefore.sheets) : beforeSheets
+  const teamAxes = compareRaw(teamRaw, meanRaw(radarBeforeSheets.map((s) => s.radarRaw)))
+  const radarLabels = radarBefore
+    ? { player: t('team.v2.periodNow'), other: radarBefore.label }
+    : allGames ? { player: t('team.v2.allGamesShort'), other: t('team.v2.sessionsShort') } : { player: t('team.lot20.recap.now'), other: t('team.lot20.recap.before') }
   const counter = (n: number | null | undefined) => (n == null ? dash : String(n))
 
   const cards = (
@@ -161,7 +170,7 @@ export function SheetsRecap({ sheets, previous, rows, counted, nameOf, roleOf, o
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center">
             {teamAxes.length >= 3
-              ? <PlayerRadar axes={teamAxes} compact labels={allGames ? { player: t('team.v2.allGamesShort'), other: t('team.v2.sessionsShort') } : { player: t('team.lot20.recap.now'), other: t('team.lot20.recap.before') }} />
+              ? <PlayerRadar axes={teamAxes} compact labels={radarLabels} />
               : <p className="text-xs text-ink-low">{empty ? t('team.lot20.recap.emptyEmpreinte') : t('team.lot20.recap.noEmpreinte')}</p>}
           </div>
         </section>

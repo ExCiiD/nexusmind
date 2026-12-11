@@ -21,7 +21,8 @@ export function RunePageEditor({ open, onOpenChange, styles, index, initial, def
   onOpenChange: (v: boolean) => void
   styles: RuneStyle[]
   index: Map<number, RuneInfo>
-  initial: RunePageRow | null
+  /** A saved page (edit), a variant seed (id null, baseId set: matchupBoardCore.variantOf), or null (new build). */
+  initial: (RunePageInput & { id: string | null }) | null
   defaults: { champion: string | null; lane: Lane | null; keystoneId: number | null }
   onSaved: (p: RunePageRow) => void
 }) {
@@ -71,8 +72,10 @@ export function RunePageEditor({ open, onOpenChange, styles, index, initial, def
 
   const input: RunePageInput = useMemo(() => ({
     name, champion: scope === 'champion' ? defaults.champion : null, lane: lane === 'any' ? null : lane,
-    primaryStyleId: primary, subStyleId: sub, perkIds: [...perks, ...secondary, ...shards], note: '',
-  }), [name, scope, defaults.champion, lane, primary, sub, perks, secondary, shards])
+    primaryStyleId: primary, subStyleId: sub, perkIds: [...perks, ...secondary, ...shards], note: initial?.note ?? '',
+    // A variant keeps its link to the build it varies and to its matchup.
+    baseId: initial?.baseId ?? null, opponent: initial?.opponent ?? null,
+  }), [name, scope, defaults.champion, lane, primary, sub, perks, secondary, shards, initial])
   const problem = styles.length ? runePageProblem(input, styles) : 'styles'
 
   const save = async () => {
@@ -108,7 +111,7 @@ export function RunePageEditor({ open, onOpenChange, styles, index, initial, def
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-3xl gap-3 overflow-y-auto" data-testid="rune-page-editor">
-        <DialogTitle className="t-section">{initial ? t('matchups.runes.editTitle') : t('matchups.runes.addTitle')}</DialogTitle>
+        <DialogTitle className="t-section">{initial?.baseId ? (initial.id ? t('matchups.variant.editTitle') : t('matchups.variant.newTitle')) : initial?.id ? t('matchups.runes.editTitle') : t('matchups.runes.addTitle')}</DialogTitle>
         <DialogDescription className="text-xs text-ink-low">{t('matchups.runes.editHint')}</DialogDescription>
         {styles.length === 0 ? <Loader2 className="h-5 w-5 animate-spin text-brand" /> : (
           <>
@@ -148,12 +151,15 @@ export function RunePageEditor({ open, onOpenChange, styles, index, initial, def
                 {t('matchups.runes.name')}
                 <Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t('matchups.runes.namePlaceholder')} className="mt-1" />
               </label>
-              {defaults.champion && (
+              {/* Audit beta.2: a variant belongs to its matchup, so its champion and lane are fixed (no choice shown). */}
+              {!initial?.baseId && defaults.champion && (
                 <ChoiceRail size="sm" label={t('matchups.runes.scope')} value={scope} onChange={setScope}
                   options={[{ id: 'champion', label: t('matchups.runes.scopeChampion', { name: defaults.champion }) }, { id: 'any', label: t('matchups.runes.scopeAny') }]} />
               )}
-              <ChoiceRail size="sm" label={t('matchups.lane')} value={lane} onChange={setLane}
-                options={[{ id: 'any', label: t('matchups.anyLane') }, ...LANES.map((l) => ({ id: l, label: t(`matchups.lanes.${l}`) }))]} />
+              {!initial?.baseId && (
+                <ChoiceRail size="sm" label={t('matchups.lane')} value={lane} onChange={setLane}
+                  options={[{ id: 'any', label: t('matchups.anyLane') }, ...LANES.map((l) => ({ id: l, label: t(`matchups.lanes.${l}`) }))]} />
+              )}
             </div>
             <div className="flex items-center justify-end gap-2">
               {problem && <span className="mr-auto text-xs text-ink-low" role="status">{t(`matchups.runes.problem.${problem}`)}</span>}

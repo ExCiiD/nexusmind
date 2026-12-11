@@ -6,6 +6,7 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import { getSecret, saveSecret, deleteSecret } from '../keychain'
 import * as access from '../../../src/lib/accessCore'
 import { authStorageKey, authTimeoutFetch } from '../../../src/lib/accessCore'
+import { devAdminGuardFetch, devAdminRpc } from './devadmin'
 
 /**
  * Supabase client living in the MAIN process only. The renderer never sees
@@ -132,10 +133,12 @@ export function getSupabase(): SupabaseClient {
       detectSessionInUrl: false,
     },
     // A silent auth server must not leave the app on its spinner (accessCore.ts).
-    global: { fetch: authTimeoutFetch() },
+    // 11/12/2026: while a DevAdmin view is open, nothing that writes leaves (cloud/devadmin.ts).
+    global: { fetch: devAdminGuardFetch(authTimeoutFetch()) },
     // Electron 33 runs Node 20, which has no WebSocket of its own: Realtime needs ws (cloud/realtime.ts).
     realtime: { transport: WebSocketNode as any },
   })
+  devAdminRpc(client)
   client.auth.onAuthStateChange((event, session) => {
     broadcastAuth(session)
     // R2: signOutThisDevice stops auto-refresh; a new sign-in restarts it.

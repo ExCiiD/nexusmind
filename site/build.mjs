@@ -76,7 +76,7 @@ const hash = (text) => createHash('sha256').update(text).digest('hex').slice(0, 
 /** Public address of a page file, as Cloudflare serves it: /index.html is /, /en/terms.html is /en/terms. */
 const urlOf = (file) => `/${file}`.replace(/index\.html$/, '').replace(/\.html$/, '')
 
-const cssParts = await Promise.all(['base.css', 'layout.css', 'demo.css'].map((f) => read(path.join(here, 'src', 'styles', f))))
+const cssParts = await Promise.all(['base.css', 'layout.css', 'demo.css', 'vitrine.css'].map((f) => read(path.join(here, 'src', 'styles', f))))
 const css = (await transform(cssParts.join('\n'), { loader: 'css', minify: true, legalComments: 'none' })).code
 
 const jsBundle = await build({
@@ -245,8 +245,15 @@ const SHARED = ['--ground', '--surface', '--raised', '--rule', '--rule-strong', 
 for (const t of SHARED) check(appTokens[t] && siteTokens[t] === appTokens[t], `tokens: ${t} is ${siteTokens[t]} on the site and ${appTokens[t]} in the app's Or theme (src/index.css)`)
 check(siteTokens['--accent'] === '#F3DE8C', 'tokens: the accent is no longer the v2 Or #F3DE8C')
 
-// The stylesheet stays flat: no gradient, no glow, no blur.
-for (const banned of ['gradient(', 'box-shadow', 'text-shadow', 'backdrop-filter', 'blur(']) check(!css.includes(banned), `css: "${banned}" is not allowed on this site`)
+// Vitrine v3 (DECISIONS 10/12, « refait d'après vitrine-ascend-complete.html »): the mockup's obsidian and gold, with its
+// gradients and shadows, replaces the flat v2 rule. The v3 palette (body.v3 in vitrine.css) must keep its text readable.
+const v3Body = cssParts[3].slice(cssParts[3].indexOf('body.v3 {'), cssParts[3].indexOf('}', cssParts[3].indexOf('body.v3 {')))
+const v3 = Object.fromEntries([...v3Body.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6})\b/g)].map((m) => [m[1], m[2].toUpperCase()]))
+for (const bg of ['--ground', '--surface', '--raised']) for (const fg of ['--text-hi', '--text', '--text-low', '--accent', '--gold']) {
+  check(v3[fg] && v3[bg], `v3 contrast: unknown token in ${fg} / ${bg}`)
+  if (v3[fg] && v3[bg]) check(contrast(v3[fg], v3[bg]) >= 4.5, `v3 contrast: ${fg} on ${bg} is ${contrast(v3[fg], v3[bg]).toFixed(2)}:1 (needs 4.5:1)`)
+}
+check(v3['--on-accent'] && contrast(v3['--on-accent'], v3['--accent']) >= 4.5, 'v3 contrast: --on-accent on --accent is under 4.5:1')
 
 const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
 /** What a visitor reads on arrival: markup and data blocks removed. */

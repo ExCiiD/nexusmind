@@ -227,7 +227,7 @@ function SessionRow({ row, ctx, on, onSelect, select }: { row: TeamSessionHistor
     : row.games.length === 0 ? null
     : row.review === 'done' ? { text: t('sessionsPage.list.reviewDoneShort'), tone: 'text-win' } : { text: t('sessionsPage.list.reviewTodo'), tone: 'text-brand' }
   return (
-    <li className={cn('flex min-h-10 items-center gap-2 border-b border-rule/70 pl-1.5 pr-1 text-[13px] md:h-8 md:min-h-0', on && 'border-l-2 border-l-brand bg-raised/70')} data-session-row={row.sessionId}>
+    <li className={cn('flex min-h-10 items-center gap-2 border-b border-rule/70 pl-1.5 pr-1 text-[13px] md:min-h-8 md:py-0.5', on && 'border-l-2 border-l-brand bg-raised/70')} data-session-row={row.sessionId}>
       {select && <span className="hidden md:flex"><RowCheckbox checked={select.checked} onChange={select.toggle} label={t('teamSessions.delete.selectRow', { title: row.title })} /></span>}
       <button type="button" onClick={onSelect} aria-pressed={on} className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
         <span className="w-10 shrink-0 text-[12px] text-ink-low min-[1200px]:hidden">{short(row.startsAt)}</span>
@@ -237,7 +237,7 @@ function SessionRow({ row, ctx, on, onSelect, select }: { row: TeamSessionHistor
           {/* I-10.10: no slot, so no title of its own: the badge says what it is (full words on hover). */}
           {row.unplanned
             ? <UnplannedBadge className="self-center" />
-            : <span className="min-w-0 truncate font-semibold text-ink-hi" title={row.title}>{row.title}</span>}
+            : <span className="min-w-0 line-clamp-2 font-semibold leading-4 text-ink-hi" title={row.title}>{row.title}</span>}
         </span>
         {!meeting && row.games.length > 0 && <span className="w-9 shrink-0 text-right font-condensed text-[15px] font-bold tabular-nums text-ink-hi">{row.wins}–{row.losses}</span>}
         <span className={cn('hidden w-[3.9rem] shrink-0 gap-0.5 min-[1200px]:flex', meeting && 'min-[1200px]:hidden')}>{row.games.slice(0, 3).map((g) => <ResultChip key={g.gameId} win={g.win} />)}</span>

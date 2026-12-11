@@ -28,6 +28,9 @@ import { getChampionIdToKey } from '../dataDragon'
 import { championPlaysRole, type Role } from '../../../src/lib/championRoles'
 import { tierPool, NEW_PICK_DAYS } from '../../../src/lib/threatCore'
 import { normalizeSlots, groupDuplicates, normalizeRole } from '../../../src/lib/teamIdentity'
+import { poolRolesToKeep } from '../../../src/lib/poolRolesDetect'
+import { getPoolRoles, setPoolRoles } from '../poolRolesStore'
+import { fetchGroupPoolRoles, groupLanesOf, setGroupPoolRoles } from '../../../src/lib/groupPoolRolesCore'
 import {
   matchStartOf, mergeMatchIdsByRecency, teamListWhere, teamLinkReleaseWhere,
   aggregateMatchLike, matchLikeFromRiot, matchLikeFromCustom, indexMatchIds, sharedMatchIds, matchIdsByRegion, combinedSources,
@@ -537,6 +540,15 @@ const handleInBackground = (channel: string, fn: Parameters<typeof ipcMain.handl
 export function registerTeamHandlers() {
   // ── Teams ────────────────────────────────────────────────────────────────
 
+  // Beta.2 audit: the roles the staff added by hand in Champion Pool (synced preference, read by the auto-fill below).
+  validatedHandle('team:pool-roles-get', z.tuple([]), async () => getPoolRoles())
+  validatedHandle('team:pool-roles-set', z.tuple([idSchema, z.array(z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])).max(5)]), async (_e, memberId, lanes) => setPoolRoles(memberId, lanes))
+  // 11/12 (migration 20261211130000): the same roles shared with the group's staff, by Riot account (writes: staff only).
+  const laneList = z.array(z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])).max(5)
+  const playerIds = z.object({ puuid: z.string().max(100).nullable().optional(), ign: z.string().max(64).nullable().optional(), tagLine: z.string().max(16).nullable().optional() })
+  validatedHandle('team:group-pool-roles-get', z.tuple([z.string().uuid()]), async (_e, groupId) => fetchGroupPoolRoles(getSupabase(), groupId))
+  validatedHandle('team:group-pool-roles-set', z.tuple([z.string().uuid(), playerIds, laneList]), async (_e, groupId, ids, lanes) => { await setGroupPoolRoles(getSupabase(), groupId, ids, lanes); return true })
+
   validatedHandle('team:list', z.tuple([teamListOpts.optional()]), async (_e, opts) => {
     const prisma = getPrisma()
     const user = await getActiveUser()
@@ -1004,6 +1016,8 @@ export function registerTeamHandlers() {
     masteryCount?: number
     overwriteTiers?: boolean
     roleOnly?: boolean
+    /** 11/12: roles the staff added by hand for this player (Champion Pool), kept besides the main role. */
+    roles?: string[]
   } = {}) => {
     // Default to role-filtered: a roster's "TOP laner" pool should reflect
     // their TOP picks, not their off-role flex games. ChampPoolTab can still
@@ -1074,6 +1088,19 @@ export function registerTeamHandlers() {
       // Use the shared MatchCache helper so re-running auto-fill (or having
       // previously scouted the same player) costs essentially zero API calls.
       const matches = await getMatchesBulkCached(matchIds, region)
+      // 11/12 (multi-role Champion Pool): besides the main role, the roles played in TEAM games (2+ other members of
+      // this team on the player's side) and the roles added by hand are kept; other off-role games stay out.
+      const teamPuuids = new Set((await prisma.teamMember.findMany({ where: { teamId: member.teamId, id: { not: member.id } }, select: { puuid: true } }))
+        .map((x) => x.puuid).filter((x): x is string => !!x))
+      // Beta.2 audit: the roles added by hand are read here (synced preference), whoever starts the auto-fill, and a role
+      // that already has entries in this player's pool keeps being refreshed.
+      const handRoles = (await getPoolRoles().catch(() => ({} as Record<string, string[]>)))[member.id] ?? []
+      // 11/12: and the roles the group's staff added for this player (shared, by Riot account).
+      const teamGroup = (await prisma.team.findUnique({ where: { id: member.teamId }, select: { groupId: true } }))?.groupId ?? null
+      if (teamGroup) handRoles.push(...groupLanesOf(await fetchGroupPoolRoles(getSupabase(), teamGroup).catch(() => null), { puuid, ign: member.ign, tagLine: member.tagLine }))
+      const entryRoles = (await prisma.championPoolEntry.findMany({ where: { memberId: member.id }, select: { role: true }, distinct: ['role'] })).map((e) => e.role)
+      const keepRoles = poolRolesToKeep(matches.values(), puuid, memberRole, teamPuuids,
+        [...handRoles, ...entryRoles, ...(Array.isArray(opts.roles) ? opts.roles.filter((r) => typeof r === 'string') : [])].map((r) => normalizeRole(r)))
       let failed = 0
       for (const id of matchIds) {
         const match = matches.get(id)
@@ -1084,7 +1111,7 @@ export function registerTeamHandlers() {
         stretch(history, at)
         const role = normalizeRole(participant.teamPosition || participant.individualPosition)
         if (!role || role === 'UNKNOWN' || role === 'INVALID' || role === 'NONE') continue
-        if (roleOnly && memberRole && role !== memberRole) continue
+        if (roleOnly && memberRole && !keepRoles.has(role)) continue
         const key = `${participant.championName}|${role}`
         let entry = agg.get(key)
         if (!entry) {

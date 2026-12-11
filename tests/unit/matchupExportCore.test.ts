@@ -84,3 +84,13 @@ describe('PDF HTML', () => {
     expect(html).toContain('Niveau 6 : <b>lui</b> R all-in')
   })
 })
+
+describe('variants in exports', () => {
+  it('marks a variant and names its base', () => {
+    const v: RunePageRow = { ...page, id: 'v1', name: 'Conq vs Darius', baseId: 'p1', opponent: 'Darius', perkIds: [8010, 9111, 9104, 8299, 8446, 8444, 5008, 5008, 5013] }
+    expect(runeLine(v, perkNames, [page, v])).toMatch(/^Conq vs Darius \[variante de Conq\] — /)
+    expect(runeLine(v, perkNames, [page, v], 'en')).toMatch(/^Conq vs Darius \[variant of Conq\] — /)
+    const csv = boardCsv(board({ pages: [page, v], rows: [row({ id: 'a', opponent: 'Darius', verdict: 'hard', runePageId: 'v1' })] }))
+    expect(csv).toContain('[variante de Conq]')
+  })
+})

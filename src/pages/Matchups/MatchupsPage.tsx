@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { FileDown, FileSpreadsheet, FileUp, Loader2, Plus, Search, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,10 +14,10 @@ import { DDRAGON_BASE } from '@/lib/ddragon'
 import { cn } from '@/lib/utils'
 import {
   LANES, VERDICTS, boardTiles, emptyFilter, filterBoard, isPlaceholder, groupPagesByKeystone, isLane, verdictSpread,
-  type BoardFilter, type Lane, type MatchupRow, type RuneInfo, type RunePageRow,
+  type BoardFilter, type Lane, type RuneInfo, type RunePageRow,
 } from '@/lib/matchupBoardCore'
 import { KeystoneRail, RunePageStrip, useRuneIndex } from './RuneBits'
-import { MatchupEditor } from './MatchupEditor'
+import { sheetPath } from './MatchupSheetPage'
 import { MatchupTile } from './MatchupTile'
 import { RunesPanel, useRuneImport } from './RunesPanel'
 import { TeamBoards } from './TeamBoards'
@@ -46,12 +47,15 @@ export function MatchupsPage() {
   const { champions } = useAllChampions()
   const styles = useRuneTree()
   const index = useRuneIndex(styles)
-  const { rows, pages, loading, available, reload, setRows } = useMatchupData()
+  const { rows, pages, loading, available, reload } = useMatchupData()
   const collab = useCollab()
   const [view, setView] = useState<View>('board')
+  const [newBuild, setNewBuild] = useState(false)
   const [{ champion, lane }, setBoard] = useState(lastBoard)
   const [filter, setFilter] = useState<BoardFilter>(emptyFilter)
-  const [editing, setEditing] = useState<{ opponent: string; row: MatchupRow | null } | null>(null)
+  // Chief 10/12: a sheet opens as its own page (/matchups/sheet), not a pop-up.
+  const navigate = useNavigate()
+  const openSheet = (opponent: string) => { if (champion) navigate(sheetPath(champion, lane, opponent)) }
   const [picker, setPicker] = useState<'champion' | 'opponent' | null>(null)
   const [busy, setBusy] = useState<'csv' | 'pdf' | 'share' | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
@@ -116,7 +120,7 @@ export function MatchupsPage() {
     <div className="animate-fade-in flex h-full min-h-0 flex-col gap-3" data-testid="matchups-page">
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="t-page">{t('matchups.title')}</h1>
-        <ChoiceRail size="sm" label={t('matchups.viewLabel')} value={view} onChange={setView}
+        <ChoiceRail size="sm" label={t('matchups.viewLabel')} value={view} onChange={(v) => { setNewBuild(false); setView(v) }}
           options={[
             { id: 'board', label: t('matchups.view.board') },
             { id: 'runes', label: t('matchups.view.runes') },
@@ -142,11 +146,12 @@ export function MatchupsPage() {
       {view === 'team' ? (
         <TeamBoards groups={teamGroups} nameOf={nameOf} index={index} />
       ) : view === 'runes' ? (
-        <RunesPanel styles={styles} index={index} pages={pages} champion={champion} lane={lane} onPagesChange={() => void reload()} />
+        <RunesPanel styles={styles} index={index} pages={pages} champion={champion} lane={lane} openNew={newBuild} onPagesChange={() => void reload()} />
       ) : (
         <div className="grid min-h-0 flex-1 gap-3 grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
           {/* Champion column */}
-          <aside className="flex max-h-full min-h-0 flex-col gap-2 self-start rounded-xl border border-rule bg-surface/60 p-2.5">
+          {/* Audit beta.2 I13: the column runs the board's full height; the builds list takes the rest. */}
+          <aside className="flex h-full min-h-0 flex-col gap-2 rounded-xl border border-rule bg-surface/60 p-2.5">
             <div className="flex items-center justify-between px-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.myChampions')}</span>
               <Button size="icon" variant="ghost" className="h-7 w-7" title={t('matchups.addChampion')} aria-label={t('matchups.addChampion')} onClick={() => setPicker('champion')} data-testid="add-champion"><Plus className="h-4 w-4" /></Button>
@@ -168,7 +173,7 @@ export function MatchupsPage() {
               ))}
             </ul>
             {champion && (
-              <ChampionBuilds pages={pages.filter((p) => p.champion === champion && (p.lane == null || p.lane === lane))} index={index} onAll={() => setView('runes')} />
+              <ChampionBuilds pages={pages.filter((p) => p.champion === champion && (p.lane == null || p.lane === lane))} index={index} onAll={() => { setNewBuild(false); setView('runes') }} onAdd={() => { setNewBuild(true); setView('runes') }} />
             )}
           </aside>
 
@@ -244,7 +249,7 @@ export function MatchupsPage() {
                     {shown.filter((r) => !isPlaceholder(r)).map((r) => (
                       <li key={r.id}>
                         <MatchupTile row={r} name={nameOf(r.opponent)} page={r.runePageId ? pageById.get(r.runePageId) : undefined} index={index}
-                          onOpen={() => setEditing({ opponent: r.opponent, row: r })} />
+                          onOpen={() => openSheet(r.opponent)} />
                       </li>
                     ))}
                     {shown.length === 0 && boardRows.length > 0 && (
@@ -258,7 +263,7 @@ export function MatchupsPage() {
                     <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(168px,1fr))]">
                       {shown.filter(isPlaceholder).map((r) => (
                         <li key={r.id}>
-                          <MatchupTile row={r} name={nameOf(r.opponent)} page={undefined} index={index} onOpen={() => setEditing({ opponent: r.opponent, row: null })} />
+                          <MatchupTile row={r} name={nameOf(r.opponent)} page={undefined} index={index} onOpen={() => openSheet(r.opponent)} />
                         </li>
                       ))}
                     </ul>
@@ -274,18 +279,10 @@ export function MatchupsPage() {
         title={picker === 'opponent' ? t('matchups.pickOpponent') : t('matchups.addChampion')}
         exclude={picker === 'opponent' ? [champion ?? '', ...tiles.map((r) => r.opponent)] : myChampions.map((c) => c.key)}
         onPick={(key) => {
-          if (picker === 'opponent') setEditing({ opponent: key, row: null })
+          if (picker === 'opponent') openSheet(key)
           else { setBoard((b) => ({ ...b, champion: key })); setFilter(emptyFilter()); setView('board') }
           setPicker(null)
         }} />
-
-      {editing && champion && (
-        <MatchupEditor open onOpenChange={(v) => { if (!v) setEditing(null) }} champion={champion} lane={lane}
-          opponent={editing.opponent} opponentName={nameOf(editing.opponent)} row={editing.row} pages={pages} styles={styles} index={index}
-          onSaved={(r) => setRows((list) => [r, ...list.filter((x) => x.id !== r.id)])}
-          onDeleted={(id) => setRows((list) => list.filter((x) => x.id !== id))}
-          onPagesChange={() => void reload()} />
-      )}
 
       {champion && (
         <ShareDialog open={shareOpen} onOpenChange={setShareOpen} champion={champion} lane={lane} championName={nameOf(champion)} groups={teamGroups}
@@ -340,7 +337,7 @@ function ChampionPicker({ open, onOpenChange, title, exclude, onPick }: {
 }
 
 /** The open champion's rune builds for this lane, under the champion list: one click imports a build into the client. */
-function ChampionBuilds({ pages, index, onAll }: { pages: RunePageRow[]; index: Map<number, RuneInfo>; onAll: () => void }) {
+function ChampionBuilds({ pages, index, onAll, onAdd }: { pages: RunePageRow[]; index: Map<number, RuneInfo>; onAll: () => void; onAdd: () => void }) {
   const { t } = useTranslation()
   const importPage = useRuneImport()
   const canImport = typeof window.api?.runePagesImport === 'function'
@@ -350,7 +347,7 @@ function ChampionBuilds({ pages, index, onAll }: { pages: RunePageRow[]; index: 
         <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.builds')}</span>
         <button type="button" onClick={onAll} className="text-[11px] font-semibold text-link hover:underline">{t('matchups.allBuilds')}</button>
       </div>
-      <ul className="relative min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+      <ul className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
         {pages.length === 0 && <li className="px-1 text-xs text-ink-low">{t('matchups.noBuilds')}</li>}
         {pages.map((p) => (
           <li key={p.id} className="flex min-w-0 flex-col gap-1 rounded-md border border-rule bg-raised/30 p-1.5">
@@ -365,6 +362,12 @@ function ChampionBuilds({ pages, index, onAll }: { pages: RunePageRow[]; index: 
             </span>
           </li>
         ))}
+        {/* The rest of the column: a new build (opens the builds view). */}
+        <li className="flex min-h-[52px] flex-1">
+          <button type="button" onClick={onAdd} className="flex w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-rule-strong text-xs font-semibold text-ink-low transition-colors hover:border-brand hover:text-ink-hi" data-testid="champion-builds-add">
+            <Plus className="h-4 w-4" />{t('matchups.runes.addTitle')}
+          </button>
+        </li>
       </ul>
     </section>
   )

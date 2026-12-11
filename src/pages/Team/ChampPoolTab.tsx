@@ -44,6 +44,7 @@ import { useRosterEntries } from '@/components/team/PlayerStatusBadge'
 import { laneSlots, type LaneOption } from '@/lib/laneSlotsCore'
 import { laneOf, type Lane } from '@/lib/roleOrder'
 import { iconUrl } from '@/lib/profile'
+import { extraLanesOf, handPoolRoles, loadGroupPoolRoles, loadManualPoolRoles, setHandPoolRoles } from '@/lib/poolRolesCore'
 
 
 /** Lanes shown open, in display order; "learning" is folded below them. */
@@ -102,7 +103,22 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
   const [chosen, setChosen] = useState<Partial<Record<Lane, string>>>(() => readChosen(team?.id))
   useEffect(() => { setChosen(readChosen(team?.id)) }, [team?.id])
   const rosterEntries = useRosterEntries(groupId)
-  const slots = useMemo(() => laneSlots(members, rosterEntries, allTrials, chosen), [members, rosterEntries, allTrials, chosen])
+  // 11/12 (« ExCiiD a fait des games supports… »): a member is also offered in the lanes they played in team games (their
+  // pool has entries there, kept by the auto-fill) and in the lanes the staff added by hand (remembered on this PC).
+  const [rolesTick, setRolesTick] = useState(0)
+  // Beta.2 audit: the hand-added roles come from the synced preference (desktop), read once.
+  useEffect(() => { void loadManualPoolRoles().then(() => setRolesTick((n) => n + 1)) }, [])
+  // 11/12: and the roles the group's staff added (shared with every staff member's PC).
+  useEffect(() => { void loadGroupPoolRoles(team?.groupId ?? groupId).then(() => setRolesTick((n) => n + 1)) }, [team?.groupId, groupId])
+  const extraLanes = useCallback((m: TeamMember) => extraLanesOf(m, handPoolRoles(m)), [rolesTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  const changeHandRoles = (memberId: string, next: (cur: Lane[]) => Lane[]) => {
+    const m = members.find((x) => x.id === memberId)
+    if (!m) return
+    setHandPoolRoles(m, next(handPoolRoles(m)), team?.groupId ?? groupId)
+      .catch((err) => toast({ title: t(/NOT_STAFF/.test(String((err as Error)?.message ?? err)) ? 'team.pool.slots.staffOnly' : 'team.pool.slots.roleError'), variant: 'destructive' }))
+      .finally(() => setRolesTick((n) => n + 1))
+  }
+  const slots = useMemo(() => laneSlots(members, rosterEntries, allTrials, chosen, extraLanes), [members, rosterEntries, allTrials, chosen, extraLanes])
   const [selectedLane, setSelectedLane] = useState<Lane | null>(null)
   const lane = (selectedLane && slots.find((s) => s.lane === selectedLane)?.shown ? selectedLane : null) ?? slots.find((s) => s.shown)?.lane ?? null
   const current: LaneOption | null = slots.find((s) => s.lane === lane)?.shown ?? null
@@ -113,7 +129,9 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
   // A member with no lane is in no slot: the board still opens on the first member then.
   const selectedMember = current ? (current.kind === 'member' ? current.member : undefined) : members[0]
   const effectiveMemberId = selectedMember?.id ?? null
-  const role = roleOf(selectedMember)
+  // The board is the pool of the slot's lane: the main role's pool, or that player's pool in an extra lane (only that
+  // lane's champions and games; their main-role pool is untouched).
+  const role: Role = current?.kind === 'member' && lane && isPoolRole(lane) ? lane : roleOf(selectedMember)
 
   // Lot 11: a trial player in the slot shows their pool (and the comparison with the starter).
   // A merged person (team member + trial candidate): their team pool once it is loaded and holds the lane, else the
@@ -217,8 +235,8 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
     </Card>
   }
 
-  const countsOf = (m: TeamMember): string | null => {
-    const r = roleOf(m)
+  const countsOf = (m: TeamMember, inLane?: Lane): string | null => {
+    const r = inLane && isPoolRole(inLane) ? inLane : roleOf(m)
     const entries = (m.id === effectiveMemberId ? pool : m.champPool ?? []).filter((e) => e.role === r)
     if (entries.length === 0) return null
     return countsLabel(tierCounts(entries)) || t('team.pool.board.champions', { count: entries.length })
@@ -368,7 +386,16 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
           onSelect={setSelectedLane}
           onChoose={choose}
           iconOf={(o) => { if (o.kind !== 'member') return null; const id = lookForMember(o.member, lookSources)?.iconId; return id ? iconUrl(id) : null }}
-          countsOf={(o) => (o.kind === 'member' ? countsOf(o.member) ?? (o.candidate ? slotCounts(o.candidate, trials, t) : t('team.pool.board.notFetched')) : slotCounts(o.candidate, trials, t))}
+          countsOf={(o, l) => (o.kind === 'member' ? countsOf(o.member, l) ?? (o.candidate ? slotCounts(o.candidate, trials, t) : t(o.offRole ? 'team.pool.slots.offRoleEmpty' : 'team.pool.board.notFetched')) : slotCounts(o.candidate, trials, t))}
+          roles={{
+            addable: (l) => {
+              const offered = new Set(slots.find((s) => s.lane === l)?.options.flatMap((o) => (o.kind === 'member' ? [o.member.id] : [])) ?? [])
+              return members.filter((m) => laneOf(m.role) && laneOf(m.role) !== l && !offered.has(m.id)).map((m) => ({ id: m.id, name: m.displayName }))
+            },
+            onAdd: (l, id) => changeHandRoles(id, (cur) => [...cur, l]),
+            isManual: (o, l) => o.kind === 'member' && handPoolRoles(o.member).includes(l),
+            onRemove: (l, id) => changeHandRoles(id, (cur) => cur.filter((x) => x !== l)),
+          }}
           metaOf={(o) => (o.candidate ? trialMeta(o.candidate, t, i18n.language) : null)}
         />
         {trialShown ? (

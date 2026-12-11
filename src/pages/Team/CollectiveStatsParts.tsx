@@ -61,7 +61,7 @@ export interface Kpi { id: string; label: string; value: string; big?: boolean; 
 
 export function KpiStrip({ kpis, compact }: { kpis: Kpi[]; compact?: boolean }) {
   return (
-    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-3 border-y border-rule py-2.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] lg:divide-x lg:divide-rule xl:py-3')} data-kpis>
+    <div className={cn(compact ? 'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule' : 'grid grid-cols-1 gap-y-3 border-y border-rule py-2.5 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-rule xl:py-3')} data-kpis>
       {kpis.map((k) => (
         <div key={k.id} className={cn('min-w-0', compact ? 'bg-surface p-3' : 'lg:px-5 lg:first:pl-0')}>
           <p className="text-xs text-ink-low">{k.label}</p>

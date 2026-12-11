@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, LayoutDashboard, HeartPulse, ListTodo, UserPlus, Users, UserRound, Building2 } from 'lucide-react'
+import { Loader2, LayoutDashboard, HeartPulse, ListTodo, UserPlus, Users, UserRound, Building2, ShieldOff } from 'lucide-react'
+import { GamePanel } from '@/components/ui/game-controls'
+import { useDevAdminStore } from '@/lib/devadminStore'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import { MyMicroVerdictsCard } from '@/components/MicroReview/CoachMicroReviews'
@@ -31,6 +33,7 @@ type TabId = 'mySpace' | 'organisation' | 'overview' | 'wellbeing' | 'teamOps' |
  */
 export function ManagementPage() {
   const { t } = useTranslation()
+  const devAdminOn = useDevAdminStore((st) => st.session !== null)
   const section = useTeamSection()
   const { available, loading, myUserId, groups, group, nameOf, reload } = section
 
@@ -133,7 +136,10 @@ export function ManagementPage() {
             )}
             {tab === 'wellbeing' && (
               <PanelErrorBoundary key={`wellbeing-${k}`} label="Wellbeing">
-                <WellbeingSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} />
+                {/* Cyber DA1 (GDPR art. 9): the DevAdmin view never reads wellbeing (the server refuses it too). */}
+                {devAdminOn
+                  ? <GamePanel title={t('devAdmin.wellbeingTitle')} icon={<ShieldOff className="h-4 w-4" />}><p className="text-sm text-ink-low" data-testid="devadmin-no-wellbeing">{t('devAdmin.noWellbeing')}</p></GamePanel>
+                  : <WellbeingSection groups={groupsHere} myUserId={myUserId} nameOf={nameOf} />}
               </PanelErrorBoundary>
             )}
             {tab === 'teamOps' && (

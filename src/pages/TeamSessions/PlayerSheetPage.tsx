@@ -21,17 +21,20 @@ import { championDisplayName } from '@/lib/championDisplay'
 import { sortByRole } from '@/lib/roleOrder'
 import { useCollab } from '@/hooks/useCollab'
 import { PovSheetProvider } from '@/components/TeamSession/sessionPov'
+import { playerSheetHref, sessionHref } from './sessionLinks'
 
 
 /**
- * Player sheet of a finished team session (docs/DESIGN_STATE.md § 24.1): /team-session/:calendarEventId/player/:userId?game=N.
+ * Player sheet of a finished team session (docs/DESIGN_STATE.md § 24.1): /team-session/:calendarEventId/player/:userId?game=N,
+ * or /team-sessions/:sessionId/player/:userId for a session with no slot (unplanned team session, slot deleted; 10/12).
  * Reads the session history detail (the same call as the session page) and hands it to buildPlayerStatsSheet
  * (docs/contracts/player-session-stats.md). The Riot timeline figures of one game come from teamSessionPlayerStats, when deployed.
  */
 export function PlayerSheetPage() {
-  const routeParams = useParams<{ calendarEventId: string; userId: string }>()
+  const routeParams = useParams<{ calendarEventId: string; sessionId: string; userId: string }>()
   const { myUserId } = useCollab()
   const calendarEventId = routeParams.calendarEventId
+  const routeSessionId = routeParams.sessionId
   // A guest's id is « guest:<uuid> »: the link encodes the colon (%3A) and the router may hand it back encoded (03/12).
   const userId = useMemo(() => {
     const raw = routeParams.userId
@@ -55,18 +58,19 @@ export function PlayerSheetPage() {
 
   const load = useCallback(async () => {
     const get = historyApi().teamSessionHistoryDetail
-    if (!get || !calendarEventId) { setError('unavailable'); setDetail(null); return }
+    if (!get || (!calendarEventId && !routeSessionId)) { setError('unavailable'); setDetail(null); return }
     try {
-      const session = await window.api.teamSessionGetByEvent(calendarEventId)
-      if (!session) { setError('notFound'); setDetail(null); return }
-      setSessionId(session.id)
-      setDetail(await get(session.id))
+      // By the session's id when the address has it (no slot), else through the slot.
+      const id = routeSessionId ?? (await window.api.teamSessionGetByEvent(calendarEventId!))?.id ?? null
+      if (!id) { setError('notFound'); setDetail(null); return }
+      setSessionId(id)
+      setDetail(await get(id))
       setError(null)
     } catch (err) {
       setError(isServerNotReadyError(err) ? 'unavailable' : /NOT_FOUND/.test((err as Error)?.message ?? '') ? 'notFound' : 'error')
       setDetail(null)
     }
-  }, [calendarEventId])
+  }, [calendarEventId, routeSessionId])
   useEffect(() => { void load() }, [load])
   // 29/11: another member's change (Realtime), the window coming back, or 2 min while Realtime is down.
   useSharedDataRefresh(['team_sessions', 'team_session_reviews'], load)
@@ -100,8 +104,9 @@ export function PlayerSheetPage() {
   const gameMatchIds = useMemo(() => Object.fromEntries((detail?.games ?? []).map((g) => [g.gameId, g.matchId])), [detail])
 
   const search = (index: number | null) => (index == null ? '' : `?game=${index}`)
-  const sheetPath = (uid: string, index: number | null = gameIndex) => `/team-session/${encodeURIComponent(calendarEventId ?? '')}/player/${encodeURIComponent(uid)}${search(index)}`
-  const sessionPath = `/team-session/${encodeURIComponent(calendarEventId ?? '')}${search(gameIndex)}`
+  const link = { sessionId: routeSessionId ?? sessionId ?? '', calendarEventId: routeSessionId ? '' : calendarEventId ?? '' }
+  const sheetPath = (uid: string, index: number | null = gameIndex) => playerSheetHref(link, uid, index)
+  const sessionPath = `${sessionHref(link)}${search(gameIndex)}`
   const pickGame = (index: number | null) => setParams((p) => {
     const n = new URLSearchParams(p)
     if (index == null) n.delete('game'); else n.set('game', String(index))

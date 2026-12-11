@@ -33,7 +33,7 @@ export function TeamSessionByIdPage() {
   const me = group?.members.find((m) => m.userId === myUserId)
   const canManage = !!group && canManageSession(group.myRole, me?.isCaptain ?? false, group.myStaffRoles, group.myCoachLevel)
   return (
-    <div className="w-full py-4">
+    <div className="w-full">
       <TeamSessionHistoryView
         sessionId={sessionId}
         calendarEventId={null}

@@ -145,7 +145,8 @@
     "auto": "Auto",
     "external": "Outside replays",
     "teamLab": "Team lab",
-    "matchups": "Matchup sheets"
+    "matchups": "Matchup sheets",
+    "devAdmin": "DevAdmin view"
   },
   "playerSheet": {
     "title": "Player sheet",
@@ -1880,7 +1881,16 @@
     "groupSharing": {
       "title": "What your groups can see",
       "desc": "For each group, the data of yours it can read. The same settings as in Management › Groups.",
-      "owner": "You own it: you read what its members share, you share nothing to it."
+      "owner": "You own it: you read what its members share, you share nothing to it.",
+      "peerSection": "Team lab",
+      "peerAllGroups": "for all your groups",
+      "peerTitle": "My teammates can detect my mistakes",
+      "peerHint": "In games played by 5 roster players, a teammate's Ascend app also detects your automatic mistakes (never notes) for the Team lab. You see them in the Lab and can correct or remove them. Turning this off deletes every detection made for you.",
+      "peerOffDone": "Detection by your teammates turned off: what they had detected for you is deleted.",
+      "peerOffConfirmTitle": "Turn off detection by your teammates?",
+      "peerOffConfirmDesc": "Every mistake their apps detected for you in the Team lab will be deleted, and this cannot be undone. You can turn detection back on later, for the next games.",
+      "peerOffConfirm": "Turn off and delete",
+      "peerError": "The setting could not be changed. Try again."
     }
   },
   "sidebar": {
@@ -2475,6 +2485,7 @@
     }
   },
   "reviewHub": {
+    "subtitle": "Your annotated games, the review of a game and external reviews",
     "tabs": {
       "label": "Review",
       "annotated": "Annotated games",
@@ -3416,185 +3427,891 @@
   },
   "help": {
     "title": "Help",
-    "subtitle": "Ascend’s pages in pictures, the progress cycle and the shortcuts.",
+    "subtitle": "Every Ascend page explained on its real screenshot, the progression cycle and the shortcuts.",
     "toc": "Contents",
     "replayTour": "Replay the tour",
     "try": "Try it",
-    "shotAlt": "Capture of the {{page}} page",
+    "shotAlt": "Full screenshot of the {{page}} page, with its numbered markers",
     "tabs": {
-      "discover": "Discover the app",
+      "pages": "The pages",
       "cycle": "The cycle",
       "tips": "Tips and shortcuts"
     },
-    "discover": {
-      "forWho": "Pages for",
-      "player": "Player",
-      "staff": "Staff"
+    "fiche": {
+      "pick": "Page",
+      "prev": "Previous page",
+      "next": "Next page",
+      "zones": "Markers",
+      "can": "You can also",
+      "links": "Leads to",
+      "roles": "By role",
+      "view": "View",
+      "marker": "Marker {{n}}: {{title}}"
+    },
+    "shots": {
+      "dashboard": {
+        "label": "Dashboard",
+        "zones": [
+          {
+            "t": "Last game",
+            "d": "Your score and key moments. « Rewatch the game » opens the review; each moment has its Clip button. Check it right after a game."
+          },
+          {
+            "t": "SoloQ rank",
+            "d": "Your rank, LP, season and streak. « Analysis › » leads to what makes you win."
+          },
+          {
+            "t": "Footprint",
+            "d": "Your 10 play axes over 15 and 40 games. Hover an axis to compare; « Detail › » opens your play profile."
+          },
+          {
+            "t": "Goal, scrim, coach, week",
+            "d": "Continue your session, answer « I'll be there » to the next scrim, read your coach's advice and your weekly summary."
+          },
+          {
+            "t": "Go further",
+            "d": "Shortcuts to your stats, the team's, and your recurring mistakes."
+          }
+        ]
+      },
+      "plan": {
+        "label": "Focus and experiments",
+        "zones": [
+          {
+            "t": "Tabs",
+            "d": "Focus, My review, Coach objectives and Development plan: what you work on, and where it comes from."
+          },
+          {
+            "t": "Flash calibration",
+            "d": "10 seconds to say which fundamental cost you most. Ascend adjusts its suggestions. « Later » if you are busy."
+          },
+          {
+            "t": "Your priority #1",
+            "d": "The mistake that costs you most and the running experiment. « Why? » shows the games that prove it."
+          },
+          {
+            "t": "Also watch",
+            "d": "Less urgent signals: keep them in mind without making them your focus."
+          },
+          {
+            "t": "Experiment history",
+            "d": "Every goal tested, game by game: acquired, improving or no effect."
+          },
+          {
+            "t": "Start a session",
+            "d": "Start a session with this focus: after each game Ascend tells you whether you held it."
+          }
+        ]
+      },
+      "bilan": {
+        "label": "My review",
+        "zones": [
+          {
+            "t": "The 6 steps",
+            "d": "Retrospective, Game facts, Points to work on, Where are you?, Focus, Plan. Click a step to go there; the draft saves itself."
+          },
+          {
+            "t": "LP since the last review",
+            "d": "Computed by Ascend from your rank frozen at the previous review: the starting point of your retrospective."
+          },
+          {
+            "t": "Won, lost, not on you",
+            "d": "Write what won or lost you LP, staying balanced: what you did well counts too."
+          },
+          {
+            "t": "Next",
+            "d": "Go to the next step. At the end, « Finish the review »: your automatic sessions take your plan as objectives."
+          }
+        ]
+      },
+      "matchups": {
+        "label": "Matchup sheets",
+        "zones": [
+          {
+            "t": "My champions and rune builds",
+            "d": "One board per champion. « + » adds a champion; rune builds can be added and imported into the client."
+          },
+          {
+            "t": "Champion and lane",
+            "d": "Pick the lane (Top to Support). The bar shows the Free lane, Favorable, Skill matchup, Hard, Counter split."
+          },
+          {
+            "t": "Search and filters",
+            "d": "Search an opponent, filter by verdict, « Filled only » or by keystone."
+          },
+          {
+            "t": "The sheets",
+            "d": "Click a sheet to fill it: recap and runes, build and trades, key timings, win condition."
+          },
+          {
+            "t": "Import, share, export",
+            "d": "Import a CSV, a Google Sheet or a code; share with your team or by code; export as CSV or PDF."
+          }
+        ]
+      },
+      "session": {
+        "label": "Active session",
+        "zones": [
+          {
+            "t": "Session objective",
+            "d": "The 1 to 3 fundamentals of the session and your instruction. Started automatically, it takes your last review's plan."
+          },
+          {
+            "t": "Games of this session",
+            "d": "Each game with its review state. « Sheet » and « Stats » open the detail; the bin removes it."
+          },
+          {
+            "t": "Assistant brief",
+            "d": "Your running experiment and current focus. Thumbs up or down to say whether it is right."
+          },
+          {
+            "t": "Between games",
+            "d": "The live summary, « Rewatch the last game », Edit, Share. « End the session » shows the summary."
+          }
+        ]
+      },
+      "record": {
+        "label": "List",
+        "zones": [
+          {
+            "t": "Filters and Scan",
+            "d": "Filter by content, queue, review state or source. « Scan » finds the videos in the folder."
+          },
+          {
+            "t": "Create a folder",
+            "d": "Sort your videos: tick cards, then « Move to a folder »."
+          },
+          {
+            "t": "A recorded game",
+            "d": "Click to watch it. Not linked to a game? « Link ». Deleting asks for confirmation."
+          },
+          {
+            "t": "Clips",
+            "d": "Your cut passages. Open a recording and press C to make one."
+          }
+        ]
+      },
+      "player": {
+        "label": "Player",
+        "zones": [
+          {
+            "t": "Player header",
+            "d": "Detected events, « Laning phase » (CS, gold, XP curves), « Mistakes » and « Review » to rate the game."
+          },
+          {
+            "t": "Video",
+            "d": "Your game. Turn on the inputs display to see your keys and clicks; click it to set opacity, size and layout."
+          },
+          {
+            "t": "Notes, mistakes, markers",
+            "d": "Everything marked, by timer: click a line to jump there. E marks a mistake, N a note, B a marker."
+          },
+          {
+            "t": "Bar and timeline",
+            "d": "The game's markers. The yellow band shows the lead-in to watch before a moment; your matchup sheets' strong timings are coloured."
+          },
+          {
+            "t": "What the timeline shows",
+            "d": "Mine, All or Objectives; deaths, fights, notes, micro-review. Zoom 1× to 10× with + and −."
+          }
+        ]
+      },
+      "review": {
+        "label": "Post-game review",
+        "zones": [
+          {
+            "t": "Tabs",
+            "d": "Annotated games (your notes and your coach's), Review (the current game) and External reviews (YouTube, another player)."
+          },
+          {
+            "t": "Mistakes, request, share",
+            "d": "« Request a review » from your staff. Share's ▾ menu holds « Send to coach »: they see it in Coaching."
+          },
+          {
+            "t": "Video, scores and notes",
+            "d": "Switch between the annotated video and the score grid of the fundamental you work on."
+          },
+          {
+            "t": "Game video",
+            "d": "No file linked: find the recording, link a file or add a YouTube link."
+          },
+          {
+            "t": "Micro-review",
+            "d": "3 key moments to qualify: pick what cost the moment, or « Not a mistake ». Your coach's verdict shows here."
+          }
+        ]
+      },
+      "history": {
+        "label": "History",
+        "zones": [
+          {
+            "t": "Filters",
+            "d": "All, Solo or Team, your role only or all roles, and the Riot account."
+          },
+          {
+            "t": "A session",
+            "d": "Goal, reviews done, result. « Session sheet » opens its stats; « Team session » files it under the team if you played together."
+          },
+          {
+            "t": "A game",
+            "d": "Score, moments, worst moment and review state. Review, Stats and Sheet open its detail."
+          }
+        ]
+      },
+      "stats": {
+        "label": "Analysis",
+        "zones": [
+          {
+            "t": "Analysis, Progression, Achievements",
+            "d": "The analysis of your games, the progression of your fundamentals (compare two reviews) and your achievements."
+          },
+          {
+            "t": "Analysis sections",
+            "d": "Your week, What makes you win, Levers, Profile, Champions, Habits, Tempo, Averages. Queue and patch filters on the right."
+          },
+          {
+            "t": "Your week",
+            "d": "Games, wins, reviews and Ascend's findings. « Suggested goal » makes it your next focus."
+          },
+          {
+            "t": "Priority of the week",
+            "d": "The most frequent mistake over 7 days, and your team's rule if your staff set one."
+          },
+          {
+            "t": "Detected patterns",
+            "d": "What repeats over your last sessions, with the fundamental to work on."
+          }
+        ]
+      },
+      "mistakes": {
+        "label": "Mistake lab",
+        "zones": [
+          {
+            "t": "Filters",
+            "d": "Period (7 to 90 days), role, family, tier, sort, champion. The link keeps your filters."
+          },
+          {
+            "t": "What costs you most",
+            "d": "Your most expensive mistake: how often, per game, and the phase it happens in."
+          },
+          {
+            "t": "Ranking by frequency",
+            "d": "Each mistake with its average gold cost and its effect on your wins. Click a row for its detail."
+          },
+          {
+            "t": "Trend",
+            "d": "Your mistakes game by game: see whether they go down."
+          },
+          {
+            "t": "Work on this mistake",
+            "d": "Makes it your goal: Ascend tracks it over your next games. « Rewatch » opens each moment with its lead-in."
+          },
+          {
+            "t": "Your coach's verdicts",
+            "d": "The mistakes your coach judged in your reviews."
+          }
+        ]
+      },
+      "external": {
+        "label": "Outside replays",
+        "zones": [
+          {
+            "t": "Import replays",
+            "d": "Pick or drop .rofl files (pros, tournament, opponent): up to 7 games per series, and the team to follow."
+          },
+          {
+            "t": "Series",
+            "d": "All your imported series, newest first. Search a team or a series."
+          },
+          {
+            "t": "Series preview",
+            "d": "Score, games, key facts, followed players. « Launch the replay » opens the game in the client; CSV or PDF export."
+          }
+        ]
+      },
+      "team-space": {
+        "label": "Team lobby",
+        "zones": [
+          {
+            "t": "Group",
+            "d": "The group shown. It also drives Management, Coaching, Team stats, Sessions, Lab and Planning."
+          },
+          {
+            "t": "Roster, Subs and trials, Trophies",
+            "d": "The starters, the subs and candidates, and the team's trophy room."
+          },
+          {
+            "t": "Next event",
+            "d": "The next scrim and who will be there. « Open the prep » prepares the session; staff can nudge those who did not answer."
+          },
+          {
+            "t": "Cards and post",
+            "d": "Card look (pattern, filter, aura), link Riot accounts, post an LFT announcement."
+          },
+          {
+            "t": "Player cards",
+            "d": "Click a card to flip it: achievements, player profile."
+          }
+        ]
+      },
+      "management": {
+        "label": "Management",
+        "zones": [
+          {
+            "t": "Tabs",
+            "d": "Overview, Wellbeing, Tasks, Trials, Groups. A player sees My space and Groups."
+          },
+          {
+            "t": "The team or For me",
+            "d": "The whole team's view, or only what concerns you."
+          },
+          {
+            "t": "Staff dashboard",
+            "d": "Each player's form, mood, performance index, reviews, main mistake, goal and alerts."
+          },
+          {
+            "t": "Group",
+            "d": "Switch group. In the Groups tab: invite codes and link, roles, captain, ownership transfer."
+          }
+        ]
+      },
+      "coaching": {
+        "label": "Coaching",
+        "zones": [
+          {
+            "t": "Tabs",
+            "d": "Champion Pool, Draft Sim, Scouting, Players, Team follow-up, VOD review, Weekly report."
+          },
+          {
+            "t": "Player and role",
+            "d": "Pick the player whose pool you look at. « Change » replaces the role's starter."
+          },
+          {
+            "t": "Player's pool",
+            "d": "Add a champion by hand or refresh from Riot; « Whole team » shows the 5 pools."
+          },
+          {
+            "t": "Pool tiers",
+            "d": "Main, comfort, flex, new: drag a champion from one tier to another. Hover a tier for its rule."
+          },
+          {
+            "t": "Split",
+            "d": "Share of games per tier: how much the player stays on their mains."
+          }
+        ]
+      },
+      "team": {
+        "label": "Team stats",
+        "zones": [
+          {
+            "t": "Tabs and import",
+            "d": "Recap, Games, Players, Player sheet, Objectives. « Import » adds CSV or .rofl files as scrim or tournament."
+          },
+          {
+            "t": "Filters",
+            "d": "Source (flex, scrim, tournament), period, minimum roster count, counted players, unplanned sessions."
+          },
+          {
+            "t": "Key figures",
+            "d": "Team winrate, games, KDA, gold and vision, with the change from the previous period."
+          },
+          {
+            "t": "Group",
+            "d": "The group whose stats you see."
+          }
+        ]
+      },
+      "team-sessions": {
+        "label": "Team sessions",
+        "zones": [
+          {
+            "t": "History, To review, Reviews and notes",
+            "d": "Past sessions, moments to review and everyone's notes."
+          },
+          {
+            "t": "Filters",
+            "d": "Type (flex, scrim, tournament, meeting) and period. « Refresh » recomputes."
+          },
+          {
+            "t": "Period summary",
+            "d": "Sessions, results, goals held and reviews done."
+          },
+          {
+            "t": "The sessions",
+            "d": "Click a session to see it on the right. Tick several to mark reviewed, export or delete."
+          },
+          {
+            "t": "The chosen session",
+            "d": "Score, games, goals held or not, notes. « Open the sheet »: stats, .rofl replays, review."
+          },
+          {
+            "t": "Moments to review",
+            "d": "Detected moments by type and by player. « To review › » lists them with a Rewatch button."
+          }
+        ]
+      },
+      "team-lab": {
+        "label": "Team lab",
+        "zones": [
+          {
+            "t": "Filters",
+            "d": "Period, player, family, tier and sort."
+          },
+          {
+            "t": "Team's #1 mistake",
+            "d": "The most frequent mistake in your 5-player games, and the phase it happens in."
+          },
+          {
+            "t": "Ranking or by player",
+            "d": "The team's mistakes by frequency and cost, or split by player."
+          },
+          {
+            "t": "Trend",
+            "d": "Mistakes per team game, oldest to newest."
+          },
+          {
+            "t": "Mistake detail",
+            "d": "Who makes it, when it happens, and the last moments with « Rewatch »."
+          }
+        ]
+      },
+      "planning": {
+        "label": "Planning",
+        "zones": [
+          {
+            "t": "Availability and events",
+            "d": "« My availability » to say when you can play, .ics export, « New event », live calendar sync."
+          },
+          {
+            "t": "Week",
+            "d": "Change week; « Copy last week » copies its events."
+          },
+          {
+            "t": "Week grid",
+            "d": "Drag to create a slot, move an event, click it to answer « I'll be there ». Your due tasks sit in the day header."
+          },
+          {
+            "t": "Availability and common slots",
+            "d": "Each player's availability and the slots where everyone is free: « + Scrim » creates one."
+          }
+        ]
+      },
+      "join": {
+        "label": "Join a team",
+        "zones": [
+          {
+            "t": "Join with a code",
+            "d": "Paste your team's invite code. A linked Riot account is required."
+          },
+          {
+            "t": "Create a group",
+            "d": "A team or a coaching group: you become its owner and invite the others."
+          },
+          {
+            "t": "Looking for a team",
+            "d": "An LFT post built from your last 100 games: rank, champions, what you look for."
+          }
+        ]
+      },
+      "profile": {
+        "label": "My profile",
+        "zones": [
+          {
+            "t": "Public and customise",
+            "d": "Make your profile public or not; « Customise » changes icon, banner, title and motto."
+          },
+          {
+            "t": "Your card",
+            "d": "Your Ascend tier, games, reviews, clips and training days."
+          },
+          {
+            "t": "Mastered fundamentals",
+            "d": "Those you validated. « Re-assess my fundamentals » runs the full assessment again."
+          },
+          {
+            "t": "Ascension path",
+            "d": "Your tier rises with your work in the app (sessions, reviews, streaks), not with your rank."
+          },
+          {
+            "t": "Titles",
+            "d": "Titles earned and those to unlock, with their progress."
+          }
+        ]
+      },
+      "settings": {
+        "label": "Recording",
+        "zones": [
+          {
+            "t": "Sections",
+            "d": "Accounts, Recording, Videos files and sound, Notifications, Privacy, Appearance (themes and density)."
+          },
+          {
+            "t": "Startup",
+            "d": "Start Ascend with Windows so you never miss a game."
+          },
+          {
+            "t": "Main role",
+            "d": "Averages and progression only count games at this role."
+          },
+          {
+            "t": "Game recording",
+            "d": "Automatic recording, background mode, review at the end of the game, mic processing."
+          },
+          {
+            "t": "Keyboard and mouse inputs",
+            "d": "Turn it on to see your keys and clicks in the player. Never in game, nothing is sent to the game."
+          }
+        ]
+      },
+      "help": {
+        "label": "Help",
+        "zones": [
+          {
+            "t": "Help tabs",
+            "d": "The pages, the progression cycle, tips and shortcuts."
+          },
+          {
+            "t": "Page picker",
+            "d": "Pick a page of the app, or go to the previous or next one."
+          },
+          {
+            "t": "Annotated screenshot",
+            "d": "The whole page as it shows. Hover a marker to link it to its explanation."
+          },
+          {
+            "t": "Explanations",
+            "d": "The markers, what else you can do, where the page leads and what changes with your role."
+          }
+        ]
+      }
     },
     "pages": {
       "dashboard": {
         "title": "Dashboard",
-        "tag": "Today’s essentials",
-        "body": "Your last game, your rank, your goal and the next scrim at a glance.",
-        "points": [
-          "Last game",
-          "Footprint",
-          "Next scrim"
+        "purpose": "Today's essentials on one screen: your last game, your rank, your goal and the next scrim.",
+        "can": [
+          "Under 1280 px the bottom blocks become tabs and the app remembers the last one.",
+          "With no game yet, a 3-step start replaces the page.",
+          "« LP today » is computed on this PC."
+        ],
+        "roles": [
+          "Player: session goal, scrim with answer, coach advice.",
+          "Without a team: « Next scrim » offers to join a team.",
+          "Staff: the next meeting and the group's essentials."
+        ]
+      },
+      "plan": {
+        "title": "My plan",
+        "purpose": "What you work on now, why, what your coach gave you, and your own review.",
+        "can": [
+          "« Do my own review » in 6 steps, resumed from a draft.",
+          "Periodic re-assessment of your fundamentals (banner or Profile).",
+          "Read again or delete a previous review.",
+          "The ?tab=review link opens My review directly."
+        ],
+        "roles": [
+          "Player: everything, My review included.",
+          "In a team: « Coach objectives » and « Development plan » fill up with the staff.",
+          "Alone: those two tabs stay empty."
+        ]
+      },
+      "matchups": {
+        "title": "Matchup sheets",
+        "purpose": "One sheet per opponent, for each champion and lane: what to play, when to force, what to avoid.",
+        "can": [
+          "Open the sheet on a 2nd screen during champ select (Ask, Always, Never).",
+          "Import your runes automatically in champ select.",
+          "In review, the player asks whether you used your strong timings.",
+          "Share by 16-character code, valid 30 days."
+        ],
+        "roles": [
+          "Player: your own sheets.",
+          "In a team: the « Team » view shows shared sheets, read-only.",
+          "Desktop app only."
         ]
       },
       "session": {
         "title": "Session",
-        "tag": "Play with a goal",
-        "body": "Pick one or two fundamentals and play: Ascend follows every game.",
-        "points": [
-          "Session goal",
-          "Live summary",
-          "Assistant brief"
+        "purpose": "Play with a precise goal: 1 to 3 fundamentals, tracked game after game.",
+        "can": [
+          "A session starts by itself when recording starts, with your last review's goals.",
+          "« Edit the session » in the bubble to change its goals.",
+          "« Late review » session to review games already played.",
+          "Session templates and resuming the last one."
+        ],
+        "roles": [
+          "Player: your sessions.",
+          "In a team: goals set by your coach show up when choosing and in the summary."
         ]
       },
       "record": {
         "title": "Recordings",
-        "tag": "Every game on video",
-        "body": "Every game records itself. Make clips and share them on YouTube or Discord.",
-        "points": [
-          "Auto recording",
-          "Clips",
-          "YouTube sharing"
+        "purpose": "All your games on video, recorded without doing anything, and the player to rewatch them.",
+        "can": [
+          "Player shortcuts: Space, ← →, J L, E mistake, N note, B marker, C clip (list in Tips).",
+          "Keyboard and mouse inputs display: QWERTY or AZERTY layout, editable keys.",
+          "Share on YouTube or Discord from the panel.",
+          "Empty matchup sheet? The player offers to fill it."
+        ],
+        "roles": [
+          "Same for everyone: videos stay on your PC."
         ]
       },
       "review": {
         "title": "Review",
-        "tag": "Watch and annotate",
-        "body": "The player puts the detected mistakes on the timeline. Add your notes at the timer.",
-        "points": [
-          "Auto mistakes",
-          "Note: N key",
-          "Coach notes"
+        "purpose": "Rewatch a game with a cool head: qualify key moments, take notes, and send it to your coach.",
+        "can": [
+          "« Send to coach » (Share's ▾ menu): YouTube link, as a task answer or directly.",
+          "External review of a YouTube video or another player, timed notes with N.",
+          "Game not found by Riot? « Import the replay (.rofl) ».",
+          "« Review later » keeps the draft."
+        ],
+        "roles": [
+          "Player in a team: request a review, send to coach.",
+          "Coach: their verdicts show in the player's micro-review.",
+          "Without a team: no sending to a coach."
+        ]
+      },
+      "history": {
+        "title": "History",
+        "purpose": "All your games sorted by session, with their review state.",
+        "can": [
+          "Turn a solo session into a team session (played together without being planned, under 14 days).",
+          "« Back to solo » if it was a mistake.",
+          "Tick several sessions to delete them at once.",
+          "Share a session or copy its link."
+        ],
+        "roles": [
+          "Player: your sessions.",
+          "Staff: can turn back to solo a session where teammates played."
         ]
       },
       "stats": {
         "title": "Statistics",
-        "tag": "What makes you win",
-        "body": "Your week, your levers, your tempo and your progress on the fundamentals.",
-        "points": [
-          "Priority of the week",
-          "Progress",
-          "Champions"
+        "purpose": "What makes you win, your progression on the fundamentals and your achievements.",
+        "can": [
+          "Progression: compare two reviews, see where you stand, your skills.",
+          "A game's stats: laning, fights, vision, compared to your opponent.",
+          "Laning phase: gap curves; a click opens the video at the right moment.",
+          "The link keeps the open tab (?tab=)."
+        ],
+        "roles": [
+          "Player: your stats.",
+          "In a team: duo synergy shows in Champions."
         ]
       },
-      "teamStats": {
-        "title": "Team stats",
-        "tag": "The team’s numbers",
-        "body": "Flex, scrims and tournaments together: winrate, gold, vision and each player’s share.",
-        "points": [
-          "Shared filters",
-          "Player sheet",
-          "Objectives"
+      "mistakes": {
+        "title": "Mistake lab",
+        "purpose": "Your tagged mistakes: which cost most, when they happen, and where to rewatch them.",
+        "can": [
+          "« Rewatch » starts a few seconds before the moment.",
+          "Delete a wrongly tagged mistake.",
+          "The Back button keeps your filters."
+        ],
+        "roles": [
+          "Player: your mistakes.",
+          "In a team: your coach's verdicts are added."
         ]
       },
-      "planning": {
-        "title": "Planning",
-        "tag": "Scrims, availability, tournaments",
-        "body": "Everyone’s availability, the common slots and all the group’s events.",
-        "points": [
-          "My availability",
-          "Common slots",
-          "Tournaments"
+      "external": {
+        "title": "Outside replays",
+        "purpose": "Analyse series that are not yours from their .rofl files: pros, tournaments, opponents.",
+        "can": [
+          "Dropping .rofl files on the page starts a new series.",
+          "Order the games and pick the followed team when importing.",
+          "Nothing counts in your personal stats.",
+          "Desktop app only."
+        ],
+        "roles": [
+          "Everyone: same page for players and staff."
         ]
       },
       "lobby": {
-        "title": "Team Lobby",
-        "tag": "The roster and its cards",
-        "body": "The players’ cards, the next match and the team’s form.",
-        "points": [
-          "Player cards",
-          "Next match",
-          "Trophy room"
+        "title": "Team lobby",
+        "purpose": "Your group's roster, its player cards and the next meeting.",
+        "can": [
+          "Flip a card: achievements and player profile.",
+          "Click a champion to show it on your card.",
+          "LFT post to find players."
+        ],
+        "roles": [
+          "Player: view, answer the next scrim.",
+          "Staff: nudge the absent, link accounts.",
+          "Owner, manager, head coach: change the lineup."
         ]
       },
       "management": {
         "title": "Management",
-        "tag": "Run the group",
-        "body": "Each player’s form, wellbeing, tasks and tryouts.",
-        "points": [
-          "Staff board",
-          "Wellbeing",
-          "Tryouts"
+        "purpose": "Run the group: players' form, wellbeing, tasks, trials and groups.",
+        "can": [
+          "Tasks with a due date show in the assignee's Planning.",
+          "A task can receive a review sent by the player.",
+          "Group invite link: 10 people max, to generate, copy or revoke.",
+          "Trials: add a candidate by Riot ID or op.gg link."
+        ],
+        "roles": [
+          "Player: My space (availability, announcements, tasks, wellbeing) and Groups.",
+          "Manager: Organisation, Tasks, Trials, Groups.",
+          "Owner, coach, analyst: everything, staff dashboard included."
+        ]
+      },
+      "coaching": {
+        "title": "Coaching",
+        "purpose": "Prepare and review play: pools, draft, scouting, player follow-up, VOD reviews and report.",
+        "can": [
+          "Team follow-up: pick a KPI, see its current value, then set a target.",
+          "VOD review › Player reviews: the reviews your players sent.",
+          "Weekly report: copy as text or share by link."
+        ],
+        "roles": [
+          "Player: My development plan, Team, Resources, VOD review.",
+          "Coach, owner: everything; only they edit Team follow-up.",
+          "Manager: Team follow-up read-only."
+        ]
+      },
+      "teamStats": {
+        "title": "Team stats",
+        "purpose": "The team's stats over games played together: flex, scrims and tournaments.",
+        "can": [
+          "Import games (CSV or .rofl) as scrim or tournament.",
+          "Count unplanned sessions or not.",
+          "A player's sheet, and winrates per objective."
+        ],
+        "roles": [
+          "The whole group sees the stats.",
+          "Staff: delete an imported game."
+        ]
+      },
+      "teamSessions": {
+        "title": "Team sessions",
+        "purpose": "What happened, session by session: results, goals, moments to review.",
+        "can": [
+          "« Unplanned » badge for a session played together without being scheduled.",
+          "Session .rofl replays: launch the replay, auto download, record your review.",
+          "Export a session's summary."
+        ],
+        "roles": [
+          "Whole group: read, take notes.",
+          "Owner, manager, head coach, captain: start and end sessions, goals, replays.",
+          "Staff: restore removed moments."
+        ]
+      },
+      "teamLab": {
+        "title": "Team lab",
+        "purpose": "The mistakes that repeat in your games played with 5 roster players.",
+        "can": [
+          "« Rewatch » opens the video at the mistake.",
+          "Compare the first and second half of the last 15 games."
+        ],
+        "roles": [
+          "Whole group: same view."
+        ]
+      },
+      "planning": {
+        "title": "Planning",
+        "purpose": "The group's events, everyone's availability and the common slots.",
+        "can": [
+          "« Set my habits » for availability that repeats every week.",
+          "Tournaments tab: « New tournament » and its matches.",
+          ".ics export or live sync to your calendar.",
+          "« Prepare the session » from an event."
+        ],
+        "roles": [
+          "Player: availability, answers, « Request an event ».",
+          "Owner, manager, head coach, captain: create, move, copy the week."
+        ]
+      },
+      "join": {
+        "title": "Join a team",
+        "purpose": "Without a group, the Team section is this page: join, create, or look for a team.",
+        "can": [
+          "An invite link you receive creates your account and adds you to the group directly.",
+          "Prepare your player card before looking."
+        ],
+        "roles": [
+          "Only shown while you are in no group."
+        ]
+      },
+      "profile": {
+        "title": "Profile",
+        "purpose": "Your player card, training tier, mastered fundamentals and titles.",
+        "can": [
+          "Tournaments, Scrims and Personal trophy room tabs.",
+          "Re-assess your fundamentals at any time."
+        ],
+        "roles": [
+          "Same for everyone."
         ]
       },
       "settings": {
         "title": "Settings",
-        "tag": "Accounts and preferences",
-        "body": "Your Riot accounts, recording, microphone, notifications and look.",
-        "points": [
-          "Linked accounts",
-          "Recording",
-          "Appearance"
+        "purpose": "Your Riot accounts, recording, videos, notifications and appearance.",
+        "can": [
+          "Link several Riot accounts to track all your games.",
+          "Pick a colour theme, dark or light, or make your own.",
+          "YouTube upload and Discord sharing.",
+          "Invite someone to Ascend."
+        ],
+        "roles": [
+          "Same for everyone."
+        ]
+      },
+      "help": {
+        "title": "Help",
+        "purpose": "This page: every screen explained on its screenshot, the progression cycle and the shortcuts.",
+        "can": [
+          "« Replay the tour » starts the guided tour again.",
+          "« Try it » opens the page described."
+        ],
+        "roles": [
+          "Same for everyone."
         ]
       }
     },
     "cycle": {
       "next": "Next step",
-      "assessment": {
-        "title": "Assessment",
-        "body": "Rate yourself on the fundamentals to know what to work on.",
-        "points": [
-          "Open the assessment",
-          "Rate each fundamental from 1 to 10",
-          "Redo it at each milestone"
-        ]
+      "what": "What you do",
+      "why": "Why",
+      "bilan": {
+        "title": "Review",
+        "what": "You look at your LP since the last review, write what worked or cost you, pick 3 to 6 points to work on and your focus.",
+        "why": "Know what to work on before playing: your automatic sessions take this plan."
       },
       "session": {
         "title": "Session",
-        "body": "A session = one precise goal during your games.",
-        "points": [
-          "Pick 1 or 2 fundamentals",
-          "Play your games",
-          "Follow the live summary"
-        ]
+        "what": "You play with 1 to 3 fundamentals as goals; Ascend starts the session by itself and tracks each game.",
+        "why": "A precise goal per game improves faster than « play better »."
       },
       "record": {
         "title": "Recording",
-        "body": "All your games are filmed without doing anything.",
-        "points": [
-          "Turn on auto recording",
-          "Play as usual",
-          "Find the video after the game"
-        ]
+        "what": "Every game is filmed without doing anything; the player puts key moments, your inputs and your strong timings on the timeline.",
+        "why": "See what really happened, not what you remember."
       },
       "review": {
         "title": "Review",
-        "body": "Watch the key moments, not the whole game.",
-        "points": [
-          "Open the last game",
-          "Jump to the detected mistakes",
-          "Note with N, mark a mistake with E"
-        ]
+        "what": "You qualify 3 key moments, take timed notes, then you can send your review to your coach.",
+        "why": "Understand the cause of a mistake so you don't repeat it."
       },
       "stats": {
         "title": "Statistics",
-        "body": "Check whether your goal paid off, then pick the next one.",
-        "points": [
-          "Look at your priority of the week",
-          "Compare with the week before",
-          "Pick your next goal"
-        ]
+        "what": "You check whether your goal paid off: your week, your priority, your patterns.",
+        "why": "Measure, then start a new review with the right focus."
       }
     },
     "tips": {
       "title": "Tips and shortcuts",
       "tipsTitle": "Tips",
       "items": [
-        "Turn on auto recording so you never miss a game.",
+        "Turn on auto-recording so you never miss a game.",
         "In review, the N key notes a moment without leaving the video.",
-        "Compare two assessments to see your progress.",
-        "Filter the history by account and by role.",
-        "Link Discord to share your reviews."
+        "Do your review in My plan: your automatic sessions take its goals.",
+        "Open your matchup sheet on a 2nd screen during champ select.",
+        "Turn on keyboard and mouse inputs to see them in the player."
       ]
     },
     "shortcuts": {
       "title": "Video player shortcuts",
-      "hint": "In the Recordings and Review player. The keyboard icon under the video lists them."
+      "hint": "In the Recordings and Review player. The keyboard icon under the video recalls them."
     },
     "riotNote": "Official wording required by Riot Games."
   },
@@ -3609,74 +4326,74 @@
     "steps": {
       "noGroup": {
         "title": "Join a team",
-        "body": "With an invite code you join your team: Lobby, Planning and team stats show up here."
+        "body": "Without a group, the Team section is this entry: paste an invite code, create your group or post an LFT announcement. Lobby, Planning and team stats appear once you are in one."
       },
       "player": {
         "dashboard": {
           "title": "Dashboard",
-          "body": "Your starting point: last game, rank, goal and next scrim."
+          "body": "Your starting point after each game: « Rewatch the game » opens the review, the bottom block resumes your session and answers the next scrim."
         },
         "record": {
           "title": "Recordings",
-          "body": "Your games record themselves. Find them here, with your clips."
+          "body": "Every game records itself. Open a video to rewatch it: E marks a mistake, N a note, C makes a clip, and you can show your keyboard and mouse inputs."
         },
         "review": {
           "title": "Review",
-          "body": "Watch a game back: detected mistakes are on the timeline, note with N."
+          "body": "Qualify the 3 key moments of your game and take timed notes. The Share ▾ menu sends your review to your coach."
         },
         "stats": {
           "title": "Statistics",
-          "body": "What makes you win, your priority of the week and your progress."
+          "body": "Your week, what makes you win and your progression on the fundamentals. « Suggested goal » turns a finding into your next focus."
         },
         "planning": {
           "title": "Planning",
-          "body": "Set your availability and find the team’s scrims and tournaments."
+          "body": "Click « My availability » to say when you can play, then answer the scrims. Your due tasks show on their day."
         },
         "group": {
-          "title": "Team Lobby",
-          "body": "Your roster, the players’ cards and the next match."
+          "title": "Team lobby",
+          "body": "The roster and its cards: flip a card to see a player's achievements. « Open the prep » prepares the next scrim."
         },
         "settings": {
           "title": "Settings",
-          "body": "Riot accounts, recording, microphone and look: set it all here."
+          "body": "Link your Riot accounts, set up recording (keyboard and mouse inputs included) and pick your colour theme."
         },
         "help": {
           "title": "Help",
-          "body": "The pages in pictures and this tour, to replay whenever you like."
+          "body": "Every page explained on its screenshot with numbered markers, the progression cycle and the shortcuts. Replay this tour from here."
         }
       },
       "staff": {
         "dashboard": {
           "title": "Dashboard",
-          "body": "Your starting point: the next scrim and today’s essentials."
+          "body": "Your starting point: the group's next meeting and today's essentials, with shortcuts to the team's stats."
         },
         "record": {
           "title": "Recordings",
-          "body": "The games’ videos: scrims, players’ POVs and clips."
+          "body": "The games' videos. Open one: the timeline places key moments, you note with N and mark a mistake with E."
         },
         "review": {
           "title": "Review",
-          "body": "Watch your players’ games and leave notes at the timer."
+          "body": "Rewatch your players' annotated games. Your verdicts show in their micro-review; the reviews they send you land in Coaching."
         },
         "stats": {
           "title": "Team stats",
-          "body": "The team’s numbers over flex, scrims and tournaments, player by player."
+          "body": "The team's figures over flex, scrims and tournaments. Filter by source and period, import scrim .rofl or CSV files."
         },
         "planning": {
           "title": "Planning",
-          "body": "Create scrims, see availability and common slots."
+          "body": "Drag in the grid to create a scrim, see availability and common slots; « + Scrim » sets one in a click."
         },
         "group": {
           "title": "Management",
-          "body": "Each player’s form, wellbeing, tasks and tryouts."
+          "body": "Each player's form, wellbeing, due tasks and trials. The Groups tab handles the invite link and roles."
         },
         "settings": {
           "title": "Settings",
-          "body": "Accounts, notifications and look: set it all here."
+          "body": "Accounts, notifications and appearance: pick your colour theme and set up recording."
         },
         "help": {
           "title": "Help",
-          "body": "The pages in pictures and this tour, to replay whenever you like."
+          "body": "Every page explained on its screenshot, with what changes by role. Replay this tour from here."
         }
       }
     }
@@ -4237,7 +4954,15 @@
         "empty": "Nobody on this lane.",
         "add": "Add a trial player",
         "change": "Change",
-        "pickerTitle": "Who plays {{role}} here"
+        "pickerTitle": "Who plays {{role}} here",
+        "pickOther": "Pick a player",
+        "offRole": "Off-role",
+        "offRoleHint": "Their main role is {{role}}. Here, their pool for this role only; their main pool does not change.",
+        "offRoleEmpty": "Empty pool for this role: add champions or refresh from Riot",
+        "addRole": "Add a player as {{role}}",
+        "removeRole": "Remove from this role",
+        "staffOnly": "Only the group's staff can add or remove a role.",
+        "roleError": "The role could not be saved for the group. Try again."
       },
       "noTeam": "Create a team and add members first.",
       "noMembers": "Add at least one member to manage their pool.",
@@ -5527,7 +6252,7 @@
       "grubsN_one": "{{count}} grub",
       "grubsN_other": "{{count}} grubs",
       "goldAfter": "Gold after a major objective",
-      "goldAfterHint": "Gold the team earns in the {{min}} min after it, and how the gap moves.",
+      "goldAfterHint": "Gold the team earns in the {{min}} min after the take, and how the gap moves. When the game ends sooner, read until the end and scaled to {{min}} min.",
       "afterBaron": "After a nash",
       "afterElder": "After an elder",
       "tradeBaronElder": "Nash for elder",
@@ -5604,6 +6329,9 @@
       "noSessions": "no team session to compare with",
       "allGamesShort": "Every game",
       "sessionsShort": "Team sessions",
+      "periodNow": "This period",
+      "periodBefore_30d": "The 30 days before",
+      "periodBefore_7d": "The 7 days before",
       "zonesTitle": "Our time per zone",
       "zones": {
         "top": "Top lane",
@@ -5839,13 +6567,14 @@
       "consent": "By signing in you accept the",
       "errors": {
         "rateLimited": "Too many attempts. Wait a minute and try again.",
-        "invalidCode": "This code is invalid or expired. Request a new one.",
+        "invalidCode": "This sign-in code (from the e-mail) is wrong or expired. Check the digits, or ask for a new code.",
         "invalidEmail": "Please enter a valid e-mail address.",
         "generic": "Sign-in failed. Check your connection and try again.",
         "needsInvite": "This address has no account yet: Ascend is in closed beta, invite-only. Enter your invite code, or request access on asc3nd.app.",
-        "inviteInvalid": "This invite code is invalid, expired, already used or reserved for another address. A team code does not create an account: request access on asc3nd.app.",
+        "inviteInvalid": "This beta invite code is invalid, expired, already used or reserved for another address. A team code does not create an account: request access on asc3nd.app.",
         "badPassword": "Wrong e-mail or password. No password yet? Get a code by e-mail.",
-        "weakPassword": "Password too weak: at least 8 characters, with a letter and a digit."
+        "weakPassword": "Password too weak: at least 8 characters, with a letter and a digit.",
+        "emailNotConfirmed": "Confirm your address first: choose “Get a code by email instead”, then enter the code you receive."
       },
       "inviteLabel": "Invite code",
       "inviteHint": "Ascend is in closed beta, invite-only. The code is only needed the first time you sign in. A team or coaching code does not create an account: it joins a group once you are signed in.",
@@ -6059,7 +6788,8 @@
           "player": "You stay in the roster as a player.",
           "none": "You leave the group: you no longer see anything of the team."
         },
-        "leave": "Leave the group"
+        "leave": "Leave the group",
+        "pick": "Choose what you become in the group."
       }
     },
     "sharing": {
@@ -7746,7 +8476,7 @@
     "energyShort": "E",
     "moodShort": "M",
     "sleepShort": "S",
-    "notePlaceholder": "Anything to add? (optional)",
+    "notePlaceholder": "Anything to add?",
     "save": "Log check-in",
     "saved": "Check-in saved",
     "correlationLow": "Games on a low-energy day (≤2): {{rate}}% winrate ({{count}} games)",
@@ -7899,36 +8629,6 @@
         "used": "Used",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
-    },
-    "team": {
-      "title": "Team link · {{count}} seats",
-      "desc": "One action creates a new team group you own, and {{count}} single-use links. Everyone who creates their account with one of them joins that group as a player.",
-      "nameLabel": "Group name",
-      "namePlaceholder": "Team name",
-      "create": "Generate {{count}} links",
-      "rules": "Links last 7 days, one account each. At most 3 teams a day. You can hand the owner role to a member from Groups.",
-      "freshTitle": "The 7 links, valid until {{date}}",
-      "freshHint": "They are shown only here, once: copy them now. Already copied to the clipboard.",
-      "copyAll": "Copy all",
-      "copiedAll": "The 7 links are copied",
-      "copyOne": "Copy link {{n}}",
-      "copiedOne": "Link {{n}} copied",
-      "mine": "My team links",
-      "joined": "{{joined}}/{{count}} signed up",
-      "pending_one": "{{count}} link still valid until {{date}}",
-      "pending_other": "{{count}} links still valid until {{date}}",
-      "noPending": "no valid link left",
-      "revoke": "Revoke the links",
-      "revokeTitle": "Revoke the links of “{{name}}”?",
-      "revokeDesc_one": "The link still valid will stop working. Members who already joined stay in the group.",
-      "revokeDesc_other": "The {{count}} links still valid will stop working. Members who already joined stay in the group.",
-      "deletedGroup": "Group deleted",
-      "errors": {
-        "rate": "Limit reached: 3 team links a day.",
-        "quota": "Too many pending links: revoke some or wait until they are used.",
-        "groups": "You already own 10 groups.",
-        "name": "Give the group a name (80 characters at most)."
       }
     }
   },
@@ -12541,6 +13241,29 @@
       "top": "Their #1 mistake",
       "legend": "Click a player to see only their mistakes, a mistake to open it. Per game: the player's mistakes divided by their team games."
     },
+    "detectedBy": "Detected by a teammate ({{name}})",
+    "mine": {
+      "tab_one": "Detected for me · {{count}}",
+      "tab_other": "Detected for me · {{count}}",
+      "title": "Mistakes a teammate's app detected for you",
+      "hint": "Only mistakes detected automatically in games played together. Correct the severity, remove a mistake, or remove the game: your choices stay even when your teammate sends the game again. When your app sends the game, it is the one that counts.",
+      "none": "Nothing detected for you by a teammate in this period.",
+      "by": "Detected by a teammate ({{name}})",
+      "clean": "No mistake detected in this game.",
+      "tier": "Severity",
+      "dismiss": "Not a mistake",
+      "dismissGame": "Remove the game",
+      "error": "The correction could not be saved. Try again."
+    },
+    "coverage": {
+      "line": "{{covered}} of {{total}} players covered.",
+      "why": "A player's mistakes come from their Ascend app, or from the app of a teammate who played the game with them.",
+      "noApp": "Not covered: a guest without an Ascend account, nothing is detected for them.",
+      "noGames": "Not covered: no team game in this period, neither from their app nor from a teammate's.",
+      "refused": "Not covered: they refused detection by their teammates, or don't share their reviews with the group.",
+      "viaTeam": "detected by a teammate",
+      "viaTeamHint": "Their mistakes come from the app of a teammate who played the game with them: auto-detected mistakes only. They can correct or remove them."
+    },
     "trend": {
       "title": "Evolution",
       "mode_one": "{{count}} team game",
@@ -13099,13 +13822,6 @@
     "full": "Full review",
     "exitFull": "Exit full review"
   },
-  "packOversight": {
-    "title": "{{name}} keeps staff access during the beta",
-    "body": "“{{group}}” was created by {{name}} (the Ascend team) with a team link. During the beta, {{name}} stays in the group as {{role}} and sees what you share with the staff: wellbeing, reviews and notes. {{where}}",
-    "whereDock": "You choose what you share in Management › Groups.",
-    "whereHere": "You choose what you share below, in “What this group can see”.",
-    "ok": "Got it"
-  },
   "personalReview": {
     "title": "My review",
     "back": "Back to My plan",
@@ -13293,7 +14009,20 @@
       "historyTitle": "Previous reviews",
       "delete": "Delete this review",
       "deleteTitle": "Delete this review?",
-      "deleteDesc": "It leaves your history, on all your devices."
+      "deleteDesc": "It leaves your history, on all your devices.",
+      "stepsTitle": "The 6 steps of a review",
+      "reassessTitle": "Next reassessment",
+      "reassessNow": "Due now",
+      "reassessOn_one": "{{date}} · in {{count}} day",
+      "reassessOn_other": "{{date}} · in {{count}} days",
+      "reassessLast": "Last full reassessment on {{date}}",
+      "reassessHint": "Every 6 weeks or at the start of a split, you redo the full assessment of your fundamentals. A review only re-scores 3 to 6 of them.",
+      "noHistory": "Your finished reviews will show here, with the LP won or lost between two reviews.",
+      "whyTitle": "What your review gives you",
+      "why1": "Your LP since the last review, explained in your own words.",
+      "why2": "The fundamentals that come back in your games, linked to your game facts.",
+      "why3": "A focus of KPIs, measured by Ascend or judged by you or your coach.",
+      "why4": "A plan with deadlines that your automatic sessions follow on their own."
     },
     "help": {
       "open": "How to do my review",
@@ -13333,6 +14062,7 @@
   },
   "heatCarousel": {
     "label": "Heatmaps",
+    "enlarge": "Enlarge: {{title}}",
     "prev": "Previous map",
     "next": "Next map",
     "none": "No data for this map",
@@ -13443,7 +14173,8 @@
       "earlyPrio": "Early prio",
       "lvl6": "Level 6",
       "lvl6Note": "Level 6 note",
-      "general": "Laning phase (general thoughts)"
+      "general": "Laning phase (general thoughts)",
+      "build_firstBack": "First reset"
     },
     "placeholder": {
       "recap": "E.g. respect his level 2, farm under tower until Sheen, he wins every all-in before 6",
@@ -13462,7 +14193,8 @@
       "spellNote": "What to know",
       "lvl6Note": "E.g. his R wins every all-in",
       "general": "What matters over the whole lane: jungler, waves, bushes…",
-      "item": "Search an item…"
+      "item": "Search an item…",
+      "build_firstBack": "E.g. Sheen + Control Ward"
     },
     "timingsHint": "The matchup’s powerspikes, level or item, and who they favour.",
     "timingAt": "Timing",
@@ -13578,7 +14310,11 @@
         "secondary": "Pick two secondary runes from two different rows.",
         "shards": "Pick the three shards.",
         "champion": "Invalid champion."
-      }
+      },
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "duplicated": "Build duplicated.",
+      "copyName": "{{name}} (copy)"
     },
     "shard": {
       "adaptive": "Adaptive Force",
@@ -13758,7 +14494,8 @@
         "never": "never do",
         "general": "laning phase",
         "ignore": "ignored",
-        "none": "not read"
+        "none": "not read",
+        "buildFirstBack": "first reset"
       }
     },
     "skill": {
@@ -13775,6 +14512,80 @@
     },
     "icons": {
       "addItem": "Item"
+    },
+    "summ": {
+      "hint": "2 spells, then up to 2 alternatives.",
+      "or": "or",
+      "insteadOf": "instead of",
+      "remove": "Remove",
+      "empty": "No spell chosen: pick two below.",
+      "second": "2nd spell",
+      "add": "Pick:",
+      "addAlt": "Alternative:",
+      "edit": "Edit",
+      "done": "Done",
+      "more": "+ Alternative"
+    },
+    "sheet": {
+      "saved": "Sheet saved.",
+      "bad": "Sheet not found: incomplete link.",
+      "backBoard": "Back to the sheets",
+      "backReview": "Back to the review"
+    },
+    "variant": {
+      "badge": "Variant",
+      "of": "of “{{name}}”",
+      "part": {
+        "keystone": "keystone",
+        "primary": "primary runes",
+        "secondary": "secondary tree",
+        "shards": "shards"
+      },
+      "applyAll": "Apply to every matchup",
+      "applied": "“{{name}}” updated for every matchup.",
+      "used": "Build used",
+      "edit": "Edit the variant",
+      "useBase": "Back to the base build",
+      "create": "Tweak for this matchup",
+      "none": "No build for this matchup: pick one below or add one.",
+      "editTitle": "Edit the variant",
+      "newTitle": "Variant for this matchup"
+    },
+    "step": {
+      "recap": "Essentials",
+      "build": "Build",
+      "timings": "Play the lane",
+      "wincon": "Win condition",
+      "next": "Next"
+    },
+    "prefill": {
+      "note": "Prefilled from your sheet vs {{name}} (runes, summoners, items, skill order): change only what differs.",
+      "clear": "Clear"
+    },
+    "items": {
+      "count": "{{n}} / {{max}}",
+      "empty": "No item: click them in the list below.",
+      "left": "Earlier",
+      "right": "Later",
+      "tier": "Item type",
+      "tiers": {
+        "starter": "Starters",
+        "component": "Components",
+        "boots": "Boots",
+        "complete": "Finished",
+        "all": "All"
+      },
+      "class": "Class",
+      "classes": {
+        "all": "All",
+        "bruiser": "Bruiser",
+        "tank": "Tank",
+        "adc": "ADC",
+        "ap": "AP",
+        "supp": "Supp"
+      },
+      "full": "Full: remove an item to add another.",
+      "none": "No item matches."
     }
   },
   "inputDisplay": {
@@ -13806,5 +14617,130 @@
       "desc": "Only during a recorded game: Ascend notes which keys and clicks are pressed, and sends nothing to the game. Nothing while the chat is open or outside the game window, and only the keys of the display. Shown in the player, never in game. Stays on this PC.",
       "saveFailed": "Setting not saved, try again."
     }
+  },
+  "devAdmin": {
+    "title": "DevAdmin view",
+    "subtitle": "See a group as one of its roles, read-only",
+    "banner": "DevAdmin view · dry run",
+    "roleLabel": "View as",
+    "roles": {
+      "coach": "Coach",
+      "analyst": "Analyst",
+      "player": "Player",
+      "manager": "Manager"
+    },
+    "leave": "Leave the view",
+    "groups_one": "{{count}} group",
+    "groups_other": "{{count}} groups",
+    "search": "Search a group",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "kind": {
+      "team": "Team",
+      "coaching": "Coaching"
+    },
+    "noGroup": "No group found.",
+    "open": "Open the view",
+    "rules": "You can click and fill everything: nothing is sent or confirmed (no write, notification, Discord message or e-mail). The view lasts 2 hours. Each opening is logged.",
+    "log": "Access log",
+    "logDesc": "The groups you opened, with the role chosen. Only you see it.",
+    "logEmpty": "No opening yet.",
+    "deletedGroup": "Deleted group",
+    "adminsOnly": "This page is for Ascend's administrator only.",
+    "openFailed": "The view could not open.",
+    "dryRun": "Dry run",
+    "dryRunDesc": "Nothing was sent: the DevAdmin view writes nothing.",
+    "wellbeingTitle": "Wellbeing",
+    "noWellbeing": "Wellbeing data is not accessible to the administrator. Check-ins are shared with the group’s staff, not with Ascend: the DevAdmin view never reads them, whatever the role chosen.",
+    "mfa": {
+      "title": "Two-factor authentication",
+      "why": "The DevAdmin view reads other people’s groups: it asks for a second factor (an authenticator app such as Google Authenticator, Aegis or 1Password).",
+      "none": "Your account has no second factor yet.",
+      "enrol": "Turn on two-factor authentication",
+      "scan": "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.",
+      "secret": "Cannot scan? Add the account by hand with this key:",
+      "qrAlt": "Two-factor authentication QR code",
+      "codeLabel": "6-digit code from your app",
+      "verify": "Verify",
+      "badCode": "Wrong or expired code: enter your app’s current code.",
+      "enrollFailed": "Two-factor authentication could not be turned on. Try again.",
+      "unavailable": "The server is not answering: try again in a moment (your code was not refused)."
+    },
+    "tabs": {
+      "views": "Views",
+      "links": "Team links"
+    },
+    "teamLinks": {
+      "subtitle": "Create an empty team and its sign-up link",
+      "newTitle": "New team",
+      "newDesc": "You create an empty team, which you are not part of, and its link. Everyone who signs up with it picks a role.",
+      "name": "Team name",
+      "namePlaceholder": "E.g. Team Solaris",
+      "duration": "Valid for",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "create": "Create the team and the link",
+      "viewOpen": "A DevAdmin view is open (read-only): close it to create, renew or revoke a link.",
+      "freshTitle": "Link of {{name}}",
+      "copy": "Copy",
+      "copied": "Link copied",
+      "once": "The link is shown only here, once: it is already copied. « New link » makes another one, the old one stops working.",
+      "ruleCaps": "7 players at most, 5 of them starters, and 3 staff (coach, manager, analyst). A full role is greyed out as « full ».",
+      "ruleOwner": "The first confirmed coach becomes the owner; before that, the best-placed member (manager, analyst, then player) holds the group. You can set the owner or remove a seat here.",
+      "ruleSignup": "E-mail and password, no beta code. The seat is kept once the address is confirmed (24 h), otherwise the account is deleted. A member who leaves frees their seat while the link is valid.",
+      "listTitle_one": "{{count}} team created by link",
+      "listTitle_other": "{{count}} teams created by link",
+      "empty": "No team created by link yet.",
+      "activeUntil": "Link active until {{date}}",
+      "expired": "Link expired",
+      "revoked": "Link revoked",
+      "hasOwner": "Owner set",
+      "noOwner": "No owner yet",
+      "renew": "New link",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke the link of {{name}}?",
+      "revokeDesc": "The link will stop working. Those who already joined the team stay. You can create a new one.",
+      "players": "Players {{n}}/{{cap}}",
+      "staff": "Staff {{n}}/{{cap}}",
+      "pending_one": "(+{{count}} waiting)",
+      "pending_other": "(+{{count}} waiting)",
+      "full": "full",
+      "roles": {
+        "coach": "Coach",
+        "manager": "Manager",
+        "analyst": "Analyst",
+        "starter": "Starters",
+        "sub": "Subs"
+      },
+      "errors": {
+        "TEAM_LINK_RATE_LIMITED": "Limit reached: 10 links a day.",
+        "INVALID_NAME": "The name must be 2 to 40 characters long.",
+        "TEAM_LINK_NOT_DEPLOYED": "Team links are not set up on the server yet.",
+        "DEVADMIN_READ_ONLY": "A DevAdmin view is open: close it first.",
+        "FORBIDDEN": "Admin only, with two-factor authentication.",
+        "failed": "That did not work. Try again.",
+        "OWNER_FIXED": "The owner cannot be removed: set another owner first.",
+        "NOT_A_MEMBER": "This person is no longer in the team."
+      },
+      "sendHint": "Send this link only to the team's known contact.",
+      "owner": "Owner",
+      "noName": "No name",
+      "otherWay": "Came another way",
+      "pickedRoles": {
+        "coach": "Coach",
+        "manager": "Manager",
+        "analyst": "Analyst",
+        "starter": "Starter",
+        "sub": "Sub"
+      },
+      "makeOwner": "Owner",
+      "removeSeat": "Remove",
+      "makeOwnerTitle": "Make {{name}} the owner of {{team}}?",
+      "makeOwnerDesc": "The current owner goes back to the role they picked at sign-up. The change is logged and the person is told. Automatic owner moves stop for this team.",
+      "removeSeatTitle": "Remove {{name}} from {{team}}?",
+      "removeSeatDesc": "The person leaves the team and their seat is freed. The action is logged. Their account is not deleted."
+    },
+    "expired": "The DevAdmin view has ended (2 hours are up).",
+    "noWellbeingShort": "Wellbeing is not available to the admin: the DevAdmin view never reads it."
   }
 }

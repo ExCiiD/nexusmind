@@ -28,7 +28,9 @@ import { championDisplayName } from '@/lib/championDisplay'
 import { sortByRole } from '@/lib/roleOrder'
 import { PovStrip } from '@/components/TeamSession/sessionPov'
 import { SessionReplays } from '@/components/TeamSession/SessionReplays'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { useCollab } from '@/hooks/useCollab'
+import { playerSheetHref } from './sessionLinks'
 
 const panel = 'rounded-md border border-rule bg-surface p-4'
 
@@ -121,8 +123,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   }, { replace: true })
   // One player sheet for everything individual (/…/player/:userId?game=N): the « Stats indiv » tab, a click on a player row
   // and the legacy ?tab=indiv&player=<id> link all lead there.
-  const sheetBase = calendarEventId ? `/team-session/${encodeURIComponent(calendarEventId)}` : `/team-sessions/${encodeURIComponent(sessionId)}`
-  const sheetPath = (memberId: string) => `${sheetBase}/player/${encodeURIComponent(memberId)}${gameIndex != null ? `?game=${gameIndex}` : ''}`
+  // By its slot, or by the session id when it has none (unplanned, slot deleted): both routes exist since 10/12.
+  const sheetPath = (memberId: string) => playerSheetHref({ sessionId, calendarEventId: calendarEventId ?? '' }, memberId, gameIndex)
   const legacyPlayer = params.get('tab') === 'indiv' ? params.get('player') : null
   const navigate = useNavigate()
   useEffect(() => { if (legacyPlayer && detail) navigate(sheetPath(legacyPlayer), { replace: true }) })
@@ -226,14 +228,9 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
             <GameFilter games={detail.games} value={gameIndex} onPick={pickGame} />
             {/* 03/12: the players' POV of each game on YouTube, on this line (hidden until the server has them). */}
             <PovStrip sessionId={sessionId} games={detail.games} myUserId={myUserIdForPov} nameOf={nameOf} />
-            <div role="tablist" aria-label={t('teamSessions.detail.views.label')} className="flex flex-wrap gap-1.5">
-              {(['collective', 'team', 'notes'] as const).map((v) => (
-                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                  className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', view === v ? 'border-brand text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')}>
-                  {t(v === 'collective' ? 'teamSessions.detail.views.collective' : v === 'team' ? 'teamSessions.detail.views.team' : 'teamSessions.detail.views.notes')}
-                </button>
-              ))}
-            </div>
+            {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+            <FramedTabs label={t('teamSessions.detail.views.label')} value={view} onChange={setView}
+              items={(['collective', 'team', 'notes'] as const).map((v) => ({ id: v, label: t(`teamSessions.detail.views.${v}`) }))} />
           </div>
 
           {/* 10/12: the games' .rofl replays, « Lancer le replay » and the recorded review (hidden on the web). */}

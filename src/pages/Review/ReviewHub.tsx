@@ -27,6 +27,11 @@ export function ReviewHub() {
     // Audit v2 (07/12): the hub fits the window; each tab scrolls inside its own area (the review of a game lays out
     // its own columns and never scrolls as a whole).
     <div className="flex h-full min-h-0 flex-col gap-4 animate-fade-in">
+      {/* Audit beta2 (10/12): the page title, in the pages' header face (as Historique). */}
+      <div className="flex min-h-10 shrink-0 items-baseline gap-3">
+        <h1 className="t-page shrink-0">{t('nav.review')}</h1>
+        <p className="hidden min-w-0 text-sm leading-5 text-ink-low md:line-clamp-2">{t('reviewHub.subtitle')}</p>
+      </div>
       <div role="tablist" aria-label={t('reviewHub.tabs.label')} className="flex shrink-0 items-center gap-1 border-b border-rule">
         {TABS.map((x) => (
           <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => go(x)}

@@ -8,6 +8,10 @@
  * « I tag my mistakes myself » setting respected) go up as minimal lines; the server checks the rule again. A game is
  * sent again only when its lines changed (signature kept in userData). Runs a few minutes after start, every 30
  * minutes, and when the Team Lab page opens. While the migration is not applied, nothing is tried for an hour.
+ *
+ * 11/12 (« Labo d'équipe : tout le roster », migration 20261211120000): for each of those games, the mistakes of the
+ * other roster players on my side who allow it (`detect` in the roster) are detected here from the same match and
+ * timeline (teamLabPeer.ts) and sent with submit_team_lab_peer_game. Their own line, when their app sends one, wins.
  */
 import { app } from 'electron'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -16,11 +20,16 @@ import { getPrisma } from './database'
 import { getSupabase, getSessionUserId } from './cloud/supabase'
 import { listMistakeOccurrences } from './ipc/mistakes.ipc'
 import { isSharedUnavailable } from '../../src/lib/weeklyAwardsSharedCore'
+import { timelineFromRow } from './matchStore'
+import { teamContextForMatch } from './teamContext'
+import { peerOccurrences, type PeerTag } from './teamLabPeer'
 import {
   fetchTeamLabRoster,
   payloadSignature,
+  peerTargets,
   sideOfMatch,
   submitTeamLabGame,
+  submitTeamLabPeerGame,
   teamLabPayload,
   type TeamLabRoster,
 } from '../../src/lib/teamMistakeLabCore'
@@ -34,7 +43,12 @@ let unavailableUntil = 0
 let running: Promise<number> | null = null
 
 const statePath = () => join(app.getPath('userData'), 'team-lab-sent.json')
-type SentState = Record<string, string> // `${groupId}|${matchId}` → signature
+type SentState = Record<string, string> // `${groupId}|${matchId}` (mine) or `${groupId}|${matchId}|${userId}` (a teammate's) → signature
+
+/** A peer send the server will refuse for as long as nothing changes on its side (not retried until the lines change). */
+const PEER_FINAL = /TARGET_|NOT_TARGET_GAME|NOT_MY_GAME|NOT_A_TEAM_GAME|SELF|BAD_GAME|BAD_MISTAKES|NO_CONSENT|NOT_A_ROSTER_PLAYER/
+/** Cyber TL4: 300 teammate sends per hour; past it, the teammates' pass waits for the next run. */
+const PEER_RATE = /RATE_LIMITED/
 
 async function readState(): Promise<SentState> {
   try { return JSON.parse(await readFile(statePath(), 'utf-8')) as SentState } catch { return {} }
@@ -85,8 +99,27 @@ async function run(onlyGroup: string | null): Promise<number> {
     try { bodies.set(row.matchId, JSON.parse(row.matchJson)) } catch { /* unreadable: skipped */ }
   }
 
+  // 11/12: the timelines (compressed on this PC) and the tag catalogue, read once, only for the teammates' detection.
+  const timelines = new Map<string, unknown>()
+  const timelineOf = async (matchId: string): Promise<unknown> => {
+    if (timelines.has(matchId)) return timelines.get(matchId)
+    const row = await prisma.matchCache.findUnique({ where: { matchId }, select: { timelineJson: true } })
+    const json = row ? timelineFromRow(prisma, matchId, row.timelineJson) : null
+    let parsed: unknown = null
+    try { parsed = json ? JSON.parse(json) : null } catch { /* unreadable: no detection */ }
+    timelines.set(matchId, parsed)
+    return parsed
+  }
+  let tags: Map<string, PeerTag> | null = null
+  const tagOf = async () => {
+    if (!tags) tags = new Map((await prisma.mistakeTag.findMany({ where: { archivedAt: null } })).map((t) => [t.slug, { id: t.id, slug: t.slug, label: t.label, category: t.category, color: t.color ?? null }]))
+    return tags
+  }
+
   const state = await readState()
   let sent = 0
+  // Cyber TL4: once the server says RATE_LIMITED, no more teammate sends this run (my own games still go).
+  let peersPaused = false
   for (const groupId of groups) {
     let roster: TeamLabRoster | null
     try {
@@ -107,17 +140,60 @@ async function run(onlyGroup: string | null): Promise<number> {
       if (!payload) continue
       const key = `${groupId}|${g.matchId}`
       const sig = payloadSignature(payload)
-      if (state[key] === sig) continue
-      try {
-        await submitTeamLabGame(getSupabase(), groupId, payload)
-        state[key] = sig
-        sent++
-      } catch (err) {
-        if (isSharedUnavailable(err)) { unavailableUntil = Date.now() + UNAVAILABLE_RETRY_MS; break }
-        // NOT_A_TEAM_GAME / GAME_MISMATCH / NO_CONSENT…: not retried until the lines change.
-        state[key] = sig
-        console.warn('[team-lab] game not stored:', g.matchId, (err as Error)?.message ?? err)
+      if (state[key] !== sig) {
+        try {
+          await submitTeamLabGame(getSupabase(), groupId, payload)
+          state[key] = sig
+          sent++
+        } catch (err) {
+          if (isSharedUnavailable(err)) { unavailableUntil = Date.now() + UNAVAILABLE_RETRY_MS; break }
+          // NOT_A_TEAM_GAME / GAME_MISMATCH / NO_CONSENT…: not retried until the lines change.
+          state[key] = sig
+          console.warn('[team-lab] game not stored:', g.matchId, (err as Error)?.message ?? err)
+        }
       }
+
+      // 11/12: my teammates on that side who allow it (their own app's line wins on the server). The detection runs
+      // again only when the teammates allowed or the app's version (its detectors) change.
+      const targets = peerTargets(side.allies, roster.players, uid)
+      const peersKey = `${key}|peers`
+      const peersSig = `${app.getVersion()}:${targets.map((x) => x.userId).sort().join(',')}`
+      if (peersPaused || targets.length === 0 || state[peersKey] === peersSig) continue
+      let peersDone = true
+      const body = bodies.get(g.matchId) as any
+      const timeline = await timelineOf(g.matchId)
+      if (!body || !timeline) { state[peersKey] = peersSig; continue }
+      const teamContext = await teamContextForMatch(g.matchId, body).catch(() => true)
+      const catalogue = await tagOf()
+      for (const target of targets) {
+        const tSide = sideOfMatch(body, target.puuids)
+        if (!tSide) continue
+        let occ
+        try { occ = peerOccurrences(body, timeline, target.puuids, teamContext, (s) => catalogue.get(s)) } catch (err) {
+          console.warn('[team-lab] teammate detection failed:', g.matchId, (err as Error)?.message ?? err)
+          continue
+        }
+        const p = teamLabPayload(g.matchId, tSide, roster.players, occ, false, Date.now(), roster.min)
+        if (!p) continue
+        const pKey = `${groupId}|${g.matchId}|${target.userId}`
+        const pSig = payloadSignature(p)
+        if (state[pKey] === pSig) continue
+        try {
+          const r = await submitTeamLabPeerGame(getSupabase(), groupId, target.userId!, p)
+          state[pKey] = pSig
+          if (r.stored) sent++
+        } catch (err) {
+          if (isSharedUnavailable(err)) { peersDone = false; break }
+          if (PEER_RATE.test(String((err as Error)?.message ?? err))) { peersDone = false; peersPaused = true; break }
+          const msg = String((err as Error)?.message ?? err)
+          // A refusal that stays true (consent, roster, the game) is not retried until the lines change; a quota or a
+          // network error is retried at the next run.
+          if (PEER_FINAL.test(msg)) state[pKey] = pSig
+          else peersDone = false
+          console.warn('[team-lab] teammate game not stored:', g.matchId, msg)
+        }
+      }
+      if (peersDone) state[peersKey] = peersSig
     }
   }
   await writeState(state)

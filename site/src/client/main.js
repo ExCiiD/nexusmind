@@ -138,3 +138,29 @@ if (accessForm && 'fetch' in window) {
 
 /* ── /invite: the single-use invite link page (02/12/2026) ─────────────── */
 initInvite()
+
+/* ── Vitrine v3 (10/12): the cards turn (a button each: click, Enter or Space), the hero's words light their side ── */
+for (const card of document.querySelectorAll('[data-flip]')) {
+  card.addEventListener('click', () => card.setAttribute('aria-pressed', String(card.getAttribute('aria-pressed') !== 'true')))
+}
+const hero = document.querySelector('[data-hero]')
+if (hero) {
+  for (const el of hero.querySelectorAll('[data-aura]')) {
+    el.addEventListener('mouseenter', () => { hero.dataset.hover = el.dataset.aura })
+    el.addEventListener('mouseleave', () => { delete hero.dataset.hover })
+  }
+}
+
+/* The cards fall into place the first time their row comes into view (vitrine-v3 « cartes tombantes »). */
+const cardRow = document.querySelector('.v3-card-row')
+if (cardRow) {
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    cardRow.classList.add('will-fall')
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      cardRow.classList.add('is-in')
+      io.disconnect()
+    }, { threshold: 0.25 })
+    io.observe(cardRow)
+  }
+}

@@ -5,6 +5,7 @@ import type { Group } from '@/lib/collab'
 import { isLegacyStaff } from '@/lib/permissions'
 import { forgetSavedGroups, readSavedGroups, saveGroups } from '@/lib/collabPersist'
 import type { CloudStatus } from '@/lib/ipc'
+import { useDevAdminStore } from '@/lib/devadminStore'
 
 /** A user's display name; a NULL or unknown id (former member) gets the
  *  translated "Former member" label. Author ids become nullable with #29/#33. */
@@ -115,7 +116,10 @@ export function startCollab() {
 export function useCollab() {
   const { t } = useTranslation()
   const myUserId = useCollabStore((s) => s.myUserId)
-  const groups = useCollabStore((s) => s.groups)
+  // 11/12/2026: in the DevAdmin view, the viewed group alone, with the chosen role as mine.
+  const devGroup = useDevAdminStore((s) => s.group)
+  const myGroups = useCollabStore((s) => s.groups)
+  const groups = useMemo(() => (devGroup ? [devGroup] : myGroups), [devGroup, myGroups])
   const available = useCollabStore((s) => s.available)
   const loading = useCollabStore((s) => s.loading)
 

@@ -556,6 +556,8 @@ export function CollectiveStatsTab({ team, view = 'recap' }: { team: Team; view?
             ? (
               <SheetsRecap
                 sheets={stats.allSheets ?? stats.sessionSheets} previous={stats.allSheets ? stats.sessionSheets : null} rows={[...counted, ...out]}
+                radarBefore={stats.allSheets && stats.previousAllSheets?.team?.gamesCounted && (period === '7d' || period === '30d')
+                  ? { sheets: stats.previousAllSheets, label: t(`team.v2.periodBefore_${period}`) } : null}
                 counted={(p) => sel.counted(p)} nameOf={nameOf} roleOf={roleOf}
                 onWiden={period !== 'season' ? () => setPeriod('season') : undefined}
                 onPlan={() => navigate('/planning')} canPlan={staff}

@@ -4,6 +4,7 @@ import { Loader2, Plus, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 import { FAMILIES, FAMILY_COLOR, tagFamily, type MistakeFamily } from '@/lib/mistakeInsights'
 import type { MistakeTag } from '@/lib/ipc'
 import { tagLabel } from './text'
@@ -42,15 +43,9 @@ export function OtherCausePicker({ tags, busy, onConfirm, onCancel }: {
   return (
     <div className="rounded-xl border border-hextech-border-dim bg-hextech-elevated/40 p-3" data-testid="other-cause">
       <p className="text-xs font-semibold text-hextech-text-bright">{t('microReview.otherTitle')}</p>
-      <div className="mt-2 flex flex-wrap gap-1" role="tablist" aria-label={t('mistakeLab.families')}>
-        {FAMILIES.map((f) => (
-          <button key={f} role="tab" aria-selected={family === f} onClick={() => setFamily(f)}
-            className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium',
-              family === f ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-border')}>
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FAMILY_COLOR[f] }} />{t(`mistakeLab.family.${f}`)}
-          </button>
-        ))}
-      </div>
+      {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+      <FramedTabs size="sm" wrap className="mt-2" label={t('mistakeLab.families')} value={family} onChange={setFamily}
+        items={FAMILIES.map((f) => ({ id: f, label: t(`mistakeLab.family.${f}`), lead: <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FAMILY_COLOR[f] }} /> }))} />
       <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
         {byFamily[family].map((tag) => (
           <button key={tag.id} onClick={() => { setSlug(tag.slug); setCustom(null) }} aria-pressed={slug === tag.slug}

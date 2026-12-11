@@ -9,6 +9,7 @@ import { ProgressSummary } from './ProgressSummary'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 type Point = { date: string; fundamentalId: string; score: number }
 type SubTab = 'compare' | 'bilan' | 'skills'
@@ -135,13 +136,13 @@ function SkillsTab({ progressData, kpiPoints, latest, previous, labelOf }: {
   }, [live, kpiPoints, sessionCount, shownIds, latest, previous])
   const sorted = [...rows].sort((a, b) => Math.abs((b.prev != null ? b.score - b.prev : 0)) - Math.abs((a.prev != null ? a.score - a.prev : 0)))
   const withData = useMemo(() => new Set((live ? kpiPoints : progressData).map((d) => d.fundamentalId)), [live, kpiPoints, progressData])
-  const chip = (on: boolean) => cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', on ? 'border-brand bg-brand/10 text-ink-hi' : 'border-rule text-ink hover:text-ink-hi')
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={!live} className={chip(!live)} onClick={() => setLive(false)}>{t('analytics.charts.modeBilan')}</button>
-        <button type="button" aria-pressed={live} className={chip(live)} onClick={() => setLive(true)}>{t('analytics.charts.modeSession')}</button>
+        {/* DECISIONS 10/12 « Onglets »: the shared framed tabs, not pills. */}
+        <FramedTabs role="radiogroup" label={t('analytics.charts.modeBilan')} value={live ? 'session' : 'bilan'} onChange={(id) => setLive(id === 'session')}
+          items={[{ id: 'bilan', label: t('analytics.charts.modeBilan') }, { id: 'session', label: t('analytics.charts.modeSession') }]} />
         {live && (
           // Audit v2 (07/12): the app's select, not the native one.
           <Select value={sessionCount} onValueChange={(v) => setSessionCount(v as SessionCountOption)}>

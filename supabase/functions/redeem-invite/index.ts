@@ -110,11 +110,14 @@ Deno.serve(async (req) => {
   // next one meanwhile; otherwise it stays spent, the safe side).
   const giveBack = () => admin.from('access_invites').update({ uses: access.uses }).eq('code', code).eq('uses', access.uses + 1)
 
-  const { error: createErr } = await admin.auth.admin.createUser({ email, email_confirm: true })
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({ email, email_confirm: true })
   const alreadyExists = !!createErr && /already|registered|exists/i.test(createErr.message)
   if (createErr) await giveBack()
   if (createErr && !alreadyExists) return json(500, { error: 'create_failed' })
 
+  // Cyber GI1 (11/12): an account made with an access code came in through the beta gate (it may open group links).
+  // Before 20261211100000 is applied the function does not exist: nothing to record.
+  if (created?.user) await admin.rpc('grant_beta_access', { p_user: created.user.id, p_source: 'access_code' })
   await admin.from('access_invite_attempts').insert({ ip_hash: ipHash, ok: true })
   return json(200, { ok: true })
 })

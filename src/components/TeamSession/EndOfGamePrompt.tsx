@@ -11,6 +11,7 @@ import { gamesAwaitingDecision, planEndOfGame } from '@/lib/teamSessionReviewsCo
 import { cn } from '@/lib/utils'
 import type { TeamSession, TeamSessionGame } from '@/lib/teamSessions'
 import { unplannedJoinedAt } from './UnplannedTeamPrompt'
+import { teamSessionPageHref } from '@/pages/TeamSessions/sessionLinks'
 
 
 interface Pending { session: TeamSession; game: TeamSessionGame; index: number; title: string }
@@ -144,7 +145,7 @@ export function EndOfGamePrompt() {
         if (plan.open.gameId) q.set('review', plan.open.gameId)
         if (plan.open.final) q.set('final', '1')
         q.set('start', '1')
-        navigate(`/team-session/${session.calendarEventId}?${q.toString()}`)
+        navigate(`${teamSessionPageHref(session)}?${q.toString()}`)
       }
     } catch (err) {
       toast({ title: t(collabErrorKey(err)), variant: 'destructive' })

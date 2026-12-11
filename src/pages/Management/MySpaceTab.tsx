@@ -16,6 +16,7 @@ import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectives
 import { MyAvailabilityEditor } from '@/components/Planning/MyAvailabilityDialog'
 import { TimeSelect, hmToMin, minToHm } from '@/components/Planning/TimeSelect'
 import { MyCheckin } from '@/pages/Coaching/WellbeingSection'
+import { useDevAdminStore } from '@/lib/devadminStore'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent, CalendarEventKind } from '@/lib/calendar'
 import type { Announcement } from '@/lib/announcements'
 import type { Task } from '@/lib/teamOps'
@@ -440,9 +441,13 @@ function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
 
 function WellbeingPanel({ myUserId }: { myUserId: string }) {
   const { t } = useTranslation()
+  // Cyber DA1 (audit beta.2 I1): the DevAdmin view never shows wellbeing, not even the admin's own check-in form.
+  const devAdminOn = useDevAdminStore((s) => s.session !== null)
   return (
     <Panel title={t('mySpace.wellbeing')} icon={<HeartPulse className="h-4 w-4 text-hextech-gold" />}>
-      <MyCheckin myUserId={myUserId} />
+      {devAdminOn
+        ? <p className="text-sm text-ink-low" data-testid="devadmin-no-wellbeing">{t('devAdmin.noWellbeing')}</p>
+        : <MyCheckin myUserId={myUserId} />}
     </Panel>
   )
 }

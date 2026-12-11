@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ClipboardCheck, Trash2 } from 'lucide-react'
+import { CalendarClock, ClipboardCheck, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { isoDay } from '@/components/ui/date-picker'
 import { autoSessionGoals, planDeadline, planPhase, REVIEW_STEPS, type PersonalReviewRow } from '@/lib/personalReviewCore'
 import { PersonalReviewHelp } from './PersonalReviewHelp'
+import { REASSESS_EVERY_DAYS } from '@/lib/reassessmentCore'
 
 const panel = 'panel-surface flex flex-col gap-3 rounded-lg border border-rule p-4'
 
@@ -17,12 +18,63 @@ function lpText(delta: number | null) {
   return delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta} LP`
 }
 
+type ReassessState = { reason: 'coach' | 'split' | 'sixWeeks' | 'never' | null; lastFullAt: string | null } | null
+
+/** The 6 steps of a review, as numbered boxes: a strip (`compact`) or cards with what each step asks. */
+function ReviewSteps({ compact }: { compact?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <ol className={cn('grid gap-2', compact ? 'grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-2 xl:flex-1 xl:auto-rows-fr xl:grid-cols-3')}
+      aria-label={t('personalReview.card.stepsTitle')} data-testid="personal-review-steps">
+      {REVIEW_STEPS.map((step, i) => (
+        <li key={step} className={cn('flex gap-3 rounded-md border border-rule bg-raised/40', compact ? 'items-center px-3 py-2' : 'flex-col p-3')}>
+          <span className="flex items-center gap-2">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--series-gold)] text-xs font-bold tabular-nums text-ink-hi" aria-hidden>{i + 1}</span>
+            <span className="truncate text-sm font-semibold text-ink-hi">{t(`personalReview.steps.${step}.title`)}</span>
+          </span>
+          {!compact && <span className="text-[13px] leading-snug text-ink-low">{t(`personalReview.steps.${step}.intro`)}</span>}
+          {!compact && (
+            <ul className="mt-auto space-y-1 border-t border-rule pt-2 text-[13px] text-ink max-xl:hidden">
+              {[1, 2, 3].map((n) => <li key={n}>· {t(`personalReview.steps.${step}.prompt${n}`)}</li>)}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** When the next full reassessment of the fundamentals is due (every 6 weeks or at a new split), with its button. */
+function NextReassessment({ state, className }: { state: ReassessState; className?: string }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const last = state?.lastFullAt ? Date.parse(state.lastFullAt) : null
+  const next = last ? last + REASSESS_EVERY_DAYS * 86_400_000 : null
+  const days = next ? Math.ceil((next - Date.now()) / 86_400_000) : null
+  const due = !!state?.reason || days === null || days <= 0
+  return (
+    <section className={cn(panel, className)} aria-label={t('personalReview.card.reassessTitle')} data-testid="personal-review-reassess">
+      <h2 className="t-section flex items-center gap-2"><CalendarClock className="h-4 w-4 text-[var(--series-gold)]" aria-hidden />{t('personalReview.card.reassessTitle')}</h2>
+      <p className={cn('font-display text-xl font-bold', due ? 'text-[var(--series-gold)]' : 'text-ink-hi')}>
+        {due ? t('personalReview.card.reassessNow') : t('personalReview.card.reassessOn', { date: fmtDate(next!), count: days! })}
+      </p>
+      <p className="text-[13px] text-ink">
+        {state?.reason ? t(`dashboard.reassessmentBanner.reason.${state.reason}`)
+          : last ? t('personalReview.card.reassessLast', { date: fmtDate(last) }) : t('dashboard.reassessmentBanner.reason.never')}
+      </p>
+      <p className="text-xs text-ink-low">{t('personalReview.card.reassessHint')}</p>
+      <div><Button variant={due ? 'default' : 'outline'} size="sm" onClick={() => navigate('/assessment')}>{t('profile.mastered.reassess')}</Button></div>
+    </section>
+  )
+}
+
 /**
  * Mon plan › Mon bilan (10/12/2026): the latest personal review read back (focus, plan with its deadlines, what the
- * automatic sessions take from it), the button to write a new one, and the history of the previous ones. The blocks flow
- * in the tab's columns like the other tabs (`flow`); with no review yet, one block explains and starts it.
+ * automatic sessions take from it), the button to write a new one, the history of the previous ones, the next full
+ * reassessment and the 6 steps. From 1280 px the tab fills the window (columns that scroll inside themselves, their last
+ * block down to the bottom: no empty page around one card); under 1280 px the blocks follow one another.
  */
-export function PersonalReviewTab({ flow }: { flow: string }) {
+export function PersonalReviewTab() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const cats = useLocalizedFundamentals()
@@ -33,6 +85,12 @@ export function PersonalReviewTab({ flow }: { flow: string }) {
     window.api.personalReviewList().then(setRows).catch(() => setRows([]))
   }, [])
   useEffect(() => { load() }, [load])
+  const [reassess, setReassess] = useState<ReassessState>(null)
+  useEffect(() => {
+    let alive = true
+    window.api.reassessmentStatus?.().then((r) => { if (alive) setReassess(r ?? null) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const names = useMemo(() => {
     const f = new Map<string, string>()
@@ -57,24 +115,40 @@ export function PersonalReviewTab({ flow }: { flow: string }) {
 
   if (!latest) {
     return (
-      <section className={cn(panel, 'max-w-3xl')} aria-label={t('personalReview.card.title')} data-testid="personal-review-empty">
-        <div className="flex items-center gap-2"><h2 className="t-section">{t('personalReview.card.title')}</h2><PersonalReviewHelp /></div>
-        <p className="text-sm text-ink">{t('personalReview.card.emptyIntro')}</p>
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-low">
-          {REVIEW_STEPS.map((s, i) => <li key={s}>{i + 1}. {t(`personalReview.steps.${s}.title`)}</li>)}
-        </ul>
-        {draft && <p className="text-xs text-ink-low">{t('personalReview.card.draftSaved', { date: fmtDate(Date.parse(draft.updatedAt)) })}</p>}
-        <div>{start}</div>
-      </section>
+      <div className="grid gap-3 [&>*]:min-w-0 xl:h-full xl:grid-cols-[minmax(0,1fr)_24rem]" data-testid="personal-review-empty">
+        <section className={cn(panel, 'xl:min-h-0 xl:overflow-y-auto')} aria-label={t('personalReview.card.title')}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="t-section">{t('personalReview.card.title')}</h2><PersonalReviewHelp />
+            <div className="ml-auto">{start}</div>
+          </div>
+          <p className="max-w-3xl text-sm text-ink">{t('personalReview.card.emptyIntro')}</p>
+          {draft && <p className="text-xs text-ink-low">{t('personalReview.card.draftSaved', { date: fmtDate(Date.parse(draft.updatedAt)) })}</p>}
+          <p className="text-[11px] uppercase tracking-wide text-ink-low">{t('personalReview.card.stepsTitle')}</p>
+          <ReviewSteps />
+        </section>
+        <div className="flex flex-col gap-3 xl:min-h-0 xl:overflow-y-auto [&>*:last-child]:flex-1">
+          <NextReassessment state={reassess} className="shrink-0" />
+          <section className={panel} aria-label={t('personalReview.card.whyTitle')}>
+            <h2 className="t-section">{t('personalReview.card.whyTitle')}</h2>
+            <ul className="space-y-2 text-[13px] text-ink">
+              {[1, 2, 3, 4].map((n) => <li key={n} className="border-l-2 border-[var(--series-gold)] pl-2">{t(`personalReview.card.why${n}`)}</li>)}
+            </ul>
+          </section>
+        </div>
+      </div>
     )
   }
 
   const c = latest.content
   const goals = autoSessionGoals(c, today)
+  const col = 'flex flex-col gap-3 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-1 xl:[&>*:last-child]:flex-1'
   return (
     <>
-      <div className={flow}>
-        <section className={panel} aria-label={t('personalReview.card.latest')} data-testid="personal-review-latest">
+      <div className="flex flex-col gap-3 xl:h-full">
+      <ReviewSteps compact />
+      <div className="grid gap-3 [&>*]:min-w-0 xl:min-h-0 xl:flex-1 xl:grid-cols-3">
+        <div className={col}>
+        <section className={cn(panel, 'shrink-0')} aria-label={t('personalReview.card.latest')} data-testid="personal-review-latest">
           <div className="flex items-center gap-2">
             <h2 className="t-section">{t('personalReview.card.latest')}</h2>
             <PersonalReviewHelp />
@@ -107,6 +181,8 @@ export function PersonalReviewTab({ flow }: { flow: string }) {
           </ul>
         </section>
 
+        </div>
+        <div className={col}>
         <section className={panel} aria-label={t('personalReview.card.planTitle')}>
           <h2 className="t-section">{t('personalReview.card.planTitle')}</h2>
           <ol className="space-y-2 text-sm">
@@ -132,9 +208,12 @@ export function PersonalReviewTab({ flow }: { flow: string }) {
           )}
         </section>
 
-        {done.length > 1 && (
+        </div>
+        <div className={col}>
+          <NextReassessment state={reassess} className="shrink-0" />
           <section className={panel} aria-label={t('personalReview.card.historyTitle')} data-testid="personal-review-history">
             <h2 className="t-section">{t('personalReview.card.historyTitle')}</h2>
+            {done.length <= 1 && <p className="text-sm text-ink-low">{t('personalReview.card.noHistory')}</p>}
             <ul className="space-y-1">
               {done.slice(1).map((r) => (
                 <li key={r.id} className="flex items-center gap-2 text-sm">
@@ -150,7 +229,8 @@ export function PersonalReviewTab({ flow }: { flow: string }) {
               ))}
             </ul>
           </section>
-        )}
+        </div>
+      </div>
       </div>
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => { if (!o) setDeleting(null) }} title={t('personalReview.card.deleteTitle')}
         description={t('personalReview.card.deleteDesc')}

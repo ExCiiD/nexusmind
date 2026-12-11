@@ -1,0 +1,56 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.sb { position: absolute; top: 40px; width: 232px; height: 820px; background: #0B0E15; border-right: 1px solid #1E2433; padding: 14px 8px; }
+.sec { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: #E5A93C; margin: 12px 10px 6px; }
+.it { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; color: #DDE2EC; border-radius: 4px; }
+.it i { width: 14px; height: 14px; border: 1.5px solid #8A93AA; border-radius: 3px; display: inline-block; }
+.it .b { margin-left: auto; font-size: 11px; color: #4DA3FF; }
+.it.new { background: rgba(229,169,60,.12); color: #F7D58E; }
+.it.mv { box-shadow: inset 3px 0 0 #4DA3FF; }
+.it.gone { color: #6E7891; text-decoration: line-through; }
+.cap { position: absolute; top: 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; }
+.why { position: absolute; left: 760px; width: 650px; font-size: 13px; line-height: 1.4; color: #DDE2EC; }
+.why b { color: #F7D58E; }
+.why div { margin-bottom: 10px; padding-left: 12px; border-left: 2px solid #2E3648; }
+</style></head><body>
+<!-- AVANT : real crop -->
+<div class="cap steel" style="left:20px">AVANT (réel) · 20</div>
+<div class="layer" style="left:0;top:40px;width:232px;height:820px;background:url(../avant/planning_coach_1440.png) 0 0/1440px 900px no-repeat;"></div>
+
+<!-- APRÈS -->
+<div class="cap gold" style="left:262px">APRÈS · staff · 18</div>
+<div class="sb" style="left:252px">
+  <div class="sec">ENTRAÎNEMENT</div>
+  <div class="it"><i></i>Tableau de bord</div><div class="it"><i></i>Mon plan<span class="b">2 obj.</span></div><div class="it"><i></i>Fiches matchup</div><div class="it"><i></i>Session</div><div class="it"><i></i>Enregistrements</div>
+  <div class="sec">ANALYSE</div>
+  <div class="it new"><i></i>Revue<span class="b">4 à revoir</span></div><div class="it"><i></i>Historique</div><div class="it"><i></i>Statistiques</div><div class="it"><i></i>Labo d'erreurs</div>
+  <div class="sec">ÉQUIPE</div>
+  <div class="it"><i></i>Lobby d'équipe</div><div class="it mv"><i></i>Planning</div><div class="it"><i></i>Management</div><div class="it"><i></i>Coaching</div><div class="it new"><i></i>Stats collectives</div><div class="it"><i></i>Sessions d'équipe</div>
+  <div class="sec">COMPTE</div>
+  <div class="it"><i></i>Paramètres</div><div class="it"><i></i>Aide</div>
+</div>
+
+<div class="cap gold" style="left:506px">APRÈS · joueur · 18</div>
+<div class="sb" style="left:496px">
+  <div class="sec">ENTRAÎNEMENT</div>
+  <div class="it"><i></i>Tableau de bord</div><div class="it new"><i></i>Mon plan<span class="b">3 du coach</span></div><div class="it"><i></i>Fiches matchup</div><div class="it"><i></i>Session</div><div class="it"><i></i>Enregistrements</div>
+  <div class="sec">ANALYSE</div>
+  <div class="it new"><i></i>Revue<span class="b">4 à revoir</span></div><div class="it"><i></i>Historique</div><div class="it"><i></i>Statistiques</div><div class="it"><i></i>Labo d'erreurs</div>
+  <div class="sec">ÉQUIPE</div>
+  <div class="it"><i></i>Lobby d'équipe</div><div class="it mv"><i></i>Planning</div><div class="it new"><i></i>Mon espace</div><div class="it"><i></i>Coaching</div><div class="it new"><i></i>Stats collectives</div><div class="it"><i></i>Sessions d'équipe</div>
+  <div class="sec">COMPTE</div>
+  <div class="it"><i></i>Paramètres</div><div class="it"><i></i>Aide</div>
+</div>
+
+<div class="why" style="top:60px">
+  <div><b>Replays extérieurs → Revue</b>, onglet « Externes » (avec les reviews externes déjà là) : tout ce qui n'est pas ta partie au même endroit. La page et ses adresses restent, seule l'entrée du menu part.</div>
+  <div><b>Labo d'équipe → Stats collectives</b>, onglet « Erreurs d'équipe » : c'est une stat de l'équipe, filtrée par les mêmes joueurs et rôles que les autres onglets (décision du 10/12 sur les filtres partagés).</div>
+  <div><b>Revue ouvre sur « À revoir »</b> : le badge « 4 en attente » mène enfin aux 4 parties, pas aux parties annotées.</div>
+  <div><b>Planning monte en 2e</b> dans Équipe : c'est la page d'équipe la plus ouverte (dispos, prochain scrim, tâches à échéance).</div>
+  <div><b>Management s'appelle « Mon espace » pour un joueur</b> (il n'y voit que Mon espace et Groupes). Même page, même adresse.</div>
+  <div><b>Mon plan devient le seul endroit « ce que le staff attend de moi »</b> : objectifs du coach, plan de développement, tâches à échéance, points du suivi. L'onglet « Mon plan de développement » de Coaching (doublon) disparaît pour le joueur.</div>
+  <div><b>À 1024 px</b>, 18 entrées tiennent sans faire défiler le menu (aujourd'hui Sessions d'équipe, Labo d'équipe et Planning sont sous le pli).</div>
+  <div class="steel">Rien n'est supprimé : chaque page déplacée garde son adresse (redirection vers son onglet). Pas de nouveaux noms de section, pas de sidebar Solo/Équipe (refusée le 06/12).</div>
+</div>
+<div class="layer small steel" style="left:252px;top:868px">Fond doré = entrée qui change ; liseré bleu = entrée déplacée.</div>
+</body></html>

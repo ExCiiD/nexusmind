@@ -94,9 +94,12 @@ describe('teamRecap', () => {
     expect(goldWindow(g, 20 * 60 + 30)).toEqual({ gained: 1000 * AFTER_MIN, swing: 200 * AFTER_MIN })
     const r = teamRecap([g])
     expect(r.afterBaron).toMatchObject({ count: 1, gained: 3000, swing: 600 })
-    // A nash too late for a full window still counts the event, not the gold.
-    const late = teamRecap([rec({ events: [ev('baron', 29 * 60, true)], teamGold: linear(0, 1000, 30), goldDiff: linear(0, 1, 30) })])
-    expect(late.afterBaron).toMatchObject({ count: 1, gained: null })
+    // v2.0 feedback: a take the game ends soon after reads until the end, scaled to AFTER_MIN minutes…
+    const late = teamRecap([rec({ events: [ev('baron', 28 * 60, true)], teamGold: linear(0, 1000), goldDiff: linear(0, 100) })])
+    expect(late.afterBaron).toMatchObject({ count: 1, gained: 3000, swing: 300 })
+    // …but under a minute it says nothing: the event counts, not the gold.
+    const tooLate = teamRecap([rec({ events: [ev('baron', 29 * 60 + 30, true)], teamGold: linear(0, 1000), goldDiff: linear(0, 100) })])
+    expect(tooLate.afterBaron).toMatchObject({ count: 1, gained: null })
   })
   it('nash vs elder trades in both directions, within TRADE_SEC', () => {
     const g = rec({ events: [ev('baron', 1500, true), ev('elder', 1560, false), ev('elder', 1700, true), ev('baron', 1900, false)] })

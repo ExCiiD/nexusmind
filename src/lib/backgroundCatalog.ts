@@ -3,7 +3,8 @@
  * (Settings › Apparence › Fond), the looking-for-team announcement (« Style ▾ › Fond Ascend ») and the profile
  * background (Profil › Bannière, shared with the group's roster cards through `profile_banner`).
  *
- * Every file is `src/assets/backgrounds/<id>.webp` (2560 px, or 1024 px for the four first ones) plus `<id>-thumb.webp`.
+ * Every file is `src/assets/backgrounds/<id>.webp` (1456×816, the Midjourney originals' native size at webp q90 since 10/12 — never enlarged, see
+ * scripts/build-backgrounds-10-12.cjs; 1024 px for the four first ones, whose originals are lost) plus `<id>-thumb.webp`.
  * The ids are stable: they are stored on the device and in `group_members.profile_banner` (`^[a-z0-9_-]{1,32}$`).
  * Sources of the 06/12 renders: assets/sources/midjourney-06-12/ (outside git), prompts in
  * docs/notes/PROMPTS_MIDJOURNEY_FONDS_THEMES.md (one per palette of themeV4.ts; « obsidian » is the future Obsidian Slate).

@@ -24,6 +24,8 @@ import {
   type RevertOutcome,
 } from '../../src/lib/unplannedTeamSessionCore'
 import { uploadTeamMatchJson } from './teamMatchUpload'
+import { getMatch } from './riotClient'
+import { platformOfMatchId } from './gameCatchUpCore'
 
 export interface TeamPromptAsk {
   sessionId: string
@@ -110,11 +112,15 @@ async function choicesFor(matchIds: readonly string[], me: string): Promise<Grou
   }))
 }
 
-/** The match data of these games goes up to the team session's empty rows (customs: only this PC has it). */
+/**
+ * The match data of these games goes up to the team session's empty rows (customs: only this PC has it). 10/12 (user
+ * bug): a game whose cache was cleared on this PC is read from Riot, else the session showed it « non récupérée » and
+ * its stats never loaded; a custom Riot does not serve stays as it is. The platform comes from the match id (« EUW1_… »).
+ */
 async function uploadMatches(matchIds: readonly string[]): Promise<void> {
   const own = await ownPuuids()
   for (const id of matchIds) {
-    const match = await matchOf(id)
+    const match = (await matchOf(id)) ?? (await getMatch(id, platformOfMatchId(id)).catch(() => null))
     if (!match) continue
     const side = teammatesOnMySide(match, own, []).teamId
     await uploadTeamMatchJson(id, match, side ?? undefined).catch(() => 0)

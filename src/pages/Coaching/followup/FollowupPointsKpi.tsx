@@ -8,6 +8,7 @@ import { KpiCurve, Panel, StatusPill, kpiReading, useAgo, useDayMonth, useKpiFor
 import { Evolution, PointForm, kpiOf, sortPoints, type FollowupCtx } from './followupShared'
 import { lastValue } from './FollowupWeek'
 import { FollowKpiPicker } from './FollowupKpiPicker'
+import { FramedTabs } from '@/components/ui/framed-tabs'
 
 type Filter = 'all' | 'active' | 'reached'
 
@@ -27,12 +28,8 @@ export function FollowupPointsKpi({ ctx }: { ctx: FollowupCtx }) {
         meta={[t('followup.points.count', { count: ctx.data.points.length }), staleCount ? t('followup.points.staleCount', { n: staleCount }) : null].filter(Boolean).join(' · ')}
         action={
           <>
-            {(['all', 'active', 'reached'] as const).map((f) => (
-              <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
-                className={cn('h-7 rounded-full border px-3 text-[12px] font-medium', filter === f ? 'border-[var(--series-gold)] text-ink-hi' : 'border-rule-strong text-ink-low hover:text-ink')}>
-                {t(`followup.points.filter.${f}`)}
-              </button>
-            ))}
+            <FramedTabs role="radiogroup" size="sm" label={t('followup.points.title')} value={filter} onChange={setFilter}
+              items={(['all', 'active', 'reached'] as const).map((f) => ({ id: f, label: t(`followup.points.filter.${f}`) }))} />
             {ctx.canEdit && <Button size="sm" className="h-7" onClick={() => setAdding(true)} disabled={!ctx.f.can('teamFollowupAddPoint')}><Plus className="mr-1 h-3.5 w-3.5" />{t('followup.points.add')}</Button>}
           </>
         }>

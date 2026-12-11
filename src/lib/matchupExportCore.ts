@@ -22,7 +22,7 @@ interface Labels {
   cols: string[]
   title: (champ: string, lane: string) => string
   subtitle: (n: number, date: string) => string
-  runes: string; build: string; start: string; core: string; situational: string; summoners: string
+  runes: string; build: string; start: string; firstBack: string; core: string; situational: string; summoners: string
   trades: string; patterns: string; timings: string; spells: string; watch: string; abuse: string; never: string
   recap: string; noVerdict: string; empty: string; footer: string
 }
@@ -34,10 +34,10 @@ const FR: Labels = {
   edge: { me: 'moi', them: 'lui', even: 'égal' },
   earlyPrio: 'Prio early', lvl6: 'Niveau 6', general: 'Phase de lane', skillOrder: 'Ordre des sorts', guides: 'Guides',
   kind: { level: 'niveau', item: 'objet', other: 'autre' },
-  cols: ['Champion', 'Lane', 'Adversaire', 'Verdict', 'Récap', 'Prio early', 'Niveau 6', 'Runes', 'Keystone', 'Summoners', 'Build départ', 'Build core', 'Build situationnel', 'Trades', 'Patterns', 'Timings clés', 'Spells et cooldowns', 'À surveiller', 'À abuser / punir', 'À ne jamais faire', 'Phase de lane', 'Ordre des sorts', 'Guides', 'Mis à jour'],
+  cols: ['Champion', 'Lane', 'Adversaire', 'Verdict', 'Récap', 'Prio early', 'Niveau 6', 'Runes', 'Keystone', 'Summoners', 'Build départ', 'Premier retour', 'Build core', 'Build situationnel', 'Trades', 'Patterns', 'Timings clés', 'Spells et cooldowns', 'À surveiller', 'À abuser / punir', 'À ne jamais faire', 'Phase de lane', 'Ordre des sorts', 'Guides', 'Mis à jour'],
   title: (c, l) => `${c} · ${l}`,
   subtitle: (n, d) => `${n} matchup${n > 1 ? 's' : ''} · exporté le ${d}`,
-  runes: 'Runes', build: 'Build', start: 'Départ', core: 'Core', situational: 'Situationnel', summoners: 'Summoners',
+  runes: 'Runes', build: 'Build', start: 'Départ', firstBack: 'Premier retour', core: 'Core', situational: 'Situationnel', summoners: 'Summoners',
   trades: 'Trades', patterns: 'Patterns', timings: 'Timings clés', spells: 'Spells et cooldowns', watch: 'À surveiller',
   abuse: 'À abuser / punir', never: 'À ne jamais faire', recap: 'Récap', noVerdict: 'Sans verdict', empty: 'Rien d’écrit pour ce matchup.',
   footer: 'Ascend · fiches matchup',
@@ -49,10 +49,10 @@ const EN: Labels = {
   edge: { me: 'me', them: 'them', even: 'even' },
   earlyPrio: 'Early prio', lvl6: 'Level 6', general: 'Laning phase', skillOrder: 'Skill order', guides: 'Guides',
   kind: { level: 'level', item: 'item', other: 'other' },
-  cols: ['Champion', 'Lane', 'Opponent', 'Verdict', 'Recap', 'Early prio', 'Level 6', 'Runes', 'Keystone', 'Summoners', 'Starting build', 'Core build', 'Situational build', 'Trades', 'Patterns', 'Key timings', 'Spells and cooldowns', 'Watch for', 'Abuse / punish', 'Never do', 'Laning phase', 'Skill order', 'Guides', 'Updated'],
+  cols: ['Champion', 'Lane', 'Opponent', 'Verdict', 'Recap', 'Early prio', 'Level 6', 'Runes', 'Keystone', 'Summoners', 'Starting build', 'First reset', 'Core build', 'Situational build', 'Trades', 'Patterns', 'Key timings', 'Spells and cooldowns', 'Watch for', 'Abuse / punish', 'Never do', 'Laning phase', 'Skill order', 'Guides', 'Updated'],
   title: (c, l) => `${c} · ${l}`,
   subtitle: (n, d) => `${n} matchup${n > 1 ? 's' : ''} · exported on ${d}`,
-  runes: 'Runes', build: 'Build', start: 'Start', core: 'Core', situational: 'Situational', summoners: 'Summoners',
+  runes: 'Runes', build: 'Build', start: 'Start', firstBack: 'First reset', core: 'Core', situational: 'Situational', summoners: 'Summoners',
   trades: 'Trades', patterns: 'Patterns', timings: 'Key timings', spells: 'Spells and cooldowns', watch: 'Watch for',
   abuse: 'Abuse / punish', never: 'Never do', recap: 'Recap', noVerdict: 'No verdict', empty: 'Nothing written for this matchup.',
   footer: 'Ascend · matchup sheets',
@@ -83,12 +83,15 @@ export function exportRows(b: BoardExport): MatchupRow[] {
 }
 
 /** « Conqueror · Triumph · Legend: Alacrity · Last Stand / Second Wind · Revitalize / Adaptive… » */
-export function runeLine(page: RunePageRow | undefined, perkNames: Record<number, string>): string {
+/** A variant (Chief 10/12) reads « Conq vs Darius [variante de Conq] — … » so an export shows which build a matchup changes. */
+export function runeLine(page: RunePageRow | undefined, perkNames: Record<number, string>, pages: readonly RunePageRow[] = [], lang: ExportLang = 'fr'): string {
   if (!page) return ''
+  const base = page.baseId ? pages.find((p) => p.id === page.baseId) : undefined
+  const name = page.baseId ? `${page.name} [${lang === 'en' ? 'variant' : 'variante'}${base ? ` ${lang === 'en' ? 'of' : 'de'} ${base.name}` : ''}]` : page.name
   const n = (id: number) => perkNames[id] ?? String(id)
   const [k, a, b, c, s1, s2, ...sh] = page.perkIds
-  if (k == null) return page.name
-  return `${page.name} — ${[k, a, b, c].map(n).join(' · ')} / ${[s1, s2].map(n).join(' · ')} / ${sh.map(n).join(' · ')}`
+  if (k == null) return name
+  return `${name} — ${[k, a, b, c].map(n).join(' · ')} / ${[s1, s2].map(n).join(' · ')} / ${sh.map(n).join(' · ')}`
 }
 
 /** « Q > E > W · Q E W Q Q R … » (priority, then the order level by level). */
@@ -121,8 +124,8 @@ export function boardCsv(b: BoardExport): string {
     lines.push([
       nameOf(r.champion), L.lanes[r.lane], nameOf(r.opponent), r.verdict ? L.verdicts[r.verdict] : '', c.recap,
       c.earlyPrio ? L.edge[c.earlyPrio] : '', [c.lvl6 ? L.edge[c.lvl6] : '', c.lvl6Note].filter(Boolean).join(' — '),
-      runeLine(page, b.perkNames), page ? b.perkNames[page.keystoneId] ?? '' : '', c.summoners,
-      c.build.start, c.build.core, c.build.situational, c.trades, c.patterns, timingsLine(r, L), spellsLine(r),
+      runeLine(page, b.perkNames, b.pages, b.lang), page ? b.perkNames[page.keystoneId] ?? '' : '', c.summoners,
+      c.build.start, c.build.firstBack ?? '', c.build.core, c.build.situational, c.trades, c.patterns, timingsLine(r, L), spellsLine(r),
       c.watch, c.abuse, c.never, c.general, skillLine(c.skillOrder), c.guides.join(' | '), r.updatedAt.slice(0, 10),
     ].map(csvCell).join(sep))
   }
@@ -154,11 +157,11 @@ export function boardHtml(b: BoardExport): string {
     const c = r.content
     const page = r.runePageId ? pages.get(r.runePageId) : undefined
     const color = r.verdict ? VERDICT_COLOR[r.verdict] : '#8a8178'
-    const build = [c.build.start && `<b>${esc(L.start)}</b> ${esc(c.build.start)}`, c.build.core && `<b>${esc(L.core)}</b> ${esc(c.build.core)}`, c.build.situational && `<b>${esc(L.situational)}</b> ${esc(c.build.situational)}`].filter(Boolean).join('<br>')
+    const build = [c.build.start && `<b>${esc(L.start)}</b> ${esc(c.build.start)}`, c.build.firstBack && `<b>${esc(L.firstBack)}</b> ${esc(c.build.firstBack)}`, c.build.core && `<b>${esc(L.core)}</b> ${esc(c.build.core)}`, c.build.situational && `<b>${esc(L.situational)}</b> ${esc(c.build.situational)}`].filter(Boolean).join('<br>')
     const timings = c.timings.map((t) => `<li><span class="pill ${t.who}">${esc(t.at)}</span> ${esc(L.kind[t.kind])} · ${esc(L.who[t.who])}${t.note ? ` — ${esc(t.note)}` : ''}</li>`).join('')
     const spells = c.spells.map((s) => `<li><span class="slot">${esc(s.slot)}</span>${s.cd ? ` <b>${esc(s.cd)}</b>` : ''}${s.note ? ` — ${esc(s.note)}` : ''}</li>`).join('')
     const body = [
-      page ? `<div class="blk"><h4>${esc(L.runes)}</h4><p>${esc(runeLine(page, b.perkNames))}</p></div>` : '',
+      page ? `<div class="blk"><h4>${esc(L.runes)}</h4><p>${esc(runeLine(page, b.perkNames, b.pages, b.lang))}</p></div>` : '',
       c.summoners ? `<div class="blk"><h4>${esc(L.summoners)}</h4><p>${esc(c.summoners)}</p></div>` : '',
       build ? `<div class="blk"><h4>${esc(L.build)}</h4><p>${build}</p></div>` : '',
       block(L.trades, c.trades), block(L.patterns, c.patterns),

@@ -14,6 +14,9 @@ import { toLegacySummary } from './backup.ipc'
 import { syncNow } from '../sync/syncService'
 import { shell } from 'electron'
 import * as access from '../../../src/lib/accessCore'
+import * as devadminCore from '../../../src/lib/devadminCore'
+import * as devadmin from '../cloud/devadmin'
+import * as teamLinks from '../../../src/lib/teamLinkCore'
 
 const email = z.string().trim().toLowerCase().email().max(254)
 /** Supabase e-mail OTPs are 6 digits by default (configurable up to 10). */
@@ -94,11 +97,51 @@ export function registerCloudHandlers() {
   validatedHandle('access:create-invite-link', z.tuple([z.object({ note: z.string().max(200).nullable().optional() })]),
     async (_e, opts) => { await me(); return access.inviteLinkUrl(await access.createAccessInviteLink(getSupabase(), opts)) })
   validatedHandle('access:list-invite-links', z.tuple([]), async () => { await me(); return access.listAccessInviteLinks(getSupabase()) })
-  // 10/12/2026: the team link generator (7 links, one new group). The links go straight back to the renderer, never logged.
-  validatedHandle('access:create-team-pack', z.tuple([z.object({ groupName: z.string().trim().min(1).max(80), days: z.number().int().min(1).max(14).optional() })]),
-    async (_e, opts) => { await me(); return access.createTeamInvitePack(getSupabase(), opts) })
-  validatedHandle('access:list-team-packs', z.tuple([]), async () => { await me(); return access.listTeamInvitePacks(getSupabase()) })
-  validatedHandle('access:revoke-team-pack', z.tuple([z.string().uuid()]), async (_e, id) => { await me(); return { revoked: await access.revokeTeamInvitePack(getSupabase(), id) } })
+  // 11/12/2026: the DevAdmin view (app admins; the server checks app_admins on every call).
+  validatedHandle('devadmin:groups', z.tuple([]), async () => { await me(); return devadminCore.listDevAdminGroups(getSupabase()) })
+  validatedHandle('devadmin:open', z.tuple([z.string().uuid(), z.enum(['coach', 'analyst', 'player', 'manager'])]), async (_e, groupId, role) => {
+    await me()
+    const session = await devadminCore.openDevAdmin(getSupabase(), groupId, role)
+    devadmin.setDevAdminSession(session)
+    try {
+      return { session, group: await devadminCore.loadDevAdminGroup(getSupabase(), session) }
+    } catch (err) {
+      devadmin.setDevAdminSession(null)
+      await devadminCore.closeDevAdmin(getSupabase()).catch(() => {})
+      throw err
+    }
+  })
+  validatedHandle('devadmin:close', z.tuple([]), async () => {
+    devadmin.setDevAdminSession(null)
+    await devadminCore.closeDevAdmin(getSupabase())
+  })
+  validatedHandle('devadmin:current', z.tuple([]), async () => {
+    const session = await devadminCore.currentDevAdmin(getSupabase())
+    devadmin.setDevAdminSession(session)
+    return session ? { session, group: await devadminCore.loadDevAdminGroup(getSupabase(), session) } : null
+  })
+  validatedHandle('devadmin:log', z.tuple([]), async () => { await me(); return devadminCore.devAdminLog(getSupabase()) })
+  // 11/12/2026 (DECISIONS 10/12, last line): the team invite links, admin only (the server checks app_admins + aal2).
+  // The full link goes back to the renderer once, never logged.
+  validatedHandle('devadmin:team-links', z.tuple([]), async () => { await me(); return teamLinks.listTeamLinks(getSupabase()) })
+  validatedHandle('devadmin:team-link-create', z.tuple([z.string().trim().min(2).max(40), z.number().int().min(3).max(7)]),
+    async (_e, name, days) => { await me(); return teamLinks.createTeamLink(getSupabase(), name, days) })
+  validatedHandle('devadmin:team-link-renew', z.tuple([z.string().uuid(), z.number().int().min(3).max(7)]),
+    async (_e, groupId, days) => { await me(); return teamLinks.renewTeamLink(getSupabase(), groupId, days) })
+  // Cyber TA1: the admin takes back control of a team made by a link (aal2, logged on the server).
+  validatedHandle('devadmin:team-link-set-owner', z.tuple([z.string().uuid(), z.string().uuid()]),
+    async (_e, groupId, userId) => { await me(); await teamLinks.setTeamLinkOwner(getSupabase(), groupId, userId) })
+  validatedHandle('devadmin:team-link-remove-seat', z.tuple([z.string().uuid(), z.string().uuid()]),
+    async (_e, groupId, userId) => { await me(); await teamLinks.removeTeamLinkSeat(getSupabase(), groupId, userId) })
+  validatedHandle('devadmin:team-link-revoke', z.tuple([z.string().uuid()]),
+    async (_e, groupId) => { await me(); return { revoked: await teamLinks.revokeTeamLink(getSupabase(), groupId) } })
+  // Cyber DA2: the second factor (TOTP) the server requires for the view. The QR and the secret go back to the renderer
+  // only, never logged.
+  validatedHandle('devadmin:mfa-status', z.tuple([]), async () => { await me(); return devadminCore.devAdminMfaStatus(getSupabase()) })
+  validatedHandle('devadmin:mfa-enroll', z.tuple([]), async () => { await me(); return devadminCore.devAdminMfaEnroll(getSupabase()) })
+  validatedHandle('devadmin:mfa-verify', z.tuple([z.string().uuid(), z.string().regex(/^\d{6}$/)]), async (_e, factorId, code) => {
+    await me(); await devadminCore.devAdminMfaVerify(getSupabase(), factorId, code)
+  })
   validatedHandle('access:revoke-invite-link', z.tuple([z.string().uuid()]), async (_e, id) => {
     await me()
     return { revoked: await access.revokeAccessInviteLink(getSupabase(), id) }
@@ -129,8 +172,16 @@ export function registerCloudHandlers() {
     return { signedIn: true }
   })
 
+  // Audit beta.2: signing out during a DevAdmin view closes it first (logged on the server while still signed in),
+  // so no banner or lock outlives the account.
+  const endDevAdminBeforeSignOut = async () => {
+    if (!devadmin.devAdminSession()) return
+    devadmin.setDevAdminSession(null)
+    await devadminCore.closeDevAdmin(getSupabase()).catch(() => {})
+  }
   validatedHandle('cloud:sign-out', z.tuple([]), async () => {
     // This device only: other PCs and the web stay signed in. Works offline too.
+    await endDevAdminBeforeSignOut()
     await signOutThisDevice()
     return { signedOut: true }
   })
@@ -138,6 +189,7 @@ export function registerCloudHandlers() {
   // Every device and the web (R3 point 3: the recourse for a lost PC).
   // Throws when the server could not be reached: nothing was revoked then.
   validatedHandle('cloud:sign-out-everywhere', z.tuple([]), async () => {
+    await endDevAdminBeforeSignOut()
     await signOutEverywhere()
     return { signedOut: true }
   })

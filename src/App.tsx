@@ -20,7 +20,6 @@ import { AutoSessionBubble } from '@/components/Session/AutoSessionBubble'
 import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
 import { WellbeingRecoveryPrompt } from '@/components/Wellbeing/WellbeingRecoveryPrompt'
-import { PackOversightNotice } from '@/components/team/PackOversightNotice'
 import { MatchupAutoImportToast } from '@/pages/Matchups/MatchupAutoImportToast'
 import { TeamSessionBanner } from '@/components/TeamSession/TeamSessionBanner'
 import { EndOfGamePrompt } from '@/components/TeamSession/EndOfGamePrompt'
@@ -37,6 +36,7 @@ const MyPlanPage = lazy(() => import('@/pages/Plan/MyPlanPage').then((m) => ({ d
 const PersonalReviewPage = lazy(() => import('@/pages/Plan/PersonalReviewPage').then((m) => ({ default: m.PersonalReviewPage })))
 // 10/12/2026 « Fiches matchup » (desktop: the page says so on the web).
 const MatchupsPage = lazy(() => import('@/pages/Matchups/MatchupsPage').then((m) => ({ default: m.MatchupsPage })))
+const MatchupSheetPage = lazy(() => import('@/pages/Matchups/MatchupSheetPage').then((m) => ({ default: m.MatchupSheetPage })))
 const AnalyticsPage = lazy(() => import('@/pages/Analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
 const ReassessmentPage = lazy(() => import('@/pages/Assessment/ReassessmentPage').then((m) => ({ default: m.ReassessmentPage })))
 const HistoryPage = lazy(() => import('@/pages/History/HistoryPage').then((m) => ({ default: m.HistoryPage })))
@@ -48,6 +48,8 @@ const RecordPage = lazy(() => import('@/pages/Record/RecordPage').then((m) => ({
 const RecordPlayerPage = lazy(() => import('@/pages/Record/RecordPlayerPage').then((m) => ({ default: m.RecordPlayerPage })))
 const ExternalReviewPage = lazy(() => import('@/pages/Review/ExternalReviewPage').then((m) => ({ default: m.ExternalReviewPage })))
 const HelpPage = lazy(() => import('@/pages/Help/HelpPage').then((m) => ({ default: m.HelpPage })))
+// 11/12/2026: the DevAdmin view (app admins only; the page checks it, the server too).
+const DevAdminPage = lazy(() => import('@/pages/DevAdmin/DevAdminPage').then((m) => ({ default: m.DevAdminPage })))
 const TeamPage = lazy(() => import('@/pages/Team/TeamPage').then((m) => ({ default: m.TeamPage })))
 const CoachingPage = lazy(() => import('@/pages/Coaching/CoachingPage').then((m) => ({ default: m.CoachingPage })))
 const ManagementPage = lazy(() => import('@/pages/Management/ManagementPage').then((m) => ({ default: m.ManagementPage })))
@@ -117,6 +119,7 @@ export function App() {
             <Route path="/plan/bilan" element={<PersonalReviewPage />} />
             <Route path="/plan/bilan/:id" element={<PersonalReviewPage />} />
             <Route path="/matchups" element={<PanelErrorBoundary label="Matchups"><MatchupsPage /></PanelErrorBoundary>} />
+            <Route path="/matchups/sheet" element={<PanelErrorBoundary label="Matchup sheet"><MatchupSheetPage /></PanelErrorBoundary>} />
             <Route path="/session" element={<SessionPage />} />
             <Route path="/record" element={<RecordPage />} />
             <Route path="/record/keep" element={<PanelErrorBoundary label="Keep replays"><KeepPage /></PanelErrorBoundary>} />
@@ -147,11 +150,14 @@ export function App() {
             <Route path="/team-sessions/individuel" element={<IndividualRedirect />} />
             <Route path="/team-sessions/individuel/:memberId" element={<IndividualRedirect />} />
             <Route path="/team-sessions/:sessionId" element={<PanelErrorBoundary label="Team session"><TeamSessionByIdPage /></PanelErrorBoundary>} />
+            {/* 10/12: a player's sheet of a session with no slot (unplanned, or slot deleted): it used to fall to the Dashboard. */}
+            <Route path="/team-sessions/:sessionId/player/:userId" element={<PanelErrorBoundary label="Player sheet"><PlayerSheetPage /></PanelErrorBoundary>} />
             <Route path="/sessions-review" element={<PanelErrorBoundary label="Sessions review"><SessionsReviewPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId/player/:userId" element={<PanelErrorBoundary label="Player sheet"><PlayerSheetPage /></PanelErrorBoundary>} />
             <Route path="/trial/:groupId/:candidateId" element={<PanelErrorBoundary label="Trial sheet"><TrialSheetPage /></PanelErrorBoundary>} />
             <Route path="/team-session/:calendarEventId" element={<PanelErrorBoundary label="Team session"><TeamSessionPage /></PanelErrorBoundary>} />
             <Route path="/help" element={<HelpPage />} />
+            <Route path="/devadmin" element={<DevAdminPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         )}
@@ -175,8 +181,6 @@ export function App() {
       {user && <SessionCheckinToast />}
       {/* 07/12: « Tu vas mieux ? », the day before an event, after a 0 declared in the check-in. */}
       {user && <WellbeingRecoveryPrompt />}
-      {/* 10/12 (Cyber IP1): once per team-link group, its creator keeps staff access during the beta. */}
-      {user && <PackOversightNotice />}
       {user && <MatchupAutoImportToast />}
       {user && <StaffXpToasts />}
       {user && <LevelUpDialog />}

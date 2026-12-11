@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/useToast'
 import { inviteLinkStatus, type AccessInvite, type AccessInviteLink } from '@/lib/accessCore'
-import { TeamInvitePackPanel } from './TeamInvitePackPanel'
 
 /** Format shown to people: ABCD-EFGH-JKMN (the server accepts it with or without dashes). */
 export function formatInviteCode(code: string): string {
@@ -43,7 +42,7 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
     if (isAdmin) {
       // 10/12/2026 (DECISIONS): revoked invitations are no longer shown (server cleanup: pending migration).
       setInvites((await window.api.accessListInvites().catch(() => [])).filter((i) => !i.revoked))
-      // A team pack's links are listed in their pack (TeamInvitePackPanel), not one by one here.
+      // The used links of the former team packs (withdrawn 11/12) are not listed here.
       setLinks(((await window.api.accessListInviteLinks?.().catch(() => [])) ?? []).filter((l) => !l.revoked && !l.packId))
     }
   }, [])
@@ -137,8 +136,6 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
         </form>
         <p className="text-xs text-hextech-text-dim">{t('access.rules')}</p>
         {window.api.accessCreateInviteLink && <p className="text-xs text-hextech-text-dim">{t('access.link.rules')}</p>}
-
-        <TeamInvitePackPanel onChanged={() => { void refresh() }} />
 
         {links.length > 0 && (
           <div className="space-y-1.5">

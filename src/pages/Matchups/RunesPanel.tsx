@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ChoiceRail, TogglePanel } from '@/components/ui/game-controls'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { ChampIcon } from '@/components/analyst/shared'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
 import { groupPagesByKeystone, keystonesOf, type Lane, type RuneInfo, type RunePageRow, type RuneStyle } from '@/lib/matchupBoardCore'
 import type { RuneImportResult } from '@/lib/matchups'
-import { KeystoneRail, RunePageStrip } from './RuneBits'
+import { KeystoneRail } from './RuneBits'
 import { RunePageEditor } from './RunePageEditor'
+import { RunePageCard } from './RunePageCard'
 
 /** « Importer dans le client » result → toast. */
 export function useRuneImport() {
@@ -27,22 +27,23 @@ export function useRuneImport() {
  * with « Ajouter un build de runes ». Each page imports into the client on a click. The automatic import in champ
  * select is a setting, off by default.
  */
-export function RunesPanel({ styles, index, pages, champion, lane, onPagesChange }: {
+export function RunesPanel({ styles, index, pages, champion, lane, onPagesChange, openNew = false }: {
   styles: RuneStyle[]
   index: Map<number, RuneInfo>
   pages: RunePageRow[]
   champion: string | null
   lane: Lane
   onPagesChange: () => void
+  /** Opens on the new-build editor (the board's « Nouveau build de runes » tile). */
+  openNew?: boolean
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const importPage = useRuneImport()
   const grouped = useMemo(() => groupPagesByKeystone(pages, styles), [pages, styles])
   const counts = useMemo(() => new Map(grouped.groups.map((g) => [g.keystone.id, g.pages.length])), [grouped])
   const [keystone, setKeystone] = useState<number | null>(null)
   const [editing, setEditing] = useState<RunePageRow | null>(null)
-  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(openNew)
   const [autoRunes, setAutoRunes] = useState<boolean | null>(null)
   const [liveWindow, setLiveWindow] = useState<'ask' | 'on' | 'off' | null>(null)
   const [deleting, setDeleting] = useState<RunePageRow | null>(null)
@@ -56,6 +57,8 @@ export function RunesPanel({ styles, index, pages, champion, lane, onPagesChange
 
   const shown = keystone == null ? [...grouped.groups.flatMap((g) => g.pages), ...grouped.orphans] : grouped.groups.find((g) => g.keystone.id === keystone)?.pages ?? []
   const ks = keystonesOf(styles).find((k) => k.id === keystone)
+  // Each build, then its matchup variants right under it (Chief 10/12); a variant whose base is not shown stays in place.
+  const ordered = shown.filter((p) => !p.baseId || !shown.some((b) => b.id === p.baseId)).flatMap((p) => [p, ...(p.baseId ? [] : shown.filter((v) => v.baseId === p.id))])
   const remove = async (p: RunePageRow) => {
     await window.api?.runePagesDelete?.(p.id).catch(() => toast({ title: t('matchups.runes.saveError'), variant: 'destructive' }))
     onPagesChange()
@@ -97,23 +100,10 @@ export function RunesPanel({ styles, index, pages, champion, lane, onPagesChange
             </div>
           ) : (
             <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
-              {shown.map((p) => (
-                <li key={p.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-rule bg-raised/40 p-2.5" data-testid="rune-page-card">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {p.champion && <ChampIcon championKey={p.champion} size={22} />}
-                    <span className="min-w-0 truncate text-sm font-semibold text-ink-hi">{p.name}</span>
-                    {p.lane && <span className="rounded border border-rule px-1.5 text-[10px] font-semibold uppercase text-ink-low">{t(`matchups.lanes.${p.lane}`)}</span>}
-                    <div className="ml-auto flex shrink-0 items-center">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title={t('matchups.runes.edit')} aria-label={t('matchups.runes.edit')} onClick={() => { setEditing(p); setEditorOpen(true) }}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title={t('matchups.runes.delete')} aria-label={t('matchups.runes.delete')} onClick={() => setDeleting(p)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                    </div>
-                  </div>
-                  <RunePageStrip page={p} index={index} />
-                  {canImport && (
-                    <Button size="sm" variant="outline" className="self-start" onClick={() => void importPage(p)} data-testid="import-rune-page">
-                      <Download className="mr-1 h-3.5 w-3.5" />{t('matchups.runes.import')}
-                    </Button>
-                  )}
+              {ordered.map((p) => (
+                <li key={p.id} className={p.baseId ? 'ml-4' : undefined}>
+                  <RunePageCard page={p} base={p.baseId ? pages.find((x) => x.id === p.baseId) ?? null : null} index={index}
+                    onEdit={(x) => { setEditing(x); setEditorOpen(true) }} onDelete={setDeleting} onChanged={onPagesChange} />
                 </li>
               ))}
             </ul>

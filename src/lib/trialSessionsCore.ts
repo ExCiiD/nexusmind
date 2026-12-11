@@ -48,7 +48,9 @@ export interface TrialIdentity {
 
 export interface TrialSessionRow {
   sessionId: string
+  /** '' for a session with no slot (unplanned team session): link with playerSheetHref, never by hand. */
   calendarEventId: string
+  eventDeleted?: boolean
   startsAt: string
   kind: TeamSessionHistoryDetail['header']['kind']
   title: string
@@ -99,7 +101,7 @@ export function trialSessions(details: readonly TeamSessionHistoryDetail[], who:
       for (const c of p.byChampion ?? []) if (!champions.includes(c.championKey)) champions.push(c.championKey)
     }
     out.push({
-      sessionId: d.header.sessionId, calendarEventId: d.header.calendarEventId, startsAt: d.header.startsAt, kind: d.header.kind,
+      sessionId: d.header.sessionId, calendarEventId: d.header.calendarEventId, eventDeleted: d.header.eventDeleted, startsAt: d.header.startsAt, kind: d.header.kind,
       title: d.header.title, opponent: d.header.opponent, memberId: mine[0].p.memberId, games: games.size, wins, losses, champions,
     })
   }

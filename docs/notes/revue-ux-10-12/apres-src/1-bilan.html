@@ -1,0 +1,81 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.col { width: 268px; }
+.col h4 { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
+.col p { font-size: 11px; color: #8A93AA; margin-bottom: 10px; }
+.col .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.src { font-size: 10px; color: #6E7891; font-weight: 600; }
+.pv li { list-style: none; font-size: 12.5px; line-height: 1.35; padding: 5px 0 5px 18px; position: relative; color: #DDE2EC; }
+.pv li::before { position: absolute; left: 0; top: 5px; font-weight: 900; }
+.pv .p li::before { content: '+'; color: #2ED573; }
+.pv .m li::before { content: '−'; color: #FF5E5B; }
+.pv .o li::before { content: '~'; color: #8A93AA; }
+.pv h5 { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #8A93AA; margin: 10px 0 2px; }
+</style></head><body>
+<div class="shot" style="background-image:url(../avant/plan_bilan_coach_1440.png)"></div>
+<!-- covers the 3 empty textareas -->
+<div class="layer panel" style="left:256px;top:315px;width:1156px;height:464px;background:#0B0E15;"></div>
+
+<div class="layer" style="left:272px;top:330px;">
+  <div class="row" style="gap:16px;align-items:flex-start">
+    <div class="col">
+      <h4 class="green">Ce qui m'a fait gagner des LP</h4>
+      <p>Coche ce qui est vrai pour toi, Ascend propose d'après tes stats.</p>
+      <div class="chips">
+        <span class="chip on">Farm en hausse <span class="src">6,4 CS/min</span></span>
+        <span class="chip on">Je reste dans la game</span>
+        <span class="chip">Vision <span class="src">+0,4 ward/min</span></span>
+        <span class="chip">Pool réduit</span>
+        <span class="chip">Bons early ganks</span>
+        <span class="chip ghost">+ avec tes mots</span>
+      </div>
+    </div>
+    <div class="col">
+      <h4 class="red">Ce qui m'a coûté des LP</h4>
+      <p>Les erreurs qui reviennent dans tes parties.</p>
+      <div class="chips">
+        <span class="chip on">Morts avant 10 min <span class="src">5/15</span></span>
+        <span class="chip on">Pas de ward avant l'objectif <span class="src">18×</span></span>
+        <span class="chip">Tilt après 2 défaites</span>
+        <span class="chip">Invades ratés</span>
+        <span class="chip ghost">+ avec tes mots</span>
+      </div>
+    </div>
+    <div class="col">
+      <h4 class="steel">Ce qui ne dépendait pas de moi</h4>
+      <p>À dire une fois, sans en faire toute l'histoire.</p>
+      <div class="chips">
+        <span class="chip on">AFK / leaver <span class="src">2 games</span></span>
+        <span class="chip">Remake</span>
+        <span class="chip">Lag / déco</span>
+        <span class="chip ghost">+ avec tes mots</span>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px;width:836px">
+    <div class="input" style="flex:1">Une précision ? (facultatif, une ligne) — ex. « je joue mieux en duo avec Vexa »</div>
+  </div>
+  <div class="small steel" style="margin-top:12px;width:836px">Les puces viennent de tes 41 games depuis le 16 nov. : rien à taper pour commencer, le texte libre reste possible.</div>
+  <div class="lbl" style="margin-top:22px">Repères pour rester nuancé</div>
+  <div class="row" style="gap:12px;width:836px">
+    <div class="raised" style="flex:1;padding:10px 12px"><div class="small steel">Winrate de la période</div><div class="h" style="font-size:22px">46 %</div><div class="small steel">49 % sans les 2 games AFK</div></div>
+    <div class="raised" style="flex:1;padding:10px 12px"><div class="small steel">41 games, dans l'ordre</div><div style="display:flex;gap:2px;margin-top:8px;flex-wrap:wrap;width:250px">
+      <script>for (const r of 'VDVVDDDVDVVDDVDDVVVDDVDVDDVVDDDVVDVDDVDVD') document.write(`<i style="width:4px;height:14px;background:${r==='V'?'#2ED573':'#FF5E5B'};display:inline-block;border-radius:1px"></i>`)</script></div><div class="small steel" style="margin-top:6px">Pire série : 4 D (le 28 nov.)</div></div>
+    <div class="raised" style="flex:1;padding:10px 12px"><div class="small steel">Ta plus grosse évolution</div><div class="h green" style="font-size:22px">+0,5 CS/min</div><div class="small steel">5,9 → 6,4 depuis le 16 nov.</div></div>
+  </div>
+</div>
+
+<!-- live preview -->
+<div class="layer raised pv" style="left:1124px;top:330px;width:272px;height:434px;padding:14px;border-color:#E5A93C66">
+  <div class="small gold h" style="letter-spacing:.08em">APERÇU — TON BILAN</div>
+  <div class="row" style="margin:8px 0 2px;align-items:baseline"><span class="h red" style="font-size:28px">−63 LP</span><span class="small steel">16 nov. → auj.</span></div>
+  <div class="small steel">Émeraude II · 37 LP · 19 V – 22 D</div>
+  <h5>Gagné</h5><ul class="p"><li>Farm en hausse (6,4 CS/min)</li><li>Je reste dans la game</li></ul>
+  <h5>Coûté</h5><ul class="m"><li>Morts avant 10 min</li><li>Pas de ward avant l'objectif</li></ul>
+  <h5>Hors de mon contrôle</h5><ul class="o"><li>AFK / leaver (2 games)</li></ul>
+  <div class="small steel" style="position:absolute;bottom:12px;left:14px;right:14px">C'est la carte qu'on retrouve dans Mon plan › Mon bilan et que ton coach voit.</div>
+</div>
+
+<span class="tag" style="left:1124px;top:308px">Proposé</span>
+<div class="note" style="left:760px;top:796px;max-width:360px">Avant : 3 grandes boîtes de texte vides. Après : puces pré-remplies + aperçu de la carte finale qui se remplit en direct.</div>
+</body></html>

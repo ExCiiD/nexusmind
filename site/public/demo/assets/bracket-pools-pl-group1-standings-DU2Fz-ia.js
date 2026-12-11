@@ -1,0 +1,1 @@
+const s=[],n=[{name:"Group 1",standings:[{name:"Yaks Apostles",rank:1,wins:1,losses:0,points:3},{name:"CH Black",rank:1,wins:1,losses:0,points:3},{name:"Hesang",rank:3,wins:0,losses:2,points:0},{name:"Open To Prem",rank:null,wins:0,losses:0,points:0}],rounds:[]}],o={sections:s,pools:n};export{o as default,n as pools,s as sections};

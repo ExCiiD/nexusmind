@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/utils'
+import { ChoiceRail } from '@/components/ui/game-controls'
 import { useToast } from '@/hooks/useToast'
 import { useUserStore } from '@/store/useUserStore'
 import { MIC_INTENSITIES, normalizeMicProcessing, type MicProcessingPref } from '@/lib/micProcessingPref'
@@ -38,16 +38,11 @@ export function MicProcessingSection() {
         <Switch id="mic-processing" checked={value.enabled} onCheckedChange={(v) => void save({ ...value, enabled: v })} aria-describedby="mic-processing-desc" className="mt-0.5" />
       </div>
       {value.enabled && (
-        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('settings.rec.micProcessing.intensity')}>
-          <span className="text-[11px] text-hextech-text-dim">{t('settings.rec.micProcessing.intensity')}</span>
-          {MIC_INTENSITIES.map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={value.intensity === v} onClick={() => void save({ ...value, intensity: v })}
-              title={t(`settings.rec.micProcessing.hint.${v}`)}
-              className={cn('rounded-full border px-2.5 py-0.5 text-xs transition-colors',
-                value.intensity === v ? 'border-hextech-gold bg-hextech-gold/15 text-hextech-gold-bright' : 'border-hextech-border-dim text-hextech-text hover:border-hextech-gold/50')}>
-              {t(`settings.rec.micProcessing.level.${v}`)}
-            </button>
-          ))}
+        // Audit beta.2 I10 (DECISIONS 10/12 « Onglets »): the settings page's framed one-choice rail, no more pills.
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-hextech-text-dim" aria-hidden>{t('settings.rec.micProcessing.intensity')}</span>
+          <ChoiceRail size="sm" label={t('settings.rec.micProcessing.intensity')} value={value.intensity} onChange={(v) => void save({ ...value, intensity: v })}
+            options={MIC_INTENSITIES.map((v) => ({ id: v, label: t(`settings.rec.micProcessing.level.${v}`), title: t(`settings.rec.micProcessing.hint.${v}`) }))} />
         </div>
       )}
     </div>

@@ -5,9 +5,23 @@ import type { TeamSessionHistoryRow } from '@/lib/teamSessionHistory'
 export const sessionHref = (row: Pick<TeamSessionHistoryRow, 'sessionId' | 'calendarEventId' | 'eventDeleted'>): string =>
   row.eventDeleted || !row.calendarEventId ? `/team-sessions/${encodeURIComponent(row.sessionId)}` : `/team-session/${encodeURIComponent(row.calendarEventId)}`
 
-/** My sheet of a session (« Ta fiche › »), on its slot's page; null when the slot is gone. */
-export const mySheetHref = (row: Pick<TeamSessionHistoryRow, 'calendarEventId' | 'eventDeleted'>, me: string | null): string | null =>
-  !me || row.eventDeleted || !row.calendarEventId ? null : `/team-session/${encodeURIComponent(row.calendarEventId)}/player/${encodeURIComponent(me)}`
+/**
+ * A session's page from its live list entry (banner, end-of-game prompt): by its slot, or by its id when it has none
+ * (an unplanned team session, 10/12: calendarEventId is null there, « /team-session/null » opened the Dashboard).
+ */
+export const teamSessionPageHref = (s: { id: string; calendarEventId?: string | null }): string =>
+  s.calendarEventId ? `/team-session/${encodeURIComponent(s.calendarEventId)}` : `/team-sessions/${encodeURIComponent(s.id)}`
+
+/**
+ * A player's sheet of a session: under its slot's page, or under the session's id when it has no slot (deleted slot,
+ * unplanned team session). Both routes open PlayerSheetPage (App.tsx); `game`: the 1-based game index.
+ */
+export const playerSheetHref = (row: Pick<TeamSessionHistoryRow, 'sessionId' | 'calendarEventId' | 'eventDeleted'>, memberId: string, game?: number | null): string =>
+  `${sessionHref(row)}/player/${encodeURIComponent(memberId)}${game != null ? `?game=${game}` : ''}`
+
+/** My sheet of a session (« Ta fiche › »): by its slot, or by the session's id when it has none. */
+export const mySheetHref = (row: Pick<TeamSessionHistoryRow, 'sessionId' | 'calendarEventId' | 'eventDeleted'>, me: string | null): string | null =>
+  me ? playerSheetHref(row, me) : null
 
 /**
  * A player's team sheet (« Voir sa fiche d'équipe détaillée › »): since 03/12 the « Fiche joueur » tab of Stats collectives

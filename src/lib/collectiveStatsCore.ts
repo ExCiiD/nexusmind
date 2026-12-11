@@ -152,6 +152,8 @@ export interface CollectiveStats {
    * only the team sessions' games. `sessions` counts the team sessions among them.
    */
   allSheets?: SessionSheets | null
+  /** v2.0 feedback (11/12): the same over the window before (7 d / 30 d), for the team Empreinte's « avant »; null for Split / Saison. */
+  previousAllSheets?: SessionSheets | null
 }
 
 export interface CollectiveMember {
@@ -400,6 +402,7 @@ export function collectiveStats(
     games: current.map((m) => recordOf.get(m)).filter((r): r is TeamGameRecord => !!r),
     rolesPlayed: rolesPlayed(bySourceAll.filter((m) => inWindow(m, window) || ((opts.period === 'split' || opts.period === 'season') && m.playedAt == null)).map((m) => recordOf.get(m)).filter((r): r is TeamGameRecord => !!r)),
     allSheets: opts.sessions ? allGameSheets(current, opts.sessions.members, members) : null,
+    previousAllSheets: opts.sessions && previous ? allGameSheets(prev, opts.sessions.members, members) : null,
     sessionSheets: opts.sessions ? sessionSheets(sheetGames, opts.sessions.members, members) : null,
     previousSessionSheets: opts.sessions ? sessionSheets(previousSheetGames, opts.sessions.members, members) : null,
     withoutFlex,
