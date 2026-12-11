@@ -3873,3 +3873,15 @@ Fichiers relus : `supabase/migrations/20261218000000_draft_series_autolink.sql`,
 - Tests relancés : 100/0 en PGlite et 19/19 en unitaires (core du lien et worker).
 
 **Verdict : OK pour appliquer 20261218000000.** À la mise en ligne, le 404 du worker doit devenir un refus.
+
+## 12/12 — Revue de la release 2.0.0-beta.3 (front, IPC Electron, CSP, web, CORS du worker)
+
+Revue en lecture seule du diff avant commit (HEAD 24ea7939). Le détail est dans la note de session `cyber-beta3.md`.
+
+- **IPC** : chaque nouveau canal (`draft-library:*`, `draft-prep:*`, `draft:launch`, `draft:event-link`, `draft:ensure-event-link`, `devadmin:access-request*`, `analyst:draft-log-import`, `draftfile:*`) passe par `validatedHandle` avec un schéma zod strict, aux bornes de la base. Les droits restent ceux de la RLS et des RPC (lots 7 et 11, `admin_*` avec aal2). L'uid d'une suggestion vient de la session, jamais du renderer. `draft:launch` part du process main ; dans une app packagée, l'URL du worker est figée (`draftWorkerUrl`). Les fichiers et le PDF n'ont pas changé depuis la revue des lots 9-10.
+- **Web** : le jeton est retiré du fragment par `replaceState` et gardé dans le `sessionStorage`. `devjwt` et le port local n'existent que sous `import.meta.env.DEV`. `/draft/*` est servi en `no-referrer`, `noindex` et `no-store`. `envPrefix` reste limité à `WEB_` et `MAIN_VITE_SUPABASE_`.
+- **CORS du worker** (`cloudflare/draft-room/src/cors.ts`) : validé. Il ne porte que sur `/v1/series`. L'origine est comparée exactement à `https://app.asc3nd.app`, sans écho, et les origines locales ne passent qu'en `AUTH_MODE=test` (absent de `wrangler.toml`). Pas de credentials, `Vary: Origin`, et seulement POST avec `authorization` et `content-type`. `connect-src https://draft.asc3nd.app` est ajouté à `web/public/_headers`, ce qui est cohérent. Le worker doit être redéployé avant ou avec le web.
+- **Desktop** : la CSP du renderer est inchangée et le renderer n'appelle aucun nouvel hôte.
+- **Fonctions retirées** (annonces, MySpace) : aucun canal orphelin. Hors de cette release, cinq handlers anciens ne sont pas exposés et sont inatteignables : `prefs:get-player-filters`, `prefs:set-player-filters`, `stats:list-followed-players`, `stats:add-followed-player`, `stats:remove-followed-player`. À nettoyer plus tard.
+
+**Verdict : OK pour la beta.3, aucun correctif bloquant.** À la mise en ligne, le 404 de `draft_series_room_links` doit devenir un refus une fois 20261218000000 appliquée.
