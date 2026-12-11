@@ -33,7 +33,7 @@ Accounts that break these rules may be suspended or deleted.
 
 ## 5. Ownership of Ascend
 
-Ascend (the desktop application, the web application, the website, their code, the rules and thresholds of its analysis engine, their texts, artwork and documentation) belongs to its publisher, [RIGHTS HOLDER: legal name to provide] (ExCiiD), and is protected by copyright. Details are in the Ascend license.
+Ascend (the desktop application, the web application, the website, their code, the rules and thresholds of its analysis engine, their texts, artwork and documentation) belongs to its publisher, Steaven Muguel ARISON NIRINA (ExCiiD), and is protected by copyright. Details are in the Ascend license.
 
 We grant you a personal, free, non-exclusive and non-transferable right to use Ascend for your own progress or your team's, for as long as you have access to the beta. This right does not make you the owner of anything and does not allow you to pass Ascend on to anyone else.
 

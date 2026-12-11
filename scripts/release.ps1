@@ -69,7 +69,7 @@ function Get-WorkingTreeFingerprint {
 # The rights holder's legal name is a placeholder until the user gives it: an installer must never ship it.
 if (-not $PublishOnly) {
     $placeholderFiles = @('LICENSE', 'src/legal/terms.fr.md', 'src/legal/terms.en.md', 'src/legal/privacy.fr.md', 'src/legal/privacy.en.md')
-    $left = @(Select-String -Path ($placeholderFiles | ForEach-Object { Join-Path $repoRoot $_ }) -Pattern 'TITULAIRE DES DROITS|RIGHTS HOLDER:' -SimpleMatch:$false)
+    $left = @(Select-String -Path ($placeholderFiles | ForEach-Object { Join-Path $repoRoot $_ }) -Pattern '\[TITULAIRE DES DROITS|\[RIGHTS HOLDER:|class="todo"' -CaseSensitive)
     if ($left.Count -gt 0) {
         $left | Select-Object -First 10 | ForEach-Object { Write-Host ("    {0}:{1}" -f $_.Filename, $_.LineNumber) }
         Write-Error "The rights holder's legal name is still a placeholder in the legal texts. Fill it in before a release."

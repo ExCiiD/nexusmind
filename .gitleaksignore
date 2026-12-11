@@ -1,0 +1,23 @@
+# gitleaks false positives, reviewed on 12/12/2026 (docs/notes/PLAN_ANTI_COPIE.md, scripts/gitleaks-scan.ps1).
+# None is a secret: public Supabase keys (anon / publishable) and test fixtures. A NEW finding is never added here
+# without checking it; a real secret is revoked, not ignored.
+# Supabase anon key (role anon), public by design
+bbab67448ca19c2bbb310b53a22b527e38afebc1:cloudflare/draft-room/wrangler.toml:jwt:22
+# metric names, not a key
+d8ad2c8dd719e24d28a58965dd467b196732ad16:src/lib/teamFollowup.ts:generic-api-key:314
+# fake token of a unit test
+2715865964bf1c90031585beee37400c1913e829:tests/unit/inviteLink.test.ts:generic-api-key:8
+# fake LCU lockfile password of a unit test
+7a5da3aabf2c66f73b34c4000ba5062adf860f1f:tests/unit/lcuCustoms.test.ts:generic-api-key:46
+# fake LCU lockfile password of a unit test
+7a5da3aabf2c66f73b34c4000ba5062adf860f1f:tests/unit/lcuCustoms.test.ts:generic-api-key:136
+# Supabase publishable key, public by design
+06300d5ecf2cc704b18a616117b2b0473ee79de7:docs/audits/INCIDENT_2026-11-30_SUPABASE.md:generic-api-key:176
+# metric names in the demo bundle, not a key
+ec964e2739b81384c37bedae7198b0a7cdcdc9e6:site/public/demo/assets/index-BkReXb-_.js:generic-api-key:809
+# Supabase publishable key, public by design
+06300d5ecf2cc704b18a616117b2b0473ee79de7:site/wrangler.toml:generic-api-key:36
+# function checksum in a PGlite test, not a secret
+2d7bd55d5d721edb009f2932197cf1b48162b0c4:scripts/test-member-staff-roles.mjs:discord-client-secret:421
+# fake JWT of a unit test (Cyber 12/12)
+28d603aa1eb15585f6c9025383dc8691c4d9bbee:tests/unit/diagnostics.test.ts:jwt:9

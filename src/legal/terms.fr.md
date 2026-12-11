@@ -33,7 +33,7 @@ Un compte qui enfreint ces règles peut être suspendu ou supprimé.
 
 ## 5. Propriété d'Ascend
 
-Ascend (l'application de bureau, l'application web, le site, leur code, les règles et les seuils de son moteur d'analyse, leurs textes, leurs visuels et leur documentation) appartient à son éditeur, [TITULAIRE DES DROITS : nom légal à fournir] (ExCiiD), et est protégé par le droit d'auteur. Le détail figure dans la licence d'Ascend.
+Ascend (l'application de bureau, l'application web, le site, leur code, les règles et les seuils de son moteur d'analyse, leurs textes, leurs visuels et leur documentation) appartient à son éditeur, Steaven Muguel ARISON NIRINA (ExCiiD), et est protégé par le droit d'auteur. Le détail figure dans la licence d'Ascend.
 
 Nous vous accordons un droit personnel, gratuit, non exclusif et non transférable d'utiliser Ascend pour votre progression ou celle de votre équipe, tant que vous avez accès à la bêta. Ce droit ne vous rend propriétaire de rien et ne vous permet pas de céder Ascend à quelqu'un d'autre.
 
