@@ -9,7 +9,7 @@
  */
 
 import { FUNDAMENTALS } from '../../../src/lib/constants/fundamentals'
-import type { GameFeatures, PlayerContext } from './features'
+import { withResult, type GameFeatures, type PlayerContext } from './features'
 import { diagnose, pickFocus, type AdviceHistory, type Diagnosis } from './diagnosis'
 import { criterionForProblem, type ExperimentView, type ProblemOutcome } from './experiments'
 import { problemForTag } from './problems'
@@ -200,7 +200,8 @@ export function weeklySummary(ctx: PlayerContext): WeeklySummary {
   const week = 7 * 24 * 3600 * 1000
   const thisWeek = ctx.games.filter((g) => ctx.now - g.endedAt < week)
   const prevWeek = ctx.games.filter((g) => ctx.now - g.endedAt >= week && ctx.now - g.endedAt < 2 * week)
-  const wr = (gs: GameFeatures[]) => (gs.length ? Math.round((gs.filter((g) => g.values.win === 1).length / gs.length) * 100) : null)
+  // 11/12: over the games with a known result (withResult).
+  const wr = (all: GameFeatures[]) => { const gs = withResult(all); return gs.length ? Math.round((gs.filter((g) => g.values.win === 1).length / gs.length) * 100) : null }
   return {
     games: thisWeek.length,
     wins: thisWeek.filter((g) => g.values.win === 1).length,

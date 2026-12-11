@@ -45,7 +45,8 @@ const MOMENTS_COLLAPSED = 4
 const TREND_SERIES = ['var(--series-teal)', 'var(--series-violet)', 'var(--series-rose)']
 type Tab = 'ranking' | 'players' | 'trend' | 'detail' | 'mine'
 
-export function TeamMistakeLabPage() {
+/** `embedded`: the « Erreurs d'équipe » tab of Stats collectives (Revue UX 11/12): the page's header and group picker are Stats collectives'. */
+export function TeamMistakeLabPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const section = useTeamSection()
   const group = section.group
@@ -189,8 +190,8 @@ export function TeamMistakeLabPage() {
   ) : <p className="py-8 text-center text-xs text-ink-low">{t('mistakeLab.inspector.pick')}</p>
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-3 py-1">
-      <TeamSectionHeader title={t('teamLab.title')} subtitle={t('teamLab.subtitle', { count: TEAM_LAB_MIN_PLAYERS })} section={section} />
+    <div className={cn('flex h-full min-h-0 w-full flex-col gap-3', !embedded && 'py-1')}>
+      {!embedded && <TeamSectionHeader title={t('teamLab.title')} subtitle={t('teamLab.subtitle', { count: TEAM_LAB_MIN_PLAYERS })} section={section} />}
       {!section.loading && !group ? <NoGroupNotice /> : (
         <>
           <div className="flex flex-wrap items-center gap-2">

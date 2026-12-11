@@ -8,6 +8,14 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useBackNav } from '@/hooks/useBackNav'
 import { VideoReviewPlayer, type PlayerLoadState } from '@/components/Recording/VideoReviewPlayer'
 import { formatGameTime, cn } from '@/lib/utils'
+import { outcomeLong, outcomeOf, outcomeTitle } from '@/lib/gameOutcomeView'
+import type { TFunction } from 'i18next'
+
+/** 11/12: « Victoire », « Défaite », or « Remake » / « Résultat inconnu » for a game without a result (gameResult.ts). */
+function resultWord(t: TFunction, r: { matchId?: string; gameDuration: number; win: boolean }): string {
+  const o = outcomeOf({ matchId: r.matchId, duration: r.gameDuration, win: r.win })
+  return o === 'win' ? t('record.victory') : o === 'loss' ? t('record.defeat') : outcomeLong(t, o)
+}
 import { Loader2, ExternalLink, Check, Copy, Play, RefreshCw, ChevronLeft, MoreHorizontal, Scissors, Share2, FolderInput, Trash2, X } from 'lucide-react'
 import type { Mistake, MistakeTag, Bookmark } from '@/lib/ipc'
 import { DATA_COLOR } from '@/components/Recording/annotation'
@@ -44,6 +52,8 @@ interface RecordingDetail {
   champion: string
   opponentChampion: string | null
   win: boolean
+  /** 11/12: `live_…` = a custom Riot never returned (no result, gameResult.ts). */
+  matchId?: string
   kills: number
   deaths: number
   assists: number
@@ -152,7 +162,7 @@ export function RecordPlayerPage() {
     try {
       const title = recording.isOrphaned
         ? recording.champion
-        : `${championDisplayName(recording.champion)} — ${recording.win ? t('record.victory') : t('record.defeat')}`
+        : `${championDisplayName(recording.champion)} — ${resultWord(t, recording)}`
       const ext = await window.api.createExternalReview({
         title,
         filePath: recording.filePath ?? undefined,
@@ -194,7 +204,7 @@ export function RecordPlayerPage() {
         id: rec.recordingId, gameId: rec.gameId ?? null, filePath: rec.filePath,
         youtubeUrl: rec.youtubeUrl, source: rec.source, thumbnailPath: rec.thumbnailPath,
         duration: rec.duration, createdAt: rec.gameEndAt, champion: rec.champion,
-        opponentChampion: rec.opponentChampion, win: rec.win, kills: rec.kills,
+        opponentChampion: rec.opponentChampion, win: rec.win, matchId: rec.matchId, kills: rec.kills,
         deaths: rec.deaths, assists: rec.assists, gameDuration: rec.duration,
         gameEndAt: rec.gameEndAt, queueType: rec.queueType,
         hasReview: rec.hasReview, reviewId: rec.reviewId, isOrphaned: rec.isOrphaned,
@@ -522,7 +532,7 @@ export function RecordPlayerPage() {
     try {
       const r = await window.api.youtubeUpload({
         filePath: recording.filePath,
-        title: `${championDisplayName(recording.champion)} — ${recording.win ? t('record.victory') : t('record.defeat')} | Ascend`,
+        title: `${championDisplayName(recording.champion)} — ${resultWord(t, recording)} | Ascend`,
         description: t('record.youtube.description'), visibility: 'unlisted',
       })
       setYtUrl(r.url); setYtState('done')
@@ -629,7 +639,7 @@ export function RecordPlayerPage() {
       id: 'share', title: t('record.share.tab'),
       label: <><Share2 className="h-3.5 w-3.5" aria-hidden />{!videoSrc && <span>{t('record.share.tab')}</span>}</>,
       content: recording.filePath
-        ? <ShareTab filePath={recording.filePath} champion={recording.champion} win={recording.win} isOrphaned={recording.isOrphaned}
+        ? <ShareTab filePath={recording.filePath} champion={recording.champion} result={resultWord(t, recording)} isOrphaned={recording.isOrphaned}
             ytState={ytState} ytProgress={ytProgress} ytUrl={ytUrl} ytError={ytError} ytConnected={ytConnected} onYtUpload={handleYtUpload} />
         : recording.youtubeUrl ? <YoutubeShareTab url={recording.youtubeUrl} /> : null,
     },
@@ -890,7 +900,7 @@ function PageHeader({ recording, backLabel, onBack, onNavigate, onReview, review
           </div>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-[13px] text-ink">
             {linked
-              ? <span className="font-semibold" style={{ color: recording.win ? DATA_COLOR.win : DATA_COLOR.loss }}>{recording.win ? t('record.victory') : t('record.defeat')}</span>
+              ? (() => { const o = outcomeOf({ matchId: recording.matchId, duration: recording.gameDuration, win: recording.win }); return <span className={cn('font-semibold', o !== 'win' && o !== 'loss' && 'text-ink-low')} style={o === 'win' ? { color: DATA_COLOR.win } : o === 'loss' ? { color: DATA_COLOR.loss } : undefined} title={outcomeTitle(t, o)}>{o === 'win' ? t('record.victory') : o === 'loss' ? t('record.defeat') : outcomeLong(t, o)}</span> })()
               : <span className="text-ink-low">{t('recordPlayer.noOpponent')}</span>}
             <span className="tabular-nums">{facts.join(' · ')}</span>
           </p>
@@ -1083,14 +1093,14 @@ function YoutubeShareTab({ url }: { url: string }) {
 
 // ── Share tab ─────────────────────────────────────────────────────────────────
 
-function ShareTab({ filePath, champion, win, isOrphaned, ytState, ytProgress, ytUrl, ytError, ytConnected, onYtUpload }: { filePath: string; champion: string; win: boolean; isOrphaned?: boolean; ytState: YoutubeUploadState; ytProgress: number; ytUrl: string | null; ytError: string | null; ytConnected: boolean; onYtUpload: () => void }) {
+function ShareTab({ filePath, champion, result, isOrphaned, ytState, ytProgress, ytUrl, ytError, ytConnected, onYtUpload }: { filePath: string; champion: string; result: string; isOrphaned?: boolean; ytState: YoutubeUploadState; ytProgress: number; ytUrl: string | null; ytError: string | null; ytConnected: boolean; onYtUpload: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-5 px-4 py-3" data-testid="share-tab">
       {/* Discord — inline share panel */}
       <section>
         <p className="mb-2 text-[13px] font-semibold text-ink-hi">{t('record.share.discord')}</p>
-        <ClipSharePanel filePath={filePath} fileSize={0} title={isOrphaned ? champion : `${champion} — ${win ? t('record.victory') : t('record.defeat')}`} />
+        <ClipSharePanel filePath={filePath} fileSize={0} title={isOrphaned ? champion : `${champion} — ${result}`} />
       </section>
 
       {/* YouTube, unlisted: progress, then copy / open the link (record-player-3 « Onglet Partager »). */}

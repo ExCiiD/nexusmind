@@ -2,11 +2,17 @@ import { useCallback } from 'react'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { formatGameTime, formatKDA } from '@/lib/utils'
 import { WR_THRESHOLDS } from '@/lib/winrate'
+import { gameOutcome } from '@/lib/gameResult'
+
+/** 11/12: ✅ / ❌ for a result, ➖ for a remake or a custom Riot never returned (gameResult.ts). */
+const resultMark = (g: ShareSessionGame): string => { const o = gameOutcome(g); return o === 'win' ? '✅' : o === 'loss' ? '❌' : '➖' }
 
 export interface ShareSessionGame {
   champion: string
   opponentChampion: string | null
   win: boolean
+  /** 11/12: `live_…` = a custom Riot never returned, no result (gameResult.ts). */
+  matchId?: string
   kills: number
   deaths: number
   assists: number
@@ -44,6 +50,7 @@ export interface ShareSessionData {
 
 const EMBED_WIN     = 0x22c55e  // green-500
 const EMBED_LOSS    = 0xef4444  // red-500
+const EMBED_NONE    = 0x6b7280  // gray-500: a remake or a game without a result
 const EMBED_NEUTRAL = 0xc89b3c  // hextech-gold
 
 type EmbedField = { name: string; value: string; inline?: boolean }
@@ -113,7 +120,7 @@ export function useShareSession() {
    */
   const buildEmbeds = useCallback(
     (data: ShareSessionData): object[] => {
-      const winRate = data.gamesPlayed > 0 ? Math.round((data.wins / data.gamesPlayed) * 100) : 0
+      const winRate = data.wins + data.losses > 0 ? Math.round((data.wins / (data.wins + data.losses)) * 100) : 0
       // K: the app's win-rate thresholds (Discord keeps its own palette): green ≥ 60, red < 40, neutral between.
       const overviewColor =
         winRate >= WR_THRESHOLDS[0] ? EMBED_WIN :
@@ -167,9 +174,9 @@ export function useShareSession() {
         const gameFields: EmbedField[] = buildGameFields(g.review)
 
         embeds.push({
-          title: `${g.win ? '✅' : '❌'} #${idx + 1} — ${matchup}`,
+          title: `${resultMark(g)} #${idx + 1} — ${matchup}`,
           description: statsLine,
-          color: g.win ? EMBED_WIN : EMBED_LOSS,
+          color: gameOutcome(g) === 'win' ? EMBED_WIN : gameOutcome(g) === 'loss' ? EMBED_LOSS : EMBED_NONE,
           fields: gameFields.length > 0 ? gameFields : undefined,
         })
       })
@@ -190,7 +197,7 @@ export function useShareSession() {
 
   const buildText = useCallback(
     (data: ShareSessionData): string => {
-      const winRate = data.gamesPlayed > 0 ? Math.round((data.wins / data.gamesPlayed) * 100) : 0
+      const winRate = data.wins + data.losses > 0 ? Math.round((data.wins / (data.wins + data.losses)) * 100) : 0
       const objectiveIds = data.objectiveIds?.length ? data.objectiveIds : [data.objectiveId]
       const objectiveLabel = getObjectiveLabels(objectiveIds)
       const dateStr = new Date(data.date).toLocaleDateString(undefined, {
@@ -212,7 +219,7 @@ export function useShareSession() {
 
       data.games.forEach((g, idx) => {
         const matchup = g.opponentChampion ? `${g.champion} vs ${g.opponentChampion}` : g.champion
-        lines.push(`\n${g.win ? '✅' : '❌'} #${idx + 1} — ${matchup}`)
+        lines.push(`\n${resultMark(g)} #${idx + 1} — ${matchup}`)
         lines.push(`  ${formatKDA(g.kills, g.deaths, g.assists)} · ${g.cs} CS · ${g.visionScore} Vision · ${formatGameTime(g.duration)}`)
 
         if (g.review) {

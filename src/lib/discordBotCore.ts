@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DiscordGuildLink, DiscordUserLink } from './discord'
 import { generateLinkCode } from './discord'
 import type { NewAvailabilityExceptionInput } from './calendar'
-import type { Announcement } from './announcements'
 import { fail } from './supabaseErrors'
 
 /**
@@ -195,7 +194,7 @@ export async function setAvailabilityExceptionAs(sb: SupabaseClient, groupId: st
 }
 
 export type RelayedNotificationType =
-  | 'task_assigned' | 'objective_overdue' | 'mention'
+  | 'task_assigned' | 'objective_overdue'
   | 'review_pending' | 'scrim_low_availability' | 'scrim_availability_missing'
   | 'dev_plan_period_ending' | 'calendar_event_request'
 
@@ -208,7 +207,8 @@ export interface TeamNotification {
 }
 
 const RELAYED_TYPES: RelayedNotificationType[] = [
-  'task_assigned', 'objective_overdue', 'mention',
+  // 11/12: no 'mention' any more: its only source, the announcements' @mentions, left with the feature.
+  'task_assigned', 'objective_overdue',
   'review_pending', 'scrim_low_availability', 'scrim_availability_missing',
   'dev_plan_period_ending', 'calendar_event_request',
 ]
@@ -217,7 +217,7 @@ const RELAYED_TYPES: RelayedNotificationType[] = [
  * Team-relevant in-app notifications from the last `sinceIso` worth of
  * history, for the cron to relay into the linked Discord channel. Scoped to
  * types that are already routine, team-visible information in-app (a task
- * was assigned, an objective/review is overdue, someone was @mentioned, a
+ * was assigned, an objective/review is overdue, a
  * scrim needs more confirmations — E2 v2's C3/C4 alerts) — NOT
  * `wellbeing_alert`: that one is opt-in-shared with staff only (E6,
  * `group_sharing.share_wellbeing`) and broadcasting a player's declining
@@ -372,27 +372,6 @@ export function wellbeingAnswerReply(outcome: string | null, error: string | nul
   if (error) return 'Could not save your answer. Open Ascend to answer from the Planning.'
   if (outcome === 'recovered') return '✅ Got it, glad you feel better. Your staff has been told you are available again.'
   return '👍 Got it. Your staff has been told they may need a sub. Take care.'
-}
-
-/**
- * New announcements for a group since `sinceIso` (Phase 2, Planning
- * rework). Unlike `listRecentTeamNotifications`, announcements aren't
- * per-recipient rows in `notifications` — they're broadcast, team-wide —
- * so this queries `announcements` directly, the same way the cron already
- * queries `calendar_events`/`scrims` rather than going through a
- * per-user notification. Same ~15-min cadence as everything else this
- * cron relays; "instant" in the product sense refers to in-app/web
- * publishing (no scheduling, a persistent bubble), not Discord delivery.
- */
-export async function listRecentAnnouncements(sb: SupabaseClient, groupId: string, sinceIso: string): Promise<Announcement[]> {
-  const { data, error } = await sb.from('announcements')
-    .select('id, group_id, title, body, pinned, created_by, created_at, updated_at')
-    .eq('group_id', groupId).gte('created_at', sinceIso)
-  if (error) fail(error, 'list recent announcements')
-  return (data ?? []).map((r) => ({
-    id: r.id, groupId: r.group_id, title: r.title, body: r.body, pinned: r.pinned,
-    createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
-  }))
 }
 
 /** Bulk display-name lookup for a group's members — used to name the

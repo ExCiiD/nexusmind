@@ -11,8 +11,12 @@ export interface MistakeTrend {
 export interface PlayerWeeklyReport {
   playerId: string
   displayName: string
+  /** Games played in the window, remakes out. */
   gamesPlayed: number
+  /** Over the games with a known result only (gameResult.ts: a custom Riot never returned has none). */
   winrate: number | null
+  /** How many of `gamesPlayed` have a known result (the winrate's base). Missing in snapshots shared before 11/12. */
+  decidedGames?: number
   reviewsDone: number
   reviewsPending: number
   mistakeTrends: MistakeTrend[]

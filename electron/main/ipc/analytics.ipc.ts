@@ -5,6 +5,7 @@ import { OFF_SESSION_OBJECTIVE_ID } from '../offSessionGames'
 import { loadSessionUnits, sessionSummaryOf } from '../sessionUnits'
 import { summarizeSessionUnits } from '../../../src/lib/sessionUnitsCore'
 import { FUNDAMENTALS } from '../../../src/lib/constants/fundamentals'
+import { outcomeCounts } from '../../../src/lib/gameResult'
 
 function includeInAnalytics(game: { reviewStatus?: string | null }) {
   return game.reviewStatus !== 'to_be_reviewed'
@@ -54,7 +55,8 @@ export function registerAnalyticsHandlers() {
       .flatMap((s) => s.games).filter(includeInAnalytics).filter((g) => g.review).map((g) => g.review!)
 
     const totalGames = allGames.length
-    const wins = allGames.filter((g) => g.win).length
+    // 11/12: a custom Riot never returned (`live_`, placeholder `win: false`) and a remake are neither wins nor losses.
+    const { wins, losses } = outcomeCounts(allGames)
     const totalKills = allGames.reduce((sum, g) => sum + g.kills, 0)
     const totalDeaths = allGames.reduce((sum, g) => sum + g.deaths, 0)
     const totalAssists = allGames.reduce((sum, g) => sum + g.assists, 0)
@@ -66,7 +68,7 @@ export function registerAnalyticsHandlers() {
     return {
       totalGames,
       wins,
-      losses: totalGames - wins,
+      losses,
       avgKDA: totalDeaths === 0 ? totalKills + totalAssists : Number(((totalKills + totalAssists) / totalDeaths).toFixed(2)),
       avgCSPerMin: totalDuration > 0 ? Number((totalCS / (totalDuration / 60)).toFixed(1)) : 0,
       avgVisionScore: totalGames > 0 ? Number((totalVision / totalGames).toFixed(1)) : 0,
@@ -136,7 +138,7 @@ export function registerAnalyticsHandlers() {
       const games = s.games
       const countedGames = games.filter(includeInAnalytics)
       const reviews = countedGames.filter((g) => g.review)
-      const wins = countedGames.filter((g) => g.win).length
+      const { wins, losses } = outcomeCounts(countedGames)
       const respected = reviews.filter((g) => g.review!.objectiveRespected).length
       const totalDuration = countedGames.reduce((sum, g) => sum + g.duration, 0)
       const totalCS = countedGames.reduce((sum, g) => sum + g.cs, 0)
@@ -158,7 +160,7 @@ export function registerAnalyticsHandlers() {
         gamesPlayed: countedGames.length,
         reviewsCompleted: reviews.length,
         wins,
-        losses: countedGames.length - wins,
+        losses,
         objectiveSuccessRate: reviews.length > 0 ? Math.round((respected / reviews.length) * 100) : null,
         avgKDA: totalDeaths === 0
           ? totalKills + totalAssists

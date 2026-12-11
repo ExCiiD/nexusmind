@@ -30,7 +30,8 @@ const migration = readFileSync(join(migDir, NAME), 'utf-8')
 const rollback = readFileSync(join(repo, 'supabase/rollback/20261129120000_rollback.sql'), 'utf-8')
 const arrayOf = (sql) => [...sql.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).filter((t) => t !== 'supabase_realtime' && t !== 'public')
 const SHARED = [...new Set(arrayOf(migration.slice(migration.indexOf('foreach'), migration.indexOf('loop'))))].sort()
-const CORE = ['announcements', 'calendar_event_responses', 'calendar_events', 'notifications', 'team_session_reviews', 'team_sessions']
+// 11/12: « announcements » left the core tables (dropped by 20261211160000_drop_announcements.sql, replayed here).
+const CORE = ['calendar_event_responses', 'calendar_events', 'notifications', 'team_session_reviews', 'team_sessions']
 
 let failures = 0
 const check = (label, ok, detail = '') => {
@@ -42,10 +43,10 @@ const db = await openPglite(pgliteDir)
 await replay(db, migrationFiles().filter((f) => f !== NAME))
 const published = async () => (await db.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows.map((r) => r.tablename)
 // Counter-audit (10/12): the replay runs every other migration, later ones too, and some of them publish their own
-// tables (calendar_event_guest_attendees, team_session_guest_attendance, calendar_event_requests…). The six core tables
+// tables (calendar_event_guest_attendees, team_session_guest_attendance, calendar_event_requests…). The five core tables still alive
 // must be there; what else is published before is kept as « before » and must stay, the shared tables added to it.
 const before = await published()
-check('the six core tables are published before (20261120130207), with the later migrations\' own tables',
+check('the five core tables still alive are published before (20261120130207), with the later migrations\' own tables',
   CORE.every((t) => before.includes(t)), JSON.stringify(before))
 
 check('the migration lists 39 tables', SHARED.length === 39, String(SHARED.length))

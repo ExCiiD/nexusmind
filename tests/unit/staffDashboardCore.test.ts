@@ -63,6 +63,20 @@ describe('getStaffDashboard', () => {
     expect(row.recentMood).toBeNull()
   })
 
+  it('11/12 regression: the last-10 winrate skips live_ customs (placeholder win: false) and remakes', async () => {
+    const now = Date.now()
+    const members = chain({ data: [{ user_id: 'p1', display_name: 'Mid' }], error: null })
+    const syncRows = [
+      ...Array.from({ length: 10 }, (_, i) => ({ user_id: 'p1', table_name: 'Game', data: { id: `l${i}`, matchId: `live_${i}`, win: false, duration: 1800, gameEndAt: now - i * 60_000 } })),
+      { user_id: 'p1', table_name: 'Game', data: { id: 'r', matchId: 'EUW1_9', win: false, duration: 90, gameEndAt: now - DAY } },
+      { user_id: 'p1', table_name: 'Game', data: { id: 'w', matchId: 'EUW1_1', win: true, duration: 1800, gameEndAt: now - 2 * DAY } },
+      { user_id: 'p1', table_name: 'Game', data: { id: 'x', matchId: 'EUW1_2', win: false, duration: 1800, gameEndAt: now - 3 * DAY } },
+    ]
+    const sb = { from: vi.fn((t: string) => ({ group_members: members, sync_records: chain({ data: projected(syncRows), error: null }), wellbeing_checkins: chain({ data: [], error: null }) }[t])) } as never
+    const [row] = await getStaffDashboard(sb, 'g1')
+    expect(row.winrateLast10).toBe(50)
+  })
+
   it('flags inactive, review backlog and a failing objective', async () => {
     const now = Date.now()
     const members = chain({ data: [{ user_id: 'p1', display_name: 'Jg' }], error: null })

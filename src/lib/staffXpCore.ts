@@ -55,6 +55,8 @@ export const STAFF_XP_ACTIONS = {
   event_request_answer: { xp: 2, dailyCap: 5, area: 'planning', where: 'server' },
   event_remind: { xp: 3, dailyCap: 3, area: 'planning', where: 'server' },
   calendar_ics: { xp: 10, dailyCap: 1, area: 'planning', where: 'server' },
+  // 11/12: announcements are gone (DECISIONS 11/12), nothing earns these two any more. Kept for the XP already earned:
+  // staff_xp_ledger rows reference staff_xp_actions, and the history still names them.
   announcement_create: { xp: 8, dailyCap: 3, area: 'planning', where: 'server' },
   announcement_pin: { xp: 1, dailyCap: 3, area: 'planning', where: 'server' },
   discussion_add: { xp: 2, dailyCap: 10, area: 'planning', where: 'server' },
@@ -212,9 +214,6 @@ export const STAFF_XP_SERVER_CHANNELS: readonly string[] = [
   'calendar:decline-request',
   'organisation:remind',
   'calendar:create-subscription',
-  'announcements:create',
-  'announcements:set-pinned',
-  'announcements:delete',
   'discussion:add',
   'discussion:delete',
   'wellbeing:set-load-threshold',

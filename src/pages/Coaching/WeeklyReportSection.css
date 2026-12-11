@@ -1,0 +1,142 @@
+/*
+ * Rapport hebdo, 11/12 (DECISIONS, Revue UX point 7: « refaire la page Rapport hebdo comme la Vue d'ensemble de
+ * Management »): the staff dashboard's language (StaffDashboardSection.css, 06/12) — the panel and its condensed title
+ * as in Management (.mg-v), one ChamferBox a player on a grid shared with the column titles — plus a fold-out detail.
+ * Theme tokens only.
+ */
+.wr-v.panel-surface {
+  background: color-mix(in srgb, var(--surface) var(--app-panel-opacity, 90%), transparent);
+  border-color: color-mix(in oklab, var(--series-gold) 42%, var(--rule));
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--series-gold) 9%, transparent);
+}
+.wr-v > div:first-child h3 {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-size: 17px;
+  line-height: 21px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-hi);
+}
+.wr-v > div:first-child h3 svg { color: var(--series-gold); }
+
+.wr-kpi,
+.wr-num {
+  font-family: 'Big Shoulders Display', var(--font-condensed);
+  font-weight: 800;
+  color: var(--text-hi);
+}
+.wr-kpi { margin-right: 5px; font-size: 19px; }
+.wr-num { font-size: 16px; }
+
+.wr-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-low);
+}
+
+.wr-grid {
+  --wr-cols: minmax(9rem, 1.1fr) 4.5rem 6.5rem 5rem minmax(0, 1.5fr) 5.5rem minmax(0, 1.3fr) 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wr-row {
+  display: grid;
+  grid-template-columns: var(--wr-cols);
+  align-items: center;
+  column-gap: 12px;
+}
+.wr-row > * { min-width: 0; }
+.wr-head {
+  padding: 0 18px 2px 19px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-low);
+}
+
+.cb-in.wr-in { display: block; }
+.wr-line { height: 52px; padding: 0 12px 0 18px; }
+.wr-line > [role='cell'] { overflow: hidden; }
+.wr-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 17px; }
+
+.wr-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-low);
+}
+.wr-toggle:hover { color: var(--text-hi); background: color-mix(in srgb, var(--text-low) 14%, transparent); }
+.wr-toggle:focus-visible { outline: 2px solid var(--series-gold); outline-offset: 1px; }
+
+/* No game in the window (tone « muted »): the reason over the figure columns, as in the staff dashboard. */
+.wr-empty {
+  grid-column: 2 / -2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-low);
+  font-style: italic;
+}
+.wr-empty-mark {
+  flex: none;
+  width: 28px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--text-low) 0 4px, transparent 4px 7px);
+  opacity: 0.7;
+}
+
+/* The unfolded detail: three columns under a thin rule, inside the box. */
+.wr-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin: 0 17px 0 18px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 18px;
+}
+.wr-detail .wr-label { margin-bottom: 6px; font-size: 10.5px; }
+.wr-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/*
+ * Narrower than the eight columns (1024 × 768: the card is ~700 px), as in the staff dashboard: the figures on the
+ * first line, top mistake / experiments on a second one with their column name in front.
+ */
+.wr-wrap { container-type: inline-size; }
+@container (max-width: 919px) {
+  .wr-grid { --wr-cols: minmax(8rem, 1.4fr) 4.5rem 6.5rem 5rem 5.5rem 2rem; }
+  .wr-head > :nth-child(5),
+  .wr-head > :nth-child(7) { display: none; }
+  .wr-line { height: auto; min-height: 76px; padding-block: 8px; row-gap: 6px; }
+  .wr-line > [data-col] { grid-row: 2; }
+  .wr-line > [data-col='mistake'] { grid-column: 1 / 4; }
+  .wr-line > [data-col='experiments'] { grid-column: 4 / -1; }
+  .wr-line > [data-col]::before {
+    content: attr(data-label);
+    margin-right: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-low);
+  }
+  .wr-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wr-detail > :first-child { grid-column: 1 / -1; }
+}

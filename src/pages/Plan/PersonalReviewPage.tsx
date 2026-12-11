@@ -17,10 +17,12 @@ import { cn } from '@/lib/utils'
 import { fmtDate } from '@/lib/format'
 import {
   assessTargets, autoSessionGoals, canFinish, emptyContent, familyIndex, prefillAssessment, isEngineMeasured, labelIndex, newReviewItemId, nuanceHints, planDeadline, planPhase,
-  REVIEW_LIMITS, REVIEW_STEPS, stepIssues, suggestFundamentals, workPoints,
+  REVIEW_LIMITS, REVIEW_STEPS, retroLines, stepIssues, suggestFundamentals, toggleRetroLine, workPoints,
   type FactGroup, type FocusItem, type FocusJudge, type FundamentalSuggestion, type GameFact, type PersonalReviewContent,
-  type PersonalReviewContext, type PersonalReviewRow, type PlanItem, type Retrospective, type ReviewStep,
+  type PersonalReviewContext, type PersonalReviewRow, type PlanItem, type RetroSignal, type Retrospective, type ReviewStep,
 } from '@/lib/personalReviewCore'
+import { tagLabel } from '@/components/MicroReview/text'
+import type { TFunction } from 'i18next'
 
 const FAMILY_OF = familyIndex(FUNDAMENTALS)
 const LABELS = labelIndex(FUNDAMENTALS_FR, FUNDAMENTALS)
@@ -182,8 +184,8 @@ export function PersonalReviewPage() {
       <div className="relative min-h-0 min-w-0 flex-1">
         <div className="absolute inset-0 flex flex-col overflow-y-auto overscroll-contain pr-1" data-testid={`personal-review-step-${step}`}>
           <p className="mb-3 max-w-3xl shrink-0 text-[13px] leading-snug text-ink-low">{t(`personalReview.steps.${step}.intro`)}</p>
-          {step === 'retro' && <RetroStep value={content.retrospective} ctx={ctx} frozen={status === 'done' ? meta : null} onChange={(r) => update((c) => ({ ...c, retrospective: r }))} />}
-          {step === 'facts' && <FactsStep groups={content.groups} onChange={(groups) => update((c) => ({ ...c, groups }))} />}
+          {step === 'retro' && <RetroStep value={content.retrospective} ctx={ctx} frozen={status === 'done' ? meta : null} previous={previousReview} onChange={(r) => update((c) => ({ ...c, retrospective: r }))} />}
+          {step === 'facts' && <FactsStep groups={content.groups} ctx={ctx} frozen={status === 'done' ? meta : null} retro={content.retrospective} onChange={(groups) => update((c) => ({ ...c, groups }))} />}
           {step === 'points' && <PointsStep content={content} assessment={ctx?.assessment ?? {}} onChange={(groups) => update((c) => ({ ...c, groups }))} />}
           {step === 'assess' && <AssessStep content={content} fill={assessFill(content.groups, ctx?.assessment ?? {})} previous={ctx?.assessment ?? {}} suggested={suggested} onChange={(assessment) => update((c) => ({ ...c, assessment }))} />}
           {step === 'focus' && <FocusStep content={content} assessment={ctx?.assessment ?? {}} onChange={(focus) => update((c) => ({ ...c, focus }))} />}
@@ -228,44 +230,169 @@ const panel = 'panel-surface rounded-lg border border-rule p-4'
 
 // ──────────────────────────────────────────────────────── 1. Rétrospection ──
 
-function RetroStep({ value, ctx, frozen, onChange }: {
+function RetroStep({ value, ctx, frozen, previous, onChange }: {
   value: Retrospective
   ctx: PersonalReviewContext | null
+  previous: PersonalReviewRow | null
   frozen: { lpDelta: number | null; lpFrom: 'review' | 'season' | null; completedAt: string | null } | null
   onChange: (r: Retrospective) => void
 }) {
   const { t } = useTranslation()
-  const hints = nuanceHints(value)
-  const field = (key: keyof Retrospective) => (
-    <label className="flex min-h-0 flex-col gap-1.5">
-      <span className="text-[13px] font-semibold text-ink-hi">{t(`personalReview.retro.${key}`)}</span>
-      <span className="text-xs text-ink-low">{t(`personalReview.retro.${key}Hint`)}</span>
-      <Textarea value={value[key]} maxLength={REVIEW_LIMITS.retroText} rows={4} className="min-h-[7rem] flex-1 resize-none"
-        placeholder={t(`personalReview.retro.${key}Placeholder`)} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
-    </label>
-  )
-  return (
-    <div className="flex flex-1 flex-col gap-3">
-      <LpSummary ctx={ctx} frozen={frozen} className="shrink-0" row />
-      <div className={cn(panel, 'grid flex-1 gap-4 lg:grid-cols-3 lg:grid-rows-[1fr_auto]')}>
-        {field('wentWell')}
-        {field('costMe')}
-        {field('outsideControl')}
-        {hints.length > 0 && (
-          <ul className="space-y-1 lg:col-span-3" aria-live="polite">
-            {hints.map((h) => <li key={h} className="text-[13px] text-ink">• {t(`personalReview.retro.hints.${h}`)}</li>)}
-          </ul>
+  const hints = nuanceHints(value).filter((h) => h !== 'onlyOutside')
+  const signals = ctx?.signals ?? []
+  // DECISIONS 11/12: chips read from the games, a short field for the player's own words, no « ne dépendait pas de moi ».
+  const field = (key: 'wentWell' | 'costMe') => {
+    const mine = signals.filter((s) => s.side === key)
+    const lines = retroLines(value[key])
+    return (
+      <section className="flex min-w-0 flex-col gap-2" aria-label={t(`personalReview.retro.${key}`)} data-testid={`retro-${key}`}>
+        <div>
+          <h2 className={cn('text-[13px] font-semibold', key === 'wentWell' ? 'text-win' : 'text-fatale')}>{t(`personalReview.retro.${key}`)}</h2>
+          <p className="text-xs text-ink-low">{t(`personalReview.retro.${key}Hint`)}</p>
+        </div>
+        {mine.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="flex items-center gap-1 text-[11px] text-ink-low"><Sparkles className="h-3 w-3" aria-hidden />{t('personalReview.retro.suggested')}</span>
+            {mine.map((s) => {
+              const text = signalText(t, s)
+              return (
+                <ToggleChip key={`${s.key}-${s.tag?.slug ?? ''}`} pressed={lines.includes(text)} data-testid="retro-chip"
+                  onPressedChange={() => onChange({ ...value, [key]: toggleRetroLine(value[key], text).slice(0, REVIEW_LIMITS.retroText) })}>
+                  {text}
+                </ToggleChip>
+              )
+            })}
+          </div>
         )}
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wide text-ink-low">{t('personalReview.retro.ownWords')}</span>
+          <Textarea value={value[key]} maxLength={REVIEW_LIMITS.retroText} rows={2} className="min-h-0 resize-none [field-sizing:content] max-h-48"
+            placeholder={t(`personalReview.retro.${key}Placeholder`)} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+        </label>
+      </section>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <LpSummary ctx={ctx} frozen={frozen} className="shrink-0" row />
+      <div className="grid gap-3 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className={cn(panel, 'flex flex-col gap-4')}>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {field('wentWell')}
+            {field('costMe')}
+          </div>
+          {signals.length === 0 && <p className="text-xs text-ink-low">{t('personalReview.retro.noSignals')}</p>}
+          {hints.length > 0 && (
+            <ul className="space-y-1" aria-live="polite">
+              {hints.map((h) => <li key={h} className="text-[13px] text-ink">• {t(`personalReview.retro.hints.${h}`)}</li>)}
+            </ul>
+          )}
+          {/* Under 1600 px (no side column): what the previous review answered, to compare (StepCompanion above). */}
+          {previous && (['wentWell', 'costMe'] as const).some((k) => previous.content.retrospective[k].trim()) && (
+            <div className="border-t border-rule pt-3 min-[1600px]:hidden" data-testid="retro-previous">
+              <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-low">{previous.completedAt ? t('personalReview.companion.previousTitle', { date: fmtDate(Date.parse(previous.completedAt)) }) : t('personalReview.companion.previousNone')}</p>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {(['wentWell', 'costMe'] as const).map((k) => (
+                  <ul key={k} className="space-y-1 text-[13px] text-ink">
+                    {retroLines(previous.content.retrospective[k]).slice(0, 5).map((l, i) => <li key={i} className="flex gap-2"><span className={cn('font-bold', k === 'wentWell' ? 'text-win' : 'text-fatale')} aria-hidden>{k === 'wentWell' ? '+' : '−'}</span><span className="min-w-0">{l}</span></li>)}
+                  </ul>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <ReviewPreview ctx={ctx} frozen={frozen} retro={value} />
       </div>
     </div>
   )
 }
 
+/** The sentence of a Rétrospection chip, in the player's language (a mistake chip names its tag). */
+function signalText(t: TFunction, s: RetroSignal): string {
+  return t(`personalReview.retro.signal.${s.key}`, { ...s.params, tag: s.tag ? tagLabel(t, s.tag.slug, s.tag.label) : '' })
+}
+
+/**
+ * Revue UX (DECISIONS 11/12, « aperçu en direct »): the review card as it will read in Mon plan › Mon bilan, filled while
+ * the player ticks chips or types, on the Rétrospection and Faits de jeu steps.
+ */
+function ReviewPreview({ ctx, frozen, retro, groups }: {
+  ctx: PersonalReviewContext | null
+  frozen: { lpDelta: number | null } | null
+  retro: Retrospective
+  groups?: FactGroup[]
+}) {
+  const { t } = useTranslation()
+  const delta = frozen?.lpDelta ?? ctx?.lp.delta ?? null
+  const won = retroLines(retro.wentWell)
+  const cost = retroLines(retro.costMe)
+  const facts = (groups ?? []).filter((g) => g.facts.some((f) => f.text.trim()))
+  const empty = won.length === 0 && cost.length === 0 && facts.length === 0
+  const list = (title: string, lines: string[], tone: string, mark: string) => lines.length > 0 && (
+    <div>
+      <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-low">{title}</p>
+      <ul className="space-y-1 text-[13px] text-ink">{lines.map((l, i) => <li key={i} className="flex gap-2"><span className={cn('font-bold', tone)} aria-hidden>{mark}</span><span className="min-w-0">{l}</span></li>)}</ul>
+    </div>
+  )
+  return (
+    <aside className="panel-surface self-start rounded-lg border border-[color-mix(in_oklab,var(--series-gold)_50%,var(--rule))] p-4" aria-label={t('personalReview.preview.title')} data-testid="review-preview">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--series-gold)]">{t('personalReview.preview.title')}</p>
+      <p className={cn('mt-1 font-display text-3xl font-extrabold tabular-nums', (delta ?? 0) > 0 ? 'text-win' : (delta ?? 0) < 0 ? 'text-fatale' : 'text-ink-hi')}>
+        {delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta} LP`}
+      </p>
+      {ctx?.current && <p className="text-xs text-ink-low">{t(`team.lft.tiers.${ctx.current.tier}`)}{ctx.current.division ? ` ${ctx.current.division}` : ''} · {ctx.current.lp} LP</p>}
+      <div className="mt-3 space-y-3">
+        {empty && <p className="text-[13px] text-ink-low">{t('personalReview.preview.empty')}</p>}
+        {list(t('personalReview.preview.wentWell'), won, 'text-win', '+')}
+        {list(t('personalReview.preview.costMe'), cost, 'text-fatale', '−')}
+        {facts.map((g) => list(g.title || t('personalReview.preview.facts'), g.facts.map((f) => f.text.trim()).filter(Boolean), 'text-ink-low', '–'))}
+      </div>
+      <p className="mt-3 border-t border-rule pt-2 text-[11px] text-ink-low">{t('personalReview.preview.hint')}</p>
+    </aside>
+  )
+}
+
 // ───────────────────────────────────────────────────────── 2. Faits de jeu ──
 
-function FactsStep({ groups, onChange }: { groups: FactGroup[]; onChange: (g: FactGroup[]) => void }) {
+function FactsStep({ groups, onChange, ctx, frozen, retro }: {
+  groups: FactGroup[]
+  onChange: (g: FactGroup[]) => void
+  ctx: PersonalReviewContext | null
+  frozen: { lpDelta: number | null } | null
+  retro: Retrospective
+}) {
   const { t } = useTranslation()
   const setGroup = (id: string, fn: (g: FactGroup) => FactGroup) => onChange(groups.map((g) => (g.id === id ? fn(g) : g)))
+  // DECISIONS 11/12 (« même principe pour Faits de jeu »): what the games show, one click puts it in the first free line.
+  const written = new Set(groups.flatMap((g) => g.facts.map((f) => f.text.trim())))
+  const spotted = (ctx?.signals ?? []).map((s) => signalText(t, s)).filter((text) => !written.has(text))
+  const addSpotted = (text: string) => {
+    const target = groups.find((g) => g.facts.some((f) => !f.text.trim())) ?? groups.find((g) => g.facts.length < REVIEW_LIMITS.factsPerGroup)
+    if (!target) return
+    const empty = target.facts.find((f) => !f.text.trim())
+    setGroup(target.id, (x) => ({
+      ...x,
+      facts: empty ? x.facts.map((f) => (f.id === empty.id ? { ...f, text } : f)) : [...x.facts, { id: newReviewItemId('f'), text, fundamentalIds: [] }],
+    }))
+  }
+  return (
+    <div className="grid gap-3 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex flex-col gap-3">
+        {spotted.length > 0 && (
+          <div className={cn(panel, 'flex flex-wrap items-center gap-1.5 py-3')} data-testid="facts-spotted">
+            <span className="flex items-center gap-1 text-[11px] text-ink-low"><Sparkles className="h-3 w-3" aria-hidden />{t('personalReview.facts.suggested')}</span>
+            {spotted.map((text) => <ToggleChip key={text} pressed={false} onPressedChange={() => addSpotted(text)}><Plus className="mr-1 h-3 w-3" aria-hidden />{text}</ToggleChip>)}
+          </div>
+        )}
+        <FactGroups groups={groups} onChange={onChange} setGroup={setGroup} />
+      </div>
+      <ReviewPreview ctx={ctx} frozen={frozen} retro={retro} groups={groups} />
+    </div>
+  )
+}
+
+function FactGroups({ groups, onChange, setGroup }: { groups: FactGroup[]; onChange: (g: FactGroup[]) => void; setGroup: (id: string, fn: (g: FactGroup) => FactGroup) => void }) {
+  const { t } = useTranslation()
   const addFact = (g: FactGroup, focusNext = true) => {
     if (g.facts.length >= REVIEW_LIMITS.factsPerGroup) return
     const fact: GameFact = { id: newReviewItemId('f'), text: '', fundamentalIds: [] }
@@ -273,7 +400,7 @@ function FactsStep({ groups, onChange }: { groups: FactGroup[]; onChange: (g: Fa
     if (focusNext) requestAnimationFrame(() => document.getElementById(`fact-${fact.id}`)?.focus())
   }
   return (
-    <div className="grid gap-3 [&>*]:min-w-0 xl:grid-cols-2 min-[1600px]:flex-1 min-[1600px]:auto-rows-fr">
+    <div className="grid content-start gap-3 [&>*]:min-w-0 2xl:grid-cols-2">
       {groups.map((g, gi) => (
         <section key={g.id} className={cn(panel, 'flex flex-col gap-2')} aria-label={g.title || t('personalReview.facts.groupN', { n: gi + 1 })}>
           <div className="flex items-center gap-2">
@@ -609,7 +736,7 @@ function PlanStep({ content, onChange }: { content: PersonalReviewContent; onCha
   }
   const ordered = [...plan].sort((a, b) => a.startOn.localeCompare(b.startOn))
   return (
-    <div className="grid gap-3 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_22rem] min-[1600px]:flex-1 min-[1600px]:grid-cols-1">
+    <div className="grid gap-3 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_22rem] min-[1600px]:grid-cols-1">
     <div className="flex flex-col gap-3">
       <GamePanel title={t('personalReview.plan.pickTitle')} className="shrink-0">
         {fundamentals.length === 0
@@ -617,7 +744,7 @@ function PlanStep({ content, onChange }: { content: PersonalReviewContent; onCha
           : <div className="flex flex-wrap gap-1.5">{fundamentals.map((fid) => <ToggleChip key={fid} pressed={plan.some((p) => p.fundamentalId === fid)} onPressedChange={() => toggle(fid)}>{idx.label(fid)}</ToggleChip>)}</div>}
         <p className="mt-3 text-xs text-ink-low">{t('personalReview.plan.pickHint')}</p>
       </GamePanel>
-      <div className="flex flex-col gap-3 min-[1600px]:grid min-[1600px]:flex-1 min-[1600px]:auto-rows-fr">
+      <div className="flex flex-col gap-3">
         {ordered.length === 0 && <p className={cn(panel, 'text-sm text-ink-low')}>{t('personalReview.plan.empty')}</p>}
         {ordered.map((p, i) => {
           const kpis = content.focus.filter((f) => f.fundamentalId === p.fundamentalId && f.kpiId)
@@ -627,7 +754,7 @@ function PlanStep({ content, onChange }: { content: PersonalReviewContent; onCha
           return (
             <GamePanel key={p.id} className="flex flex-col" title={`${i + 1}. ${idx.label(p.fundamentalId)}`}
               aside={deadline ? <span className="text-xs text-ink-low tabular-nums">{t('personalReview.plan.deadline', { date: fmtDate(Date.parse(`${deadline}T12:00:00`)) })}</span> : undefined}>
-              <div className="grid gap-3 lg:grid-cols-[1fr_auto] min-[1600px]:flex-1">
+              <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
                 <div className="flex flex-col gap-2">
                   <p className="text-xs font-semibold text-ink-hi">{t('personalReview.plan.kpis')}</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -645,7 +772,7 @@ function PlanStep({ content, onChange }: { content: PersonalReviewContent; onCha
                       </ToggleChip>
                     ))}
                   </div>
-                  <Textarea value={p.note} maxLength={REVIEW_LIMITS.planNote} rows={2} className="resize-none min-[1600px]:min-h-[5rem] min-[1600px]:flex-1" placeholder={t('personalReview.plan.notePlaceholder')} aria-label={t('personalReview.plan.note')}
+                  <Textarea value={p.note} maxLength={REVIEW_LIMITS.planNote} rows={1} className="min-h-0 resize-none [field-sizing:content] max-h-40" placeholder={t('personalReview.plan.notePlaceholder')} aria-label={t('personalReview.plan.note')}
                     onChange={(e) => set(p.id, { note: e.target.value })} />
                 </div>
                 <div className="flex flex-wrap items-end gap-3 lg:flex-col lg:items-start">

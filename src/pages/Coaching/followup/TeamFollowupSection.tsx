@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
@@ -58,9 +58,9 @@ export function TeamFollowupSection({ groupId, myUserId, nameOf, canEdit }: { gr
 }
 
 /** The player's tabs (Mon plan de développement, Équipe, Ressources) read the same data, without editing. */
-export function PlayerFollowupTab({ groupId, myUserId, nameOf, view }: { groupId: string; myUserId: string; nameOf: (id: string) => string; view: 'plan' | 'team' | 'resources' }) {
+export function PlayerFollowupTab({ groupId, myUserId, nameOf, view, extra }: { groupId: string; myUserId: string; nameOf: (id: string) => string; view: 'plan' | 'team' | 'resources'; extra?: ReactNode }) {
   const f = useTeamFollowup(groupId)
   if (!f.data) return <Loader2 className="h-5 w-5 animate-spin text-ink-low" />
   const ctx: FollowupCtx = { groupId, myUserId, nameOf, canEdit: false, f, data: f.data, goTab: () => {}, openAgenda: () => {} }
-  return view === 'plan' ? <PlayerPlanTab ctx={ctx} /> : view === 'team' ? <PlayerTeamTab ctx={ctx} /> : <PlayerResourcesTab ctx={ctx} />
+  return view === 'plan' ? <PlayerPlanTab ctx={ctx} extra={extra} /> : view === 'team' ? <PlayerTeamTab ctx={ctx} /> : <PlayerResourcesTab ctx={ctx} />
 }

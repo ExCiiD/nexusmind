@@ -372,3 +372,53 @@ Mesures et captures à 1024 et 1920 : `avant/*_1024.png` et `avant/*_1920.png`.
 8. **Règle des rangées de puces** (§ 1.4) : 3 récents + « +N ▾ » avec recherche, « + Nouveau » dans le sélecteur, jamais de retour à la ligne.
 
 **Phase 2** : rien n'est codé tant que ces points ne sont pas tranchés.
+
+---
+
+## 7. Réponses du 11/12 et exemples demandés
+
+**Tranché le 11/12** (voir `DECISIONS.md`) :
+- les 5 changements prioritaires sont validés, avec 2 corrections :
+  - le bilan perd « Ce qui ne dépendait pas de moi » ;
+  - **le Planning garde son pop-up de création**, colonne de l'équipe adverse comprise : le visuel n° 2 et le visuel `6-adversaire` (posé sur ce panneau) sont **caducs** ;
+- « Mon coach » est la seule porte ;
+- la sidebar passe à 18 entrées ;
+- les **annonces sont supprimées** complètement ;
+- le bien-être reste masqué au manager ;
+- l'onglet par défaut de Coaching et le Rapport hebdo sont confiés à une autre session.
+
+**Encore en attente : les décisions 5 (allègements) et 8 (rangées de puces).** Les exemples ci-dessous sont faits sur les vrais écrans du harness. Le « après » est obtenu en masquant ou en dupliquant des éléments dans la page, sans changer le code (script `.harness/_revueux1112shots.mjs`). Pour les puces, les données sont gonflées à 13 et 16 personnes afin de montrer le problème.
+
+### 7.1 Allègements (décision 5)
+
+**Statistiques, 8 → 5 sections**
+
+![avant](revue-ux-10-12/apres/7-stats-avant.png)
+![après](revue-ux-10-12/apres/7-stats-apres.png)
+
+**Historique, une seule action par ligne, le reste dans « ⋯ »**
+
+![avant](revue-ux-10-12/apres/7-historique-avant.png)
+![après](revue-ux-10-12/apres/7-historique-apres.png)
+
+**Mon plan › Focus, avec les replis**
+
+![avant](revue-ux-10-12/apres/7-focus-avant.png)
+![après](revue-ux-10-12/apres/7-focus-apres.png)
+
+**Planning, sans « 5/5 DISPO » dans les blocs verts.** C'est la grille réelle ; seul ce texte est masqué, rien d'autre ne change.
+
+![avant](revue-ux-10-12/apres/7-planning-avant.png)
+![après](revue-ux-10-12/apres/7-planning-apres.png)
+
+### 7.2 Règle des rangées de puces (décision 8), sur 2 endroits réels
+
+**Management › Tâches › assignés.** Avec 16 membres, la liste des puces s'allonge. Avec la règle : une recherche, une seule ligne de 3 récents, puis la liste par groupe.
+
+![avant](revue-ux-10-12/apres/8-taches-avant.png)
+![après](revue-ux-10-12/apres/8-taches-apres.png)
+
+**Coaching › Joueurs › barre du roster.** Avec 13 joueurs, la barre passe sur 2 lignes. Avec la règle : les 5 titulaires + « Subs et essais 8 ▾ ».
+
+![avant](revue-ux-10-12/apres/8-roster-avant.png)
+![après](revue-ux-10-12/apres/8-roster-apres.png)

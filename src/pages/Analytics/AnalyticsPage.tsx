@@ -10,7 +10,7 @@ import { XPBar } from '@/components/Gamification/XPBar'
 import { StreakCounter } from '@/components/Gamification/StreakCounter'
 import { ClipboardList } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { StatsSections, isStatsSection, type StatsSection } from '@/pages/DetailedStats/StatsSections'
+import { StatsSections, toStatsSection, type StatsSection } from '@/pages/DetailedStats/StatsSections'
 import { Skeleton, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { ANALYTICS_KEY, BADGES_KEY } from '@/lib/pageQueries'
@@ -32,20 +32,23 @@ export function AnalyticsPage() {
 
   const [params, setParams] = useSearchParams()
   // F-2: three tabs (Analyse, Progression, Succès). The former « detailed », « history » and « stats » land on them.
-  // Lot 16 rév. 2: Analyse has 7 section tabs; the URL carries the section itself (?tab=semaine … ?tab=moyennes), and
-  // ?tab=analysis opens the last section seen.
+  // Lot 16 rév. 2: Analyse has section tabs (6 since DECISIONS 11/12); the URL carries the section itself (?tab=semaine …
+  // ?tab=moyennes), and ?tab=analysis opens the last section seen. The merged ids (?tab=leviers, ?tab=profil) open the
+  // section that holds them and the URL is rewritten to it.
   const TAB_ALIAS: Record<string, string> = { detailed: 'analysis', stats: 'analysis', history: 'progress' }
-  const readSection = (): StatsSection => { try { const v = localStorage.getItem(LS_SECTION_KEY); return isStatsSection(v) ? v : 'semaine' } catch { return 'semaine' } }
-  const [section, setSectionRaw] = useState<StatsSection>(() => { const raw = params.get('tab'); return isStatsSection(raw) ? raw : readSection() })
+  const readSection = (): StatsSection => { try { const v = localStorage.getItem(LS_SECTION_KEY); return toStatsSection(v) ?? 'semaine' } catch { return 'semaine' } }
+  const [section, setSectionRaw] = useState<StatsSection>(() => toStatsSection(params.get('tab')) ?? readSection())
   // Audit v2 (07/12): an unknown ?tab= (or a stale stored tab) falls back to Analyse instead of an empty page.
   const OUTER_TABS = ['analysis', 'progress', 'badges']
-  const outerOf = (raw: string) => { const v = isStatsSection(raw) ? 'analysis' : TAB_ALIAS[raw] ?? raw; return OUTER_TABS.includes(v) ? v : 'analysis' }
+  const outerOf = (raw: string) => { const v = toStatsSection(raw) ? 'analysis' : TAB_ALIAS[raw] ?? raw; return OUTER_TABS.includes(v) ? v : 'analysis' }
   const [activeTab, setActiveTabRaw] = useState<string>(() => outerOf(params.get('tab') ?? localStorage.getItem(LS_TAB_KEY) ?? 'analysis'))
   useEffect(() => {
     const tab = params.get('tab')
     if (!tab) return
     setActiveTabRaw(outerOf(tab))
-    if (isStatsSection(tab)) setSectionRaw(tab)
+    const s = toStatsSection(tab)
+    if (s) setSectionRaw(s)
+    if (s && s !== tab) setParams({ tab: s }, { replace: true })
   }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
   const setActiveTab = (tab: string) => {
     setActiveTabRaw(tab)

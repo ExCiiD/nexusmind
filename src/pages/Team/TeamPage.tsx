@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardList, LayoutDashboard, Loader2, Target, UserRound, Users } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, Loader2, ShieldAlert, Target, UserRound, Users } from 'lucide-react'
 import type { Team } from '@/lib/ipc'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection } from '@/components/team/TeamSection'
@@ -8,6 +8,7 @@ import { CollectiveStatsTab } from './CollectiveStatsTab'
 import { ImportSlotContext } from './CollectiveImports'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { NoTeamPage } from '@/components/team/NoTeamPage'
+import { TeamMistakeLabPage } from '@/pages/TeamLab/TeamMistakeLabPage'
 
 /**
  * Stats collectives (the Team page until 18 November 2026): the stats of the
@@ -35,6 +36,8 @@ export function TeamPage() {
     { id: 'players' as const, label: t('team.v2.tabs.players'), icon: Users },
     { id: 'player' as const, label: t('team.lot20.tabs.player'), icon: UserRound },
     { id: 'objectives' as const, label: t('team.lot20.tabs.objectives'), icon: Target },
+    // Revue UX (DECISIONS 11/12): the Team Mistake Lab left the sidebar for this tab (/team-lab redirects here).
+    { id: 'errors' as const, label: t('team.v2.tabs.errors'), icon: ShieldAlert },
   ]
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id), 'dashboard')
   const [importSlot, setImportSlot] = useState<HTMLElement | null>(null)
@@ -61,6 +64,8 @@ export function TeamPage() {
 
       {loading ? (
         <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
+      ) : tab === 'errors' ? (
+        <div className="min-h-0 flex-1"><TeamMistakeLabPage embedded /></div>
       ) : groupMode && group ? (
         <GroupTeamGate key={group.id} group={group}>{(team) => content(team)}</GroupTeamGate>
       ) : available ? (

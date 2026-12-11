@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Rapport hebdo — maquette après (11/12)</title>
+<style>
+  :root { --void:#07080C; --slate:#0E1118; --raised:#161C28; --gold:#E5A93C; --ivory:#F4F6FA; --steel:#6E7891; --rule:#252c3b; --win:#2ED573; --grave:#FF5E5B; }
+  body { margin:0; background:var(--void); color:var(--ivory); font:13px/1.4 system-ui, sans-serif; padding:24px; width:1180px; }
+  .note { color:var(--steel); font-size:12px; margin:0 0 14px; }
+  .panel { border:1px solid color-mix(in oklab, var(--gold) 42%, var(--rule)); border-radius:10px; background:var(--slate); padding:20px 24px; }
+  .top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  h3 { margin:0; font:800 17px/21px 'Arial Narrow', sans-serif; letter-spacing:.05em; text-transform:uppercase; }
+  .rail { display:flex; border:1px solid var(--rule); border-radius:6px; padding:3px; gap:2px; margin-left:auto; }
+  .rail span { padding:4px 12px; border-radius:4px; color:var(--steel); } .rail .on { background:var(--gold); color:#111; font-weight:600; }
+  .bar { display:flex; align-items:center; gap:12px; margin:14px 0 6px; }
+  .btn { border:1px solid var(--rule); border-radius:6px; padding:5px 10px; }
+  .kpis { display:flex; gap:22px; margin-left:16px; color:var(--steel); } .kpis b { color:var(--ivory); font:800 18px 'Arial Narrow'; margin-right:4px; }
+  .grid { --cols: minmax(10rem,1.1fr) 4.5rem 6.5rem 5rem minmax(0,1.4fr) 5.5rem minmax(0,1.2fr) 2rem; display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .row { display:grid; grid-template-columns:var(--cols); align-items:center; column-gap:12px; }
+  .head { padding:0 18px 2px 19px; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--steel); }
+  .box { background:color-mix(in oklab, var(--gold) 30%, var(--rule)); padding:1px; clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%); }
+  .box.muted { background:var(--rule); } .box.open { background:var(--gold); }
+  .in { background:var(--raised); clip-path:inherit; position:relative; }
+  .in::before { content:''; position:absolute; left:0; top:10px; bottom:10px; width:3px; background:var(--gold); }
+  .box.muted .in::before { background:var(--steel); }
+  .in .row { height:52px; padding:0 17px 0 18px; }
+  .num { font:800 16px 'Arial Narrow'; } .dim { color:var(--steel); } .up { color:var(--grave); } .down { color:var(--win); }
+  .detail { border-top:1px solid var(--rule); margin:0 17px 0 18px; padding:10px 0 12px; display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:24px; }
+  .detail p { margin:0 0 6px; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--steel); font-weight:600; }
+  .chip { display:inline-block; border:1px solid var(--rule); border-radius:4px; padding:2px 7px; margin:0 6px 6px 0; }
+  .rec { border:1px solid var(--rule); border-radius:8px; padding:10px 14px; margin-top:12px; }
+</style></head>
+<body>
+<p class="note">Maquette « après » — Coaching › Rapport hebdo sur le modèle de Management › Vue d'ensemble (décision 06/12 + 11/12). Une boîte biseautée par joueur (ChamferBox), en-têtes de colonnes alignés au-dessus, chiffres en Big Shoulders, titre en capitales condensées. Chaque boîte se déplie (chevron) : toutes les tendances d'erreurs, les expériences, la base du winrate. Rien n'est retiré : modes Hebdomadaire / Période / Post-tournoi, navigation de semaine, copier / lien de partage, erreurs récurrentes, conclusions de l'analyste (Période).</p>
+<div class="panel">
+  <div class="top"><h3>▦ Rapport hebdomadaire</h3>
+    <div class="rail"><span class="on">Hebdomadaire</span><span>Période</span><span>Post-tournoi</span></div></div>
+  <div class="bar"><span class="btn">←</span><span class="dim">07/12/2026 – 14/12/2026</span><span class="btn">→</span>
+    <div class="kpis"><span><b>52</b>parties</span><span><b>55%</b>winrate moyen</span><span><b>31/52</b>reviews</span></div>
+    <span style="margin-left:auto" class="btn">Copier en texte</span><span class="btn">Lien de partage</span></div>
+  <div class="grid">
+    <div class="row head"><span>Joueur</span><span>Parties</span><span>Winrate</span><span>Reviews</span><span>Erreur principale</span><span>Objectifs</span><span>Expériences</span><span></span></div>
+    <div class="box"><div class="in"><div class="row"><b>Kaito</b><span>14</span><span class="num">57%</span><span>9/14</span><span>Overstay <span class="down">↓ 7→5</span></span><span>1/2</span><span>Laning phase · en cours</span><span>⌄</span></div></div></div>
+    <div class="box open"><div class="in"><div class="row"><b>Nyra</b><span>16</span><span><span class="num">50%</span> <span class="dim">sur 6</span></span><span>4/16</span><span>Pas de ward avant objectif <span class="up">↑ 6→9</span></span><span>2/2</span><span>Vision · acquis</span><span>⌃</span></div>
+      <div class="detail"><div><p>Tendances d'erreurs (semaine d'avant → celle-ci)</p><span class="chip">Pas de ward avant objectif <span class="up">6→9</span></span><span class="chip">Overstay <span class="down">4→2</span></span><span class="chip">Mauvais trade <span class="dim">3→3</span></span></div>
+        <div><p>Winrate</p>3 victoires sur 6 parties au résultat connu · 10 customs sans résultat Riot</div>
+        <div><p>Reviews</p>4 faites · 12 en attente</div></div></div></div>
+    <div class="box"><div class="in"><div class="row"><b>Rook</b><span>9</span><span class="num">44%</span><span>3/9</span><span>Mauvais positionnement <span class="up">↑ 5→7</span></span><span>0/1</span><span>Morts évitables · sans effet</span><span>⌄</span></div></div></div>
+    <div class="box muted"><div class="in"><div class="row"><b>Lumi</b><span class="dim" style="grid-column:2/-2;font-style:italic">- - - -  Aucune partie sur la période</span><span>⌄</span></div></div></div>
+  </div>
+  <div class="rec"><p class="dim" style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em">Erreurs récurrentes</p>Mauvais positionnement · 7 (avant : 5) · 1 joueur &nbsp;&nbsp; Pas de ward avant objectif · 6 (avant : 9) · 1 joueur</div>
+</div>
+</body></html>

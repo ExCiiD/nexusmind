@@ -509,12 +509,12 @@ export function registerAssistantHandlers(): void {
     if (gameIds.length === 0) return []
     const games = await getPrisma().game.findMany({
       where: { id: { in: gameIds } },
-      select: { id: true, champion: true, win: true, gameEndAt: true, reviewStatus: true, watchedSec: true, reviewActionAt: true, review: { select: { id: true } } },
+      select: { id: true, matchId: true, duration: true, champion: true, win: true, gameEndAt: true, reviewStatus: true, watchedSec: true, reviewActionAt: true, review: { select: { id: true } } },
     })
     const byId = new Map(games.map((g) => [g.id, g]))
     // Preserve the caller's order (newest-first, as sent).
     return gameIds.map((gid) => byId.get(gid)).filter((g): g is NonNullable<typeof g> => g != null)
-      .map((g) => ({ id: g.id, champion: g.champion, win: g.win, endedAt: g.gameEndAt.getTime(), reviewed: reviewLevelOfRow(g) !== 'none', reviewLevel: reviewLevelOfRow(g) }))
+      .map((g) => ({ id: g.id, champion: g.champion, win: g.win, matchId: g.matchId, duration: g.duration, endedAt: g.gameEndAt.getTime(), reviewed: reviewLevelOfRow(g) !== 'none', reviewLevel: reviewLevelOfRow(g) }))
   })
 
   /** vote: 1 = 👍, -1 = 👎, 0 = withdraw the vote. */

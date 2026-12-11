@@ -31,6 +31,8 @@ import { useToast } from '@/hooks/useToast'
 import { useTranslation } from 'react-i18next'
 import { MatchHistoryPicker } from '@/components/Session/MatchHistoryPicker'
 import { cn, formatKDA, formatGameTime } from '@/lib/utils'
+import { outcomeCounts } from '@/lib/gameResult'
+import { outcomeChip, outcomeOf, outcomeShort, outcomeTitle } from '@/lib/gameOutcomeView'
 import { SESSION_TEMPLATES, type SessionTemplate } from '@/lib/constants/sessionTemplates'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import { invalidateCached } from '@/lib/queryCache'
@@ -315,8 +317,8 @@ export function SessionPage() {
     try {
       await endSession(conclusion || undefined, endOpts())
       // Build share data snapshot before navigating away
-      const wins = activeSession.games.filter((g) => g.win).length
-      const losses = activeSession.games.length - wins
+      // 11/12: customs without a Riot result and remakes are neither (gameResult.ts).
+      const { wins, losses } = outcomeCounts(activeSession.games)
       let objectiveIds: string[] = []
       try { objectiveIds = JSON.parse(activeSession.objectiveIds) } catch { objectiveIds = [activeSession.objectiveId] }
       let selectedKpiIds: string[] = []
@@ -346,6 +348,7 @@ export function SessionPage() {
           champion: g.champion,
           opponentChampion: g.opponentChampion,
           win: g.win,
+          matchId: g.matchId,
           kills: g.kills,
           deaths: g.deaths,
           assists: g.assists,
@@ -498,8 +501,7 @@ export function SessionPage() {
             <Button variant="outline" onClick={openModifyDialog}>{t('session.modifySession', { defaultValue: 'Modify' })}</Button>
           </div>
           {activeSession.games.length > 0 && (() => {
-            const wins = activeSession.games.filter((g) => g.win).length
-            const losses = activeSession.games.length - wins
+            const { wins, losses } = outcomeCounts(activeSession.games)
             let objectiveIds: string[] = []
             try { objectiveIds = JSON.parse(activeSession.objectiveIds) } catch { objectiveIds = [activeSession.objectiveId] }
             let selectedKpiIds: string[] = []
@@ -523,6 +525,7 @@ export function SessionPage() {
                     champion: g.champion,
                     opponentChampion: g.opponentChampion,
                     win: g.win,
+                    matchId: g.matchId,
                     kills: g.kills,
                     deaths: g.deaths,
                     assists: g.assists,
@@ -1447,7 +1450,7 @@ function ActiveSessionGameList({
               <div className="flex items-center gap-3">
                 <span className="text-xs text-hextech-text-dim w-5 shrink-0">#{games.length - idx}</span>
 
-                <span className={cn('inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span>
+                {(() => { const o = outcomeOf(game); return <span className={cn('inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-xs font-bold', outcomeChip(o))} title={outcomeTitle(t, o)}>{o === 'win' ? t('history.win') : o === 'loss' ? t('history.loss') : outcomeShort(t, o)}</span> })()}
 
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <ChampionMatchup

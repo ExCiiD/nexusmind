@@ -12,7 +12,7 @@ import {
 const UID = '00000000-0000-0000-0000-000000000001'
 const G1 = '10000000-0000-0000-0000-000000000001'
 const G2 = '10000000-0000-0000-0000-000000000002'
-const CHANNELS = 6 // user + user-shared + 2 × (group + group-shared)
+const CHANNELS = 8 // user + user-shared + 2 × (group + group-shared + group-draftlib, lot 7)
 
 function clock() {
   let t = 0
@@ -202,7 +202,7 @@ describe('Realtime kill switch (incident 30/11)', () => {
     expect(hub.isLive()).toBe(true)
     hub.setEnabled(false)
     expect(hub.status()).toBe('stopped')
-    expect(s.removedAt.size).toBe(4)
+    expect(s.removedAt.size).toBe(5) // user, user-shared, group, group-shared, group-draftlib
     const joins = s.joins.length
     hub.setGroups([G1, G2])
     c.advance(30 * 60_000)

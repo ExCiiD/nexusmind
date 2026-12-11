@@ -1,5 +1,6 @@
 import { memberMatcher, type MemberAccount } from './memberMatch'
 import { normalizeRole } from './teamIdentity'
+import { REMAKE_MAX_SEC } from './gameResult'
 
 /**
  * Pure champion-play aggregation shared by the web's scout/auto-fill flow
@@ -271,7 +272,8 @@ export function aggregateMatchLike(
   for (const match of matches) {
     const participants = match.participants
     const durationSec = match.durationSec
-    if (!participants?.length || durationSec <= 0) continue
+    // 11/12: a remake (under 5 min) is neither a win nor a loss and its figures mean nothing (gameResult.ts).
+    if (!participants?.length || durationSec <= 0 || durationSec < REMAKE_MAX_SEC) continue
     const durationMin = durationSec / 60
 
     // Group by team

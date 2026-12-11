@@ -1,10 +1,12 @@
 import { problemLabel } from '@/lib/problemLabel'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ClipboardCopy, FileBarChart, Link2, Loader2 } from 'lucide-react'
+import { ChevronDown, ClipboardCopy, FileBarChart, Link2, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { DatePickerChip } from '@/components/ui/date-picker'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChamferBox } from '@/components/ui/chamfer-box'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +16,7 @@ import { collabErrorKey, type Group } from '@/lib/collab'
 import { recurringMistakes, reportToText } from '@/lib/reportCore'
 import type { ReportShare, TeamWeeklyReport } from '@/lib/report'
 import type { CalendarEvent } from '@/lib/calendar'
+import './WeeklyReportSection.css'
 
 function startOfWeek(d: Date): Date {
   const out = new Date(d)
@@ -51,6 +54,8 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
   const [report, setReport] = useState<TeamWeeklyReport | null>(null)
   const [share, setShare] = useState<ReportShare | null>(null)
   const [sharing, setSharing] = useState(false)
+  // 11/12: the players whose box is unfolded.
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
 
   useEffect(() => {
     if (!groupId) return
@@ -140,35 +145,46 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
     setWeekStart(d.toISOString().slice(0, 10))
   }
 
+  const toggle = (id: string) => setOpen((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const arrowOf = (d: 'up' | 'down' | 'flat') => (d === 'up' ? '↑' : d === 'down' ? '↓' : '→')
+  const trendClass = (d: 'up' | 'down' | 'flat') => (d === 'up' ? 'text-grave' : d === 'down' ? 'text-win' : 'text-ink-low')
+  const verdictText = (e: { problemId: string; verdict: string | null }) => t('weeklyReport.verdictLine', {
+    defaultValue: '{{problem}}: {{verdict}}', problem: problemLabel(t, e.problemId),
+    verdict: e.verdict ? t(`team.dashboard.verdict.${e.verdict}`, { defaultValue: e.verdict }) : t('weeklyReport.inProgress', { defaultValue: 'in progress' }),
+  })
+  const reviewsDone = report ? report.players.reduce((sum, p) => sum + p.reviewsDone, 0) : 0
+
+  // 11/12 (DECISIONS, Revue UX point 7: « refaire la page Rapport hebdo comme la Vue d'ensemble de Management »): the
+  // staff dashboard's language (06/12) — one chamfered box a player (ChamferBox), the column titles above on one grid,
+  // condensed figures — and each box unfolds on the player's full trends, experiments and the winrate's base.
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
+    <Card className="wr-v">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <CardTitle className="flex items-center gap-2 text-base" title={t('weeklyReport.desc', { defaultValue: 'Volume, form, objectives, experiment verdicts, and mistake trends — computed on demand, not stored.' })}>
             <FileBarChart className="h-5 w-5 text-hextech-gold" />{t('weeklyReport.title', { defaultValue: 'Weekly report' })}
           </CardTitle>
+          {/* 06/12 (« formulaires génériques »): the three report modes side by side. */}
+          <ChoiceRail label={t('a11y.reportMode')} value={mode} onChange={setMode} size="sm"
+            options={[
+              { id: 'week' as const, label: t('weeklyReport.modeWeek', { defaultValue: 'Weekly' }) },
+              { id: 'period' as const, label: t('weeklyReport.modePeriod', { defaultValue: 'Period' }) },
+              { id: 'tournament' as const, label: t('weeklyReport.modeTournament', { defaultValue: 'Post-tournament' }) },
+            ]} />
         </div>
-        <CardDescription>{t('weeklyReport.desc', { defaultValue: 'Volume, form, objectives, experiment verdicts, and mistake trends — computed on demand, not stored.' })}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {/* 06/12 (« formulaires génériques »): the three report modes side by side. */}
-        <ChoiceRail label={t('a11y.reportMode')} value={mode} onChange={setMode}
-          options={[
-            { id: 'week' as const, label: t('weeklyReport.modeWeek', { defaultValue: 'Weekly' }) },
-            { id: 'period' as const, label: t('weeklyReport.modePeriod', { defaultValue: 'Period' }) },
-            { id: 'tournament' as const, label: t('weeklyReport.modeTournament', { defaultValue: 'Post-tournament' }) },
-          ]} />
-
-        {mode === 'week' ? (
-          <div className="flex items-center justify-between">
-            <Button size="sm" variant="outline" onClick={() => shiftWeek(-7)}>←</Button>
-            <span className="text-sm text-hextech-text-dim">
-              {new Date(`${weekStart}T00:00:00Z`).toLocaleDateString(i18n.language)} – {report ? new Date(`${report.weekEnd}T00:00:00Z`).toLocaleDateString(i18n.language) : '…'}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => shiftWeek(7)}>→</Button>
-          </div>
-        ) : mode === 'period' ? (
-          <div className="space-y-1">
+        {/* The window and the team's figures on one line, the copy / share actions at its end. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {mode === 'week' ? (
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" aria-label={t('weeklyReport.prevWeek', { defaultValue: 'Previous week' })} onClick={() => shiftWeek(-7)}>←</Button>
+              <span className="whitespace-nowrap text-sm tabular-nums text-hextech-text-dim">
+                {new Date(`${weekStart}T00:00:00Z`).toLocaleDateString(i18n.language)} – {report ? new Date(`${report.weekEnd}T00:00:00Z`).toLocaleDateString(i18n.language) : '…'}
+              </span>
+              <Button size="sm" variant="outline" aria-label={t('weeklyReport.nextWeek', { defaultValue: 'Next week' })} onClick={() => shiftWeek(7)}>→</Button>
+            </div>
+          ) : mode === 'period' ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-hextech-text-dim">
               <span className="flex items-center gap-2">
                 {t('weeklyReport.periodFrom', { defaultValue: 'From' })}
@@ -178,111 +194,152 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                 {t('weeklyReport.periodTo', { defaultValue: 'To' })}
                 <DatePickerChip value={periodTo} onChange={setPeriodTo} minToday={false} drop="down" label={t('weeklyReport.periodTo', { defaultValue: 'To' })} />
               </span>
+              {tournaments.length > 0 && (
+                <Select value="" onValueChange={applyTournament}>
+                  <SelectTrigger className="h-8 w-64"><SelectValue placeholder={t('weeklyReport.periodFromTournament', { defaultValue: 'Fill the dates from a tournament…' })} /></SelectTrigger>
+                  <SelectContent>
+                    {tournaments.map((ev) => (
+                      <SelectItem key={ev.id} value={ev.id}>{ev.title} — {new Date(ev.startsAt).toLocaleDateString(i18n.language)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
-            {tournaments.length > 0 && (
-              <Select value="" onValueChange={applyTournament}>
-                <SelectTrigger className="w-full md:w-96"><SelectValue placeholder={t('weeklyReport.periodFromTournament', { defaultValue: 'Fill the dates from a tournament…' })} /></SelectTrigger>
-                <SelectContent>
-                  {tournaments.map((ev) => (
-                    <SelectItem key={ev.id} value={ev.id}>{ev.title} — {new Date(ev.startsAt).toLocaleDateString(i18n.language)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            <p className={`text-xs ${periodInvalid ? 'text-hextech-red' : 'text-hextech-text-dim'}`}>
-              {periodInvalid
-                ? t('weeklyReport.periodInvalid', { defaultValue: 'Pick a window of 1 to {{max}} days, the end not before the start.', max: MAX_PERIOD_DAYS })
-                : t('weeklyReport.periodHint', { defaultValue: 'Compared with the {{days}} days before.', days })}
-            </p>
+          ) : tournaments.length === 0 ? (
+            <p className="text-sm text-hextech-text-dim">{t('weeklyReport.noTournaments', { defaultValue: 'No tournament on the calendar yet — add one as an event in Planning.' })}</p>
+          ) : (
+            <Select value={tournamentId} onValueChange={setTournamentId}>
+              <SelectTrigger aria-label={t('a11y.tournament')} className="h-8 w-72"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {tournaments.map((ev) => (
+                  <SelectItem key={ev.id} value={ev.id}>{ev.title} — {new Date(ev.startsAt).toLocaleDateString(i18n.language)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {report && report.players.length > 0 && !periodInvalid && (
+            <div className="flex items-baseline gap-4 whitespace-nowrap text-sm text-hextech-text-dim" data-testid="wr-kpis">
+              <span><b className="wr-kpi">{report.totalGames}</b>{t('weeklyReport.kpi.games', { defaultValue: 'games' })}</span>
+              <span><b className="wr-kpi">{report.avgWinrate === null ? '—' : `${report.avgWinrate}%`}</b>{t('weeklyReport.kpi.winrate', { defaultValue: 'average winrate' })}</span>
+              <span><b className="wr-kpi">{reviewsDone}/{report.totalGames}</b>{t('weeklyReport.kpi.reviews', { defaultValue: 'reviews' })}</span>
+            </div>
+          )}
+          {report && report.players.length > 0 && !periodInvalid && (
+            <div className="ml-auto flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={copyText}>
+                <ClipboardCopy className="mr-1 h-3.5 w-3.5" />{t('weeklyReport.copy', { defaultValue: 'Copy as text' })}
+              </Button>
+              <Button size="sm" variant="outline" onClick={shareLink} disabled={sharing}>
+                {sharing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1 h-3.5 w-3.5" />}
+                {t('weeklyReport.share', { defaultValue: 'Share link' })}
+              </Button>
+            </div>
+          )}
+        </div>
+        {mode === 'period' && (
+          <p className={cn('text-xs', periodInvalid ? 'text-hextech-red' : 'text-hextech-text-dim')}>
+            {periodInvalid
+              ? t('weeklyReport.periodInvalid', { defaultValue: 'Pick a window of 1 to {{max}} days, the end not before the start.', max: MAX_PERIOD_DAYS })
+              : t('weeklyReport.periodHint', { defaultValue: 'Compared with the {{days}} days before.', days })}
+          </p>
+        )}
+        {share && (
+          <div className="flex items-center gap-2 rounded-lg border border-hextech-border-dim p-2">
+            <Input readOnly value={share.url} className="flex-1 text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <Button size="sm" variant="outline" aria-label={t('common.copy')} onClick={copyShareUrl}><ClipboardCopy className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" onClick={revokeShare} className="text-hextech-text-dim">{t('weeklyReport.revokeLink', { defaultValue: 'Revoke' })}</Button>
           </div>
-        ) : tournaments.length === 0 ? (
-          <p className="text-sm text-hextech-text-dim">{t('weeklyReport.noTournaments', { defaultValue: 'No tournament on the calendar yet — add one as an event in Planning.' })}</p>
-        ) : (
-          <Select value={tournamentId} onValueChange={setTournamentId}>
-            <SelectTrigger aria-label={t('a11y.tournament')} className="w-full md:w-96"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {tournaments.map((ev) => (
-                <SelectItem key={ev.id} value={ev.id}>{ev.title} — {new Date(ev.startsAt).toLocaleDateString(i18n.language)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         )}
 
-        {periodInvalid ? null : report === null ? (
+        {periodInvalid || (mode === 'tournament' && tournaments.length === 0) ? null : report === null ? (
           <Loader2 className="h-5 w-5 animate-spin text-hextech-gold" />
         ) : report.players.length === 0 ? (
           <p className="text-sm text-hextech-text-dim">{t('weeklyReport.noPlayers', { defaultValue: 'No players in this group yet.' })}</p>
         ) : (
           <>
-            <div className="flex items-center justify-between rounded-lg bg-hextech-elevated/30 px-3 py-2 text-sm">
-              <span className="text-hextech-text">
-                {t('weeklyReport.teamSummary', { defaultValue: '{{games}} games, {{rate}}% average winrate', games: report.totalGames, rate: report.avgWinrate ?? '—' })}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={copyText}>
-                  <ClipboardCopy className="mr-1 h-3.5 w-3.5" />{t('weeklyReport.copy', { defaultValue: 'Copy as text' })}
-                </Button>
-                <Button size="sm" variant="outline" onClick={shareLink} disabled={sharing}>
-                  {sharing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1 h-3.5 w-3.5" />}
-                  {t('weeklyReport.share', { defaultValue: 'Share link' })}
-                </Button>
+            <div className="wr-wrap">
+              <div className="wr-grid text-[13px]" role="table" aria-label={t('weeklyReport.title', { defaultValue: 'Weekly report' })}>
+                <div className="wr-row wr-head" role="row">
+                  <span role="columnheader">{t('weeklyReport.col.player', { defaultValue: 'Player' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.games', { defaultValue: 'Games' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.winrate', { defaultValue: 'Winrate' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.reviews', { defaultValue: 'Reviews' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.topMistake', { defaultValue: 'Top mistake' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.objectives', { defaultValue: 'Objectives' })}</span>
+                  <span role="columnheader">{t('weeklyReport.col.experiments', { defaultValue: 'Experiments' })}</span>
+                  <span role="columnheader"><span className="sr-only">{t('weeklyReport.col.detail', { defaultValue: 'Detail' })}</span></span>
+                </div>
+                {report.players.map((p) => {
+                  const top = p.mistakeTrends[0]
+                  const isOpen = open.has(p.playerId)
+                  const decided = p.decidedGames ?? p.gamesPlayed
+                  const unknown = p.gamesPlayed - decided
+                  const detailId = `wr-detail-${p.playerId}`
+                  return (
+                    <ChamferBox key={p.playerId} data-testid="wr-box" tone={p.gamesPlayed === 0 ? 'muted' : 'default'} active={isOpen} innerClassName="wr-in">
+                      <div role="row" className="wr-row wr-line">
+                        <span role="cell" className="truncate font-semibold text-ink-hi">{p.displayName}</span>
+                        {p.gamesPlayed === 0 ? (
+                          <span role="cell" className="wr-empty"><span className="wr-empty-mark" aria-hidden />{t('weeklyReport.noGames', { defaultValue: 'No game over this period' })}</span>
+                        ) : <>
+                          <span role="cell" className="tabular-nums text-ink">{p.gamesPlayed}</span>
+                          <span role="cell" className="whitespace-nowrap tabular-nums text-ink">
+                            {p.winrate === null ? '—' : <span className="wr-num">{p.winrate}%</span>}
+                            {unknown > 0 && <span className="ml-1 text-[11px] text-ink-low" title={t('weeklyReport.winrateBaseHelp', { defaultValue: '{{unknown}} game(s) without a Riot result (customs) are out of the winrate.', unknown })}>{t('weeklyReport.winrateBase', { defaultValue: 'of {{decided}}', decided })}</span>}
+                          </span>
+                          <span role="cell" className="whitespace-nowrap tabular-nums text-ink">{p.reviewsDone}/{p.gamesPlayed}</span>
+                          <span role="cell" data-col="mistake" data-label={t('weeklyReport.col.topMistake', { defaultValue: 'Top mistake' })} className="wr-clamp text-ink" title={top ? `${top.label} (${top.lastWeek}→${top.thisWeek})` : undefined}>
+                            {top ? <>{top.label} <span className={cn('whitespace-nowrap', trendClass(top.direction))}>{arrowOf(top.direction)} {top.lastWeek}→{top.thisWeek}</span></> : <span className="text-ink-low">—</span>}
+                          </span>
+                          <span role="cell" className="whitespace-nowrap tabular-nums text-ink">{p.objectivesAssigned > 0 ? `${p.objectivesCompleted}/${p.objectivesAssigned}` : <span className="text-ink-low">—</span>}</span>
+                          <span role="cell" data-col="experiments" data-label={t('weeklyReport.col.experiments', { defaultValue: 'Experiments' })} className="wr-clamp text-ink">
+                            {p.experimentVerdicts.length === 0 ? <span className="text-ink-low">—</span> : p.experimentVerdicts.map(verdictText).join(', ')}
+                          </span>
+                        </>}
+                        <span role="cell" className="flex justify-end">
+                          <button type="button" data-testid="wr-toggle" className="wr-toggle" aria-expanded={isOpen} aria-controls={detailId}
+                            aria-label={t(isOpen ? 'weeklyReport.collapse' : 'weeklyReport.expand', { defaultValue: isOpen ? 'Fold {{name}}' : 'Unfold {{name}}', name: p.displayName })}
+                            onClick={() => toggle(p.playerId)}>
+                            <ChevronDown className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-180')} aria-hidden />
+                          </button>
+                        </span>
+                      </div>
+                      {isOpen && (
+                        <div id={detailId} className="wr-detail">
+                          <div>
+                            <p className="wr-label">{t('weeklyReport.detail.trends', { defaultValue: 'Mistake trends (period before → this one)' })}</p>
+                            {p.mistakeTrends.length === 0 ? <span className="text-ink-low">{t('weeklyReport.detail.noTrend', { defaultValue: 'No mistake recorded.' })}</span> : (
+                              <div className="flex flex-wrap gap-1.5">
+                                {p.mistakeTrends.map((m) => (
+                                  <span key={m.label} className="wr-chip">{m.label} <span className={trendClass(m.direction)}>{m.lastWeek}→{m.thisWeek}</span></span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <p className="wr-label">{t('weeklyReport.col.winrate', { defaultValue: 'Winrate' })}</p>
+                            <p className="text-ink">{p.gamesPlayed === 0 ? '—' : t('weeklyReport.detail.winrateBase', { defaultValue: 'Over {{decided}} of {{games}} games with a known result.', decided, games: p.gamesPlayed })}</p>
+                            {unknown > 0 && <p className="text-ink-low">{t('weeklyReport.winrateBaseHelp', { defaultValue: '{{unknown}} game(s) without a Riot result (customs) are out of the winrate.', unknown })}</p>}
+                          </div>
+                          <div>
+                            <p className="wr-label">{t('weeklyReport.col.reviews', { defaultValue: 'Reviews' })} · {t('weeklyReport.col.experiments', { defaultValue: 'Experiments' })}</p>
+                            <p className="text-ink">{t('weeklyReport.detail.reviews', { defaultValue: '{{done}} done · {{pending}} pending', done: p.reviewsDone, pending: p.reviewsPending })}</p>
+                            {p.experimentVerdicts.map((e, i) => <p key={`${e.problemId}-${i}`} className="text-ink">{verdictText(e)}</p>)}
+                          </div>
+                        </div>
+                      )}
+                    </ChamferBox>
+                  )
+                })}
               </div>
-            </div>
-            {share && (
-              <div className="flex items-center gap-2 rounded-lg border border-hextech-border-dim p-2">
-                <Input readOnly value={share.url} className="flex-1 text-xs" onFocus={(e) => e.currentTarget.select()} />
-                <Button size="sm" variant="outline" aria-label={t('common.copy')} onClick={copyShareUrl}><ClipboardCopy className="h-3.5 w-3.5" /></Button>
-                <Button size="sm" variant="ghost" onClick={revokeShare} className="text-hextech-text-dim">{t('weeklyReport.revokeLink', { defaultValue: 'Revoke' })}</Button>
-              </div>
-            )}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[40rem] table-fixed text-sm">
-                {/* 10/12 counter-audit (columns packed left, right half empty): numbers get a fixed share, the two text columns the rest.
-                    10/12 final check (headers cut « Winr… » at 1024): the number columns get a fixed width that fits their header,
-                    the two text columns share the rest. */}
-                <colgroup>
-                  <col className="w-[7rem]" /><col className="w-[4rem]" /><col className="w-[4.5rem]" /><col className="w-[4.5rem]" />
-                  <col /><col className="w-[5.25rem]" /><col />
-                </colgroup>
-                <thead>
-                  <tr className="border-b border-hextech-border-dim text-left text-xs uppercase tracking-wide text-hextech-text-dim">
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.player', { defaultValue: 'Player' })}</th>
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.games', { defaultValue: 'Games' })}</th>
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.winrate', { defaultValue: 'Winrate' })}</th>
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.reviews', { defaultValue: 'Reviews' })}</th>
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.topMistake', { defaultValue: 'Top mistake' })}</th>
-                    <th className="truncate py-2 pr-4">{t('weeklyReport.col.objectives', { defaultValue: 'Objectives' })}</th>
-                    <th className="py-2">{t('weeklyReport.col.experiments', { defaultValue: 'Experiments' })}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.players.map((p) => {
-                    const top = p.mistakeTrends[0]
-                    const arrow = top ? (top.direction === 'up' ? '↑' : top.direction === 'down' ? '↓' : '→') : ''
-                    return (
-                      <tr key={p.playerId} className="border-b border-hextech-border-dim/50">
-                        <td className="truncate py-2 pr-4 font-medium text-hextech-text-bright">{p.displayName}</td>
-                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.gamesPlayed}</td>
-                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.winrate === null ? '—' : `${p.winrate}%`}</td>
-                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.reviewsDone}/{p.gamesPlayed}</td>
-                        <td className="py-2 pr-4 text-hextech-text">{top ? `${top.label} ${arrow} (${top.lastWeek}→${top.thisWeek})` : '—'}</td>
-                        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-hextech-text">{p.objectivesAssigned > 0 ? `${p.objectivesCompleted}/${p.objectivesAssigned}` : '—'}</td>
-                        <td className="py-2 text-hextech-text">
-                          {p.experimentVerdicts.length === 0 ? '—' : p.experimentVerdicts.map((e) => t('weeklyReport.verdictLine', { defaultValue: '{{problem}}: {{verdict}}', problem: problemLabel(t, e.problemId), verdict: e.verdict ? t(`team.dashboard.verdict.${e.verdict}`, { defaultValue: e.verdict }) : t('weeklyReport.inProgress', { defaultValue: 'in progress' }) })).join(', ')}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
             </div>
             {/* 10/12 counter-audit: the team's recurring mistakes in every mode (the week's own data, computed here when
-                the report does not carry them), under the table instead of an empty half page. */}
+                the report does not carry them), under the boxes. */}
             {(() => {
               const recurring = report.recurringMistakes ?? recurringMistakes(report.players)
               return (
                 <div className="rounded-lg border border-hextech-border-dim p-3">
-                  <p className="mb-2 text-xs uppercase tracking-wide text-hextech-text-dim">{t('weeklyReport.recurring.title', { defaultValue: 'Recurring mistakes' })}</p>
+                  <p className="wr-label mb-2">{t('weeklyReport.recurring.title', { defaultValue: 'Recurring mistakes' })}</p>
                   {recurring.length === 0 ? (
                     <p className="text-sm text-hextech-text-dim">{t('weeklyReport.recurring.none', { defaultValue: 'No mistake recorded over this period.' })}</p>
                   ) : (
@@ -302,7 +359,7 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
             })()}
             {mode === 'period' && (
               <div className="space-y-1">
-                <label htmlFor="period-conclusions" className="text-xs uppercase tracking-wide text-hextech-text-dim">{t('weeklyReport.conclusions.label', { defaultValue: 'Analyst conclusions' })}</label>
+                <label htmlFor="period-conclusions" className="wr-label">{t('weeklyReport.conclusions.label', { defaultValue: 'Analyst conclusions' })}</label>
                 <Textarea
                   id="period-conclusions" value={conclusions} maxLength={2000} rows={4}
                   onChange={(e) => setConclusions(e.target.value)}

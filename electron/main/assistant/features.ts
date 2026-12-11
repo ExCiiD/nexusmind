@@ -34,6 +34,7 @@ export interface LaneRecord {
 
 import { reviewRateSummary, type ReviewLevel } from '../../../src/lib/reviewStatusCore'
 import type { GameBilan } from '../../../src/lib/microReview/bilanSummary'
+import { hasKnownResult } from '../../../src/lib/gameResult'
 
 export interface GameRecord {
   id: string
@@ -194,7 +195,8 @@ export function computeGameFeatures(g: GameRecord): GameFeatures {
     laneScore,
     kpiAvg,
     objectiveRespected: g.objectiveRespected == null ? null : g.objectiveRespected ? 1 : 0,
-    win: g.win ? 1 : 0,
+    // 11/12: null for a remake or a custom Riot never returned (`live_`, placeholder loss): no result (gameResult.ts).
+    win: hasKnownResult({ matchId: g.matchId, duration: g.durationSec, win: g.win }) ? (g.win ? 1 : 0) : null,
     perfIndex: null,
     controlWards: g.controlWardsBought ?? null,
     deadPct: g.timeDeadSec != null ? Math.min(100, (g.timeDeadSec / Math.max(g.durationSec, 1)) * 100) : null,
@@ -385,10 +387,15 @@ export interface PlayerContext {
   now: number
 }
 
-/** Current streak of identical results, newest first. */
+/** 11/12: the games with a known result (`values.win` 0 or 1), the only ones a winrate or a streak reads. */
+export function withResult(games: readonly GameFeatures[]): GameFeatures[] {
+  return games.filter((g) => g.values.win != null)
+}
+
+/** Current streak of identical results, newest first (a game without a result neither breaks nor extends it). */
 export function streak(games: GameFeatures[], win: boolean): number {
   let n = 0
-  for (const g of games) {
+  for (const g of withResult(games)) {
     if ((g.values.win === 1) !== win) break
     n++
   }

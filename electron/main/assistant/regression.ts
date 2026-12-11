@@ -7,7 +7,7 @@
  * It is a correlation on a small sample, not causality — the UI says so.
  */
 
-import { mean, stdDev, type GameFeatures, type Metric } from './features'
+import { mean, stdDev, withResult, type GameFeatures, type Metric } from './features'
 
 export interface LogisticModel {
   weights: number[]
@@ -107,7 +107,8 @@ const GAP_METRICS: ReadonlySet<Metric> = new Set<Metric>(['goldDiff10', 'goldDif
 
 /** The player's games split at 0 (gaps) or the median; null when one side has fewer than 3 games. */
 export function driverSplit(games: GameFeatures[], metric: Metric): DriverSplit | null {
-  const rows = games.map((g) => ({ v: g.values[metric], w: g.values.win ?? 0 })).filter((r): r is { v: number; w: number } => r.v != null)
+  // 11/12: only the games with a known result (withResult).
+  const rows = withResult(games).map((g) => ({ v: g.values[metric], w: g.values.win ?? 0 })).filter((r): r is { v: number; w: number } => r.v != null)
   if (!rows.length) return null
   const kind: DriverSplit['kind'] = GAP_METRICS.has(metric) ? 'zero' : 'median'
   const sorted = rows.map((r) => r.v).sort((a, b) => a - b)
@@ -133,7 +134,9 @@ export const MIN_GAMES_FOR_DRIVERS = 15
  * than 60 % coverage or no variance are skipped. Returns null with too little
  * data or when the player has (almost) only wins or only losses.
  */
-export function rankWinDrivers(games: GameFeatures[], opts: FitOptions = {}): WinDrivers | null {
+export function rankWinDrivers(allGames: GameFeatures[], opts: FitOptions = {}): WinDrivers | null {
+  // 11/12: a remake or a custom Riot never returned has no result to explain (withResult).
+  const games = withResult(allGames)
   if (games.length < MIN_GAMES_FOR_DRIVERS) return null
   const y = games.map((g) => g.values.win ?? 0)
   const wins = y.filter((v) => v === 1).length

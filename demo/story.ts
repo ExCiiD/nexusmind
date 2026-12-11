@@ -47,19 +47,11 @@ export function applyStory(mock: Record<string, any>) {
   const partial = recent.filter((g) => g.reviewLevel === 'partial').length
   const avg = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 100) / 100
 
-  // A calm first screen: the session already has its objective, the team's announcements are read (they stay on the
-  // team pages), so no bubble covers the dashboard on arrival.
+  // A calm first screen: the session already has its objective, so no prompt covers the dashboard on arrival.
   const call = (v: any, ...a: any[]) => (typeof v === 'function' ? v(...a) : v)
   const prevActive = mock.getActiveSession
-  const prevAnnouncements = mock.announcementsList
   Object.assign(mock, {
     getActiveSession: async () => { const s = await call(prevActive); return s ? { ...s, needsObjective: false } : s },
-    announcementsListMyDismissals: async () => {
-      const me = call(mock.cloudStatus)?.user?.id ?? 'me'
-      const groups: any[] = (await call(mock.collabListGroups)) ?? []
-      const lists = await Promise.all(groups.map((g) => call(prevAnnouncements, g.id)))
-      return lists.flat().filter(Boolean).map((a: any) => ({ announcementId: a.id, userId: me, dismissedAt: new Date().toISOString() }))
-    },
   })
 
   // Each game its own moments: the harness answers the same three for every game. The worst one rotates through

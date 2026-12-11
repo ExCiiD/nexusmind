@@ -11,7 +11,6 @@ describe('Realtime → page cache', () => {
     setCached(groupKey('g1', 'calendar:planning:2026-11-16'), 1)
     setCached('org:week:g1:2026-11-16', 1)
     setCached(groupKey('g1', 'sessions:all:month'), 1)
-    setCached(groupKey('g1', 'announcements'), 1)
     setCached(groupKey('g2', 'calendar:planning:2026-11-16'), 1)
     setCached(groupKey('g1', 'tasks'), 1)
   })
@@ -30,11 +29,9 @@ describe('Realtime → page cache', () => {
     expect(fresh(groupKey('g2', 'calendar:planning:2026-11-16'))).toBe(false)
   })
 
-  it('team sessions, reviews and announcements reach their keys; notifications touch nothing', () => {
+  it('team sessions and reviews reach their keys; notifications touch nothing', () => {
     invalidateForRealtime({ topic: 'team_session_reviews', groupId: null }, ['g1'])
     expect(fresh(groupKey('g1', 'sessions:all:month'))).toBe(false)
-    invalidateForRealtime({ topic: 'announcements', groupId: 'g1' }, ['g1'])
-    expect(fresh(groupKey('g1', 'announcements'))).toBe(false)
     invalidateForRealtime({ topic: 'notifications', groupId: null }, ['g1'])
     expect(fresh(groupKey('g1', 'tasks'))).toBe(true)
   })

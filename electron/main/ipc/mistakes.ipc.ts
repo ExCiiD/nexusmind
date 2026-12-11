@@ -300,7 +300,7 @@ export async function listMistakeOccurrences(opts?: { days?: number; role?: stri
       },
       include: {
         tag: true,
-        game: { select: { id: true, champion: true, opponentChampion: true, win: true, gameEndAt: true, duration: true, recording: { select: { id: true } } } },
+        game: { select: { id: true, matchId: true, champion: true, opponentChampion: true, win: true, gameEndAt: true, duration: true, recording: { select: { id: true } } } },
       },
       orderBy: { createdAt: 'desc' },
     })
@@ -338,6 +338,8 @@ export async function listMistakeOccurrences(opts?: { days?: number; role?: stri
           champion: m.game!.champion,
           opponentChampion: m.game!.opponentChampion,
           win: m.game!.win,
+          // 11/12: `live_…` = a custom Riot never returned, no result (src/lib/gameResult.ts).
+          matchId: m.game!.matchId,
           gameEndAt: m.game!.gameEndAt.toISOString(),
           duration: m.game!.duration,
         },

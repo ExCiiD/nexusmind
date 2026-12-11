@@ -17,6 +17,7 @@ import type { DevPlan } from '@/lib/devPlan'
 import type { AssignedObjective } from '@/lib/collab'
 import type { CloudMicroAnswer } from '@/lib/microReview/types'
 import { cn } from '@/lib/utils'
+import { outcomeFill, outcomeLong, outcomeOf, outcomeShort } from '@/lib/gameOutcomeView'
 import { tagLabel } from '@/components/MicroReview/text'
 import type { RecentGame } from './DashboardPage'
 
@@ -96,19 +97,20 @@ export function RecentGamesStrip({ games }: { games: RecentGame[] }) {
           const w = g.localId ? worst.get(g.localId) : undefined
           const sev = w ? SEVERITY[severityLevelOf(w.severity)] : null
           const q = queueKey(g)
+          const o = outcomeOf(g)
           return (
             <li key={g.matchId} className={cn('min-w-0', i === 5 && 'sm:hidden lg:max-xl:block 2xl:block')}>
               <button
                 type="button"
                 onClick={() => navigate(pathOf(g))}
                 className={cn('dash-tile flex w-full min-w-0 items-center gap-2 rounded-md border bg-raised/60 px-2 py-1.5 text-left transition-colors hover:bg-raised',
-                  g.win ? 'border-win/45' : 'border-fatale/45')}
-                aria-label={t('dashboard.v3.recent.tile', { champion: g.champion, result: g.win ? t('scoreBand.win') : t('scoreBand.loss'), kda: `${g.kills}/${g.deaths}/${g.assists}` })}
+                  o === 'win' ? 'border-win/45' : o === 'loss' ? 'border-fatale/45' : 'border-rule')}
+                aria-label={t('dashboard.v3.recent.tile', { champion: g.champion, result: o === 'win' ? t('scoreBand.win') : o === 'loss' ? t('scoreBand.loss') : outcomeLong(t, o), kda: `${g.kills}/${g.deaths}/${g.assists}` })}
               >
                 <span className="relative shrink-0">
                   <ChampName id={g.champion} size={30} className="rounded-md" />
-                  <b className={cn('absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-sm text-[10px] font-extrabold text-ground', g.win ? 'bg-win' : 'bg-fatale')} aria-hidden>
-                    {g.win ? t('teamSessions.winShort') : t('teamSessions.lossShort')}
+                  <b className={cn('absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-sm text-[10px] font-extrabold text-ground', outcomeFill(o))} aria-hidden>
+                    {o === 'win' ? t('teamSessions.winShort') : o === 'loss' ? t('teamSessions.lossShort') : outcomeShort(t, o)}
                   </b>
                 </span>
                 <span className="min-w-0 flex-1 leading-tight">

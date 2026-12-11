@@ -5,27 +5,29 @@ import { useTranslation } from 'react-i18next'
 import {ChevronDown, ChevronUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ReassessmentBanner } from '@/components/Coaching/ReassessmentBanner'
-import { CheckinSection, DevPlanCard } from '@/components/Coaching/DevPlanCard'
 import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
 import type { MySessionObjectives, MyVodActionItem } from '@/lib/myTeam'
-import { useCollab } from '@/hooks/useCollab'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
-import type { DevPlan } from '@/lib/devPlan'
 import { ExperimentPanel } from '@/components/Assistant/ExperimentPanel'
 import { useLocalizedFundamentals } from '@/lib/constants/useFundamentals'
 import { cn } from '@/lib/utils'
+import { outcomeOf, outcomeShort, outcomeTitle } from '@/lib/gameOutcomeView'
 import type { AssistantInsight, AssistantReport, CoachExperimentState } from '@/components/Assistant/types'
 import { useSharedDataRefresh } from '@/hooks/useRealtimeRefresh'
 import { fmtDate } from '@/lib/format'
 import { ChampName } from '@/components/ChampName'
 import { DoneCheck } from '@/components/ui/game-controls'
-import { useMinWidth } from '@/hooks/useMinWidth'
 import { PersonalReviewTab } from '@/components/PersonalReview/PersonalReviewCard'
+import { PlayerFollowupTab } from '@/pages/Coaching/followup/TeamFollowupSection'
+import { MyTasks } from '@/pages/Management/MySpaceTab'
+import { useTeamSection } from '@/components/team/TeamSection'
 
 interface RelatedGame {
   id: string
   champion: string
   win: boolean
+  matchId?: string
+  duration?: number
   endedAt: number
   reviewed: boolean
 }
@@ -40,9 +42,12 @@ interface RelatedGame {
  * The mastered fundamentals left Mon plan: they are listed in the Profil only. Every tab scrolls inside itself, never the
  * page; from 1280 px a tab's blocks flow in two balanced columns, three from 1600 px when the tab has enough blocks.
  */
-type PlanTab = 'focus' | 'coach' | 'devplan' | 'review'
+type PlanTab = 'focus' | 'coach' | 'review'
 // 10/12 (user): « Mon bilan » matters too much to come last — right after Focus & expériences.
-const PLAN_TABS: PlanTab[] = ['focus', 'review', 'coach', 'devplan']
+// Revue UX (DECISIONS 11/12): « Mon coach » is the single door to what the staff asks of me — the development plan and
+// my progress, the coach's objectives and feedback, my tasks, the VOD actions (Coaching › « Mon plan de développement »
+// and the old « Plan de développement » tab are gone; ?tab=devplan opens it).
+const PLAN_TABS: PlanTab[] = ['focus', 'review', 'coach']
 
 export function MyPlanPage() {
   // The streak, weekly and discreet (decision 30/11): sessions this week (day sessions count) and weeks in a row.
@@ -58,7 +63,7 @@ export function MyPlanPage() {
   const [report, setReport] = useState<AssistantReport | null>(null)
   const [experiments, setExperiments] = useState<CoachExperimentState | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const wide = useMinWidth(1280)
+  const team = useTeamSection()
 
   useEffect(() => {
     let alive = true
@@ -85,7 +90,7 @@ export function MyPlanPage() {
   const experiment = experiments?.active ?? experiments?.recent ?? null
   // Old links (?tab=plan / history) open the focus tab, where the history now lives.
   const raw = params.get('tab')
-  const tab: PlanTab = (PLAN_TABS as string[]).includes(raw ?? '') ? raw as PlanTab : 'focus'
+  const tab: PlanTab = raw === 'devplan' ? 'coach' : (PLAN_TABS as string[]).includes(raw ?? '') ? raw as PlanTab : 'focus'
   const setTab = (x: PlanTab) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n }, { replace: true })
 
   const panel = 'panel-surface flex flex-col gap-3 rounded-lg border border-rule p-4'
@@ -117,7 +122,7 @@ export function MyPlanPage() {
   const othersSection = others.length > 0 && (
     <section key="others" aria-label={t('plan.otherTitle')} className={cn(panel, 'shrink-0')}>
       <div><h2 className="t-section">{t('plan.otherTitle')}</h2><p className="text-sm text-ink-low max-xl:hidden">{t('plan.otherDesc')}</p></div>
-      {others.map((i) => <InsightBlock key={i.key} insight={i} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />)}
+      {others.map((i) => <InsightBlock key={i.key} folded insight={i} text={text} objectiveLabel={objectiveLabel} navigate={navigate} />)}
     </section>
   )
   const empty = 'hidden text-sm text-ink-low peer-empty:block'
@@ -160,18 +165,20 @@ export function MyPlanPage() {
         </div>
         )}
         {tab === 'coach' && (
-          <div className={pane('coach')}>
-            {/* 20/11 (docs/DECISIONS.md): what my coach gave me. Nothing without a group. */}
-            <div className={cn('peer', flow(false))}><CoachGoals /><VodActions /></div>
-            <p className={empty}>{t('plan.tabs.noCoach')}</p>
-          </div>
-        )}
-        {tab === 'devplan' && (
-          <div className={pane('devplan')}>
-            {/* 10/12: the plan in the wide column, the 1:1 notes beside it in a narrow one (two cards of very different heights). */}
-            <div className="peer grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_26rem]"><StaffPlans splitCheckins={wide} /></div>
-            <p className={empty}>{t('plan.tabs.noDevPlan')}</p>
-          </div>
+          team.group && team.myUserId ? (
+            // Revue UX (11/12): the active group's plan, progress, objectives and feedback (PlayerPlanTab, as Coaching
+            // showed it), my tasks and VOD actions on top of the right column. The page never scrolls: the panels do.
+            <div className="absolute inset-0 flex min-h-0 flex-col overflow-y-auto overscroll-contain" data-testid="plan-my-coach">
+              <PlayerFollowupTab key={team.group.id} groupId={team.group.id} myUserId={team.myUserId} nameOf={team.nameOf} view="plan"
+                extra={<><div className="shrink-0"><MyTasks groupId={team.group.id} myUserId={team.myUserId} /></div><VodActions /><SessionGoals /></>} />
+            </div>
+          ) : (
+            <div className={pane('coach')}>
+              {/* 20/11 (docs/DECISIONS.md): what my coach gave me. Nothing without a group. */}
+              <div className={cn('peer', flow(false))}><AssignedObjectivesCard /><SessionGoals /><VodActions /></div>
+              <p className={empty}>{t('plan.tabs.noCoach')}</p>
+            </div>
+          )
         )}
         {tab === 'review' && (
           <div className={pane('review')}><PersonalReviewTab /></div>
@@ -181,12 +188,21 @@ export function MyPlanPage() {
   )
 }
 
+/** The first sentence of an insight (« Aussi à surveiller » folded, Revue UX 11/12); decimals like 6.4 are not an end. */
+function firstSentence(s: string): { head: string; rest: string } {
+  const m = /^(.+?[.!?])\s+(?=\S)/.exec(s)
+  return m ? { head: m[1], rest: s.slice(m[0].length) } : { head: s, rest: '' }
+}
+
 function InsightBlock({
   insight,
   text,
   objectiveLabel,
   navigate,
+  folded = false,
 }: {
+  /** Revue UX (DECISIONS 11/12): one sentence; the rest, the suggested objective and « Pourquoi ? » open on click. */
+  folded?: boolean
   insight: AssistantInsight
   text: (i: AssistantInsight) => string
   objectiveLabel: (id: string) => string
@@ -195,6 +211,7 @@ function InsightBlock({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [games, setGames] = useState<RelatedGame[] | null>(null)
+  const [expanded, setExpanded] = useState(false)
 
   const toggle = async () => {
     const next = !open
@@ -205,9 +222,22 @@ function InsightBlock({
     }
   }
 
+  if (folded && !expanded) {
+    const { head } = firstSentence(text(insight))
+    return (
+      <button type="button" onClick={() => setExpanded(true)} aria-expanded={false} data-testid="plan-insight" data-problem-id={insight.problemId}
+        className="flex w-full items-start gap-2 rounded-md bg-hextech-elevated/60 px-3 py-2 text-left text-sm text-hextech-text-bright hover:bg-hextech-elevated">
+        <ChevronDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-low" aria-hidden />
+        <span className="min-w-0">{head}</span>
+      </button>
+    )
+  }
+
   return (
     <div className="rounded-md bg-hextech-elevated/60 px-3 py-2 space-y-1.5" data-testid="plan-insight" data-problem-id={insight.problemId}>
-      <p className="text-sm text-hextech-text-bright">{text(insight)}</p>
+      {folded
+        ? <button type="button" onClick={() => setExpanded(false)} aria-expanded className="flex w-full items-start gap-2 text-left text-sm text-hextech-text-bright"><ChevronUp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-low" aria-hidden /><span className="min-w-0">{text(insight)}</span></button>
+        : <p className="text-sm text-hextech-text-bright">{text(insight)}</p>}
       {insight.action?.type === 'objective' && (
         <p className="text-[11px] text-hextech-gold">{t('assistant.actions.objective', { objective: objectiveLabel(insight.action.objectiveId) })}</p>
       )}
@@ -227,7 +257,7 @@ function InsightBlock({
               className="flex items-center gap-1 rounded border border-hextech-border px-2 py-0.5 text-[11px] text-hextech-text hover:border-hextech-gold/50 hover:text-hextech-gold-bright"
               onClick={() => navigate(g.reviewed ? `/history` : `/review?gameId=${g.id}`)}
             >
-              <span className={g.win ? 'text-hextech-green' : 'text-[#E24C3A]'}>{g.win ? 'W' : 'L'}</span>
+              {(() => { const o = outcomeOf(g); return <span className={o === 'win' ? 'text-hextech-green' : o === 'loss' ? 'text-[#E24C3A]' : 'text-ink-low'} title={outcomeTitle(t, o)}>{o === 'win' ? 'W' : o === 'loss' ? 'L' : outcomeShort(t, o)}</span> })()}
               <ChampName id={g.champion} size={16} /> · {fmtDate(g.endedAt)}
             </button>
           ))}
@@ -237,68 +267,8 @@ function InsightBlock({
   )
 }
 
-/**
- * The development plans the staff gave me (Coaching › Joueurs, the Management dashboard's DevPlanCard), one per group
- * that has one: the axes, my progress on each, and the 1:1 notes. Shown only when a group has a plan for me.
- */
-function StaffPlans({ splitCheckins = false }: { /** Audit v2 (07/12, ≥ 1600 px one view): the 1:1 notes as their own card, so the columns balance. */ splitCheckins?: boolean } = {}) {
-  const { t, i18n } = useTranslation()
-  const { groups, myUserId, nameOf } = useCollab()
-  const [plans, setPlans] = useState<Array<{ groupId: string; plan: DevPlan }>>([])
-  const withPlan = plans.map((p) => p.groupId)
-  const ids = groups.map((g) => g.id).join(',')
-
-  const load = useCallback(() => {
-    if (!myUserId || !ids || !window.api.devPlanGetMine) { setPlans([]); return () => {} }
-    let alive = true
-    void Promise.all(ids.split(',').map((id) => window.api.devPlanGetMine(id).then((p) => (p ? { groupId: id, plan: p as DevPlan } : null)).catch(() => null)))
-      .then((found) => { if (alive) setPlans(found.filter((x): x is { groupId: string; plan: DevPlan } => !!x)) })
-    return () => { alive = false }
-  }, [ids, myUserId])
-  useEffect(() => load(), [load])
-
-  if (!myUserId || withPlan.length === 0) return null
-  const date = (iso: string) => new Date(iso).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' })
-  const cards = (
-    <section aria-label={t('plan.staff.title')} className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
-      {withPlan.map((groupId) => {
-        const group = groups.find((g) => g.id === groupId)
-        return (
-          <DevPlanCard
-            key={groupId}
-            groupId={groupId}
-            playerId={myUserId}
-            mode="player"
-            hideCheckins={splitCheckins}
-            meta={(plan: DevPlan) => {
-              const last = [...plan.checkins].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-              const author = plan.createdByName || (plan.createdBy ? nameOf(plan.createdBy) : null)
-              return [
-                author ? t('plan.staff.givenBy', { name: author, group: group?.name ?? '—' }) : t('plan.staff.fromGroup', { group: group?.name ?? '—' }),
-                t('plan.staff.updated', { date: date(plan.updatedAt) }),
-                last?.createdBy ? t('plan.staff.lastNote', { name: nameOf(last.createdBy), date: date(last.createdAt) }) : null,
-              ].filter(Boolean).join(' · ')
-            }}
-          />
-        )
-      })}
-    </section>
-  )
-  if (!splitCheckins) return cards
-  // 10/12: the 1:1 notes come first, so they close the shorter column and the tall plan card (its axes now carry a
-  // composer each) starts the next one: the columns end level at 1440 and 1920.
-  return (
-    <>
-      {plans.map(({ groupId, plan }) => (
-        <Card key={`checkins-${groupId}`} className="p-4 xl:col-start-2 xl:row-start-1"><CheckinSection planId={plan.id} checkins={plan.checkins} locale={i18n.language} mode="player" onAdded={() => { load() }} /></Card>
-      ))}
-      {cards}
-    </>
-  )
-}
-
-/** § 18.5 L2: the objectives my coach gave me — assigned ones, and mine for the coming team sessions. */
-function CoachGoals() {
+/** § 18.5 L2: my objectives for the coming team sessions (the assigned ones: AssignedObjectivesCard). */
+function SessionGoals() {
   const { t, i18n } = useTranslation()
   const fundamentals = useLocalizedFundamentals()
   const label = (id: string) => fundamentals.flatMap((c) => c.fundamentals).find((f) => f.id === id)?.label ?? id
@@ -310,7 +280,6 @@ function CoachGoals() {
   }, [])
   return (
     <>
-      <AssignedObjectivesCard />
       {sessions.length > 0 && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">{t('plan.coachGoals')}</CardTitle></CardHeader>

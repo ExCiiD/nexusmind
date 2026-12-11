@@ -1136,6 +1136,8 @@ export function registerRecordingHandlers() {
         champion: rec.game.champion,
         opponentChampion: rec.game.opponentChampion,
         win: rec.game.win,
+        // 11/12: the view tells a custom Riot never returned (`live_…`, no result) from a defeat (src/lib/gameResult.ts).
+        matchId: rec.game.matchId,
         kills: rec.game.kills,
         deaths: rec.game.deaths,
         assists: rec.game.assists,

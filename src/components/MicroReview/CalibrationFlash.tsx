@@ -25,6 +25,8 @@ export function CalibrationFlash({ initialStatus = null }: { initialStatus?: Cal
   const [busy, setBusy] = useState<MistakeFamily | null>(null)
   const [result, setResult] = useState<CalibrationResult | null>(null)
   const [hidden, setHidden] = useState(false)
+  // Revue UX (DECISIONS 11/12): one line until the player chooses to answer; the 4 answers open on click.
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (initialStatus) return
@@ -40,6 +42,17 @@ export function CalibrationFlash({ initialStatus = null }: { initialStatus?: Cal
   }
 
   const entry = result?.topTagSlug ? codexFor(result.topTagSlug, role, null) : null
+
+  if (!open && !result) {
+    return (
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule pb-3" data-testid="calibration-flash">
+        <h2 className="t-section">{t('calibration.title')}</h2>
+        <p className="min-w-0 flex-1 text-sm text-ink-low">{t('calibration.due', { count: status.gamesSinceLast })}</p>
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="calibration-open">{t('calibration.answer')}</Button>
+        <button className="text-[11px] text-hextech-text-dim hover:text-hextech-text" onClick={() => setHidden(true)}>{t('calibration.later')}</button>
+      </section>
+    )
+  }
 
   return (
     <section className="border-b border-rule pb-4" data-testid="calibration-flash">

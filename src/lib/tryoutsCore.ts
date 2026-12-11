@@ -18,7 +18,8 @@ import type {
 const isMissing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === '42703' || e?.code === 'PGRST202' || e?.code === '42883'
 
 /** RPC errors raised by the migration's functions, passed through as the message. */
-const RPC_CODES = ['FORBIDDEN', 'NOT_FOUND', 'DUPLICATE', 'LIMIT', 'INVALID', 'NOT_MATCHING', 'ALREADY_MERGED', 'NOT_MERGED', 'OWNER_FIXED', 'NO_ROLE', 'ONE_OWNER'] as const
+// GROUP_FULL (20261212100000): a group's cap reached (8 players, 5 staff, 5 tryouts), on any roster write.
+const RPC_CODES = ['GROUP_FULL', 'FORBIDDEN', 'NOT_FOUND', 'DUPLICATE', 'LIMIT', 'INVALID', 'NOT_MATCHING', 'ALREADY_MERGED', 'NOT_MERGED', 'OWNER_FIXED', 'NO_ROLE', 'ONE_OWNER'] as const
 function rpcFail(error: { message: string; code?: string }, fallback: string): never {
   if (isMissing(error)) throw new Error('NOT_AVAILABLE')
   for (const code of RPC_CODES) if (error.message?.includes(code)) throw new Error(code)

@@ -115,7 +115,7 @@ export function ManagementPage() {
             )}
             {tab === 'mySpace' && group && (
               <PanelErrorBoundary key={`mySpace-${k}`} label="My space">
-                <MySpaceTab group={group} myUserId={myUserId} nameOf={nameOf} />
+                <MySpaceTab group={group} myUserId={myUserId} />
               </PanelErrorBoundary>
             )}
             {tab === 'overview' && (

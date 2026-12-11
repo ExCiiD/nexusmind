@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChampName } from '@/components/ChampName'
 import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
@@ -24,12 +25,15 @@ const signed = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Ma
  * the number always written, the bar only to compare (Tufte). Each view hides itself without data and says why when it
  * is a data limit (no group, no timeline), never an invented line.
  */
-/** The season views' data (Stats nuit) for the filters, with the active group's member names; undefined while loading. */
-export function useStatsNight(queue: ProgressQueue, patch: string | null) {
+/**
+ * The season views' data (Stats nuit) for the filters, with the active group's member names; undefined while loading.
+ * `role` (Riot position) narrows the games (11/12, the Champions role filter); omitted, every role.
+ */
+export function useStatsNight(queue: ProgressQueue, patch: string | null, role: string | null = null) {
   const collab = useCollab()
   const stored = useActiveGroupStore((s) => s.groupId)
   const group = resolveActiveGroup(collab.groups, stored)
-  const query: StatsNightQuery = { queue, patch, groupId: group?.id ?? null }
+  const query: StatsNightQuery = { queue, patch, groupId: group?.id ?? null, ...(role ? { role } : {}) }
   const q = useCachedQuery<StatsNight | null>(`stats-night:${JSON.stringify(query)}`, async () => {
     const api = window.api as unknown as { statsNightGet?: (q?: StatsNightQuery) => Promise<StatsNight> }
     return api.statsNightGet ? api.statsNightGet(query) : null
@@ -50,11 +54,18 @@ export function useEngineFigures(queue: ProgressQueue) {
   return figures && figures.games > 0 ? figures : figures === undefined ? undefined : null
 }
 
-function Heading({ id, title, hint }: { id: string; title: string; hint?: string }) {
-  return (
-    <div className="mb-2">
+function Heading({ id, title, hint, action }: { id: string; title: string; hint?: string; action?: ReactNode }) {
+  const text = (
+    <>
       <h2 id={id} className="t-section">{title}</h2>
       {hint && <p className="mt-0.5 text-sm text-ink-low">{hint}</p>}
+    </>
+  )
+  if (!action) return <div className="mb-2">{text}</div>
+  return (
+    <div className="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0">{text}</div>
+      {action}
     </div>
   )
 }
@@ -73,13 +84,18 @@ function RateCell({ line }: { line: Pick<PerfLine, 'winRate' | 'games'> }) {
   )
 }
 
-/** The champion pool, one table (Lot 16): the season pool with the deaths per game of the insights pool. */
-export function PoolView({ night, deaths }: { night: StatsNight; deaths?: Map<string, number> }) {
+/**
+ * The champion pool, one table (Lot 16): the season pool with the deaths per game of the insights pool. `action` sits
+ * on the heading's right (the role filter); with `emptyText` an empty pool keeps its heading and says why.
+ */
+export function PoolView({ night, deaths, action, emptyText }: { night: StatsNight | null; deaths?: Map<string, number>; action?: ReactNode; emptyText?: string }) {
   const { t } = useTranslation()
-  if (night.pool.length === 0) return null
+  const pool = night?.pool ?? []
+  if (pool.length === 0 && !emptyText) return null
   return (
     <section aria-labelledby="ss-pool">
-      <Heading id="ss-pool" title={t('statsSeason.pool.title')} hint={t('statsSeason.pool.hint')} />
+      <Heading id="ss-pool" title={t('statsSeason.pool.title')} hint={t('statsSeason.pool.hint')} action={action} />
+      {pool.length === 0 ? <p className="text-sm text-ink-low">{emptyText}</p> : (<>
       <DataTable>
         <caption className="sr-only">{t('statsSeason.pool.title')}</caption>
         <thead><tr>
@@ -87,11 +103,12 @@ export function PoolView({ night, deaths }: { night: StatsNight; deaths?: Map<st
           <Th align="right">KDA</Th><Th align="right">CS/min</Th><Th align="right">{t('statsInsights.pool.deaths')}</Th><Th align="right">{t('statsSeason.col.score')}</Th><Th>{t('statsSeason.col.trend')}</Th>
         </tr></thead>
         <tbody>
-          {night.pool.slice(0, 12).map((c) => {
+          {pool.slice(0, 12).map((c) => {
             const w = trendWord(c.trend)
             return (
               <Tr key={c.champion}>
-                <Td strong><ChampName id={c.champion} /></Td>
+                {/* 11/12: the name beside the icon (the pool's rows had only the icon). */}
+                <Td strong><ChampName id={c.champion} inline /></Td>
                 <Td numeric>{c.games}</Td>
                 <Td numeric><RateCell line={c} /></Td>
                 <Td numeric>{c.kda == null ? '—' : nf(c.kda, 2)}</Td>
@@ -104,7 +121,8 @@ export function PoolView({ night, deaths }: { night: StatsNight; deaths?: Map<st
           })}
         </tbody>
       </DataTable>
-      {night.pool.some((c) => c.games < MIN_N) && <p className="mt-2 text-xs text-ink-low">{t('statsSeason.smallSample', { min: MIN_N })}</p>}
+      {pool.some((c) => c.games < MIN_N) && <p className="mt-2 text-xs text-ink-low">{t('statsSeason.smallSample', { min: MIN_N })}</p>}
+      </>)}
     </section>
   )
 }

@@ -18,6 +18,8 @@ import { useUserStore } from '@/store/useUserStore'
 import { cn } from '@/lib/utils'
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/data-state'
 import { wrText } from '@/lib/winrate'
+import { outcomeCounts } from '@/lib/gameResult'
+import { outcomeChip, outcomeOf, outcomeShort, outcomeTitle } from '@/lib/gameOutcomeView'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { HISTORY_KEY, fetchHistory } from '@/lib/pageQueries'
 import { invalidateCached } from '@/lib/queryCache'
@@ -380,7 +382,11 @@ function HistoryList() {
             {availableAccounts.map((name) => <Chip key={name} active={selectedAccounts !== null && selectedAccounts.includes(name)} onClick={() => toggleAccount(name)}>{name}</Chip>)}
           </>
         )}
-        <span className="ml-auto text-sm tabular-nums text-ink-low">{t('history.filters.total', { count: filteredGames.length, wins: filteredGames.filter((g) => g.win).length, losses: filteredGames.filter((g) => !g.win).length })}</span>
+        <span className="ml-auto text-sm tabular-nums text-ink-low">{(() => {
+          // 11/12: a custom Riot never returned and a remake are neither V nor D (gameResult.ts).
+          const c = outcomeCounts(filteredGames)
+          return <>{t('history.filters.total', { count: filteredGames.length, wins: c.wins, losses: c.losses })}{c.noResult > 0 && <> · {t('gameResult.noResult', { count: c.noResult })}</>}</>
+        })()}</span>
       </div>
 
       {/* Pagination header */}
@@ -463,7 +469,7 @@ function HistoryGameRow({ game, team, sheetPath, onReview, onDetails, onDeleted 
   const cspm = game.duration > 0 ? game.cs / (game.duration / 60) : 0
   return (
     <Tr className={team ? TEAM_ROW : undefined} data-team-game={team || undefined}>
-      <Td className={cn('w-12', team && TEAM_EDGE)}><span className={cn('inline-flex h-5 w-5 items-center justify-center rounded border font-mono text-xs font-bold', game.win ? 'border-win/60 text-win' : 'border-fatale/60 text-fatale')} title={game.win ? t('scoreBand.win') : t('scoreBand.loss')}>{game.win ? t('history.win') : t('history.loss')}</span></Td>
+      <Td className={cn('w-12', team && TEAM_EDGE)}>{(() => { const o = outcomeOf(game); return <span className={cn('inline-flex h-5 w-5 items-center justify-center rounded border font-mono text-xs font-bold', outcomeChip(o))} title={outcomeTitle(t, o)} data-outcome={o}>{o === 'win' ? t('history.win') : o === 'loss' ? t('history.loss') : outcomeShort(t, o)}</span> })()}</Td>
       {/* Under 1280 px the lane reads short (JGL), so the account name reads whole. */}
       <Td strong className="max-w-[12rem]"><span className="flex min-w-0 items-baseline gap-2"><span className="min-w-0 shrink truncate"><ChampName id={game.champion} /></span><span className="shrink-0 text-xs font-normal text-ink-low"><span className="hidden xl:inline">{laneLabel(game.role)}</span><span className="xl:hidden" title={laneLabel(game.role) ?? undefined}>{ROLE_LABELS[game.role] ?? laneLabel(game.role)}</span></span>{game.partialReplay && <PartialBadge className="shrink-0" />}{game.accountName && <span className="max-w-[4.5rem] shrink-0 truncate text-xs font-normal text-ink-low" title={game.accountName}>{game.accountName}</span>}</span></Td>
       <Td numeric strong>{formatKDA(game.kills, game.deaths, game.assists)}</Td>
@@ -548,7 +554,8 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
   const { session, games, auto, team, kind } = group
   const fundamental = useLocalizedFundamental(session?.objectiveId ?? '')
   const written = session ? parseObjectives(session.customObjectives) : []
-  const wins = games.filter((g) => g.win).length
+  // 11/12: customs without a Riot result and remakes are out of the V – D and the rate (gameResult.ts).
+  const { wins, losses, winrate } = outcomeCounts(games)
   const reviewed = games.filter((g) => levelOfGame(g) === 'complete').length
   const date = fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'short' })
   const title = team
@@ -556,7 +563,7 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
     : auto
     ? t('history.group.auto', { date: fmtDate(group.day + 'T12:00:00', { day: 'numeric', month: 'numeric' }) })
     : fundamental?.label || written.map((o) => o.text).join(' · ') || t('history.group.session')
-  const rate = games.length > 0 ? Math.round((wins / games.length) * 100) : 0
+  const rate = winrate ?? 0
   return (
     <tr className={cn('border-t border-rule', selected && 'bg-raised', kind === 'team' && 'border-t-2 border-t-brand')} data-group-kind={kind}>
       <td colSpan={10} className={cn('px-2 py-2', kind === 'team' ? cn(TEAM_HEAD, TEAM_EDGE) : 'bg-surface')}>
@@ -569,10 +576,10 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
             {kind === 'team' && groupName && <span className="shrink-0 text-sm font-semibold text-brand">{groupName}</span>}
             <span className="truncate text-sm font-semibold text-ink-hi">{title}</span>
           </button>
-          {kind === 'team' && <span className="font-condensed text-[17px] font-bold tabular-nums text-ink-hi" aria-label={t('history.group.series', { wins, losses: games.length - wins })}>{wins} – {games.length - wins}</span>}
+          {kind === 'team' && <span className="font-condensed text-[17px] font-bold tabular-nums text-ink-hi" aria-label={t('history.group.series', { wins, losses })}>{wins} – {losses}</span>}
           <span className="text-xs text-ink-low">{date}</span>
           <span className="text-xs tabular-nums text-ink">{t('history.group.reviewProgress', { done: reviewed, total: games.length })}</span>
-          {kind !== 'team' && games.length > 0 && <span className="text-xs tabular-nums text-ink">{wins} V · {games.length - wins} D <span className={cn('ml-1', wrText(rate, games.length))}>{rate} %</span></span>}
+          {kind !== 'team' && games.length > 0 && <span className="text-xs tabular-nums text-ink">{wins} V · {losses} D {winrate !== null && <span className={cn('ml-1', wrText(rate, wins + losses))}>{rate} %</span>}</span>}
           {kind !== 'team' && <span aria-hidden className="relative hidden h-1.5 w-16 bg-rule sm:block"><span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${games.length ? Math.round((reviewed / games.length) * 100) : 0}%` }} /></span>}
           {group.inTeam.length > 0 && (
             <span className="flex items-center gap-1 text-xs text-ink-low">
@@ -599,7 +606,7 @@ function SessionGroupHeader({ group, open, onToggle, selected, onSelect, onDelet
                 objectiveId: session.objectiveId, subObjective: session.subObjective, customNote: session.customNote, date: session.date,
                 wins: session.wins, losses: session.losses, gamesPlayed: session.gamesPlayed, avgKDA: session.avgKDA, avgCSPerMin: session.avgCSPerMin,
                 objectiveSuccessRate: session.objectiveSuccessRate, aiSummary: session.aiSummary, sessionConclusion: session.sessionConclusion,
-                games: session.games.map((g) => ({ champion: g.champion, opponentChampion: g.opponentChampion, win: g.win, kills: g.kills, deaths: g.deaths, assists: g.assists, cs: g.cs, visionScore: g.visionScore, duration: g.duration, gameEndAt: g.gameEndAt,
+                games: session.games.map((g) => ({ champion: g.champion, opponentChampion: g.opponentChampion, win: g.win, matchId: g.matchId, kills: g.kills, deaths: g.deaths, assists: g.assists, cs: g.cs, visionScore: g.visionScore, duration: g.duration, gameEndAt: g.gameEndAt,
                   review: g.review ? { kpiScores: g.review.kpiScores, freeText: g.review.freeText, aiSummary: g.review.aiSummary, timelineNotes: g.review.timelineNotes } : null })),
               }} />
             )}

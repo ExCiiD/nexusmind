@@ -21,7 +21,8 @@ import { useSeriesList } from './useExternal'
 import { bandOf, clockOf, decisive, gameRows, seriesScore, teamTagOf } from './externalView'
 import { useExternalImport, useRoflDropZone } from './useExternalImport'
 
-export function ExternalReplaysPage() {
+/** `embedded`: inside Revue › Externes (Revue UX 11/12), under the hub title: a smaller header, no top padding. */
+export function ExternalReplaysPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const { list, views, reload } = useSeriesList()
   const [params, setParams] = useSearchParams()
@@ -48,13 +49,15 @@ export function ExternalReplaysPage() {
   )
 
   return (
-    <div className="relative flex w-full flex-col gap-3 py-3 lg:h-full" data-testid="external-page" {...zone.props}>
+    <div className={`relative flex w-full flex-col gap-3 lg:h-full ${embedded ? '' : 'py-3'}`} data-testid="external-page" {...zone.props}>
       {zone.over && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-brand bg-ground/85" aria-hidden>
           <p className="text-[16px] font-semibold text-ink-hi">{t('external.drop.page')}</p>
         </div>
       )}
-      <PageHeader title={t('external.title')} subtitle={t('external.subtitle')}>{importBtn}</PageHeader>
+      {embedded
+        ? <div className="flex shrink-0 items-center gap-3"><p className="min-w-0 flex-1 truncate text-sm text-ink-low">{t('external.subtitle')}</p>{importBtn}</div>
+        : <PageHeader title={t('external.title')} subtitle={t('external.subtitle')}>{importBtn}</PageHeader>}
       {list == null ? <Loader2 className="h-5 w-5 animate-spin text-brand" /> : list.length === 0 ? (
         <EmptyIntro onImport={() => { void importer.start() }} busy={importer.busy} />
       ) : (

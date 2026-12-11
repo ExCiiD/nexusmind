@@ -63,9 +63,9 @@ function fakeTimers() {
 /** The existing tests: channels open at once, no jitter (retryDelay(n, 0.5) = RETRY_DELAYS_MS[n]). */
 const SYNC = { joinSpacingMs: 0, random: () => 0.5 }
 
-/** Confirms every channel of the user and these groups (core and shared sets). */
+/** Confirms every channel of the user and these groups (core, shared and draftlib sets). */
 const confirmAll = (f: ReturnType<typeof fakeClient>, groups: string[]) => {
-  for (const n of [`user:${UID}`, `user-shared:${UID}`, ...groups.flatMap((g) => [`group:${g}`, `group-shared:${g}`])]) f.confirm(n)
+  for (const n of [`user:${UID}`, `user-shared:${UID}`, ...groups.flatMap((g) => [`group:${g}`, `group-shared:${g}`, `group-draftlib:${g}`])]) f.confirm(n)
 }
 
 describe('realtime channels plan', () => {
@@ -74,6 +74,7 @@ describe('realtime channels plan', () => {
     expect(plan.map((p) => p.name)).toEqual([
       `user:${UID}`, `group:${G1}`, `group:${G2}`,
       `user-shared:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`,
+      `group-draftlib:${G1}`, `group-draftlib:${G2}`,
     ])
     expect(plan[0].tables).toEqual([
       { table: 'notifications', topic: 'notifications', filter: `user_id=eq.${UID}` },
@@ -81,7 +82,7 @@ describe('realtime channels plan', () => {
       { table: 'team_session_reviews', topic: 'team_session_reviews' },
     ])
     expect(plan[1].tables.map((t) => [t.table, t.filter])).toEqual([
-      ['team_sessions', `group_id=eq.${G1}`], ['calendar_events', `group_id=eq.${G1}`], ['announcements', `group_id=eq.${G1}`],
+      ['team_sessions', `group_id=eq.${G1}`], ['calendar_events', `group_id=eq.${G1}`],
     ])
   })
 
@@ -100,12 +101,15 @@ describe('realtime channels plan', () => {
     expect(user.tables.find((t) => t.table === 'groups')).toEqual({ table: 'groups', topic: 'members' })
     expect(user.tables.filter((t) => !t.filter).map((t) => t.table)).toEqual(expect.arrayContaining(['groups', 'team_session_games', 'team_session_attendance', 'vod_review_comments', 'calendar_event_attendees']))
     // Core channels unchanged: an app before the shared migration keeps them.
-    expect(plan.find((p) => p.name === `group:${G1}`)!.tables.map((t) => t.table)).toEqual(['team_sessions', 'calendar_events', 'announcements'])
+    expect(plan.find((p) => p.name === `group:${G1}`)!.tables.map((t) => t.table)).toEqual(['team_sessions', 'calendar_events'])
   })
 
-  it('channel count: 2 + 2 per group, the same bindings count whatever the group', () => {
+  it('channel count: 2 + 3 per group (lot 7: draftlib), the same bindings count whatever the group', () => {
     expect(planChannels(UID, [])).toHaveLength(2)
-    expect(planChannels(UID, [G1, G2])).toHaveLength(6)
+    expect(planChannels(UID, [G1, G2])).toHaveLength(8)
+    expect(planChannels(UID, [G1]).find((p) => p.name === `group-draftlib:${G1}`)!.tables).toEqual([
+      { table: 'draft_answers', topic: 'team', filter: `group_id=eq.${G1}` }, { table: 'draft_compositions', topic: 'team', filter: `group_id=eq.${G1}` },
+    ])
     const bindings = (gids: string[]) => planChannels(UID, gids).reduce((n, p) => n + p.tables.length * 2, 0)
     expect(bindings([G1, G2]) - bindings([G1])).toBe(bindings([G1]) - bindings([]))
   })
@@ -133,9 +137,12 @@ describe('realtime channels plan', () => {
       const list = sql.slice(start, sql.indexOf(' loop', start))
       return [...new Set([...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))].sort()
     }
-    expect(tablesOf('migrations/20261120130207_realtime_publication.sql')).toEqual(publishedTables('core'))
+    // 11/12: `announcements` left the publication with its table (migration 20261211160000_drop_announcements.sql).
+    expect(tablesOf('migrations/20261120130207_realtime_publication.sql').filter((t) => t !== 'announcements')).toEqual(publishedTables('core'))
     expect(tablesOf('migrations/20261129120000_realtime_shared_team_data.sql')).toEqual(publishedTables('shared'))
     expect(tablesOf('rollback/20261129120000_rollback.sql')).toEqual(publishedTables('shared'))
+    expect(tablesOf('migrations/20261216000000_draft_answers.sql')).toEqual(publishedTables('draftlib'))
+    expect(tablesOf('rollback/20261216000000_rollback.sql')).toEqual(publishedTables('draftlib'))
   })
 
   it('every table has a scope that can be filtered or is RLS-only, and a group table names its column', () => {
@@ -163,8 +170,8 @@ describe('realtime channels plan', () => {
   })
 
   it('maps a change to a light event', () => {
-    expect(toRealtimeEvent('announcements', 'announcements', { eventType: 'UPDATE', new: { id: 'a1', group_id: G1, body: 'secret text' } }))
-      .toEqual({ topic: 'announcements', table: 'announcements', event: 'UPDATE', groupId: G1, id: 'a1' })
+    expect(toRealtimeEvent('team_sessions', 'team_sessions', { eventType: 'UPDATE', new: { id: 's1', group_id: G1, title: 'secret text' } }))
+      .toEqual({ topic: 'team_sessions', table: 'team_sessions', event: 'UPDATE', groupId: G1, id: 's1' })
     expect(toRealtimeEvent('calendar_event_responses', 'calendar', { eventType: 'INSERT', new: { event_id: 'e1', user_id: UID } }))
       .toMatchObject({ id: 'e1', groupId: null, event: 'INSERT' })
   })
@@ -196,6 +203,8 @@ describe('realtime hub', () => {
     expect(hub.isLive()).toBe(false) // the shared set is not confirmed yet
     f.confirm(`user-shared:${UID}`)
     f.confirm(`group-shared:${G1}`)
+    expect(hub.isLive()).toBe(false) // the draftlib set (lot 7) is not confirmed yet
+    f.confirm(`group-draftlib:${G1}`)
     expect(hub.isLive()).toBe(true)
     expect(statuses).toEqual(['connecting', 'live'])
   })
@@ -220,7 +229,7 @@ describe('realtime hub', () => {
 
     t.advance(FALLBACK_POLL_MS)
     const polls = events.filter((e) => e.event === 'POLL')
-    expect(polls.map((e) => e.topic).sort()).toEqual(['announcements', 'calendar', 'team_sessions'])
+    expect(polls.map((e) => e.topic).sort()).toEqual(['calendar', 'team_sessions'])
     expect(polls.every((e) => e.groupId === G1)).toBe(true)
 
     events.length = 0
@@ -229,7 +238,7 @@ describe('realtime hub', () => {
     // The fallback poll just ran: the catch-up waits for the end of its minute (incident 30/11), none is lost.
     expect(events.filter((e) => e.event === 'POLL')).toHaveLength(0)
     t.advance(POLL_MIN_INTERVAL_MS)
-    expect(events.filter((e) => e.event === 'POLL')).toHaveLength(3) // catch-up of the outage
+    expect(events.filter((e) => e.event === 'POLL')).toHaveLength(2) // catch-up of the outage
     events.length = 0
     t.advance(FALLBACK_POLL_MS * 3)
     expect(events).toHaveLength(0) // no more polling once live
@@ -246,6 +255,7 @@ describe('realtime hub', () => {
     f.confirm(`group:${G1}`)
     f.confirm(`user-shared:${UID}`)
     f.confirm(`group-shared:${G1}`)
+    f.confirm(`group-draftlib:${G1}`)
     expect(hub.isLive()).toBe(false)
     expect(hub.status()).toBe('fallback')
     expect(statuses).not.toContain('live')
@@ -338,8 +348,8 @@ describe('realtime hub', () => {
     const hub = createRealtimeHub(f.client, { onEvent: () => {}, timers: fakeTimers().timers, ...SYNC })
     hub.start(UID, [G1])
     hub.setGroups([G1, G2])
-    expect(hub.channels().sort()).toEqual([`group:${G1}`, `group:${G2}`, `user:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`, `user-shared:${UID}`].sort())
-    expect(f.channels).toHaveLength(6)
+    expect(hub.channels().sort()).toEqual([`group:${G1}`, `group:${G2}`, `user:${UID}`, `group-shared:${G1}`, `group-shared:${G2}`, `user-shared:${UID}`, `group-draftlib:${G1}`, `group-draftlib:${G2}`].sort())
+    expect(f.channels).toHaveLength(8)
     hub.setGroups([G2])
     expect(f.channels.find((c) => c.name === `group:${G1}`)!.removed).toBe(true)
     expect(hub.channels()).not.toContain(`group:${G1}`)

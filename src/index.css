@@ -412,6 +412,18 @@ h2:not(.font-sans):not([class*='text-']) { font-size: 1.25rem; line-height: 1.62
   .nav-section:hover > .nav-rule::after { animation: nav-glint 360ms cubic-bezier(0.23, 1, 0.32, 1) 1; }
   .nav-section:hover > .nav-rule .nav-rule-gem { transform: scale(1.18); background: color-mix(in srgb, var(--series-gold) 40%, var(--sidebar-bg, var(--bg))); }
 }
+/* Revue UX (11/12): the sidebar never scrolls — on short windows its titles and rules tighten (entries: Sidebar.tsx). */
+@media (max-height: 960px) {
+  .nav-section-title { margin-bottom: 2px; line-height: 16px; }
+  .nav-rule { margin: 2px 4px; }
+}
+@media (max-height: 800px) {
+  .nav-section-title { margin-bottom: 1px; font-size: 12px; line-height: 15px; }
+  .nav-rule { height: 11px; margin: 1px 4px; }
+  .nav-rule::before { inset: 5px 0 auto 0; }
+  .nav-rule::after { inset: 4px auto auto 0; }
+  .nav-rule-gem { top: 1px; }
+}
 @keyframes nav-glint {
   0% { opacity: 0; transform: translateX(-100%); }
   25% { opacity: 1; }

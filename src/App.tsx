@@ -17,7 +17,6 @@ import { StaffXpToasts } from '@/components/xp/StaffXp'
 import { LevelUpDialog } from '@/components/art/LevelUpDialog'
 import { BackgroundJobsIndicator } from '@/components/BackgroundJobsIndicator'
 import { AutoSessionBubble } from '@/components/Session/AutoSessionBubble'
-import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
 import { WellbeingRecoveryPrompt } from '@/components/Wellbeing/WellbeingRecoveryPrompt'
 import { MatchupAutoImportToast } from '@/pages/Matchups/MatchupAutoImportToast'
@@ -59,12 +58,10 @@ const TeamSessionPage = lazy(() => import('@/pages/TeamSession/TeamSessionPage')
 // Lot 21 « Replays extérieurs » (desktop only: the web build has neither the route nor the menu entry).
 // Lot 23 « Garder en vidéo » (off while REPLAY_KEEP_ENABLED is false: the page then says so).
 const KeepPage = lazy(() => import('@/pages/Record/keep/KeepPage').then((m) => ({ default: m.KeepPage })))
-const ExternalReplaysPage = lazy(() => import('@/pages/External/ExternalReplaysPage').then((m) => ({ default: m.ExternalReplaysPage })))
 const ExternalSetup = lazy(() => import('@/pages/External/ExternalSetup').then((m) => ({ default: m.ExternalSetup })))
 const ExternalPdf = lazy(() => import('@/pages/External/ExternalPdf').then((m) => ({ default: m.ExternalPdf })))
 const ExternalSheet = lazy(() => import('@/pages/External/ExternalSheet').then((m) => ({ default: m.ExternalSheet })))
 const TeamSessionsPage = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.TeamSessionsPage })))
-const TeamMistakeLabPage = lazy(() => import('@/pages/TeamLab/TeamMistakeLabPage').then((m) => ({ default: m.TeamMistakeLabPage })))
 const IndividualRedirect = lazy(() => import('@/pages/TeamSessions/TeamSessionsPage').then((m) => ({ default: m.IndividualRedirect })))
 const SoloSessionSheetPage = lazy(() => import('@/pages/History/SoloSessionSheetPage').then((m) => ({ default: m.SoloSessionSheetPage })))
 const PlayerSheetPage = lazy(() => import('@/pages/TeamSessions/PlayerSheetPage').then((m) => ({ default: m.PlayerSheetPage })))
@@ -141,8 +138,10 @@ export function App() {
             <Route path="/team-space" element={<PanelErrorBoundary label="Team Lobby page"><TeamSpacePage /></PanelErrorBoundary>} />
             <Route path="/coaching" element={<PanelErrorBoundary label="Coaching page"><CoachingPage /></PanelErrorBoundary>} />
             <Route path="/team-sessions" element={<PanelErrorBoundary label="Team sessions"><TeamSessionsPage /></PanelErrorBoundary>} />
-            <Route path="/team-lab" element={<PanelErrorBoundary label="Team mistake lab"><TeamMistakeLabPage /></PanelErrorBoundary>} />
-            <Route path="/external" element={<PanelErrorBoundary label="External replays"><ExternalReplaysPage /></PanelErrorBoundary>} />
+            {/* Revue UX (DECISIONS 11/12): the Team Mistake Lab is Stats collectives › Erreurs d'équipe, the outside
+                replays are Revue › Externes; their old addresses lead there. */}
+            <Route path="/team-lab" element={<Navigate to="/team?tab=errors" replace />} />
+            <Route path="/external" element={<Navigate to="/review?tab=external&ext=rofl" replace />} />
             <Route path="/external/import/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSetup /></PanelErrorBoundary>} />
             <Route path="/external/:seriesId" element={<PanelErrorBoundary label="External replays"><ExternalSheet /></PanelErrorBoundary>} />
             <Route path="/external/:seriesId/pdf" element={<PanelErrorBoundary label="External replays"><ExternalPdf /></PanelErrorBoundary>} />
@@ -173,7 +172,6 @@ export function App() {
       {user && <BackgroundJobsIndicator />}
       {user && <PageCacheWarmup />}
       {user && <RealtimeCacheBridge />}
-      {user && <AnnouncementBubbleStack />}
       {user && <AutoSessionBubble />}
       {user && <TeamSessionBanner />}
       {user && <EndOfGamePrompt />}

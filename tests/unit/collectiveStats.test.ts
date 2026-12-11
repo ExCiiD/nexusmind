@@ -31,6 +31,17 @@ function game(daysAgo: number, win: boolean, source: DatedMatch['source'] = 'fle
   }
 }
 
+describe('remakes (11/12)', () => {
+  it('a remake under 5 min counts in neither the team KPIs nor the players', () => {
+    const remake = { ...game(2, false), durationSec: 150 }
+    const out = collectiveStats(members, [game(1, true), game(3, false), remake], { source: 'flex', period: '30d', minTogether: 3, now: NOW })
+    expect(out.team).toMatchObject({ games: 2, wins: 1, losses: 1 })
+    const agg = aggregateMatchLike({ id: 't', members: [...members] }, [game(1, true), remake], 3) as unknown as { players: Array<{ gamesPlayed: number }> }
+    expect(agg.players.length).toBeGreaterThan(0)
+    expect(agg.players.every((p) => p.gamesPlayed === 1)).toBe(true)
+  })
+})
+
 describe('windows', () => {
   it('30 j and the 30 j before; 7 j and the 7 j before; Split = the season, no previous', () => {
     expect(periodWindows('30d', NOW)).toEqual({ window: { from: NOW + 1 - 30 * DAY, to: NOW + 1 }, previous: { from: NOW + 1 - 60 * DAY, to: NOW + 1 - 30 * DAY } })

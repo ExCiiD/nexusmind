@@ -5,6 +5,7 @@ import { ChampName } from '@/components/ChampName'
 import type { InsightGame } from '@/lib/statsInsights'
 import { fmtDate, nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { outcomeOf, outcomeShort, outcomeText, outcomeTitle } from '@/lib/gameOutcomeView'
 import { useInsightGames } from './StatsInsightsTab'
 
 const kda = (g: InsightGame) => (g.deaths > 0 ? (g.kills + g.assists) / g.deaths : g.kills + g.assists)
@@ -59,7 +60,7 @@ export function StatsRecentGames({ className }: { className?: string }) {
               className={cn(COLS, 'h-8 w-full border-b border-rule text-left text-[13px] transition-colors hover:bg-raised/60')}>
               <span className="tabular-nums text-ink-low">{fmtDate(g.gameEndAt)}</span>
               <span className="flex min-w-0 items-center gap-2 truncate text-ink"><ChampName id={g.champion} size={20} inline /></span>
-              <span className={cn('font-semibold', g.win ? 'text-win' : 'text-fatale')}>{g.win ? t('teamSessions.winShort') : t('teamSessions.lossShort')}</span>
+              {(() => { const o = outcomeOf(g); return <span className={cn('font-semibold', outcomeText(o))} title={outcomeTitle(t, o)}>{o === 'win' ? t('teamSessions.winShort') : o === 'loss' ? t('teamSessions.lossShort') : outcomeShort(t, o)}</span> })()}
               <span className="text-right tabular-nums text-ink-hi">{g.kills} / <span className="text-fatale">{g.deaths}</span> / {g.assists}</span>
               <span className="text-right font-semibold tabular-nums text-ink-hi">{nf(kda(g), 2)}</span>
               <span className="text-right tabular-nums text-ink">{nf(g.cs / Math.max(g.duration / 60, 1), 1)}</span>

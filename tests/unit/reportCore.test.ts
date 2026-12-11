@@ -61,6 +61,24 @@ describe('computeTeamWeeklyReport', () => {
     expect(p.experimentVerdicts).toEqual([{ problemId: 'vision', verdict: 'improved' }])
   })
 
+  it('11/12 regression (suoma1 « 16 parties, 19 % »): live_ customs count as games, never as defeats; remakes are out', async () => {
+    const weekStartMs = new Date(`${WEEK_START}T00:00:00Z`).getTime()
+    const members = chain({ data: [{ user_id: 'p1', display_name: 'Mid' }], error: null })
+    const game = (id: string, matchId: string, win: boolean, duration = 1800) =>
+      ({ user_id: 'p1', table_name: 'Game', data: { id, matchId, win, duration, gameEndAt: weekStartMs + DAY } })
+    const syncRows = [
+      game('c1', 'EUW1_1', true), game('c2', 'EUW1_2', true), game('c3', 'EUW1_3', true),
+      game('c4', 'EUW1_4', false), game('c5', 'EUW1_5', false), game('c6', 'EUW1_6', false),
+      ...Array.from({ length: 10 }, (_, i) => game(`l${i}`, `live_${i}`, false)),
+      game('rmk', 'EUW1_7', false, 72),
+    ]
+    const sb = { from: vi.fn((t: string) => ({ group_members: members, sync_records: chain({ data: syncRows, error: null }), assigned_objectives: chain({ data: [], error: null }) }[t])) } as never
+    const [p] = (await computeTeamWeeklyReport(sb, 'g1', WEEK_START)).players
+    expect(p.gamesPlayed).toBe(16)
+    expect(p.decidedGames).toBe(6)
+    expect(p.winrate).toBe(50)
+  })
+
   it('throws on a read error', async () => {
     const sb = { from: vi.fn(() => chain({ data: null, error: { message: 'boom' } })) } as never
     await expect(computeTeamWeeklyReport(sb, 'g1', WEEK_START)).rejects.toThrow('boom')

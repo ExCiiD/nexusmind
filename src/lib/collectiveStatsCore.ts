@@ -14,6 +14,7 @@
 import { memberMatcher, type MemberAccount } from './memberMatch'
 import { aggregateMatchLike, type MatchLike } from './scoutingCore'
 import { normalizeRole } from './teamIdentity'
+import { REMAKE_MAX_SEC } from './gameResult'
 import { referenceMedian, type RankReferenceTable } from './rankReferenceCore'
 import type { SynergyPlayerStats } from './synergyStats'
 import { buildSessionCollective, type SessionCollective } from './teamCollectiveStatsCore'
@@ -220,6 +221,8 @@ export function teamKpis(members: readonly CollectiveMember[], matches: readonly
   const s = { games: 0, wins: 0, k: 0, d: 0, a: 0, gold: 0, dmg: 0, vision: 0, wp: 0, wk: 0, min: 0 }
   const sources: Record<GameSource, number> = { flex: 0, scrim: 0, tournament: 0 }
   for (const m of matches) {
+    // 11/12: remakes count nowhere (gameResult.ts), like the team session sheets.
+    if (m.durationSec > 0 && m.durationSec < REMAKE_MAX_SEC) continue
     const side = ourSide(m, match, minTogether)
     if (!side) continue
     s.games++

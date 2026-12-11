@@ -32,6 +32,7 @@ import { codexFor, dominantPhase } from '@/lib/microReview/codex'
 import { useUserStore } from '@/store/useUserStore'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
+import { outcomeOf, outcomeShort, outcomeTitle } from '@/lib/gameOutcomeView'
 import { championLabel } from '@/lib/statsInsights'
 import { EmptyState, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
@@ -508,7 +509,7 @@ function Inspector({ row, occ, moments, showAll, onShowAll, tiers, tierPicked, r
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs text-hextech-text-bright">
                   {championLabel(o.game.champion)}{o.game.opponentChampion ? ` vs ${championLabel(o.game.opponentChampion)}` : ''}
-                  <span className={cn('ml-1.5 text-[10px] font-semibold', o.game.win ? 'text-hextech-green' : 'text-hextech-red')}>{o.game.win ? t('mistakeLab.win') : t('mistakeLab.loss')}</span>
+                  {(() => { const r = outcomeOf(o.game); return <span className={cn('ml-1.5 text-[10px] font-semibold', r === 'win' ? 'text-hextech-green' : r === 'loss' ? 'text-hextech-red' : 'text-ink-low')} title={outcomeTitle(t, r)}>{r === 'win' ? t('mistakeLab.win') : r === 'loss' ? t('mistakeLab.loss') : outcomeShort(t, r)}</span> })()}
                 </span>
                 <span className="block truncate text-[10px] text-hextech-text-dim">{fmtDate(o.game.gameEndAt)}{o.note ? ` · ${localizeDetectedNote(o.note, t as Translate)}` : ''}</span>
                 {tiers && <span className="mt-1 block"><TierPill o={o} color={row.color} /></span>}

@@ -38,7 +38,7 @@ export function tryoutsErrorKey(err: unknown): string {
   const msg = (err as Error)?.message ?? ''
   const invalid = /INVALID_INPUT:(\w+)/.exec(msg)
   if (invalid) return `tryouts.errors.input_${invalid[1]}`
-  for (const code of ['DUPLICATE', 'LIMIT', 'FORBIDDEN', 'NOT_FOUND', 'NOT_AVAILABLE', 'NOT_MATCHING', 'ALREADY_MERGED', 'NOT_MERGED', 'NO_RIOT_ACCOUNT', 'INVALID_PLATFORM']) {
+  for (const code of ['GROUP_FULL', 'DUPLICATE', 'LIMIT', 'FORBIDDEN', 'NOT_FOUND', 'NOT_AVAILABLE', 'NOT_MATCHING', 'ALREADY_MERGED', 'NOT_MERGED', 'NO_RIOT_ACCOUNT', 'INVALID_PLATFORM']) {
     if (msg.includes(code)) return `tryouts.errors.${code}`
   }
   if (/rate.?limit|429/i.test(msg)) return 'tryouts.errors.rateLimited'

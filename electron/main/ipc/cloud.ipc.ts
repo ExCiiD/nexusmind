@@ -17,6 +17,7 @@ import * as access from '../../../src/lib/accessCore'
 import * as devadminCore from '../../../src/lib/devadminCore'
 import * as devadmin from '../cloud/devadmin'
 import * as teamLinks from '../../../src/lib/teamLinkCore'
+import * as accessRequests from '../../../src/lib/accessRequestsCore'
 
 const email = z.string().trim().toLowerCase().email().max(254)
 /** Supabase e-mail OTPs are 6 digits by default (configurable up to 10). */
@@ -135,6 +136,15 @@ export function registerCloudHandlers() {
     async (_e, groupId, userId) => { await me(); await teamLinks.removeTeamLinkSeat(getSupabase(), groupId, userId) })
   validatedHandle('devadmin:team-link-revoke', z.tuple([z.string().uuid()]),
     async (_e, groupId) => { await me(); return { revoked: await teamLinks.revokeTeamLink(getSupabase(), groupId) } })
+  // 11/12/2026 (DECISIONS 11/12): the beta access requests, admin only (the server checks app_admins + aal2). REAL writes, outside
+  // the DevAdmin « essai à blanc »: an open view makes the server refuse them. The invite link goes back once, never logged.
+  const requestStatus = z.enum(['new', 'invited', 'declined', 'spam'])
+  validatedHandle('devadmin:access-requests', z.tuple([requestStatus.nullable()]), async (_e, status) => { await me(); return accessRequests.listAccessRequests(getSupabase(), status) })
+  validatedHandle('devadmin:access-request-status', z.tuple([z.string().uuid(), requestStatus]),
+    async (_e, id, status) => { await me(); await accessRequests.setAccessRequestStatus(getSupabase(), id, status) })
+  validatedHandle('devadmin:access-request-invite', z.tuple([z.string().uuid()]),
+    async (_e, id) => { await me(); return accessRequests.inviteAccessRequest(getSupabase(), id) })
+  // 11/12/2026 (DECISIONS 11/12): the beta access requests, admin only (the server checks app_admins + aal2). REAL writes,
   // Cyber DA2: the second factor (TOTP) the server requires for the view. The QR and the secret go back to the renderer
   // only, never logged.
   validatedHandle('devadmin:mfa-status', z.tuple([]), async () => { await me(); return devadminCore.devAdminMfaStatus(getSupabase()) })

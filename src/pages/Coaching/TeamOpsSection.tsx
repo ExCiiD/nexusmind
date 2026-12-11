@@ -22,8 +22,7 @@ const NO_TASKS: Task[] = []
 interface Props { groups: Group[]; myUserId: string; nameOf: NameOf }
 
 /** E7 (docs/PLAN_GESTION_EQUIPE.md): assignable to-do tasks, shared
- *  desktop/web. Announcements moved into Planning in Phase 2 of the
- *  Planning rework (§9) — see AnnouncementBubbleStack.tsx. */
+ *  desktop/web. */
 export function TeamOpsSection({ groups, myUserId, nameOf }: Props) {
   const { t } = useTranslation()
   const groupId = groups[0]?.id ?? null

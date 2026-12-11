@@ -11,7 +11,7 @@
  * (`assistant.rules.<id>.v1..vN` in en.json / fr.json). No code change.
  */
 
-import { mean, roleBucket, type GameFeatures, type Metric, type MetricStats, type PlayerContext } from './features'
+import { mean, roleBucket, withResult, type GameFeatures, type Metric, type MetricStats, type PlayerContext } from './features'
 
 export type Moment = 'post_game' | 'session' | 'weekly'
 export type Op = '>=' | '<=' | '>' | '<' | '=='
@@ -843,7 +843,8 @@ export function evaluateCondition(c: Condition, ctx: PlayerContext, target: Eval
       const personalKda = mean(kdas)
       if (personalKda == null) return { ok: false, evidence: {} }
       const perChampion = new Map<string, GameFeatures[]>()
-      for (const g of ctx.games) perChampion.set(g.champion, [...(perChampion.get(g.champion) ?? []), g])
+      // 11/12: only the games with a known result (withResult).
+      for (const g of withResult(ctx.games)) perChampion.set(g.champion, [...(perChampion.get(g.champion) ?? []), g])
       let worst: { champion: string; gs: GameFeatures[]; winrate: number; kda: number } | null = null
       for (const [champion, gs] of perChampion) {
         if (gs.length < c.minGames) continue
@@ -862,11 +863,13 @@ export function evaluateCondition(c: Condition, ctx: PlayerContext, target: Eval
     }
     case 'badHour': {
       const inWindow = (hour: number) => (c.startHour <= c.endHour ? hour >= c.startHour && hour < c.endHour : hour >= c.startHour || hour < c.endHour)
-      const night = ctx.games.filter((g) => inWindow(new Date(g.endedAt).getHours()))
+      // 11/12: only the games with a known result (withResult).
+      const decided = withResult(ctx.games)
+      const night = decided.filter((g) => inWindow(new Date(g.endedAt).getHours()))
       // Enough games on both sides of the comparison, not just at night.
-      if (night.length < c.minGames || ctx.games.length - night.length < c.minGames) return { ok: false, evidence: {} }
+      if (night.length < c.minGames || decided.length - night.length < c.minGames) return { ok: false, evidence: {} }
       const nightWinrate = (night.filter((g) => g.values.win === 1).length / night.length) * 100
-      const overallWinrate = (ctx.games.filter((g) => g.values.win === 1).length / ctx.games.length) * 100
+      const overallWinrate = (decided.filter((g) => g.values.win === 1).length / decided.length) * 100
       const gap = overallWinrate - nightWinrate
       return {
         ok: gap >= c.gapAtLeast,

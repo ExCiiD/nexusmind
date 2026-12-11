@@ -19,8 +19,6 @@ import {
   Briefcase,
   Shield,
   History as HistoryIcon,
-  ShieldAlert,
-  FolderInput,
   ScrollText,
   FlaskConical,
 } from 'lucide-react'
@@ -43,7 +41,8 @@ import { TierAvatar, useProfilePrefs } from '@/components/Profile/ProfileCard'
 import { tierForLevel } from '@/lib/profile'
 import { useShareProfileLook } from '@/hooks/useShareProfileLook'
 import { useSessionNavStore } from '@/store/useSessionNavStore'
-import { useCollab } from '@/hooks/useCollab'
+import { useTeamSection } from '@/components/team/TeamSection'
+import { useCoachAsks } from '@/hooks/useCoachAsks'
 
 export function Sidebar() {
   const { t } = useTranslation()
@@ -141,22 +140,18 @@ export function Sidebar() {
     return () => { alive = false; clearInterval(id) }
   }, [location.pathname])
 
-  const planObjectives = (() => {
-    if (!activeSession) return 0
-    try { return (JSON.parse(activeSession.objectiveIds) as string[]).length } catch { return 1 }
-  })()
+  // Revue UX (11/12): Mon plan's badge counts what the staff asks of me (Mon plan › Mon coach), not the session's objectives.
+  const coachAsks = useCoachAsks()
 
   const path = location.pathname
   // 05/12 (user): « Planning » has its own entry (it replaced « Essais », which stays a tab of Management); since 06/12
   // it is its own page, /planning.
   const endedSessionOpen = useSessionNavStore((s) => s.endedSessionOpen)
   // § 18.2: without a group, the team section is one « Équipe » entry (/team: « Rejoins une équipe »).
-  const collab = useCollab()
+  const collab = useTeamSection()
+  const mySpaceOnly = !!collab.group && collab.group.myRole === 'player' && (collab.group.myStaffRoles ?? []).length === 0
   const noGroup = collab.available && !collab.loading && collab.groups.length === 0
-  // Lot 21 (desktop only). 10/12 (user: « outside replays ne sert que pour les rofl. les reviews externes de lien youtube
-  // se font sur review externes »): an external review (/external-review/…) lights « Revue » (its « Reviews externes »
-  // tab), never « Replays extérieurs », which is for the .rofl replays only.
-  const hasExternal = typeof (window.api as { externalList?: unknown }).externalList === 'function'
+  // Revue UX (11/12): « Replays extérieurs » (desktop) is Revue › Externes; /external and /external-review light « Revue ».
   // 11/12/2026: « Vue DevAdmin » in Compte, for app admins only.
   const [isAdmin, setIsAdmin] = useState(false)
   useEffect(() => {
@@ -170,7 +165,7 @@ export function Sidebar() {
       id: 'practice',
       items: [
         { to: '/', icon: LayoutDashboard, label: t('nav.dashboard'), active: path === '/', tour: 'dashboard' },
-        { to: '/plan', icon: ListTodo, label: t('nav.plan'), badge: planObjectives > 0 ? { text: t('nav.objBadge', { count: planObjectives }), tone: 'dim' } : undefined },
+        { to: '/plan', icon: ListTodo, label: t('nav.plan'), badge: coachAsks.total > 0 ? { text: t('nav.coachBadge', { count: coachAsks.total }), tone: 'dim' } : undefined },
         // 10/12/2026 « Fiches matchup »: the player's boards, one per champion and lane.
         ...(typeof (window.api as { matchupsList?: unknown }).matchupsList === 'function' ? [{ to: '/matchups', icon: ScrollText, label: t('nav.matchups'), active: path.startsWith('/matchups') }] : []),
         { to: '/session', icon: Swords, label: t('nav.session'), dot: activeSession ? 'live' : undefined },
@@ -180,13 +175,11 @@ export function Sidebar() {
     {
       id: 'analysis',
       items: [
-        { to: '/review', icon: FileSearch, label: t('nav.review'), tour: 'review', active: path.startsWith('/review') || path.startsWith('/external-review'), badge: badges.toReview > 0 ? { text: t('nav.toReviewBadge', { count: badges.toReview }), tone: 'dim' } : undefined },
+        { to: '/review', icon: FileSearch, label: t('nav.review'), tour: 'review', active: path.startsWith('/review') || path.startsWith('/external'), badge: badges.toReview > 0 ? { text: t('nav.toReviewBadge', { count: badges.toReview }), tone: 'dim' } : undefined },
         { to: '/history', icon: ClipboardList, label: t('nav.history') },
         // "Statistiques" covers the stats page, per-game stats, lane phase and fundamentals progression.
         { to: '/stats', icon: TrendingUp, label: t('nav.statistics'), tour: 'stats', active: (path.startsWith('/stats') && !path.startsWith('/stats/mistakes')) || path.startsWith('/analytics') || path.startsWith('/lane-phase') },
         { to: '/stats/mistakes', icon: AlertTriangle, label: t('nav.mistakeLab') },
-        // Lot 21: outside games' sheets (.rofl of pros, tournaments, an opponent), desktop only.
-        ...(hasExternal ? [{ to: '/external', icon: FolderInput, label: t('nav.external'), active: path.startsWith('/external') && !path.startsWith('/external-review') }] : []),
       ],
     },
     {
@@ -198,16 +191,15 @@ export function Sidebar() {
         // Team sessions are launched from the Planning and return there.
         // The Team Lobby first (user request, 21/11/2026).
         { to: '/team-space', icon: Shield, label: t('nav.teamSpace'), tour: 'team-space' },
+        // Revue UX (11/12): the Planning comes second, the team page opened most (availability, next scrim, due tasks).
+        { to: '/planning', icon: CalendarDays, label: t('nav.planning'), tour: 'planning', active: path.startsWith('/planning') || (path.startsWith('/team-session/') && !endedSessionOpen) },
         // A finished session's page lights « Sessions d'équipe »; a scheduled or live one, the Planning (06/12).
-        { to: '/management', icon: Briefcase, label: t('nav.management'), active: path.startsWith('/management'), tour: 'management' },
+        // Revue UX (11/12): a player (no staff role) only has « Mon espace » there, so the entry says so.
+        { to: '/management', icon: Briefcase, label: mySpaceOnly ? t('nav.mySpace') : t('nav.management'), active: path.startsWith('/management'), tour: 'management' },
         { to: '/coaching', icon: GraduationCap, label: t('nav.coaching') },
-        { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team', tour: 'team-stats' },
+        { to: '/team', icon: Users, label: t('nav.team', { defaultValue: 'Team' }), active: path === '/team' || path.startsWith('/team-lab'), tour: 'team-stats' },
         // § 15: the history of the group's team sessions, under Stats collectives.
         { to: '/team-sessions', icon: HistoryIcon, label: t('nav.teamSessions'), tour: 'team-sessions', active: path.startsWith('/team-sessions') || (path.startsWith('/team-session/') && endedSessionOpen) },
-        // 05/12: the Team Mistake Lab (games played by 5 players of the roster).
-        { to: '/team-lab', icon: ShieldAlert, label: t('nav.teamLab') },
-        // 02/12: « Bilan des sessions » is inside « Sessions d'équipe » (/sessions-review redirects there).
-        { to: '/planning', icon: CalendarDays, label: t('nav.planning'), tour: 'planning', active: path.startsWith('/planning') || (path.startsWith('/team-session/') && !endedSessionOpen) },
       ],
     },
     {
@@ -255,14 +247,16 @@ export function Sidebar() {
       </div>
 
       {/* Scrolls on its own: on a short window the link list used to push the whole layout past 100vh. */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 pt-2" aria-label={t('nav.label')}>
+      {/* Revue UX (11/12, no scroll anywhere): from 960 px of height down the entries, titles and rules tighten so the
+          18 entries fit at 1024×768 too (src/index.css .nav-section-title / .nav-rule). */}
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 pt-2 [@media(max-height:800px)]:py-1" aria-label={t('nav.label')}>
         {/* Four sections from the top: Entraînement, Analyse, Équipe, then Compte (Paramètres, Aide) pinned last.
             A stylised rule with a gem separates them; it glints once when the pointer enters the section below it. */}
         {[...groupsShown, { id: 'account' as const, items: accountItems.filter((i) => i.to !== '/profile') }].map((group, i) => (
-          <section key={group.id} className={cn('nav-section', group.id === 'account' && 'mt-auto pt-2')}>
+          <section key={group.id} className={cn('nav-section', group.id === 'account' && 'mt-auto pt-2 [@media(max-height:800px)]:pt-0')}>
             {i > 0 && <div className="nav-rule" aria-hidden><span className="nav-rule-gem" /></div>}
             <h2 className="nav-section-title keep-caps font-sans">{t(`nav.groups.${group.id}`)}</h2>
-            <ul className="space-y-0.5">
+            <ul className="space-y-0.5 [@media(max-height:800px)]:space-y-0">
               {group.items.map((item) => (
                 <li key={item.to}><SidebarLink item={item} /></li>
               ))}
@@ -271,7 +265,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="shrink-0 space-y-3 border-t border-divider px-2 py-3">
+      <div className="shrink-0 space-y-3 border-t border-divider px-2 py-3 [@media(max-height:800px)]:space-y-2 [@media(max-height:800px)]:py-2">
         {user && (
           <div className="space-y-2.5 px-3">
             <SyncIndicator />
@@ -335,7 +329,7 @@ function SidebarLink({ item }: { item: NavItem }) {
       className={({ isActive }) => {
         const on = item.active ?? isActive
         return cn(
-          'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
+          'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm [@media(min-height:801px)_and_(max-height:960px)]:h-8 [@media(max-height:800px)]:h-[26px] [@media(max-height:800px)]:text-[13px] transition-colors duration-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link',
           // 10/12 final check (« Coque »: gold text on an opaque gold-brown block on Obsidian): the active tint is
           // the palette's active colour thinned into the sidebar's ground on dark palettes, so its text keeps a strong
           // contrast; light palettes keep their tint (thinned, it would match the hover grey).

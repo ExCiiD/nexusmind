@@ -14,7 +14,10 @@ import { championPool, MIN_SAMPLE, type InsightGame } from '@/lib/statsInsights'
 import type { ProgressData, ProgressQueue } from '@/lib/playerProgressCore'
 import { wrText } from '@/lib/winrate'
 import { cn } from '@/lib/utils'
+import { laneLabel } from '@/lib/laneLabel'
+import { ROLES } from '@/lib/statsNightCore'
 import { FramedTabs } from '@/components/ui/framed-tabs'
+import { Segmented } from '@/components/analyst/shared'
 import { ProgressBlock, ProfileFootprint } from '@/pages/Analytics/AnalyseFromDashboard'
 import { DaypartBlock, DurationBlock, IndicatorTable, InsightFilters, InsightsLoading, LeadPanel, TiltBlock, dec, enoughGames, useInsightGames } from './StatsInsightsTab'
 import { EngineView, ObjectivesView, PoolView, RolesView, SittingView, SynergyView, TimeView, useEngineFigures, useStatsNight } from './StatsSeason'
@@ -24,13 +27,21 @@ import { AveragesTab, useAutoSnapshot } from './StatsLandingPage'
 import { StatsRecentGames } from './StatsRecentGames'
 import './StatsSections.css'
 
-/** The 7 section tabs of Statistiques › Analyse (DIRECTION « Lot 16, révision 2 »), in reading order. */
-export const STATS_SECTIONS = ['semaine', 'gagner', 'leviers', 'profil', 'champions', 'habitudes', 'tempo', 'moyennes'] as const
+/**
+ * The section tabs of Statistiques › Analyse, in reading order. DECISIONS 11/12 « Statistiques »: 8 → 6, « Tes leviers »
+ * merged into « Ce qui te fait gagner » and « Profil » into « Habitudes et matchs ».
+ */
+export const STATS_SECTIONS = ['semaine', 'gagner', 'champions', 'habitudes', 'tempo', 'moyennes'] as const
 export type StatsSection = (typeof STATS_SECTIONS)[number]
 export const isStatsSection = (v: string | null | undefined): v is StatsSection => !!v && (STATS_SECTIONS as readonly string[]).includes(v)
+/** The former section ids (links, stored tab) and the section that now holds them. */
+export const STATS_SECTION_ALIAS: Readonly<Record<string, StatsSection>> = { leviers: 'gagner', profil: 'habitudes' }
+/** A section id, a former one mapped to its merged section, or null. */
+export const toStatsSection = (v: string | null | undefined): StatsSection | null =>
+  isStatsSection(v) ? v : v && Object.hasOwn(STATS_SECTION_ALIAS, v) ? STATS_SECTION_ALIAS[v] : null
 
 /** The tabs whose content the queue / patch filters change (they sit on the right of the tab bar there). */
-const FILTERED: ReadonlySet<StatsSection> = new Set<StatsSection>(['gagner', 'profil', 'champions', 'habitudes'])
+const FILTERED: ReadonlySet<StatsSection> = new Set<StatsSection>(['gagner', 'champions', 'habitudes'])
 
 /**
  * Statistiques › Analyse, Lot 16 rév. 2: the former long page (≈ 25 stacked blocks) as 7 tabs that each fit one screen
@@ -50,7 +61,7 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
     <div className="st-v flex min-h-0 flex-1 flex-col">
       <div className="st-tabs sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-1 pb-2.5 pt-1">
         {/* DECISIONS 10/12 « Onglets » (audit beta.2 I6): the shared framed tab bar, no more pills; under 1280 px the
-            options tighten so the 8 tabs stay on one line at 1024. */}
+            options tighten so the 6 tabs stay on one line at 1024. */}
         <FramedTabs label={t('statsSections.label')} value={section} onChange={onSection} wrap itemClassName="max-xl:px-2 max-xl:text-[12px]"
           items={STATS_SECTIONS.map((s) => ({ id: s, label: t(`statsSections.tab.${s}`), domId: `st-tab-${s}`, controls: 'st-panel' }))} />
         {FILTERED.has(section) && (progress || progressQ.data === null) && (
@@ -63,8 +74,6 @@ export function StatsSections({ section, onSection }: { section: StatsSection; o
       <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${section}`} className="relative min-h-0 flex-1 overflow-y-auto pt-3">
         {section === 'semaine' && <WeekSection />}
         {section === 'gagner' && <WinSection progress={progress} />}
-        {section === 'leviers' && <LeversSection progress={progress} />}
-        {section === 'profil' && <ProfileSection queue={queue} />}
         {section === 'champions' && <ChampionsSection queue={queue} patch={patch} />}
         {section === 'habitudes' && <HabitsSection queue={queue} patch={patch} />}
         {section === 'tempo' && <TempoSection />}
@@ -142,92 +151,63 @@ function ProgressPanel() {
   )
 }
 
-/* ─── 2. Ce qui te fait gagner ─── */
+/* ─── 2. Ce qui te fait gagner (with the former « Tes leviers », DECISIONS 11/12) ─── */
 
 function WinSection({ progress }: { progress: ProgressData | null }) {
-  return (
-    <WithGames>
-      {(games) => (
-        <div className="flex min-h-full flex-col gap-3">
-          <Panel><LeadPanel progress={progress} games={games} /></Panel>
-          <Panel><IndicatorTable progress={progress} games={games} /></Panel>
-          <StatsRecentGames />
-        </div>
-      )}
-    </WithGames>
-  )
-}
-
-/* ─── 3. Tes leviers ─── */
-
-function LeversSection({ progress }: { progress: ProgressData | null }) {
   const { t } = useTranslation()
   const a = useAssistantReport('weekly')
   const none = <p className="text-sm text-ink-low">{t('statsSections.levers.none')}</p>
   return (
     <WithGames>
       {(games) => (
-        // Audit v2 (07/12): the two assistant panels stack in the first column at every width (as tall as the third),
-        // the latest games under them.
-        <div className="flex min-h-full flex-col gap-3">
-        <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="flex flex-col gap-3 [&>*:last-child]:flex-1">
-          <Panel title={t('assistant.drivers.title')}>{a.report?.drivers?.drivers.length ? <AssistantDrivers a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
-          <Panel title={t('assistant.bestWorst.title')}>{a.report?.bestWorst?.indicators.length ? <AssistantBestWorst a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
-          </div>
-          <Panel className="space-y-4">
-            <DurationBlock progress={progress} games={games} />
+        // 11/12: one grid. From 1280 px: the lead verdict over the indicators on the left; what counts for you, your
+        // best vs worst games and the duration split on the right (the two columns end level); the tilt and
+        // time-of-day splits side by side under both. Between 768 and 1280 px: lead, indicators and duration full width,
+        // the two assistant panels and the tilt | time-of-day pair side by side. No latest games here.
+        <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Panel className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1"><LeadPanel progress={progress} games={games} /></Panel>
+          <Panel className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-span-2 xl:row-start-2"><IndicatorTable progress={progress} games={games} /></Panel>
+          <Panel className="xl:col-start-2 xl:row-start-1" title={t('assistant.drivers.title')}>{a.report?.drivers?.drivers.length ? <AssistantDrivers a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
+          <Panel className="xl:col-start-2 xl:row-start-2" title={t('assistant.bestWorst.title')}>{a.report?.bestWorst?.indicators.length ? <AssistantBestWorst a={a} withTitle={false} /> : a.loaded ? none : null}</Panel>
+          <Panel className="md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-3"><DurationBlock progress={progress} games={games} /></Panel>
+          <Panel className="grid content-start gap-x-8 gap-y-4 md:col-span-2 md:grid-cols-2">
             <TiltBlock progress={progress} games={games} />
             <DaypartBlock games={games} />
           </Panel>
-        </div>
-        <StatsRecentGames />
         </div>
       )}
     </WithGames>
   )
 }
 
-/* ─── 4. Profil ─── */
+/* ─── 3. Champions ─── */
 
-function ProfileSection({ queue }: { queue: ProgressQueue }) {
-  const { t } = useTranslation()
-  const user = useUserStore((s) => s.user)
-  const figures = useEngineFigures(queue)
-  return (
-    // 03/12: under 1280 px the engine table gets the room (its first column no longer wraps on 3 lines).
-    // Audit v2 (07/12): full height; the radar grows with its column, the latest games fill under the engine figures.
-    <div className="grid min-h-full items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-      <Panel title={t('dashboard.v3.print.title')} className="flex flex-col [&>*:last-child]:flex-1">
-        <ProfileFootprint role={user?.mainRole ?? null} />
-      </Panel>
-      <div className="flex min-h-0 flex-col gap-3">
-      <Panel>
-        {figures === undefined ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
-          : figures ? <EngineView figures={figures} />
-            : <p className="text-sm text-ink-low">{t('statsSections.profile.noEngine')}</p>}
-      </Panel>
-      <StatsRecentGames />
-      </div>
-    </div>
-  )
-}
-
-/* ─── 5. Champions ─── */
+type RoleFilter = 'all' | (typeof ROLES)[number]
 
 function ChampionsSection({ queue, patch }: { queue: ProgressQueue; patch: string | null }) {
   const { t } = useTranslation()
   const { night, names, hasGroup } = useStatsNight(queue, patch)
+  // DECISIONS 11/12: a role filter on the pool (the « Par rôle » table and the duo stay on every role).
+  const [role, setRole] = useState<RoleFilter>('all')
+  const rolePool = useStatsNight(queue, patch, role === 'all' ? null : role).night
+  const poolNight = role === 'all' ? night : rolePool
+  const roleFilter = (
+    <Segmented label={t('statsSections.champions.role')} value={role} onChange={setRole}
+      options={[{ id: 'all' as RoleFilter, label: t('statsSections.champions.allRoles') }, ...ROLES.map((r) => ({ id: r as RoleFilter, label: laneLabel(r) ?? r }))]} />
+  )
   return (
     <WithGames>
       {(games) => {
         const pool = championPool(games)
         const deaths = new Map(pool.map((r) => [r.champion, r.avgDeaths]))
         return (
-          // Audit v2 (07/12): rows of balanced panels (the pool; roles | duo), the latest games take the height left.
-          <div className="flex min-h-full flex-col gap-3">
+          // Audit v2 (07/12): rows of balanced panels (the pool; roles | duo). 11/12: no latest games here.
+          <div className="flex flex-col gap-3">
             <Panel>
-              {night ? <PoolView night={night} deaths={deaths} /> : night === undefined ? <InsightsLoading /> : <InsightPool games={games} />}
+              {night === undefined ? <InsightsLoading />
+                : night ? <PoolView night={poolNight ?? null} deaths={deaths} action={roleFilter}
+                  emptyText={poolNight === undefined ? t('statsInsights.loading') : t('statsSections.champions.noRoleGames')} />
+                  : <InsightPool games={games} />}
             </Panel>
             {/* Contre-audit N6 (10/12): side by side only from 1280 px; at 1024 the two tables stack (they no longer overflow). */}
             <div className="grid items-stretch gap-3 xl:grid-cols-2 xl:[&>p]:col-span-2">
@@ -237,7 +217,6 @@ function ChampionsSection({ queue, patch }: { queue: ProgressQueue; patch: strin
                 : night && <Panel title={t('statsSeason.synergy.title')}><p className="text-sm text-ink-low">{t(hasGroup ? 'statsSections.champions.noDuo' : 'statsSections.champions.noGroup')}</p></Panel>}
               {night && <p className="-mt-1.5 px-1 text-xs text-ink-low">{t('statsSeason.basis', { count: night.games })}</p>}
             </div>
-            <StatsRecentGames />
           </div>
         )
       }}
@@ -264,7 +243,7 @@ function InsightPool({ games }: { games: InsightGame[] }) {
         <tbody>
           {pool.slice(0, 12).map((r) => (
             <Tr key={r.champion} className={cn(r.games < MIN_SAMPLE && 'opacity-60')}>
-              <Td strong><ChampName id={r.champion} /></Td>
+              <Td strong><ChampName id={r.champion} inline /></Td>
               <Td numeric>{r.games}</Td>
               <Td numeric className={wrText(r.winrate, r.games, r.games < MIN_SAMPLE)}>{r.winrate}&nbsp;%</Td>
               <Td numeric strong>{dec(r.kda, 2)}</Td>
@@ -279,13 +258,25 @@ function InsightPool({ games }: { games: InsightGame[] }) {
   )
 }
 
-/* ─── 6. Habitudes et matchs ─── */
+/* ─── 4. Habitudes et matchs (with the former « Profil », DECISIONS 11/12) ─── */
 
 function HabitsSection({ queue, patch }: { queue: ProgressQueue; patch: string | null }) {
   const { t } = useTranslation()
+  const user = useUserStore((s) => s.user)
   const { night } = useStatsNight(queue, patch)
+  const figures = useEngineFigures(queue)
   return (
-    <div className="flex min-h-full flex-col gap-3">
+    <div className="flex flex-col gap-3">
+      {/* 11/12: the Empreinte at a smaller size (its axes, categories and placement unchanged) beside the engine figures. */}
+      <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
+        {/* The radar takes the height the engine figures leave it, from its minimum (190 px, 240 from 1280 px). */}
+        <Panel title={t('dashboard.v3.print.title')} className="flex flex-col"><div className="flex flex-1 flex-col"><ProfileFootprint role={user?.mainRole ?? null} /></div></Panel>
+        <Panel>
+          {figures === undefined ? <p className="flex items-center gap-2 text-sm text-ink-low"><Loader2 className="h-4 w-4 animate-spin" />{t('statsInsights.loading')}</p>
+            : figures ? <EngineView figures={figures} />
+              : <p className="text-sm text-ink-low">{t('statsSections.profile.noEngine')}</p>}
+        </Panel>
+      </div>
       {night === undefined ? <InsightsLoading />
         : night ? (
           <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
@@ -295,9 +286,6 @@ function HabitsSection({ queue, patch }: { queue: ProgressQueue; patch: string |
           </div>
         ) : <p className="text-sm text-ink-low">{t('statsSections.habits.none')}</p>}
       <StatsTimelineFigures />
-      {/* Contre-audit N10 (10/12): the latest games always show a few rows here (at 1440 the room left was too short and
-          stood empty); the panel scrolls to the rest. */}
-      <StatsRecentGames className="min-h-[8.5rem]" />
     </div>
   )
 }

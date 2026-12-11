@@ -21,6 +21,7 @@ import { KeepBanner } from './keep/KeepBanner'
 import { LineArt } from '@/components/art/LineArt'
 import { useCancellableLoad } from '@/hooks/useCancellableLoad'
 import { CancelLoadButton } from '@/components/ui/cancel-load-button'
+import { outcomeOf, outcomeShort, outcomeTitle } from '@/lib/gameOutcomeView'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -35,6 +36,8 @@ interface RecordEntry {
   champion: string
   opponentChampion: string | null
   win: boolean
+  /** 11/12: `live_…` = a custom Riot never returned (no result, gameResult.ts). */
+  matchId?: string
   kills: number
   deaths: number
   assists: number
@@ -879,7 +882,7 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
             : <div className="w-full h-full flex items-center justify-center"><Film className="h-8 w-8 text-hextech-text-dim/20" /></div>}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
         </div>
-        {!r.isOrphaned && <div className={`absolute inset-y-0 left-0 w-1 ${r.win ? 'bg-hextech-teal' : 'bg-[#E24C3A]'}`} />}
+        {!r.isOrphaned && <div className={`absolute inset-y-0 left-0 w-1 ${outcomeOf(r) === 'win' ? 'bg-hextech-teal' : outcomeOf(r) === 'loss' ? 'bg-[#E24C3A]' : 'bg-ink-low/50'}`} />}
 
         {/* Bottom overlay */}
         <div className="absolute bottom-0 left-0 right-0 px-2 pb-1.5">
@@ -893,9 +896,11 @@ function RecordCard({ record: r, isSelected, onToggleSelect, onOpen, onDelete, o
               )}
             </div>
             {!r.isOrphaned && (
-              <span className={`text-[10px] font-bold leading-none px-1.5 py-0.5 rounded shrink-0 ${r.win ? 'bg-hextech-teal/90 text-white' : 'bg-[#E24C3A]/90 text-white'}`}>
-                {r.win ? t('record.card.winShort') : t('record.card.lossShort')}
-              </span>
+              (() => { const o = outcomeOf(r); return (
+                <span title={outcomeTitle(t, o)} className={`text-[10px] font-bold leading-none px-1.5 py-0.5 rounded shrink-0 ${o === 'win' ? 'bg-hextech-teal/90 text-white' : o === 'loss' ? 'bg-[#E24C3A]/90 text-white' : 'bg-black/60 text-white/80'}`}>
+                  {o === 'win' ? t('record.card.winShort') : o === 'loss' ? t('record.card.lossShort') : outcomeShort(t, o)}
+                </span>
+              ) })()
             )}
           </div>
         </div>

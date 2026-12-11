@@ -10,6 +10,7 @@
 import type { MistakeTier, TierReason } from './microReview/mistakeTiers'
 import type { WeightReason } from './microReview/winCondition'
 export type { MistakeTier, TierReason, WeightReason }
+import { hasKnownResult } from './gameResult'
 
 export interface MistakeOccurrence {
   id: string
@@ -30,7 +31,8 @@ export interface MistakeOccurrence {
   weightReason?: WeightReason | null
   /** Refonte v2 (29/11, docs/contracts/refonte-v2-data.md): what this occurrence cost the team in gold; null / absent = unknown. */
   gold?: number | null
-  game: { id: string; champion: string; opponentChampion: string | null; win: boolean; gameEndAt: string; duration: number }
+  /** `matchId` (11/12): `live_…` = a custom Riot never returned, no result (gameResult.ts). */
+  game: { id: string; champion: string; opponentChampion: string | null; win: boolean; gameEndAt: string; duration: number; matchId?: string }
 }
 
 export type MistakeFamily = 'vision' | 'deaths' | 'tempo' | 'mechanics'
@@ -99,8 +101,9 @@ const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
  *  ratios: a game where the tag only shows up in garbage time sits on
  *  neither side for that tag. */
 export function rankMistakes(occ: MistakeOccurrence[], tier: TierFilter = 'all'): RankedMistake[] {
+  // 11/12: only the games with a known result enter the win-rate ratios (no remake, no custom Riot never returned).
   const games = new Map<string, boolean>()
-  for (const o of occ) games.set(o.game.id, o.game.win)
+  for (const o of occ) if (hasKnownResult(o.game)) games.set(o.game.id, o.game.win)
   // What the rows count: every tier but the trivial ones by default (Engine report 28/11 § 4), or the one tier picked.
   const scoped = occ.filter((o) => inTierScope(o, tier))
   const byTag = new Map<string, { o: MistakeOccurrence; count: number; gameIds: Set<string>; tiers: TierCounts; gold: number[] }>()
@@ -123,7 +126,7 @@ export function rankMistakes(occ: MistakeOccurrence[], tier: TierFilter = 'all')
   const total = scoped.length
   return [...byTag.values()]
     .map(({ o, count, gameIds, tiers, gold }) => {
-      const withIds = [...(decisiveOf.get(o.tag.id) ?? [])]
+      const withIds = [...(decisiveOf.get(o.tag.id) ?? [])].filter((id) => games.has(id))
       const everIdsOfTag = everIds.get(o.tag.id) ?? new Set<string>()
       const withoutIds = [...games.keys()].filter((id) => !everIdsOfTag.has(id))
       const wr = (ids: string[]) => (ids.length >= 2 ? pct(ids.filter((id) => games.get(id)).length, ids.length) : null)

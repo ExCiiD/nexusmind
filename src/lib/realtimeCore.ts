@@ -3,7 +3,7 @@
  * the web. Contract: docs/contracts/realtime.md.
  *
  * - **Channels**: one per user (`user:<uid>`: their notifications, plus the tables with no group column, filtered by
- *   RLS) and one per group (`group:<gid>`: team sessions, calendar events, announcements of that group). Since
+ *   RLS) and one per group (`group:<gid>`: team sessions and calendar events of that group). Since
  *   29/11 the rest of the team data (Lobby, roster, team session content, scouting, coaching, Planning) has its own
  *   pair, `user-shared:<uid>` and `group-shared:<gid>` (REALTIME_TABLES, set 'shared').
  * - **What arrives**: a light event (topic, table, group, row id). The screen reloads what it shows with the
@@ -31,7 +31,7 @@
  * - coaching: tasks, staff notes, dev plans, assignments, comments, VOD reviews, trials, micro-review verdicts.
  */
 export type RealtimeTopic =
-  | 'notifications' | 'team_sessions' | 'calendar' | 'announcements' | 'team_session_reviews'
+  | 'notifications' | 'team_sessions' | 'calendar' | 'team_session_reviews'
   | 'members' | 'team' | 'coaching'
 export type RealtimeEventKind = 'INSERT' | 'UPDATE' | 'POLL'
 
@@ -56,16 +56,19 @@ export interface RealtimeTableSpec {
   scope: 'user' | 'group' | 'rls'
   column?: string
   /**
-   * core: the first six tables (migration 20261120130207), on `user:` / `group:` channels.
+   * core: the first tables (migration 20261120130207, announcements since dropped), on `user:` / `group:` channels.
    * shared: the team data added on 29/11 (migration 20261129120000), on their own `user-shared:` / `group-shared:`
    * channels, so an app that runs before that migration (tables not published: the server refuses the bindings)
    * only loses these, never the core channels.
+   * draftlib: the Drafter's answer library and compositions (lot 7, migration 20261216000000), on `group-draftlib:`
+   * channels for the same reason: an app shipped before that migration only loses these two tables.
    */
-  set: 'core' | 'shared'
+  set: 'core' | 'shared' | 'draftlib'
 }
 
 const core = (table: string, topic: RealtimeTopic, scope: RealtimeTableSpec['scope'], column?: string): RealtimeTableSpec =>
   ({ table, topic, scope, ...(column ? { column } : {}), set: 'core' })
+const draftlib = (table: string, topic: RealtimeTopic): RealtimeTableSpec => ({ table, topic, scope: 'group', column: 'group_id', set: 'draftlib' })
 const shared = (table: string, topic: RealtimeTopic, scope: RealtimeTableSpec['scope'], column?: string): RealtimeTableSpec =>
   ({ table, topic, scope, ...(column ? { column } : {}), set: 'shared' })
 
@@ -81,7 +84,7 @@ export const REALTIME_TABLES: RealtimeTableSpec[] = [
   core('notifications', 'notifications', 'user', 'user_id'),
   core('team_sessions', 'team_sessions', 'group', 'group_id'),
   core('calendar_events', 'calendar', 'group', 'group_id'),
-  core('announcements', 'announcements', 'group', 'group_id'),
+  // 11/12: `announcements` left with the feature (DECISIONS 11/12; migration 20261211160000 drops the table).
   core('calendar_event_responses', 'calendar', 'rls'),
   core('team_session_reviews', 'team_session_reviews', 'rls'),
 
@@ -132,6 +135,9 @@ export const REALTIME_TABLES: RealtimeTableSpec[] = [
   shared('dev_plan_progress', 'coaching', 'rls'),
   shared('dev_plan_checkins', 'coaching', 'rls'),
   shared('trial_evaluations', 'coaching', 'rls'),
+  // Drafter lot 7: Draft Sim › Réponses and Compositions.
+  draftlib('draft_answers', 'team'),
+  draftlib('draft_compositions', 'team'),
 ]
 
 /** The tables a migration must publish, per set (tests compare them with the migrations). */
@@ -217,19 +223,21 @@ const SAFE_ID = /^[A-Za-z0-9-]{1,64}$/
 
 export interface ChannelPlan { name: string; tables: Array<{ table: string; topic: RealtimeTopic; filter?: string }> }
 
-const CHANNEL_PREFIX = { core: { user: 'user', group: 'group' }, shared: { user: 'user-shared', group: 'group-shared' } } as const
+const CHANNEL_PREFIX = { core: { user: 'user', group: 'group' }, shared: { user: 'user-shared', group: 'group-shared' }, draftlib: { user: 'user-draftlib', group: 'group-draftlib' } } as const
 
 /**
  * Pure: the channels a user needs. Two per scope: the core set (`user:<uid>`, `group:<gid>`) and the shared set
- * (`user-shared:<uid>`, `group-shared:<gid>`), so 2 + 2 × groups channels on one connection.
+ * (`user-shared:<uid>`, `group-shared:<gid>`), plus one `group-draftlib:<gid>` per group (lot 7), so 2 + 3 × groups
+ * channels on one connection.
  */
 export function planChannels(uid: string, groupIds: string[]): ChannelPlan[] {
   if (!SAFE_ID.test(uid)) return []
   const gids = [...new Set(groupIds)].filter((g) => SAFE_ID.test(g)).sort()
   const plans: ChannelPlan[] = []
-  for (const set of ['core', 'shared'] as const) {
+  for (const set of ['core', 'shared', 'draftlib'] as const) {
     const specs = REALTIME_TABLES.filter((t) => t.set === set)
-    plans.push({
+    // A set with no user-scoped table (draftlib) opens no user channel.
+    if (specs.some((t) => t.scope !== 'group')) plans.push({
       name: `${CHANNEL_PREFIX[set].user}:${uid}`,
       tables: specs.filter((t) => t.scope !== 'group').map((t) => ({
         table: t.table, topic: t.topic, ...(t.scope === 'user' ? { filter: `${t.column}=eq.${uid}` } : {}),
@@ -255,7 +263,7 @@ export function joinsUnknownGroup(e: Pick<RealtimeEvent, 'topic' | 'table' | 'gr
 
 /** The group a channel is about (`group:<gid>`, `group-shared:<gid>`), else null. */
 export function channelGroup(name: string): string | null {
-  const m = /^group(?:-shared)?:(.+)$/.exec(name)
+  const m = /^group(?:-shared|-draftlib)?:(.+)$/.exec(name)
   return m ? m[1] : null
 }
 

@@ -3,6 +3,7 @@ import type { MistakeTrend, PlayerWeeklyReport, RecurringMistake, ReportShare, T
 import { generateReportShareToken } from './report'
 import { fail } from './supabaseErrors'
 import { fetchAllPages } from './supabasePages'
+import { isRemake, knownWinrate } from './gameResult'
 
 /**
  * Weekly (and, since 14/11/2026, tournament-period) team/player report
@@ -98,7 +99,8 @@ async function computeTeamReportForRange(
 
   const reports: PlayerWeeklyReport[] = players.map((p): PlayerWeeklyReport => {
     const userRows = byUser.get(p.user_id) ?? []
-    const games = userRows.filter((r) => r.table_name === 'Game').map((r) => r.data as any)
+    // Remakes never count (gameResult.ts).
+    const games = userRows.filter((r) => r.table_name === 'Game').map((r) => r.data as any).filter((g) => !isRemake(g))
     const thisRangeGames = games.filter((g) => ts(g.gameEndAt) >= rangeStartMs && ts(g.gameEndAt) < rangeEndMs)
     const prevRangeGames = games.filter((g) => ts(g.gameEndAt) >= prevRangeStartMs && ts(g.gameEndAt) < rangeStartMs)
     const thisRangeIds = new Set(thisRangeGames.map((g) => g.id))
@@ -124,9 +126,8 @@ async function computeTeamReportForRange(
       return { label: mistakeTagLabels.get(tagId) ?? tagId, thisWeek, lastWeek, direction }
     }).sort((a, b) => b.thisWeek - a.thisWeek).slice(0, RECENT_WINDOW)
 
-    const winrate = thisRangeGames.length > 0
-      ? Math.round((thisRangeGames.filter((g) => g.win).length / thisRangeGames.length) * 100)
-      : null
+    // 11/12: over the games with a known result only (a custom Riot never returned stays `win: false`, gameResult.ts).
+    const { decided: decidedGames, winrate } = knownWinrate(thisRangeGames)
     const reviewsDone = thisRangeGames.filter((g) => reviewedGameIds.has(g.id)).length
     const reviewsPending = thisRangeGames.length - reviewsDone
 
@@ -147,7 +148,7 @@ async function computeTeamReportForRange(
 
     return {
       playerId: p.user_id, displayName: p.display_name ?? '?',
-      gamesPlayed: thisRangeGames.length, winrate, reviewsDone, reviewsPending,
+      gamesPlayed: thisRangeGames.length, winrate, decidedGames, reviewsDone, reviewsPending,
       mistakeTrends, objectivesAssigned, objectivesCompleted, experimentVerdicts,
     }
   })
@@ -228,7 +229,8 @@ export function reportToText(report: TeamWeeklyReport, groupName: string): strin
     '',
   ]
   for (const p of report.players) {
-    lines.push(`${p.displayName}: ${p.gamesPlayed} games, ${p.winrate ?? '—'}% winrate, ${p.reviewsDone}/${p.gamesPlayed} reviewed`)
+    const base = p.decidedGames !== undefined && p.decidedGames < p.gamesPlayed ? ` (${p.decidedGames} with a known result)` : ''
+    lines.push(`${p.displayName}: ${p.gamesPlayed} games, ${p.winrate ?? '—'}% winrate${base}, ${p.reviewsDone}/${p.gamesPlayed} reviewed`)
     const topMistake = p.mistakeTrends[0]
     if (topMistake) {
       const arrow = topMistake.direction === 'up' ? '↑' : topMistake.direction === 'down' ? '↓' : '→'

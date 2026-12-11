@@ -15,7 +15,7 @@ import { PlayersAvailability } from '@/pages/Coaching/PlanningSection'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent } from '@/lib/calendar'
 import type { Task } from '@/lib/teamOps'
 import type { NameOf } from '@/hooks/useCollab'
-import { Announcements, Panel } from './MySpaceTab'
+import { Panel } from './MySpaceTab'
 import { useToast } from '@/hooks/useToast'
 import { isServerNotReadyError } from '@/lib/matchEventView'
 import type { EventReminder } from '@/lib/organisation'
@@ -31,8 +31,8 @@ const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes()
 /**
  * « Organisation » (docs/DESIGN_STATE.md § 18.1): Management's first tab for a manager who does not play — the next 7
  * days with each event's attendance and, for an absence, who could replace them (from the availability); the answers
- * still missing under 48 h; the group's open tasks; the announcements; the team's availability for the week. No game
- * or wellbeing data (closed to the manager).
+ * still missing under 48 h; the group's open tasks; the team's availability for the week. No game or wellbeing data
+ * (closed to the manager). No announcements (11/12: the feature is gone, they are made on Discord).
  */
 export function OrganisationTab({ group, nameOf, onTab, myUserId }: { group: Group; nameOf: NameOf; onTab: (tab: 'teamOps') => void; myUserId?: string | null }) {
   const { t } = useTranslation()
@@ -84,9 +84,6 @@ export function OrganisationTab({ group, nameOf, onTab, myUserId }: { group: Gro
           {!events ? <div className="h-16 animate-pulse rounded-md bg-hextech-elevated/60" />
             : <ToWatch events={soon} group={group} nameOf={nameOf} />}
         </Panel>
-
-        {/* 06/12 (user: « supprime la fonction publier une annonce »): the published ones still read here, no new one. */}
-        <Announcements groupId={group.id} nameOf={nameOf} />
       </div>
 
       <div className="space-y-4 lg:col-span-5">

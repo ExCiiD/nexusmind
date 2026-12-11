@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarClock, Check, ClipboardCheck, HeartPulse, ListTodo, Megaphone, Pin, Send, X } from 'lucide-react'
+import { CalendarClock, Check, ClipboardCheck, Flag, HeartPulse, ListTodo, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/data-state'
 import { DoneCheck, ToggleChip } from '@/components/ui/game-controls'
@@ -11,16 +11,13 @@ import { collabErrorKey, type Group } from '@/lib/collab'
 import { resolveAttendeeScope } from '@/lib/calendarCore'
 import { KIND_STYLE, localDateKey } from '@/lib/planningView'
 import { weekStart } from '@/lib/teamSessionHistoryView'
-import { sortAnnouncements } from '@/lib/mySpaceView'
-import { AssignedObjectivesCard } from '@/components/Coaching/AssignedObjectivesCard'
+import { useCoachAsks } from '@/hooks/useCoachAsks'
 import { MyAvailabilityEditor } from '@/components/Planning/MyAvailabilityDialog'
 import { TimeSelect, hmToMin, minToHm } from '@/components/Planning/TimeSelect'
 import { MyCheckin } from '@/pages/Coaching/WellbeingSection'
 import { useDevAdminStore } from '@/lib/devadminStore'
 import type { AvailabilityException, AvailabilityRule, CalendarEvent, CalendarEventKind } from '@/lib/calendar'
-import type { Announcement } from '@/lib/announcements'
 import type { Task } from '@/lib/teamOps'
-import type { NameOf } from '@/hooks/useCollab'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey, invalidateGroupCalendar, invalidateGroupTasks } from '@/lib/groupQueries'
 import { EventPopup } from '@/components/Planning/EventPopup'
@@ -51,23 +48,40 @@ const Skeleton = ({ h = 'h-24' }: { h?: string }) => <div className={cn('animate
 /**
  * « Mon espace » (docs/DESIGN_STATE.md § 16): Management for a member without a management or coach role (a player,
  * captain included) — one screen instead of the tabs: the next session and this week with my answers, my availability
- * edited in the page, the group's announcements, my tasks, my wellbeing, my assigned goals. Each card loads and fails
- * on its own.
+ * edited in the page, my tasks, my wellbeing, my assigned goals. Each card loads and fails on its own. (11/12: no
+ * announcements panel any more, DECISIONS 11/12: announcements are made on Discord.)
  */
-export function MySpaceTab({ group, myUserId, nameOf }: { group: Group; myUserId: string; nameOf: NameOf }) {
+export function MySpaceTab({ group, myUserId }: { group: Group; myUserId: string }) {
   return (
     <div className="grid gap-4 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-7">
         <ThisWeek group={group} myUserId={myUserId} />
         <MyAvailability groupId={group.id} myUserId={myUserId} />
-        <Announcements groupId={group.id} nameOf={nameOf} />
       </div>
       <div className="space-y-4 lg:col-span-5">
-        <MyTasks groupId={group.id} myUserId={myUserId} />
+        {/* Revue UX (DECISIONS 11/12): my tasks and my coach's objectives live in Mon plan › Mon coach; one line here. */}
+        <CoachAsksLine />
         <WellbeingPanel myUserId={myUserId} />
-        <AssignedObjectivesCard planLink />
       </div>
     </div>
+  )
+}
+
+/** One line: how many things the staff asks of me, and the door to them (Mon plan › Mon coach). */
+function CoachAsksLine() {
+  const { t, i18n } = useTranslation()
+  const asks = useCoachAsks()
+  const next = [...asks.tasks].filter((x) => x.dueDate).sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0]
+  return (
+    <Link to="/plan?tab=coach" data-testid="myspace-coach-asks"
+      className="panel-surface flex items-center gap-3 rounded-lg border border-rule px-4 py-3 text-sm hover:border-[var(--series-gold)]">
+      <Flag className="h-4 w-4 shrink-0 text-[var(--series-gold)]" aria-hidden />
+      <span className="min-w-0 flex-1 text-ink-hi">
+        {asks.total > 0 ? t('mySpace.coachAsks', { count: asks.total }) : t('mySpace.coachAsksNone')}
+        {next?.dueDate && <span className="text-ink-low"> · {t('mySpace.coachAsksNext', { title: next.title, date: new Date(`${next.dueDate}T12:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) })}</span>}
+      </span>
+      <span className="shrink-0 text-xs font-medium text-[var(--series-gold)]">{t('mySpace.coachAsksOpen')}</span>
+    </Link>
   )
 }
 
@@ -310,73 +324,10 @@ function UsualRulesEditor({ groupId, rules, onSaved }: { groupId: string; rules:
   )
 }
 
-/* ─── 3. Announcements ─── */
+/* ─── 3. My tasks ─── */
 
-/** § 16.3 (and § 18.1 with « + Publier une annonce »): the group's announcements, newest pinned first. */
-export function Announcements({ groupId, nameOf, action }: { groupId: string; nameOf: NameOf; action?: ReactNode }) {
-  const { t, i18n } = useTranslation()
-  const [all, setAll] = useState(false)
-
-  // Perf gain 3: cached per group.
-  const annQ = useCachedResource<Announcement[]>(groupKey(groupId, 'announcements'), async () => sortAnnouncements(await window.api.announcementsList(groupId)))
-  const items = annQ.data ?? null
-  const failed = annQ.failed
-  const load = annQ.load
-
-  const shown = items ? (all ? items : items.slice(0, 1)) : []
-  return (
-    <Panel title={t('mySpace.announcements')} icon={<Megaphone className="h-4 w-4 text-hextech-gold" />} right={action}>
-      {failed ? <ErrorState title={t('mySpace.loadFailed')} cause={t('teamSessions.loadFailedCause')} onRetry={() => { void load() }} /> : !items ? <Skeleton /> : items.length === 0 ? (
-        <p className="text-sm text-hextech-text-dim">{t('mySpace.noAnnouncement')}</p>
-      ) : (
-        <>
-          <ul className="space-y-3">
-            {shown.map((a) => (
-              <li key={a.id} className="space-y-1">
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-hextech-text-bright">
-                  {a.pinned && <Pin className="h-3.5 w-3.5 text-hextech-gold" aria-label={t('mySpace.pinned')} />}{a.title}
-                </p>
-                <AnnouncementBody body={a.body} />
-                <p className="text-[11px] text-hextech-text-dim">
-                  {a.createdBy ? `${nameOf(a.createdBy)} · ` : ''}{new Date(a.createdAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' })}
-                </p>
-              </li>
-            ))}
-          </ul>
-          {items.length > 1 && (
-            <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="text-sm font-medium text-hextech-gold hover:text-hextech-gold-bright">
-              {all ? t('mySpace.fewerAnnouncements') : t('mySpace.allAnnouncements', { count: items.length })}
-            </button>
-          )}
-        </>
-      )}
-    </Panel>
-  )
-}
-
-/** Cut to 3 lines; « Voir tout le message » unfolds it in place when it is longer. */
-function AnnouncementBody({ body }: { body: string }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [clamped, setClamped] = useState(false)
-  const measure = useCallback((el: HTMLParagraphElement | null) => {
-    if (el) setClamped(el.scrollHeight > el.clientHeight + 1)
-  }, [])
-  return (
-    <div>
-      <p ref={open ? undefined : measure} className={cn('whitespace-pre-wrap text-sm text-hextech-text', !open && 'line-clamp-3')}>{body}</p>
-      {(clamped || open) && (
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-0.5 text-xs font-medium text-hextech-gold hover:text-hextech-gold-bright">
-          {open ? t('mySpace.collapse') : t('mySpace.seeAll')}
-        </button>
-      )}
-    </div>
-  )
-}
-
-/* ─── 4. My tasks ─── */
-
-function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
+/** Also Mon plan › Mon coach (Revue UX 11/12: the single door to what the staff asks of me). */
+export function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [filter, setFilter] = useState<'open' | 'done'>('open')
@@ -437,7 +388,7 @@ function MyTasks({ groupId, myUserId }: { groupId: string; myUserId: string }) {
 }
 
 
-/* ─── 5. My wellbeing ─── */
+/* ─── 4. My wellbeing ─── */
 
 function WellbeingPanel({ myUserId }: { myUserId: string }) {
   const { t } = useTranslation()

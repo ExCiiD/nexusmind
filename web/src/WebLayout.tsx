@@ -6,7 +6,6 @@ import { useCollab } from '@/hooks/useCollab'
 import { cn } from '@/lib/utils'
 import { FeedbackButton } from '@/components/Feedback/FeedbackDialog'
 import { NotificationBell } from '@/components/Notifications/NotificationBell'
-import { AnnouncementBubbleStack } from '@/components/Announcements/AnnouncementBubbleStack'
 import { RealtimeCacheBridge } from '@/components/RealtimeCacheBridge'
 import { SessionCheckinToast } from '@/components/TeamSession/SessionCheckinToast'
 import { StaffXpToasts } from '@/components/xp/StaffXp'
@@ -167,7 +166,6 @@ export function WebLayout() {
       )}
       {/* 29/11: another member's change marks the cached screens stale and reloads the group list (as on the desktop). */}
       <RealtimeCacheBridge />
-      <AnnouncementBubbleStack />
       <TeamSessionBanner />
       <SessionCheckinToast />
       {/* 06/12: « +N XP · action » after a write the server paid (web/src/staffXpWeb.ts). */}

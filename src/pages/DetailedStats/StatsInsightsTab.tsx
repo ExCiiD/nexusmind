@@ -9,6 +9,7 @@ import { useUserStore } from '@/store/useUserStore'
 import type { ProgressQueue, ProgressData, IndicatorKey, Trend } from '@/lib/playerProgressCore'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { outcomeCounts } from '@/lib/gameResult'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { DataTable, Th, Tr, Td } from '@/components/ui/data-table'
 import { wrText } from '@/lib/winrate'
@@ -78,7 +79,8 @@ export function LeadPanel({ progress, games }: { progress: ProgressData | null; 
   const { t } = useTranslation()
   const split = winLossSplit(games)
   const lever = biggestLever(split)
-  const winrate = Math.round((games.filter((g) => g.win).length / Math.max(1, games.length)) * 100)
+  // 11/12: remakes are out of the winrate (gameResult.ts).
+  const winrate = outcomeCounts(games).winrate ?? 0
   const verdict = lever ? t(`statsInsights.takeaway.lever.${lever.key}`, { wins: dec(lever.wins), losses: dec(lever.losses) }) : t('statsInsights.v2.noLever', { winrate })
   return (
     <div className="grid items-center gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -104,7 +106,8 @@ export function IndicatorTable({ progress, games }: { progress: ProgressData | n
   const METRIC: Record<string, ReferenceMetric> = { csPerMin: 'csm', kda: 'kda', goldDiff15: 'goldDiff15', visionPerMin: 'vspm', deathsBefore15: 'deathsBefore15' }
   const refOf = (key: string): number | null => (reference && METRIC[key] ? referenceMedian(reference, mainRole, METRIC[key]) : null)
   const split = winLossSplit(games)
-  const winrate = Math.round((games.filter((g) => g.win).length / Math.max(1, games.length)) * 100)
+  // 11/12: remakes are out of the winrate (gameResult.ts).
+  const winrate = outcomeCounts(games).winrate ?? 0
   const k = games.reduce((s, g) => s + g.kills, 0), d = games.reduce((s, g) => s + g.deaths, 0), a = games.reduce((s, g) => s + g.assists, 0)
   const per = (f: (g: InsightGame) => number) => games.reduce((s, g) => s + f(g), 0) / Math.max(1, games.length)
   const mins = (g: InsightGame) => Math.max(g.duration / 60, 1)

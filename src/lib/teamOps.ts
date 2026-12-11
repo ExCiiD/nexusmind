@@ -1,6 +1,5 @@
-/** Renderer-side mirror of the shared team-ops tables (E7). Announcements
- *  moved to src/lib/announcements.ts in Phase 2 of the Planning rework
- *  (docs/PLAN_GESTION_EQUIPE.md §9) — Tasks and StaffNotes stay here. */
+/** Renderer-side mirror of the shared team-ops tables (E7): Tasks and StaffNotes. (Announcements were removed on
+ *  11/12/2026, DECISIONS 11/12: they are made on Discord.) */
 
 export type TaskStatus = 'open' | 'done'
 /** 05/12 (migration 20261205170000): a POV request (staff → player) or a review request (player → coach). */

@@ -30,6 +30,8 @@ import { laneLabel } from '@/lib/laneLabel'
 import { tagLabel } from '@/components/MicroReview/text'
 import { nf } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { outcomeCounts } from '@/lib/gameResult'
+import { outcomeFill, outcomeLong, outcomeOf, outcomeTitle } from '@/lib/gameOutcomeView'
 import type { AssistantInsight, AssistantReport } from '@/components/Assistant/types'
 import type { MyNextEvent } from '@/lib/myTeam'
 import type { NextScrimAvailability } from '@/lib/dashboardExtrasCore'
@@ -110,8 +112,9 @@ export function DashboardPage() {
 
   const name = user.displayName || user.summonerName
   const lastGame = recentGames[0] ?? null
-  const formWins = recentGames.filter((g) => g.win).length
-  const formWr = recentGames.length ? Math.round((formWins / recentGames.length) * 100) : null
+  // 11/12: remakes (and customs without a Riot result) are out of the form's winrate (gameResult.ts).
+  const formCounts = outcomeCounts(recentGames)
+  const formWr = formCounts.winrate
 
   return (
     <div
@@ -125,7 +128,7 @@ export function DashboardPage() {
         <h1 className="dash-h1">{t('dashboard.v3.hello')} <span className="dash-name">{name}</span></h1>
         <p className="mt-1.5 text-sm text-ink-low">
           {activeSession && <>{t('dashboard.v3.subtitle.session', { count: activeSession.games.length })}{formWr !== null && ' · '}</>}
-          {formWr !== null && t('dashboard.v3.subtitle.form', { winrate: formWr, count: recentGames.length })}
+          {formWr !== null && t('dashboard.v3.subtitle.form', { winrate: formWr, count: formCounts.wins + formCounts.losses })}
         </p>
         </div>
         {/* Audit v2 (07/12): from 1024 to 1279 px the page fits the window; these three links (also in the sidebar) leave
@@ -275,9 +278,11 @@ function LastGameCard({ game }: { game: RecentGame }) {
       <div className="dash-hero relative flex min-h-[150px] flex-1 flex-col justify-between gap-3 px-5 pb-2 pt-4 sm:px-[26px] sm:pt-[18px]">
         <ChampionArt champion={game.champion} />
         <div className="relative flex flex-wrap items-center gap-3">
-          <span className={cn('rounded border px-2.5 py-0.5 text-[13.5px] font-bold', game.win ? 'border-win text-win' : 'border-fatale text-fatale')}>
-            {game.win ? t('scoreBand.win') : t('scoreBand.loss')}
-          </span>
+          {(() => { const o = outcomeOf(game); return (
+            <span className={cn('rounded border px-2.5 py-0.5 text-[13.5px] font-bold', o === 'win' ? 'border-win text-win' : o === 'loss' ? 'border-fatale text-fatale' : 'border-rule-strong text-ink-low')} title={outcomeTitle(t, o)}>
+              {o === 'win' ? t('scoreBand.win') : o === 'loss' ? t('scoreBand.loss') : outcomeLong(t, o)}
+            </span>
+          ) })()}
           <span className="flex items-center gap-2 text-sm text-ink">
             <ChampName id={game.champion} size={26} className="rounded-full" />
             <span>{[championDisplayName(game.champion), lane, timeAgo(game.gameEndAt, t)].filter(Boolean).join(' · ')}</span>
@@ -400,7 +405,9 @@ function RankBlock({ games }: { games: RecentGame[] }) {
   const form = [...games].slice(0, FORM_GAMES).reverse()
   const flex = result?.status === 'ok' ? result.ranks.flex : null
   // The current streak: the latest games with the same result as the last one.
-  const streak = games.length ? { win: games[0].win, count: games.findIndex((g) => g.win !== games[0].win) === -1 ? games.length : games.findIndex((g) => g.win !== games[0].win) } : null
+  // 11/12: the streak reads the games with a result only (a remake neither breaks nor extends it).
+  const decided = games.filter((g) => { const o = outcomeOf(g); return o === 'win' || o === 'loss' })
+  const streak = decided.length ? { win: decided[0].win, count: decided.findIndex((g) => g.win !== decided[0].win) === -1 ? decided.length : decided.findIndex((g) => g.win !== decided[0].win) } : null
 
   return (
     // 07/12 (audit B5): never squeezed below its content (shrink-0); the season facts sit beside the emblem, so the card
@@ -433,8 +440,8 @@ function RankBlock({ games }: { games: RecentGame[] }) {
       <div className="flex items-center justify-between gap-3 text-[12.5px] text-ink-low">
         <span>{solo && next ? t('dashboard.v3.rank.toNext', { lp: Math.max(0, 100 - solo.lp), next: `${tierName(next.tier)}${next.division ? ` ${next.division}` : ''}` }) : ''}</span>
         {form.length > 0 && (
-          <span className="flex gap-[3px]" role="img" aria-label={t('dashboard.v3.rank.form', { count: form.length, wins: form.filter((g) => g.win).length })}>
-            {form.map((g) => <i key={g.matchId} className={cn('h-3.5 w-[9px] rounded-sm', g.win ? 'bg-win' : 'bg-fatale')} title={g.win ? t('scoreBand.win') : t('scoreBand.loss')} />)}
+          <span className="flex gap-[3px]" role="img" aria-label={t('dashboard.v3.rank.form', { count: form.length, wins: outcomeCounts(form).wins })}>
+            {form.map((g) => { const o = outcomeOf(g); return <i key={g.matchId} className={cn('h-3.5 w-[9px] rounded-sm', outcomeFill(o))} title={outcomeTitle(t, o)} /> })}
           </span>
         )}
       </div>

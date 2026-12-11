@@ -6,8 +6,8 @@ import { reassessmentStatus, requestReassessment, snoozeReassessment } from '../
 import { seasonStartMs } from '../../../src/lib/lobbyFormCore'
 import { ladderScore, type QueueRank } from '../../../src/lib/rankCore'
 import {
-  autoSessionGoals, canFinish, lpSinceLastReview, mergedAssessment, parseContent, serializeContent,
-  type AutoSessionGoals, type PersonalReviewContent, type PersonalReviewContext, type PersonalReviewRow, type RankReadingLite,
+  autoSessionGoals, canFinish, lpSinceLastReview, mergedAssessment, parseContent, retroSignals, serializeContent,
+  type AutoSessionGoals, type PersonalReviewContent, type PersonalReviewContext, type PersonalReviewRow, type RankReadingLite, type RetroSignal,
 } from '../../../src/lib/personalReviewCore'
 
 /**
@@ -63,6 +63,8 @@ async function buildContext(userId: string, puuid: string | null, excludeId?: st
   const now: RankReadingLite | null = current ? { ladder: ladderScore(current), wins: current.wins, losses: current.losses, at: current.at } : null
   const scores: Record<string, number> = {}
   for (const s of assessment?.scores ?? []) if (!s.subcategoryId) scores[s.fundamentalId] = s.score
+  const since = previous?.completedAt?.getTime() ?? seasonStartMs()
+  const signals = await periodSignals(userId, since).catch(() => [])
   return {
     current,
     ctx: {
@@ -70,8 +72,36 @@ async function buildContext(userId: string, puuid: string | null, excludeId?: st
       current: current ? { tier: current.tier, division: current.division, lp: current.lp } : null,
       assessment: scores,
       assessedAt: assessment?.createdAt.toISOString() ?? null,
+      signals,
     },
   }
+}
+
+/**
+ * Revue UX (DECISIONS 11/12): the Rétrospection chips, read from the Solo/Duo games since `since` (the previous review,
+ * else the season start), compared to as many games just before, and the mistake tags of the period.
+ */
+async function periodSignals(userId: string, since: number): Promise<RetroSignal[]> {
+  const prisma = getPrisma()
+  const select = { win: true, deaths: true, cs: true, visionScore: true, duration: true, gameEndAt: true } as const
+  const base = { session: { userId }, queueType: 'soloq', duration: { gte: 300 } }
+  const period = await prisma.game.findMany({ where: { ...base, gameEndAt: { gte: new Date(since) } }, select, orderBy: { gameEndAt: 'asc' }, take: 200 })
+  if (period.length < 5) return []
+  const before = await prisma.game.findMany({ where: { ...base, gameEndAt: { lt: new Date(since) } }, select, orderBy: { gameEndAt: 'desc' }, take: Math.min(period.length, 30) })
+  const grouped = await prisma.mistake.groupBy({
+    by: ['tagId'],
+    where: { game: { ...base, gameEndAt: { gte: new Date(since) } } },
+    _count: { _all: true },
+  })
+  const tags = grouped.length ? await prisma.mistakeTag.findMany({ where: { id: { in: grouped.map((g) => g.tagId) } }, select: { id: true, slug: true, label: true } }) : []
+  const byId = new Map(tags.map((tg) => [tg.id, tg]))
+  const mistakes = grouped.flatMap((g) => {
+    const tg = byId.get(g.tagId)
+    return tg ? [{ slug: tg.slug, label: tg.label, count: g._count._all }] : []
+  })
+  const lite = (g: { win: boolean; deaths: number; cs: number; visionScore: number; duration: number; gameEndAt: Date }) =>
+    ({ win: g.win, deaths: g.deaths, cs: g.cs, visionScore: g.visionScore, duration: g.duration, endAt: g.gameEndAt.getTime() })
+  return retroSignals(period.map(lite), before.map(lite), mistakes)
 }
 
 /** Local YYYY-MM-DD. */

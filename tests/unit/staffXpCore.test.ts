@@ -59,7 +59,7 @@ describe('staff XP table', () => {
   it('an active staff week lands in the player-week range (600-1 000 XP)', () => {
     // Coach + manager of one team, an ordinary week (docs/notes/XP_STAFF_BAREME_06-12.md § Calibrage).
     const week: Array<[StaffXpActionId, number]> = [
-      ['event_create', 6], ['match_create', 3], ['scrim_prep', 3], ['scrim_result', 3], ['announcement_create', 1],
+      ['event_create', 6], ['match_create', 3], ['scrim_prep', 3], ['scrim_result', 3],
       ['task_create', 5], ['task_done', 3], ['micro_correction', 40], ['staff_note', 3], ['game_comment', 4],
       ['devplan_create', 1], ['devplan_checkin', 3], ['objective_assign', 2], ['vod_session_create', 1], ['vod_comment', 1],
       ['followup_agenda', 1], ['followup_point', 4], ['followup_note', 1], ['followup_week_coach', 1],

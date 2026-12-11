@@ -703,6 +703,91 @@ export interface PersonalReviewContext {
   /** Latest personal assessment (Réévaluation): fundamentalId → score 1-10. */
   assessment: Record<string, number>
   assessedAt: string | null
+  /** Revue UX 11/12: what the games of the period suggest for the Rétrospection chips (empty: too few games). */
+  signals?: RetroSignal[]
+}
+
+// ─────────────────────────────────────────── Rétrospection chips (11/12) ──
+
+/**
+ * Revue UX (DECISIONS 11/12, « puces pré-remplies »): one suggestion of the Rétrospection, read from the games of the
+ * period. `key` picks the sentence (personalReview.retro.signal.<key>), `params` fill it; `tag` names a mistake tag.
+ */
+export interface RetroSignal {
+  side: 'wentWell' | 'costMe'
+  key: 'csUp' | 'csDown' | 'deathsDown' | 'deathsUp' | 'visionUp' | 'visionDown' | 'winrateHigh' | 'winStreak' | 'lossStreak' | 'tiltAfterLosses' | 'mistake'
+  params: Record<string, string | number>
+  tag?: { slug: string; label: string }
+}
+
+export interface SignalGame { win: boolean; deaths: number; cs: number; visionScore: number; duration: number; endAt: number }
+
+const per = (games: SignalGame[], f: (g: SignalGame) => number) => {
+  const mins = games.reduce((s, g) => s + Math.max(g.duration, 60) / 60, 0)
+  return mins > 0 ? games.reduce((s, g) => s + f(g), 0) / mins : 0
+}
+const avg = (games: SignalGame[], f: (g: SignalGame) => number) => (games.length ? games.reduce((s, g) => s + f(g), 0) / games.length : 0)
+const round1 = (x: number) => Math.round(x * 10) / 10
+
+/**
+ * The chips of the Rétrospection: what improved or got worse against the games just before the period, the streaks, the
+ * games after two losses in a row, and the mistake tags that came back most. Needs 5 games in the period (else nothing:
+ * no chip is better than a chip read from 2 games). At most 5 per side, strongest first.
+ */
+export function retroSignals(period: SignalGame[], before: SignalGame[], mistakes: Array<{ slug: string; label: string; count: number }>): RetroSignal[] {
+  if (period.length < 5) return []
+  const games = [...period].sort((a, b) => a.endAt - b.endAt)
+  const good: Array<RetroSignal & { w: number }> = []
+  const bad: Array<RetroSignal & { w: number }> = []
+  const comparable = before.length >= 5
+  if (comparable) {
+    const cs = [per(before, (g) => g.cs), per(games, (g) => g.cs)]
+    if (cs[1] - cs[0] >= 0.3) good.push({ side: 'wentWell', key: 'csUp', params: { from: round1(cs[0]), to: round1(cs[1]) }, w: 3 })
+    if (cs[0] - cs[1] >= 0.3) bad.push({ side: 'costMe', key: 'csDown', params: { from: round1(cs[0]), to: round1(cs[1]) }, w: 3 })
+    const d = [avg(before, (g) => g.deaths), avg(games, (g) => g.deaths)]
+    if (d[0] - d[1] >= 0.5) good.push({ side: 'wentWell', key: 'deathsDown', params: { from: round1(d[0]), to: round1(d[1]) }, w: 4 })
+    if (d[1] - d[0] >= 0.5) bad.push({ side: 'costMe', key: 'deathsUp', params: { from: round1(d[0]), to: round1(d[1]) }, w: 4 })
+    const v = [per(before, (g) => g.visionScore), per(games, (g) => g.visionScore)]
+    if (v[1] - v[0] >= 0.15) good.push({ side: 'wentWell', key: 'visionUp', params: { from: round1(v[0]), to: round1(v[1]) }, w: 2 })
+    if (v[0] - v[1] >= 0.15) bad.push({ side: 'costMe', key: 'visionDown', params: { from: round1(v[0]), to: round1(v[1]) }, w: 2 })
+  }
+  const wins = games.filter((g) => g.win).length
+  const wr = Math.round((wins / games.length) * 100)
+  if (wr >= 55) good.push({ side: 'wentWell', key: 'winrateHigh', params: { wr, games: games.length }, w: 5 })
+  let best = 0; let worst = 0; let run = 0; let lossRun = 0
+  for (const g of games) {
+    run = g.win ? run + 1 : 0
+    lossRun = g.win ? 0 : lossRun + 1
+    best = Math.max(best, run)
+    worst = Math.max(worst, lossRun)
+  }
+  if (best >= 3) good.push({ side: 'wentWell', key: 'winStreak', params: { n: best }, w: 1 })
+  if (worst >= 3) bad.push({ side: 'costMe', key: 'lossStreak', params: { n: worst }, w: 2 })
+  // Games played right after two losses in a row (the tilt test): 3 at least, won under 40 %.
+  const afterTwo = games.filter((_, i) => i >= 2 && !games[i - 1].win && !games[i - 2].win)
+  if (afterTwo.length >= 3) {
+    const r = Math.round((afterTwo.filter((g) => g.win).length / afterTwo.length) * 100)
+    if (r < 40) bad.push({ side: 'costMe', key: 'tiltAfterLosses', params: { wr: r, games: afterTwo.length }, w: 3 })
+  }
+  for (const m of [...mistakes].filter((x) => x.count >= 3).sort((a, b) => b.count - a.count).slice(0, 3)) {
+    bad.push({ side: 'costMe', key: 'mistake', params: { count: m.count }, tag: { slug: m.slug, label: m.label }, w: 6 + m.count / 100 })
+  }
+  const pick = (xs: Array<RetroSignal & { w: number }>) => xs.sort((a, b) => b.w - a.w).slice(0, 5).map(({ w: _w, ...s }) => s)
+  return [...pick(good), ...pick(bad)]
+}
+
+/** A Rétrospection text read as its lines (« – » or « • » bullets stripped, empty lines dropped). */
+export function retroLines(text: string): string[] {
+  return text.split('\n').map((l) => l.replace(/^\s*[-–•]\s*/, '').trim()).filter(Boolean)
+}
+
+/** Adds the sentence as a new line, or removes it when it is already there (a chip toggled). */
+export function toggleRetroLine(text: string, line: string): string {
+  const lines = text.split('\n').filter((l) => l.trim())
+  const at = lines.findIndex((l) => l.replace(/^\s*[-–•]\s*/, '').trim() === line)
+  if (at >= 0) lines.splice(at, 1)
+  else lines.push(`– ${line}`)
+  return lines.join('\n')
 }
 
 export interface PersonalReviewApi {

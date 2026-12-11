@@ -197,3 +197,13 @@ describe('vision and death-time features', () => {
     expect(computeGameFeatures(game({ durationSec: 600, timeDeadSec: 900 })).values.deadPct).toBe(100)
   })
 })
+
+describe('11/12: games without a result (gameResult.ts)', () => {
+  it('a live_ custom and a remake have no win value, and neither breaks a streak', () => {
+    expect(computeGameFeatures(game({ matchId: 'live_1', win: false })).values.win).toBeNull()
+    expect(computeGameFeatures(game({ durationSec: 120, win: false })).values.win).toBeNull()
+    expect(computeGameFeatures(game({ win: false })).values.win).toBe(0)
+    const fs = [game({ win: true }), game({ matchId: 'live_2', win: false }), game({ win: true }), game({ win: false })].map(computeGameFeatures)
+    expect(streak(fs, true)).toBe(2)
+  })
+})

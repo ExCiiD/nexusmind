@@ -15,6 +15,13 @@ import type { CloudMicroAnswer } from '@/lib/microReview/types'
 import type { TeamSessionHistoryPage } from '@/lib/teamSessionHistory'
 import type { TeamSessionReview } from '@/lib/teamSessionReviews'
 import { cn } from '@/lib/utils'
+import { outcomeOf } from '@/lib/gameOutcomeView'
+
+/** 11/12: the V / D of a game with a result; null (no chip) for a remake or a custom Riot never returned (gameResult.ts). */
+const knownWin = (g: { matchId?: string | null; duration?: number | null; win?: boolean | null }): boolean | null => {
+  const o = outcomeOf(g)
+  return o === 'win' ? true : o === 'loss' ? false : null
+}
 import { tagLabel } from '@/components/MicroReview/text'
 import { detectedNoteKey, localizeDetectedNote, type Translate } from '@/lib/detectedMistakeNote'
 import { DeleteNoteButton } from '@/components/TeamSession/TranscriptActions'
@@ -112,7 +119,7 @@ export function AnnotatedGamesTab() {
         if (r.freeText?.trim()) notes.push({ key: 'free', kind: 'free', text: r.freeText.trim(), coach: false, del: { kind: 'review', gameId: g.id, target: { kind: 'free' } } })
       }
       const key = `g-${g.id}`
-      byKey.set(key, { key, at: g.gameEndAt, champion: g.champion, win: g.win ?? null, kda: g.kills != null ? `${g.kills}/${g.deaths}/${g.assists}` : null, title: null, href: `/review?gameId=${g.id}`, team: false, notes })
+      byKey.set(key, { key, at: g.gameEndAt, champion: g.champion, win: g.win == null ? null : knownWin(g), kda: g.kills != null ? `${g.kills}/${g.deaths}/${g.assists}` : null, title: null, href: `/review?gameId=${g.id}`, team: false, notes })
       if (g.matchId) byMatch.set(g.matchId, key)
     }
     // 2. Notes on my tagged mistakes (same local game). The tag and the detector's reason in the UI's language, as in the
@@ -132,7 +139,7 @@ export function AnnotatedGamesTab() {
       seenMistakes.set(once, ids)
       const key = `g-${o.game.id}`
       let entry = byKey.get(key)
-      if (!entry) { entry = { key, at: o.game.gameEndAt, champion: o.game.champion, win: o.game.win, kda: null, title: null, href: `/review?gameId=${o.game.id}`, team: false, notes: [] }; byKey.set(key, entry) }
+      if (!entry) { entry = { key, at: o.game.gameEndAt, champion: o.game.champion, win: knownWin(o.game), kda: null, title: null, href: `/review?gameId=${o.game.id}`, team: false, notes: [] }; byKey.set(key, entry) }
       const sev = SEVERITY[severityLevelOf(o.severity)]
       entry.notes.push({ key: `m-${o.id}`, kind: 'mistake', time: clock(o.gameTimeSec), text: `${tagLabel(t, o.tag.slug, o.tag.label)} : ${localizeDetectedNote(o.note.trim(), t as Translate)}`, coach: false, glyph: { text: sev.glyph, color: sev.color }, del: { kind: 'mistake', ids } })
     }

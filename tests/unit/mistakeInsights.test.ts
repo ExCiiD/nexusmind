@@ -29,6 +29,18 @@ describe('rankMistakes', () => {
     expect(second.slug).toBe('late-back')
   })
 
+  it('11/12: a custom Riot never returned (live_, placeholder loss) and a remake stay out of the win-rate cost', () => {
+    const live = (o: MistakeOccurrence): MistakeOccurrence => ({ ...o, game: { ...o.game, matchId: 'live_1' } })
+    const remake = (o: MistakeOccurrence): MistakeOccurrence => ({ ...o, game: { ...o.game, duration: 120 } })
+    const o = [
+      occ('caught-out', 'g1', true, 1), occ('caught-out', 'g2', true, 2),
+      live(occ('caught-out', 'g5', false, 5)), remake(occ('caught-out', 'g6', false, 6)),
+      occ('late-back', 'g3', false, 3), occ('late-back', 'g4', false, 4),
+    ]
+    const caught = rankMistakes(o).find((r) => r.slug === 'caught-out')!
+    expect(caught).toMatchObject({ count: 4, winrateWith: 100, gamesWith: 2, winrateWithout: 0, gamesWithout: 2 })
+  })
+
   it('withholds the win-rate cost below 2 games on a side', () => {
     const [r] = rankMistakes([occ('overstay', 'g1', true, 1)])
     expect(r.winrateWith).toBeNull()

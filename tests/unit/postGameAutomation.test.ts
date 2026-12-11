@@ -347,8 +347,8 @@ describe('lot 5 — Mon plan endpoints', () => {
 
     const rows = await invoke('coach:games-by-ids', [g2.id, 'not-a-real-id', g1.id])
     expect(rows).toEqual([
-      { id: g2.id, champion: 'Zed', win: false, endedAt: 2_000_000, reviewed: false, reviewLevel: 'none' },
-      { id: g1.id, champion: 'Ahri', win: true, endedAt: 1_000_000, reviewed: true, reviewLevel: 'complete' },
+      { id: g2.id, champion: 'Zed', win: false, matchId: 'EUW1_PLAN2', duration: 1800, endedAt: 2_000_000, reviewed: false, reviewLevel: 'none' },
+      { id: g1.id, champion: 'Ahri', win: true, matchId: 'EUW1_PLAN1', duration: 1800, endedAt: 1_000_000, reviewed: true, reviewLevel: 'complete' },
     ])
     expect(await invoke('coach:games-by-ids', [])).toEqual([])
   })

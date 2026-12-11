@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,7 +19,8 @@ import { FramedTabs } from '@/components/ui/framed-tabs'
  * - Ressources: the links the coach shared.
  * On a phone (45-joueur-mobile) the Équipe tab is one column: next session, points, « Ta semaine », a KPI, notes.
  */
-export function PlayerPlanTab({ ctx }: { ctx: FollowupCtx }) {
+/** `extra`: Mon plan › Mon coach (Revue UX 11/12) adds my tasks and VOD actions at the top of the right column. */
+export function PlayerPlanTab({ ctx, extra }: { ctx: FollowupCtx; extra?: ReactNode }) {
   const { t } = useTranslation()
   const dm = useDayMonth()
   const fmt = useKpiFormat()
@@ -68,6 +69,7 @@ export function PlayerPlanTab({ ctx }: { ctx: FollowupCtx }) {
         </Panel>
       </div>
       <div className="flex min-h-0 flex-col gap-3">
+        {extra}
         <div className="shrink-0"><AssignedObjectivesCard /></div>
         <Panel grow title={t('followup.player.feedback')} className="min-h-[10rem]" testId="player-feedback">
           {feedback === null ? null : feedback.length === 0 ? <p className="text-[13px] text-ink">{t('followup.player.noFeedback')}</p> : (

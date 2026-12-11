@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Segmented } from '@/components/analyst/shared'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Film, FileBarChart, GraduationCap, ListTree, Swords, Target, ClipboardList, Users, Link2, Flag } from 'lucide-react'
+import { Loader2, Film, FileBarChart, GraduationCap, ListTree, Swords, Target, Users, Link2, Flag } from 'lucide-react'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection, type SectionTab } from '@/components/team/TeamSection'
-import { effectiveRoles, isLegacyStaff, playsInGroup } from '@/lib/permissions'
+import { effectiveRoles, isLegacyStaff } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { TeamCodexCard } from '@/components/MicroReview/CoachMicroReviews'
 import { PlayersSection } from './PlayersSection'
@@ -14,10 +14,11 @@ import { VodReviewSection } from './VodReviewSection'
 import { SharedReviewsSection } from './SharedReviewsSection'
 import { WeeklyReportSection } from './WeeklyReportSection'
 import { ChampPoolTab } from '@/pages/Team/ChampPoolTab'
-import { DraftTab } from '@/pages/Team/DraftTab'
 import { ScoutingTab } from '@/pages/Team/ScoutingTab'
 import { DraftSimSection } from '@/components/analyst/DraftJournalSection'
+import { DraftPrepSection } from '@/components/analyst/DraftPrepSection'
 import { PlayerFollowupTab, TeamFollowupSection } from './followup/TeamFollowupSection'
+import { coachingDefaultTab } from './coachingDefaultTab'
 
 type TabId = 'myPlan' | 'team' | 'resources' | 'pool' | 'draft' | 'scouting' | 'players' | 'followup' | 'vod' | 'reports'
 /** Lot 19: the tabs that fill the window (no page scroll), the others keep their own height. */
@@ -44,7 +45,6 @@ export function CoachingPage() {
   const isStaff = !!group && isLegacyStaff(group.myRole, group.myStaffRoles)
   // Lot 19: the coach (or the owner) writes the team's follow-up; the other staff read it.
   const isCoach = !!group && effectiveRoles(group.myRole, group.myStaffRoles ?? []).some((r) => r === 'coach' || r === 'owner')
-  const plays = !!group && playsInGroup({ role: group.myRole, alsoPlays: group.myAlsoPlays })
   // Rev. 3 (03/12): the manager reads the team's follow-up too (same sub-tabs, read only), like the analyst.
   const isManager = !!group && effectiveRoles(group.myRole, group.myStaffRoles ?? []).includes('manager')
   const followupViewer = isStaff || isManager
@@ -56,7 +56,7 @@ export function CoachingPage() {
   const tabs = useMemo(() => ([
     // Lot 19 (maquettes 45-joueur-*): a player's Coaching opens on what the staff prepares — their dev plan (moved from
     // Management on 03/12), the team's follow-up, the shared resources — then the existing tools.
-    { id: 'myPlan' as const, label: t('followup.player.tabs.myPlan'), icon: ClipboardList, show: plays && !isStaff },
+    // Revue UX (DECISIONS 11/12): the player's own dev plan left for Mon plan › « Mon coach » (?tab=myPlan falls back).
     { id: 'team' as const, label: t('followup.player.tabs.team'), icon: Users, show: playerView },
     { id: 'resources' as const, label: t('followup.player.tabs.resources'), icon: Link2, show: playerView },
     { id: 'pool' as const, label: t('team.tabs.pool'), icon: ListTree, show: hasGroup && canLinkTeams },
@@ -66,20 +66,22 @@ export function CoachingPage() {
     { id: 'followup' as const, label: t('followup.tab'), icon: Flag, show: followupViewer },
     { id: 'vod' as const, label: t('coaching.tabs.vod'), icon: Film, show: hasGroup },
     { id: 'reports' as const, label: t('coaching.tabs.reports'), icon: FileBarChart, show: isStaff },
-    // A staff member who also plays finds their own plan after the staff tabs.
-    { id: 'myPlan' as const, label: t('followup.player.tabs.myPlan'), icon: ClipboardList, show: plays && isStaff },
-  ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show), [t, hasGroup, isStaff, canLinkTeams, plays, playerView, followupViewer])
+  ] satisfies Array<SectionTab<TabId> & { show: boolean }>).filter((x) => x.show), [t, hasGroup, isStaff, canLinkTeams, playerView, followupViewer])
   // Layout audit 02/12: Review VOD in two views (the sessions, the team's Codex) instead of two stacked cards.
   const [params, setParams] = useSearchParams()
   // 10/12: « Reviews des joueurs », the reviews the players sent from their Partager menu (?shared=<id> opens one).
   const vodParam = params.get('vodView')
   const vodView: 'sessions' | 'codex' | 'shared' = vodParam === 'codex' ? 'codex' : vodParam === 'shared' ? 'shared' : 'sessions'
   const setVodView = (v: 'sessions' | 'codex' | 'shared') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('vodView', v); return n }, { replace: true })
-  const [tab, setTab] = useTabParam(tabs.map((x) => x.id), tabs[0]?.id ?? 'vod')
+  // 11/12: a coach opens on the weekly report, an analyst on the team's follow-up (coachingDefaultTab.ts).
+  const myRoles = group ? effectiveRoles(group.myRole, group.myStaffRoles ?? []) : []
+  const tabIds = tabs.map((x) => x.id)
+  const [tab, setTab] = useTabParam(tabIds, coachingDefaultTab(myRoles, tabIds, 'reports', 'followup') ?? 'vod')
 
   const k = group?.id ?? 'none'
   // 10/12: the players' reviews fill the window (video, notes and analysis scroll inside), like the follow-up.
-  const fill = !!group && (FILL_TABS.includes(tab) || (tab === 'vod' && vodView === 'shared'))
+  // Drafter lot 11: Draft Sim › Préparation fills the window too (the champion grid scrolls inside).
+  const fill = !!group && (FILL_TABS.includes(tab) || (tab === 'vod' && vodView === 'shared') || (tab === 'draft' && (!params.get('draftView') || params.get('draftView') === 'answers' || params.get('draftView') === 'comps')))
   // 03/12 (the page never scrolls): the other tabs scroll in their own area under the tabs. 07/12: Joueurs too — its
   // « Plan et objectifs » (axis cards, 1:1 timeline, objectives and their composer) is taller than the screen.
   const scrollTab = !!group && !fill
@@ -97,11 +99,6 @@ export function CoachingPage() {
         <>
           <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
           <div className={cn(fill && 'flex flex-col md:min-h-0 md:flex-1', scrollTab && 'md:relative md:min-h-0 md:flex-1 md:overflow-y-auto')}>
-            {tab === 'myPlan' && myUserId && (
-              <PanelErrorBoundary key={`myPlan-${k}`} label="My plan">
-                <PlayerFollowupTab groupId={group.id} myUserId={myUserId} nameOf={nameOf} view="plan" />
-              </PanelErrorBoundary>
-            )}
             {(tab === 'team' || tab === 'resources') && (
               <PanelErrorBoundary key={`${tab}-${k}`} label="Team follow-up">
                 <PlayerFollowupTab groupId={group.id} myUserId={myUserId} nameOf={nameOf} view={tab} />
@@ -119,8 +116,8 @@ export function CoachingPage() {
             )}
             {tab === 'draft' && (
               <PanelErrorBoundary key={`draft-${k}`} label="Draft sim">
-                <DraftSimSection groupId={group.id} preparation={(openDraftId) => (
-                  <GroupTeamGate group={group}>{(team) => <DraftTab myTeam={team} opponentsGroupId={group.id} openDraftId={openDraftId} />}</GroupTeamGate>
+                <DraftSimSection groupId={group.id} groupName={group.name} withTeam={(render) => <GroupTeamGate group={group}>{(team) => render(team)}</GroupTeamGate>} preparation={(openDraftId, actionsSlot) => (
+                  <GroupTeamGate group={group}>{(team) => <DraftPrepSection groupId={group.id} team={team} actionsSlot={actionsSlot} openPrepId={openDraftId} />}</GroupTeamGate>
                 )} />
               </PanelErrorBoundary>
             )}

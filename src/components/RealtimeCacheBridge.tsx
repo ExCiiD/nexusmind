@@ -40,9 +40,6 @@ export function invalidateForRealtime(e: Pick<RealtimeEvent, 'topic' | 'groupId'
       case 'team_session_reviews':
         invalidateCached(groupKey(gid, 'sessions'))
         break
-      case 'announcements':
-        invalidateCached(groupKey(gid, 'announcements'))
-        break
       case 'coaching':
         invalidateGroupTasks(gid)
         invalidateCached(groupKey(gid, 'trials'))

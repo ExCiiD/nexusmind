@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { cn, formatKDA, formatGameTime } from '@/lib/utils'
+import { outcomeLong, outcomeOf, outcomeTitle } from '@/lib/gameOutcomeView'
 import type { DetailedGameStats } from '@/lib/ipc'
 import {
   ArrowLeft, Loader2, Eye, Zap, TrendingUp, TrendingDown, Minus, HelpCircle, User, GitCompare,
@@ -59,6 +60,8 @@ export function DetailedStatsPage() {
   }
 
   const m = stats.meta
+  // 11/12: a remake (under 5 min) is neither a victory nor a defeat (gameResult.ts).
+  const outcome = outcomeOf(m)
   const hasOpponent = stats.opponent !== null
   const tabs: Array<{ id: StatsTab; label: string }> = [
     { id: 'laning', label: t('detailedStats.tabs.laning') },
@@ -71,14 +74,14 @@ export function DetailedStatsPage() {
     <div className="space-y-3 animate-fade-in">
       <div className={cn(
         'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3 py-2',
-        m.win ? 'border-hextech-green/30 bg-hextech-green/5' : 'border-[#E24C3A]/30 bg-[#E24C3A]/5',
+        outcome === 'win' ? 'border-hextech-green/30 bg-hextech-green/5' : outcome === 'loss' ? 'border-[#E24C3A]/30 bg-[#E24C3A]/5' : 'border-rule bg-raised/40',
       )}>
         <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => navigate(-1)}>
           <ArrowLeft className="mr-1.5 h-4 w-4" />
           {t('detailedStats.back')}
         </Button>
-        <Badge variant={m.win ? 'success' : 'destructive'} className="px-3 py-1 text-sm">
-          {m.win ? t('detailedStats.victory') : t('detailedStats.defeat')}
+        <Badge variant={outcome === 'win' ? 'success' : outcome === 'loss' ? 'destructive' : 'outline'} className="px-3 py-1 text-sm" title={outcomeTitle(t, outcome)}>
+          {outcome === 'win' ? t('detailedStats.victory') : outcome === 'loss' ? t('detailedStats.defeat') : outcomeLong(t, outcome)}
         </Badge>
         <span className="text-lg font-bold text-hextech-text-bright"><ChampName id={m.champion} size={28} /></span>
         {m.opponentChampion && (

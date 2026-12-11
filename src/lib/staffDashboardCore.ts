@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DashboardAlert, PlayerDashboardRow } from './staffDashboard'
 import { fetchAllPages } from './supabasePages'
+import { hasKnownResult, knownWinrate } from './gameResult'
 
 /**
  * E2 staff dashboard: one row per player, aggregated client-side from
@@ -30,7 +31,7 @@ const RECENT_GAMES_WINDOW = 10
 
 /** Every `data` field getStaffDashboard reads, across the seven tables. */
 const DASHBOARD_FIELD_NAMES = [
-  'id', 'gameEndAt', 'win', 'gameId', 'label', 'tagId', 'problemId', 'status', 'verdict', 'passRate', 'startedAt',
+  'id', 'gameEndAt', 'win', 'matchId', 'duration', 'gameId', 'label', 'tagId', 'problemId', 'status', 'verdict', 'passRate', 'startedAt',
   'createdAt', 'assessmentId', 'score',
 ] as const
 export const DASHBOARD_FIELDS = ['user_id', 'table_name', ...DASHBOARD_FIELD_NAMES.map((f) => `${f}:data->${f}`)].join(', ')
@@ -103,9 +104,8 @@ export async function getStaffDashboard(sb: SupabaseClient, groupId: string): Pr
     }
 
     const last10 = games.slice(0, RECENT_GAMES_WINDOW)
-    const winrateLast10 = last10.length > 0
-      ? Math.round((last10.filter((g) => g.win).length / last10.length) * 100)
-      : null
+    // 11/12: the last 10 games with a known result (a custom Riot never returned keeps a placeholder `win: false`).
+    const winrateLast10 = knownWinrate(games.filter(hasKnownResult).slice(0, RECENT_GAMES_WINDOW)).winrate
     const weekAgo = now - 7 * DAY
     const gamesThisWeek = games.filter((g) => ts(g.gameEndAt) >= weekAgo).length
     const reviewsDone = last10.filter((g) => reviewedGameIds.has(g.id)).length

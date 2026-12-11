@@ -66,7 +66,6 @@ const sessionOf = async (gid, ev) => (await one('select id from public.team_sess
 const ts1 = await sessionOf(G1, ev1)
 const ts2 = await sessionOf(G2, ev2)
 await db.query(`insert into public.team_session_reviews (session_id, scope) values ($1, 'session'), ($2, 'session')`, [ts1, ts2])
-await db.query(`insert into public.announcements (group_id, title, body, created_by) values ($1, 'G1 news', 'x', $2), ($3, 'G2 news', 'y', $4)`, [G1, A, G2, C])
 await db.query(`insert into public.notifications (user_id, type, data, link) values ($1, 'event_response_reminder', '{}', '/planning'), ($2, 'event_response_reminder', '{}', '/planning')`, [B, C])
 
 async function visible(user, table) {
@@ -74,7 +73,9 @@ async function visible(user, table) {
   await db.exec('set role authenticated')
   try { return Number((await db.query(`select count(*)::int n from public.${table}`)).rows[0].n) } finally { await db.exec('reset role') }
 }
-for (const t of ['calendar_events', 'calendar_event_responses', 'team_sessions', 'team_session_reviews', 'announcements']) {
+// 11/12: no row written in « announcements » any more (the table is dropped since 20261211160000); it stays in TABLES
+// only because the 20261120130207 migration checked here published it.
+for (const t of ['calendar_events', 'calendar_event_responses', 'team_sessions', 'team_session_reviews']) {
   check(`${t}: a member sees their group's row only, not another group's`, (await visible(B, t)) === 1 && (await visible(C, t)) === 1)
 }
 check('notifications: each user sees their own only', (await visible(B, 'notifications')) === 1 && (await visible(A, 'notifications')) === 0)

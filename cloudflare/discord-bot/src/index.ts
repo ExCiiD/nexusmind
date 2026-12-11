@@ -10,7 +10,7 @@ import {
   type Interaction,
 } from './handlers'
 import {
-  listGuildsWithNotifyChannel, markNotifiedOnce, listRecentTeamNotifications, resolveDisplayNames, listRecentAnnouncements,
+  listGuildsWithNotifyChannel, markNotifiedOnce, listRecentTeamNotifications, resolveDisplayNames,
   listPendingDirectNotifications, markDirectMessageSent, directMessageText,
   wellbeingRecoveryButtons, parseWellbeingButton, wellbeingAnswerReply,
 } from '../../../src/lib/discordBotCore'
@@ -174,15 +174,6 @@ export default {
             `⚔️ **Starting soon:** ${describeMatch(s)} — ${at(s.scheduledAt)} UTC. Run /scrims for details.`)
         }
 
-        // Announcements (Phase 2, Planning rework) — broadcast, not tied to
-        // a specific recipient, so queried directly like events/scrims
-        // above rather than through listRecentTeamNotifications.
-        const announcements = await listRecentAnnouncements(sb, guild.groupId, dayAgo.toISOString())
-        for (const a of announcements) {
-          if (!(await markNotifiedOnce(sb, guild.guildId, 'notification', `announcement:${a.id}`))) continue
-          await postChannelMessage(env.DISCORD_BOT_TOKEN, guild.notifyChannelId, `📣 **${a.title}**\n${a.body}`)
-        }
-
         // 05/12: the weekly award winners, one post each with their card (awardAnnouncements.ts). Its own try: a
         // failure there never blocks the reminders below.
         try {
@@ -209,28 +200,16 @@ export default {
         }
 
         // Relay routine team notifications (task assigned, objective/review
-        // overdue, @mention, scrim availability — E2 v2's C3/C4 alerts) into
+        // overdue, scrim availability — E2 v2's C3/C4 alerts) into
         // the same channel — see listRecentTeamNotifications for why
         // wellbeing_alert is excluded.
         const teamNotifications = await listRecentTeamNotifications(sb, guild.groupId, dayAgo.toISOString())
         if (teamNotifications.length > 0) {
           const names = await resolveDisplayNames(sb, guild.groupId, Array.from(new Set(teamNotifications.map((n) => n.userId))))
-          const seenMentionAnnouncements = new Set<string>()
           const seenLowAvailabilityScrims = new Set<string>()
           const seenEndingPlans = new Set<string>()
           const seenEventRequests = new Set<string>()
           for (const n of teamNotifications) {
-            if (n.type === 'mention') {
-              // Fans out one notification row per mentioned teammate — collapse
-              // to a single Discord post per announcement.
-              const announcementId = String(n.data.announcementId ?? n.id)
-              if (seenMentionAnnouncements.has(announcementId)) continue
-              seenMentionAnnouncements.add(announcementId)
-              if (!(await markNotifiedOnce(sb, guild.guildId, 'notification', `mention:${announcementId}`))) continue
-              await postChannelMessage(env.DISCORD_BOT_TOKEN, guild.notifyChannelId,
-                `📣 **${n.data.mentionedByName ?? '?'}** posted an announcement mentioning a teammate: "${n.data.title ?? ''}"`)
-              continue
-            }
             if (n.type === 'scrim_low_availability') {
               // Fans out one notification row per staff member — collapse to
               // a single Discord post per scrim.
