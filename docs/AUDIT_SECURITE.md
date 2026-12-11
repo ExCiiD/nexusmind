@@ -3522,3 +3522,354 @@ les membres du groupe, aucune écriture directe, `search_path = ''`. Le plafond 
 
 **Purge des tentatives d'invitation à 30 jours (20261211140000/140100) : OK.** Interrupteur STABLE, désactivé jusqu'à `_on`, index
 sur `created_at`, rien n'est exposé. Les limites de débit lisent la dernière heure : non touchées.
+
+### 11/12 — Revue onglet DevAdmin « Demandes d'accès » (migration 20261211150000, non appliquée)
+
+**Verdict : OK, deux petits correctifs conseillés (AR1, AR2), rien de bloquant. Politique de confidentialité : pas de changement.**
+Fichiers revus : la migration et son rollback, `create_access_invite_link` (20261202170000), `private.devadmin_guard_all` (20261211100100),
+`cloudflare/discord-bot/src/accessRequests.ts`, `private.purge_access_requests`, `electron/main/ipc/cloud.ipc.ts` (l. 142-146),
+`src/pages/DevAdmin/AccessRequestsTab.tsx`.
+
+- **OK :** les trois fonctions definer passent d'abord par `team_link_admin_ok()` (admin de l'app en `aal2`) ; la table reste fermée (RLS, aucun
+  droit pour anon ni authenticated) ; statut contrôlé par une liste fermée ; « Inviter » verrouille la ligne, écrit le statut AVANT de créer le
+  lien (une vue « essai à blanc » est refusée par `devadmin_guard` avant qu'un jeton existe) et tout part dans la même transaction (un échec
+  annule aussi le statut). Le jeton n'est rendu qu'une fois, seul le sha256 est stocké. IPC validés par zod ; le contact s'affiche en texte et
+  se copie, aucun lien cliquable ni HTML. `search_path = ''` partout. La relance de `devadmin_guard_all()` est sûre depuis le correctif DA3
+  (création seulement si le trigger manque, jamais de drop sur `storage.objects`).
+- **AR1 (bas) : « Inviter à nouveau » laisse l'ancien lien valable.** Une demande peut donc produire plusieurs comptes. Correctif : garder
+  `invite_link_id` sur la demande et révoquer l'ancien lien s'il n'a pas servi avant d'en créer un nouveau.
+- **AR2 (bas, préexistant) : `create_access_invite_link` et `create_access_invite` (Paramètres) n'exigent pas `aal2`.** Le mot de passe
+  admin seul suffit à ouvrir la bêta par ce chemin, ce qui contourne la double authentification exigée ici. Correctif : la même garde
+  `aal2` dans ces deux fonctions.
+- **AR3 (bas) : la note du lien contient le Riot ID** (`'Demande ' || riot_id`) et vit avec le lien, au-delà de la purge des demandes à 180 jours.
+  Mettre plutôt l'id de la demande dans la note.
+- **Points de la session :** (1) le rollback efface `handled_at` et `handled_by` : acceptable pour un retour arrière d'urgence ; on peut aussi
+  garder les colonnes, qui ne gênent rien. (4) Le post Discord ne contient que Riot ID, région, rôle et id (Cyber M2), sans contact, et la
+  durée de 175 jours est déjà prévue : acceptable ; le supprimer plus tôt pour un statut « spam » serait un plus.
+- **Confidentialité :** `handled_by` est l'id de l'admin lui-même, une donnée interne ; rien de neuf sur la personne qui demande (même
+  finalité, même durée de 180 jours). Aucune ligne à ajouter.
+
+### 12/12 — Revue lot 1 des structures : limites de groupe côté serveur (20261212100000 group_caps, 20261212100100 team_link_caps_v2, non appliquées)
+
+**Verdict : OK après GC1 ; GC2 à GC4 conseillés, non bloquants.**
+
+- **OK :** un seul garde (`private.group_caps_guard`) en BEFORE sur `group_members` et `group_guest_players`, nommé pour passer après les
+  triggers de synchronisation des rôles, donc tous les chemins sont couverts (code de groupe, rôles, invités, fusion, essais, transfert, lien).
+  Il verrouille la ligne du groupe (`for no key update`, qui n'entre pas en conflit avec le `key share` des clés étrangères : pas d'interblocage),
+  puis compte avec un instantané pris après le verrou (fonction plpgsql volatile, READ COMMITTED) : deux ajouts simultanés ne prennent pas tous
+  les deux la dernière place. Ordre des verrous cohérent partout (ligne du lien puis ligne du groupe). Le refus n'a lieu que si le quota
+  dépasse ET augmente : un groupe déjà au-delà est gelé, jamais cassé. `group_caps_status` : membres seulement, des nombres sans nom.
+  `search_path = ''` partout.
+- **Écarts signalés :** (b) la confirmation n'échoue jamais : le bloc attrape `GROUP_FULL` (P0001) dans une sous-transaction qui annule aussi
+  la rétrogradation de l'ancien owner, puis libère la place : correct (voir GC3). (c) promouvoir le nouvel owner avant de rétrograder
+  l'ancien est sûr, la règle d'un seul owner est différée au commit. (e) le verrou est juste ; PGlite n'a qu'une connexion, donc faire
+  un essai à deux sessions sur une branche Supabase avant la mise en prod (non bloquant).
+- **GC1 (bas-moyen, à corriger) : `admin_team_link_set_owner` réécrit les rôles à partir de `team_link_picked`, avec « sub » par défaut.**
+  Un membre venu par un code de groupe (aucun rôle choisi sur le lien) perd ses vrais rôles : un coach devient « sub », en nouvel ou en
+  ancien owner, et le passage peut buter sur `GROUP_FULL` (subs). Partir des rôles actuels : ajouter ou retirer 'owner', garder le reste.
+- **GC2 (bas) : contourner le plafond par le puuid, avec (a) et (d).** Un invité qui porte le puuid vérifié d'un membre n'est pas compté, et
+  un changement de puuid n'est jamais contrôlé. Le staff peut donc ajouter un invité compté, lui donner le puuid d'un membre (il sort du
+  compte), puis en ajouter un autre. Ce n'est qu'une limite produit du groupe, sans accès aux données d'autrui. Correctif : sur
+  `group_guest_players`, contrôler aussi un changement de `puuid`, `puuid_status` ou `merge_candidate_user_id` (même règle : refus
+  seulement si le compte augmente), et ne fondre un invité dans un membre que si le puuid de l'invité est lui aussi vérifié.
+- **GC3 (bas) :** un compte confirmé sans groupe (cas b) n'a ni groupe ni accès bêta, et la purge ne prend que les comptes NON confirmés.
+  C'est le même reste que TA2 : le faire entrer dans la purge, ou limiter dans l'app un compte sans `beta_access` ni groupe.
+- **GC4 (bas, vient de 20261211100000) : `admin_team_link_set_owner` efface `request.jwt.claims` le temps des écritures.** `auth.uid()`
+  vaut donc null pendant ces mises à jour : les triggers qui lisent l'auteur ne le voient plus, et `devadmin_guard` serait sauté sur ces
+  instructions (ici, les écritures faites avant sur des tables publiques le déclenchent quand même, donc rien d'exploitable). C'est fragile
+  à la prochaine modification : préférer un drapeau local (`set_config('app.owner_handover', 'on', true)`) lu par le trigger concerné.
+- **Produit :** un groupe « coaching » n'a aucune limite et se choisit à la création (`create_group(p_kind)`). Si un groupe coaching peut
+  porter titulaires et subs, les plafonds se contournent en le choisissant. À confirmer avec la spec.
+- **Recontrôle (12/12) du lot 1 complet : OK.** GC1 corrigé : on part des rôles actuels (ajout ou retrait de 'owner') ; « sub » n'est plus
+  donné qu'à un ancien owner qui n'a plus aucun rôle. GC2 corrigé : le puuid doit être vérifié des deux côtés, la personne compte une fois
+  avec les rôles des deux, un seul invité par puuid (index unique), et un changement de puuid, `puuid_status` ou proposition de fusion est
+  contrôlé. GC4 corrigé : l'identité n'est plus effacée ; un drapeau local à la transaction (`app.owner_handover`), exigé AVEC
+  `team_link_admin_ok()`, ouvre seulement la règle B1, et il est remis à vide juste après. GC3 (décision utilisateur, option a) :
+  `group_link_refused` et la purge horaire suppriment le compte 24 h après la confirmation ; accès bêta, groupe et autre place de lien
+  sont revérifiés dans l'instruction même du `delete` ; le rollback rend son corps d'origine à la purge.
+  Deux détails, non bloquants : (1) `group_link_refused.group_id` est en `on delete cascade` : si l'équipe est supprimée avant la purge,
+  la trace part et le compte reste pour toujours sans groupe. Passer `group_id` en nullable `on delete set null`, ou sans clé étrangère.
+  (2) Le `delete` ne revérifie pas `app_admins` (la liste le fait), et la fonction renvoie le nombre de comptes listés, pas supprimés.
+  Texte de politique proposé : juste. Reformulation suggérée : « … votre compte est créé sans rejoindre l'équipe, puis supprimé
+  automatiquement environ 24 heures après la confirmation, sauf si vous avez entre-temps rejoint un groupe ou obtenu un autre accès à la bêta. »
+
+### 12/12 — Revue Drafter lots 1 et 2 (cloudflare/draft-room, migration 20261212110000_draft_series, rien de déployé ni appliqué)
+
+**Verdict : OK pour continuer ; DR1 à DR3 à corriger avant le premier déploiement (lot 4), et une purge en base à écrire.**
+
+- **Fuite de stratégie (§ 4.1, 4.2) : tenue par construction.** Le protocole client est une liste fermée de 19 messages, champs typés (champion
+  par regex et liste, camp, équipe, lien, booléens) : aucun texte libre ne peut porter l'aide. L'état est envoyé par acteur
+  (`snapshotFor`) ; `linkRegenerated` ne part qu'au socket qui a révoqué le lien. Jetons de lien de 192 bits, stockés en sha256, durée
+  24 h ; id de série de 96 bits ; `game-ended` protégé par un secret comparé en temps constant, refusé sans secret, corps borné et champs
+  en liste fermée ; Authorizer par défaut = tout refuser ; 30 sockets par salle, limite de débit par socket, effacement à 7 jours par alarme.
+- **DR1 (moyen-bas) : la salle peut être saturée sans s'identifier.** Les sockets sans `hello` comptent dans les 30, sans délai. Quiconque a
+  l'id de série (il est dans le lien spectateur) peut ouvrir 30 sockets muets et empêcher le responsable d'entrer. Correctif : fermer un
+  socket sans `hello` valide au bout de 10 s, et garder des places pour l'équipe A et le lien adverse.
+- **DR2 (bas) : revérification au lot 4.** `transferAnswer` et `takeOver` revérifient l'appartenance, et c'est suffisant, mais au lot 4 cette
+  vérification passe par `draft_member_check`, sous le JWT de l'utilisateur. Le JWT du `hello` expire au bout d'une heure, alors que la
+  connexion dure plus longtemps : exiger un JWT frais (champ `jwt` dans ces deux messages, ou un message de rafraîchissement) et refuser s'il
+  est expiré. Ne jamais revérifier avec la clé service.
+- **DR3 (bas) : le mode test ne doit pas pouvoir partir en production.** Il ne dépend que de `AUTH_MODE=test`, qu'un `[vars]` ou un
+  `wrangler secret put` suffit à activer. Ajouter un garde-fou : refuser `AUTH_MODE=test` quand `SUPABASE_URL` est celle du projet de
+  prod, ou faire échouer le déploiement (contrôle dans le script de déploiement).
+- **Lot 2, base : OK.** Tables en lecture seule pour les membres confirmés (e-mail confirmé et ligne dans `group_members`, lue directement :
+  la vue DevAdmin n'y entre pas), aucune écriture directe ; `create_draft_series` contrôle chaque option en liste fermée (nom d'équipe B
+  sans `< > & "` ni caractère de contrôle), limite 20 par jour UTC et par groupe sous verrou consultatif, id de 96 bits ; `draft_member_check`
+  ne répond que pour l'appelant ; `set_draft_holder` réservée au service role, revérifie membre confirmé et série ouverte sous verrou de
+  ligne. `search_path = ''` partout. Au lot 4, le worker doit prendre l'id renvoyé par `create_draft_series` (appelée avec le JWT du
+  créateur), pas en tirer un lui-même.
+- **Transport de `set_draft_holder` : d'accord pour l'Edge Function, pas de clé service dans le worker.** Conditions : un secret dédié
+  (32 octets ou plus, comparé en temps constant), une seule action, entrée validée ; le worker transmet aussi le JWT de la cible, et la
+  fonction vérifie que son `sub` est bien `p_holder`, ce qui fait deux preuves ; ajouter une limite de débit.
+- **Rétention :** les 7 jours valent pour l'état vivant de la salle. En base, une série terminée fait partie de l'historique d'équipe (comme
+  `draft_log`) et peut suivre sa durée ; mais une série restée `open` (abandonnée) doit être purgée à 7 jours, par une purge pg_cron avec
+  interrupteur. Mettre la durée dans la politique de confidentialité.
+
+## 12/12 — Revue Drafter lot 4 (serveur, Edge draft-holder, front) et lot 3 léger (salle web)
+
+Lu : cloudflare/draft-room/src (index, auth, authFactory, realAuthorizer, jwtVerify, admission, connect, context, holderSync, room, snapshot, budget, machine pour revokeLink / transferAnswer / takeOver), wrangler.toml ; supabase/functions/draft-holder (index, core) ; migration 20261212110300_draft_series_context ; set_draft_holder (110000) ; src/lib/draftLaunchCore.ts, electron collab draftLaunch ; web/src/draft/useDraftRoom.ts, Holder.tsx, web/public/_headers, cloudflare/shared/draftShortLink.ts ; docs/notes/DRAFTER_DEPLOIEMENT_LOT4.md. Rien n'a été exécuté contre la production.
+
+Ce qui tient :
+- JWT : jose, issuer `<SUPABASE_URL>/auth/v1` et audience `authenticated` vérifiés, expiration vérifiée ; les clés anon et service (iss `supabase`) sont donc refusées. HS256 seulement si SUPABASE_JWT_SECRET est posé, sinon JWKS ; toute erreur refuse.
+- POST /v1/series : corps limité à seriesId, champions, ddragonVersion ; la série est relue sous le JWT de l'appelant (RLS), doit être `open` et tenue par l'appelant ; les options viennent de la ligne, pas du client ; budget global 300 par jour ; jetons rendus une seule fois, seule leur empreinte est gardée.
+- DR1 : fermeture à 10 s sans hello, places réservées (A : 6, capitaine B : 4). DR2 : transferAnswer et takeOver exigent un JWT valide maintenant, dont le sub est celui de la connexion, vérifié membre avec son propre jeton ; le front rafraîchit la session avant. DR3 : AUTH_MODE=test refuse de démarrer hors d'une adresse locale.
+- connectedMembers n'est envoyé qu'au responsable ; le titre de l'événement qu'à l'équipe A ; context est filtré par parseContext (forme fermée, longueurs bornées).
+- draft_series_context : definer, search_path vide, membre confirmé de A, une seule réponse pour inconnu et refusé, ni Riot ID, tag, région ni puuid ; rien sur l'adversaire.
+- Edge draft-holder : secret dédié de 32 caractères minimum comparé en temps constant, corps de deux clés exactement, JWT de la cible vérifié par Auth et sub = holderUid, une seule RPC, set_draft_holder réservée à service_role et qui revérifie série ouverte et membre confirmé. --no-verify-jwt justifié.
+- Salle web : connect-src limité à wss://draft.asc3nd.app et à l'adresse workers.dev ; /draft/* en no-referrer, noindex, no-store ; lien court 302 sans cache, le fragment suit la redirection et n'atteint aucun serveur.
+
+À corriger avant le déploiement :
+- DL1 (moyen) : pendant le hello d'un membre (vérification JWT puis RPC, jusqu'à 5 s), sa socket compte encore comme « non identifiée » et peut être évincée par une rafale de nouvelles connexions (il suffit de plus de 30 connexions pendant ce délai ; l'id de série est dans le lien spectateur). La rafale consomme aussi le quota de requêtes Durable Objects. Correctif : marquer la socket « hello en cours » avant l'await et l'exclure de chooseEviction ; ajouter une règle de limitation de débit Cloudflare (une règle gratuite) sur draft.asc3nd.app/v1/*.
+- DL3 (faible, liste de déploiement) : avec l'option A (domaine personnalisé), passer `workers_dev = false` dans wrangler.toml, sinon l'adresse workers.dev contourne la règle de débit ; retirer alors wss://ascend-draft…workers.dev du connect-src. Mettre à jour l'étape 0 (« revue lot 4 serveur reste à faire »).
+
+À noter dans la politique de confidentialité :
+- DL2 : team_rosters.display_name est rempli avec le pseudo en jeu (20261119224007 : display_name = ign). Les noms et postes de l'équipe A partent donc à toute personne qui a le lien adverse ou spectateur. Pas de Riot ID complet, mais le pseudo en jeu en est la première moitié. Soit une ligne dans la politique (« les pseudos et postes de votre équipe sont visibles des personnes à qui vous envoyez un lien de draft »), soit ne les envoyer qu'à A et au capitaine B.
+
+Remarques (non bloquantes) :
+- jwtVerify : fixer `algorithms` (['HS256'] avec le secret, ['ES256','RS256'] avec le JWKS) en défense en profondeur.
+- Le jeton du lien reste dans la barre d'adresse et l'historique : history.replaceState après l'avoir mis en sessionStorage.
+- DRAFT_WORKER_URL (desktop) envoie le JWT à n'importe quelle adresse : ne le lire que si l'app n'est pas packagée.
+- Un second hello sur une socket déjà identifiée est accepté (changement de rôle) ; deux hellos simultanés peuvent dépasser une place réservée d'une unité. Sans conséquence de sécurité.
+- Si le projet signe en clés asymétriques, ne pas poser SUPABASE_JWT_SECRET (sinon tout est refusé : sûr mais cassé).
+
+Verdict : à corriger avant déploiement (DL1, DL3), DL2 à trancher ; le reste est OK.
+
+## 12/12 — Revue Drafter lots 5, 6, 9 et 10 (rien de commité, appliqué ni déployé)
+
+Lu : migrations 20261212130000, 130100, 130200, 140000 ; cloudflare/draft-room/src (index, room, machine : onGameEnded, lanesFix, recordSeries, autoRecord, onRecorded ; record, recordSync, wrangler.toml) ; supabase/functions/draft-record (index, core) ; docs/notes/DRAFTER_DEPLOIEMENT_LOT6.md ; src/lib/draftFileCore.ts, draftExportCore.ts, csvCell et esc de matchupExportCore.ts, draftSeriesCore.ts (planImport), analystCore.importDrafts et syncDraftsFromGames ; electron/main/ipc/draftFiles.ipc.ts, le schéma `analyst:draft-log-import`, le preload ; DraftSeriesJournal.tsx et DraftViewer.tsx (ouverture, enregistrement, impression web). Les droits existants de `team_session_games` (20261119223819) et de `draft_log` ont été relus. Production : SELECT seulement (extensions installées).
+
+### Lot 5 — trigger game-ended et route du worker
+
+Ce qui tient :
+- Le trigger est éteint par défaut et ne fait jamais échouer l'insert d'un joueur (exception attrapée, warning sans le secret). La fonction est en `security definer`, avec `search_path` vide et le droit d'exécution retiré à public, anon et authenticated.
+- Le secret vient du Vault. L'URL doit être en https sans chemin, le secret doit faire 32 caractères ou plus, et le match_id respecte la même regex que le worker.
+- L'id de série vient de la table, jamais du client. Le trigger appelle seulement les séries `open` de cette session, 3 au plus.
+- Route : secret comparé en temps constant, refus si le secret manque, corps de 1 000 octets au plus, clés en liste fermée. Un rapport déjà vu est sans effet, sauf pour le résultat tardif décrit en 8.3.
+
+Point déjà signalé, confirmé et élargi : tout membre du groupe A (le rôle ne compte pas) peut insérer dans `team_session_games` une ligne avec un match_id quelconque et un `match_json` forgé, dès l'insert, et peut aussi mettre à jour `match_json` (droit sur la colonne, auteur de la ligne). Il peut donc (a) terminer la game en cours dans la salle, (b) imposer le gagnant, y compris un gagnant qui termine un Bo3 ou un Bo5 et prive l'équipe B de la game suivante, et (c) envoyer à volonté des appels pg_net vers le worker. Un membre qui n'est pas responsable obtient ainsi un pouvoir que seul le responsable avait (`closeSeries`, `nextGame`).
+
+Correctifs, avant d'appliquer 130100 :
+1. **L5-1 (bas) : un résultat venu de la base qui termine la série doit être confirmé.** Quand le gagnant venu de `game-ended` fait gagner la série, la salle le propose au responsable de A (un clic, sur le modèle de « Qui a gagné ? ») au lieu de l'appliquer seule. Dans le trigger, ne lire le gagnant que si `match_json->'metadata'->>'matchId' = new.match_id`, un contrôle de cohérence qui ne coûte rien.
+2. **L5-2 (bas) : un délai minimal et un frein.** Dans `onGameEnded`, en phase `playing`, ignorer un rapport qui arrive moins de 2 minutes après la fin de la phase de lanes : aucune partie réelle n'est aussi courte, et cela neutralise une fin forcée juste après la draft. Dans le trigger, n'appeler le worker que si le match_id a la forme Riot (`^[A-Z0-9]{2,5}_[0-9]{1,15}$`) ou celle de l'id provisoire des parties personnalisées.
+3. **L5-3 (liste de déploiement) : droits sur pg_net.** pg_net n'est pas encore installé en production. Après l'avoir activé, vérifier par SELECT que anon et authenticated n'ont ni USAGE sur le schéma `net`, ni EXECUTE sur `net.http_*`, ni SELECT sur `net.http_request_queue` et `net._http_response`, et retirer ces droits s'ils existent. Corriger aussi la phrase « jamais les en-têtes » du document : la requête, avec l'en-tête `x-draft-secret`, attend dans `net.http_request_queue` jusqu'à son envoi.
+
+**Verdict lot 5 : OK pour appliquer 130000, qui reste éteint. 130100 (allumage) attend L5-1 à L5-3.**
+
+### Lot 6 — draft_log.actions, record_draft_series, Edge draft-record, phases review et recorded
+
+Ce qui tient :
+- `is_draft_actions` est un validateur strict : 20 étapes dans l'ordre de DRAFT_SEQUENCE, camp cohérent avec le côté, clés en liste fermée, champions selon une regex, 30 événements au plus. La contrainte CHECK s'applique aussi aux écritures du staff.
+- `record_draft_series` : appel réservé au service role, `security definer`, `search_path` vide. La ligne de la série est verrouillée (`for update`) et doit être `open`. Une deuxième écriture est refusée, et tout est écrit ou rien. Les lanes doivent être une permutation exacte des picks, et chaque lane doit correspondre à son pick. Les textes sont bornés et nettoyés des caractères de contrôle. Le groupe vient de la série, jamais du corps de la requête : aucune écriture ne peut toucher un autre groupe.
+- Edge `draft-record` : secret dédié de 32 caractères au moins, comparé en temps constant ; corps de deux clés exactement ; une seule RPC ; limite de 5 appels par minute et par série ; le texte d'erreur de la base n'est jamais renvoyé. Lancer le déploiement avec `--no-verify-jwt` est justifié.
+- Worker : aucune clé service. `lanesFix` ne sert que pour son propre camp (le responsable de A peut aussi corriger B, et c'est noté), doit être une permutation exacte et est refusé pendant et après le rangement. `recordSeries` est réservé au responsable et sans effet s'il est déjà demandé. Le rangement automatique est retenté 5 fois. Le mode test ne range rien (DR3 empêche ce mode en production). `workers_dev = false` (DL3 traité).
+
+Correctifs :
+4. **L6-1 (moyen-bas, avant déploiement) : un joueur peut réécrire une ligne du journal qu'il n'a pas le droit de modifier.** Le match_id d'une game de la salle vient de `team_session_games`, où tout membre peut l'écrire (L5). Un joueur peut donc y mettre le match_id d'une ligne `draft_log` déjà présente dans son groupe. Au rangement, `record_draft_series` « complète » alors cette ligne sans lien avec la série : picks, bans, ordre, `actions`, `series_id`, notes. Cette écriture est normalement réservée au staff. Correctif : ne compléter une ligne existante que si `series_id is null` et `played_at >= série.created_at - interval '1 hour'`. Sinon, écrire une nouvelle ligne sans match_id, comme dans le cas où le côté diffère.
+5. **L6-2 (bas) : `series_id` et `game_number` peuvent être écrits par le client.** L'INSERT du staff porte sur toute la table et l'UPDATE garde sa liste de colonnes. Un staff peut donc créer une ligne avec le `series_id` et le `game_number` d'une série ouverte. L'index `draft_log_series_game_uniq` fait alors échouer le rangement de cette série, à chaque essai. Correctif : un trigger `before insert or update` qui refuse un `series_id` non nul quand l'appelant n'est pas `record_draft_series`. Par exemple, accepter seulement si `current_user` est le propriétaire de la fonction definer, ou retirer la colonne du droit d'INSERT et passer l'import par une liste de colonnes.
+6. **L6-3 (remarque) : une date mal formée fait échouer toute la série.** Le cast `(g ->> 'endedAt')::timestamptz` peut lever une erreur sur une date impossible qui passe la regex, et c'est alors toute la série qui échoue. Le JSON est construit par le worker, donc sans risque réel ; l'entourer quand même d'un bloc qui met la date à null.
+
+**Verdict lot 6 : à corriger avant déploiement (L6-1). L6-2 est à corriger, mais il ne bloque pas.**
+
+### Lots 9 et 10 — import .ascdraft, IPC de fichiers, « Enregistrer dans le journal », exports, stats
+
+Ce qui tient (règles Cyber 1 à 13 de la spec 6.7) :
+- IPC : aucun chemin ne vient de la page. `draftfile:open` passe seulement par la boîte de dialogue, avec un filtre d'extension, et vérifie la taille (256 Ko) avant la lecture. `draftfile:save` et `draftfile:save-pdf` ne prennent qu'un nom de base, nettoyé, comme `defaultPath`, et le chemin final vient de la boîte de dialogue. Les paramètres passent par des zod bornés (`validatedHandle`).
+- PDF : fenêtre cachée `sandbox`, `javascript: false`, sans preload, navigation et fenêtres bloquées, détruite dans `finally`. Tout le texte qui vient des données passe par `esc` ; les seules valeurs non échappées sont des nombres et des énumérations. L'impression web passe par une fenêtre `about:blank` qui ne contient que du HTML échappé.
+- Analyse du fichier : taille vérifiée avant l'analyse (main process et web), `JSON.parse` seulement, clés `__proto__`, `constructor` et `prototype` refusées avec une profondeur limitée, schéma zod `.strict()` borné (7 games, 20 actions, 30 événements, notes de 4 000 caractères), version plus récente refusée, sha256 vérifié. Chaque champion est ramené à une clé Data Dragon de l'app, sinon le fichier est refusé. Le schéma n'a aucun champ d'URL.
+- Écriture : sous la RLS du staff, sans clé service ni definer. Le groupe vient du choix de l'utilisateur, jamais du fichier. Le schéma zod de l'IPC est repassé (et `actions` est revalidé par la contrainte de la base). L'index `(group_id, import_ref, game_number)` empêche un double import. La date est vérifiée par le trigger.
+- CSV : `csvCell` met chaque cellule entre guillemets, double les guillemets et neutralise un `= + - @`, une tabulation ou un retour chariot en tête. Le nom de l'adversaire (texte libre) passe par là. Pas d'injection de formule.
+- Stats (lot 9) : calcul pur sur les lignes que Journal lit déjà, sans nouvelle requête.
+
+Correctifs :
+7. **L10-1 (bas) : un fichier reçu peut prendre la place d'une vraie game.** L'équipe adverse peut envoyer le .ascdraft d'un scrim joué ensemble, avec le vrai match_id et une draft ou un résultat modifiés. S'il est importé avant la synchronisation, `syncDraftsFromGames` saute ce match_id, et `record_draft_series` garde le `win` du fichier (`coalesce`). Correctif : une ligne importée (`import_ref` non nul) cède toujours la place. La synchronisation la complète avec les données Riot au lieu de la sauter. `record_draft_series` remplace aussi `win` et remet `import_ref` à null quand la ligne existante vient d'un fichier.
+8. **L10-2 (bas) : le plafond de 50 imports par jour peut être contourné.** Le trigger compte selon `created_at`, que le client peut fixer, puisque l'INSERT porte sur toute la table. Correctif : dans `draft_log_import_guard`, forcer `new.created_at := now()` avant de compter. À savoir : ce plafond ne vise que le bouton d'import, puisqu'un staff peut déjà écrire des lignes manuelles sans limite.
+9. **L10-3 (remarque) : lecture du fichier.** Dans `draftfile:open`, ouvrir le fichier une seule fois (`openSync`, `fstatSync().isFile()`, puis lire 256 Ko + 1 octet au plus) au lieu de `statSync` puis `readFileSync`. Cela évite qu'un fichier grossisse entre la vérification et la lecture, et refuse les fichiers spéciaux.
+10. **L10-4 (remarque) : défense en profondeur du PDF.** Ajouter `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">` en tête de `seriesHtml`. Aucune fuite n'est possible aujourd'hui, mais cela protège contre un futur `esc` oublié, qui ferait sinon charger une ressource distante par la fenêtre cachée ou la page imprimée.
+
+Remarque hors sécurité, pour le Back : `roster_count` n'est rempli nulle part, ni par `syncDraftsFromGames` ni par `record_draft_series`, alors que le commentaire de 140000 dit le contraire. Le filtre « min du roster » ne verra donc que « roster inconnu ».
+
+**Verdict lots 9 et 10 : OK. L10-1 et L10-2 sont à corriger avant d'appliquer 140000. L10-3 et L10-4 sont recommandés.**
+
+### 12/12 — Contre-vérification des correctifs des lots 5, 6, 9 et 10 (rien d'appliqué)
+
+Relu : 130000, 130200 (trigger `draft_log_series_guard`), 140000, 150000 (diff complet de la RPC avec 130200), machine.ts (`onGameEnded`, `wouldClinch`, `confirmWinner`, `MIN_GAME_MS`), DRAFTER_DEPLOIEMENT_LOT6.md, `syncDraftsFromGames`, electron/main/ipc/draftFileRead.ts et draftFiles.ipc.ts, `seriesHtml`.
+
+Corrigés et vérifiés :
+- **L5-1** : un gagnant venu de la base qui ferait gagner la série devient `winnerProposal` et attend le clic du responsable de A ; la réclamation de l'autre camp passe en premier. Le trigger lit le gagnant seulement si `metadata.matchId` correspond à la ligne.
+- **L5-2** : la salle ignore un rapport arrivé moins de 2 minutes après le passage en `playing`, sans le mémoriser. Le trigger n'appelle le worker que pour un id Riot ou `live_<heure>`, la forme de `gameDetector`.
+- **L5-3** : la liste de déploiement contient les requêtes de vérification et les `revoke` pour le schéma `net`, et la phrase sur les en-têtes est corrigée.
+- **L6-1** : une ligne existante n'est complétée que si elle n'a pas de `series_id` et date de la série.
+- **L6-2** : seul le rangement peut poser `series_id` ; le trigger refuse les rôles `authenticated` et `anon`.
+- **L6-3** : une date impossible est ignorée au lieu de faire échouer la série.
+- 150000 ne diffère de 130200 que par `roster_count`. La RPC garde donc les correctifs quand 150000 la remplace.
+- **L10-2** : `created_at` est forcé à l'heure du serveur.
+- **L10-3** : le fichier est ouvert une seule fois, avec `isFile`, la taille vérifiée sur ce même descripteur et une lecture plafonnée à la limite plus un octet.
+- **L10-4** : la CSP `default-src 'none'; style-src 'unsafe-inline'` est en tête de `seriesHtml`.
+
+Reste à corriger avant d'appliquer 140000 :
+1. **R1 (bloquant) : 140000 ne passe pas.** La fonction `private.draft_log_release_import` s'ouvre par `as $` (ligne 71) et se ferme par `$;` (ligne 80), au lieu de `$$` : c'est une erreur de syntaxe, et la transaction entière échoue. Les `$$` ont sans doute été mangés par un heredoc. Il faut réécrire le fichier avec l'outil d'écriture.
+2. **R2 (L10-1 incomplet) : le trigger de libération peut blanchir une ligne importée.** Il retire `import_ref` et `win` même quand le rangement ne complétera pas la ligne. C'est le cas d'un autre côté, ou d'un `played_at` choisi par le fichier hors de la fenêtre de L6-1. La ligne garde alors les picks du fichier, perd le badge « Importé », et la synchronisation ne la touche plus. Correctif : ajouter `and side = new.side` et faire `set ..., played_at = new.played_at`, pour que la ligne libérée soit toujours celle que la RPC complète. Sinon, ne pas libérer.
+3. **R3 (L10-1 incomplet) : la synchronisation peut se bloquer pour tout le groupe.** Le remplacement d'une ligne importée garde `actions`, `pick_order` et `game_number` du fichier. Si le côté Riot diffère de celui du fichier, la contrainte `draft_log_actions_check` refuse la mise à jour, et `fail()` arrête la synchronisation du groupe à chaque passage. Correctif : ajouter `actions: null, pick_order: null, game_number: null` au patch de remplacement.
+
+**Verdict : OK pour appliquer 130000 et 130200, puis 130100 une fois la vérification des droits sur `net` faite (ils ne dépendent pas de 140000). 140000 attend R1 à R3, et 150000 la suit (il a besoin de la colonne `roster_count`).**
+
+### 12/12 — Contre-vérification de R1 à R3 (chaîne 130000 → 130200 → 140000 → 150000 → 130100)
+
+- **R1** : 140000 n'a plus la fonction de libération, et son seul corps plpgsql (`draft_log_import_guard`) est bien délimité par `$$`.
+- **R2** : la libération est maintenant faite par `record_draft_series` dans 150000. Dans `ON CONFLICT DO UPDATE`, une ligne importée prend le `win` et le `played_at` de la salle et perd son `import_ref`. Cela ne vaut que sous la clause `where` de L6-1 : même côté, `series_id` vide, ligne datée de la série. Une ligne importée qui ne remplit pas ces conditions reste intacte, avec son badge, et la salle écrit une nouvelle ligne sans match_id. Rien n'est donc blanchi, et la synchronisation remplace toujours cette ligne grâce à R3. Le trigger d'import ne s'applique qu'à l'INSERT, pas à la branche de mise à jour : aucune interaction.
+- **R3** : le remplacement fait par `syncDraftsFromGames` vide `actions`, `pick_order` et `game_number`, ce qui écarte la violation de `draft_log_actions_check`.
+- Remarque : le rollback de 150000 remet la RPC de 130200, qui garde le `win` d'une ligne importée. Si on annule 150000 en gardant 140000, L10-1 se rouvre pour le rangement, la synchronisation restant corrigée. C'est acceptable pour un rollback temporaire.
+
+**Verdict : OK pour appliquer toute la chaîne dans l'ordre 130000, 130200, 140000, 150000, puis 130100 après la vérification des droits sur `net` (liste de déploiement, étape 4).**
+
+
+## 12/12 — Revue Drafter lot 7 (Réponses et Compositions), migration 20261216000000
+
+Fichiers relus : `supabase/migrations/20261216000000_draft_answers.sql`, `supabase/rollback/20261216000000_rollback.sql`, `scripts/test-draft-answers.mjs`. Tests relancés ici avec le PGlite du Drafter : 84 PASS, 0 FAIL.
+
+**Ce qui tient**
+- RLS : lecture par `private.group_role(group_id) is not null`, et écriture par `private.is_group_staff` sur l'insertion, la mise à jour (USING et WITH CHECK) et la suppression. Aucun SECURITY DEFINER.
+- Grants par colonne : `group_id` et `champion` ne peuvent pas être modifiés. Le client n'écrit jamais `updated_by`, `updated_at`, `created_at` ni `id`. Le trigger pose `updated_by` avec `auth.uid()`, ce qui empêche de se faire passer pour un autre membre du staff. anon n'a aucun droit (et un test le vérifie).
+- Validateurs : immutables, avec `search_path = ''`, sans EXECUTE pour public et anon. Les clés hors liste sont refusées, les clés Data Dragon sont bornées par la regex et les tailles sont vérifiées avant les boucles (réponses 8, synergies 5, alternatives 4, bans 5, menaces 6). Le CHECK en second verrou couvre une écriture qui contournerait le trigger. Seul `links` n'a pas de borne avant le calcul du degré, mais le corps de requête plafonne déjà la charge et le coût reste linéaire : pas de risque de déni de service.
+- Plafonds : le verrou consultatif est pris par groupe et le comptage se fait sous la RLS de l'appelant. Le trigger BEFORE passe avant le WITH CHECK, mais un non-membre ne voit aucune ligne, et un joueur ne voit le plafond atteint que sur des données qu'il peut déjà lire : aucune fuite. Pour un non-membre, le verrou ne dure qu'une instruction PostgREST : négligeable.
+- Realtime : la RLS de SELECT filtre INSERT et UPDATE. Sur DELETE, le résidu connu M1 se limite à l'id (uuid), sans donnée.
+- Rollback : retire les tables de la publication avant de les supprimer, puis supprime les fonctions dans l'ordre. Cohérent.
+
+**Correctifs**
+1. **L7-1 (bas, convention du projet)** : les privilèges par défaut de Supabase laissent à `authenticated` les droits `truncate`, `references` et `trigger` sur les deux tables, et TRUNCATE passe outre la RLS. PostgREST ne permet pas de s'en servir, mais le projet les retire déjà sur ses autres tables (migrations du 29/11, du 30/11 et du 06/12). À ajouter : `revoke truncate, references, trigger on public.draft_answers, public.draft_compositions from authenticated;`.
+
+**Remarques non bloquantes**
+- Côté app : je ne trouve pas encore le jeu de canaux `group-draftlib:` dans `src/lib/realtimeCore.ts` de ce dossier, donc il n'est pas relu. Je le relirai quand il sera livré, avec le contrôle habituel : filtre `group_id=eq.<gid>`, et uniquement sur les groupes du membre.
+- `opponent_key`, `name` et les notes sont du texte libre. React les échappe, mais un futur export HTML ou PDF (comme `seriesHtml`) devra passer par `esc`.
+- Fonctionnel : un upsert `on conflict (group_id, champion)` déclenche le trigger d'INSERT, donc le plafond de 300 bloque aussi la mise à jour d'une menace existante quand le groupe est plein. Mieux vaut utiliser UPDATE pour l'édition.
+
+**Verdict : OK pour appliquer après L7-1 (une ligne). Le côté app reste à relire quand il sera livré.**
+
+
+## 12/12 — Revue Drafter lot 11 (Préparations), migration 20261217000000
+
+Fichiers relus : `supabase/migrations/20261217000000_draft_preps.sql`, `supabase/rollback/20261217000000_rollback.sql`, `scripts/test-draft-preps.mjs`. Tests relancés ici : 81 passed, 0 failed. Production, en SELECT seul : `team_drafts` a 0 ligne, donc aujourd'hui la copie ne fera rien.
+
+**Ce qui tient**
+- `draft_preps` : les membres lisent et le staff écrit (USING et WITH CHECK). Le trigger de tampon fige `group_id`, `created_at` et `legacy_draft_id` à la mise à jour, et pose `updated_by` à `auth.uid()`.
+- `draft_prep_suggestions` : un membre insère seulement en son nom (`created_by = auth.uid()`), et seuls l'auteur ou le staff suppriment. L'UPDATE est retiré. La garde BEFORE lit la prépa sous la RLS de l'appelant : une prépa d'un autre groupe répond « not found », sans oracle utile. Le groupe est imposé et le payload est validé contre la prépa, avec une forme fermée et bornée pour les trois types. Le plafond de 10 se compte sous verrou, sur des lignes que l'appelant peut déjà lire.
+- `keep_prep_suggestion` est en SECURITY INVOKER avec `search_path = ''`. Le contrôle staff est explicite, puis la RLS staff et les CHECK de `draft_preps` revalident la fusion. Si la prépa a changé entre la suggestion et la fusion (doublon, 9e plan, plan passé de simulation à libre), une exception annule tout. Un staff d'un autre groupe ne voit pas la suggestion.
+- Validateurs immuables avec `search_path = ''` : les clés hors liste sont refusées, et la séquence des 20 étapes, les côtés et les tailles sont vérifiés. Le switch ne pointe que vers les plans de la prépa.
+- Realtime : la RLS de SELECT s'applique. Sur DELETE, le résidu M1 se limite à l'id.
+- La salle du lot 8 ne lit que `draft_preps` : la suggestion d'un joueur ne peut donc pas atteindre l'aide en salle. Je le vérifierai à la revue du lot 8, avec le filtre `active` et le groupe sous le compte du responsable.
+
+**Correctifs**
+1. **L11-1 (bas)** : `draft_preps` n'a pas de grants par colonne. À l'INSERT, un membre du staff peut donc poser lui-même `id`, `created_at` et `legacy_draft_id`. Avec un `legacy_draft_id` choisi, il peut occuper l'identifiant du `team_drafts` d'un autre groupe et bloquer sa copie si la migration est relancée. Correctif : `revoke insert, update on public.draft_preps from authenticated`, puis grant insert sur (group_id, name, note, position, opponent_key, opponent_name, event_id, active, threats, scenarios, switch) et grant update sur les mêmes colonnes sans group_id. Ajouter aussi `new.created_at := now()` à l'INSERT dans le tampon, quand `auth.uid()` n'est pas nul, pour que la copie garde ses dates.
+2. **L11-2 (bas)** : la clé étrangère `event_id` ne passe pas par la RLS. Un membre du staff peut donc rattacher sa prépa à l'événement d'un autre groupe, et l'erreur de clé étrangère révèle aussi si un uuid existe. Correctif : dans le tampon, vérifier que l'événement existe et appartient au même groupe (`exists (select 1 from public.calendar_events where id = new.event_id and group_id = new.group_id)`), sinon lever une exception.
+3. **L11-3 (convention, comme L7-1)** : `revoke truncate, references, trigger on public.draft_preps, public.draft_prep_suggestions from authenticated;`.
+4. **L11-4 (défense)** : dans la copie, la jointure sur `team_scouting` doit aussi demander `and s.group_id = d.group_id`. Ainsi, un nom de scouting d'un autre groupe ne peut jamais être recopié. Aujourd'hui 0 ligne est concernée, mais rien dans `team_drafts` n'impose ce même groupe.
+
+**Remarques non bloquantes**
+- `name`, `note`, `opponent_name` et les notes des menaces et des plans sont du texte libre : un export HTML ou PDF devra les passer par `esc`.
+- Pas de purge : les auteurs de suggestions sont supprimés en cascade avec leur compte, ce qui suffit.
+
+**Verdict : OK pour appliquer après L11-1 à L11-4. Ces quatre correctifs sont petits : un coup d'œil suffira, sans nouvelle revue complète.**
+
+
+## 12/12 — Revue Drafter lot 8 (aide en salle en bulles), contrôles 4.1 et 4.2
+
+Fichiers relus : `web/src/draft/helpData.ts`, `useHelp.ts`, `HelpBubbles.tsx` et les appels de `draftHelpCore.ts`, les branchements dans Board, Center et DraftRoomPage, puis les lectures de `src/lib/draftPrepData.ts` et `src/lib/draftLibraryCore.ts`. Rien n'est commité. Tests relancés : `tests/unit/draftHelpCore.test.ts`, 74/74.
+
+**Ce qui tient**
+- 4.1, lecture : `useHelpData` ne lit rien tant que `enabled` est faux, c'est-à-dire tant que `snap.tonRole !== 'holderA'`. Ce rôle vient du snapshot du serveur, pas d'un choix du client. Les seules tables lues sont `draft_series` (groupe et événement), `draft_preps` (via `listPreps`), `draft_answers` et `draft_compositions` (via `loadDraftLibrary`), plus l'événement de match. Le chemin de l'aide ne lit jamais `draft_prep_suggestions`. Le filtre `active` s'applique avant le core. Toutes ces lectures passent par la session Supabase du responsable : la RLS reste la barrière.
+- Après une transmission, le hook passe à `null`. Les données repassent à `EMPTY_HELP`, le choix local de prépa est effacé et le nouveau responsable relit avec son propre compte.
+- Protocole : seul `onClick` sur un champion d'une bulle appelle `api.hover`, sous condition `allowed.includes('hover') && !paused`. Le survol à la souris n'envoie rien, le type de message n'est pas nouveau et le champion vient de clés validées par les CHECK des lots 7 et 11 (`^[A-Za-z0-9]{1,32}$`). `cloudflare/draft-room` n'est pas touché, donc les refus du 4.2 restent ceux du serveur du lot 4, déjà testés.
+- Affichage : pas de `dangerouslySetInnerHTML` ni de lien construit à partir des données. Les textes passent par React et i18n, et les images par `assets.icon` sur des clés validées.
+- La fixture `localStorage` est derrière `import.meta.env.DEV`, remplacé à la compilation : un build de production ne la lit pas.
+
+**Correctifs** : aucun.
+
+**Remarques**
+1. Si le capitaine B est aussi membre du groupe A, il n'est plus arrêté par la RLS, seulement par la porte du hook côté client. C'est acceptable : il peut déjà lire ces préparations dans l'app. À noter dans la spec comme limite connue.
+2. À refaire après l'application des migrations 20261216000000 et 20261217000000, sur une vraie base : la capture réseau avec un capitaine B hors du groupe A et un spectateur. Il faut zéro requête vers les tables d'aide et aucun mot de préparation. Il faut aussi vérifier que la RLS de `draft_series` laisse bien le responsable lire `team_a_group_id`.
+3. Le rechargement à chaque `visibilitychange` n'est pas limité. Ce n'est pas un risque, mais un petit délai minimal entre deux rechargements économiserait des requêtes.
+
+**Verdict : OK pour le lot 8, sans correctif. La vérification sur une vraie base (remarque 2) reste à faire après les migrations des lots 7 et 11.**
+
+### 12/12 — Contre-vérification des correctifs du lot 11
+
+- **L11-1** : les grants sont posés colonne par colonne. L'insert couvre group_id et les 10 colonnes métier, l'update les mêmes sans group_id. `id`, `legacy_draft_id`, `created_at`, `updated_by` et `updated_at` ne sont plus accessibles au client. Le tampon pose `created_at := now()` à l'insert quand `auth.uid()` n'est pas nul, ce qui laisse ses dates à la copie. Les colonnes que l'app écrit (`prepToRow`, `createPrep`) et celles que touche `keep_prep_suggestion` (threats, scenarios) sont toutes accordées.
+- **L11-2** : à l'insert et quand `event_id` change, le tampon refuse un événement qui n'existe pas ou qui appartient à un autre groupe (`PREP_BAD_EVENT`). La lecture de `calendar_events` se fait sous la RLS de l'appelant : il n'y a donc pas d'oracle au-delà de ce que le staff lit déjà.
+- **L11-3** : truncate, references et trigger sont retirés sur les deux tables.
+- **L11-4** : la jointure de la copie exige `s.group_id = d.group_id`.
+- Tests relancés : 86 passed, 0 failed.
+
+**Verdict : OK pour appliquer 20261217000000.**
+
+### 12/12 — Contre-vérification du lot 7 (L7-1 et canaux `group-draftlib`)
+
+- **L7-1** : le revoke de truncate, references et trigger sur les deux tables est présent (ligne 322 de la migration).
+- **Côté app** (`src/lib/realtimeCore.ts`) : un canal `group-draftlib:<gid>` par groupe, sans canal utilisateur. Le filtre `group_id=eq.<gid>` n'est posé que pour les ids qui passent `SAFE_ID`. Seuls INSERT et UPDATE sont écoutés, et la RLS de SELECT s'applique à chaque abonné : le filtre ne fait que réduire le volume, il ne donne aucun droit. `channelGroup` reconnaît le nouveau préfixe.
+- Pour l'édition, l'app utilise UPDATE (`saveThreat`, `saveComposition`) avec un contrôle sur `updated_at`, et jamais d'upsert. La remarque sur le plafond est donc sans objet.
+
+**Verdict : OK pour appliquer 20261216000000, côté app compris.**
+
+
+## 12/12 — Revue Drafter : lien créé avec l'événement (migration 20261218000000 et worker)
+
+Fichiers relus : `supabase/migrations/20261218000000_draft_series_autolink.sql`, son rollback, `cloudflare/draft-room/src/{index,realAuthorizer,auth,links}.ts`. Tests relancés : `scripts/test-draft-autolink.mjs` 89/0, `tests/unit/draftRoomAutolink.test.ts` 10/10. Rien n'est appliqué ni déployé.
+
+**Ce qui tient**
+- Jetons : 24 octets aléatoires (`gen_random_bytes`), 32 caractères au format exigé par le CHECK. L'id de série fait 12 octets aléatoires. Ni l'un ni l'autre ne peut être deviné. La salle ne garde que les hachages (`linkHashes`).
+- `draft_series_gate` (anon) : sans jeton valide ni appartenance au groupe A, il ne répond que unknown, manual ou forbidden. Cela révèle l'existence d'un id de 96 bits, ce qui n'a pas de portée. La comparaison en `=` n'est pas à temps constant, mais un jeton de 192 bits ne peut pas être attaqué par le temps de réponse à travers PostgREST.
+- `claim_draft_series` : seuls les membres confirmés de A, avec un verrou `for update`. Avant l'heure, seuls le responsable, le staff ou les éditeurs du calendrier peuvent ouvrir. L'ouverture n'a lieu qu'une fois (`opened_at`).
+- `draft_series_room_links` : le responsable seulement, avec son JWT, et la série doit être ouverte. Côté worker, la réponse est vérifiée strictement (deux jetons de 32 caractères, différents l'un de l'autre). Un 401 ou un 403 donne forbidden. Toute autre erreur donne 503 sans salle et sans consommer le budget. Le contrôle `holderUid === uid` du worker reste avant tout.
+- `draft_series_links` : seuls les membres confirmés de A ont le SELECT, rien en écriture, pas de Realtime.
+- Triggers SECURITY DEFINER avec `search_path = ''`. Les plafonds (20 par jour prévu, 200 non ouvertes) sont comptés sous verrou. Le nom de l'équipe B est nettoyé (`<>&"` et caractères de contrôle retirés, 40 caractères au plus). `create_draft_series` n'a pas changé, sauf « and not auto ». La purge reste désactivée et part du plus tardif entre l'heure prévue et l'ouverture.
+
+**Correctifs**
+1. **AL-1 (moyen)** : un scrim d'un autre groupe peut viser l'événement de A. `scrims.calendar_event_id` est une clé étrangère sans contrôle de groupe : la FK passe outre la RLS, et la politique de scrims ne vérifie que `scrims.group_id`. Un membre du staff complet d'un groupe X qui connaît l'uuid d'un événement de A (un ancien membre, par exemple) peut donc pointer son scrim dessus. Le trigger `draft_autolink_from_scrim`, en definer, réécrit alors `team_b_name` et `format` de la série de A. `draft_autolink` et `ensure_event_draft_series` reprennent aussi ce scrim. Correctif : exiger le même groupe aux trois endroits. Dans le trigger, `where s.event_id = new.calendar_event_id and s.team_a_group_id = new.group_id`. Dans les deux lectures, `and c.group_id = v_event.group_id`.
+2. **AL-2 (bas)** : le responsable vient de `calendar_events.created_by`, que le client choisit. La politique d'insertion ne vérifie que `can_edit_calendar(group_id)`. Un éditeur peut donc désigner n'importe quel uuid comme responsable et `created_by` de la série. Correctif : dans `draft_autolink`, prendre `coalesce(auth.uid(), v_event.created_by)` et ne garder ce responsable que s'il est un membre confirmé du groupe. Sinon, laisser le champ vide et passer par la réclamation.
+3. **AL-3 (moyen, à trancher par l'utilisateur)** : les deux jetons en clair sont lisibles par tous les membres confirmés de A, joueurs compris. N'importe quel joueur de A peut donc occuper le siège du capitaine B dans son propre scrim, ou faire circuler le lien spectateur. La décision du 11/12 ne prévoit pas ce cas. Proposition : limiter la lecture de `draft_series_links` au responsable, au staff et aux éditeurs du calendrier, c'est-à-dire ceux qui partagent le lien. Les joueurs de A entrent par l'app, pas par ce lien. Sinon, le Chief inscrit ce risque comme accepté dans DECISIONS.
+
+**Remarques non bloquantes**
+- `draft_autolink_on_update` et `on_delete` ne sont pas entourés d'un `exception when others`, contrairement à l'insertion. Leurs instructions sont simples, mais l'affirmation « ne fait jamais échouer l'événement » n'y est pas garantie.
+- Si `draft_series_room_links` pose `opened_at` et que le budget du worker répond ensuite 429, la série passe ouverte sans salle. Les triggers ne la suppriment plus et ne la déplacent plus quand l'événement change. Le responsable peut réessayer, ce n'est donc pas un problème de sécurité, mais il vaudrait mieux poser `opened_at` après la création, ou tester le budget avant.
+- Limite connue : un lien régénéré dans la salle n'est pas reporté en base. L'ancien jeton ne permet plus d'entrer dans la salle, mais `draft_series_gate` l'accepte encore et montre l'heure et les noms des équipes. C'est acceptable.
+- Le 404 traité comme « série manuelle » est un repli temporaire. Une fois la migration appliquée, mieux vaut que le worker refuse un 404 (503).
+
+**Verdict : OK pour appliquer après AL-1 et AL-2. AL-3 doit être tranché par l'utilisateur avant l'application : soit on restreint la lecture, soit le risque est inscrit comme accepté dans DECISIONS.**
+
+### 12/12 — Contre-vérification du lien créé avec l'événement (AL-1, AL-2)
+
+- **AL-1** : le trigger venant des scrims filtre `team_a_group_id = new.group_id`. `draft_autolink` ne lit que le scrim de `v_event.group_id`, et `ensure_event_draft_series` exige `c.group_id = v_event.group_id`. Un scrim d'un autre groupe ne touche plus la série.
+- **AL-2** : le responsable est `coalesce(auth.uid(), created_by)`, gardé seulement s'il est un membre confirmé du groupe, sinon NULL. Les colonnes `holder_a_user_id` et `created_by` acceptent NULL. Avec un responsable NULL, le worker refuse la création (`rowToSeries` exige un uid) jusqu'à la réclamation par un membre.
+- Remarques appliquées : les triggers update et delete ont leur garde d'exception. Le budget est pris avant `loadRoomLinks`, donc `opened_at` n'est plus posé pour une salle refusée. Une place du budget peut être perdue si la lecture des liens échoue après coup, mais ce n'est pas un problème de sécurité.
+- Tests relancés : 96/0 en PGlite et 10/10 en unitaires.
+- Restent ouverts : **AL-3**, à trancher par l'utilisateur, ainsi que le 404 du worker à transformer en refus après l'application.
+
+**Verdict : OK pour appliquer après la décision sur AL-3 (restreindre la lecture des jetons, ou inscrire le risque comme accepté).**
+
+### 12/12 — Contre-vérification d'AL-3 (lien créé avec l'événement)
+
+- La politique `draft_series_links_read` exige un membre confirmé de A, et en plus d'être responsable de la série, membre du staff ou éditeur du calendrier. C'est la décision du 11/12 inscrite dans DECISIONS. Pas d'écriture et pas de Realtime.
+- Front : `toEventDraftLink` accepte que la ligne des liens soit absente (masquée par la RLS) et ne donne alors que le lien membre, sans jeton. Une ligne présente mais malformée donne toujours null.
+- Pas de changement pour le gate, `claim_draft_series` et `draft_series_room_links`. Un joueur qui devient responsable par la réclamation lit les jetons de sa seule série, comme prévu.
+- Tests relancés : 100/0 en PGlite et 19/19 en unitaires (core du lien et worker).
+
+**Verdict : OK pour appliquer 20261218000000.** À la mise en ligne, le 404 du worker doit devenir un refus.

@@ -58,3 +58,6 @@ docs/audits/*/
 assets/vitrine/
 docs/design/refonte-v2/
 docs/design/carte-mvp/*.png
+# Drafter mock-ups (11/12): PNG renders and Data Dragon images, regenerated from src/ (see LISEZ-MOI.md)
+docs/notes/drafter-11-12/*.png
+docs/notes/drafter-11-12/img/
