@@ -127,4 +127,8 @@ suivis d'un tiret sur la même ligne).
 
 ## Build
 
-*(à compléter après `scripts\release.ps1 -NoPublish`)*
+- `scripts\release.ps1 -NoPublish` depuis un arbre propre (HEAD `7320ffa8`) : `release/Ascend-Setup-2.0.0-beta.3.exe` (231 Mo), aucune ligne « cannot find path for dependency ».
+- Premier essai arrêté par les tests : `tests/unit/staffXpIpc.test.ts` (5 échecs, XP restée à 100). Le fichier passe seul (3 fois sur 3) et dans la suite complète relancée (4 859 / 4 859). Cause : `call()` attend 50 ms fixes l'écriture asynchrone du ledger XP, trop court sous la charge de la suite. **Test instable, pas l'app** : à rendre déterministe (attendre `settleStaffXp` ou sonder) après la release.
+- `app.asar` (52 Mo) : `prisma-client` (21 entrées), `@supabase/auth-js` (78), `@supabase/realtime-js` (53), `js-yaml` (37), `fs-extra` (42). `app.asar.unpacked` : `uiohook-napi`, `ffmpeg-static`, `onnxruntime-node`, `prisma-client`.
+- Démarrage de `release/win-unpacked/Ascend.exe` avec un profil isolé (`NEXUSMIND_USER_DATA`) : 63 migrations locales appliquées, fenêtre « Ascend » sur l'accueil, **0 erreur console** (lu par CDP), aucune erreur dans les journaux. Processus arrêtés ensuite, aucun shell laissé dans `release/`.
+- Captures de maquettes du Drafter (`docs/notes/drafter-11-12/*.png` et `img/`, 64 Mo, dont des images Data Dragon) **non commitées** : ajoutées à `.gitignore`, régénérables depuis `src/`.
