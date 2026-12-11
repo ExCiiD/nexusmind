@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `wrangler dev` (lot 1, local only).
+AUTH_MODE=test
+# DR3: the test Authorizer refuses to start unless SUPABASE_URL is a local address
+SUPABASE_URL=http://127.0.0.1:54321
+# uids the test Authorizer treats as confirmed members of group A
+TEST_MEMBERS=holder1,member1,member2
+GAME_EVENT_SECRET=local-game-secret

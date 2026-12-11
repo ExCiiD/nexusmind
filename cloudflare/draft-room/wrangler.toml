@@ -1,0 +1,44 @@
+name = "ascend-draft"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# DL3: no *.workers.dev address. The worker is reachable only on its own domain (draft.asc3nd.app), where the rate
+# limit rule of docs/notes/DRAFTER_DEPLOIEMENT_LOT4.md applies. `wrangler dev` is not affected.
+workers_dev = false
+
+# The worker's only address. The zone asc3nd.app must be on this Cloudflare account (the DNS record is created by the
+# custom domain itself).
+[[routes]]
+pattern = "draft.asc3nd.app"
+custom_domain = true
+
+# Public, non-secret settings.
+[vars]
+# Used by the real Authorizer (lot 4) to fetch the JWKS and call the member-check RPC.
+SUPABASE_URL = "https://zwubyzrfpelhxjjezvrh.supabase.co"
+# Cost guard (spec 2.3): new series refused beyond this per UTC day.
+MAX_SERIES_PER_DAY = "300"
+# The project's PUBLIC key (anon, the same one the app ships): sent as `apikey` with the user's JWT. Not a secret.
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3dWJ5enJmcGVsaHhqamV6dnJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MTcxNzAsImV4cCI6MjA5MDM5MzE3MH0.UzzduLCkr9c-qGrLLB3z_dSqwzfPM4tqZJ1b_NzOk7I"
+
+# One DraftRoom per series, one DraftBudget for the whole worker.
+[[durable_objects.bindings]]
+name = "DRAFT_ROOM"
+class_name = "DraftRoom"
+
+[[durable_objects.bindings]]
+name = "DRAFT_BUDGET"
+class_name = "DraftBudget"
+
+[[migrations]]
+tag = "v1-draft-room"
+new_sqlite_classes = ["DraftRoom", "DraftBudget"]
+
+# Secrets (read, never provided in lot 1; set at the first deploy, after the user's go):
+#   npx wrangler secret put GAME_EVENT_SECRET        (x-draft-secret of POST /v1/series/:id/game-ended)
+#   npx wrangler secret put DRAFT_HOLDER_SECRET      (32 bytes or more: the dedicated secret of the Edge Function draft-holder)
+#   npx wrangler secret put DRAFT_RECORD_SECRET      (32 bytes or more: the dedicated secret of the Edge Function draft-record, lot 6)
+#   npx wrangler secret put SUPABASE_JWT_SECRET      (only if the project signs HS256 JWTs; otherwise the JWKS of SUPABASE_URL)
+#
+# LOT 1 ONLY, local: the test Authorizer is switched on by AUTH_MODE=test, which lives in .dev.vars
+# (git-ignored, never deployed). Without it every authenticated call is refused.

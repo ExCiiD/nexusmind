@@ -62,6 +62,17 @@ export function registerAnalystHandlers() {
 
   validatedHandle('analyst:draft-log-list', z.tuple([uuid]), (_e, groupId) => analyst.draftLogList(groupId))
   validatedHandle('analyst:draft-log-sync', z.tuple([uuid]), (_e, groupId) => analyst.draftLogSyncFromGames(groupId))
+  // Drafter lot 10: the rows come from a file that the renderer validated; the main process checks the shape again.
+  const champ = z.string().min(1).max(40)
+  const importRow = z.object({
+    playedAt: z.string().min(10).max(40), source: z.literal('manual'), opponentName: z.string().trim().min(1).max(80).nullable(), side: z.enum(['blue', 'red']), win: z.boolean().nullable(),
+    ourPicks: z.array(z.object({ champion: champ, role: z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']).nullable() }).strict()).max(5),
+    theirPicks: z.array(z.object({ champion: champ, role: z.enum(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']).nullable() }).strict()).max(5),
+    ourBans: z.array(champ).max(5).nullable(), theirBans: z.array(champ).max(5).nullable(), notes: z.string().max(4000).nullable().optional(),
+    matchId: z.string().regex(/^[A-Z0-9]{2,5}_[0-9]{1,15}$/).nullable(), patch: z.string().regex(/^[0-9]{1,2}\.[0-9]{1,2}$/).nullable(),
+    gameNumber: z.number().int().min(1).max(7), importRef: z.string().regex(/^[0-9a-f]{64}$/), pickOrder: z.array(champ).length(10).nullable(), actions: z.unknown(),
+  }).strict()
+  validatedHandle('analyst:draft-log-import', z.tuple([uuid, z.array(importRow).min(1).max(7)]), (_e, groupId, rows) => analyst.draftLogImport(groupId, rows as never))
   validatedHandle('analyst:draft-log-create', z.tuple([uuid, draftInput]), (_e, groupId, input) => analyst.draftLogCreate(groupId, input))
   validatedHandle('analyst:draft-log-update', z.tuple([uuid, draftPatch]), (_e, id, patch) => analyst.draftLogUpdate(id, patch))
   validatedHandle('analyst:draft-log-delete', z.tuple([uuid]), (_e, id) => analyst.draftLogDelete(id))

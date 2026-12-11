@@ -62,6 +62,7 @@ export const analystWebApi: AnalystApi = {
   // § 11
   draftLogList: (groupId) => analystCore.listDrafts(sb, groupId),
   draftLogSyncFromGames: async (groupId) => analystCore.syncDraftsFromGames(sb, groupId, await currentUserId(), await championNameById()),
+  draftLogImport: async (groupId, rows) => analystCore.importDrafts(sb, groupId, await currentUserId(), rows),
   draftLogCreate: async (groupId, input) => analystCore.createDraft(sb, groupId, await currentUserId(), input),
   draftLogUpdate: (id, patch) => analystCore.updateDraft(sb, id, patch),
   draftLogDelete: (id) => analystCore.deleteDraft(sb, id),

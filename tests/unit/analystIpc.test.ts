@@ -34,7 +34,7 @@ describe('analyst IPC', () => {
   it('every channel the preload invokes is registered', () => {
     const preload = readFileSync(join(process.cwd(), 'electron/preload/index.ts'), 'utf-8')
     const channels = [...preload.matchAll(/'(analyst:[a-z-]+)'/g)].map((m) => m[1])
-    expect(channels).toHaveLength(14)
+    expect(channels).toHaveLength(15)
     for (const c of channels) expect(h.handlers.has(c), c).toBe(true)
   })
 

@@ -158,6 +158,12 @@ export interface MatchEventApi {
   calendarGetMatchEvent?: (calendarEventId: string) => Promise<MatchEventDetail | null>
   calendarUpdateMatchDetail?: (scrimId: string, patch: MatchDetailPatch) => Promise<void>
   calendarListKnownOpponents?: (groupId: string) => Promise<KnownOpponent[]>
+  /** Drafter lot 4: « Lancer la draft » from this event (src/lib/draftLaunchCore.ts). Throws an Error whose message is a DraftLaunchErrorCode. */
+  draftLaunch?: (input: import('./draftLaunchCore').DraftLaunchInput) => Promise<import('./draftLaunchCore').DraftLaunchResult>
+  /** SPEC_DRAFTER 5.10: the Drafter link made with this scrim or tournament, null when it has none (src/lib/draftAutoLinkCore.ts). */
+  draftEventLink?: (calendarEventId: string) => Promise<import('./draftAutoLinkCore').EventDraftLink | null>
+  /** « Créer le lien » (older event, or skipped by a cap). Throws an Error whose message is an AutoLinkErrorCode. */
+  draftEnsureEventLink?: (calendarEventId: string) => Promise<import('./draftAutoLinkCore').EventDraftLink>
   /**
    * Whether an opponent's Riot ID ("Name#TAG") exists on that platform (EUW1, NA1, ...): "✓ trouvé" / "Introuvable"
    * in the pop-up, checked when the field loses focus. { exists: false } for no such account or a value without a

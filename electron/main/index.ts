@@ -132,11 +132,14 @@ import { registerTeamShareHandlers } from './ipc/teamShare.ipc'
 import { registerLftHandlers } from './ipc/lft.ipc'
 import { registerPersonalReviewHandlers } from './ipc/personalReview.ipc'
 import { registerMatchupsHandlers } from './ipc/matchups.ipc'
+import { registerDraftFileHandlers } from './ipc/draftFiles.ipc'
 import { registerInputDisplayHandlers } from './ipc/inputDisplay.ipc'
 import { discardInputTrack, saveInputTrack, startInputCapture, stopInputCapture } from './inputCapture'
 import { startMatchupRunesWatcher } from './matchupRunes'
 import { startMatchupLive } from './matchupLive'
 import { registerAnalystHandlers } from './ipc/analyst.ipc'
+import { registerDraftLibraryHandlers } from './ipc/draftLibrary.ipc'
+import { registerDraftPrepHandlers } from './ipc/draftPrep.ipc'
 import { seedBuiltInMistakeTags } from './seeds/mistakeTags'
 import { isMediaPathAllowed } from './mediaAccess'
 
@@ -768,12 +771,15 @@ async function bootstrap() {
   registerLftHandlers()
   registerPersonalReviewHandlers()
   registerMatchupsHandlers()
+  registerDraftFileHandlers()
   registerInputDisplayHandlers()
   // « Fiches matchup »: the automatic rune import in champ select runs only when the player turned it on (off by default).
   void startMatchupRunesWatcher()
   // « Fiches matchup » on the second screen: asks once by default, polls nothing when the setting is off.
   void startMatchupLive(() => mainWindow)
   registerAnalystHandlers()
+  registerDraftLibraryHandlers()
+  registerDraftPrepHandlers()
   registerRealtimeHandlers()
   registerPreferencesHandlers()
   if (isCloudConfigured()) {

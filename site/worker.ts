@@ -3,6 +3,7 @@
  * (cloudflare/shared/hostRedirect.ts), POST /api/access stores a beta access request (accessHandler.ts, decision
  * 29/11, S-2), every other request is the static site as before (public/, _headers, 404 page).
  */
+import { draftShortLinkResponse, draftShortLinkTarget } from '../cloudflare/shared/draftShortLink'
 import { redirectResponse, redirectTarget, SITE_ALIASES, SITE_HOST } from '../cloudflare/shared/hostRedirect'
 import { ACCESS_PATH, handleAccessRequest, type AccessEnv } from './accessHandler'
 import { INVITE_CHECK_PATH, INVITE_REDEEM_PATH, handleInvite, type InviteEnv } from './inviteHandler'
@@ -24,6 +25,9 @@ export default {
     }
     const target = redirectTarget(req.url, SITE_HOST, SITE_ALIASES)
     if (target) return redirectResponse(target)
+    // Drafter (11/12/2026): asc3nd.app/d/<series> opens the draft room of the web app.
+    const draft = draftShortLinkTarget(path)
+    if (draft) return draftShortLinkResponse(draft)
     if (path === ACCESS_PATH) return handleAccessRequest(req, env)
     // 02/12/2026: single-use invite links (inviteHandler.ts, docs/prod/LIEN_INVITATION.md).
     if (path === INVITE_CHECK_PATH || path === INVITE_REDEEM_PATH) return handleInvite(req, env)

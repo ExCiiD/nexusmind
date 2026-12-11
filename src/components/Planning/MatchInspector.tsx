@@ -10,6 +10,8 @@ import type { NameOf } from '@/hooks/useCollab'
 import { type MatchDetailPatch, type MatchEventDetail, type OpponentRole } from '@/lib/matchEvent'
 import { OPPONENT_ROLES, applyOpponentRoles, matchErrorKey } from '@/lib/matchEventView'
 import { MatchDetailPanel, type MatchPlayerLine } from './MatchDetailPanel'
+import { LaunchDraftDialog } from './LaunchDraftDialog'
+import { DraftLinkBlock, DraftLinkInline, useEventDraftLink } from './DraftLinkBlock'
 
 /**
  * #49: the Planning inspector for a Scrim / Officiel slot — loads its detail (calendarGetMatchEvent) and writes the
@@ -36,6 +38,8 @@ export function MatchInspector({ event, groupId, roster, myUserId, nameOf, canEd
   const [detail, setDetail] = useState<MatchEventDetail | null | undefined>(undefined)
   const [drafts, setDrafts] = useState<Array<{ id: string; name: string }>>([])
   const [failed, setFailed] = useState<string | null>(null)
+  const [launching, setLaunching] = useState(false)
+  const draftLink = useEventDraftLink(event.id, event.startsAt)
 
   const load = useCallback(async () => {
     setFailed(null)
@@ -77,6 +81,7 @@ export function MatchInspector({ event, groupId, roster, myUserId, nameOf, canEd
   // The desktop has Coaching (Scouting, Draft Sim); the web has the Team page.
   const onWeb = !window.api.cloudOpenWeb
   return (
+    <>
     <MatchDetailPanel
       key={detail.scrimId}
       detail={detail}
@@ -89,10 +94,16 @@ export function MatchInspector({ event, groupId, roster, myUserId, nameOf, canEd
       onPatch={(p) => { void patch(p) }}
       onOpenScouting={detail.opponent ? () => navigate(`${onWeb ? '/team' : '/coaching'}?tab=scouting&dossier=${encodeURIComponent(detail.opponent!.key)}`) : undefined}
       onPrepareDraft={() => navigate(`${onWeb ? '/team' : '/coaching'}?tab=draft`)}
+      onLaunchDraft={window.api.draftLaunch ? () => setLaunching(true) : undefined}
       onEdit={onEdit}
       onDelete={onDelete}
       onClose={onClose}
+      // SPEC_DRAFTER 5.10: a block where the side panel is tall (xl), one header line where it is short (below xl)
+      draftLink={<DraftLinkBlock s={draftLink} className="max-xl:hidden" />}
+      draftLinkInline={<DraftLinkInline s={draftLink} className="xl:hidden" />}
       discussion={<DiscussionThread groupId={groupId} subjectType="scrim" subjectId={detail.scrimId} myUserId={myUserId} nameOf={nameOf} isStaff={canEditPrep} />}
     />
+    {launching && <LaunchDraftDialog open onOpenChange={setLaunching} eventId={event.id} boFormat={detail.boFormat} opponentName={detail.opponent?.name ?? null} />}
+    </>
   )
 }

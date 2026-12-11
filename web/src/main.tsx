@@ -1,6 +1,6 @@
-import React, { lazy } from 'react'
+import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import '@/i18n/config'
 import '@/index.css'
 import { installWebApi } from './api'
@@ -29,6 +29,9 @@ const PlayerProfilePage = lazy(() => import('@/pages/Profile/PlayerProfilePage')
 const MyReviewsPage = lazy(() => import('./pages/MyReviewsPage').then((m) => ({ default: m.MyReviewsPage })))
 const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })))
 const TeamStatsPage = lazy(() => import('./pages/TeamStatsPage').then((m) => ({ default: m.TeamStatsPage })))
+// Drafter lot 3: the draft room is public (opponent captain and spectators have no account), so it sits outside CloudGate.
+// SPEC_DRAFTER 5.10: the entry first shows the waiting room of a link made with its event, then the room.
+const DraftRoomPage = lazy(() => import('./draft/Entry').then((m) => ({ default: m.DraftRoomEntry })))
 const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })))
 
 // Must run before any shared component calls window.api.
@@ -47,10 +50,20 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   })
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <CloudGate loginFooter={<DownloadLink />}>
+/** The public draft room (/draft/<series>) needs no sign-in: the link or the member's own session decides who is who. */
+function AppRoutes() {
+  const { pathname } = useLocation()
+  if (pathname.startsWith('/draft/')) {
+    return (
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/draft/:seriesId" element={<DraftRoomPage />} />
+        </Routes>
+      </Suspense>
+    )
+  }
+  return (
+    <CloudGate loginFooter={<DownloadLink />}>
         <Routes>
           <Route element={<WebLayout />}>
             <Route path="/" element={<HomePage />} />
@@ -74,6 +87,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           </Route>
         </Routes>
       </CloudGate>
+  )
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <AppRoutes />
       <Toaster />
     </BrowserRouter>
   </React.StrictMode>,

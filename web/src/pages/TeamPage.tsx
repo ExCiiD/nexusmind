@@ -13,6 +13,7 @@ import { ChampPoolTab } from '@/pages/Team/ChampPoolTab'
 import { DraftTab } from '@/pages/Team/DraftTab'
 import { ScoutingTab } from '@/pages/Team/ScoutingTab'
 import { DraftSimSection } from '@/components/analyst/DraftJournalSection'
+import { DraftPrepSection } from '@/components/analyst/DraftPrepSection'
 import { SectionTabs, useTabParam } from '@/components/team/TeamSection'
 import { NextScrimBand, PhoneRoster, useNextScrim } from '@/components/team/NextScrimBand'
 
@@ -167,8 +168,8 @@ export function TeamPage() {
         {tab === 'draft' && (
           <PanelErrorBoundary key="draft" label="Draft sim">
             {groupId ? (
-              <DraftSimSection groupId={groupId} preparation={(openDraftId) => (
-                <DraftTab myTeam={myTeam} groupId={groupId} myUserId={myUserId ?? undefined} nameOf={nameOf} isStaff={!!activeGroup && isLegacyStaff(activeGroup.myRole, activeGroup.myStaffRoles)} openDraftId={openDraftId} />
+              <DraftSimSection groupId={groupId} groupName={activeGroup?.name} withTeam={(render) => render(myTeam)} preparation={(openDraftId, actionsSlot) => (
+                <DraftPrepSection groupId={groupId} team={myTeam} actionsSlot={actionsSlot} openPrepId={openDraftId} layout="viewport" />
               )} />
             ) : (
               <DraftTab myTeam={myTeam} groupId={undefined} myUserId={myUserId ?? undefined} nameOf={nameOf} isStaff={false} />

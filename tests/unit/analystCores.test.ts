@@ -345,6 +345,18 @@ describe('analystCore: objectives', () => {
     expect(t.draft_log[0]).toMatchObject({ group_id: 'G', created_by: 'coach-1', match_id: 'EUW1_1', side: 'blue', opponent_key: 'aegis', source: 'scrim', patch: '16.22' })
     expect(await syncDraftsFromGames(sb, 'G', 'coach-1', champName)).toEqual({ added: 0 })
   })
+
+  it('syncDraftsFromGames (Cyber L10-1): a row from an imported file gives way to the Riot data, a real row is left alone', async () => {
+    const t: any = { ...tables(), draft_log: [{ id: 'f1', group_id: 'G', match_id: 'EUW1_1', import_ref: 'a'.repeat(64), win: false, side: 'red', patch: '1.1', our_picks: [] }] as Row[] }
+    const sb = fakeSb(t)
+    await syncDraftsFromGames(sb, 'G', 'coach-1', champName)
+    expect(t.draft_log).toHaveLength(1)
+    expect(t.draft_log[0]).toMatchObject({ id: 'f1', import_ref: null, win: true, side: 'blue', patch: '16.22' })
+    // a row of the Drafter or of a hand entry (no import_ref) is never rewritten by the sync
+    const u: any = { ...tables(), draft_log: [{ id: 'd1', group_id: 'G', match_id: 'EUW1_1', import_ref: null, win: false, side: 'red', patch: '1.1' }] as Row[] }
+    await syncDraftsFromGames(fakeSb(u), 'G', 'coach-1', champName)
+    expect(u.draft_log[0]).toMatchObject({ win: false, side: 'red', patch: '1.1' })
+  })
 })
 
 describe('analystCore: dossiers', () => {

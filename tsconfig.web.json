@@ -18,5 +18,5 @@
     },
     "composite": true
   },
-  "include": ["src/**/*", "src/**/*.json"]
+  "include": ["src/**/*", "src/**/*.json", "cloudflare/draft-room/src/sequence.ts"]
 }

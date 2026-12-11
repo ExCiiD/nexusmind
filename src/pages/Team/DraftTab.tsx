@@ -1180,7 +1180,8 @@ function ThreatLegend() {
 // ──────────────────────────────────────────────────────────────────────────
 // Right sidebar: champion pool, switchable between My team and Opponent
 // ──────────────────────────────────────────────────────────────────────────
-function PoolSidebar({
+/** Exported for Draft Sim › Préparation (lot 11, « Pools de champions »). */
+export function PoolSidebar({
   poolTeam, poolView, onSwitch, hasOpponent, myTeamName, opponentName, usedChampions, lineup, onClose,
 }: {
   /** Under 1280 px the sidebar is a panel over the board: its close button. */

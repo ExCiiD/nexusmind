@@ -1,4 +1,5 @@
 import { getSupabase, getAccessToken, getSupabaseUrl, getSessionUserId, isCloudConfigured, requireSessionUserId, toCloudUser } from './supabase'
+import { app } from 'electron'
 import { syncLinkedAccountsNow } from './linkedAccounts'
 import { riotTransportMode } from '../riotTransport'
 import { getLastCloudBackupAt } from './cloudBackup'
@@ -13,6 +14,8 @@ import * as dashboard from '../../../src/lib/staffDashboardCore'
 import * as devPlan from '../../../src/lib/devPlanCore'
 import * as calendar from '../../../src/lib/calendarCore'
 import * as matchEvents from '../../../src/lib/matchEventCore'
+import * as draftLaunchCore from '../../../src/lib/draftLaunchCore'
+import * as draftAutoLinkCore from '../../../src/lib/draftAutoLinkCore'
 import type { MatchDetailPatch, MatchEventInput, MatchInput } from '../../../src/lib/matchEvent'
 import { importGroupOpponents } from './opponentImport'
 import * as vodReview from '../../../src/lib/vodReviewCore'
@@ -20,7 +23,6 @@ import * as wellbeing from '../../../src/lib/wellbeingCore'
 import * as teamOps from '../../../src/lib/teamOpsCore'
 import * as sharedReviews from '../../../src/lib/sharedReviewsDb'
 import type { CoachNoteInput, SharedReviewInput, SharedReviewSource } from '../../../src/lib/sharedReviews'
-import * as announcements from '../../../src/lib/announcementsCore'
 import * as report from '../../../src/lib/reportCore'
 import type { TeamWeeklyReport } from '../../../src/lib/report'
 import * as trials from '../../../src/lib/trialsCore'
@@ -36,7 +38,6 @@ import type { CoachLevel } from '../../../src/lib/collab'
 import type { AssignmentStatus, NewVodAssignmentInput, NewVodCommentInput, NewVodSessionInput } from '../../../src/lib/vodReview'
 import type { NewWellbeingCheckinInput } from '../../../src/lib/wellbeing'
 import type { NewTaskInput, TaskStatus } from '../../../src/lib/teamOps'
-import type { NewAnnouncementInput } from '../../../src/lib/announcements'
 import type { NewTrialCandidateInput, NewTrialEvaluationInput, TrialStatus } from '../../../src/lib/trials'
 
 /**
@@ -327,6 +328,12 @@ export async function calendarSaveMatchEvent(groupId: string, event: MatchEventI
 }
 export const calendarGetMatchEvent = (calendarEventId: string) => matchEvents.getMatchEvent(getSupabase(), calendarEventId)
 export const calendarUpdateMatchDetail = (scrimId: string, patch: MatchDetailPatch) => matchEvents.updateMatchDetail(getSupabase(), scrimId, patch)
+// Drafter lot 4: the draft worker's address is fixed in a packaged app; DRAFT_WORKER_URL (a local address) only outside it.
+export const draftLaunch = (input: draftLaunchCore.DraftLaunchInput) =>
+  draftLaunchCore.launchDraft(getSupabase(), draftLaunchCore.draftWorkerUrl(app.isPackaged, process.env.DRAFT_WORKER_URL), input)
+// SPEC_DRAFTER 5.10: the link made with the event (a server trigger), and « Créer le lien » for older events.
+export const draftEventLink = (calendarEventId: string) => draftAutoLinkCore.loadEventDraftLink(getSupabase(), calendarEventId)
+export const draftEnsureEventLink = (calendarEventId: string) => draftAutoLinkCore.ensureEventDraftLink(getSupabase(), calendarEventId)
 export const calendarListKnownOpponents = (groupId: string) => matchEvents.listKnownOpponents(getSupabase(), groupId)
 export const availabilityListRules = (groupId: string) => calendar.listAvailabilityRules(getSupabase(), groupId)
 export const availabilitySetRule = (groupId: string, input: NewAvailabilityRuleInput) => calendar.setAvailabilityRule(getSupabase(), groupId, input)
@@ -379,12 +386,6 @@ export const wellbeingMyRecoveryChecks = async () => wellbeing.listMyRecoveryChe
 export const wellbeingAnswerRecovery = (alertId: string, answer: 'yes' | 'no' | 'unsure') => wellbeing.answerRecovery(getSupabase(), alertId, answer)
 export const wellbeingKeepScrim = (alertId: string) => wellbeing.keepScrim(getSupabase(), alertId)
 
-export const announcementsList = (groupId: string) => announcements.listAnnouncements(getSupabase(), groupId)
-export const announcementsCreate = (groupId: string, input: NewAnnouncementInput) => announcements.createAnnouncement(getSupabase(), groupId, input)
-export const announcementsSetPinned = (id: string, pinned: boolean) => announcements.setAnnouncementPinned(getSupabase(), id, pinned)
-export const announcementsDelete = (id: string) => announcements.deleteAnnouncement(getSupabase(), id)
-export const announcementsListMyDismissals = () => announcements.listMyDismissals(getSupabase())
-export const announcementsDismiss = async (announcementId: string) => announcements.dismissAnnouncement(getSupabase(), await requireSessionUserId(), announcementId)
 
 export const tasksList = (groupId: string) => teamOps.listTasks(getSupabase(), groupId)
 export const tasksCreate = (groupId: string, input: NewTaskInput) => teamOps.createTask(getSupabase(), groupId, input)

@@ -32,7 +32,7 @@ const Block = ({ title, action, children }: { title: string; action?: ReactNode;
  * the header — « Match » (our players, the opponent, the links), « Prépa » (preparation, drafts), « Après » (review,
  * status, discussion).
  */
-export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEditPrep, drafts, discussion, onRespond, onPatch, onOpenScouting, onPrepareDraft, onEdit, onDelete, onClose }: {
+export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEditPrep, drafts, discussion, draftLink, draftLinkInline, onRespond, onPatch, onOpenScouting, onPrepareDraft, onLaunchDraft, onEdit, onDelete, onClose }: {
   detail: MatchEventDetail
   players: MatchPlayerLine[]
   myUserId: string | null
@@ -41,10 +41,16 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
   /** The group's drafts (team_drafts), to name the linked ones and offer the others. */
   drafts: Array<{ id: string; name: string }>
   discussion?: ReactNode
+  /** SPEC_DRAFTER 5.10: the Drafter link made with the slot, as a block in the « Match » tab (DraftLinkBlock)… */
+  draftLink?: ReactNode
+  /** … and as one line at the end of the header's date line (DraftLinkInline), for where the panel is short. */
+  draftLinkInline?: ReactNode
   onRespond?: (present: boolean) => void
   onPatch?: (patch: MatchDetailPatch) => void
   onOpenScouting?: () => void
   onPrepareDraft?: () => void
+  /** Drafter lot 4: « Lancer la draft » (any confirmed member of the group; the server checks). */
+  onLaunchDraft?: () => void
   onEdit?: () => void
   onDelete?: () => void
   onClose?: () => void
@@ -83,6 +89,7 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
             {t(`planning.match.status.${detail.status}`)}
           </span>
           <span>{day} · {hour(ev.startsAt)}–{hour(ev.endsAt)}{detail.boFormat && ` · ${detail.boFormat.toUpperCase()}`}</span>
+          {draftLinkInline}
         </p>
       </header>
 
@@ -147,6 +154,7 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
         </Block>
       )}
 
+      {draftLink}
 
       </>}
 
@@ -226,10 +234,11 @@ export function MatchDetailPanel({ detail, players, myUserId, canEditSlot, canEd
       </>}
 
       {/* 4. Links and 8. footer, on one line (05/12: the side panel no longer scrolls). */}
-      {(onOpenScouting || onPrepareDraft || (canEditSlot && (onEdit || onDelete))) && (
+      {(onOpenScouting || onPrepareDraft || onLaunchDraft || (canEditSlot && (onEdit || onDelete))) && (
         <footer className="flex flex-wrap items-center gap-1.5 border-t border-hextech-border-dim pt-2" aria-label={t('planning.match.links')}>
           {onOpenScouting && detail.opponent && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenScouting}>{t('planning.match.openScouting')}</Button>}
           {onPrepareDraft && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={onPrepareDraft}><Swords className="h-3 w-3" />{t('planning.match.prepareDraft')}</Button>}
+          {onLaunchDraft && <Button size="sm" className="h-7 gap-1 text-xs" onClick={onLaunchDraft}><Swords className="h-3 w-3" />{t('draftLaunch.launch')}</Button>}
           {canEditSlot && onEdit && <Button size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs" onClick={onEdit}><Pencil className="h-3 w-3" />{t('planning.match.edit')}</Button>}
           {canEditSlot && onDelete && <Button size="sm" variant="outline" className={cn('h-7 gap-1 text-xs text-hextech-red hover:bg-hextech-red/10', !onEdit && 'ml-auto')} onClick={() => setConfirmDelete(true)} aria-label={t('common.delete')} title={t('common.delete')}><Trash2 className="h-3 w-3" /></Button>}
         </footer>

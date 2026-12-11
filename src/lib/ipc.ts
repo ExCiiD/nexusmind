@@ -9,7 +9,6 @@ import type { VodReviewApi } from './vodReview'
 import type { WellbeingApi } from './wellbeing'
 import type { TeamOpsApi } from './teamOps'
 import type { SharedReviewsApi } from './sharedReviews'
-import type { AnnouncementsApi } from './announcements'
 import type { TeamSessionApi } from './teamSessions'
 import type { UnplannedTeamSessionApi } from './unplannedTeamSessionCore'
 import type { TeamSessionReviewApi } from './teamSessionReviews'
@@ -19,6 +18,8 @@ import type { MyTeamApi } from './myTeam'
 import type { OrganisationApi } from './organisation'
 import type { ReportApi } from './report'
 import type { AnalystApi } from './analyst'
+import type { DraftPrepApi } from './draftPrep'
+import type { DraftLibraryApi } from './draftLibraryCore'
 import type { TrialsApi } from './trials'
 import type { TeamFollowupApi } from './teamFollowup'
 import type { TournamentsApi } from './tournaments'
@@ -407,7 +408,7 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & SharedReviewsApi & AnnouncementsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & TournamentCardsApi & PlayerProfileApi & SessionPovsApi & TeamMistakeLabApi & ReviewDismissalsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & UnplannedTeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & StaffXpApi & PersonalReviewApi & MatchupsApi & InputDisplayApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & SharedReviewsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & TournamentCardsApi & PlayerProfileApi & SessionPovsApi & TeamMistakeLabApi & ReviewDismissalsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & UnplannedTeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & DraftLibraryApi & DraftPrepApi & StaffXpApi & PersonalReviewApi & MatchupsApi & InputDisplayApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
   /**
    * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through
@@ -617,6 +618,10 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   devAdminClose?: () => Promise<void>
   devAdminCurrent?: () => Promise<{ session: import('./devadminCore').DevAdminSession; group: import('./collab').Group } | null>
   devAdminLog?: () => Promise<import('./devadminCore').DevAdminLogEntry[]>
+  /** 11/12/2026: beta access requests (admin only; src/lib/accessRequestsCore.ts). Real writes, refused while a DevAdmin view is open. The link is returned once. */
+  devAdminAccessRequests?: (status: import('./accessRequestsCore').AccessRequestStatus | null) => Promise<import('./accessRequestsCore').AccessRequestList>
+  devAdminAccessRequestStatus?: (id: string, status: import('./accessRequestsCore').AccessRequestStatus) => Promise<void>
+  devAdminAccessRequestInvite?: (id: string) => Promise<string>
   /** 11/12/2026: team invite links (admin only; src/lib/teamLinkCore.ts). The full link is returned once. */
   devAdminTeamLinks?: () => Promise<import('./teamLinkCore').TeamLink[]>
   devAdminTeamLinkCreate?: (name: string, days: number) => Promise<{ groupId: string; url: string }>
@@ -769,6 +774,8 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
     champion: string
     opponentChampion: string | null
     win: boolean
+    /** 11/12: the game's match id (`live_…` = a custom Riot never returned, no result). */
+    matchId?: string
     kills: number
     deaths: number
     assists: number
@@ -1006,7 +1013,7 @@ export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareAp
   /** Lot 5: pre-fills the next self-assessment from recent stats (empty on first-ever assessment). */
   coachSuggestedScores: () => Promise<Array<{ fundamentalId: string; metric: string; score: number; previousScore: number; z: number }>>
   /** Lot 5: minimal game info ("Why?" evidence list), in the order requested. */
-  coachGamesByIds: (gameIds: string[]) => Promise<Array<{ id: string; champion: string; win: boolean; endedAt: number; reviewed: boolean }>>
+  coachGamesByIds: (gameIds: string[]) => Promise<Array<{ id: string; champion: string; win: boolean; matchId?: string; duration?: number; endedAt: number; reviewed: boolean }>>
 }
 
 export interface DetailedGameStats {

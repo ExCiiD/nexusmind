@@ -6,47 +6,69 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/data-state'
 import { useToast } from '@/hooks/useToast'
 import type { DraftLogEntry, DraftLogInput } from '@/lib/analyst'
+import type { Team } from '@/lib/ipc'
 import { DraftLogView, type DraftLogState } from './DraftLogView'
 import { DraftManualDialog } from './DraftManualDialog'
+import { DraftSeriesJournal } from './DraftSeriesJournal'
+import { DraftStatsSection } from './DraftStatsSection'
+import { DraftAnswersSection } from './DraftAnswersSection'
+import { DraftCompositionsSection } from './DraftCompositionsSection'
 import { Segmented } from './shared'
 import { analystErrorText, isMissingTableError } from './analystErrors'
 import { useAnalystCanEdit } from './useAnalystAccess'
 import { fmtDate } from '@/lib/format'
+import { freePlanFromDraft } from '@/lib/draftPrepCore'
 
 /**
  * #40 · 2/3, Coaching → Draft Sim: the « Préparation » (the Draft Sim, unchanged) and « Journal » sub-tabs, the
  * choice kept in the URL (?draftView=journal). The journal adds the group's team games not logged yet (staff, once
  * per opening), reads the log, and saves the analyst's notes.
  */
-export function DraftSimSection({ groupId, preparation }: {
+export function DraftSimSection({ groupId, groupName, preparation, withTeam }: {
   groupId: string
-  /** The Draft Sim; `openDraftId` opens a draft copied by « Ouvrir dans Préparation ». */
-  preparation: (openDraftId: string | null) => ReactNode
+  /** Named in the confirmation of « Enregistrer dans le journal » and in the exports. */
+  groupName?: string
+  /** The Draft Sim; `openDraftId` opens a draft copied by « Ouvrir dans Préparation ». `actionsSlot`: the right end of
+   *  the sub-tabs row, where Préparation puts « Pools de champions » and « Sauvegarder » (lot 11). */
+  preparation: (openDraftId: string | null, actionsSlot: HTMLElement | null) => ReactNode
+  /** Drafter lot 7: gives Réponses and Compositions the group's team (its players' pools feed the suggestions). */
+  withTeam?: (render: (team: Team | null) => ReactNode) => ReactNode
 }) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const view = params.get('draftView') === 'journal' ? 'journal' : 'prep'
+  const draftView = params.get('draftView')
+  type View = 'prep' | 'answers' | 'comps' | 'journal' | 'stats'
+  const view: View = draftView === 'journal' || draftView === 'stats' || draftView === 'answers' || draftView === 'comps' ? draftView : 'prep'
   const [openDraftId, setOpenDraftId] = useState<string | null>(null)
-  const setView = (v: 'prep' | 'journal') => setParams((prev) => {
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null)
+  const setView = (v: View) => setParams((prev) => {
     const next = new URLSearchParams(prev)
-    if (v === 'journal') next.set('draftView', 'journal'); else next.delete('draftView')
+    if (v !== 'prep') next.set('draftView', v); else next.delete('draftView')
     return next
   })
   return (
-    <div className="space-y-3">
+    <div className={view === 'prep' || view === 'answers' || view === 'comps' ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <Segmented label={t('analyst.draftLog.subTabs.label')} value={view} onChange={setView}
-        options={[{ id: 'prep', label: t('analyst.draftLog.subTabs.prep') }, { id: 'journal', label: t('analyst.draftLog.subTabs.journal') }]} />
+        options={[{ id: 'prep', label: t('analyst.draftLog.subTabs.prep') }, { id: 'answers', label: t('draftLibrary.subTabs.answers') }, { id: 'comps', label: t('draftLibrary.subTabs.comps') }, { id: 'journal', label: t('analyst.draftLog.subTabs.journal') }, { id: 'stats', label: t('draftStats.subTab') }]} />
+      {view === 'prep' && <div ref={setActionsSlot} />}
+      </div>
       {view === 'prep'
-        ? <div key={openDraftId ?? 'prep'}>{preparation(openDraftId)}</div>
-        : <DraftJournal groupId={groupId} onOpenedInPrep={(id) => { setOpenDraftId(id); setView('prep') }} />}
+        ? <div key={openDraftId ?? 'prep'} className="flex min-h-0 flex-1 flex-col">{preparation(openDraftId, actionsSlot)}</div>
+        : view === 'answers' || view === 'comps'
+          ? (withTeam ?? ((r: (team: Team | null) => ReactNode) => r(null)))((team) => (view === 'answers' ? <DraftAnswersSection groupId={groupId} team={team} /> : <DraftCompositionsSection groupId={groupId} team={team} />))
+        : view === 'stats'
+          ? <DraftStatsSection groupId={groupId} />
+          : <DraftJournal groupId={groupId} groupName={groupName ?? ''} onOpenedInPrep={(id) => { setOpenDraftId(id); setView('prep') }} />}
     </div>
   )
 }
 
-function DraftJournal({ groupId, onOpenedInPrep }: { groupId: string; onOpenedInPrep: (draftId: string) => void }) {
+function DraftJournal({ groupId, groupName, onOpenedInPrep }: { groupId: string; groupName: string; onOpenedInPrep: (draftId: string) => void }) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const [, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const [mode, setMode] = useState<'series' | 'list'>('series')
   const canEdit = useAnalystCanEdit(groupId)
   const [state, setState] = useState<DraftLogState>({ kind: 'loading' })
   const [missingTable, setMissingTable] = useState(false)
@@ -76,15 +98,13 @@ function DraftJournal({ groupId, onOpenedInPrep }: { groupId: string; onOpenedIn
     } catch (err) { failed(err); throw err }
   }
   // « Ouvrir dans Préparation »: a new Draft Sim draft with the same picks and bans, on our side.
+  // Lot 11: a shared preparation, inactive (it reaches no room until the staff turns it on), one free plan.
   const openInPrep = async (e: DraftLogEntry) => {
-    const ours = { picks: e.ourPicks.map((p) => p.champion), bans: e.ourBans ?? [] }
-    const theirs = { picks: e.theirPicks.map((p) => p.champion), bans: e.theirBans ?? [] }
-    const blue = e.side === 'blue' ? ours : theirs
-    const red = e.side === 'blue' ? theirs : ours
     try {
-      const created = await window.api.createDraft({
-        name: t('analyst.draftLog.copyName', { name: e.opponentName ?? t('analyst.common.unknownOpponent'), date: fmtDate(e.playedAt, { day: 'numeric', month: 'short', year: 'numeric' }) }),
-        bluePicks: blue.picks, blueBans: blue.bans, redPicks: red.picks, redBans: red.bans, myTeamSide: e.side, notes: e.notes ?? undefined,
+      const name = t('analyst.draftLog.copyName', { name: e.opponentName ?? t('analyst.common.unknownOpponent'), date: fmtDate(e.playedAt, { day: 'numeric', month: 'short', year: 'numeric' }) }).slice(0, 80)
+      const created = await window.api.draftPrepCreate(groupId, {
+        name, note: e.notes?.slice(0, 4000) ?? null, opponentName: e.opponentName ?? null, opponentKey: e.opponentKey ?? null, eventId: null, active: false,
+        threats: [], switch: null, scenarios: [freePlanFromDraft({ side: e.side, ourPicks: e.ourPicks, theirPicks: e.theirPicks, ourBans: e.ourBans ?? null, theirBans: e.theirBans ?? null }, t('draftPrep.mode.free'))],
       })
       onOpenedInPrep(created.id)
     } catch (err) { failed(err) }
@@ -98,11 +118,18 @@ function DraftJournal({ groupId, onOpenedInPrep }: { groupId: string; onOpenedIn
   if (missingTable) return <EmptyState icon={Hourglass} title={t('analyst.common.notDeployedTitle')} description={t('analyst.common.notDeployed')} />
   return (
     <div className="space-y-3">
-      {canEdit && state.kind === 'ready' && state.entries.length > 0 && (
+      {canEdit && state.kind === 'ready' && state.entries.length > 0 && !(mode === 'series' || params.has('series') || params.has('draft')) && (
         <div className="flex justify-end">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setManualOpen(true)}><Plus className="h-3.5 w-3.5" />{t('analyst.draftLog.empty.addManual')}</Button>
         </div>
       )}
+      {state.kind === 'ready' && (mode === 'series' || params.has('series') || params.has('draft')) ? (
+        <DraftSeriesJournal groupId={groupId} groupName={groupName || t('draftJournal.thisGroup')} entries={state.entries} canEdit={canEdit} onImported={() => setAttempt((n) => n + 1)}
+          leading={<Segmented label={t('draftJournal.mode.label')} value={mode} onChange={setMode} options={[{ id: 'series', label: t('draftJournal.mode.series') }, { id: 'list', label: t('draftJournal.mode.list') }]} />}
+          trailing={canEdit ? <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setManualOpen(true)}><Plus className="h-3.5 w-3.5" />{t('analyst.draftLog.empty.addManual')}</Button> : undefined} />
+      ) : (
+      <>
+      {state.kind === 'ready' && <Segmented label={t('draftJournal.mode.label')} value={mode} onChange={setMode} options={[{ id: 'series', label: t('draftJournal.mode.series') }, { id: 'list', label: t('draftJournal.mode.list') }]} />}
       <DraftLogView
         state={state}
         canEdit={canEdit}
@@ -115,6 +142,8 @@ function DraftJournal({ groupId, onOpenedInPrep }: { groupId: string; onOpenedIn
         }}
         onOpenInPrep={(e) => { void openInPrep(e) }}
       />
+      </>
+      )}
       <DraftManualDialog open={manualOpen} onOpenChange={setManualOpen} onSubmit={addManual} />
     </div>
   )

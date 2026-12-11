@@ -33,6 +33,8 @@ export interface MemberIdentity {
 function fail(error: { message: string; code?: string } | null, fallback: string): never {
   const msg = error?.message ?? fallback
   if (/invalid or expired invite/i.test(msg)) throw new Error('INVITE_INVALID')
+  // 20261212100000: joining by a group code when the group is full (8 players, 5 staff).
+  if (msg.includes('GROUP_FULL')) throw new Error('GROUP_FULL')
   if (/forbidden|only the owner/i.test(msg) || error?.code === '42501') throw new Error('FORBIDDEN')
   if (/too many groups/i.test(msg)) throw new Error('TOO_MANY_GROUPS')
   throw new Error(msg)

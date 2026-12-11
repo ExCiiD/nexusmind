@@ -251,7 +251,7 @@ export type HandoverRole = Exclude<GroupRole, 'owner'> | 'none'
 export function collabErrorKey(err: unknown): string {
   const msg = (err as Error)?.message ?? ''
   // #39 adds INVALID_ROLE, OWNER_HAS_ALL_ROLES, NOT_FOUND (set_member_staff_roles).
-  for (const code of ['INVITE_INVALID', 'NOT_CONCERNED', 'EVENT_OVER', 'FORBIDDEN', 'TOO_MANY_GROUPS', 'LOGIN_REQUIRED', 'RIOT_ACCOUNT_REQUIRED', 'INVALID_ROLE', 'OWNER_HAS_ALL_ROLES', 'NOT_FOUND', 'ALREADY_OWNER', 'INVALID_TARGET']) {
+  for (const code of ['GROUP_FULL', 'INVITE_INVALID', 'NOT_CONCERNED', 'EVENT_OVER', 'FORBIDDEN', 'TOO_MANY_GROUPS', 'LOGIN_REQUIRED', 'RIOT_ACCOUNT_REQUIRED', 'INVALID_ROLE', 'OWNER_HAS_ALL_ROLES', 'NOT_FOUND', 'ALREADY_OWNER', 'INVALID_TARGET']) {
     if (msg.includes(code)) return `coaching.errors.${code}`
   }
   if (msg.includes('invalid code')) return 'coaching.errors.INVITE_INVALID'

@@ -326,23 +326,13 @@ export function WeekGrid({
                     )
                   })}
 
-                  {/* Every starter free: shaded zone behind events */}
-                  {/* 07/12 (user: layering): an event never sits on the band's « 5/5 DISPO » label — the label moves to the
-                      band's bottom when an event covers its top, and steps aside when both ends are taken. */}
-                  {placedFree.map((w, i) => {
-                    const labelMin = (34 / ROW) * 60
-                    const busy = [...placedEvents.map((x) => x.p), ...placedScrims.map((x) => x.p), ...placedRequests.map((x) => x.p)]
-                    const takes = (from: number, to: number) => busy.some((b) => b.fromMin < to && b.toMin > from)
-                    const atTop = !takes(w.fromMin, w.fromMin + labelMin)
-                    const atBottom = !atTop && !takes(w.toMin - labelMin, w.toMin)
-                    return (
-                      <div key={i} title={`${total}/${total} ${t('planning.grid.free')}`}
-                        className={cn('pointer-events-none absolute inset-x-0 flex flex-col border-y border-hextech-green/30 bg-hextech-green/[0.16] px-1.5 py-1 font-mono text-xs leading-tight text-hextech-green/80', atBottom && 'justify-end')}
-                        style={{ top: top(w.fromMin), height: ((w.toMin - w.fromMin) / 60) * ROW }}>
-                        {(atTop || atBottom) && <span>{total}/{total}<br />{t('planning.grid.free')}</span>}
-                      </div>
-                    )
-                  })}
+                  {/* Every starter free: shaded zone behind events. Revue UX (DECISIONS 11/12): no « 5/5 DISPO » text in the
+                      band any more — the green says it, the day's count stays in the column header, the hover title keeps it. */}
+                  {placedFree.map((w, i) => (
+                    <div key={i} title={`${total}/${total} ${t('planning.grid.free')}`}
+                      className="pointer-events-none absolute inset-x-0 border-y border-hextech-green/30 bg-hextech-green/[0.16]"
+                      style={{ top: top(w.fromMin), height: ((w.toMin - w.fromMin) / 60) * ROW }} />
+                  ))}
 
                   {placedScrims.map(({ s, p }) => {
                     const st = new Date(s.scheduledAt)

@@ -133,6 +133,12 @@ export interface DraftLogEntry {
   createdBy: string | null
   createdAt: string
   updatedAt: string
+  /** Drafter lots 9 and 10: the series and game number (lot 2), how many of the roster played (null = unknown), the file's fingerprint of an imported game, the exact draft order of a Drafter game. Null before their migrations. */
+  seriesId?: string | null
+  gameNumber?: number | null
+  rosterCount?: number | null
+  importRef?: string | null
+  actions?: unknown | null
 }
 
 export interface DraftLogInput {
@@ -147,6 +153,17 @@ export interface DraftLogInput {
   theirBans: string[] | null
   notes?: string | null
 }
+
+/** Drafter lot 10: one game of an imported .ascdraft, as the journal takes it (draftFileCore.toJournalRows). */
+export interface DraftImportRow extends DraftLogInput {
+  matchId: string | null
+  patch: string | null
+  gameNumber: number
+  importRef: string
+  pickOrder: string[] | null
+  actions: unknown | null
+}
+export interface DraftImportResult { added: number; skipped: number }
 
 export type DraftLogPatch = Partial<Pick<DraftLogEntry, 'opponentName' | 'win' | 'ourBans' | 'theirBans' | 'pickOrder' | 'notes'>>
 
@@ -277,6 +294,12 @@ export interface AnalystApi {
   /** § 11, staff. Adds the drafts of the group's team games not in the log yet (scrims, tournaments, flex). */
   draftLogSyncFromGames: (groupId: string) => Promise<{ added: number }>
   draftLogCreate: (groupId: string, input: DraftLogInput) => Promise<DraftLogEntry>
+  /** Drafter lot 10: « Enregistrer dans le journal ». One insert for all the games (all or nothing), under the staff's own rights. */
+  draftLogImport: (groupId: string, rows: DraftImportRow[]) => Promise<DraftImportResult>
+  /** Desktop only (absent on the web, which uses a file input and downloads): the dialogs of the Journal's files. */
+  draftFileOpen?: () => Promise<{ name: string; text: string } | { error: 'tooBig' } | null>
+  draftFileSave?: (ext: 'csv' | 'ascdraft', base: string, content: string) => Promise<'ok' | 'canceled'>
+  draftFileSavePdf?: (base: string, html: string, lang: 'fr' | 'en') => Promise<'ok' | 'canceled'>
   draftLogUpdate: (id: string, patch: DraftLogPatch) => Promise<DraftLogEntry>
   draftLogDelete: (id: string) => Promise<void>
 

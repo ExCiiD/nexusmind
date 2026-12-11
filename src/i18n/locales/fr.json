@@ -146,7 +146,10 @@
     "external": "Replays extérieurs",
     "teamLab": "Labo d’équipe",
     "matchups": "Fiches matchup",
-    "devAdmin": "Vue DevAdmin"
+    "devAdmin": "Vue DevAdmin",
+    "mySpace": "Mon espace",
+    "coachBadge_one": "{{count}} du coach",
+    "coachBadge_other": "{{count}} du coach"
   },
   "playerSheet": {
     "title": "Fiche joueur",
@@ -2485,12 +2488,13 @@
     }
   },
   "reviewHub": {
-    "subtitle": "Tes parties annotées, la revue d’une partie et les reviews externes",
+    "subtitle": "Les parties qui attendent ta review, la revue d’une partie, tes annotations et les parties externes",
     "tabs": {
       "label": "Revue",
       "annotated": "Parties annotées",
       "review": "Revue",
-      "external": "Reviews externes"
+      "external": "Externes",
+      "todo": "À revoir"
     },
     "loading": "Chargement de tes annotations…",
     "loadingCoach": "Chargement des annotations du staff…",
@@ -2527,7 +2531,30 @@
       "validated": "A validé ta micro-review.",
       "corrected": "A corrigé ta micro-review."
     },
-    "note": "Clique sur une partie pour lire ses annotations sans quitter la liste."
+    "note": "Clique sur une partie pour lire ses annotations sans quitter la liste.",
+    "ext": {
+      "label": "Parties externes",
+      "reviews": "Reviews externes",
+      "rofl": "Replays .rofl"
+    },
+    "todo": {
+      "title_one": "{{count}} partie attend ta review",
+      "title_other": "{{count}} parties attendent ta review",
+      "allDone": "Tout est revu",
+      "week": "Cette semaine : {{reviewed}} parties revues sur {{games}}",
+      "pendingLabel": "À revoir, la plus récente d’abord",
+      "doneLabel": "Revues récemment",
+      "empty": "Aucune partie en attente : la prochaine arrivera ici à la fin de ta game.",
+      "noneDone": "Pas encore de partie revue.",
+      "vs": "vs {{champ}}",
+      "micro": "Micro-review 45 s",
+      "open": "Ouvrir",
+      "level": {
+        "none": "Pas revue",
+        "partial": "Partielle",
+        "complete": "Revue"
+      }
+    }
   },
   "review": {
     "noSession": {
@@ -2976,8 +3003,6 @@
     "tab": {
       "semaine": "Ta semaine",
       "gagner": "Ce qui te fait gagner",
-      "leviers": "Tes leviers",
-      "profil": "Profil",
       "champions": "Champions",
       "habitudes": "Habitudes et matchs",
       "tempo": "Tempo",
@@ -2996,7 +3021,10 @@
     },
     "champions": {
       "noGroup": "Rejoins une équipe pour voir avec qui tu gagnes.",
-      "noDuo": "Pas encore de partie classée avec un joueur de ton équipe."
+      "noDuo": "Pas encore de partie classée avec un joueur de ton équipe.",
+      "role": "Rôle",
+      "allRoles": "Tous",
+      "noRoleGames": "Pas de partie classée à ce rôle avec ces filtres."
     },
     "habits": {
       "none": "Tes habitudes de jeu apparaissent après quelques parties classées."
@@ -4150,7 +4178,7 @@
           "Essais : ajouter un candidat par Riot ID ou lien op.gg."
         ],
         "roles": [
-          "Joueur : Mon espace (dispos, annonces, tâches, bien-être) et Groupes.",
+          "Joueur : Mon espace (dispos, tâches, bien-être) et Groupes.",
           "Manager : Organisation, Tâches, Essais, Groupes.",
           "Propriétaire, coach, analyste : tout, y compris le tableau de bord staff."
         ]
@@ -6212,7 +6240,8 @@
       "tabs": {
         "recap": "Récap",
         "games": "Parties",
-        "players": "Joueurs"
+        "players": "Joueurs",
+        "errors": "Erreurs d’équipe"
       },
       "games_one": "{{count}} partie",
       "games_other": "{{count}} parties",
@@ -6493,21 +6522,6 @@
     "title": "Discussion",
     "empty": "Aucun commentaire pour l'instant.",
     "placeholder": "Écrire un commentaire…"
-  },
-  "announcements": {
-    "titlePlaceholder": "Titre…",
-    "bodyPlaceholder": "Message…",
-    "post": "Publier",
-    "none": "Aucune annonce pour l'instant.",
-    "close": "Fermer",
-    "pinned": "Épinglée",
-    "latest": "Dernière annonce",
-    "seeAll": "Tout voir ({{count}})",
-    "publish": "Publier une annonce",
-    "togglePin": "Épingler / désépingler",
-    "dismissOne": "Masquer l’annonce « {{title}} »",
-    "sheetTitle": "Annonces",
-    "closeSheet": "Fermer les annonces"
   },
   "mistakes": {
     "deleteFailed": "Impossible de supprimer l'erreur",
@@ -6884,6 +6898,7 @@
       "INVITE_INVALID": "Ce code est invalide ou expiré.",
       "FORBIDDEN": "Tu n'as pas les droits pour faire cela.",
       "TOO_MANY_GROUPS": "Tu possèdes déjà le nombre maximum de groupes (10).",
+      "GROUP_FULL": "Le groupe est complet : 8 joueurs au plus (5 titulaires et 3 subs), 5 membres du staff et 5 essais en même temps. Crée un autre groupe pour aller au-delà.",
       "LOGIN_REQUIRED": "Connecte-toi d'abord à ton compte Ascend.",
       "generic": "Une erreur est survenue. Vérifie ta connexion et réessaie.",
       "NOT_CONCERNED": "Cet événement ne te concerne pas.",
@@ -8594,6 +8609,8 @@
     }
   },
   "access": {
+    "desktopOnly": "Crée les codes et les liens depuis l’app desktop (double authentification requise).",
+    "mfaRequired": "Pour créer un code ou un lien, active d’abord la double authentification dans Vue DevAdmin.",
     "title": "Inviter sur Ascend",
     "desc": "L'accès est réservé aux personnes invitées. Chaque code sert une fois et expire après 14 jours.",
     "emailLabel": "E-mail (optionnel)",
@@ -8695,10 +8712,10 @@
     "tabs": {
       "label": "Sections du plan",
       "focus": "Focus & expériences",
-      "coach": "Objectifs du coach",
+      "coach": "Mon coach",
       "devplan": "Plan de développement",
       "review": "Mon bilan",
-      "noCoach": "Pas d’objectif de ton coach pour l’instant : les objectifs, les sessions d’équipe à venir et les actions de review VOD apparaîtront ici.",
+      "noCoach": "Rien de ton staff pour l’instant : son plan de développement, ses objectifs, tes tâches et les actions de review VOD apparaîtront ici.",
       "noDevPlan": "Pas encore de plan de développement : quand ton staff t’en donne un, ses axes et vos notes de 1:1 apparaissent ici."
     },
     "weekStreak_one": "Cette semaine : {{count}} session",
@@ -8976,9 +8993,28 @@
       "reviews": "Reviews",
       "topMistake": "Erreur principale",
       "objectives": "Objectifs",
-      "experiments": "Expériences"
+      "experiments": "Expériences",
+      "detail": "Détail"
     },
-    "verdictLine": "{{problem}} : {{verdict}}"
+    "verdictLine": "{{problem}} : {{verdict}}",
+    "prevWeek": "Semaine précédente",
+    "nextWeek": "Semaine suivante",
+    "noGames": "Aucune partie sur la période",
+    "winrateBase": "sur {{decided}}",
+    "winrateBaseHelp": "{{unknown}} partie(s) sans résultat Riot (customs) ne comptent pas dans le winrate.",
+    "expand": "Déplier {{name}}",
+    "collapse": "Replier {{name}}",
+    "kpi": {
+      "games": "parties",
+      "winrate": "winrate moyen",
+      "reviews": "reviews"
+    },
+    "detail": {
+      "trends": "Tendances d'erreurs (période d'avant → celle-ci)",
+      "noTrend": "Aucune erreur enregistrée.",
+      "winrateBase": "Sur {{decided}} des {{games}} parties au résultat connu.",
+      "reviews": "{{done}} faite(s) · {{pending}} en attente"
+    }
   },
   "trials": {
     "title": "Essais",
@@ -10576,7 +10612,8 @@
     "work": "Travailler « {{family}} » à la prochaine session",
     "full": "Bilan complet",
     "later": "Plus tard",
-    "close": "Fermer"
+    "close": "Fermer",
+    "answer": "Répondre (10 s)"
   },
   "coachMicro": {
     "kicker": "Micro-reviews",
@@ -11121,13 +11158,6 @@
     "usualHint": "Ta plage habituelle pour chaque jour (le staff la voit dans le Planning).",
     "saveUsual": "Enregistrer mes dispos habituelles",
     "usualSaved": "Dispos habituelles enregistrées",
-    "announcements": "Annonces",
-    "noAnnouncement": "Aucune annonce dans ce groupe.",
-    "pinned": "Épinglée",
-    "seeAll": "Voir tout le message",
-    "collapse": "Réduire",
-    "allAnnouncements": "Voir toutes les annonces ({{count}})",
-    "fewerAnnouncements": "N’afficher que la dernière",
     "tasks": "Mes tâches",
     "taskFilter": {
       "open": "À faire",
@@ -11137,7 +11167,12 @@
     "noDoneTask": "Aucune tâche faite pour l’instant.",
     "markDone": "Marquer « {{title}} » comme faite",
     "wellbeing": "Mon bien-être",
-    "seeInPlan": "Voir dans Mon plan"
+    "seeInPlan": "Voir dans Mon plan",
+    "coachAsks_one": "{{count}} demande de ton staff",
+    "coachAsks_other": "{{count}} demandes de ton staff",
+    "coachAsksNone": "Rien de demandé par ton staff pour l’instant",
+    "coachAsksNext": "{{title}} pour le {{date}}",
+    "coachAsksOpen": "Mon plan › Mon coach"
   },
   "sessionPrep": {
     "prepare": "Préparer la session",
@@ -11225,7 +11260,6 @@
     "nothingUpcoming": "Rien de prévu dans les 7 prochains jours.",
     "toWatch": "Présence à surveiller",
     "allAnswered": "Tout le monde a répondu pour les 48 prochaines heures.",
-    "publish": "Publier une annonce",
     "presence": "{{present}} / {{total}}",
     "absent_one": "{{count}} absent",
     "absent_other": "{{count}} absents",
@@ -11996,6 +12030,7 @@
       "loadFailed": "Impossible de charger les essais",
       "DUPLICATE": "Ce compte est déjà suivi dans le groupe.",
       "LIMIT": "Limite atteinte : 30 invités par groupe. Retire un invité refusé.",
+      "GROUP_FULL": "Le groupe est complet : 8 joueurs au plus (5 titulaires et 3 subs), 5 membres du staff et 5 essais en même temps. Crée un autre groupe pour aller au-delà.",
       "FORBIDDEN": "Seuls le propriétaire, le coach et le manager peuvent le faire.",
       "NOT_FOUND": "Introuvable : la fiche a peut-être été retirée.",
       "NOT_AVAILABLE": "Pas encore disponible sur le serveur.",
@@ -13851,9 +13886,9 @@
     "steps": {
       "retro": {
         "title": "Rétrospection",
-        "intro": "Les LP gagnés ou perdus depuis ton dernier bilan, et pourquoi, avec tes propres mots. Reste nuancé : ni full défaitiste, ni full ego, le plus objectif possible.",
+        "intro": "Les LP gagnés ou perdus depuis ton dernier bilan, et pourquoi. Coche ce qui est vrai pour toi parmi ce qu'Ascend a lu dans tes parties, ajoute tes mots si besoin. Reste nuancé : ni full défaitiste, ni full ego.",
         "prompt1": "Compare tes LP à ton ressenti : une série de défaites peut cacher de vrais progrès.",
-        "prompt2": "Sépare ce qui dépend de toi de ce qui n’en dépend pas (duo, tilt des autres, lag).",
+        "prompt2": "Garde ce qui dépend de toi : c'est là que tu peux progresser.",
         "prompt3": "Une phrase par idée suffit : tu reliras ce bilan dans quelques semaines."
       },
       "facts": {
@@ -13906,6 +13941,22 @@
         "addWentWell": "Pour rester nuancé, note aussi ce que tu as bien fait.",
         "addCostMe": "Pour rester objectif, note aussi ce qui dépendait de toi.",
         "onlyOutside": "Tu n’as noté que ce qui ne dépendait pas de toi : qu’est-ce qui dépendait de toi, en bien comme en mal ?"
+      },
+      "suggested": "Lu dans tes parties",
+      "noSignals": "Pas assez de parties classées depuis ton dernier bilan pour proposer des puces : écris avec tes mots.",
+      "ownWords": "Avec tes mots (facultatif)",
+      "signal": {
+        "csUp": "Farm en hausse : {{from}} → {{to}} CS/min",
+        "csDown": "Farm en baisse : {{from}} → {{to}} CS/min",
+        "deathsDown": "Moins de morts : {{from}} → {{to}} par partie",
+        "deathsUp": "Plus de morts : {{from}} → {{to}} par partie",
+        "visionUp": "Meilleure vision : {{from}} → {{to}} par minute",
+        "visionDown": "Vision en baisse : {{from}} → {{to}} par minute",
+        "winrateHigh": "{{wr}} % de victoires sur {{games}} parties",
+        "winStreak": "Une série de {{n}} victoires",
+        "lossStreak": "Une série de {{n}} défaites",
+        "tiltAfterLosses": "Après 2 défaites de suite : {{wr}} % de victoires ({{games}} parties)",
+        "mistake": "{{tag}} : {{count}} fois"
       }
     },
     "lp": {
@@ -13930,7 +13981,8 @@
       "addFact": "Ajouter un fait",
       "removeFact": "Retirer ce fait",
       "addGroup": "Ajouter une catégorie",
-      "removeGroup": "Retirer cette catégorie"
+      "removeGroup": "Retirer cette catégorie",
+      "suggested": "Repéré dans tes parties, un clic l'ajoute :"
     },
     "points": {
       "suggested": "Suggéré par Ascend",
@@ -14028,7 +14080,7 @@
       "open": "Comment faire mon bilan",
       "title": "Comment faire ton propre bilan",
       "intro": "Un bilan se refait toutes les quelques semaines. Il t’aide à prendre du recul sur tes games et à décider toi-même quoi travailler. Prends 15 minutes, au calme, hors tilt.",
-      "retro": "Regarde les LP gagnés ou perdus depuis ton dernier bilan (Ascend les calcule). Écris pourquoi avec tes propres mots : ce que tu as bien fait, ce qui t’a coûté des LP, et ce qui ne dépendait pas de toi. Reste nuancé : ni full défaitiste, ni full ego, le plus objectif possible.",
+      "retro": "Regarde les LP gagnés ou perdus depuis ton dernier bilan (Ascend les calcule). Coche ce qu'Ascend a lu dans tes parties et ajoute tes mots : ce que tu as bien fait, ce qui t'a coûté des LP. Reste nuancé : ni full défaitiste, ni full ego, le plus objectif possible.",
       "facts": "Note ce que tu as remarqué dans tes games, regroupé par thème, une ligne par fait. Par exemple :",
       "factsExample": "LANING PHASE\n– Je meurs beaucoup en lane\n– Trading pattern approximatif\n– Je meurs principalement de ganks\n– Wave management approximatif\n\nTRÈS GROS MANQUE D’IMPACT DEPUIS LE FALL DOWN\n– Tempo approximatif (souvent late aux objectifs)\n– Lane assignment approximatif : mal à savoir quand être first ou pressure side ; je TP side mais la team perd le fight avant que mon TP finisse (TP trop late ? avant ou pendant le fight ?)\n– Conséquence : je rate pas mal de waves (gold et XP perdus)",
       "points": "Ascend propose, pour chaque fait, les fondamentaux de ton évaluation personnelle qu’il touche. Garde ceux qui te parlent, ajoute ceux qu’il n’a pas vus : c’est toi qui fais les liens entre tes faits de jeu et les fondamentaux.",
@@ -14058,6 +14110,14 @@
       "previousNone": "Ton bilan précédent",
       "firstReview": "C’est ton premier bilan. La prochaine fois, ta réponse d’aujourd’hui s’affichera ici pour comparer.",
       "nothing": "Rien à cette étape dans ton bilan précédent."
+    },
+    "preview": {
+      "title": "Aperçu de ton bilan",
+      "hint": "C'est la carte que tu retrouves dans Mon plan › Mon bilan.",
+      "wentWell": "Gagné",
+      "costMe": "Coûté",
+      "facts": "Faits de jeu",
+      "empty": "Coche une puce ou écris une ligne : elle apparaît ici."
     }
   },
   "heatCarousel": {
@@ -14149,6 +14209,40 @@
     "noRecap": "Pas encore de récap.",
     "fill": "Fiche remplie : {{n}}/{{max}}",
     "editorHint": "Remplis ce qui compte, le reste peut attendre.",
+    "tilePreview": {
+      "title": "Aperçu — ta tuile sur le tableau",
+      "live": "se met à jour pendant que tu tapes",
+      "legend": {
+        "recap": {
+          "field": "Récap",
+          "part": "texte de la tuile"
+        },
+        "verdict": {
+          "field": "Verdict",
+          "part": "couleur + étiquette"
+        },
+        "runes": {
+          "field": "Runes",
+          "part": "keystone en haut à droite"
+        },
+        "core": {
+          "field": "Core",
+          "part": "icônes sous le récap"
+        },
+        "edges": {
+          "field": "Prio / niveau 6",
+          "part": "pastilles du bas"
+        },
+        "timings": {
+          "field": "Timings",
+          "part": "pastilles après la prio"
+        },
+        "fill": {
+          "field": "Remplissage",
+          "part": "jauge à droite"
+        }
+      }
+    },
     "tabsLabel": "Parties de la fiche",
     "tab": {
       "recap": "Récap et runes",
@@ -14579,6 +14673,7 @@
       "classes": {
         "all": "Toutes",
         "bruiser": "Bruiser",
+        "assassin": "Assassin",
         "tank": "Tank",
         "adc": "ADC",
         "ap": "AP",
@@ -14668,7 +14763,61 @@
     },
     "tabs": {
       "views": "Vues",
-      "links": "Liens d’équipe"
+      "links": "Liens d’équipe",
+      "requests": "Demandes d’accès"
+    },
+    "accessRequests": {
+      "subtitle": "Les demandes de bêta envoyées par le formulaire du site",
+      "filter": "Statut des demandes",
+      "rule": "Rien n’est envoyé à la personne : « Inviter » crée un lien à usage unique, que tu lui transmets toi-même par le contact indiqué. Changer le statut ne touche pas au message du salon Discord.",
+      "viewOpen": "Une vue DevAdmin est ouverte (lecture seule) : ferme-la pour traiter les demandes.",
+      "listTitle_one": "{{count}} demande",
+      "listTitle_other": "{{count}} demandes",
+      "freshTitle": "Lien pour {{name}}",
+      "copyLink": "Copier le lien",
+      "linkCopied": "Lien copié",
+      "copied": "Copié",
+      "once": "Le lien ne s’affiche qu’ici, une fois : il est déjà copié. « Inviter à nouveau » en crée un autre, sans rendre l’ancien invalide.",
+      "copyContact": "Copier le contact",
+      "noMessage": "Pas de message",
+      "invite": "Inviter",
+      "inviteAgain": "Inviter à nouveau",
+      "decline": "Refuser",
+      "spam": "Spam",
+      "reopen": "Remettre à traiter",
+      "status": {
+        "new": "À traiter",
+        "invited": "Invitées",
+        "declined": "Refusées",
+        "spam": "Spam"
+      },
+      "contactKind": {
+        "discord": "Discord",
+        "email": "E-mail"
+      },
+      "mainRole": {
+        "top": "Top",
+        "jungle": "Jungle",
+        "mid": "Mid",
+        "adc": "ADC",
+        "support": "Support",
+        "fill": "Fill"
+      },
+      "empty": {
+        "new": "Aucune demande à traiter.",
+        "invited": "Aucune demande invitée.",
+        "declined": "Aucune demande refusée.",
+        "spam": "Aucun spam classé."
+      },
+      "errors": {
+        "INVITE_LINK_QUOTA": "Trop de liens en attente : révoque-en dans Paramètres › Comptes, ou attends leur expiration.",
+        "ACCESS_REQUESTS_NOT_DEPLOYED": "Les demandes d’accès ne sont pas encore en place sur le serveur.",
+        "DEVADMIN_READ_ONLY": "Une vue DevAdmin est ouverte : ferme-la d’abord.",
+        "INVALID_STATUS": "Cette demande ne peut pas passer à ce statut. Remets-la d’abord à traiter.",
+        "NOT_FOUND": "Cette demande n’existe plus (supprimée après 180 jours).",
+        "FORBIDDEN": "Réservé à l’administrateur, avec la double authentification.",
+        "failed": "L’action n’a pas abouti. Réessaie."
+      }
     },
     "teamLinks": {
       "subtitle": "Créer une équipe vide et son lien d’inscription",
@@ -14685,7 +14834,7 @@
       "copy": "Copier",
       "copied": "Lien copié",
       "once": "Le lien ne s’affiche qu’ici, une fois : il est déjà copié. « Nouveau lien » en crée un autre, l’ancien cesse de marcher.",
-      "ruleCaps": "7 joueurs au plus, dont 5 titulaires, et 3 staff (coach, manager, analyste). Un rôle plein est grisé « complet ».",
+      "ruleCaps": "8 joueurs au plus (5 titulaires et 3 subs) et 5 staff (coach, manager, analyste). L’owner ne compte pas dans le staff. Un rôle plein est grisé « complet ».",
       "ruleOwner": "Le premier coach confirmé devient owner ; avant lui, le mieux placé (manager, analyste, puis joueur) tient le groupe. Tu peux désigner l’owner ou retirer une place ici.",
       "ruleSignup": "E-mail et mot de passe, sans code bêta. Place acquise une fois l’adresse confirmée (24 h), sinon le compte est supprimé. Un membre qui part libère sa place tant que le lien est valide.",
       "listTitle_one": "{{count}} équipe créée par lien",
@@ -14742,5 +14891,1013 @@
     },
     "expired": "La vue DevAdmin a pris fin (2 heures écoulées).",
     "noWellbeingShort": "Bien-être non accessible à l’administrateur : la vue DevAdmin ne le lit jamais."
+  },
+  "gameResult": {
+    "win": "Victoire",
+    "loss": "Défaite",
+    "remake": "Remake",
+    "unknown": "Résultat inconnu",
+    "winShort": "V",
+    "lossShort": "D",
+    "remakeShort": "R",
+    "unknownShort": "?",
+    "remakeHelp": "partie de moins de 5 min, ni victoire ni défaite.",
+    "unknownHelp": "custom que Riot ne renvoie pas, son résultat n’est pas connu.",
+    "noResult_one": "{{count}} sans résultat",
+    "noResult_other": "{{count}} sans résultat"
+  },
+  "draftRoom": {
+    "top": {
+      "brand": "Drafter",
+      "series": "Série",
+      "fearless": "Fearless",
+      "langSwitch": "Changer de langue (FR / EN)",
+      "penOn": "Pénalités : actives",
+      "penOff": "Pénalités : désactivées",
+      "penAsk": "Pénalités : à accepter",
+      "penaltiesTitle": "Les pénalités sont décidées par les deux équipes au moment du « prêt » de la game 1",
+      "reconnecting": "Reconnexion…"
+    },
+    "role": {
+      "holder": "Responsable de draft",
+      "member": "Membre · lecture seule",
+      "captain": "Capitaine · {{team}}",
+      "spectator": "Spectateur"
+    },
+    "gate": {
+      "loadingTitle": "Ouverture de la salle",
+      "loadingText": "Connexion à la draft…",
+      "retryTitle": "Connexion perdue",
+      "retryText": "On réessaie tout seul. La page se remet à jour dès que la connexion revient.",
+      "forbiddenTitle": "Lien refusé",
+      "forbiddenText": "Ce lien est expiré, révoqué, ou tu n’es pas connecté avec un compte Ascend confirmé de l’équipe. Demande un nouveau lien au responsable de la draft.",
+      "signIn": "Se connecter",
+      "goneTitle": "Série terminée",
+      "goneText": "Cette série a été effacée du serveur. Elle reste dans le journal Draft Sim de l’équipe."
+    },
+    "col": {
+      "blueTeam": "Équipe bleue",
+      "redTeam": "Équipe rouge",
+      "series": "Série",
+      "ready": "Prêt",
+      "lanesOk": "Validé",
+      "bans": "Bans",
+      "banN": "Ban {{n}}",
+      "pickN": "Pick {{n}}",
+      "laneN": "Pick {{n}}",
+      "noBan": "aucun ban",
+      "penalty": "pénalité, ban en moins",
+      "penaltyShort": "Pén.",
+      "current": "en cours",
+      "waiting": "En attente",
+      "choosing": "choisit…",
+      "hoverNote": "survol visible de tous · pas validé",
+      "hoverTag": "Survol",
+      "turnTag": "À jouer",
+      "lockedTag": "Validé",
+      "autoTag": "Auto",
+      "placing": "Lanes"
+    },
+    "turn": {
+      "header": "{{kind}} · phase {{phase}} · {{rank}} sur 5 · game {{game}}",
+      "kindBan": "Bans",
+      "kindPick": "Picks",
+      "bans": "bannit",
+      "picks": "choisit",
+      "graceHeader": "Game {{game}} sur {{total}} · draft terminée",
+      "graceAct": "Dernière chance d’annuler",
+      "lanesHeader": "Game {{game}} sur {{total}} · draft terminée · chaque équipe place ses champions",
+      "lanesMine": "Place tes champions sur leur lane",
+      "lanesOthers": "Les équipes placent leurs champions",
+      "timeLeft": "Temps restant",
+      "noTimer": "Sans timer",
+      "paused": "En pause",
+      "step": "Étape"
+    },
+    "grid": {
+      "search": "Rechercher un champion…",
+      "roles": "Filtrer par lane",
+      "all": "Tous",
+      "label": "Champions",
+      "none": "Aucun champion ne correspond.",
+      "ban": "BAN",
+      "pick": "PICK",
+      "burned": "injouable depuis la game {{game}}"
+    },
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "laneShort": {
+      "TOP": "TOP",
+      "JUNGLE": "JGL",
+      "MID": "MID",
+      "ADC": "ADC",
+      "SUPPORT": "SUP"
+    },
+    "laneShort2": {
+      "TOP": "Top",
+      "JUNGLE": "JG",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Sup"
+    },
+    "foot": {
+      "none": "Aucun champion",
+      "clickOne": "Clique un champion : tout le monde le voit",
+      "waitTurn": "Au tour de {{team}}",
+      "willBan": "sera banni par {{team}}",
+      "willPick": "sera pické par {{team}}",
+      "undo": "Annuler ma dernière action",
+      "lockBan": "Bannir {{name}}",
+      "lockBanNone": "Verrouiller le ban",
+      "lockPick": "Verrouiller le pick",
+      "validate": "Valider",
+      "undoShort": "Annuler"
+    },
+    "grace": {
+      "title": "Draft terminée",
+      "canUndo": "Tu peux encore annuler ta dernière action. Les lanes commencent dans quelques secondes.",
+      "wait": "Les lanes commencent dans quelques secondes.",
+      "sub": "Les picks des deux équipes, dans l’ordre de la draft"
+    },
+    "reban": {
+      "title": "Rebannir",
+      "sub": "bans de {{team}} aux games précédentes · un clic suffit",
+      "one": "Rebannir {{name}}"
+    },
+    "recap": {
+      "title": "Injouables",
+      "titleSoft": "Injouables pour leur équipe",
+      "byGame": "Par game",
+      "count_one": "{{count}} champion",
+      "count_other": "{{count}} champions",
+      "played": "Champions joués",
+      "reduce": "Réduire",
+      "expand": "Déplier"
+    },
+    "pen": {
+      "title": "{{team}} a annulé {{champion}} ({{kind}} {{rank}})",
+      "titleEmpty": "{{team}} a annulé une action",
+      "kindBan": "ban",
+      "kindPick": "pick",
+      "body": "Tu peux le punir d’un ban en moins à la game suivante. La draft continue pendant que tu décides, tu peux répondre jusqu’à la fin de la phase de lanes.",
+      "bodyLast": "C’est la dernière game : la punition serait seulement notée dans le journal. La draft continue pendant que tu décides.",
+      "punish": "Punir : 1 ban en moins",
+      "leave": "Laisser passer",
+      "result": "Pénalité : {{team}}, −1 ban en G{{game}}",
+      "resultNoted": "Pénalité notée pour {{team}} (dernière game)",
+      "accept": "J’accepte les pénalités",
+      "proposedTitle": "Pénalités proposées pour la série",
+      "proposedHelp": "Si un champion change au dernier moment, ou s’il est ajouté après un timer expiré, l’équipe lésée peut punir d’un ban en moins à la game suivante. Il faut l’accord des 2 équipes.",
+      "accepts": "{{team}} accepte",
+      "declines": "{{team}} refuse",
+      "waits": "{{team}} : en attente",
+      "stateHelp": "Décidé une fois pour toute la série, au « prêt » de la game 1."
+    },
+    "step": {
+      "side": "Choix du côté",
+      "ready": "Prêt des 2 équipes",
+      "draft": "Draft",
+      "sideIs": "{{team}} : {{side}}",
+      "noLimit": "sans limite de temps"
+    },
+    "side": {
+      "blue": "Bleu",
+      "red": "Rouge",
+      "blueLc": "bleu",
+      "redLc": "rouge",
+      "blueSub": "Premier pick · côté gauche de la salle",
+      "redSub": "Dernier pick · côté droit de la salle",
+      "order": "Ordre des picks",
+      "chooseBlue": "Choisir le côté bleu",
+      "chooseRed": "Choisir le côté rouge",
+      "title": "{{team}} a perdu la game {{game}} : elle choisit son côté",
+      "titleMine": "Tu as perdu la game {{game}} : choisis ton côté",
+      "titleNone": "Choix du côté",
+      "help": "La draft ne commence qu’après ce choix, il n’y a pas de limite de temps.",
+      "helpMine": "Choisis le côté de ton équipe pour la game {{game}}. La draft ne commence qu’après ce choix, il n’y a pas de limite de temps."
+    },
+    "winner": {
+      "title": "Qui a gagné la game {{game}} ?",
+      "help": "Le résultat n’est pas arrivé tout seul. Une équipe le déclare, l’autre le confirme, puis le perdant choisit son côté.",
+      "won": "{{team}} a gagné",
+      "score": "Série : {{n}}",
+      "claimed": "{{team}} le déclare",
+      "confirm": "Confirmer",
+      "disagree": "Pas d’accord : déclarer ce résultat",
+      "askMine": "Déclare le vainqueur de la game, ou confirme celui de l’autre équipe.",
+      "askWatch": "Les deux équipes doivent s’accorder sur le vainqueur.",
+      "waitOther": "En attente de la confirmation de l’autre équipe.",
+      "otherSaid": "{{team}} dit que {{winner}} a gagné.",
+      "proposal": "Résultat lu dans le match : {{team}} a gagné"
+    },
+    "ready": {
+      "title": "Game {{game}} · prêts à commencer ?",
+      "help": "La draft démarre automatiquement quand les deux équipes sont prêtes.",
+      "go": "Je suis prêt",
+      "askMine": "Quand ton équipe est prête, clique sur « Je suis prêt ».",
+      "starting": "Les deux équipes sont prêtes : la draft démarre.",
+      "waitOther": "{{me}} est prêt. En attente de {{other}}.",
+      "watch": "{{an}} : {{a}} · {{bn}} : {{b}}"
+    },
+    "rules": {
+      "format": "Format",
+      "timerLabel": "Timer",
+      "sides": "Côtés",
+      "timer": "{{sec}} s par action",
+      "noTimer": "Sans timer",
+      "fearlessFull": "Fearless complet",
+      "fearlessSoft": "Fearless souple",
+      "fearlessNone": "Sans fearless",
+      "formatFree": "Série de {{n}}",
+      "penOn": "Pénalités actives",
+      "penOff": "Pénalités désactivées",
+      "penAsk": "Pénalités : en attente d’accord"
+    },
+    "lanes": {
+      "matrix": "Lane par lane",
+      "matrixSub": "Se met à jour en direct pendant que chaque équipe place ses champions",
+      "help": "Glisse un champion sur une autre lane pour l’échanger (ou clique un champion puis une lane, ou Alt + flèches). À la fin du timer, les lanes actuelles sont gardées.",
+      "helpWatch": "Les équipes placent leurs champions sur leur lane. À la fin du timer, les lanes actuelles sont gardées.",
+      "validate": "Valider mes lanes",
+      "validated": "✓ Lanes validées",
+      "moving": "En déplacement",
+      "swapWith": "Échange avec {{name}}"
+    },
+    "playing": {
+      "header": "Game {{game}} sur {{total}}",
+      "title": "Game {{game}} en cours",
+      "auto": "La salle passe toute seule à la game suivante dès que la partie est terminée.",
+      "next": "Game suivante",
+      "confirmAsk": "Passer à la game suivante sans attendre la fin de la partie ?",
+      "cancel": "Non",
+      "confirm": "Oui, game suivante"
+    },
+    "ended": {
+      "title": "Série terminée",
+      "won": "{{team}} remporte la série.",
+      "noWinner": "Série terminée sans vainqueur.",
+      "help": "Le lien reste valable 24 h, la série est rangée dans le journal Draft Sim de l’équipe.",
+      "history": "Annulations et pénalités",
+      "undo": "G{{game}} · {{team}} a annulé {{champion}}",
+      "penalty": "G{{game}} · pénalité contre {{team}}"
+    },
+    "err": {
+      "generic": "Action refusée",
+      "forbidden": "Tu ne peux pas faire ça",
+      "not_your_turn": "Ce n’est pas ton tour",
+      "bad_phase": "Pas possible à ce moment de la draft",
+      "wrong_step": "Cette étape est déjà passée",
+      "champion_unavailable": "Ce champion n’est pas disponible",
+      "no_hover": "Clique d’abord un champion",
+      "nothing_to_undo": "Rien à annuler",
+      "undo_limit": "Tu as atteint les 3 annulations de cette game",
+      "paused": "La draft est en pause",
+      "bad_lanes": "Placement des lanes refusé",
+      "not_loser": "Seule l’équipe perdante choisit le côté",
+      "unknown_fact": "Cette pénalité n’existe plus",
+      "rate_limited": "Doucement : trop de clics",
+      "room_full": "La salle est pleine",
+      "series_ended": "La série est terminée"
+    },
+    "holder": {
+      "title": "Responsable",
+      "close": "Fermer",
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "someone": "un membre",
+      "yes": "Oui",
+      "no": "Non",
+      "links": "Liens",
+      "adverse": "Lien adverse",
+      "adverseHint": "le capitaine drafte, sans aide",
+      "spectator": "Lien spectateur",
+      "spectatorHint": "lecture seule",
+      "copy": "Copier",
+      "copied": "Copié",
+      "linkHidden": "Lien non affiché : régénère-le pour en obtenir un",
+      "regenerate": "Régénérer",
+      "regenerateYes": "Régénérer et fermer l’ancien",
+      "linksHelp": "Un lien n’est montré qu’à sa création. Régénérer en crée un nouveau et coupe aussitôt les connexions de l’ancien.",
+      "transfer": "Transmettre la responsabilité",
+      "transferTo": "Transmettre",
+      "transferNone": "Aucun autre membre confirmé de ton équipe n’est connecté à la salle. Il doit ouvrir cette page connecté à son compte Ascend.",
+      "transferSent": "Demande envoyée à {{name}}, sans réponse elle expire dans {{time}}.",
+      "transferHelp": "Seul le droit d’agir est transmis : la personne choisie charge ses propres données. Tu passes en lecture seule dès qu’elle accepte.",
+      "close2": "Clôturer la série",
+      "closeSeries": "Clôturer",
+      "closeHelp": "Arrête la série maintenant : elle est rangée dans le journal Draft Sim comme jouée jusque-là.",
+      "closeAsk": "Clôturer la série pour tout le monde ?",
+      "closeYes": "Oui, clôturer",
+      "incoming": "Le responsable te transmet la draft",
+      "incomingHelp": "Si tu acceptes, tu drafts pour l’équipe et l’ancien responsable passe en lecture seule.",
+      "accept": "Accepter",
+      "refuse": "Refuser",
+      "away": "Le responsable est absent depuis plus de 2 minutes",
+      "awayHelp": "Tu peux prendre la main avec ton compte Ascend. L’historique garde la trace.",
+      "takeOver": "Prendre la main",
+      "manage": "Gérer la draft"
+    },
+    "roster": {
+      "opgg": "OP.GG",
+      "starter": "Titulaire",
+      "sub": "Sub",
+      "subs": "Sub : {{names}}"
+    },
+    "event": {
+      "scrim": "Scrim",
+      "tournament": "Tournoi",
+      "other": "Événement"
+    },
+    "review": {
+      "title": "Vérifier les lanes",
+      "recordedTitle": "Rangé dans le journal",
+      "recordedHelp": "La série est figée. Une correction passe désormais par le staff, dans Draft Sim › Journal.",
+      "pending": "Rangement en cours…",
+      "helpHolder": "Corrige les lanes de ton équipe et celles de l’adversaire si besoin, game par game, puis range la série dans le journal.",
+      "helpCaptain": "Corrige les lanes de ton équipe, game par game. Le responsable range ensuite la série.",
+      "helpWatch": "Les équipes vérifient leurs lanes avant le rangement dans le journal.",
+      "games": "Games de la série",
+      "unvalidated": "Lanes non validées",
+      "unvalidatedShort": "à vérifier",
+      "fixedByA": "corrigé par A",
+      "noLanes": "Pas de lanes pour cette game.",
+      "recordedBadge": "Rangé dans le journal",
+      "openJournal": "Ouvrir le Journal",
+      "autoAt": "Rangement automatique le {{when}} si tu ne le fais pas.",
+      "dragHelp": "Glisse un champion sur une autre lane pour l’échanger, ou clique un champion puis une lane (Alt + flèches au clavier).",
+      "record": "Ranger dans le journal",
+      "recording": "Rangement en cours…"
+    },
+    "help": {
+      "menu": "Aide",
+      "menuOff": "Aide masquée",
+      "menuTitle": "Aide de la salle : visible de toi seul, jamais envoyée au serveur",
+      "hide": "Masquer l’aide",
+      "show": "Afficher l’aide",
+      "prepLabel": "Préparation",
+      "planLabel": "Plan",
+      "noPlan": "Aucun plan",
+      "noPrep": "Aucune préparation active pour cet adversaire.",
+      "local": "Ces choix restent dans ton navigateur.",
+      "threats": "Menaces libres",
+      "bans": "Bans prioritaires",
+      "compOne": "Composition {{name}} possible",
+      "compMany": "Compositions possibles",
+      "plan": "Plan {{name}}",
+      "repliesTo": "Réponses à {{name}}",
+      "goesWith": "Va avec {{name}}",
+      "more": "+{{n}} aides",
+      "moreTitle": "Afficher les autres aides",
+      "moreComps": "+ {{n}} autres compos possibles",
+      "fewer": "Réduire",
+      "dismiss": "Masquer cette aide pour le reste de la game",
+      "fold": "Replier",
+      "taken": "prise",
+      "with": "avec {{name}}",
+      "if": "si {{name}}",
+      "ifFree": "si partenaire",
+      "now": "maintenant",
+      "banN": "Ban {{n}}",
+      "click": "clic : survoler ce champion",
+      "banShort": "Ban",
+      "pickShort": "Pick"
+    }
+  },
+  "draftAutoLink": {
+    "card": {
+      "title": "Salle de draft",
+      "opensAt": "S'ouvre {{when}}",
+      "opened": "Salle ouverte",
+      "ended": "Série terminée",
+      "adverse": "Lien adverse",
+      "mine": "Mon lien",
+      "mineHint": "Ton lien personnel : il ouvre la salle avec ton compte. Le lien adverse est donné par le responsable ou le staff.",
+      "adverseShort": "Adverse",
+      "spectatorShort": "Spectateur",
+      "spectator": "Lien spectateur",
+      "copy": "copier",
+      "copied": "Copié",
+      "openRoom": "Ouvrir la salle",
+      "none": "Pas encore de lien pour ce créneau.",
+      "create": "Créer le lien",
+      "hint": "Envoie le lien adverse au capitaine d'en face. La salle s'ouvre à l'heure du créneau et reste ouverte en cas de retard."
+    },
+    "wait": {
+      "opensIn": "Ouverture dans",
+      "dayUnit": "j",
+      "late": "C'est l'heure : la salle s'ouvre dès que {{team}} arrive.",
+      "lateMember": "C'est l'heure : tu peux ouvrir la salle. Celui qui l'ouvre drafte pour l'équipe.",
+      "lateHolder": "Ouverture de la salle…",
+      "openNow": "Ouvrir maintenant",
+      "openRoom": "Ouvrir la salle",
+      "opening": "Ouverture…",
+      "keepOpen": "Garde cette page ouverte : elle bascule toute seule dans la salle.",
+      "revokedTitle": "Lien inconnu",
+      "revokedText": "Ce lien n'existe plus : le créneau a été supprimé ou le lien a changé. Demande le nouveau lien à l'équipe qui t'a invité."
+    },
+    "errors": {
+      "FORBIDDEN": "Tu n'as pas accès à cette salle.",
+      "INVALID_EVENT": "Ce créneau n'est ni un scrim ni un officiel.",
+      "DAILY_LIMIT": "Trop de salles pour ce jour : utilise « Lancer la draft ».",
+      "TOO_EARLY": "Pas encore l'heure : seuls le responsable et le staff peuvent ouvrir plus tôt.",
+      "INVALID_SERIES": "Cette salle ne peut plus être ouverte.",
+      "NO_SESSION": "Connecte-toi pour ouvrir la salle.",
+      "ROOM_FAILED": "La salle n'a pas pu être créée. Réessaie.",
+      "UNREACHABLE": "Serveur injoignable. Vérifie ta connexion, puis réessaie."
+    }
+  },
+  "draftLaunch": {
+    "title": "Lancer la draft",
+    "help": "Ouvre une salle de draft pour cet événement. Tu deviens le responsable : tu drafts pour ton équipe et tu peux passer la main.",
+    "launch": "Lancer la draft",
+    "opponent": "Équipe adverse",
+    "format": "Format",
+    "formatFree": "Série libre",
+    "games": "Nombre de games",
+    "fearless": "Fearless",
+    "fearlessOpt": {
+      "complet": "Complet",
+      "souple": "Souple",
+      "aucun": "Aucun"
+    },
+    "timer": "Timer par action",
+    "seconds": "s",
+    "noTimer": "Sans timer",
+    "side": "Ton côté en game 1",
+    "blue": "Bleu",
+    "red": "Rouge",
+    "penalties": "Proposer les pénalités",
+    "penaltiesHelp": "Un ban en moins à la game suivante pour l’équipe qui change un champion au dernier moment. Les deux équipes doivent accepter au « prêt » de la game 1.",
+    "nameRule": "1 à 40 caractères, sans < > & ni guillemets.",
+    "timerRule": "Entre {{min}} et {{max}} secondes.",
+    "doneHelp": "La salle est ouverte. Envoie le lien adverse au capitaine de l’équipe adverse, le lien spectateur à qui veut regarder.",
+    "adverseLink": "Lien adverse",
+    "adverseHint": "le capitaine drafte, sans aide",
+    "spectatorLink": "Lien spectateur",
+    "spectatorHint": "lecture seule",
+    "copy": "Copier",
+    "copied": "Copié",
+    "onceOnly": "Les liens ne sont montrés qu’ici. Plus tard, « Régénérer » dans la salle en crée de nouveaux et ferme les anciens. Ils restent valables 24 h après la dernière game.",
+    "openRoom": "Ouvrir la salle",
+    "errors": {
+      "FORBIDDEN": "Seul un membre de l’équipe avec un compte confirmé peut lancer une draft.",
+      "INVALID_OPTIONS": "Ces réglages sont refusés. Vérifie le nom de l’adversaire et le timer.",
+      "INVALID_EVENT": "On ne lance une draft que depuis un scrim ou un match officiel.",
+      "DAILY_LIMIT": "Limite de séries atteinte pour aujourd’hui. Réessaie demain.",
+      "ROOM_FAILED": "La série est créée mais la salle ne s’est pas ouverte. Réessaie dans un instant.",
+      "NO_SESSION": "Reconnecte-toi à ton compte Ascend.",
+      "UNREACHABLE": "Serveur de draft injoignable. Réessaie dans un instant."
+    }
+  },
+  "draftStats": {
+    "title": "Stats de draft",
+    "loading": "Calcul des stats…",
+    "error": "Impossible de lire le journal des drafts.",
+    "empty": {
+      "title": "Pas encore de stats de draft",
+      "desc": "Les stats se calculent à partir du journal : les drafts des parties jouées et celles saisies à la main y entrent toutes seules."
+    },
+    "noMatch": "Aucune draft ne correspond à ces filtres.",
+    "filters": {
+      "period": "Période",
+      "source": "Source",
+      "minRoster": "Min. du roster",
+      "opponent": "Adversaire",
+      "allOpponents": "Tous les adversaires"
+    },
+    "summary": "{{games}} games · {{wins}} W – {{losses}} L",
+    "rosterUnknown_one": "dont {{count}} game au roster inconnu",
+    "rosterUnknown_other": "dont {{count}} games au roster inconnu",
+    "flexNote_one": "Bans : {{count}} game flex écartée (ses bans ne visent pas ton équipe).",
+    "flexNote_other": "Bans : {{count}} games flex écartées (leurs bans ne visent pas ton équipe).",
+    "tabs": {
+      "label": "Groupes de stats",
+      "bans": "Bans",
+      "against": "Picks adverses",
+      "ours": "Nos picks et side"
+    },
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "indicative": "indicatif",
+    "indicativeHint": "Moins de 10 games : winrate indicatif.",
+    "tooFew": "Moins de 5 games : pas de winrate.",
+    "winrate": "Winrate",
+    "delta": "Écart au winrate global ({{wr}} %)",
+    "noData": "Pas assez de données.",
+    "show": "Voir tout",
+    "blocks": {
+      "bansAgainst": {
+        "title": "Bannis contre nous",
+        "note": "En % des games dont on connaît les bans adverses ({{count}})."
+      },
+      "banRate": {
+        "title": "Nos champions bannis",
+        "note": "Nos champions pickés au moins 3 fois : part des games où l’adversaire les a bannis."
+      },
+      "bansBySide": {
+        "title": "Bans par side",
+        "ours": "Nos bans",
+        "theirs": "Bans adverses",
+        "phase1": "Bans 1-3",
+        "phase2": "Bans 4-5",
+        "phaseUnknown": "ordre inconnu",
+        "note": "La séparation en phases n’apparaît que quand l’ordre est connu.",
+        "blue": "Quand on est bleus",
+        "red": "Quand on est rouges"
+      },
+      "hurtful": {
+        "title": "Picks adverses qui nous font mal",
+        "note": "Notre winrate quand le champion est en face, du plus bas au plus haut. À partir de 5 games.",
+        "fold": "Peu de games ({{count}})"
+      },
+      "pickedAgainst": {
+        "title": "Les plus pickés contre nous",
+        "note": "En % des games avec les picks adverses connus ({{count}})."
+      },
+      "bySide": {
+        "title": "Winrate par side"
+      },
+      "ourPlayed": {
+        "title": "Nos picks les plus joués"
+      },
+      "ourBans": {
+        "title": "Nos bans les plus fréquents"
+      },
+      "byLane": {
+        "title": "Picks adverses par lane",
+        "note": "Seulement quand la lane est connue."
+      }
+    },
+    "subTab": "Stats"
+  },
+  "draftJournal": {
+    "mode": {
+      "label": "Vue du journal",
+      "series": "Séries",
+      "list": "Liste"
+    },
+    "thisGroup": "ce groupe",
+    "openFile": "Ouvrir un fichier .ascdraft",
+    "refusal": {
+      "tooBig": "Fichier trop gros (256 Ko au plus).",
+      "notJson": "Ce fichier n’est pas un fichier Ascend.",
+      "invalid": "Fichier refusé : il ne ressemble pas à une draft Ascend.",
+      "newer": "Ce fichier vient d’une version plus récente : mets Ascend à jour.",
+      "damaged": "Fichier abîmé : son empreinte ne correspond pas.",
+      "unknownChampion": "Fichier refusé : il contient un champion inconnu.",
+      "empty": "Ce fichier ne contient aucune game."
+    },
+    "emptyTitle": "Aucune draft pour l’instant",
+    "emptyDesc": "Les drafts des parties d’équipe, celles du Drafter et les fichiers enregistrés apparaissent ici.",
+    "listLabel": "Séries du journal",
+    "listTitle": "Séries",
+    "kind": {
+      "series": "Série",
+      "import": "Importé",
+      "day": "Journée",
+      "single": "Game"
+    },
+    "quality": {
+      "exact": "Ordre exact",
+      "rebuilt": "Ordre reconstitué",
+      "bansPartial": "Ordre reconstitué, bans incertains",
+      "picksUnknown": "Ordre des picks inconnu"
+    },
+    "qualityLabel": "Qualité de l’ordre de draft",
+    "blueSide": "Équipe bleue",
+    "redSide": "Équipe rouge",
+    "win": "Victoire",
+    "loss": "Défaite",
+    "resultUnknown": "Résultat inconnu",
+    "bans": "Bans",
+    "picks": "Picks",
+    "noBan": "Pas de ban",
+    "banUncertain": "place réelle incertaine",
+    "pickN": "Pick {{n}}",
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "laneShort": {
+      "TOP": "TOP",
+      "JUNGLE": "JG",
+      "MID": "MID",
+      "ADC": "ADC",
+      "SUPPORT": "SUP"
+    },
+    "importedFile": "Fichier importé",
+    "consultOnly": "consultation, rien n’est écrit",
+    "saveInJournal": "Enregistrer dans le journal",
+    "closeFile": "Fermer",
+    "importedBadge": "Importé",
+    "patch": "patch {{patch}}",
+    "dayBadge": "Journée",
+    "eventsNote_one": "{{count}} annulation ou pénalité",
+    "eventsNote_other": "{{count}} annulations ou pénalités",
+    "games": "Games de la série",
+    "export": "Exporter",
+    "scope": "Contenu de l’export",
+    "thisGame": "Cette game",
+    "wholeSeries": "Toute la série",
+    "includeNotes": "Inclure les notes",
+    "exportHelp": "PDF : à partager · CSV : pour ton tableur · .ascdraft : à réimporter dans Ascend ou à envoyer à un coéquipier",
+    "unplayable": "Injouables",
+    "save": {
+      "title": "Enregistrer dans le journal",
+      "target": "Dans le journal de {{group}} : {{count}} games.",
+      "whoIsUs": "Dans ce fichier, notre équipe est :",
+      "games": "Games du fichier",
+      "status": {
+        "new": "nouvelle",
+        "matchKnown": "déjà dans le journal",
+        "fileKnown": "déjà importée",
+        "looksKnown": "semble déjà dans le journal"
+      },
+      "badDate": "date refusée (avant 2009 ou après demain)",
+      "importNotes": "Importer aussi les notes",
+      "help": "Les games sont ajoutées avec tes droits de staff, comme des drafts saisies à la main. Le roster y est marqué « inconnu ».",
+      "confirm_one": "Enregistrer {{count}} game",
+      "confirm_other": "Enregistrer {{count}} games",
+      "done": "{{added}} game(s) enregistrée(s), {{skipped}} ignorée(s)",
+      "failed": "Enregistrement impossible",
+      "errors": {
+        "IMPORT_LIMIT": "Limite atteinte : 50 games importées par jour et par groupe.",
+        "IMPORT_BAD_DATE": "Une date est refusée (avant 2009 ou après demain).",
+        "IMPORT_DUPLICATE": "Ce fichier ou une de ses games est déjà dans le journal.",
+        "IMPORT_NOT_DEPLOYED": "L’import n’est pas encore disponible sur ce serveur."
+      }
+    }
+  },
+  "draftLibrary": {
+    "subTabs": {
+      "answers": "Réponses",
+      "comps": "Compositions"
+    },
+    "loading": "Chargement de la bibliothèque",
+    "loadFailed": "Impossible de charger la bibliothèque",
+    "saveFailed": "Modification non enregistrée",
+    "conflict": "Un autre membre du staff a modifié ce champion : sa version est affichée.",
+    "picker": {
+      "search": "Chercher un champion",
+      "none": "Aucun champion"
+    },
+    "suggest": {
+      "none": "Rien à proposer pour l’instant.",
+      "add": "Ajouter {{name}}"
+    },
+    "lanes": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "kinds": {
+      "counter": "Contre",
+      "ban": "Ban",
+      "neutralize": "Neutralise"
+    },
+    "pickKinds": {
+      "flex": "Passe-partout",
+      "situational": "Situationnel"
+    },
+    "noteFor": "Note sur {{name}}",
+    "addNote": "Ajouter une note",
+    "confirmRemove": "Retirer ?",
+    "remove": "Retirer {{name}}",
+    "answers": {
+      "bannerTitle": "Bibliothèque de l’équipe",
+      "banner": "Les réponses et les synergies d’un champion valent contre tous les adversaires. Tu l’enrichis au fil du temps ; une préparation ne choisit que ses menaces.",
+      "threats": "Menaces connues",
+      "threatsSub": "Chaque champion garde ses réponses et ses synergies",
+      "oftenPlayed": "Souvent joués par tes adversaires",
+      "oftenPlayedHint": "journal · clique pour ajouter",
+      "oftenPlayedHintRead": "journal des drafts",
+      "noThreat": "Aucune menace : ajoute un champion adverse.",
+      "noThreatRead": "Le staff n’a pas encore rempli la bibliothèque.",
+      "counts": "{{answers}} R · {{synergies}} S",
+      "addThreat": "Ajouter une menace",
+      "answersTitle": "Réponses à {{name}}",
+      "answersEmpty": "Réponses",
+      "answersSub": "Tes champions contre cette menace",
+      "inPool": "Dans le pool de {{name}}",
+      "inPoolHint": "qui peuvent répondre à {{name}}",
+      "pickThreat": "Choisis une menace.",
+      "noAnswer": "Aucune réponse : ajoute un champion.",
+      "noAnswerRead": "Pas encore de réponse.",
+      "addAnswer": "Ajouter une réponse",
+      "addAnswerTo": "Réponse à {{name}}",
+      "synergiesTitle": "Synergies avec {{name}}",
+      "synergiesEmpty": "Synergies",
+      "synergiesSub": "Ce qui renforce cette réponse",
+      "knownSynergies": "Synergies connues",
+      "knownSynergiesHint": "pool de l’équipe",
+      "pickAnswer": "Choisis une réponse.",
+      "noSynergy": "Aucune synergie : ajoute un champion.",
+      "noSynergyRead": "Pas encore de synergie.",
+      "addSynergy": "Ajouter une synergie",
+      "addSynergyTo": "Synergie avec {{name}}",
+      "kindNext": "Passer à « {{kind}} »"
+    },
+    "comps": {
+      "newName": "Nouvelle composition",
+      "saved": "Composition enregistrée",
+      "listLabel": "Compositions de l’équipe",
+      "none": "Aucune composition : crée la première.",
+      "noneRead": "Le staff n’a pas encore fait de composition.",
+      "activeShort": "Active",
+      "against": "Contre {{name}}",
+      "general": "Générale",
+      "irreplaceableCount_one": "{{count}} irremplaçable",
+      "irreplaceableCount_other": "{{count}} irremplaçables",
+      "banCount_one": "{{count}} ban",
+      "banCount_other": "{{count}} bans",
+      "threatCount_one": "{{count}} menace",
+      "threatCount_other": "{{count}} menaces",
+      "new": "Nouvelle composition",
+      "emptyTitle": "Aucune composition choisie",
+      "emptyDesc": "Choisis une composition ou crée-en une.",
+      "emptyDescRead": "Choisis une composition dans la liste.",
+      "name": "Nom de la composition",
+      "summary": "{{irreplaceable}} irremplaçables · {{situational}} situationnels",
+      "opponent": "Adversaire de la composition",
+      "active": "Aide en salle",
+      "lanesLabel": "Les 5 lanes",
+      "bans": "Bans à prioriser",
+      "bansHint": "dans cet ordre",
+      "threats": "Menaces possibles",
+      "threatsHint": "ce qui casse la compo",
+      "linksPanel": "Liens et réglages",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "delete": "Supprimer la composition",
+      "addTo": "Ajouter en {{lane}}",
+      "addBan": "Ajouter un ban à prioriser",
+      "addThreat": "Ajouter une menace possible",
+      "discardTitle": "Abandonner les modifications ?",
+      "discardDesc": "La composition en cours n’est pas enregistrée.",
+      "discard": "Abandonner",
+      "deleteTitle": "Supprimer « {{name}} » ?",
+      "deleteDesc": "Elle disparaît pour tout le groupe, et de l’aide en salle.",
+      "irreplaceableOn": "Marquer irremplaçable (sans alternative, passe-partout)",
+      "irreplaceableOff": "Ne plus marquer irremplaçable",
+      "irreplaceable": "Irremplaçable",
+      "nothing": "Rien pour l’instant.",
+      "linksOf": "Liens de {{name}}",
+      "inThisComp": "{{lane}} · dans cette compo",
+      "kind": "Type du pick",
+      "irreplaceableFlex": "Un irremplaçable est toujours passe-partout.",
+      "flexExplain": "{{name}} va avec tout le reste de la compo, y compris les picks situationnels.",
+      "onlyWith": "{{name}} ne va qu’avec :",
+      "noLinkedLane": "Choisis une lane liée ci-dessous.",
+      "noSituationalThere": "Aucun pick situationnel sur cette lane.",
+      "flexThere": "{{names}} : passe-partout, va avec tout.",
+      "linkLane": "Lier une lane :",
+      "freeLanes": "{{lanes}} : va avec tous",
+      "inShort": "En résumé",
+      "shortWith": "{{name}} → {{partners}}",
+      "shortNot": ", pas {{names}}",
+      "shortNone": "{{name}} n’a encore aucun lien.",
+      "or": " ou ",
+      "linksHint": "Clique un champion de la compo pour régler ses liens. Un lien vaut dans les deux sens.",
+      "noLinks": "Aucun pick situationnel : tout va avec tout.",
+      "overview": "La composition",
+      "note": "Note",
+      "overviewHint": "Clique un champion pour régler son type et ses liens."
+    },
+    "errors": {
+      "SIZE": "Trop d’éléments : 8 réponses, 5 synergies, 4 alternatives, 8 liens, 5 bans et 6 menaces au plus.",
+      "NOTE": "Une note fait 200 caractères au plus.",
+      "SELF": "Un champion ne peut pas se répondre à lui-même.",
+      "DUPLICATE": "Ce champion y est déjà.",
+      "CHAMPION": "Chaque lane doit avoir un champion.",
+      "KIND": "Type inconnu.",
+      "SHAPE": "Données mal formées.",
+      "LANES": "Une composition a exactement une entrée par lane.",
+      "IRREPLACEABLES": "Il faut 1 à 3 irremplaçables.",
+      "IRREPLACEABLE_ALTERNATIVES": "Un irremplaçable n’a pas d’alternative.",
+      "IRREPLACEABLE_SITUATIONAL": "Un irremplaçable est toujours passe-partout.",
+      "FLEX_LINKED": "Un pick passe-partout n’a pas de lien.",
+      "SITUATIONAL_UNLINKED": "Chaque pick situationnel doit aller avec au moins un champion d’une autre lane.",
+      "LINK_TO_FLEX": "Un lien ne vise jamais un pick passe-partout.",
+      "PAIR_TWICE": "Ce lien est déjà enregistré.",
+      "LINK_OUTSIDE": "Un lien vise un champion hors de la composition.",
+      "LINK_SAME_LANE": "Un lien vise un champion d’une autre lane.",
+      "NAME": "Le nom fait 1 à 60 caractères.",
+      "LIMIT": "Limite atteinte : 300 menaces ou 40 compositions par groupe.",
+      "EXISTS": "Cette menace est déjà dans la bibliothèque.",
+      "CONFLICT": "Modifié entre-temps par un autre membre du staff.",
+      "FORBIDDEN": "Seul le staff peut modifier la bibliothèque."
+    }
+  },
+  "draftPrep": {
+    "aPlayer": "un joueur",
+    "us": "nous",
+    "usNamed": "nous · {{name}}",
+    "opponentUnknown": "Adversaire à choisir",
+    "newName": "Nouvelle préparation",
+    "newPrep": "Nouvelle préparation",
+    "legacy": "ancienne draft",
+    "unsaved": "non sauvegardée",
+    "pools": "Pools de champions",
+    "poolsShort": "Pools",
+    "save": "Sauvegarder",
+    "saved": "Préparation sauvegardée",
+    "saveFirst": "Sauvegarde d'abord tes changements.",
+    "activeInRoom": "Actif en salle",
+    "activeShort": "Actif",
+    "inactive": "Inactif",
+    "noEvent": "Sans événement",
+    "mySide": "Mon côté",
+    "bans": "BANS",
+    "banN": "Ban {{n}}",
+    "clearSlot": "Retirer",
+    "search": "Rechercher",
+    "roleFilter": "Filtrer par rôle",
+    "noChampion": "Aucun champion.",
+    "validate": "Valider",
+    "complete": "Draft complète",
+    "stepOf": "Étape {{n}} sur 20",
+    "freeHint": "Choisis une case, puis un champion.",
+    "freeSlot": "{{slot}} {{n}}",
+    "eventKind": {
+      "scrim": "Scrim",
+      "tournament": "Tournoi"
+    },
+    "side": {
+      "blue": "Bleu",
+      "red": "Rouge",
+      "blueShort": "Bleu",
+      "redShort": "Rouge"
+    },
+    "turn": {
+      "ban": "{{side}} bannit (ban {{n}})",
+      "pick": "{{side}} choisit son pick {{n}}"
+    },
+    "list": {
+      "our_picks": "Notre pick",
+      "their_picks": "Leur pick",
+      "our_bans": "Notre ban",
+      "their_bans": "Leur ban"
+    },
+    "status": {
+      "set": "Prévu",
+      "hover": "Survol · pas validé",
+      "later": "Plus tard"
+    },
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "role": {
+      "ALL": "Tous",
+      "TOP": "Top",
+      "JUNGLE": "JG",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Sup"
+    },
+    "used": {
+      "pick": "PICK",
+      "ban": "BAN"
+    },
+    "mode": {
+      "label": "Mode du plan",
+      "simulation": "Simulation",
+      "free": "Draft libre"
+    },
+    "plans": {
+      "label": "Plans",
+      "add": "Ajouter un plan",
+      "edit": "Modifier le plan",
+      "name": "Nom du plan",
+      "note": "Note (200 caractères au plus)",
+      "delete": "Supprimer le plan",
+      "defaultName": "Plan {{letter}}",
+      "full": "{{n}} plans au plus par préparation.",
+      "ifPicked": "{{champion}} pické",
+      "otherwise": "autre pick",
+      "followedWhen": "{{name}} : suivi quand l'adversaire picke {{champion}}.",
+      "followedOtherwise": "{{name}} : suivi pour tout autre pick."
+    },
+    "threats": {
+      "title": "Menaces de {{opponent}}",
+      "add": "Ajouter une menace",
+      "remove": "Retirer {{champion}} des menaces",
+      "empty": "Aucune menace : le + en ajoute une.",
+      "pickOne": "Choisis la menace dans la grille",
+      "full": "{{n}} menaces au plus."
+    },
+    "answers": {
+      "title": "Réponses à {{champion}} · reprises de la bibliothèque",
+      "none": "Pas encore de réponse dans la bibliothèque.",
+      "open": "Ouvrir Réponses",
+      "kind": {
+        "counter": "contre",
+        "ban": "ban",
+        "neutralize": "neutralise"
+      }
+    },
+    "synergies": {
+      "title": "Synergies · après ton pick",
+      "after": "Reprises aussi, dès que {{champion}} est validé.",
+      "none": "Pas de synergie pour cette réponse.",
+      "empty": "Les synergies viennent avec les réponses."
+    },
+    "switch": {
+      "title": "Passer d'un plan à l'autre",
+      "at": "À son pick {{n}}, selon ce que {{opponent}} choisit :",
+      "atLabel": "Quand {{opponent}} valide son",
+      "pickN": "pick {{n}}",
+      "other": "autre",
+      "hint": "La salle bascule toute seule. Tu peux aussi changer de plan à la main.",
+      "none": "Aucune bascule : la salle garde le plan de départ.",
+      "add": "Ajouter",
+      "edit": "Modifier",
+      "remove": "Supprimer la bascule",
+      "addCase": "Ajouter",
+      "championHint": "Champion adverse",
+      "keep": "garder le plan en cours"
+    },
+    "suggestion": {
+      "tag": "Suggestion joueur",
+      "mine": "Ta suggestion",
+      "keep": "Garder",
+      "refuse": "Refuser",
+      "withdraw": "Retirer",
+      "count_one": "{{count}} suggestion",
+      "count_other": "{{count}} suggestions",
+      "sent": "Suggestion envoyée au staff.",
+      "propose": "Proposer",
+      "proposePlan": "Proposer ce plan",
+      "newPlan": "Proposer un plan",
+      "threat": "Proposer une menace",
+      "draftPlan": "à proposer",
+      "planBy": "suggestion {{name}}",
+      "planHint": "Plan proposé par un joueur : il reste grisé tant que le staff ne le garde pas.",
+      "playerHint": "Une suggestion de joueur reste grisée tant que le staff ne la garde pas."
+    },
+    "link": {
+      "title": "Préparations et lien avec la salle",
+      "list": "Préparations du groupe",
+      "current": "Cette préparation",
+      "name": "Nom",
+      "opponent": "Adversaire",
+      "opponentHint": "Nom de l'équipe adverse",
+      "event": "Événement",
+      "rule": "En salle, seule une préparation active compte : d'abord celle de l'événement, sinon celle de l'adversaire ; la plus récente si plusieurs.",
+      "done": "OK"
+    },
+    "delete": {
+      "button": "Supprimer",
+      "title": "Supprimer la préparation ?",
+      "body": "« {{name}} », ses plans et les suggestions des joueurs seront supprimés.",
+      "confirm": "Supprimer"
+    },
+    "discard": {
+      "title": "Changements non sauvegardés",
+      "body": "Ouvrir une autre préparation abandonne tes changements.",
+      "confirm": "Abandonner"
+    },
+    "empty": {
+      "title": "Aucune préparation",
+      "staff": "Prépare une rencontre : plans, côté, menaces de l'adversaire. Elle compte dans l'aide de la salle quand elle est active.",
+      "player": "Le staff n'a pas encore préparé de rencontre."
+    },
+    "error": {
+      "title": "Action impossible",
+      "generic": "Une erreur est survenue. Réessaie.",
+      "FORBIDDEN": "Seul le staff peut modifier une préparation.",
+      "LIMIT": "Tu as déjà 10 suggestions en attente dans ce groupe.",
+      "CONFLICT": "Modifiée entre-temps par un autre membre du staff : elle a été rechargée.",
+      "INVALID": "Le serveur a refusé ce contenu (doublon ou case occupée).",
+      "NOT_AVAILABLE": "Les préparations partagées ne sont pas encore en ligne."
+    },
+    "problem": {
+      "name": "Donne un nom à la préparation (80 caractères au plus).",
+      "tooManyPlans": "8 plans au plus.",
+      "tooManyThreats": "10 menaces au plus.",
+      "threatTwice": "Une menace est en double.",
+      "planName": "Chaque plan a un nom de 60 caractères au plus.",
+      "planNote": "La note d'un plan fait 200 caractères au plus.",
+      "planTwice": "Deux plans ont le même identifiant.",
+      "championTwice": "Un champion apparaît deux fois dans un plan.",
+      "badChampion": "Un champion est inconnu.",
+      "steps": "L'ordre d'un plan en simulation est faux.",
+      "switchPlan": "La bascule vise un plan supprimé.",
+      "switchCase": "La bascule a un champion en double ou aucun champion.",
+      "switchIndex": "La bascule vise un pick de 1 à 5."
+    }
   }
 }

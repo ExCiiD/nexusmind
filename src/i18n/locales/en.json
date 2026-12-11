@@ -146,7 +146,10 @@
     "external": "Outside replays",
     "teamLab": "Team lab",
     "matchups": "Matchup sheets",
-    "devAdmin": "DevAdmin view"
+    "devAdmin": "DevAdmin view",
+    "mySpace": "My space",
+    "coachBadge_one": "{{count}} from coach",
+    "coachBadge_other": "{{count}} from coach"
   },
   "playerSheet": {
     "title": "Player sheet",
@@ -2485,12 +2488,13 @@
     }
   },
   "reviewHub": {
-    "subtitle": "Your annotated games, the review of a game and external reviews",
+    "subtitle": "The games waiting for your review, the review of a game, your annotations and outside games",
     "tabs": {
       "label": "Review",
       "annotated": "Annotated games",
       "review": "Review",
-      "external": "External reviews"
+      "external": "Outside",
+      "todo": "To review"
     },
     "loading": "Loading your annotations…",
     "loadingCoach": "Loading the staff’s annotations…",
@@ -2527,7 +2531,30 @@
       "validated": "Validated your micro-review.",
       "corrected": "Corrected your micro-review."
     },
-    "note": "Click a game to read its annotations without leaving the list."
+    "note": "Click a game to read its annotations without leaving the list.",
+    "ext": {
+      "label": "Outside games",
+      "reviews": "External reviews",
+      "rofl": ".rofl replays"
+    },
+    "todo": {
+      "title_one": "{{count}} game is waiting for your review",
+      "title_other": "{{count}} games are waiting for your review",
+      "allDone": "Everything is reviewed",
+      "week": "This week: {{reviewed}} of {{games}} games reviewed",
+      "pendingLabel": "To review, newest first",
+      "doneLabel": "Reviewed lately",
+      "empty": "No game waiting: the next one shows up here when your game ends.",
+      "noneDone": "No reviewed game yet.",
+      "vs": "vs {{champ}}",
+      "micro": "45 s micro-review",
+      "open": "Open",
+      "level": {
+        "none": "Not reviewed",
+        "partial": "Partial",
+        "complete": "Reviewed"
+      }
+    }
   },
   "review": {
     "noSession": {
@@ -2976,8 +3003,6 @@
     "tab": {
       "semaine": "Your week",
       "gagner": "What makes you win",
-      "leviers": "Your levers",
-      "profil": "Profile",
       "champions": "Champions",
       "habitudes": "Habits and matches",
       "tempo": "Tempo",
@@ -2996,7 +3021,10 @@
     },
     "champions": {
       "noGroup": "Join a team to see who you win with.",
-      "noDuo": "No ranked game with a teammate yet."
+      "noDuo": "No ranked game with a teammate yet.",
+      "role": "Role",
+      "allRoles": "All",
+      "noRoleGames": "No ranked game in this role with these filters."
     },
     "habits": {
       "none": "Your play habits show up after a few ranked games."
@@ -4150,7 +4178,7 @@
           "Trials: add a candidate by Riot ID or op.gg link."
         ],
         "roles": [
-          "Player: My space (availability, announcements, tasks, wellbeing) and Groups.",
+          "Player: My space (availability, tasks, wellbeing) and Groups.",
           "Manager: Organisation, Tasks, Trials, Groups.",
           "Owner, coach, analyst: everything, staff dashboard included."
         ]
@@ -6212,7 +6240,8 @@
       "tabs": {
         "recap": "Recap",
         "games": "Games",
-        "players": "Players"
+        "players": "Players",
+        "errors": "Team mistakes"
       },
       "games_one": "{{count}} game",
       "games_other": "{{count}} games",
@@ -6493,21 +6522,6 @@
     "title": "Discussion",
     "empty": "No comments yet.",
     "placeholder": "Write a comment…"
-  },
-  "announcements": {
-    "titlePlaceholder": "Title…",
-    "bodyPlaceholder": "Message…",
-    "post": "Post",
-    "none": "No announcements yet.",
-    "close": "Close",
-    "pinned": "Pinned",
-    "latest": "Latest announcement",
-    "seeAll": "See all ({{count}})",
-    "publish": "Post an announcement",
-    "togglePin": "Pin / unpin",
-    "dismissOne": "Hide the announcement “{{title}}”",
-    "sheetTitle": "Announcements",
-    "closeSheet": "Close the announcements"
   },
   "mistakes": {
     "deleteFailed": "Failed to delete mistake",
@@ -6884,6 +6898,7 @@
       "INVITE_INVALID": "This code is invalid or expired.",
       "FORBIDDEN": "You don't have permission to do this.",
       "TOO_MANY_GROUPS": "You already own the maximum number of groups (10).",
+      "GROUP_FULL": "This group is full: at most 8 players (5 starters and 3 subs), 5 staff and 5 tryouts at once. Create another group to go beyond.",
       "LOGIN_REQUIRED": "Sign in to your Ascend account first.",
       "generic": "Something went wrong. Check your connection and try again.",
       "NOT_CONCERNED": "This event isn’t one of yours.",
@@ -8594,6 +8609,8 @@
     }
   },
   "access": {
+    "desktopOnly": "Create codes and links from the desktop app (two-factor authentication required).",
+    "mfaRequired": "To create a code or a link, first turn on two-factor authentication in the DevAdmin view.",
     "title": "Invite to Ascend",
     "desc": "Access is reserved to invited people. Each code works once and expires after 14 days.",
     "emailLabel": "E-mail (optional)",
@@ -8695,10 +8712,10 @@
     "tabs": {
       "label": "Plan sections",
       "focus": "Focus & experiments",
-      "coach": "Coach objectives",
+      "coach": "My coach",
       "devplan": "Development plan",
       "review": "My review",
-      "noCoach": "No objective from your coach for now: objectives, upcoming team sessions and VOD review actions will show up here.",
+      "noCoach": "Nothing from your staff yet: their development plan, objectives, your tasks and VOD review actions will show up here.",
       "noDevPlan": "No development plan yet: when your staff gives you one, its axes and your 1:1 notes show up here."
     },
     "weekStreak_one": "This week: {{count}} session",
@@ -8976,9 +8993,28 @@
       "reviews": "Reviews",
       "topMistake": "Top mistake",
       "objectives": "Objectives",
-      "experiments": "Experiments"
+      "experiments": "Experiments",
+      "detail": "Detail"
     },
-    "verdictLine": "{{problem}}: {{verdict}}"
+    "verdictLine": "{{problem}}: {{verdict}}",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "noGames": "No game over this period",
+    "winrateBase": "of {{decided}}",
+    "winrateBaseHelp": "{{unknown}} game(s) without a Riot result (customs) are out of the winrate.",
+    "expand": "Unfold {{name}}",
+    "collapse": "Fold {{name}}",
+    "kpi": {
+      "games": "games",
+      "winrate": "average winrate",
+      "reviews": "reviews"
+    },
+    "detail": {
+      "trends": "Mistake trends (period before → this one)",
+      "noTrend": "No mistake recorded.",
+      "winrateBase": "Over {{decided}} of {{games}} games with a known result.",
+      "reviews": "{{done}} done · {{pending}} pending"
+    }
   },
   "trials": {
     "title": "Trials",
@@ -10576,7 +10612,8 @@
     "work": "Work on \"{{family}}\" next session",
     "full": "Full assessment",
     "later": "Later",
-    "close": "Close"
+    "close": "Close",
+    "answer": "Answer (10 s)"
   },
   "coachMicro": {
     "kicker": "Micro-reviews",
@@ -11121,13 +11158,6 @@
     "usualHint": "Your usual slot for each day (the staff sees it in the Planning).",
     "saveUsual": "Save my usual availability",
     "usualSaved": "Usual availability saved",
-    "announcements": "Announcements",
-    "noAnnouncement": "No announcement in this group.",
-    "pinned": "Pinned",
-    "seeAll": "See the whole message",
-    "collapse": "Show less",
-    "allAnnouncements": "See all announcements ({{count}})",
-    "fewerAnnouncements": "Show the latest only",
     "tasks": "My tasks",
     "taskFilter": {
       "open": "To do",
@@ -11137,7 +11167,12 @@
     "noDoneTask": "No task done yet.",
     "markDone": "Mark « {{title}} » as done",
     "wellbeing": "My wellbeing",
-    "seeInPlan": "See in My plan"
+    "seeInPlan": "See in My plan",
+    "coachAsks_one": "{{count}} request from your staff",
+    "coachAsks_other": "{{count}} requests from your staff",
+    "coachAsksNone": "Nothing asked by your staff for now",
+    "coachAsksNext": "{{title}} by {{date}}",
+    "coachAsksOpen": "My plan › My coach"
   },
   "sessionPrep": {
     "prepare": "Prepare the session",
@@ -11225,7 +11260,6 @@
     "nothingUpcoming": "Nothing planned in the next 7 days.",
     "toWatch": "Attendance to watch",
     "allAnswered": "Everyone answered for the next 48 h.",
-    "publish": "Post an announcement",
     "presence": "{{present}} / {{total}}",
     "absent_one": "{{count}} absent",
     "absent_other": "{{count}} absent",
@@ -11996,6 +12030,7 @@
       "loadFailed": "Could not load the tryouts",
       "DUPLICATE": "This account is already tracked in the group.",
       "LIMIT": "Limit reached: 30 guests per group. Remove a rejected guest.",
+      "GROUP_FULL": "This group is full: at most 8 players (5 starters and 3 subs), 5 staff and 5 tryouts at once. Create another group to go beyond.",
       "FORBIDDEN": "Only the owner, coach and manager can do this.",
       "NOT_FOUND": "Not found: the file may have been removed.",
       "NOT_AVAILABLE": "Not available on the server yet.",
@@ -13851,9 +13886,9 @@
     "steps": {
       "retro": {
         "title": "Retrospective",
-        "intro": "The LP you won or lost since your last review, and why, in your own words. Stay nuanced: neither all doom nor all ego, as objective as you can.",
+        "intro": "The LP you won or lost since your last review, and why. Tick what is true for you among what Ascend read in your games, add your own words if needed. Stay nuanced: neither all doom nor all ego.",
         "prompt1": "Compare your LP with how you feel: a losing streak can hide real progress.",
-        "prompt2": "Separate what depends on you from what does not (duo, others tilting, lag).",
+        "prompt2": "Keep what depends on you: that is where you can improve.",
         "prompt3": "One sentence per idea is enough: you will read this again in a few weeks."
       },
       "facts": {
@@ -13906,6 +13941,22 @@
         "addWentWell": "To stay nuanced, also write what you did well.",
         "addCostMe": "To stay objective, also write what depended on you.",
         "onlyOutside": "You only wrote what did not depend on you: what did, for better and for worse?"
+      },
+      "suggested": "Read in your games",
+      "noSignals": "Not enough ranked games since your last review to suggest chips: write in your own words.",
+      "ownWords": "In your own words (optional)",
+      "signal": {
+        "csUp": "Farm up: {{from}} → {{to}} CS/min",
+        "csDown": "Farm down: {{from}} → {{to}} CS/min",
+        "deathsDown": "Fewer deaths: {{from}} → {{to}} per game",
+        "deathsUp": "More deaths: {{from}} → {{to}} per game",
+        "visionUp": "Better vision: {{from}} → {{to}} per minute",
+        "visionDown": "Vision down: {{from}} → {{to}} per minute",
+        "winrateHigh": "{{wr}}% winrate over {{games}} games",
+        "winStreak": "A {{n}}-game win streak",
+        "lossStreak": "A {{n}}-game losing streak",
+        "tiltAfterLosses": "After 2 losses in a row: {{wr}}% winrate ({{games}} games)",
+        "mistake": "{{tag}}: {{count}} times"
       }
     },
     "lp": {
@@ -13930,7 +13981,8 @@
       "addFact": "Add a fact",
       "removeFact": "Remove this fact",
       "addGroup": "Add a category",
-      "removeGroup": "Remove this category"
+      "removeGroup": "Remove this category",
+      "suggested": "Spotted in your games, one click adds it:"
     },
     "points": {
       "suggested": "Suggested by Ascend",
@@ -14028,7 +14080,7 @@
       "open": "How to do my review",
       "title": "How to do your own review",
       "intro": "Redo a review every few weeks. It helps you step back from your games and decide yourself what to work on. Take 15 minutes, calmly, not on tilt.",
-      "retro": "Look at the LP you won or lost since your last review (Ascend computes it). Write why in your own words: what you did well, what cost you LP, and what did not depend on you. Stay nuanced: neither all doom nor all ego, as objective as you can.",
+      "retro": "Look at the LP you won or lost since your last review (Ascend computes it). Tick what Ascend read in your games and add your own words: what you did well, what cost you LP. Stay nuanced: neither all doom nor all ego, as objective as you can.",
       "facts": "Write what you noticed in your games, grouped by theme, one line per fact. For example:",
       "factsExample": "LANING PHASE\n– I die a lot in lane\n– Sloppy trading pattern\n– I mostly die to ganks\n– Sloppy wave management\n\nHUGE LACK OF IMPACT SINCE THE FALL DOWN\n– Sloppy tempo (often late to objectives)\n– Sloppy lane assignment: hard to tell when to be first or pressure side; I TP side but the team loses the fight before my TP lands (TP too late? before or during the fight?)\n– Result: I miss a lot of waves (gold and XP lost)",
       "points": "For each fact, Ascend proposes the fundamentals of your personal assessment it touches. Keep the ones that ring true, add the ones it missed: you make the links between your game facts and the fundamentals.",
@@ -14058,6 +14110,14 @@
       "previousNone": "Your previous review",
       "firstReview": "This is your first review. Next time, today’s answer will show here to compare.",
       "nothing": "Nothing at this step in your previous review."
+    },
+    "preview": {
+      "title": "Your review, live",
+      "hint": "This is the card you find in My plan › My review.",
+      "wentWell": "Won",
+      "costMe": "Cost",
+      "facts": "Game facts",
+      "empty": "Tick a chip or write a line: it shows up here."
     }
   },
   "heatCarousel": {
@@ -14149,6 +14209,40 @@
     "noRecap": "No recap yet.",
     "fill": "Sheet filled: {{n}}/{{max}}",
     "editorHint": "Fill what matters, the rest can wait.",
+    "tilePreview": {
+      "title": "Preview — your tile on the board",
+      "live": "updates as you type",
+      "legend": {
+        "recap": {
+          "field": "Recap",
+          "part": "tile text"
+        },
+        "verdict": {
+          "field": "Verdict",
+          "part": "colour + label"
+        },
+        "runes": {
+          "field": "Runes",
+          "part": "keystone, top right"
+        },
+        "core": {
+          "field": "Core",
+          "part": "icons under the recap"
+        },
+        "edges": {
+          "field": "Prio / level 6",
+          "part": "bottom badges"
+        },
+        "timings": {
+          "field": "Timings",
+          "part": "badges after the prio"
+        },
+        "fill": {
+          "field": "Fill",
+          "part": "gauge on the right"
+        }
+      }
+    },
     "tabsLabel": "Sheet parts",
     "tab": {
       "recap": "Recap and runes",
@@ -14579,6 +14673,7 @@
       "classes": {
         "all": "All",
         "bruiser": "Bruiser",
+        "assassin": "Assassin",
         "tank": "Tank",
         "adc": "ADC",
         "ap": "AP",
@@ -14668,7 +14763,61 @@
     },
     "tabs": {
       "views": "Views",
-      "links": "Team links"
+      "links": "Team links",
+      "requests": "Access requests"
+    },
+    "accessRequests": {
+      "subtitle": "Beta requests sent by the site form",
+      "filter": "Request status",
+      "rule": "Nothing is sent to the person: « Invite » makes a single-use link that you pass on yourself, through the contact they gave. Changing the status does not touch the Discord channel post.",
+      "viewOpen": "A DevAdmin view is open (read-only): close it to handle requests.",
+      "listTitle_one": "{{count}} request",
+      "listTitle_other": "{{count}} requests",
+      "freshTitle": "Link for {{name}}",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "copied": "Copied",
+      "once": "The link is shown here only, once: it is already copied. « Invite again » makes another one without invalidating the old one.",
+      "copyContact": "Copy contact",
+      "noMessage": "No message",
+      "invite": "Invite",
+      "inviteAgain": "Invite again",
+      "decline": "Decline",
+      "spam": "Spam",
+      "reopen": "Back to pending",
+      "status": {
+        "new": "To handle",
+        "invited": "Invited",
+        "declined": "Declined",
+        "spam": "Spam"
+      },
+      "contactKind": {
+        "discord": "Discord",
+        "email": "E-mail"
+      },
+      "mainRole": {
+        "top": "Top",
+        "jungle": "Jungle",
+        "mid": "Mid",
+        "adc": "ADC",
+        "support": "Support",
+        "fill": "Fill"
+      },
+      "empty": {
+        "new": "No request to handle.",
+        "invited": "No invited request.",
+        "declined": "No declined request.",
+        "spam": "No spam filed."
+      },
+      "errors": {
+        "INVITE_LINK_QUOTA": "Too many pending links: revoke some in Settings › Accounts, or wait for them to expire.",
+        "ACCESS_REQUESTS_NOT_DEPLOYED": "Access requests are not in place on the server yet.",
+        "DEVADMIN_READ_ONLY": "A DevAdmin view is open: close it first.",
+        "INVALID_STATUS": "This request cannot move to that status. Put it back to pending first.",
+        "NOT_FOUND": "This request no longer exists (deleted after 180 days).",
+        "FORBIDDEN": "Admin only, with two-factor authentication.",
+        "failed": "The action did not go through. Try again."
+      }
     },
     "teamLinks": {
       "subtitle": "Create an empty team and its sign-up link",
@@ -14685,7 +14834,7 @@
       "copy": "Copy",
       "copied": "Link copied",
       "once": "The link is shown only here, once: it is already copied. « New link » makes another one, the old one stops working.",
-      "ruleCaps": "7 players at most, 5 of them starters, and 3 staff (coach, manager, analyst). A full role is greyed out as « full ».",
+      "ruleCaps": "8 players at most (5 starters and 3 subs) and 5 staff (coach, manager, analyst). The owner does not count as staff. A full role is greyed out as « full ».",
       "ruleOwner": "The first confirmed coach becomes the owner; before that, the best-placed member (manager, analyst, then player) holds the group. You can set the owner or remove a seat here.",
       "ruleSignup": "E-mail and password, no beta code. The seat is kept once the address is confirmed (24 h), otherwise the account is deleted. A member who leaves frees their seat while the link is valid.",
       "listTitle_one": "{{count}} team created by link",
@@ -14742,5 +14891,1013 @@
     },
     "expired": "The DevAdmin view has ended (2 hours are up).",
     "noWellbeingShort": "Wellbeing is not available to the admin: the DevAdmin view never reads it."
+  },
+  "gameResult": {
+    "win": "Win",
+    "loss": "Loss",
+    "remake": "Remake",
+    "unknown": "Unknown result",
+    "winShort": "W",
+    "lossShort": "L",
+    "remakeShort": "R",
+    "unknownShort": "?",
+    "remakeHelp": "a game under 5 min, neither a win nor a loss.",
+    "unknownHelp": "a custom Riot does not return, its result is not known.",
+    "noResult_one": "{{count}} without a result",
+    "noResult_other": "{{count}} without a result"
+  },
+  "draftRoom": {
+    "top": {
+      "brand": "Drafter",
+      "series": "Series",
+      "fearless": "Fearless",
+      "langSwitch": "Switch language (FR / EN)",
+      "penOn": "Penalties: on",
+      "penOff": "Penalties: off",
+      "penAsk": "Penalties: to accept",
+      "penaltiesTitle": "Penalties are decided by both teams when they get ready for game 1",
+      "reconnecting": "Reconnecting…"
+    },
+    "role": {
+      "holder": "Draft holder",
+      "member": "Member · read-only",
+      "captain": "Captain · {{team}}",
+      "spectator": "Spectator"
+    },
+    "gate": {
+      "loadingTitle": "Opening the room",
+      "loadingText": "Connecting to the draft…",
+      "retryTitle": "Connection lost",
+      "retryText": "Retrying by itself. The page updates as soon as the connection is back.",
+      "forbiddenTitle": "Link refused",
+      "forbiddenText": "This link expired or was revoked, or you are not signed in with a confirmed Ascend account of the team. Ask the draft holder for a new link.",
+      "signIn": "Sign in",
+      "goneTitle": "Series over",
+      "goneText": "This series was erased from the server. It stays in the team’s Draft Sim journal."
+    },
+    "col": {
+      "blueTeam": "Blue team",
+      "redTeam": "Red team",
+      "series": "Series",
+      "ready": "Ready",
+      "lanesOk": "Locked",
+      "bans": "Bans",
+      "banN": "Ban {{n}}",
+      "pickN": "Pick {{n}}",
+      "laneN": "Pick {{n}}",
+      "noBan": "no ban",
+      "penalty": "penalty, one ban less",
+      "penaltyShort": "Pen.",
+      "current": "current",
+      "waiting": "Waiting",
+      "choosing": "choosing…",
+      "hoverNote": "visible to everyone · not locked",
+      "hoverTag": "Hover",
+      "turnTag": "To play",
+      "lockedTag": "Locked",
+      "autoTag": "Auto",
+      "placing": "Lanes"
+    },
+    "turn": {
+      "header": "{{kind}} · phase {{phase}} · {{rank}} of 5 · game {{game}}",
+      "kindBan": "Bans",
+      "kindPick": "Picks",
+      "bans": "bans",
+      "picks": "picks",
+      "graceHeader": "Game {{game}} of {{total}} · draft over",
+      "graceAct": "Last chance to undo",
+      "lanesHeader": "Game {{game}} of {{total}} · draft over · each team places its champions",
+      "lanesMine": "Place your champions on their lane",
+      "lanesOthers": "The teams are placing their champions",
+      "timeLeft": "Time left",
+      "noTimer": "No timer",
+      "paused": "Paused",
+      "step": "Step"
+    },
+    "grid": {
+      "search": "Search a champion…",
+      "roles": "Filter by lane",
+      "all": "All",
+      "label": "Champions",
+      "none": "No champion matches.",
+      "ban": "BAN",
+      "pick": "PICK",
+      "burned": "unplayable since game {{game}}"
+    },
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "laneShort": {
+      "TOP": "TOP",
+      "JUNGLE": "JGL",
+      "MID": "MID",
+      "ADC": "ADC",
+      "SUPPORT": "SUP"
+    },
+    "laneShort2": {
+      "TOP": "Top",
+      "JUNGLE": "JG",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Sup"
+    },
+    "foot": {
+      "none": "No champion",
+      "clickOne": "Click a champion: everyone sees it",
+      "waitTurn": "{{team}} to play",
+      "willBan": "will be banned by {{team}}",
+      "willPick": "will be picked by {{team}}",
+      "undo": "Undo my last action",
+      "lockBan": "Ban {{name}}",
+      "lockBanNone": "Lock the ban",
+      "lockPick": "Lock the pick",
+      "validate": "Confirm",
+      "undoShort": "Undo"
+    },
+    "grace": {
+      "title": "Draft over",
+      "canUndo": "You can still undo your last action. The lanes start in a few seconds.",
+      "wait": "The lanes start in a few seconds.",
+      "sub": "Both teams’ picks, in draft order"
+    },
+    "reban": {
+      "title": "Ban again",
+      "sub": "{{team}}’s bans from earlier games · one click",
+      "one": "Ban {{name}} again"
+    },
+    "recap": {
+      "title": "Unplayable",
+      "titleSoft": "Unplayable for their team",
+      "byGame": "By game",
+      "count_one": "{{count}} champion",
+      "count_other": "{{count}} champions",
+      "played": "Champions played",
+      "reduce": "Collapse",
+      "expand": "Expand"
+    },
+    "pen": {
+      "title": "{{team}} undid {{champion}} ({{kind}} {{rank}})",
+      "titleEmpty": "{{team}} undid an action",
+      "kindBan": "ban",
+      "kindPick": "pick",
+      "body": "You can punish it with one ban less in the next game. The draft goes on while you decide, you can answer until the lanes phase ends.",
+      "bodyLast": "This is the last game: the punishment would only be noted in the journal. The draft goes on while you decide.",
+      "punish": "Punish: 1 ban less",
+      "leave": "Let it go",
+      "result": "Penalty: {{team}}, −1 ban in G{{game}}",
+      "resultNoted": "Penalty noted for {{team}} (last game)",
+      "accept": "I accept the penalties",
+      "proposedTitle": "Penalties offered for the series",
+      "proposedHelp": "If a champion changes at the last moment, or is added after an expired timer, the wronged team may punish with one ban less in the next game. Both teams must agree.",
+      "accepts": "{{team}} accepts",
+      "declines": "{{team}} declines",
+      "waits": "{{team}}: waiting",
+      "stateHelp": "Decided once for the whole series, when getting ready for game 1."
+    },
+    "step": {
+      "side": "Side choice",
+      "ready": "Both teams ready",
+      "draft": "Draft",
+      "sideIs": "{{team}}: {{side}}",
+      "noLimit": "no time limit"
+    },
+    "side": {
+      "blue": "Blue",
+      "red": "Red",
+      "blueLc": "blue",
+      "redLc": "red",
+      "blueSub": "First pick · left side of the room",
+      "redSub": "Last pick · right side of the room",
+      "order": "Pick order",
+      "chooseBlue": "Choose blue side",
+      "chooseRed": "Choose red side",
+      "title": "{{team}} lost game {{game}}: they choose their side",
+      "titleMine": "You lost game {{game}}: choose your side",
+      "titleNone": "Side choice",
+      "help": "The draft only starts after this choice, there is no time limit.",
+      "helpMine": "Choose your team’s side for game {{game}}. The draft only starts after this choice, there is no time limit."
+    },
+    "winner": {
+      "title": "Who won game {{game}}?",
+      "help": "The result did not arrive by itself. One team declares it, the other confirms it, then the loser chooses a side.",
+      "won": "{{team}} won",
+      "score": "Series: {{n}}",
+      "claimed": "{{team}} declares it",
+      "confirm": "Confirm",
+      "disagree": "Disagree: declare this result",
+      "askMine": "Declare the winner of the game, or confirm the other team’s answer.",
+      "askWatch": "Both teams have to agree on the winner.",
+      "waitOther": "Waiting for the other team to confirm.",
+      "otherSaid": "{{team}} says {{winner}} won.",
+      "proposal": "Result read from the match: {{team}} won"
+    },
+    "ready": {
+      "title": "Game {{game}} · ready to start?",
+      "help": "The draft starts by itself once both teams are ready.",
+      "go": "I’m ready",
+      "askMine": "When your team is ready, click « I’m ready ».",
+      "starting": "Both teams are ready: the draft is starting.",
+      "waitOther": "{{me}} is ready. Waiting for {{other}}.",
+      "watch": "{{an}} : {{a}} · {{bn}} : {{b}}"
+    },
+    "rules": {
+      "format": "Format",
+      "timerLabel": "Timer",
+      "sides": "Sides",
+      "timer": "{{sec}} s per action",
+      "noTimer": "No timer",
+      "fearlessFull": "Full fearless",
+      "fearlessSoft": "Soft fearless",
+      "fearlessNone": "No fearless",
+      "formatFree": "{{n}}-game series",
+      "penOn": "Penalties on",
+      "penOff": "Penalties off",
+      "penAsk": "Penalties: waiting for agreement"
+    },
+    "lanes": {
+      "matrix": "Lane by lane",
+      "matrixSub": "Updates live while each team places its champions",
+      "help": "Drag a champion onto another lane to swap them (or click a champion then a lane, or Alt + arrows). When the timer ends, the current lanes are kept.",
+      "helpWatch": "The teams are placing their champions on their lanes. When the timer ends, the current lanes are kept.",
+      "validate": "Lock my lanes",
+      "validated": "✓ Lanes locked",
+      "moving": "Moving",
+      "swapWith": "Swap with {{name}}"
+    },
+    "playing": {
+      "header": "Game {{game}} of {{total}}",
+      "title": "Game {{game}} in progress",
+      "auto": "The room moves to the next game by itself as soon as the match is over.",
+      "next": "Next game",
+      "confirmAsk": "Move to the next game without waiting for the match to end?",
+      "cancel": "No",
+      "confirm": "Yes, next game"
+    },
+    "ended": {
+      "title": "Series over",
+      "won": "{{team}} wins the series.",
+      "noWinner": "Series over with no winner.",
+      "help": "The link stays valid for 24 h, the series is filed in the team’s Draft Sim journal.",
+      "history": "Undos and penalties",
+      "undo": "G{{game}} · {{team}} undid {{champion}}",
+      "penalty": "G{{game}} · penalty against {{team}}"
+    },
+    "err": {
+      "generic": "Action refused",
+      "forbidden": "You can’t do that",
+      "not_your_turn": "It’s not your turn",
+      "bad_phase": "Not possible at this point of the draft",
+      "wrong_step": "That step is already over",
+      "champion_unavailable": "That champion isn’t available",
+      "no_hover": "Click a champion first",
+      "nothing_to_undo": "Nothing to undo",
+      "undo_limit": "You used the 3 undos of this game",
+      "paused": "The draft is paused",
+      "bad_lanes": "Lane placement refused",
+      "not_loser": "Only the losing team chooses the side",
+      "unknown_fact": "That penalty no longer exists",
+      "rate_limited": "Slow down: too many clicks",
+      "room_full": "The room is full",
+      "series_ended": "The series is over"
+    },
+    "holder": {
+      "title": "Holder",
+      "close": "Close",
+      "pause": "Pause",
+      "resume": "Resume",
+      "someone": "a member",
+      "yes": "Yes",
+      "no": "No",
+      "links": "Links",
+      "adverse": "Opponent link",
+      "adverseHint": "the captain drafts, no help",
+      "spectator": "Spectator link",
+      "spectatorHint": "read-only",
+      "copy": "Copy",
+      "copied": "Copied",
+      "linkHidden": "Link not shown: regenerate it to get one",
+      "regenerate": "Regenerate",
+      "regenerateYes": "Regenerate and close the old one",
+      "linksHelp": "A link is only shown when it is created. Regenerating makes a new one and cuts the old one’s connections at once.",
+      "transfer": "Hand over the draft",
+      "transferTo": "Hand over",
+      "transferNone": "No other confirmed member of your team is connected to the room. They have to open this page signed in to their Ascend account.",
+      "transferSent": "Request sent to {{name}}, it expires in {{time}} without an answer.",
+      "transferHelp": "Only the right to act moves: the chosen person loads their own data. You become read-only as soon as they accept.",
+      "close2": "Close the series",
+      "closeSeries": "Close",
+      "closeHelp": "Stops the series now: it is filed in the Draft Sim journal as played so far.",
+      "closeAsk": "Close the series for everyone?",
+      "closeYes": "Yes, close it",
+      "incoming": "The holder is handing the draft over to you",
+      "incomingHelp": "If you accept, you draft for the team and the previous holder becomes read-only.",
+      "accept": "Accept",
+      "refuse": "Refuse",
+      "away": "The holder has been away for more than 2 minutes",
+      "awayHelp": "You can take over with your Ascend account. The history keeps the trace.",
+      "takeOver": "Take over",
+      "manage": "Manage the draft"
+    },
+    "roster": {
+      "opgg": "OP.GG",
+      "starter": "Starter",
+      "sub": "Sub",
+      "subs": "Sub: {{names}}"
+    },
+    "event": {
+      "scrim": "Scrim",
+      "tournament": "Tournament",
+      "other": "Event"
+    },
+    "review": {
+      "title": "Check the lanes",
+      "recordedTitle": "Filed in the journal",
+      "recordedHelp": "The series is frozen. A correction now goes through the staff, in Draft Sim › Journal.",
+      "pending": "Filing in progress…",
+      "helpHolder": "Fix your team’s lanes, and the opponent’s if needed, game by game, then file the series in the journal.",
+      "helpCaptain": "Fix your team’s lanes, game by game. The holder then files the series.",
+      "helpWatch": "The teams check their lanes before the series is filed in the journal.",
+      "games": "Games of the series",
+      "unvalidated": "Lanes not validated",
+      "unvalidatedShort": "to check",
+      "fixedByA": "fixed by A",
+      "noLanes": "No lanes for this game.",
+      "recordedBadge": "Filed in the journal",
+      "openJournal": "Open the Journal",
+      "autoAt": "Filed automatically on {{when}} if you do not.",
+      "dragHelp": "Drag a champion onto another lane to swap them, or click a champion then a lane (Alt + arrows on the keyboard).",
+      "record": "File in the journal",
+      "recording": "Filing in progress…"
+    },
+    "help": {
+      "menu": "Help",
+      "menuOff": "Help hidden",
+      "menuTitle": "Room help: only you see it, it is never sent to the server",
+      "hide": "Hide help",
+      "show": "Show help",
+      "prepLabel": "Preparation",
+      "planLabel": "Plan",
+      "noPlan": "No plan",
+      "noPrep": "No active preparation for this opponent.",
+      "local": "These choices stay in your browser.",
+      "threats": "Open threats",
+      "bans": "Priority bans",
+      "compOne": "Composition {{name}} possible",
+      "compMany": "Possible compositions",
+      "plan": "Plan {{name}}",
+      "repliesTo": "Answers to {{name}}",
+      "goesWith": "Goes with {{name}}",
+      "more": "+{{n}} tips",
+      "moreTitle": "Show the other tips",
+      "moreComps": "+ {{n}} more possible comps",
+      "fewer": "Show less",
+      "dismiss": "Hide this tip for the rest of the game",
+      "fold": "Fold",
+      "taken": "taken",
+      "with": "with {{name}}",
+      "if": "if {{name}}",
+      "ifFree": "if partner",
+      "now": "now",
+      "banN": "Ban {{n}}",
+      "click": "click: hover this champion",
+      "banShort": "Ban",
+      "pickShort": "Pick"
+    }
+  },
+  "draftAutoLink": {
+    "card": {
+      "title": "Draft room",
+      "opensAt": "Opens {{when}}",
+      "opened": "Room open",
+      "ended": "Series over",
+      "adverse": "Opponent link",
+      "mine": "My link",
+      "mineHint": "Your own link: it opens the room with your account. The opponent link comes from the holder or the staff.",
+      "adverseShort": "Opponent",
+      "spectatorShort": "Spectator",
+      "spectator": "Spectator link",
+      "copy": "copy",
+      "copied": "Copied",
+      "openRoom": "Open the room",
+      "none": "No link for this slot yet.",
+      "create": "Create the link",
+      "hint": "Send the opponent link to the other team's captain. The room opens at the slot's time and stays open if anyone is late."
+    },
+    "wait": {
+      "opensIn": "Opens in",
+      "dayUnit": "d",
+      "late": "It's time: the room opens as soon as {{team}} arrives.",
+      "lateMember": "It's time: you can open the room. Whoever opens it drafts for the team.",
+      "lateHolder": "Opening the room…",
+      "openNow": "Open now",
+      "openRoom": "Open the room",
+      "opening": "Opening…",
+      "keepOpen": "Keep this page open: it switches to the room by itself.",
+      "revokedTitle": "Unknown link",
+      "revokedText": "This link no longer exists: the slot was deleted or the link changed. Ask the team that invited you for the new one."
+    },
+    "errors": {
+      "FORBIDDEN": "You don't have access to this room.",
+      "INVALID_EVENT": "This slot is neither a scrim nor an official match.",
+      "DAILY_LIMIT": "Too many rooms for that day: use « Start the draft ».",
+      "TOO_EARLY": "Not time yet: only the holder and the staff can open earlier.",
+      "INVALID_SERIES": "This room can no longer be opened.",
+      "NO_SESSION": "Sign in to open the room.",
+      "ROOM_FAILED": "The room could not be created. Try again.",
+      "UNREACHABLE": "Server unreachable. Check your connection, then try again."
+    }
+  },
+  "draftLaunch": {
+    "title": "Start the draft",
+    "help": "Opens a draft room for this event. You become the holder: you draft for your team and you can hand over.",
+    "launch": "Start the draft",
+    "opponent": "Opponent team",
+    "format": "Format",
+    "formatFree": "Free series",
+    "games": "Number of games",
+    "fearless": "Fearless",
+    "fearlessOpt": {
+      "complet": "Full",
+      "souple": "Soft",
+      "aucun": "None"
+    },
+    "timer": "Timer per action",
+    "seconds": "s",
+    "noTimer": "No timer",
+    "side": "Your side in game 1",
+    "blue": "Blue",
+    "red": "Red",
+    "penalties": "Offer the penalties",
+    "penaltiesHelp": "One ban less in the next game for the team that changes a champion at the last moment. Both teams have to agree when getting ready for game 1.",
+    "nameRule": "1 to 40 characters, no < > & or quotes.",
+    "timerRule": "Between {{min}} and {{max}} seconds.",
+    "doneHelp": "The room is open. Send the opponent link to the other team’s captain, the spectator link to anyone who wants to watch.",
+    "adverseLink": "Opponent link",
+    "adverseHint": "the captain drafts, no help",
+    "spectatorLink": "Spectator link",
+    "spectatorHint": "read-only",
+    "copy": "Copy",
+    "copied": "Copied",
+    "onceOnly": "The links are only shown here. Later, « Regenerate » in the room makes new ones and closes the old ones. They stay valid for 24 h after the last game.",
+    "openRoom": "Open the room",
+    "errors": {
+      "FORBIDDEN": "Only a team member with a confirmed account can start a draft.",
+      "INVALID_OPTIONS": "These settings were refused. Check the opponent’s name and the timer.",
+      "INVALID_EVENT": "A draft can only be started from a scrim or an official match.",
+      "DAILY_LIMIT": "Series limit reached for today. Try again tomorrow.",
+      "ROOM_FAILED": "The series was created but the room did not open. Try again in a moment.",
+      "NO_SESSION": "Sign in to your Ascend account again.",
+      "UNREACHABLE": "The draft server cannot be reached. Try again in a moment."
+    }
+  },
+  "draftStats": {
+    "title": "Draft stats",
+    "loading": "Computing stats…",
+    "error": "Could not read the draft log.",
+    "empty": {
+      "title": "No draft stats yet",
+      "desc": "The stats come from the log: drafts of played games and hand-typed ones both flow into it."
+    },
+    "noMatch": "No draft matches these filters.",
+    "filters": {
+      "period": "Period",
+      "source": "Source",
+      "minRoster": "Roster min.",
+      "opponent": "Opponent",
+      "allOpponents": "All opponents"
+    },
+    "summary": "{{games}} games · {{wins}} W – {{losses}} L",
+    "rosterUnknown_one": "incl. {{count}} game with unknown roster",
+    "rosterUnknown_other": "incl. {{count}} games with unknown roster",
+    "flexNote_one": "Bans: {{count}} flex game left out (its bans do not aim at your team).",
+    "flexNote_other": "Bans: {{count}} flex games left out (their bans do not aim at your team).",
+    "tabs": {
+      "label": "Stat groups",
+      "bans": "Bans",
+      "against": "Opposing picks",
+      "ours": "Our picks and side"
+    },
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "indicative": "indicative",
+    "indicativeHint": "Under 10 games: indicative winrate.",
+    "tooFew": "Under 5 games: no winrate.",
+    "winrate": "Winrate",
+    "delta": "Gap to the overall winrate ({{wr}}%)",
+    "noData": "Not enough data.",
+    "show": "Show all",
+    "blocks": {
+      "bansAgainst": {
+        "title": "Banned against us",
+        "note": "As % of games whose opposing bans are known ({{count}})."
+      },
+      "banRate": {
+        "title": "Our champions banned",
+        "note": "Our champions picked at least 3 times: share of games the opponent banned them."
+      },
+      "bansBySide": {
+        "title": "Bans by side",
+        "ours": "Our bans",
+        "theirs": "Opposing bans",
+        "phase1": "Bans 1-3",
+        "phase2": "Bans 4-5",
+        "phaseUnknown": "order unknown",
+        "note": "The phase split only shows when the order is known.",
+        "blue": "When we are blue",
+        "red": "When we are red"
+      },
+      "hurtful": {
+        "title": "Opposing picks that hurt us",
+        "note": "Our winrate when the champion is on the other side, lowest first. From 5 games.",
+        "fold": "Few games ({{count}})"
+      },
+      "pickedAgainst": {
+        "title": "Most picked against us",
+        "note": "As % of games whose opposing picks are known ({{count}})."
+      },
+      "bySide": {
+        "title": "Winrate by side"
+      },
+      "ourPlayed": {
+        "title": "Our most played picks"
+      },
+      "ourBans": {
+        "title": "Our most frequent bans"
+      },
+      "byLane": {
+        "title": "Opposing picks by lane",
+        "note": "Only when the lane is known."
+      }
+    },
+    "subTab": "Stats"
+  },
+  "draftJournal": {
+    "mode": {
+      "label": "Journal view",
+      "series": "Series",
+      "list": "List"
+    },
+    "thisGroup": "this group",
+    "openFile": "Open an .ascdraft file",
+    "refusal": {
+      "tooBig": "File too big (256 KB at most).",
+      "notJson": "This is not an Ascend file.",
+      "invalid": "File refused: it does not look like an Ascend draft.",
+      "newer": "This file comes from a newer version: update Ascend.",
+      "damaged": "Damaged file: its fingerprint does not match.",
+      "unknownChampion": "File refused: it holds an unknown champion.",
+      "empty": "This file holds no game."
+    },
+    "emptyTitle": "No draft yet",
+    "emptyDesc": "The drafts of team games, the Drafter’s and the files you save show up here.",
+    "listLabel": "Journal series",
+    "listTitle": "Series",
+    "kind": {
+      "series": "Series",
+      "import": "Imported",
+      "day": "Day",
+      "single": "Game"
+    },
+    "quality": {
+      "exact": "Exact order",
+      "rebuilt": "Rebuilt order",
+      "bansPartial": "Rebuilt order, bans uncertain",
+      "picksUnknown": "Pick order unknown"
+    },
+    "qualityLabel": "Quality of the draft order",
+    "blueSide": "Blue team",
+    "redSide": "Red team",
+    "win": "Win",
+    "loss": "Loss",
+    "resultUnknown": "Result unknown",
+    "bans": "Bans",
+    "picks": "Picks",
+    "noBan": "No ban",
+    "banUncertain": "real place uncertain",
+    "pickN": "Pick {{n}}",
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "laneShort": {
+      "TOP": "TOP",
+      "JUNGLE": "JG",
+      "MID": "MID",
+      "ADC": "ADC",
+      "SUPPORT": "SUP"
+    },
+    "importedFile": "Imported file",
+    "consultOnly": "consulting only, nothing is written",
+    "saveInJournal": "Save in the journal",
+    "closeFile": "Close",
+    "importedBadge": "Imported",
+    "patch": "patch {{patch}}",
+    "dayBadge": "Day",
+    "eventsNote_one": "{{count}} undo or penalty",
+    "eventsNote_other": "{{count}} undos or penalties",
+    "games": "Games of the series",
+    "export": "Export",
+    "scope": "What to export",
+    "thisGame": "This game",
+    "wholeSeries": "Whole series",
+    "includeNotes": "Include the notes",
+    "exportHelp": "PDF: to share · CSV: for your spreadsheet · .ascdraft: to import again in Ascend or send to a teammate",
+    "unplayable": "Unplayable",
+    "save": {
+      "title": "Save in the journal",
+      "target": "Into {{group}}’s journal: {{count}} games.",
+      "whoIsUs": "In this file, our team is:",
+      "games": "Games of the file",
+      "status": {
+        "new": "new",
+        "matchKnown": "already in the journal",
+        "fileKnown": "already imported",
+        "looksKnown": "seems already in the journal"
+      },
+      "badDate": "date refused (before 2009 or after tomorrow)",
+      "importNotes": "Import the notes too",
+      "help": "The games are added with your staff rights, like drafts typed by hand. Their roster is marked « unknown ».",
+      "confirm_one": "Save {{count}} game",
+      "confirm_other": "Save {{count}} games",
+      "done": "{{added}} game(s) saved, {{skipped}} skipped",
+      "failed": "Could not save",
+      "errors": {
+        "IMPORT_LIMIT": "Limit reached: 50 imported games a day per group.",
+        "IMPORT_BAD_DATE": "A date is refused (before 2009 or after tomorrow).",
+        "IMPORT_DUPLICATE": "This file or one of its games is already in the journal.",
+        "IMPORT_NOT_DEPLOYED": "Import is not available on this server yet."
+      }
+    }
+  },
+  "draftLibrary": {
+    "subTabs": {
+      "answers": "Answers",
+      "comps": "Compositions"
+    },
+    "loading": "Loading the library",
+    "loadFailed": "Could not load the library",
+    "saveFailed": "Change not saved",
+    "conflict": "Another staff member changed this champion: their version is shown.",
+    "picker": {
+      "search": "Search a champion",
+      "none": "No champion"
+    },
+    "suggest": {
+      "none": "Nothing to suggest yet.",
+      "add": "Add {{name}}"
+    },
+    "lanes": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "kinds": {
+      "counter": "Counter",
+      "ban": "Ban",
+      "neutralize": "Neutralise"
+    },
+    "pickKinds": {
+      "flex": "Blind pick",
+      "situational": "Situational"
+    },
+    "noteFor": "Note on {{name}}",
+    "addNote": "Add a note",
+    "confirmRemove": "Remove?",
+    "remove": "Remove {{name}}",
+    "answers": {
+      "bannerTitle": "Team library",
+      "banner": "A champion’s answers and synergies hold against every opponent. You grow it over time; a preparation only picks its threats.",
+      "threats": "Known threats",
+      "threatsSub": "Each champion keeps its answers and synergies",
+      "oftenPlayed": "Often played by your opponents",
+      "oftenPlayedHint": "journal · click to add",
+      "oftenPlayedHintRead": "draft journal",
+      "noThreat": "No threat yet: add an enemy champion.",
+      "noThreatRead": "The staff has not filled the library yet.",
+      "counts": "{{answers}} A · {{synergies}} S",
+      "addThreat": "Add a threat",
+      "answersTitle": "Answers to {{name}}",
+      "answersEmpty": "Answers",
+      "answersSub": "Your champions against this threat",
+      "inPool": "In {{name}}’s pool",
+      "inPoolHint": "who can answer {{name}}",
+      "pickThreat": "Pick a threat.",
+      "noAnswer": "No answer yet: add a champion.",
+      "noAnswerRead": "No answer yet.",
+      "addAnswer": "Add an answer",
+      "addAnswerTo": "Answer to {{name}}",
+      "synergiesTitle": "Synergies with {{name}}",
+      "synergiesEmpty": "Synergies",
+      "synergiesSub": "What strengthens this answer",
+      "knownSynergies": "Known synergies",
+      "knownSynergiesHint": "team pool",
+      "pickAnswer": "Pick an answer.",
+      "noSynergy": "No synergy yet: add a champion.",
+      "noSynergyRead": "No synergy yet.",
+      "addSynergy": "Add a synergy",
+      "addSynergyTo": "Synergy with {{name}}",
+      "kindNext": "Switch to “{{kind}}”"
+    },
+    "comps": {
+      "newName": "New composition",
+      "saved": "Composition saved",
+      "listLabel": "Team compositions",
+      "none": "No composition yet: create the first one.",
+      "noneRead": "The staff has not made a composition yet.",
+      "activeShort": "Active",
+      "against": "Against {{name}}",
+      "general": "General",
+      "irreplaceableCount_one": "{{count}} irreplaceable",
+      "irreplaceableCount_other": "{{count}} irreplaceables",
+      "banCount_one": "{{count}} ban",
+      "banCount_other": "{{count}} bans",
+      "threatCount_one": "{{count}} threat",
+      "threatCount_other": "{{count}} threats",
+      "new": "New composition",
+      "emptyTitle": "No composition selected",
+      "emptyDesc": "Pick a composition or create one.",
+      "emptyDescRead": "Pick a composition in the list.",
+      "name": "Composition name",
+      "summary": "{{irreplaceable}} irreplaceables · {{situational}} situational",
+      "opponent": "Composition opponent",
+      "active": "In-room help",
+      "lanesLabel": "The 5 lanes",
+      "bans": "Priority bans",
+      "bansHint": "in this order",
+      "threats": "Possible threats",
+      "threatsHint": "what breaks the comp",
+      "linksPanel": "Links and settings",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete the composition",
+      "addTo": "Add to {{lane}}",
+      "addBan": "Add a priority ban",
+      "addThreat": "Add a possible threat",
+      "discardTitle": "Discard the changes?",
+      "discardDesc": "The composition being edited is not saved.",
+      "discard": "Discard",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteDesc": "It disappears for the whole group, and from the in-room help.",
+      "irreplaceableOn": "Mark irreplaceable (no alternative, blind pick)",
+      "irreplaceableOff": "Unmark irreplaceable",
+      "irreplaceable": "Irreplaceable",
+      "nothing": "Nothing yet.",
+      "linksOf": "{{name}}’s links",
+      "inThisComp": "{{lane}} · in this comp",
+      "kind": "Pick type",
+      "irreplaceableFlex": "An irreplaceable is always a blind pick.",
+      "flexExplain": "{{name}} goes with the rest of the comp, situational picks included.",
+      "onlyWith": "{{name}} only goes with:",
+      "noLinkedLane": "Pick a linked lane below.",
+      "noSituationalThere": "No situational pick on this lane.",
+      "flexThere": "{{names}}: blind pick, goes with everything.",
+      "linkLane": "Link a lane:",
+      "freeLanes": "{{lanes}}: goes with all",
+      "inShort": "In short",
+      "shortWith": "{{name}} → {{partners}}",
+      "shortNot": ", not {{names}}",
+      "shortNone": "{{name}} has no link yet.",
+      "or": " or ",
+      "linksHint": "Click a champion of the comp to set its links. A link counts both ways.",
+      "noLinks": "No situational pick: everything goes with everything.",
+      "overview": "The composition",
+      "note": "Note",
+      "overviewHint": "Click a champion to set its type and links."
+    },
+    "errors": {
+      "SIZE": "Too many entries: at most 8 answers, 5 synergies, 4 alternatives, 8 links, 5 bans and 6 threats.",
+      "NOTE": "A note is 200 characters at most.",
+      "SELF": "A champion cannot answer itself.",
+      "DUPLICATE": "This champion is already there.",
+      "CHAMPION": "Every lane needs a champion.",
+      "KIND": "Unknown type.",
+      "SHAPE": "Malformed data.",
+      "LANES": "A composition has exactly one entry per lane.",
+      "IRREPLACEABLES": "1 to 3 irreplaceables are needed.",
+      "IRREPLACEABLE_ALTERNATIVES": "An irreplaceable has no alternative.",
+      "IRREPLACEABLE_SITUATIONAL": "An irreplaceable is always a blind pick.",
+      "FLEX_LINKED": "A blind pick has no link.",
+      "SITUATIONAL_UNLINKED": "Every situational pick must go with at least one champion of another lane.",
+      "LINK_TO_FLEX": "A link never targets a blind pick.",
+      "PAIR_TWICE": "This link is already saved.",
+      "LINK_OUTSIDE": "A link targets a champion outside the composition.",
+      "LINK_SAME_LANE": "A link targets a champion of another lane.",
+      "NAME": "The name is 1 to 60 characters.",
+      "LIMIT": "Limit reached: 300 threats or 40 compositions per group.",
+      "EXISTS": "This threat is already in the library.",
+      "CONFLICT": "Changed meanwhile by another staff member.",
+      "FORBIDDEN": "Only the staff can edit the library."
+    }
+  },
+  "draftPrep": {
+    "aPlayer": "a player",
+    "us": "us",
+    "usNamed": "us · {{name}}",
+    "opponentUnknown": "Opponent to choose",
+    "newName": "New preparation",
+    "newPrep": "New preparation",
+    "legacy": "old draft",
+    "unsaved": "not saved",
+    "pools": "Champion pools",
+    "poolsShort": "Pools",
+    "save": "Save",
+    "saved": "Preparation saved",
+    "saveFirst": "Save your changes first.",
+    "activeInRoom": "Active in room",
+    "activeShort": "Active",
+    "inactive": "Inactive",
+    "noEvent": "No event",
+    "mySide": "My side",
+    "bans": "BANS",
+    "banN": "Ban {{n}}",
+    "clearSlot": "Remove",
+    "search": "Search",
+    "roleFilter": "Filter by role",
+    "noChampion": "No champion.",
+    "validate": "Lock in",
+    "complete": "Draft complete",
+    "stepOf": "Step {{n}} of 20",
+    "freeHint": "Pick a slot, then a champion.",
+    "freeSlot": "{{slot}} {{n}}",
+    "eventKind": {
+      "scrim": "Scrim",
+      "tournament": "Tournament"
+    },
+    "side": {
+      "blue": "Blue",
+      "red": "Red",
+      "blueShort": "Blue",
+      "redShort": "Red"
+    },
+    "turn": {
+      "ban": "{{side}} bans (ban {{n}})",
+      "pick": "{{side}} picks their pick {{n}}"
+    },
+    "list": {
+      "our_picks": "Our pick",
+      "their_picks": "Their pick",
+      "our_bans": "Our ban",
+      "their_bans": "Their ban"
+    },
+    "status": {
+      "set": "Planned",
+      "hover": "Hovered · not locked",
+      "later": "Later"
+    },
+    "lane": {
+      "TOP": "Top",
+      "JUNGLE": "Jungle",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Support"
+    },
+    "role": {
+      "ALL": "All",
+      "TOP": "Top",
+      "JUNGLE": "JG",
+      "MID": "Mid",
+      "ADC": "ADC",
+      "SUPPORT": "Sup"
+    },
+    "used": {
+      "pick": "PICK",
+      "ban": "BAN"
+    },
+    "mode": {
+      "label": "Plan mode",
+      "simulation": "Simulation",
+      "free": "Free draft"
+    },
+    "plans": {
+      "label": "Plans",
+      "add": "Add a plan",
+      "edit": "Edit plan",
+      "name": "Plan name",
+      "note": "Note (200 characters max)",
+      "delete": "Delete plan",
+      "defaultName": "Plan {{letter}}",
+      "full": "{{n}} plans max per preparation.",
+      "ifPicked": "{{champion}} picked",
+      "otherwise": "other pick",
+      "followedWhen": "{{name}}: followed when the opponent picks {{champion}}.",
+      "followedOtherwise": "{{name}}: followed for any other pick."
+    },
+    "threats": {
+      "title": "{{opponent}} threats",
+      "add": "Add a threat",
+      "remove": "Remove {{champion}} from threats",
+      "empty": "No threat: the + adds one.",
+      "pickOne": "Pick the threat in the grid",
+      "full": "{{n}} threats max."
+    },
+    "answers": {
+      "title": "Answers to {{champion}} · from the library",
+      "none": "No answer in the library yet.",
+      "open": "Open Answers",
+      "kind": {
+        "counter": "counter",
+        "ban": "ban",
+        "neutralize": "neutralizes"
+      }
+    },
+    "synergies": {
+      "title": "Synergies · after your pick",
+      "after": "Also taken over once {{champion}} is locked in.",
+      "none": "No synergy for this answer.",
+      "empty": "Synergies come with the answers."
+    },
+    "switch": {
+      "title": "Switching plans",
+      "at": "At their pick {{n}}, depending on what {{opponent}} picks:",
+      "atLabel": "When {{opponent}} locks in their",
+      "pickN": "pick {{n}}",
+      "other": "other",
+      "hint": "The room switches on its own. You can also change plans by hand.",
+      "none": "No switch: the room keeps the starting plan.",
+      "add": "Add",
+      "edit": "Edit",
+      "remove": "Remove the switch",
+      "addCase": "Add",
+      "championHint": "Enemy champion",
+      "keep": "keep the current plan"
+    },
+    "suggestion": {
+      "tag": "Player suggestion",
+      "mine": "Your suggestion",
+      "keep": "Keep",
+      "refuse": "Refuse",
+      "withdraw": "Withdraw",
+      "count_one": "{{count}} suggestion",
+      "count_other": "{{count}} suggestions",
+      "sent": "Suggestion sent to the staff.",
+      "propose": "Suggest",
+      "proposePlan": "Suggest this plan",
+      "newPlan": "Suggest a plan",
+      "threat": "Suggest a threat",
+      "draftPlan": "to suggest",
+      "planBy": "suggested by {{name}}",
+      "planHint": "Plan suggested by a player: it stays greyed until the staff keeps it.",
+      "playerHint": "A player suggestion stays greyed until the staff keeps it."
+    },
+    "link": {
+      "title": "Preparations and room link",
+      "list": "The group's preparations",
+      "current": "This preparation",
+      "name": "Name",
+      "opponent": "Opponent",
+      "opponentHint": "Enemy team name",
+      "event": "Event",
+      "rule": "In the room, only an active preparation counts: the event's first, else the opponent's; the most recent if several.",
+      "done": "OK"
+    },
+    "delete": {
+      "button": "Delete",
+      "title": "Delete the preparation?",
+      "body": "\"{{name}}\", its plans and the players' suggestions will be deleted.",
+      "confirm": "Delete"
+    },
+    "discard": {
+      "title": "Unsaved changes",
+      "body": "Opening another preparation drops your changes.",
+      "confirm": "Drop"
+    },
+    "empty": {
+      "title": "No preparation",
+      "staff": "Prepare a match: plans, side, the opponent's threats. It counts in the room's help when active.",
+      "player": "The staff has not prepared a match yet."
+    },
+    "error": {
+      "title": "Action failed",
+      "generic": "Something went wrong. Try again.",
+      "FORBIDDEN": "Only the staff can edit a preparation.",
+      "LIMIT": "You already have 10 pending suggestions in this group.",
+      "CONFLICT": "Changed meanwhile by another staff member: it was reloaded.",
+      "INVALID": "The server refused this content (duplicate or slot taken).",
+      "NOT_AVAILABLE": "Shared preparations are not online yet."
+    },
+    "problem": {
+      "name": "Give the preparation a name (80 characters max).",
+      "tooManyPlans": "8 plans max.",
+      "tooManyThreats": "10 threats max.",
+      "threatTwice": "A threat is listed twice.",
+      "planName": "Each plan needs a name of 60 characters max.",
+      "planNote": "A plan note is 200 characters max.",
+      "planTwice": "Two plans share the same id.",
+      "championTwice": "A champion appears twice in a plan.",
+      "badChampion": "A champion is unknown.",
+      "steps": "A simulation plan's order is wrong.",
+      "switchPlan": "The switch targets a deleted plan.",
+      "switchCase": "The switch has a duplicate champion or none.",
+      "switchIndex": "The switch targets a pick from 1 to 5."
+    }
   }
 }

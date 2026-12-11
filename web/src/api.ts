@@ -1,10 +1,15 @@
 import * as core from '@/lib/collabCore'
+import { launchDraft } from '@/lib/draftLaunchCore'
+import { ensureEventDraftLink, loadEventDraftLink } from '@/lib/draftAutoLinkCore'
+import { draftBaseUrl } from './draft/useDraftRoom'
 import * as notifications from '@/lib/notificationsCore'
 import * as team from '@/lib/teamCore'
 import { assertScoutMemberCount } from '@/lib/scoutEngine'
 import { scoutMemberWeb, autoFillPoolWeb, scoutTeamWeb, scoutCancelWeb, onScoutProgressWeb } from './scoutingWeb'
 import { computeCollectiveStatsWeb, computeCombinedStatsWeb, computeCustomStatsWeb, computeSessionsReviewWeb, deleteCustomGameWeb, computeTeamSynergyStatsWeb, listCustomGamesWeb, onCollectiveStatsProgressWeb, onSessionsReviewProgressWeb } from './teamStatsWeb'
 import { analystWebApi } from './analystWeb'
+import { draftLibraryWebApi } from './draftLibraryWeb'
+import { draftPrepWebApi } from './draftPrepWeb'
 import { cardChampionWebApi } from './cardChampionWeb'
 import { teamSessionHistoryWebApi } from './teamSessionHistoryWeb'
 import { sessionPrepWebApi } from './sessionPrepWeb'
@@ -31,7 +36,6 @@ import type { MicroVerdictInput, TeamCodexRuleInput } from '@/lib/microReview/ty
 import * as wellbeingCore from '@/lib/wellbeingCore'
 import * as teamOpsCore from '@/lib/teamOpsCore'
 import * as sharedReviewsDb from '@/lib/sharedReviewsDb'
-import * as announcementsCore from '@/lib/announcementsCore'
 import * as teamSessionsCore from '@/lib/teamSessionsCore'
 import type { TeamSession } from '@/lib/teamSessions'
 import * as teamSessionReviewsCore from '@/lib/teamSessionReviewsCore'
@@ -174,6 +178,10 @@ export const webApi = {
   ...staffXpWebApi,
   // #40 analyst screens (Objectifs, Journal des drafts, Dossier adverse): analystCore with the web Riot client.
   ...analystWebApi,
+  // Drafter lot 7: the answer library and the compositions of Draft Sim (draftLibraryCore).
+  ...draftLibraryWebApi,
+  // Drafter lot 11: the preparations of Draft Sim (draftPrepData).
+  ...draftPrepWebApi,
   // Team Lobby cards: the champion and skin each member shows (members' looks, my choice, hosted skins).
   ...cardChampionWebApi,
   // Team sessions history (§ 15): list, detail, objective verdicts (teamSessionHistoryCore).
@@ -399,6 +407,10 @@ export const webApi = {
   calendarSaveMatchEvent: (groupId: string, event: Parameters<typeof matchEvents.saveMatchEvent>[2], match: Parameters<typeof matchEvents.saveMatchEvent>[3]) =>
     matchEvents.saveMatchEvent(sb, groupId, event, match),
   calendarGetMatchEvent: (calendarEventId: string) => matchEvents.getMatchEvent(sb, calendarEventId),
+  // Drafter lot 4: the room is opened from the browser with the member's own session.
+  draftLaunch: (input: import('@/lib/draftLaunchCore').DraftLaunchInput) => launchDraft(sb, draftBaseUrl(), input),
+  draftEventLink: (calendarEventId: string) => loadEventDraftLink(sb, calendarEventId),
+  draftEnsureEventLink: (calendarEventId: string) => ensureEventDraftLink(sb, calendarEventId),
   calendarUpdateMatchDetail: (scrimId: string, patch: Parameters<typeof matchEvents.updateMatchDetail>[2]) => matchEvents.updateMatchDetail(sb, scrimId, patch),
   calendarListKnownOpponents: (groupId: string) => matchEvents.listKnownOpponents(sb, groupId),
   // Interactive priority (not BACKGROUND): the user is waiting on the « ✓ trouvé / Introuvable » next to the field.
@@ -470,12 +482,6 @@ export const webApi = {
   wellbeingKeepScrim: (alertId: string) => wellbeingCore.keepScrim(sb, alertId),
 
   // ── E7: communication & tasks ──
-  announcementsList: (groupId: string) => announcementsCore.listAnnouncements(sb, groupId),
-  announcementsCreate: (groupId: string, input: Parameters<typeof announcementsCore.createAnnouncement>[2]) => announcementsCore.createAnnouncement(sb, groupId, input),
-  announcementsSetPinned: (id: string, pinned: boolean) => announcementsCore.setAnnouncementPinned(sb, id, pinned),
-  announcementsDelete: (id: string) => announcementsCore.deleteAnnouncement(sb, id),
-  announcementsListMyDismissals: () => announcementsCore.listMyDismissals(sb),
-  announcementsDismiss: (announcementId: string) => currentUserId().then((uid) => announcementsCore.dismissAnnouncement(sb, uid, announcementId)),
   tasksList: (groupId: string) => teamOpsCore.listTasks(sb, groupId),
   tasksCreate: (groupId: string, input: Parameters<typeof teamOpsCore.createTask>[2]) => teamOpsCore.createTask(sb, groupId, input),
   tasksSetStatus: (id: string, status: 'open' | 'done') => teamOpsCore.setTaskStatus(sb, id, status),

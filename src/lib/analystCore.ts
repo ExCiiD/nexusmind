@@ -7,8 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   DossierSnapshot, DraftLogEntry, DraftLogInput, DraftLogPatch, OpponentDossier, OpponentDossierInput, OpponentDossierView,
-  TeamGameSource, TeamGameTimeline, TeamObjectivesFilters, TeamObjectivesGameRef, TeamSummaryAuthor, TeamTimelineUnavailable,
-} from './analyst'
+  TeamGameSource, TeamGameTimeline, TeamObjectivesFilters, TeamObjectivesGameRef, TeamSummaryAuthor, TeamTimelineUnavailable, DraftImportRow, DraftImportResult } from './analyst'
 import { opponentKeyOf } from './analyst'
 import { hasWardEvents, hasObjectiveRules, extractTeamTimeline, hasCurrentPlayers, isCurrentTimeline, summarizeTeamObjectives, wantsMinimapReread } from './teamTimelineCore'
 import { draftFromMatch, draftOpponentKey } from './draftLogCore'
@@ -194,12 +193,27 @@ export async function listTeamSummaryAuthors(sb: SupabaseClient, sessionId: stri
 // ── § 11 Draft log ───────────────────────────────────────────────────────
 
 const DRAFT_SELECT = 'id, group_id, match_id, source, played_at, patch, opponent_name, opponent_key, side, win, duration_sec, our_picks, their_picks, our_bans, their_bans, pick_order, notes, created_by, created_at, updated_at'
+/** Drafter lots 2, 6, 9 and 10: columns that exist once their migrations are applied; a missing one (42703) is read again without it. */
+const DRAFT_OPTIONAL = ['series_id', 'game_number', 'roster_count', 'import_ref', 'actions'] as const
+
+/** Runs a draft_log query with the newest columns the database has. */
+async function withDraftColumns<T>(run: (columns: string) => PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>): Promise<{ data: T | null; error: { message: string; code?: string } | null }> {
+  let optional: string[] = [...DRAFT_OPTIONAL]
+  for (;;) {
+    const res = await run([DRAFT_SELECT, ...optional].join(', '))
+    if (res.error?.code !== '42703' || optional.length === 0) return res
+    const missing = /column (?:\w+\.)?(\w+) does not exist/.exec(res.error.message ?? '')?.[1]
+    optional = missing ? optional.filter((c) => c !== missing) : []
+  }
+}
+
 
 const toDraft = (r: any): DraftLogEntry => ({
   id: r.id, groupId: r.group_id, matchId: r.match_id, source: r.source, playedAt: r.played_at, patch: r.patch,
   opponentName: r.opponent_name, opponentKey: r.opponent_key, side: r.side, win: r.win, durationSec: r.duration_sec,
   ourPicks: r.our_picks ?? [], theirPicks: r.their_picks ?? [], ourBans: r.our_bans, theirBans: r.their_bans,
   pickOrder: r.pick_order, notes: r.notes, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
+  seriesId: r.series_id ?? null, gameNumber: r.game_number ?? null, rosterCount: r.roster_count ?? null, importRef: r.import_ref ?? null, actions: r.actions ?? null,
 })
 
 const draftRow = (input: DraftLogInput) => ({
@@ -210,7 +224,7 @@ const draftRow = (input: DraftLogInput) => ({
 })
 
 export async function listDrafts(sb: SupabaseClient, groupId: string): Promise<DraftLogEntry[]> {
-  const { data, error } = await sb.from('draft_log').select(DRAFT_SELECT).eq('group_id', groupId).order('played_at', { ascending: false }).limit(1000)
+  const { data, error } = await withDraftColumns<any[]>((cols) => sb.from('draft_log').select(cols).eq('group_id', groupId).order('played_at', { ascending: false }).limit(1000))
   if (error) fail(error, 'draft log')
   return (data ?? []).map(toDraft)
 }
@@ -219,6 +233,28 @@ export async function createDraft(sb: SupabaseClient, groupId: string, uid: stri
   const { data, error } = await sb.from('draft_log').insert({ group_id: groupId, created_by: uid, ...draftRow(input) }).select(DRAFT_SELECT).single()
   if (error) fail(error, 'add draft')
   return toDraft(data)
+}
+
+/**
+ * Drafter lot 10: the games of an imported file, written in ONE insert (all or nothing) under the signed-in staff's own
+ * rights (the RLS decides; no service key). The group is the one the user chose, the author is the user: nothing of that
+ * comes from the file. The database checks every column again (validators, 2009 to tomorrow, 50 a day per group).
+ */
+export async function importDrafts(sb: SupabaseClient, groupId: string, uid: string, rows: DraftImportRow[]): Promise<DraftImportResult> {
+  if (rows.length === 0) return { added: 0, skipped: 0 }
+  const payload = rows.slice(0, 7).map((r) => ({
+    group_id: groupId, created_by: uid, ...draftRow(r), source: 'manual', match_id: r.matchId, patch: r.patch,
+    game_number: r.gameNumber, import_ref: r.importRef, pick_order: r.pickOrder, actions: r.actions,
+  }))
+  const { error } = await sb.from('draft_log').insert(payload)
+  if (error) {
+    if (/IMPORT_LIMIT|IMPORT_BAD_DATE/.test(error.message ?? '')) throw new Error(/IMPORT_LIMIT/.test(error.message) ? 'IMPORT_LIMIT' : 'IMPORT_BAD_DATE')
+    // a duplicate of the same file or match: nothing was written (the insert is all or nothing)
+    if (error.code === '23505') throw new Error('IMPORT_DUPLICATE')
+    if (error.code === '42703' || error.code === 'PGRST204') throw new Error('IMPORT_NOT_DEPLOYED')
+    fail(error, 'import drafts')
+  }
+  return { added: payload.length, skipped: 0 }
 }
 
 export async function updateDraft(sb: SupabaseClient, id: string, patch: DraftLogPatch): Promise<DraftLogEntry> {
@@ -254,9 +290,14 @@ export async function syncDraftsFromGames(
     .select('id, session_id, match_id, match_json, our_team_id, enemy_team_name')
     .in('session_id', sessions.map((s: any) => s.id)).not('match_json', 'is', null)
   if (gErr) fail(gErr, 'games')
-  const { data: logged, error: lErr } = await sb.from('draft_log').select('match_id').eq('group_id', groupId).not('match_id', 'is', null)
-  if (lErr) fail(lErr, 'draft log')
-  const have = new Set((logged ?? []).map((r: any) => r.match_id))
+  // Cyber L10-1: a row that came from an imported file gives way to the sync: the Riot data replaces it instead of being skipped.
+  // Before the migration adds import_ref the column is simply absent.
+  let logRes: { data: any[] | null; error: { message: string; code?: string } | null } = await sb.from('draft_log').select('match_id, import_ref').eq('group_id', groupId).not('match_id', 'is', null)
+  if (logRes.error?.code === '42703') logRes = await sb.from('draft_log').select('match_id').eq('group_id', groupId).not('match_id', 'is', null)
+  if (logRes.error) fail(logRes.error, 'draft log')
+  const logged = logRes.data
+  const have = new Set((logged ?? []).filter((r: any) => !r.import_ref).map((r: any) => r.match_id))
+  const fromFile = new Set((logged ?? []).filter((r: any) => !!r.import_ref).map((r: any) => r.match_id))
   const eventIds = [...new Set(sessions.map((s: any) => s.calendar_event_id).filter(Boolean))]
   const { data: events } = eventIds.length ? await sb.from('calendar_events').select('id, kind').in('id', eventIds) : { data: [] as any[] }
   const kindOfEvent = new Map((events ?? []).map((e: any) => [e.id, e.kind]))
@@ -264,6 +305,7 @@ export async function syncDraftsFromGames(
   let riotIds: { riotIds: string[]; puuids: string[] } | null = null
 
   const rows: Record<string, unknown>[] = []
+  let replaced = 0
   for (const g of games ?? []) {
     if (have.has(g.match_id)) continue
     let ourTeamId = g.our_team_id as 100 | 200 | null
@@ -276,14 +318,24 @@ export async function syncDraftsFromGames(
       matchId: g.match_id, opponentName: g.enemy_team_name ?? null,
       source: sourceOf(kindOfSession.get(g.session_id) as string | null, g.match_json?.info?.queueId),
     }, championName)
-    rows.push({ group_id: groupId, created_by: uid, match_id: d.matchId, patch: d.patch, duration_sec: d.durationSec, ...draftRow(d) })
+    const row = { group_id: groupId, created_by: uid, match_id: d.matchId, patch: d.patch, duration_sec: d.durationSec, ...draftRow(d) }
+    if (fromFile.has(g.match_id)) {
+      // the row of the file is rewritten from the match, and is no longer « imported »
+      const { created_by: _c, group_id: _g, ...patch } = row
+      const { error: uErr } = await sb.from('draft_log').update({ ...patch, import_ref: null, actions: null, pick_order: null, game_number: null }).eq('group_id', groupId).eq('match_id', g.match_id).not('import_ref', 'is', null)
+      if (uErr) fail(uErr, 'replace imported draft')
+      fromFile.delete(g.match_id); have.add(g.match_id)
+      replaced++
+      continue
+    }
+    rows.push(row)
     have.add(g.match_id)
   }
-  if (rows.length === 0) return { added: 0 }
+  if (rows.length === 0) return { added: replaced }
   // ignoreDuplicates: another staff member may sync at the same time.
   const { error } = await sb.from('draft_log').upsert(rows, { onConflict: 'group_id,match_id', ignoreDuplicates: true })
   if (error) fail(error, 'sync drafts')
-  return { added: rows.length }
+  return { added: rows.length + replaced }
 }
 
 // ── § 12 Opponent dossier ────────────────────────────────────────────────

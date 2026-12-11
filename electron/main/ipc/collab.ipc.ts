@@ -169,6 +169,20 @@ export function registerCollabHandlers() {
     (_e, groupId, event, match) => collab.calendarSaveMatchEvent(groupId, event, match))
   validatedHandle('calendar:get-match-event', z.tuple([uuid]), (_e, id) => collab.calendarGetMatchEvent(id))
   validatedHandle('calendar:update-match-detail', z.tuple([uuid, matchDetailPatch]), (_e, scrimId, patch) => collab.calendarUpdateMatchDetail(scrimId, patch))
+  // Drafter lot 4: « Lancer la draft ». The options are the RPC's, the server checks them again.
+  const draftLaunchInput = z.object({
+    eventId: uuid,
+    options: z.object({
+      format: z.enum(['bo1', 'bo3', 'bo5', 'libre']), games: z.number().int().min(1).max(7).optional(),
+      fearless: z.enum(['complet', 'souple', 'aucun']), timerSec: z.number().int().min(20).max(60).nullable(),
+      penaltiesProposed: z.boolean(), sideAGame1: z.enum(['blue', 'red']), teamBName: z.string().trim().min(1).max(40),
+    }).strict(),
+    champions: z.array(z.string().regex(/^[A-Za-z0-9]{1,32}$/)).min(150).max(250),
+    ddragonVersion: z.string().regex(/^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$/),
+  }).strict()
+  validatedHandle('draft:launch', z.tuple([draftLaunchInput]), (_e, input) => collab.draftLaunch(input))
+  validatedHandle('draft:event-link', z.tuple([uuid]), (_e, id) => collab.draftEventLink(id))
+  validatedHandle('draft:ensure-event-link', z.tuple([uuid]), (_e, id) => collab.draftEnsureEventLink(id))
   validatedHandle('calendar:list-known-opponents', z.tuple([uuid]), (_e, groupId) => collab.calendarListKnownOpponents(groupId))
   // "✓ trouvé" / "Introuvable" next to an opponent's Riot ID in the Scrim pop-up: account-v1 at interactive
   // priority (an open screen waits for it). 404 / 400 → { exists: false }, anything else is thrown.
@@ -285,13 +299,6 @@ export function registerCollabHandlers() {
   validatedHandle('wellbeing:answer-recovery', z.tuple([uuid, z.enum(['yes', 'no', 'unsure'])]), (_e, alertId, answer) => collab.wellbeingAnswerRecovery(alertId, answer))
   validatedHandle('wellbeing:keep-scrim', z.tuple([uuid]), (_e, alertId) => collab.wellbeingKeepScrim(alertId))
 
-  const announcementInput = z.object({ title: z.string().trim().min(1).max(120), body: z.string().trim().min(1).max(4000), pinned: z.boolean().optional() })
-  validatedHandle('announcements:list', z.tuple([uuid]), (_e, groupId) => collab.announcementsList(groupId))
-  validatedHandle('announcements:create', z.tuple([uuid, announcementInput]), (_e, groupId, input) => collab.announcementsCreate(groupId, input))
-  validatedHandle('announcements:set-pinned', z.tuple([uuid, z.boolean()]), (_e, id, pinned) => collab.announcementsSetPinned(id, pinned))
-  validatedHandle('announcements:delete', z.tuple([uuid]), (_e, id) => collab.announcementsDelete(id))
-  validatedHandle('announcements:list-my-dismissals', z.tuple([]), () => collab.announcementsListMyDismissals())
-  validatedHandle('announcements:dismiss', z.tuple([uuid]), (_e, announcementId) => collab.announcementsDismiss(announcementId))
 
   const taskInput = z.object({ title: z.string().trim().min(1).max(200), assigneeId: uuid.nullable().optional(), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() })
   const taskStatus = z.enum(['open', 'done'])

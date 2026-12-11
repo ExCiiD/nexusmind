@@ -1,0 +1,19 @@
+{
+  "name": "ascend-draft",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cloudflare Worker + Durable Objects running Ascend's draft rooms (lot 1: server only, local).",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "echo 'No deploy before the user go (end of lot 4)' && exit 1",
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261110.1",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.30.0"
+  }
+}

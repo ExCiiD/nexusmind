@@ -13,7 +13,7 @@ import globals from 'globals'
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'release/**', 'dist/**', 'web/dist/**', 'prisma-client/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**', 'resources/**', '**/.wrangler/**', '.claude/**', '.harness/**', 'docs/**/_scripts/**', 'docs/design/**', 'site/.cache/**', 'site/public/assets/site.js', 'site/public/demo/**'],
+    ignores: ['out/**', 'release/**', 'dist/**', 'web/dist/**', 'prisma-client/**', '**/node_modules/**', 'test-results/**', 'playwright-report/**', 'resources/**', '**/.wrangler/**', '.claude/**', '.harness/**', 'docs/**/_scripts/**', 'docs/design/**', 'docs/notes/**','site/.cache/**', 'site/public/assets/site.js', 'site/public/demo/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

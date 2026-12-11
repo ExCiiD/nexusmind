@@ -1,0 +1,109 @@
+/* Drafter lot 8: the help bubbles of the room. Scoped under .dr. They live in the free margin of a column (over the empty
+   pick cards), never over the grid, the timer or the card in progress, never take the focus and never block a click. The
+   orange is kept for the compositions; the other tones are proposals for Graphic's review. */
+.dr .picks { position: relative; }
+.dr .hz { position: absolute; left: 0; right: 0; z-index: 6; display: flex; flex-direction: column; gap: 6px; pointer-events: none; min-height: 0; }
+.dr .hz > * { pointer-events: auto; }
+.dr .hz.pills { flex-direction: column; align-items: flex-end; justify-content: center; padding-right: 8px; gap: 4px; left: auto; width: auto; right: 0; }
+.dr .hz.unfold { z-index: 9; }
+
+.dr .hb { --t: var(--accent); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; background: rgba(14,17,24,.97); border: 1px solid var(--t); border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: hb-in 140ms ease-out 1 both; position: relative; overflow: hidden; }
+.dr .hb.still { animation: none; }
+.dr .tone-comp { --t: #FF8A3D; } .dr .tone-plan { --t: #B79CFF; } .dr .tone-threat { --t: #FF6B6B; } .dr .tone-answer { --t: var(--teal); } .dr .tone-synergy { --t: var(--win); }
+.dr .hb header { flex: none; display: flex; align-items: center; gap: 7px; padding: 5px 5px 5px 8px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.dr .hb header b { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr .hb-ic { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; background: var(--t); color: #0A0D14; font: 900 11px/1 'Sofia Sans', sans-serif; font-style: normal; }
+.dr .hb-x { flex: none; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; background: none; color: var(--low); border-radius: 4px; font-size: 15px; line-height: 1; }
+.dr .hb-x:hover { border-color: var(--rule-strong); color: var(--hi); }
+.dr .hb-x.fold { font-size: 11px; }
+.dr .hb-body { min-height: 0; overflow-y: auto; padding: 6px 8px 8px; scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+
+/* a point towards the picks that triggered the bubble (opponent column) */
+.dr .hb.point::before { content: ''; position: absolute; left: 22px; top: -1px; width: 10px; height: 10px; background: var(--t); clip-path: polygon(50% 0, 0 100%, 100% 100%); z-index: 1; }
+
+/* champions */
+.dr .hb-row { display: flex; flex-wrap: wrap; gap: 6px 5px; }
+.dr .hb-c { width: 52px; padding: 0; border: 0; background: none; text-align: center; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.dr .hb-c .ic { position: relative; display: block; width: 40px; height: 40px; border: 1px solid var(--t); background: var(--ground); }
+.dr .hb-c .ic img { width: 100%; height: 100%; object-fit: cover; }
+.dr .hb-c .ic em { position: absolute; left: 0; top: 0; min-width: 14px; height: 14px; padding: 0 3px; display: grid; place-items: center; background: var(--t); color: #0A0D14; font: 800 10px/1 'Sofia Sans', sans-serif; font-style: normal; }
+.dr .hb-c .nm { max-width: 100%; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr .hb-c .mn { max-width: 100%; font-size: 9.5px; font-weight: 700; color: var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr .hb-c:hover .ic { border-color: var(--hi); }
+.dr .hb-c[aria-disabled="true"] { cursor: default; }
+.dr .hb-c.taken .ic img { opacity: .45; filter: grayscale(.6); }
+.dr .hb-c.taken .mn { color: var(--dim); }
+
+/* plan */
+.dr .hb-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dr .hb-plan button { width: 100%; display: flex; align-items: center; gap: 7px; padding: 2px 6px 2px 2px; border: 1px solid var(--rule); border-radius: 4px; background: var(--ground); text-align: left; min-width: 0; }
+.dr .hb-plan li.now button { border-color: var(--t); }
+.dr .hb-plan .lb { flex: none; min-width: 26px; text-align: center; font-size: 11px; font-weight: 800; color: var(--t); }
+.dr .hb-plan img { flex: none; width: 28px; height: 28px; border: 1px solid var(--rule-strong); }
+.dr .hb-plan b { flex: 1; min-width: 0; font-size: 13px; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr .hb-plan em { flex: none; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--t); }
+
+/* compositions */
+.dr .hb-comps { display: flex; flex-direction: column; gap: 8px; }
+.dr .hb-comp { display: flex; flex-direction: column; gap: 4px; }
+.dr .hb-comp h4 { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--t); }
+.dr .hb-lane { display: flex; align-items: flex-start; gap: 6px; min-height: 26px; }
+.dr .hb-lane .ri { flex: none; width: 16px; height: 16px; margin-top: 12px; }
+.dr .hb-lane .opts { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.dr .hb-lane .opts .hb-c { width: 48px; }
+.dr .hb-lane .opts .hb-c .ic { width: 32px; height: 32px; }
+.dr .hb-lane .got { display: flex; align-items: center; gap: 6px; min-width: 0; align-self: center; margin-left: 0; }
+.dr .hb-lane .got img { width: 26px; height: 26px; border: 1px solid var(--rule-strong); opacity: .6; }
+.dr .hb-lane .got b { font-size: 12.5px; color: var(--low); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr .hb-lane .got em { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.dr .hb-lane.done .ri { margin-top: 0; align-self: center; }
+.dr .hb-unfold { align-self: flex-start; padding: 3px 8px; border: 1px dashed var(--t); border-radius: 4px; background: none; color: var(--t); font-size: 11px; font-weight: 700; }
+
+/* « +N aides » and the folded pills */
+.dr .hb-more { flex: none; align-self: flex-start; height: 24px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: 12px; background: rgba(14,17,24,.97); color: var(--low); font-size: 11.5px; font-weight: 700; }
+.dr .hb-more:hover { border-color: var(--hi); color: var(--hi); }
+.dr .hb-pill { height: 26px; min-width: 32px; padding: 0 8px 0 4px; display: flex; align-items: center; gap: 5px; border: 1px solid var(--t); border-radius: 13px; background: rgba(14,17,24,.97); color: var(--hi); font-size: 11.5px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.45); }
+.dr .hb-pill i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 9px; background: var(--t); color: #0A0D14; font: 900 11px/1 'Sofia Sans', sans-serif; font-style: normal; }
+.dr .hb-pill[aria-expanded="true"] { background: var(--t); color: #0A0D14; }
+
+/* the thin border of the champions of the shown bubbles, in the grid: one border per champion */
+.dr .c.hl .ic { border-color: var(--hl); box-shadow: inset 0 0 0 1px var(--hl); }
+.dr .c.hl-comp { --hl: #FF8A3D; } .dr .c.hl-plan { --hl: #B79CFF; } .dr .c.hl-threat { --hl: #FF6B6B; } .dr .c.hl-answer { --hl: var(--teal); } .dr .c.hl-synergy { --hl: var(--win); }
+.dr .c.sel.hl .ic { border-color: var(--accent); box-shadow: none; }
+
+/* the help control of the top bar */
+.dr .helpbtn { position: relative; }
+.dr .helpmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 270px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 6px; box-shadow: 0 10px 28px rgba(0,0,0,.55); text-align: left; }
+.dr .helpmenu label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.dr .helpmenu select { height: 30px; padding: 0 6px; border: 1px solid var(--rule-strong); background: var(--ground); color: var(--hi); font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.dr .helpmenu .hint { font-size: 11.5px; color: var(--low); margin: 0; }
+.dr .helpmenu .btn { width: 100%; justify-content: center; }
+
+@keyframes hb-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dr .hb { animation: none; } }
+@media (max-width: 1180px) {
+  .dr .hb-c { width: 46px; } .dr .hb-c .ic { width: 36px; height: 36px; }
+  .dr .hb header b { font-size: 10.5px; letter-spacing: .05em; }
+}
+
+/* compact variants (lot 8, after the first captures) */
+.dr .hb header b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; }
+.dr .hb-plan .ln { flex: none; width: 18px; height: 18px; border: 0; }
+.dr .hb-lane { min-height: 0; }
+.dr .hb-lane .opts .hb-c { width: 44px; }
+.dr .hb-lane .opts .hb-c .ic { width: 30px; height: 30px; }
+.dr .hb-lane .ri { margin-top: 8px; }
+.dr .hb-lane .opts .hb-c .nm, .dr .hb-lane .opts .hb-c .mn { font-size: 9.5px; line-height: 1.1; }
+.dr .hb-comps { gap: 6px; }
+.dr .hb-body { padding: 5px 8px 6px; }
+/* when the margin is short, the bubble of highest priority keeps most of its size and the later ones give way first; none goes
+   under the minimum the margin was measured for (so the stack, counter included, always fits) */
+.dr .hz > .hb { min-height: 92px; }
+.dr .hz > .hb:first-child { flex-shrink: 1; }
+.dr .hz > .hb:not(:first-child) { flex-shrink: 4; }
+.dr .hz.unfold > .hb { min-height: 0; max-height: 100%; }
+
+/* the invisible copy used to measure the natural height of the bubbles */
+.dr .hz.ghost { top: 0; height: auto; visibility: hidden; pointer-events: none; z-index: -1; }
+.dr .hz.ghost .hz-in { display: flex; flex-direction: column; gap: 6px; }
+.dr .hz.ghost .hb { min-height: 0; flex-shrink: 0; animation: none; }

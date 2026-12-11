@@ -13,7 +13,7 @@ import * as core from '../../../src/lib/analystCore'
 import { parseLeagueEntries } from '../../../src/lib/rankCore'
 import { DOSSIER_GAMES_PERSONAL_KEY, type PlayerRankedGame } from '../../../src/lib/opponentDossierCore'
 import type {
-  DraftLogInput, DraftLogPatch, OpponentDossierInput, TeamObjectivesFilters,
+  DraftImportRow, DraftLogInput, DraftLogPatch, OpponentDossierInput, TeamObjectivesFilters,
 } from '../../../src/lib/analyst'
 
 /** Region used to read a match by id when nothing better is known (the id carries its platform anyway). */
@@ -129,6 +129,7 @@ export const teamSummaryReread = (gameId: string) => background(async () => {
 // § 11
 export const draftLogList = (groupId: string) => core.listDrafts(getSupabase(), groupId)
 export const draftLogSyncFromGames = async (groupId: string) => core.syncDraftsFromGames(getSupabase(), groupId, await uid(), await championNameById())
+export const draftLogImport = async (groupId: string, rows: DraftImportRow[]) => core.importDrafts(getSupabase(), groupId, await uid(), rows)
 export const draftLogCreate = async (groupId: string, input: DraftLogInput) => core.createDraft(getSupabase(), groupId, await uid(), input)
 export const draftLogUpdate = (id: string, patch: DraftLogPatch) => core.updateDraft(getSupabase(), id, patch)
 export const draftLogDelete = (id: string) => core.deleteDraft(getSupabase(), id)
