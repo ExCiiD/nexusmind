@@ -3885,3 +3885,77 @@ Revue en lecture seule du diff avant commit (HEAD 24ea7939). Le détail est dans
 - **Fonctions retirées** (annonces, MySpace) : aucun canal orphelin. Hors de cette release, cinq handlers anciens ne sont pas exposés et sont inatteignables : `prefs:get-player-filters`, `prefs:set-player-filters`, `stats:list-followed-players`, `stats:add-followed-player`, `stats:remove-followed-player`. À nettoyer plus tard.
 
 **Verdict : OK pour la beta.3, aucun correctif bloquant.** À la mise en ligne, le 404 de `draft_series_room_links` doit devenir un refus une fois 20261218000000 appliquée.
+
+## 12/12 — Revue du plan anti-copie (`docs/notes/PLAN_ANTI_COPIE.md`)
+
+Revue en lecture seule, sans rien changer en production. Ce que j'ai vérifié :
+- `origin` = `ExCiiD/nexusmind` ; deux checkouts (`NexusMind`, `nm-release-41`, worktree du même dépôt) ; 7 branches, 113 tags.
+- Le secret scanning GitHub est **désactivé** sur le dépôt (l'API répond 404).
+- Recherche rapide dans l'historique de toutes les branches (clés Riot, GitHub, Google et Anthropic, `service_role`, clés privées) : une seule trace, une donnée de test factice (`28d603aa`). Aucun `.env`, `.pem` ni `.key` n'a jamais été commité.
+- Le relais vérifie le JWT localement (`jwtVerify`, secret ou JWKS), donc un claim personnalisé sera lisible.
+
+- **§ 1, option A : OK, avec quatre points à corriger avant l'opération.**
+  - A1. Le ruleset du dépôt public doit couvrir **les tags autant que les branches**. Pousser un tag depuis un checkout du code enverrait les commits du code, qu'on pourrait alors parcourir et télécharger en zip. Branches `~ALL` : bloquer créations, mises à jour, suppressions et force push. Tags : bloquer mises à jour et suppressions. Tester aussi le blocage des créations : il est probable qu'il empêche `gh release create`, qui crée le tag par l'API. Dans ce cas, A2 reste la protection.
+  - A2. Ajouter un garde-fou côté poste qui ne dépend pas de l'`origin` : `git config --global url."https://push-interdit.invalid/".pushInsteadOf https://github.com/ExCiiD/nexusmind`, plus la variante `git@github.com:ExCiiD/nexusmind`. Tout push vers le dépôt public échoue alors, même depuis un clone oublié. `gh release create --repo` passe par l'API et n'est pas touché.
+  - A3. Scan de secrets : **activer le secret scanning du dépôt (gratuit tant qu'il est public) avant de le rendre privé**, puis lancer `gitleaks detect --log-opts="--all"` sur toutes les branches et tous les tags. Ma recherche ne remplace pas ce scan. Tout secret trouvé se révoque, même une fois le dépôt privé : le code est public depuis mars, des copies existent (clones, archives publiques).
+  - A4. Dépôt de releases : désactiver Issues, Wiki, Projects et Actions, sans secret. `release.ps1` utilise un token fine-grained limité à `contents:write` sur ce dépôt. Activer les releases immuables si le compte le permet : l'exe n'est pas signé, et le `sha512` de `latest.yml` est le seul contrôle d'intégrité.
+  - L'ordre des étapes est bon : `set-url` avant la création du nouveau dépôt, et le retour arrière est possible. Retirer `--target` est correct.
+  - Note : `docs/` (cet audit compris) et les migrations sont publics depuis mars. Aucun reste ouvert de gravité moyenne ou plus n'y figure, donc rien à faire de plus.
+- **§ 4.1, claim `beta` : OK sur le principe, à corriger dans l'implémentation.**
+  - Le hook est de préférence en `security invoker`, avec des droits explicites : `grant usage` sur `private` et `select` sur `private.beta_access` à `supabase_auth_admin`, `grant execute` à `supabase_auth_admin`, et `revoke execute` de `public`, `anon` et `authenticated`. Sinon, il serait appelable en RPC et dirait qui a l'accès. En `definer`, mêmes `revoke` et `search_path=''`.
+  - Il ne doit jamais échouer : une erreur bloque toutes les connexions et tous les rafraîchissements, donc panne générale. `coalesce`, aucun `raise` ; test PGlite ; essai sur une branche Supabase d'abord.
+  - Le relais n'accepte que `payload.beta === true` au premier niveau, jamais `user_metadata`, que l'utilisateur peut modifier.
+  - Déploiement : activer le hook, attendre plus d'une heure (expiration des jetons), **puis** faire appliquer la règle par le relais. Sinon, tout le monde est bloqué jusqu'au rafraîchissement.
+  - Portée : cela ne ferme que le relais Riot. La RLS (équipes, sync, draft), les fonctions Edge et le worker draft acceptent toujours tout compte authentifié. Accepter ce reste explicitement, ou ajouter plus tard un `private.has_beta()` lu depuis `auth.jwt()` sur les chemins principaux.
+- **§ 4.2 : OK.** Le risque est accepté : tout ce qui a de la valeur en ligne est contrôlé côté serveur.
+- **§ 5 : OK.**
+  - Minifier le process principal : oui.
+  - Bytecode V8 : oui, en build de test, à condition que :
+    - la sortie du process principal soit en CommonJS (exigé par `bytecodePlugin`) ;
+    - le test se fasse sur l'exe empaqueté, sur une machine propre : un bytecode rejeté par V8 donne des fonctions vides, donc un crash ;
+    - le fusible d'intégrité de l'asar reste allumé ;
+    - aucune source map ne soit livrée.
+  - Le gain est réel mais limité : chaînes et constantes numériques (les seuils) restent lisibles avec un désassembleur.
+  - Refus de `javascript-obfuscator` : d'accord (faux positifs antivirus sur un exe non signé, traces illisibles).
+- **§ 2 : OK côté sécurité.**
+  - La réserve de l'art. L.122-6-1 CPI est bien posée, dans la LICENSE et dans les conditions.
+  - Ajouter une ligne de contact sécurité (signaler une faille), pour que l'interdiction de décompiler ne décourage pas les signalements.
+  - Livrer `THIRD_PARTY_NOTICES` avant la release, en vérifiant si la build FFmpeg est LGPL ou GPL (GPL : offre des sources).
+  - Hors Cyber : vérifier que « ExCiiD » désigne bien le titulaire des droits.
+
+**Verdict : aucun point bloquant.** Avant l'option A : A1 à A4. Avant le § 4.1 : les règles du hook et l'ordre de déploiement.
+
+### Complément (plan mis à jour : LICENSE commitée `c2201e7c`, ordre de l'option B)
+
+- **Option B : OK comme solution de repli, avec trois points.**
+  - Le bucket public de téléchargement doit être un **bucket séparé**. Ne jamais rendre public `nexusmind-riot-matches` : seul le quota gratuit est partagé.
+  - Le token d'envoi est un token R2 limité à ce bucket, en écriture.
+  - Pendant la transition (au moins deux semaines), le code reste public : l'exposition continue jusqu'à l'étape 5. C'est une raison de plus de préférer A.
+- **LICENSE commitée : OK.** Une remarque : la réserve « except to the extent that applicable law expressly allows it » ne s'applique qu'à l'interdiction 4. Or l'art. L.122-6-1 protège aussi la copie de sauvegarde et l'étude du fonctionnement, qui relèvent des interdictions 1 et 4. Mieux vaut placer la réserve en tête de la liste, comme dans la clause des conditions. Ce point est mineur et n'est pas bloquant.
+- **Clause des conditions (§ 2) : OK**, alignée sur la LICENSE, avec la réserve globale. Mes remarques précédentes restent valables : contact sécurité, `THIRD_PARTY_NOTICES`, titulaire des droits.
+
+## 12/12 — Revue de la beta.4 de transition (claim `beta`, relais, bytecode ; non commitée)
+
+Vérifications :
+- PGlite `scripts/test-beta-access-claim.mjs` : tous les tests passent, rollback compris.
+- vitest `riotProxyBetaGate.test.ts` : 9/9.
+- SELECT en production : 7 comptes non anonymes, **7 avec `has_beta_access`, 0 sans**. Le hook n'existe pas encore.
+
+- **1. Migration `20261219100000_beta_access_claim.sql` + rollback : OK.**
+  - Les droits sont corrects : `security invoker`, `search_path=''`, `execute` retiré de `public`, `anon`, `authenticated` et `service_role` et accordé à `supabase_auth_admin` seulement. Celui-ci n'a ni accès aux tables ni accès à `has_beta_access` (definer, existant) pour les autres rôles.
+  - Le claim est écrit au premier niveau et recalculé à chaque fois : une valeur injectée est écrasée.
+  - Comportement en cas d'échec : une erreur pendant la vérification de l'accès donne `beta: false` ; toute autre erreur renvoie l'événement tel quel, donc sans `beta`, et le relais refuse. La connexion reste possible, le relais reste fermé. C'est le bon sens.
+  - Le rollback rappelle de désactiver le hook d'abord.
+- **2. Relais : OK. Un point à corriger AVANT de passer `REQUIRE_BETA_CLAIM` à `on` (pas avant la beta.4).**
+  - Seul `user.beta === true` passe. Le contrôle vient après le 401, sur les deux seules routes (`handleRequest`, `handleBracket`), avant les limites. Le défaut est `off`.
+  - Côté app : le 403 `beta_required` est reconnu avant la reprise sur une autre région, desktop et web.
+  - **B1 :** aucun chemin du **lien d'équipe** n'écrit dans `private.beta_access`. GI1 exclut même ces comptes du remplissage initial, et seuls `redeem-invite` et le lien d'invitation appellent `grant_beta_access`. Une fois le contrôle allumé, un joueur **accepté** dans une équipe par le lien d'équipe recevrait `beta: false` et serait refusé par le relais. Aucun compte n'est concerné aujourd'hui (0 sans accès). Correctif : accorder l'accès à la confirmation du membre (`grant_beta_access(..., 'team_link')` dans le même chemin que l'insertion dans `group_members`), ou ajouter dans `has_beta_access` une appartenance confirmée.
+  - Rappel : `REQUIRE_BETA_CLAIM` est une variable de `wrangler.toml`. L'allumer passe par le fichier et un déploiement : une valeur réglée dans le tableau de bord serait écrasée au déploiement suivant.
+- **3. Bytecode et minification du process principal : OK** pour la beta.4. Sortie CommonJS, sans source maps, `keepNames`. L'exe empaqueté démarre et le worker minimap fonctionne.
+  - Aucun usage de `Function.prototype.toString` dans `electron/main`.
+  - Antivirus non testé : avant publication, passer l'installeur dans VirusTotal ou Defender sur une autre machine.
+- **Hors revue.**
+  - **G1 :** `git-push-guard.ps1` met `excid/ascend` comme variante minuscule, mais la minuscule de `ExCiiD` est **`exciid`**. Cette variante n'est donc pas couverte. `pushInsteadOf` est sensible à la casse, et GitHub ne l'est pas : le ruleset côté serveur (A1) reste la vraie protection.
+  - Le contrôle du nom du titulaire dans `release.ps1` et `THIRD_PARTY_NOTICES` (FFmpeg GPLv3 avec offre de source) sont bons.
+
+**Verdict : aucun point bloquant pour la beta.4.** À corriger : G1. B1 doit être corrigé avant d'allumer `REQUIRE_BETA_CLAIM`.
