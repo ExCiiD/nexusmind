@@ -29,13 +29,13 @@ vi.mock('../../electron/main/cloud/supabase', () => ({ getSessionUserId: async (
 
 import { ipcMain } from 'electron'
 import { initDatabase, closeDatabase, getPrisma } from '../../electron/main/database'
-import { installStaffXpHook, registerStaffXpHandlers, settleStaffXp } from '../../electron/main/staffXp'
+import { installStaffXpHook, registerStaffXpHandlers, settleStaffXp, staffXpIdle } from '../../electron/main/staffXp'
 
 const sent: Array<[string, unknown]> = []
 const sender = { isDestroyed: () => false, send: (c: string, d: unknown) => { sent.push([c, d]) } }
 const call = async (channel: string, ...args: unknown[]) => {
   const r = await h.handlers.get(channel)!({ sender }, ...args)
-  await new Promise((res) => setTimeout(res, 50)) // the ledger write runs after the answer
+  await staffXpIdle() // the ledger write runs after the answer: wait for it, not for a fixed delay (flaky under load)
   return r
 }
 let userId = ''

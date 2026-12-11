@@ -31,6 +31,13 @@ import {
 } from '../../src/lib/staffXpCore'
 
 let installed = false
+/** The XP writes still running after their IPC answer (the hook does not make the renderer wait for them). */
+const settling = new Set<Promise<unknown>>()
+
+/** Resolves once every XP write started by the hook is done: tests wait on this instead of a fixed delay. */
+export async function staffXpIdle(): Promise<void> {
+  while (settling.size > 0) await Promise.allSettled([...settling])
+}
 const SERVER_CHANNELS = new Set(STAFF_XP_SERVER_CHANNELS)
 
 /** Wraps ipcMain.handle so the listed channels pay XP after success. Call before any register*Handlers(). */
@@ -45,7 +52,11 @@ export function installStaffXpHook(): void {
     return original(channel, async (event, ...args) => {
       const result = await listener(event, ...args)
       if (!isFailedResult(result)) {
-        if (local) void settleStaffXp(channel, args, result, event.sender)
+        if (local) {
+          const p = settleStaffXp(channel, args, result, event.sender)
+          settling.add(p)
+          void p.finally(() => settling.delete(p))
+        }
         else scheduleServerSync(event.sender)
       }
       return result
