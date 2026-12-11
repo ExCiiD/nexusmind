@@ -118,7 +118,12 @@ suivis d'un tiret sur la même ligne).
 
 ## Revue Cyber
 
-*(à compléter avec le verdict de la session Cyber)*
+**OK, aucun correctif bloquant** (session Cyber, 11/12, détail dans ses notes `cyber-beta3.md`) :
+- IPC : tous les nouveaux canaux passent par `validatedHandle` avec des schémas zod stricts ; `draft:launch` part du process main, l'URL du worker est figée dans l'app packagée ; fichiers `.ascdraft` pris seulement par la boîte de dialogue, taille plafonnée ; PDF rendu en sandbox sans JavaScript.
+- Web : jeton de lien retiré du fragment puis gardé en `sessionStorage` ; `devjwt` et port local seulement en DEV ; `/draft/*` en no-referrer et no-store.
+- CORS de B1 validé : origine comparée exactement à `https://app.asc3nd.app` ; origines locales seulement en `AUTH_MODE=test` (absent de `wrangler.toml`) ; pas de credentials, `Vary: Origin`, posé sur `/v1/series` seulement ; `connect-src` cohérent. **Le worker doit être redéployé avant ou avec le web.**
+- Desktop : CSP du renderer inchangée, aucun nouvel hôte côté renderer.
+- Annonces et MySpace : aucun canal IPC orphelin. Hors beta.3 : cinq anciens handlers non exposés (`prefs:*-player-filters`, `stats:*-followed-player(s)`) à nettoyer plus tard.
 
 ## Build
 
