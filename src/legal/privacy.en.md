@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 0.7 · updated December 11, 2026 · applies to the desktop application, the web app and this website
+Version 0.8 · updated December 12, 2026 · applies to the desktop application, the web app and this website
 
 ## 1. Who is responsible for your data
 
@@ -19,8 +19,10 @@ By default, your sessions, reviews, notes, scores, statistics and **video record
 - **Coaching data: sessions, tracked games, reviews, notes, tagged mistakes, goals, assessments** — when: If you have an account (sync) — why: Backup, syncing across your devices, access from the web app.
 - **Micro-reviews: moment of the game, champion, role, your answer and your rating, and the coach's correction if any** — when: When you answer a micro-review with an account — why: Your progress; visible to a group's staff only if you share your reviews with that group.
 - **Groups, roles, invitations, sharing settings** — when: If you join a team or coaching group — why: Make collaboration work, within the limits you set.
-- **Role picked when signing up with a team's link (coach, starter, sub, manager or analyst)** — when: If you create your account with a team's invite link — why: Place you in the team with that role, once your e-mail address is confirmed. The first coach to join the team becomes its owner, and is told so; before that, the best-placed member (manager, then analyst, then player) holds it provisionally. Ascend's administrator, who creates these links for teams they are not part of, sees the members' display names, the role each picked, the owner and how many seats are taken, never your e-mail address. To keep the team safe, they can set its owner or remove a seat; each of these actions is logged and kept 12 months. A member who leaves the team while the link is valid frees their seat.
-- **Comments, assigned goals, scrims, availability, schedule, announcements, tasks, drafts** — when: If you use team or coaching features — why: Share them with the relevant group members.
+- **Role picked when signing up with a team's link (coach, starter, sub, manager or analyst)** — when: If you create your account with a team's invite link — why: Place you in the team with that role, once your e-mail address is confirmed. A team has at most 8 players (5 starters and 3 subs) and 5 staff members. If the role you picked is full when you confirm your address, your account is created without joining the team, then deleted automatically about 24 hours after confirmation, unless you have joined a group or obtained other beta access in the meantime. The first coach to join the team becomes its owner, and is told so; before that, the best-placed member (manager, then analyst, then player) holds it provisionally. Ascend's administrator, who creates these links for teams they are not part of, sees the members' display names, the role each picked, the owner and how many seats are taken, never your e-mail address. To keep the team safe, they can set its owner or remove a seat; each of these actions is logged and kept 12 months. A member who leaves the team while the link is valid frees their seat.
+- **Comments, assigned goals, scrims, availability, schedule, tasks, drafts** — when: If you use team or coaching features — why: Share them with the relevant group members.
+- **Draft room (Ascend Drafter): both team names, nickname (without tag) and position of your team's players, hovered, banned and picked champions, side and result of each game** — when: When a member of your group starts a draft, or automatically: creating a scrim or a tournament match in the schedule creates its draft link, which opens at the scheduled time — why: Run the draft live with the opposing team. The room is a web page opened by link: **anyone who has a link to the room (opponent or spectator) sees the team names, and the nickname and position of your team's players**, never their full Riot ID or e-mail address. The room records nothing about the opposing players: only their team name and their champions. Your preparation (Answers, Compositions, Preparation) is never sent to the room: the help is shown only in the draft holder's browser. An event's opponent and spectator links are visible only to the draft holder, the staff and the people who manage the schedule; each player sees only their own link. Deleting the event revokes its links.
+- **Team draft journal, draft stats, preparations, answers and compositions: picks and bans in order, side, result, opposing team name, how many roster players were in the game** — when: When a room's draft ends (it is filed in the group's journal), when the staff enters one, or opens a `.ascdraft` file and chooses to save it — why: Prepare matches and draw statistics from past drafts; shared with the group. Players can suggest an addition to a preparation, which stays marked “player suggestion” until the staff keeps or rejects it.
 - **Team sessions: attendance at meetings (and who recorded it), games played, session feedback and reviews** — when: When the staff or the captain runs a team session — why: Track attendance and team work; visible to the group's members.
 - **Team lab: your mistakes in games played by at least 5 roster players (kind of mistake, minute, severity, estimated gold cost), your champion, role and result** — when: If you are a starter or sub of a team and share your reviews with it — why: Working on the team's collective mistakes. These lines come from your Ascend app, or from the app of a teammate who played the game with you: their app then detects your **automatic** mistakes from the game data Riot Games provides (never your notes, never video), and each one is marked in the Lab as detected by a teammate. You see them in the Lab, can correct their severity or remove them, and can refuse this detection in Settings › Privacy: everything detected for you is then deleted. When your own app sends the game, its version counts.
 - **Team follow-up: points to work on, notes, resources, session agendas, your optional opinion on the week (a 1 to 5 rating and a word), and whether you opened the agenda and viewed the resources to watch before a session** — when: If your coach uses team follow-up — why: Prepare sessions and track the team's progress. The group's coach and staff see **by name** who opened the agenda and viewed the resources (attendance). Your opinion on the week stays private: the staff only see an anonymous summary (average and words, without names).
@@ -57,6 +59,7 @@ For a tournament's opposing players, who may not have an Ascend account, the leg
 - **The Ascend browser extension** reads only the tab you ask it to read, when you click, and passes the result to the application installed on your computer. It has no access to any other site or tab, sends nothing to Ascend or anyone, and drops e-mail addresses and phone numbers shown on the page. Nothing is saved in the group before the staff confirms.
 - **Debrief audio**: transcription is done by a model running on your PC.
 - Personal Discord webhooks and per-PC settings (recording folder, quality, appearance).
+- **Draft exports** (PDF, CSV and `.ascdraft` files) are saved where you choose. They contain no account or group identifier and no room link. Opening a `.ascdraft` shows it without sending anything, unless you choose to save it to the group's journal.
 
 ## 4a. YouTube (if you connect it)
 
@@ -72,15 +75,16 @@ For a tournament's opposing players, who may not have an Ascend account, the leg
 - **Your teammates** see the team data (schedule, scrims, drafts, published champion pools, meeting attendance, session feedback, weekly awards). They do not see your personal reviews (notes, micro-review answers), **except in the Team lab**: your mistakes in games played by at least 5 roster players, without notes, while you share your reviews with the group (see the next line).
 - **The Team lab** (your mistakes in games played together, from your app or a teammate's) is seen by the team's starters and subs and its staff (owner, coach, analyst, manager), only while you share your reviews with that group. Trial players and other members do not see it. Only you can correct or remove what a teammate detected for you.
 - **Group members** see the team's tournaments, including imported opposing rosters, never outside the group.
+- **The draft room** is seen by anyone who has one of its links, even without an account: team names, nickname and position of your team's players, champions and results. The draft journal, stats and preparation stay in the group.
 - **Your player profile** (trophy room, tournaments played and your tournament and scrim stats, all teams together: champion, role, result, KDA, CS, damage, vision, MVP score of each game) is seen by you, by the members and staff of the groups you belong to, and by every signed-in user only if you turn on « Public profile » (off by default). These stats hold only your own figures, never the other players' of the game; whoever sees your profile also sees the names of your groups, of the tournaments and of the opposing teams, and the scores of your matches already played.
 - **Replays of team session games (off by default).** If a session's responsible turns on the automatic download, the replay (.rofl) of each game of that session is sent as it is to our servers. It holds the in-game names (Riot ID) of the 10 players of the game, **opponents included**. Who sees it, while they are members of the group: the group's session managers (owner, head coach, manager, captain), the assistant coaches and that session's responsibles. When a coach records their review of a replay (their screen and mic), that recording stays on their PC; it only leaves it if they publish it on YouTube themselves (§ 4 bis).
-- **Without signing in**: anyone who has a shared report link, the calendar subscription address or the team logo's address. The staff can revoke the first two at any time.
+- **Without signing in**: anyone who has a shared report link, the calendar subscription address, a draft room link or the team logo's address. The staff can revoke the first three at any time; a draft room's links also stop working 24 hours after the last game.
 - You can leave a group or withdraw sharing at any time; access stops immediately.
 
 ## 6. Hosting providers and recipients
 
-- **Supabase**: accounts, sync, backups, group features, team logos, shared reports, calendars and team session replays. Hosted in the European Union / Switzerland (Zurich region).
-- **Cloudflare**: Riot Games API relay, reading public tournament pages (Leamateur, Toornament) when the staff imports a tournament from its link, web app, Discord bot and this website (global network).
+- **Supabase**: accounts, sync, backups, group features, team logos, shared reports, calendars, team session replays, draft series and journal. Hosted in the European Union / Switzerland (Zurich region).
+- **Cloudflare**: Riot Games API relay, reading public tournament pages (Leamateur, Toornament) when the staff imports a tournament from its link, web app, draft room (draft.asc3nd.app), Discord bot and this website (global network).
 - **Riot Games**: receives the necessary API requests, under its own privacy policy.
 - **Discord**: only if you use that integration.
 - **YouTube (Google)**: only if you connect YouTube and publish a video there (§ 4a).
@@ -99,6 +103,10 @@ No data is sold or used for advertising. This website uses no cookies, no analyt
 - Account, synced data and group data: until you delete your account.
 - Team lab: 120 days after the game. Also deleted when you stop sharing your reviews with the group or leave it; the mistakes your teammates detected for you are deleted as soon as you refuse this detection. When a player leaves the group, the mistakes their app had detected for others are deleted.
 - Account created with a team's link whose e-mail address is never confirmed: deleted automatically 24 hours after sign-up, with its reserved seat.
+- Account created with a team's link and confirmed while the team was full: deleted about 24 hours after confirmation, unless it has joined a group or obtained other beta access in the meantime.
+- Draft room (Cloudflare server): erased 7 days after the series ends, or 7 days after it opens if it never ends. Its opponent and spectator links stop working 24 hours after the last game.
+- Draft series left open (never finished): erased 7 days after the later of their scheduled time and their opening, with their links. A deleted event erases its series and links at once.
+- Finished draft series, journal, stats, preparations, answers and compositions: kept as the team's history, until the staff deletes them or the group is deleted.
 - Log of the administrator's accesses (group, role, date and time): 12 months, then deleted.
 - Encrypted IP fingerprint of invite code or invite link attempts: 30 days, then deleted.
 - Wellbeing check-ins: until you withdraw your consent or delete your account.
@@ -135,7 +143,7 @@ Encrypted connections (HTTPS), desktop session protected by the Windows keychain
 
 ## 11. Changes
 
-This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.7 is one: it will be announced in the app the first time you open it after its publication.
+This policy may change with the application. Significant changes will be announced in the app before they apply. Version 0.8 is one: it will be announced in the app the first time you open it after its publication.
 
 ## Riot Games notice
 

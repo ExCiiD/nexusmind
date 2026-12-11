@@ -35,7 +35,7 @@ Accounts that break these rules may be suspended or deleted.
 
 - A group's creator and staff manage its members, roles and invitations.
 - Each member decides what they share with the group; sharing can be withdrawn at any time.
-- Content posted in a group (comments, schedule, drafts, announcements) remains the responsibility of its author and is visible to the relevant members.
+- Content posted in a group (comments, schedule, drafts) remains the responsibility of its author and is visible to the relevant members.
 - What you post in a group (comments, feedback, logos) must respect the other members. The group's staff can remove it.
 - Staff who create a report link or a calendar address are responsible for sharing them; these links give access, without signing in, to the information they contain, including player names.
 

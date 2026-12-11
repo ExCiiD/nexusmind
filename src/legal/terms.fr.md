@@ -35,7 +35,7 @@ Un compte qui enfreint ces règles peut être suspendu ou supprimé.
 
 - Le créateur d'un groupe et son staff gèrent les membres, les rôles et les invitations.
 - Chaque membre décide de ce qu'il partage avec le groupe ; ce partage se retire à tout moment.
-- Les contenus publiés dans un groupe (commentaires, planning, drafts, annonces) restent la responsabilité de leur auteur et sont visibles des membres concernés.
+- Les contenus publiés dans un groupe (commentaires, planning, drafts) restent la responsabilité de leur auteur et sont visibles des membres concernés.
 - Ce que vous publiez dans un groupe (commentaires, retours, logos) doit respecter les autres membres. Le staff du groupe peut le supprimer.
 - Le staff qui crée un lien de rapport ou une adresse de calendrier est responsable de leur diffusion ; ces liens donnent accès sans connexion aux informations qu'ils contiennent, y compris les noms des joueurs.
 
