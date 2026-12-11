@@ -4,6 +4,14 @@
 
 _Dernière mise à jour : 26/11/2026. Base : `main` = merge Electron 45 (`21ec218`), dernière version publiée 1.0.0-beta.23. Les statuts ont été revérifiés dans le code et dans git ce jour-là ; « non vérifié » = pas contrôlé._
 
+## 0. État au 11/12/2026 (passation Chief)
+
+- **Publié** : 2.0.0-beta.1 (10/12) puis **2.0.0-beta.2** (11/12), pre-releases GitHub avec auto-update. Build depuis le dépôt principal propre (le worktree `nm-release-41` à jonction perdait des dépendances : voir la mémoire « release from committed clean code »). Contrôle obligatoire de `app.asar` avant publication.
+- **Base de production** : toutes les migrations du repo appliquées jusqu'à `20261211140100` (sauf `20261210234700_team_rofl_purge_on`, à faire avec l'activation des replays .rofl). Purges actives : rosters adverses 6 mois, scouting 1 mois, comptes non confirmés des liens d'équipe (horaire), tentatives d'invitation 30 jours ; alertes bien-être actives. Hotfix `notification_type_ownership_fix` (10/12).
+- **Services** : proxy Riot (route /bracket), bot Discord (carte plein cadre), site asc3nd.app (vitrine v3, politique 0.7 du 11/12), Edge `redeem-invite` v7 / `redeem-invite-link` v3. YouTube : app vérifiée par Google (03/12), quota 100 envois/jour, alerte à 80 % créée. VirusTotal installeur beta.1 : 0/60.
+- **v2.0 contient** : Tournois v2, Planning en page, refonte Management, XP staff serveur, MVP d'équipe et cadres partagés, cartes de tournoi, bien-être sur le planning, profil compétitif, Stats collectives v2 (Récap, Parties, Joueurs, Fiche joueur, Objectifs, heatmaps, KPI suivis), sessions d'équipe non planifiées, review envoyée au coach (relais YouTube https), Mon plan en onglets + bilan perso + réévaluation, Fiches matchup (runes, timings, 2e écran, export), affichage des inputs (opt-in), replays .rofl d'équipe (opt-in), micro traité, « Annuler » partout, Aide + tutoriel.
+- **beta.2 ajoute** : lien d'équipe créé par l'admin (rôle choisi à l'inscription, 5 titulaires / 7 joueurs / 3 staff, coach owner), DevAdmin « essai à blanc » (MFA, sans bien-être), correctifs inscription, Labo d'équipe sur tout le roster, rôles de pool partagés, correctifs gold nashor/ancestral, heatmaps, Empreinte d'équipe, onglets encadrés, fonds réexportés, Fiches matchup (page d'édition, sorts, variantes, items), nouvelle Aide.
+- **Ouvert** : voir `INBOX.md` (11/12) et `DECISIONS_EN_ATTENTE.md`. Sessions gardées : Cyber, revue UX (phase 2 en attente des décisions).
 ---
 
 ## 1. Vision
