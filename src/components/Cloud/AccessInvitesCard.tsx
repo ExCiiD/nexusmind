@@ -35,6 +35,8 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
   const [busy, setBusy] = useState(false)
   const [links, setLinks] = useState<AccessInviteLink[]>([])
   const [linkBusy, setLinkBusy] = useState(false)
+  // Cyber AR2: codes and links need the second factor, which only the desktop app can set up (cloudOpenWeb is desktop only).
+  const webOnly = !window.api.cloudOpenWeb
 
   const refresh = useCallback(async () => {
     const isAdmin = await window.api.accessIsAdmin().catch(() => false)
@@ -67,7 +69,8 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
       await copy(code)
       await refresh()
     } catch (err) {
-      toast({ title: t('cloud.errors.title'), description: (err as Error).message, variant: 'destructive' })
+      const msg = (err as Error).message
+      toast({ title: /MFA_REQUIRED/.test(msg) ? t('access.mfaRequired') : t('cloud.errors.title'), description: /MFA_REQUIRED/.test(msg) ? undefined : msg, variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -85,7 +88,8 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
       await refresh()
     } catch (err) {
       const msg = (err as Error).message
-      toast({ title: /INVITE_LINK_QUOTA/.test(msg) ? t('access.link.quota') : t('cloud.errors.title'), description: /INVITE_LINK_QUOTA/.test(msg) ? undefined : msg, variant: 'destructive' })
+      const known = /INVITE_LINK_QUOTA|MFA_REQUIRED/.test(msg)
+      toast({ title: /MFA_REQUIRED/.test(msg) ? t('access.mfaRequired') : /INVITE_LINK_QUOTA/.test(msg) ? t('access.link.quota') : t('cloud.errors.title'), description: known ? undefined : msg, variant: 'destructive' })
     } finally {
       setLinkBusy(false)
     }
@@ -112,7 +116,7 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Audit 10/12: the two fields on their own row (the buttons beside them squeezed them to ~80 px). */}
-        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!busy) create() }}>
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!busy && !webOnly) create() }}>
           <div className="min-w-0 space-y-1">
             <Label htmlFor="invite-email">{t('access.emailLabel')}</Label>
             <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('access.emailPlaceholder')} />
@@ -122,18 +126,19 @@ export function AccessInvitesCard({ webUrl }: { webUrl?: string }) {
             <Input id="invite-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('access.notePlaceholder')} />
           </div>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button type="submit" disabled={busy} className="gap-2">
+            <Button type="submit" disabled={busy || webOnly} className="gap-2">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               {t('access.create')}
             </Button>
             {window.api.accessCreateInviteLink && (
-              <Button type="button" variant="outline" disabled={linkBusy} className="gap-2" onClick={() => { void createLink() }}>
+              <Button type="button" variant="outline" disabled={linkBusy || webOnly} className="gap-2" onClick={() => { void createLink() }}>
                 {linkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
                 {t('access.link.create')}
               </Button>
             )}
           </div>
         </form>
+        {webOnly && <p className="text-xs font-semibold text-hextech-gold" data-testid="access-desktop-only">{t('access.desktopOnly')}</p>}
         <p className="text-xs text-hextech-text-dim">{t('access.rules')}</p>
         {window.api.accessCreateInviteLink && <p className="text-xs text-hextech-text-dim">{t('access.link.rules')}</p>}
 

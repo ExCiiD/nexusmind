@@ -350,7 +350,8 @@ export async function createAccessInvite(
     p_max_uses: opts.maxUses ?? 1,
     p_note: opts.note?.trim() || null,
   })
-  if (error) throw new Error(/forbidden/i.test(error.message) || error.code === '42501' ? 'FORBIDDEN' : error.message)
+  // Cyber AR2: codes and links need the second factor (aal2), set up in the DevAdmin view.
+  if (error) throw new Error(/MFA_REQUIRED/.test(error.message) ? 'MFA_REQUIRED' : /forbidden/i.test(error.message) || error.code === '42501' ? 'FORBIDDEN' : error.message)
   return data as string
 }
 
@@ -395,6 +396,7 @@ export function inviteLinkStatus(l: AccessInviteLink, now = Date.now()): 'revoke
 export async function createAccessInviteLink(sb: SupabaseClient, opts: { note?: string | null; days?: number } = {}): Promise<string> {
   const { data, error } = await sb.rpc('create_access_invite_link', { p_note: opts.note?.trim() || null, p_days: opts.days ?? 14 })
   if (error) {
+    if (/MFA_REQUIRED/.test(error.message)) throw new Error('MFA_REQUIRED')
     if (/forbidden/i.test(error.message) || error.code === '42501') throw new Error('FORBIDDEN')
     if (/quota/i.test(error.message)) throw new Error('INVITE_LINK_QUOTA')
     throw new Error(error.message)

@@ -10,10 +10,11 @@ import { DEVADMIN_ROLES, type DevAdminGroup, type DevAdminLogEntry, type DevAdmi
 import { openDevAdminView, useDevAdminStore } from '@/lib/devadminStore'
 import { MfaGate } from './MfaGate'
 import { TeamLinksTab } from './TeamLinksTab'
+import { AccessRequestsTab } from './AccessRequestsTab'
 import { FramedTabs } from '@/components/ui/framed-tabs'
 import { cn } from '@/lib/utils'
 
-type DevAdminTab = 'views' | 'links'
+type DevAdminTab = 'views' | 'links' | 'requests'
 
 /**
  * 11/12/2026 (DECISIONS 10/12, « Compte DevAdmin »): app admins only. Pick a group and a role, then the whole app shows
@@ -74,13 +75,15 @@ export function DevAdminPage() {
     <div className="flex h-full min-h-0 flex-col gap-4 pt-2">
       <header className="flex flex-wrap items-baseline gap-x-3">
         <h1 className="flex items-center gap-2 font-condensed text-3xl font-extrabold text-ink-hi"><FlaskConical className="h-6 w-6 text-fatale" aria-hidden />{t('devAdmin.title')}</h1>
-        <p className="text-sm text-ink-low">{tab === 'views' ? t('devAdmin.subtitle') : t('devAdmin.teamLinks.subtitle')}</p>
-        {window.api.devAdminTeamLinks && (
+        <p className="text-sm text-ink-low">{tab === 'views' ? t('devAdmin.subtitle') : tab === 'links' ? t('devAdmin.teamLinks.subtitle') : t('devAdmin.accessRequests.subtitle')}</p>
+        {(window.api.devAdminTeamLinks || window.api.devAdminAccessRequests) && (
           <FramedTabs className="ml-auto self-center" label={t('devAdmin.title')} value={tab} onChange={setTab} testId="devadmin-tabs"
-            items={[{ id: 'views', label: t('devAdmin.tabs.views') }, { id: 'links', label: t('devAdmin.tabs.links') }]} />
+            items={[{ id: 'views' as const, label: t('devAdmin.tabs.views') },
+              ...(window.api.devAdminTeamLinks ? [{ id: 'links' as const, label: t('devAdmin.tabs.links') }] : []),
+              ...(window.api.devAdminAccessRequests ? [{ id: 'requests' as const, label: t('devAdmin.tabs.requests') }] : [])]} />
         )}
       </header>
-      {tab === 'links' ? <TeamLinksTab /> : (
+      {tab === 'links' ? <TeamLinksTab /> : tab === 'requests' ? <AccessRequestsTab /> : (
       <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[3fr_2fr] xl:items-start">
         <GamePanel title={t('devAdmin.groups', { count: groups.length })} icon={<Eye className="h-4 w-4" />} className="flex max-h-full min-h-0 flex-col gap-3">
           <div className="relative">
