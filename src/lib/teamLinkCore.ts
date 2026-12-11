@@ -4,8 +4,10 @@ import { inviteLinkUrl } from './accessCore'
 /**
  * 11/12/2026 (DECISIONS 10/12, last line; migration 20261211100000_group_invite_links): the team invite link. Only an
  * app admin (with the second factor, as for the DevAdmin view) creates one, for a NEW, EMPTY team the admin is not part
- * of. Each person signs up on the site's /invite page and picks a role; caps: 7 players (5 starters at most) and
- * 3 staff. The first coach to confirm owns the group (until then, the best-ranked arrival holds it provisionally).
+ * of. Each person signs up on the site's /invite page and picks a role; caps (since 20261212100100, DECISIONS 11/12):
+ * 8 players (5 starters, 3 subs) and 5 staff, read by the server on the group's own counts (members, guests, seats
+ * waiting), the owner never counted as staff. The first coach to confirm owns the group (until then, the best-ranked
+ * arrival holds it provisionally).
  * The admin sees, per team, the seats taken per role and whether the team has an owner; no names, no e-mails.
  */
 
@@ -41,8 +43,16 @@ export interface TeamLink {
   joined: RoleCounts
   /** Seats waiting for the address to be confirmed (24 h) or for the account (10 min); they count in the caps. */
   pending: RoleCounts
-  caps: { players: number; starters: number; staff: number }
+  caps: { players: number; starters: number; subs: number; staff: number }
+  /** The group's counts as the server sees them (20261212100100), null from an older server. */
+  counts: { players: number; starters: number; subs: number; staff: number } | null
+  /** The roles the server says are full, null from an older server. */
+  full: Record<TeamLinkRole, boolean> | null
+  /** The quotas the team is over (a team over its caps takes no one), empty from an older server. */
+  overLimit: string[]
 }
+
+const num = (v: unknown, d = 0): number => { const n = Number(v); return Number.isFinite(n) ? n : d }
 
 const counts = (v: unknown): RoleCounts => {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
@@ -62,6 +72,8 @@ export async function listTeamLinks(sb: SupabaseClient): Promise<TeamLink[]> {
   if (error) fail(error)
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
     const caps = (r.caps ?? {}) as Record<string, unknown>
+    const c = r.counts && typeof r.counts === 'object' ? r.counts as Record<string, unknown> : null
+    const f = r.full && typeof r.full === 'object' ? r.full as Record<string, unknown> : null
     return {
       groupId: String(r.groupId), name: String(r.name ?? ''), active: r.active === true, revoked: r.revoked === true,
       expiresAt: String(r.expiresAt ?? ''), createdAt: String(r.createdAt ?? ''), hasOwner: r.hasOwner === true,
@@ -71,7 +83,10 @@ export async function listTeamLinks(sb: SupabaseClient): Promise<TeamLink[]> {
         picked: (TEAM_LINK_ROLES as readonly unknown[]).includes(m.picked) ? m.picked as TeamLinkRole : null,
         roles: Array.isArray(m.roles) ? (m.roles as unknown[]).map(String) : [], isOwner: m.isOwner === true,
       })),
-      caps: { players: Number(caps.players ?? 7), starters: Number(caps.starters ?? 5), staff: Number(caps.staff ?? 3) },
+      caps: { players: num(caps.players, 8), starters: num(caps.starters, 5), subs: num(caps.subs, 3), staff: num(caps.staff, 5) },
+      counts: c ? { players: num(c.players), starters: num(c.starters), subs: num(c.subs), staff: num(c.staff) } : null,
+      full: f ? Object.fromEntries(TEAM_LINK_ROLES.map((role) => [role, f[role] === true])) as Record<TeamLinkRole, boolean> : null,
+      overLimit: Array.isArray(r.overLimit) ? (r.overLimit as unknown[]).map(String) : [],
     }
   })
 }
@@ -117,14 +132,18 @@ export async function removeTeamLinkSeat(sb: SupabaseClient, groupId: string, us
 /** Cyber TA1: a link lasts 3 to 7 days (7 by default). */
 export const TEAM_LINK_DAYS = [3, 5, 7] as const
 
-/** Live seats per family (joined + waiting), and which roles are full: the server's rule, for the screen. */
-export function teamLinkUsage(l: Pick<TeamLink, 'joined' | 'pending' | 'caps'>) {
+/** Live seats per family and which roles are full, for the screen. The server's counts (the whole group: members,
+ *  guests, seats waiting, the owner never as staff) win. Without them (older server), the link's own seats. */
+export function teamLinkUsage(l: Pick<TeamLink, 'joined' | 'pending' | 'caps'> & Partial<Pick<TeamLink, 'counts' | 'full'>>) {
   const taken = (r: TeamLinkRole) => l.joined[r] + l.pending[r]
-  const players = taken('starter') + taken('sub')
-  const staff = TEAM_LINK_STAFF.reduce((n, r) => n + taken(r), 0)
-  const full: Record<TeamLinkRole, boolean> = {
+  const players = l.counts?.players ?? taken('starter') + taken('sub')
+  const staff = l.counts?.staff ?? TEAM_LINK_STAFF.reduce((n, r) => n + taken(r), 0)
+  const starters = l.counts?.starters ?? taken('starter')
+  const subs = l.counts?.subs ?? taken('sub')
+  const full: Record<TeamLinkRole, boolean> = l.full ?? {
     coach: staff >= l.caps.staff, manager: staff >= l.caps.staff, analyst: staff >= l.caps.staff,
-    starter: players >= l.caps.players || taken('starter') >= l.caps.starters, sub: players >= l.caps.players,
+    starter: players >= l.caps.players || starters >= l.caps.starters,
+    sub: players >= l.caps.players || subs >= l.caps.subs,
   }
   return { taken, players, staff, full }
 }

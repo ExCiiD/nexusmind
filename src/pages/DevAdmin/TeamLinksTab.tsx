@@ -26,7 +26,8 @@ const errorKey = (err: unknown): string => {
 /**
  * 11/12/2026 (DECISIONS 10/12, last line): the team invite links, in the DevAdmin area. The admin creates a NEW, EMPTY
  * team and its link (the admin is never a member), copies the link (shown once), then follows the seats per role:
- * 7 players (5 starters at most) and 3 staff, a waiting seat (address not confirmed yet) counted too. A new link
+ * 8 players (5 starters, 3 subs) and 5 staff since 20261212100100, read from the server's counts of the whole group
+ * (members, guests, a waiting seat whose address is not confirmed yet), the owner never as staff. A new link
  * replaces the old one; revoke closes it. Nothing here while a DevAdmin view is open (read-only).
  */
 export function TeamLinksTab() {

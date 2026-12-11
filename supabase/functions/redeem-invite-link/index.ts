@@ -10,8 +10,9 @@
 // the e-mail or the password.
 // 11/12/2026 (20261211100000, DECISIONS 10/12 last line): a TEAM invite link (made by an app admin for a new, empty
 // team) goes through here too: same page, same account (e-mail + password, no beta access code), plus the role picked
-// (coach, starter, sub, manager, analyst). Its seat is claimed for that role (claim_group_invite_link: 7 players of
-// whom 5 starters, 3 staff, counted under a lock), given back if the account cannot be created. A full role answers
+// (coach, starter, sub, manager, analyst). Its seat is claimed for that role (claim_group_invite_link: since
+// 20261212100100, 8 players of whom 5 starters and 3 subs, 5 staff, the owner's seat not counted as staff, counted
+// under a lock on the group's own counts), given back if the account cannot be created. A full role answers
 // role_full, a team link without a role role_required. Cyber GI2: that account is created UNCONFIRMED and the e-mail
 // code is sent; its seat binds (in the team with its role; the first coach owns it) only once the address is confirmed
 // (trigger on auth.users, at most 24 h). A single link's account is recorded as having the beta access (GI1, in
