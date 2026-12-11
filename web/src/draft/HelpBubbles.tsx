@@ -22,7 +22,17 @@ const COUNTER_H = 28
 /** The replies bubble lives next to the opponent's portraits; the others in the margin of our column. */
 export const columnOf = (b: Bubble): Team => (b.id.startsWith('replies:') ? 'B' : 'A')
 
-interface Zone { top: number; height: number; anchorTop: number; anchorH: number; runTop: number; runH: number }
+interface Zone { top: number; height: number; anchorTop: number; anchorH: number; runTop: number; runH: number; ends: string }
+
+/**
+ * Audit beta.3 (rule: a bubble or a pill never covers anything, and nothing covers it): the stack of bubbles hides the
+ * empty cards it sits on WHOLE, never half of one. Its height is the bottom of the first trailing card that holds it all;
+ * the cards below stay visible. Pure.
+ */
+export function coverHeight(ends: readonly number[], content: number, margin: number): number {
+  const end = ends.find((e) => e >= content - 0.5)
+  return end === undefined ? margin : Math.min(end, margin)
+}
 
 /** Measures the free margin of a `.picks` column: the trailing empty cards, the card to anchor a pill on, the largest run without the current card. */
 function measure(box: HTMLElement): Zone {
@@ -47,7 +57,9 @@ function measure(box: HTMLElement): Zone {
     else { start ??= s; last = s }
   }
   close()
-  return { top, height: Math.max(0, box.clientHeight - top), anchorTop: anchor?.offsetTop ?? 0, anchorH: anchor?.offsetHeight ?? 0, runTop: run.top, runH: run.h }
+  // The bottom of each trailing empty card, from the margin's top: the stack covers whole cards only (audit beta.3).
+  const ends = trailing.map((s) => s.offsetTop + s.offsetHeight - top).join(',')
+  return { top, height: Math.max(0, box.clientHeight - top), anchorTop: anchor?.offsetTop ?? 0, anchorH: anchor?.offsetHeight ?? 0, runTop: run.top, runH: run.h, ends }
 }
 
 export function HelpZone({ team, assets }: { team: Team; assets: Assets }) {
@@ -68,7 +80,7 @@ export function HelpZone({ team, assets }: { team: Team; assets: Assets }) {
     const run = () => {
       setZone((z) => {
         const n = measure(box)
-        return z && z.top === n.top && z.height === n.height && z.anchorTop === n.anchorTop && z.anchorH === n.anchorH && z.runTop === n.runTop && z.runH === n.runH ? z : n
+        return z && z.top === n.top && z.height === n.height && z.anchorTop === n.anchorTop && z.anchorH === n.anchorH && z.runTop === n.runTop && z.runH === n.runH && z.ends === n.ends ? z : n
       })
       // the natural height of each bubble (an invisible copy), to decide how many fit in the margin
       const hs = ghost.current ? [...ghost.current.children].map((e) => (e as HTMLElement).offsetHeight) : []
@@ -90,14 +102,15 @@ export function HelpZone({ team, assets }: { team: Team; assets: Assets }) {
   const reserve = counter ? COUNTER_H + GAP : 0
   const ready = !!zone && nat.length === mine.length
   const expanded: number[] = []
+  let used = 0
   if (ready && zone.height >= MIN_BUBBLE + reserve) {
-    let used = 0
     mine.forEach((_, i) => {
       const h = Math.max(MIN_BUBBLE, nat[i])
       if (i === 0) { expanded.push(0); used = Math.min(h, zone.height - reserve) }
       else if (expanded.length === i && used + GAP + h <= zone.height - reserve) { expanded.push(i); used += GAP + h }
     })
   }
+  const cover = zone ? coverHeight(zone.ends ? zone.ends.split(',').map(Number) : [], used + reserve, zone.height) : 0
   const folded = mine.filter((_, i) => !expanded.includes(i))
   const pillCounter = counter && expanded.length === 0
   const openBubble = folded.find((b) => b.id === open) ?? null
@@ -111,8 +124,8 @@ export function HelpZone({ team, assets }: { team: Team; assets: Assets }) {
         </div>
       </div>
       {zone && expanded.length > 0 && (
-        <div className="hz" style={{ top: zone.top, height: zone.height }}>
-          {expanded.map((i) => <BubbleView key={mine[i].id} b={mine[i]} assets={assets} api={api} point={team === 'B'} maxH={i === 0 ? Math.min(Math.max(MIN_BUBBLE, nat[0]), zone.height - reserve) : nat[i]} />)}
+        <div className="hz stack" style={{ top: zone.top, height: cover }}>
+          {expanded.map((i) => <BubbleView key={mine[i].id} b={mine[i]} assets={assets} api={api} point={team === 'B'} maxH={i === 0 ? Math.min(Math.max(MIN_BUBBLE, nat[0]), cover - reserve) : nat[i]} />)}
           {counter && <Counter api={api} />}
         </div>
       )}

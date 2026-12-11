@@ -6,6 +6,9 @@
 .dr .hz > * { pointer-events: auto; }
 .dr .hz.pills { flex-direction: column; align-items: flex-end; justify-content: center; padding-right: 8px; gap: 4px; left: auto; width: auto; right: 0; }
 .dr .hz.unfold { z-index: 9; }
+/* audit beta.3: the stack hides the empty cards it sits on, whole (its height ends at a card's bottom, HelpBubbles.tsx coverHeight),
+   so no « En attente » or slot number shows half under a bubble or the « +N aides » pill */
+.dr .hz.stack { background: var(--ground); }
 
 .dr .hb { --t: var(--accent); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; background: rgba(14,17,24,.97); border: 1px solid var(--t); border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: hb-in 140ms ease-out 1 both; position: relative; overflow: hidden; }
 .dr .hb.still { animation: none; }
