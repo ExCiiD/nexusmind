@@ -88,7 +88,7 @@ export function TimingRow({ value, onChange, onRemove, items }: {
             onChange={(n) => onChange({ ...value, level: n, at: `lvl ${n}`, endLevel: value.endLevel != null && value.endLevel <= n ? Math.min(MAX_LEVEL, n + 1) : value.endLevel })} />
         )}
         {value.kind === 'item' && (
-          <div className="relative min-w-[180px] flex-1">
+          <div className="relative min-w-[120px] flex-1">
             {item && !query ? (
               <button type="button" onClick={() => setQuery(item.name)} className="flex h-8 w-full items-center gap-2 rounded-md border border-rule-strong bg-ground/60 px-2 text-left text-sm font-semibold text-ink-hi">
                 <img src={item.icon} alt="" width={20} height={20} className="rounded" />{item.name}

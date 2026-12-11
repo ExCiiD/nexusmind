@@ -21,6 +21,7 @@ import { GuideLinks, SkillOrderGrid } from './LaneExtras'
 import { BuildField, SummonerPicker } from './IconText'
 import { VERDICT_VAR } from './verdict'
 import { ItemSlotPicker } from './ItemSlotPicker'
+import { MatchupTile } from './MatchupTile'
 import type { ItemClass } from '@/lib/matchupIconsCore'
 
 type Tab = 'recap' | 'build' | 'timings' | 'wincon'
@@ -123,15 +124,40 @@ export function MatchupEditor({ champion, lane, opponent, opponentName, champion
   }
 
   const L = MATCHUP_LIMITS
-  const area = (k: 'trades' | 'patterns' | 'watch' | 'abuse' | 'never' | 'general', max: number, rows = 4, grow = false) => (
-    <label className={cn('flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-low', grow && 'xl:min-h-0 xl:flex-1')}>
+  /**
+   * A text field sized to what is written (DECISIONS 11/12: « on ne voit quasiment que ça »): one line empty, grows with
+   * the text up to ten lines, then scrolls. Empty room is filled by the layout, never by a stretched field.
+   */
+  const area = (k: 'trades' | 'patterns' | 'watch' | 'abuse' | 'never' | 'general', max: number) => (
+    <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-low">
       {t(`matchups.field.${k}`)}
-      <Textarea value={c[k]} maxLength={max} rows={rows} onChange={(e) => set(k, e.target.value)} placeholder={t(`matchups.placeholder.${k}`)}
-        className={cn('resize-none text-sm font-normal normal-case tracking-normal', grow && 'xl:min-h-[96px] xl:flex-1')} />
+      <Textarea value={c[k]} maxLength={max} rows={2} onChange={(e) => set(k, e.target.value)} placeholder={t(`matchups.placeholder.${k}`)}
+        className="min-h-[38px] max-h-[14rem] resize-none overflow-y-auto text-sm font-normal normal-case tracking-normal [field-sizing:content]" data-testid={`area-${k}`} />
     </label>
   )
-  /** A column card; from 1280 px it takes the step's full height (audit beta.2: no empty band under the cards). */
-  const col = 'flex min-w-0 flex-col gap-3 rounded-xl border border-rule bg-surface/40 p-3 xl:h-full xl:min-h-0'
+  /** A card of the sheet, as tall as its content. */
+  const col = 'flex min-w-0 flex-col gap-3 rounded-xl border border-rule bg-surface/40 p-3'
+  const draft: MatchupRow = { id: row?.id ?? 'draft', champion, lane, opponent, verdict, runePageId: pageId, content: c, updatedAt: row?.updatedAt ?? '' }
+  /** User 11/12: the board's real tile, drawn from the draft as fields change, with what feeds which part. */
+  const preview = (
+    <section className={col} data-testid="sheet-tile-preview">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h4 className="text-[11px] font-bold uppercase tracking-wider text-brand">{t('matchups.tilePreview.title')}</h4>
+        <span className="ml-auto text-[11px] text-ink-low">{t('matchups.tilePreview.live')}</span>
+      </div>
+      <div className="grid items-center gap-x-4 gap-y-3 sm:grid-cols-[minmax(232px,280px)_minmax(0,1fr)]">
+        <MatchupTile row={draft} name={opponentName} page={used?.page} index={index} onOpen={() => {}} preview />
+        <dl className="grid content-center gap-1 text-xs">
+          {(['recap', 'verdict', 'runes', 'core', 'edges', 'timings', 'fill'] as const).map((k) => (
+            <div key={k} className="flex min-w-0 flex-wrap gap-x-1.5">
+              <dt className="font-semibold text-brand">{t(`matchups.tilePreview.legend.${k}.field`)}</dt>
+              <dd className="text-ink"><span aria-hidden className="text-ink-low">→ </span>{t(`matchups.tilePreview.legend.${k}.part`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
   const label = (s: string) => <span className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{s}</span>
 
   const runes = (
@@ -231,8 +257,10 @@ export function MatchupEditor({ champion, lane, opponent, opponentName, champion
       {/* key: each tab opens at its top. */}
       <div key={tab} className="relative min-h-0 flex-1 overflow-y-auto pr-1">
         {tab === 'recap' && (
-          <div className="grid gap-3 xl:min-h-full xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[auto_minmax(140px,1fr)]">
-            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-rule bg-surface/40 p-3">
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            {/* Left: the essentials, then the live tile they draw. Right: the runes, then the general notes. */}
+            <div className="flex min-w-0 flex-col gap-3">
+            <div className={col}>
               {prefilledFrom && (
                 <p className="flex flex-wrap items-center gap-2 rounded-md border border-series-teal/50 bg-series-teal/10 px-2.5 py-1.5 text-xs text-ink-hi" data-testid="sheet-prefilled">
                   <ChampIcon championKey={prefilledFrom} size={18} />{t('matchups.prefill.note', { name: prefilledFrom })}
@@ -258,35 +286,46 @@ export function MatchupEditor({ champion, lane, opponent, opponentName, champion
               </div>
               <SummonerPicker label={t('matchups.field.summoners')} picks={c.summonerPicks} text={c.summoners} onChange={(p, text) => setC((x) => ({ ...x, summonerPicks: p, summoners: text }))} />
             </div>
-            {runes}
-            {/* Under both cards: the general notes take the rest of the height. */}
-            <div className={cn(col, 'xl:col-span-2')}>{area('general', L.text, 3, true)}</div>
+            {preview}
+            </div>
+            <div className="flex min-w-0 flex-col gap-3">
+              {runes}
+              <div className={col}>{area('general', L.text)}</div>
+            </div>
           </div>
         )}
 
         {tab === 'build' && (
-          <div className="grid gap-3 xl:h-full xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <div className={cn(col, 'xl:overflow-y-auto')}>
-              {(['start', 'firstBack', 'core'] as const).map((k) => (
-                <ItemSlotPicker key={k} slot={k} label={t(`matchups.field.build_${k}`)} ids={c.buildItems[k]} text={c.build[k]} defaultClass={itemClass}
-                  onChange={(ids, text) => setC((x) => ({ ...x, buildItems: { ...x.buildItems, [k]: ids }, build: { ...x.build, [k]: text } }))} />
-              ))}
-            </div>
-            <div className={col}>
-              <BuildField label={t('matchups.field.build_situational')} value={c.build.situational} placeholder={t('matchups.placeholder.build_situational')}
-                onChange={(v) => set('build', { ...c.build, situational: v })} />
-              <SkillOrderGrid value={c.skillOrder} onChange={(v) => set('skillOrder', v)} />
-              {area('trades', L.text, 4, true)}
-            </div>
+          // Two columns of item fields: the start and the first reset, then the core and the situational items.
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            {([['start', 'firstBack'], ['core']] as const).map((slots, colIndex) => (
+              <div key={colIndex} className="flex min-w-0 flex-col gap-3">
+                {slots.map((k) => (
+                  <ItemSlotPicker key={k} slot={k} label={t(`matchups.field.build_${k}`)} ids={c.buildItems[k]} text={c.build[k]} defaultClass={itemClass}
+                    onChange={(ids, text) => setC((x) => ({ ...x, buildItems: { ...x.buildItems, [k]: ids }, build: { ...x.build, [k]: text } }))} />
+                ))}
+                {colIndex === 1 && (
+                  <div className="rounded-lg border border-rule bg-surface/50 p-3">
+                    <BuildField label={t('matchups.field.build_situational')} value={c.build.situational} placeholder={t('matchups.placeholder.build_situational')}
+                      onChange={(v) => set('build', { ...c.build, situational: v })} />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
 
         {tab === 'timings' && (
-          <div className="grid gap-3 xl:h-full xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-2">
-            <div className={col}>
-              {area('patterns', L.text, 6, true)}
+          // DECISIONS 11/12: the skill order and the trades live here, with the patterns; the strong timings beside them.
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-3">
+              <SkillOrderGrid value={c.skillOrder} onChange={(v) => set('skillOrder', v)} />
+              <div className={col}>
+                {area('trades', L.text)}
+                {area('patterns', L.text)}
+              </div>
             </div>
-            <div className={cn(col, 'gap-2 xl:overflow-y-auto')}>
+            <div className={cn(col, 'gap-2')}>
             <p className="text-xs text-ink-low">{t('matchups.timingsHint')}</p>
             <div className="grid gap-2 2xl:grid-cols-2">
               {c.timings.map((tm, i) => (
@@ -303,6 +342,8 @@ export function MatchupEditor({ champion, lane, opponent, opponentName, champion
         )}
 
         {tab === 'wincon' && (
+          // Two cards from 1280 px: the key spells and the guides; what to watch, abuse and never do, one under the other.
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className={col}>
             <section className="grid gap-1.5">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-low">{t('matchups.field.spells')}</h4>
@@ -323,12 +364,13 @@ export function MatchupEditor({ champion, lane, opponent, opponentName, champion
                 </Button>
               )}
             </section>
-            <div className="grid gap-3 md:grid-cols-3 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)]">
-              {area('watch', L.winconText, 6, true)}
-              {area('abuse', L.winconText, 6, true)}
-              {area('never', L.winconText, 6, true)}
-            </div>
             <GuideLinks value={c.guides} onChange={(v) => set('guides', v)} />
+          </div>
+          <div className={cn(col, 'md:grid md:grid-cols-3 md:items-start xl:flex xl:items-stretch')}>
+            {area('watch', L.winconText)}
+            {area('abuse', L.winconText)}
+            {area('never', L.winconText)}
+          </div>
           </div>
         )}
       </div>

@@ -107,9 +107,9 @@ export function summonerKeysFromText(text: string, spells: readonly IconSpell[])
   return keys.slice(0, 4)
 }
 
-// ── Item classes and tiers (Chief 10/12: filters bruiser / tank / adc / ap / supp in the item picker) ───────────────
+// ── Item classes and tiers (Chief 10/12: class filters in the item picker; user 11/12: + « Assassin », one filter per item) ──
 
-export const ITEM_CLASSES = ['bruiser', 'tank', 'adc', 'ap', 'supp'] as const
+export const ITEM_CLASSES = ['bruiser', 'assassin', 'tank', 'adc', 'ap', 'supp'] as const
 export type ItemClass = (typeof ITEM_CLASSES)[number]
 export const ITEM_TIERS = ['starter', 'component', 'boots', 'complete'] as const
 export type ItemTier = (typeof ITEM_TIERS)[number]
@@ -118,28 +118,40 @@ export type ItemTier = (typeof ITEM_TIERS)[number]
 export interface PickItem { id: number; name: string; tags: readonly string[]; gold: number; from: boolean; into: boolean }
 
 /**
- * The classes an item suits, from its Data Dragon tags (an item may suit several, e.g. Statikk Shiv adc + ap, Locket tank
- * + supp; Swiftness boots suit all):
- *   supp — support quest items (GoldPer), mana-regen utility (with an aura, an active or haste) outside lane starters, resist auras;
- *   ap — ability power or magic penetration;
- *   adc — critical strike, attack speed with damage and no health, life steal with damage, attack-speed boots;
- *   tank — health / armor / magic resist without damage, ability power, crit, attack speed or mana regen; resist boots;
- *   bruiser — damage with health, resists, tenacity or haste (no crit), damage alone (lethality), Sheen-like on-hit haste,
- *             resist and haste boots, Doran's Shield.
+ * The one class an item belongs to (DECISIONS 11/12: « un item n'appartient qu'à un seul filtre » — Bloodthirster or
+ * Essence Reaver are ADC, not Bruiser too), read from its Data Dragon tags, first rule that matches:
+ *   neutral (null, listed under every class) — consumables, trinkets, jungle pets, basic stat components (Long Sword,
+ *         Amplifying Tome, Dark Seal…), boots without a class stat (Swiftness, Lucidity), items without a stat tag;
+ *   boots — attack speed or life steal adc, magic penetration ap, armor / magic resist tank;
+ *   supp — support quest items (GoldPer), mana-regen utility (aura, active, haste or AP; no lane starter, no Mana stack),
+ *          resist auras with an active (Locket, Knight's Vow), resists with attack speed (Bandlepipes);
+ *   adc — critical strike; attack speed with damage and no health; damage with a Mana stack (Manamune); lane damage starters;
+ *   ap — ability power or magic penetration (no lethality);
+ *   adc — life steal with damage, no health and no haste (Bloodthirster, Mercurial); attack speed with life steal;
+ *   assassin — lethality (ArmorPenetration) with damage, no crit, not a health on-hit item (Black Cleaver stays bruiser);
+ *   bruiser — Doran's Shield-like lane sustain starters;
+ *   tank — health / armor / magic resist without damage, attack speed or on-hit haste;
+ *   bruiser — any other damage item, Sheen-like on-hit haste, attack speed with tenacity (Wit's End);
+ *   adc — attack speed alone.
  */
-export function itemClasses(it: Pick<PickItem, 'tags' | 'gold'>): ItemClass[] {
+export function itemClass(it: Pick<PickItem, 'tags' | 'from' | 'into'>): ItemClass | null {
   const has = (t: string) => it.tags.includes(t)
   const dmg = has('Damage'), hp = has('Health'), crit = has('CriticalStrike'), as = has('AttackSpeed'), ap = has('SpellDamage') || has('MagicPenetration')
-  const resist = has('Armor') || has('SpellBlock'), boots = has('Boots'), lane = has('Lane'), haste = has('AbilityHaste') || has('CooldownReduction')
-  const out = new Set<ItemClass>()
-  if (has('GoldPer') || (has('ManaRegen') && !lane && !dmg && !crit && (has('Aura') || has('Active') || haste || ap)) || (has('Aura') && resist)) out.add('supp')
-  if (ap) out.add('ap')
-  if (crit || (as && dmg && !hp) || (has('LifeSteal') && dmg) || (boots && as)) out.add('adc')
-  if ((hp || resist) && !dmg && !ap && !crit && !as && !has('ManaRegen') && !has('GoldPer')) out.add('tank')
-  if ((dmg && !crit && (hp || resist || has('Tenacity') || haste)) || (dmg && !crit && !as && !ap) || (has('OnHit') && haste && !as) || (boots && (resist || haste)) || (lane && hp && has('HealthRegen') && !dmg && !ap && !has('GoldPer'))) out.add('bruiser')
-  if (boots && haste) { out.add('ap'); out.add('supp') }
-  if (boots && !resist && !as && !haste && !ap) for (const c of ITEM_CLASSES) out.add(c)
-  return ITEM_CLASSES.filter((c) => out.has(c))
+  const resist = has('Armor') || has('SpellBlock'), lane = has('Lane'), haste = has('AbilityHaste') || has('CooldownReduction')
+  const ls = has('LifeSteal'), leth = has('ArmorPenetration'), onHit = has('OnHit')
+  if (has('Consumable') || has('Trinket') || (has('Jungle') && !dmg && !hp)) return null
+  if (!it.from && it.into && !has('GoldPer')) return null
+  if (has('Boots')) return as || ls ? 'adc' : ap ? 'ap' : resist ? 'tank' : null
+  if ((has('GoldPer') && !has('MagicPenetration')) || (has('ManaRegen') && !lane && !dmg && !crit && !has('Mana') && (has('Aura') || has('Active') || haste || ap)) || (has('Aura') && has('Active') && resist) || (resist && as && !dmg && !onHit)) return 'supp'
+  if (crit || (as && dmg && !hp) || (dmg && has('Mana') && !hp) || (lane && dmg && !haste && !ap)) return 'adc'
+  if (ap && !leth) return 'ap'
+  if ((ls && dmg && !hp && !haste) || (as && ls)) return 'adc'
+  if (leth && dmg && !(hp && onHit)) return 'assassin'
+  if (lane && hp && has('HealthRegen') && !dmg) return 'bruiser'
+  if ((hp || resist) && !dmg && !as && !(onHit && haste)) return 'tank'
+  if (dmg || (onHit && haste) || (as && has('Tenacity'))) return 'bruiser'
+  if (as) return 'adc'
+  return null
 }
 
 /** starter (lane / jungle starters, consumables), boots, component (builds into something), complete (the rest). */
@@ -158,15 +170,20 @@ export function filterItems<T extends PickItem>(items: readonly T[], f: { tier: 
   return items
     .filter((i) => !q || fold2(i.name).includes(q))
     .filter((i) => q || f.tier == null || itemTier(i) === f.tier)
-    .filter((i) => f.cls == null || itemClasses(i).includes(f.cls))
+    // One filter per item (DECISIONS 11/12): a classless starter, component or boots (Long Sword, potions, Lucidity)
+    // stays under every class while building; a classless complete item shows only without a class filter.
+    .filter((i) => { if (f.cls == null) return true; const c = itemClass(i); return c == null ? itemTier(i) !== 'complete' : c === f.cls })
     .sort((a, b) => a.gold - b.gold || a.name.localeCompare(b.name))
 }
 
-/** The class an item list opens on: the lane for adc / support, else the champion's first Data Dragon tag. */
+/**
+ * The class an item list opens on: the lane for adc / support, else the champion's first Data Dragon tag (an Assassin
+ * that is also a Mage, LeBlanc or Katarina, opens on AP).
+ */
 export function championItemClass(tags: readonly string[], lane: string | null): ItemClass | null {
   if (lane === 'supp') return 'supp'
   if (lane === 'adc') return 'adc'
-  const byTag: Record<string, ItemClass> = { Marksman: 'adc', Mage: 'ap', Tank: 'tank', Fighter: 'bruiser', Assassin: 'bruiser', Support: 'supp' }
-  for (const t of tags) if (byTag[t]) return byTag[t]
+  const byTag: Record<string, ItemClass> = { Marksman: 'adc', Mage: 'ap', Tank: 'tank', Fighter: 'bruiser', Assassin: 'assassin', Support: 'supp' }
+  for (const t of tags) if (byTag[t]) return t === 'Assassin' && tags.includes('Mage') ? 'ap' : byTag[t]
   return null
 }

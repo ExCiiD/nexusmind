@@ -11,12 +11,14 @@ import { VERDICT_VAR } from './verdict'
  * One opposing champion on the board: who, the verdict (colour bar on the left, inside the frame), the recap that
  * reads in seconds, the keystone, the first timings (whose: green mine, red theirs) and how filled the card is.
  */
-export function MatchupTile({ row, name, page, index, onOpen }: {
+export function MatchupTile({ row, name, page, index, onOpen, preview = false }: {
   row: MatchupRow
   name: string
   page: RunePageRow | undefined
   index: Map<number, RuneInfo>
   onOpen: () => void
+  /** The sheet's live preview (user 11/12): the same tile, drawn from the draft, not clickable nor focusable. */
+  preview?: boolean
 }) {
   const { t } = useTranslation()
   const fill = completeness(row)
@@ -40,8 +42,10 @@ export function MatchupTile({ row, name, page, index, onOpen }: {
     <button
       type="button"
       onClick={onOpen}
-      data-testid="matchup-tile"
-      className="group relative flex h-full min-h-[148px] w-full min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-rule bg-surface/80 p-3 pl-4 text-left transition-colors hover:border-rule-strong hover:bg-raised/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-link"
+      data-testid={preview ? 'matchup-tile-preview' : 'matchup-tile'}
+      tabIndex={preview ? -1 : undefined}
+      aria-hidden={preview || undefined}
+      className={cn(preview && 'pointer-events-none', 'group relative flex h-full min-h-[148px] w-full min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-rule bg-surface/80 p-3 pl-4 text-left transition-colors hover:border-rule-strong hover:bg-raised/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-link')}
     >
       <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
       <span className="flex min-w-0 items-center gap-2.5">
