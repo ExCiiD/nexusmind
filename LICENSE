@@ -1,0 +1,63 @@
+Ascend — Proprietary License
+
+Copyright (c) 2026 Ascend (GitHub: ExCiiD). All rights reserved.
+
+This repository and everything in it (source code, compiled code, engine rules and
+thresholds, database migrations, scripts, designs, texts, images and documentation)
+are the exclusive property of the copyright holder.
+
+No license is granted. Unless you have received prior written permission from the
+copyright holder, you may not:
+
+  1. copy, reproduce or mirror all or any part of this repository;
+  2. modify, adapt, translate or create derivative works from it;
+  3. distribute, publish, sublicense, sell, rent or otherwise make it available to
+     anyone, in source or compiled form;
+  4. decompile, disassemble or reverse engineer the application, or extract its code
+     or rules from the installed application or its packages (app.asar), except to
+     the extent that applicable law expressly allows it;
+  5. use any part of it to build, train or improve another product or service.
+
+Being able to view this repository does not give you any right to use it. Making
+the code visible is not a waiver of any right.
+
+Using the installed Ascend application is governed by its Terms of Use
+(https://asc3nd.app/conditions) and its Privacy Policy
+(https://asc3nd.app/confidentialite). Third-party components included in the
+application remain under their own licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+----------------------------------------------------------------------------------
+
+Ascend — Licence propriétaire
+
+Copyright (c) 2026 Ascend (GitHub : ExCiiD). Tous droits réservés.
+
+Ce dépôt et tout son contenu (code source, code compilé, règles et seuils du moteur,
+migrations de base de données, scripts, maquettes, textes, images et documentation)
+sont la propriété exclusive du titulaire des droits.
+
+Aucune licence n'est accordée. Sauf autorisation écrite préalable du titulaire des
+droits, il est interdit :
+
+  1. de copier, reproduire ou dupliquer tout ou partie de ce dépôt ;
+  2. de le modifier, l'adapter, le traduire ou en créer des œuvres dérivées ;
+  3. de le distribuer, publier, sous-licencier, vendre, louer ou mettre à disposition
+     de quiconque, sous forme de source ou compilée ;
+  4. de décompiler, désassembler ou faire de l'ingénierie inverse de l'application,
+     ou d'en extraire le code ou les règles depuis l'application installée ou ses
+     paquets (app.asar), sauf dans la mesure où la loi applicable l'autorise
+     expressément ;
+  5. d'en utiliser une partie pour construire, entraîner ou améliorer un autre
+     produit ou service.
+
+Pouvoir consulter ce dépôt ne donne aucun droit de l'utiliser. Rendre le code
+visible ne vaut renonciation à aucun droit.
+
+L'utilisation de l'application Ascend installée est régie par ses conditions
+d'utilisation (https://asc3nd.app/conditions) et sa politique de confidentialité
+(https://asc3nd.app/confidentialite). Les composants tiers inclus dans l'application
+restent soumis à leurs propres licences.
+
+LE LOGICIEL EST FOURNI « EN L'ÉTAT », SANS GARANTIE D'AUCUNE SORTE.

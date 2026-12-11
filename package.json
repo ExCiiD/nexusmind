@@ -4,6 +4,7 @@
   "private": true,
   "description": "League of Legends Self-Coaching Desktop App",
   "author": "Ascend",
+  "license": "UNLICENSED",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
