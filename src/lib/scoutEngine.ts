@@ -2,6 +2,8 @@ import { matchStartOf, participantFor, type ChampionAgg } from './scoutingCore'
 import { normalizeRole } from './teamIdentity'
 import { tierPool } from './threatCore'
 import { championPlaysRole, type Role } from './championRoles'
+import { lightPool, probableRole, type LightMastery, type LightPoolEntry } from './lightScoutCore'
+import type { PlayerRanks } from './rankCore'
 
 /**
  * Progressive team scout (Back-end, 27/11/2026, decision 24/11: speed, never less data).
@@ -61,7 +63,9 @@ export type ScoutEvent =
   | { type: 'ids'; scoutId: string; memberId: string; total: number }
   | { type: 'plan'; scoutId: string; rawIds: number; uniqueIds: number; sharedIds: number }
   | { type: 'chunk'; scoutId: string; memberId: string; processed: number; total: number; pool: ScoutPoolEntry[]; history: { from: number | null; to: number | null } }
-  | { type: 'member-done'; scoutId: string; memberId: string; upserted: number; totalMatches: number; sameRoleCount: number; failed?: number; unreadable?: number }
+  | { type: 'member-done'; scoutId: string; memberId: string; upserted: number; totalMatches: number; sameRoleCount: number; failed?: number; unreadable?: number; light?: boolean }
+  /** Light scout (12/12): the member's ranks and the role their masteries point to (null: none stands out). */
+  | { type: 'rank'; scoutId: string; memberId: string; ranks: PlayerRanks | null; probableRole: string | null }
   | { type: 'member-error'; scoutId: string; memberId: string; code: 'RIOT_RATE_LIMITED' | 'CANCELLED' | 'FAILED'; message: string }
   | { type: 'done'; scoutId: string; cancelled: boolean; rateLimited: boolean; stats: ScoutStats }
 
@@ -233,8 +237,13 @@ export interface MemberSnapshot {
 export interface ScoutDeps {
   /** Puuid and server of a member (one account call when the puuid is unknown). Throws when impossible. */
   resolveMember(member: ScoutMember): Promise<ResolvedMember>
-  /** Champion masteries as champion keys (empty on failure: the scout goes on without). */
-  getMasteries(member: ScoutMember, r: ResolvedMember): Promise<Array<{ championKey: string; championPoints: number }>>
+  /** Champion masteries as champion keys (empty on failure: the scout goes on without). The light scout also reads
+   *  lastPlayTime and the season milestones when the answer has them. */
+  getMasteries(member: ScoutMember, r: ResolvedMember): Promise<LightMastery[]>
+  /** Light scout: the member's ranked entries (null on failure: the scout goes on without). */
+  getRanks?(member: ScoutMember, r: ResolvedMember): Promise<PlayerRanks | null>
+  /** Light scout: writes the mastery pool without touching the games a full scout stored. Returns the entries written. */
+  finalizeLight?(member: ScoutMember, r: ResolvedMember, pool: LightPoolEntry[]): Promise<number>
   /** The member's season ids, most recent first (desktop: incremental from the last scout). */
   getSeasonIds(member: ScoutMember, r: ResolvedMember): Promise<string[]>
   /** The ids of `ids` already in the local cache, with their match. Called in chunks. */
@@ -269,6 +278,8 @@ export interface ScoutOptions {
   retryDelayMs?: number
   /** Stops the downloads when true for an error (a rate limit that outlasted the retries). */
   isRateLimit?: (err: unknown) => boolean
+  /** Light scout (12/12): account, rank and masteries only, no game list (see runLightScout). */
+  light?: boolean
 }
 
 export interface ScoutMemberResult {
@@ -326,7 +337,77 @@ interface MemberState {
   unreadable: number
 }
 
+/** The light pool as the screens show it (no game: win rate and KDA stay null, never 0). */
+export function lightPoolEntries(pool: LightPoolEntry[]): ScoutPoolEntry[] {
+  return pool.map((e) => ({
+    championKey: e.championKey, role: e.role, games: 0, wins: 0, winRate: null, kda: null,
+    masteryPoints: e.masteryPoints > 0 ? e.masteryPoints : null, firstPlayedAt: null, lastPlayedAt: e.lastPlayTime, tier: e.tier,
+  }))
+}
+
+/**
+ * Light scout (decision 12/12/2026): per member the account (when the puuid is unknown), the ranks and the masteries,
+ * side by side; the pool comes from lightScoutCore. No game list, no download: a few requests per player.
+ */
+async function runLightScout(deps: ScoutDeps, members: ScoutMember[], opts: ScoutOptions): Promise<ScoutResult> {
+  const now = deps.now ?? Date.now
+  const t0 = now()
+  const { scoutId } = opts
+  const isRateLimit = opts.isRateLimit ?? defaultIsRateLimit
+  const isFatal = opts.isFatal ?? (() => false)
+  const stats: ScoutStats = {
+    members: members.length, rawIds: 0, uniqueIds: 0, sharedIds: 0, fromCache: 0, downloaded: 0, failed: 0, unreadable: 0,
+    firstPoolMs: null, totalMs: 0,
+  }
+  const results = new Map<string, ScoutMemberResult>()
+  let rateLimited = false
+  let fatal: unknown = null
+  const stop = () => deps.isCancelled() || rateLimited || fatal != null
+  deps.emit({ type: 'start', scoutId, members: members.map((m) => ({ memberId: m.id, displayName: m.displayName })) })
+  const fail = (m: ScoutMember, code: 'RIOT_RATE_LIMITED' | 'CANCELLED' | 'FAILED', err: unknown) => {
+    if (results.has(m.id)) return
+    const message = (err as Error)?.message ?? String(err)
+    results.set(m.id, { memberId: m.id, ok: false, upserted: 0, totalMatches: 0, sameRoleCount: 0, error: { code, message, cause: err } })
+    deps.emit({ type: 'member-error', scoutId, memberId: m.id, code, message })
+  }
+  const halted = (m: ScoutMember) => {
+    if (!stop()) return false
+    fail(m, fatal != null ? 'FAILED' : rateLimited ? 'RIOT_RATE_LIMITED' : 'CANCELLED', fatal ?? new Error(rateLimited ? 'RIOT_RATE_LIMITED: too many Riot requests right now.' : 'Scout cancelled'))
+    return true
+  }
+  await Promise.all(members.map(async (member) => {
+    try {
+      if (halted(member)) return
+      const r = await deps.resolveMember(member)
+      if (halted(member)) return
+      const [masteries, ranks] = await Promise.all([
+        deps.getMasteries(member, r).catch(() => [] as LightMastery[]),
+        deps.getRanks ? deps.getRanks(member, r).catch(() => null) : Promise.resolve(null),
+      ])
+      if (halted(member)) return
+      const pool = lightPool(masteries, { role: member.role, now: now() })
+      if (pool.length > 0) {
+        if (stats.firstPoolMs == null) stats.firstPoolMs = now() - t0
+        deps.emit({ type: 'mastery', scoutId, memberId: member.id, pool: lightPoolEntries(pool) })
+      }
+      deps.emit({ type: 'rank', scoutId, memberId: member.id, ranks, probableRole: probableRole(pool) })
+      const upserted = pool.length > 0 && deps.finalizeLight ? await deps.finalizeLight(member, r, pool) : 0
+      results.set(member.id, { memberId: member.id, ok: true, upserted, totalMatches: 0, sameRoleCount: 0 })
+      deps.emit({ type: 'member-done', scoutId, memberId: member.id, upserted, totalMatches: 0, sameRoleCount: 0, failed: 0, unreadable: 0, light: true })
+    } catch (err) {
+      if (isRateLimit(err)) rateLimited = true
+      else if (isFatal(err)) fatal = err
+      fail(member, isRateLimit(err) ? 'RIOT_RATE_LIMITED' : 'FAILED', err)
+    }
+  }))
+  stats.totalMs = now() - t0
+  const cancelled = deps.isCancelled()
+  deps.emit({ type: 'done', scoutId, cancelled, rateLimited, stats })
+  return { scoutId, cancelled, rateLimited, members: members.map((m) => results.get(m.id)!).filter(Boolean), stats }
+}
+
 export async function runScout(deps: ScoutDeps, members: ScoutMember[], opts: ScoutOptions): Promise<ScoutResult> {
+  if (opts.light) return runLightScout(deps, members, opts)
   const now = deps.now ?? Date.now
   const t0 = now()
   const { scoutId } = opts

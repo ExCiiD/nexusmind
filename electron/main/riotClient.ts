@@ -530,6 +530,9 @@ export async function getChampionMasteries(
   championPoints: number
   lastPlayTime: number
   championPointsSinceLastLevel: number
+  /** Season milestones (12/12, light scout): reset every season; grades earned towards the next one. */
+  championSeasonMilestone?: number
+  milestoneGrades?: string[]
 }>> {
   const base = PLATFORM_URLS[await platformFor(puuid, region)]
   if (!base) throw new Error(`Unknown region: ${region}`)

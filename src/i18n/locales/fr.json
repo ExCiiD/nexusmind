@@ -5155,12 +5155,12 @@
       "quickSubtitle": "Les ~100 dernières parties par joueur · suffisant pour les seuils main/comfort",
       "completeTitle": "Saison complète",
       "completeSubtitle": "Toutes les parties de la saison encore disponibles chez Riot · données les plus précises",
-      "timeEstimate": "~{{min}} min au total ({{perPlayer}} min × {{count}} joueur(s))",
-      "completeTimeEstimate": "~{{min}} min au total ({{perPlayer}} min × {{count}} joueur(s)) — beaucoup plus rapide avec une clé Production",
       "completeWarning": "Tu peux continuer à utiliser le reste de l'app, mais les nouvelles requêtes Riot (autres scouts, refresh dashboard) seront en attente derrière celle-ci.",
       "cacheNote": "Les matchs déjà analysés sont en cache local — toute récupération suivante est quasi-instantanée.",
       "completeWarningWeb": "Tu peux continuer à utiliser l'app pendant le scout : tes actions directes (recherche d'un joueur, ouverture d'une page) passent avant lui.",
-      "cacheNoteWeb": "Les parties déjà lues par d'autres joueurs reviennent plus vite ; le reste est relu chez Riot."
+      "cacheNoteWeb": "Les parties déjà lues par d'autres joueurs reviennent plus vite ; le reste est relu chez Riot.",
+      "timeAbout": "environ {{time}} au total · {{requests}} requêtes Riot",
+      "budgetNote": "Temps calculé sur le budget du relais Riot pour un joueur en arrière-plan : {{perMinute}} requêtes par minute avec la clé actuelle."
     },
     "draft": {
       "savedDrafts": "Drafts enregistrées",
@@ -5380,6 +5380,28 @@
       "scoutAllJobLabel": "Scout — {{team}}",
       "scoutCancelled": "Scout annulé",
       "scoutCancelledDesc": "{{ok}} membre(s) scouté(s) avant l'arrêt · {{upserted}} entrées.",
+      "light": {
+        "mention": "Scouting léger : champion pool tiré des masteries. Détail par game avec le full scouting.",
+        "scoutAll": "Scout léger ({{count}})",
+        "scoutAllHint": "Rang et champion pool de saison tirés des masteries : 2 à 3 requêtes Riot par joueur, quelques secondes.",
+        "scoutOneHint": "Scout léger de ce joueur : rang et champion pool tirés des masteries.",
+        "full": "Full scouting · ~{{time}}",
+        "fullHint": "Historique de la saison game par game : winrate et KDA par champion. Lent avec la clé Riot actuelle.",
+        "fullTitle": "Full scouting — quelle profondeur ?",
+        "running": "Scouting léger en cours",
+        "done": "Scouting léger terminé",
+        "doneDetail_one": "{{count}} joueur sur {{total}} · champion pool tiré des masteries.",
+        "doneDetail_other": "{{count}} joueurs sur {{total}} · champion pool tiré des masteries.",
+        "probableRole": "Poste probable : {{role}}",
+        "points": "{{points}} pts de maîtrise",
+        "recency": {
+          "week": "joué cette semaine",
+          "month": "joué ce mois-ci",
+          "season": "joué cette saison",
+          "older": "pas joué cette saison"
+        },
+        "unranked": "Non classé"
+      },
       "live": {
         "starting": "Scout en cours : lecture de la maîtrise et des listes de parties…",
         "running": "Scout en cours",

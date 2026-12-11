@@ -1,6 +1,8 @@
 import type { ScoutEvent, ScoutPoolEntry, ScoutStats } from '@/lib/scoutEngine'
 import type { TeamMember } from '@/lib/ipc'
 import type { FetchScope } from '@/lib/riotLimits'
+import type { PlayerRanks } from '@/lib/rankCore'
+import { remainingScoutMs } from '@/lib/scoutEstimateCore'
 
 /**
  * Live view of a progressive team scout (contract: docs/contracts/scouting-progressive.md).
@@ -30,6 +32,9 @@ export interface ScoutLiveMember {
   unreadable: number
   errorCode: 'RIOT_RATE_LIMITED' | 'CANCELLED' | 'FAILED' | null
   errorMessage: string | null
+  /** Light scout (12/12): ranks read with the masteries (undefined: not read by this scout) and the probable role. */
+  ranks?: PlayerRanks | null
+  probableRole?: string | null
 }
 
 export interface ScoutLive {
@@ -55,6 +60,8 @@ export interface ScoutLive {
   failure: string | null
   stats: ScoutStats | null
   finishedAt: number | null
+  /** 12/12: the time announced before a full scout (scoutEstimateCore), counted down until the lists are read. */
+  estimateMs?: number | null
 }
 
 export function createScoutLive(args: {
@@ -67,6 +74,7 @@ export function createScoutLive(args: {
   /** A resumed scout: members already done keep their result, the others start again. */
   previous?: ScoutLive
   now?: number
+  estimateMs?: number | null
 }): ScoutLive {
   const members: Record<string, ScoutLiveMember> = {}
   const order = args.previous && args.previous.order.length > args.members.length ? args.previous.order : args.members.map((m) => m.id)
@@ -84,7 +92,7 @@ export function createScoutLive(args: {
     scope: args.scope ?? args.previous?.scope ?? 'quick', label: args.label ?? args.previous?.label ?? '',
     roster: args.previous ? args.previous.roster : (args.roster ?? []),
     plan: null, firstChunk: null, phase: 'running', cancelRequested: false, cancelled: false, rateLimited: false,
-    failure: null, stats: null, finishedAt: null,
+    failure: null, stats: null, finishedAt: null, estimateMs: args.estimateMs ?? null,
   }
 }
 
@@ -110,6 +118,8 @@ export function reduceScoutEvent(live: ScoutLive, ev: ScoutEvent, now: number = 
       if (!cur) return live
       return patchMember(live, ev.memberId, { total: ev.total, idsKnown: true })
     }
+    case 'rank':
+      return patchMember(live, ev.memberId, { ranks: ev.ranks, probableRole: ev.probableRole })
     case 'plan':
       return { ...live, plan: { rawIds: ev.rawIds, uniqueIds: ev.uniqueIds, sharedIds: ev.sharedIds } }
     case 'chunk': {
@@ -124,7 +134,8 @@ export function reduceScoutEvent(live: ScoutLive, ev: ScoutEvent, now: number = 
       const cur = live.members[ev.memberId]
       if (!cur) return live
       // No game at all: the mastery pool shown meanwhile is not a result (nothing was written), drop it.
-      const noGamesRead = (ev.totalMatches ?? 0) === 0 && (ev.upserted ?? 0) === 0
+      // A light scout reads no game by design: its mastery pool IS the result.
+      const noGamesRead = !ev.light && (ev.totalMatches ?? 0) === 0 && (ev.upserted ?? 0) === 0
       return patchMember(live, ev.memberId, {
         status: 'done', ...(noGamesRead ? { pool: [], poolSource: 'none' as const } : { poolSource: cur.poolSource === 'none' ? 'none' as const : 'final' as const }), upserted: ev.upserted, totalMatches: ev.totalMatches, failed: ev.failed ?? 0, unreadable: ev.unreadable ?? 0,
         processed: Math.max(cur.processed, cur.total), idsKnown: true,
@@ -157,17 +168,22 @@ export function totalsKnown(live: ScoutLive): boolean {
 }
 
 /**
- * Remaining time from the rate measured since the first `chunk`. null while it would be a guess
- * (lists not all read, fewer than 10 games or 10 s of measure). Cached games make the start fast, so the
- * estimate is optimistic at first: the screen shows it with a "~".
+ * Remaining time. Lists not all read: the time announced at the start, counted down (null without one). Lists read:
+ * the rate measured since the first `chunk` once it is one (10 games and 10 s of measure), the relay's background
+ * budget before that (12/12, scoutEstimateCore). Cached games make the start fast, so the measure is optimistic at
+ * first: the screen shows it with a "~". null for a light scout (a few seconds).
  */
 export function estimateRemainingMs(live: ScoutLive, now: number): number | null {
-  if (live.phase !== 'running' || !live.firstChunk || !totalsKnown(live)) return null
-  const elapsed = now - live.firstChunk.at
-  const done = totalProcessed(live) - live.firstChunk.processed
+  if (live.phase !== 'running' || live.scope === 'light') return null
+  if (!totalsKnown(live)) return live.estimateMs != null ? Math.max(60_000, live.estimateMs - (now - live.startedAt)) : null
   const left = totalGames(live) - totalProcessed(live)
-  if (elapsed < 10_000 || done < 10 || left <= 0) return null
-  return Math.round((left / done) * elapsed)
+  if (left <= 0) return null
+  if (live.firstChunk) {
+    const elapsed = now - live.firstChunk.at
+    const done = totalProcessed(live) - live.firstChunk.processed
+    if (elapsed >= 10_000 && done >= 10) return Math.round((left / done) * elapsed)
+  }
+  return remainingScoutMs(left)
 }
 
 export type ScoutOutcome = 'running' | 'done' | 'cancelled' | 'rateLimited' | 'sessionExpired' | 'error' | 'noGames'
@@ -200,7 +216,7 @@ export function scoutOutcome(live: ScoutLive): ScoutOutcome {
   // A failed list, too many unreadable games: a member error, never « no games ».
   if (list.some((m) => m.status === 'error')) return 'error'
   // « No games » only when every member finished with totalMatches 0.
-  if (list.length > 0 && list.every((m) => m.status === 'done' && (m.totalMatches ?? 0) === 0)) return 'noGames'
+  if (live.scope !== 'light' && list.length > 0 && list.every((m) => m.status === 'done' && (m.totalMatches ?? 0) === 0)) return 'noGames'
   return 'done'
 }
 

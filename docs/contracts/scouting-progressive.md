@@ -118,3 +118,11 @@ Si l'un des deux est adopté, ajuster `PROXY_BACKGROUND_PER_MINUTE` / `PROXY_BAC
 4. Plus de faux « Aucune partie trouvée » sur un échec de liste : `noGames` ne doit venir que d'un `member-done` avec `totalMatches: 0`.
 5. Web : retirer la promesse de reprise sans cache dans la bannière.
 6. `scoutMember` valide ses arguments (zod) : `scoutId` de 4 à 64 caractères, ou absent.
+
+## Scouting léger (12/12/2026, décision « scouting léger par défaut »)
+
+- `scoutTeam` / `scoutMember` acceptent `light: true` : compte (si le puuid manque), rang (`league-v4` by-puuid) et masteries (`champion-mastery-v4` top 50), soit 2 à 3 requêtes par joueur. Aucune liste de parties, aucun téléchargement.
+- Événements : `start`, puis par joueur `mastery` (pool final, `games: 0`, `winRate`/`kda` à `null`), `rank` (`ranks`, `probableRole` ou `null`), `member-done` avec `light: true` et `totalMatches: 0`, puis `done`. Un scout léger n'est jamais « Aucune partie ».
+- Pool : `src/lib/lightScoutCore.ts` (récence par `lastPlayTime`, activité de saison par `championSeasonMilestone` + `milestoneGrades`, points pour l'expérience). L'écriture ne touche jamais une entrée avec des parties (`playRate > 0`) ni une entrée manuelle : seuls leurs points sont rafraîchis.
+- Interrupteur : `LIGHT_SCOUT_DEFAULT` dans `src/lib/featureFlags.ts`. `false` = les boutons relancent le full scouting avec son dialogue, comme avant.
+- Temps estimé du full scouting : `src/lib/scoutEstimateCore.ts`, budget arrière-plan d'un joueur sur le relais (`RIOT_LIMITS.PROXY_BACKGROUND_*`, 9 requêtes/min soutenues). Pendant le scout : temps annoncé décompté, puis budget, puis débit mesuré.

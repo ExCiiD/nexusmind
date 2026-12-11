@@ -620,11 +620,11 @@ export const webApi = {
     await team.removePoolEntry(sb, entryId)
     return { ok: true as const }
   },
-  async scoutMember(memberId: string, count?: number, opts?: { roleOnly?: boolean; scoutId?: string }) {
+  async scoutMember(memberId: string, count?: number, opts?: { roleOnly?: boolean; scoutId?: string; light?: boolean }) {
     const member = await team.getRosterMember(sb, memberId)
     return scoutMemberWeb(member, count, opts)
   },
-  async scoutTeam(memberIds: string[], opts?: { count?: number; roleOnly?: boolean; scoutId?: string }) {
+  async scoutTeam(memberIds: string[], opts?: { count?: number; roleOnly?: boolean; scoutId?: string; light?: boolean }) {
     assertScoutMemberCount(memberIds.length) // before any roster is read
     const rosters = await Promise.all(memberIds.map((id) => team.getRosterMember(sb, id)))
     return scoutTeamWeb(rosters, opts)

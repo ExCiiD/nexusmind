@@ -32,6 +32,11 @@ import { isLegacyStaff } from '@/lib/permissions'
 import { PhoneScoutSummary } from '@/components/team/PhoneScoutSummary'
 import type { PublishedDossier } from '@/lib/organisation'
 import { nf } from '@/lib/format'
+import { LIGHT_SCOUT_DEFAULT } from '@/lib/featureFlags'
+import { scoutEstimate } from '@/lib/scoutEstimateCore'
+import { compareLightEntries, isLightPool, recencyOf } from '@/lib/lightScoutCore'
+import { rankLabel, type PlayerRanks, type Tier } from '@/lib/rankCore'
+import { formatEta } from '@/components/team/ScoutProgressBanner'
 
 
 /** `groupId`: the group picked in the section header — only its opponents
@@ -191,6 +196,8 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
       })
       return
     }
+    // 12/12 (docs/DECISIONS.md): light scout by default, no dialog (a few requests, a few seconds).
+    if (LIGHT_SCOUT_DEFAULT) { void runScoutOne(member, 'light'); return }
     setScopeRequest({ kind: 'one', member })
   }
 
@@ -238,7 +245,14 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
       })
       return
     }
+    if (LIGHT_SCOUT_DEFAULT) { void runScoutAll(team, 'light'); return }
     setScopeRequest({ kind: 'all', team })
+  }
+
+  /** « Full scouting » (12/12): the whole season game by game, its estimated time shown in the scope dialog. */
+  const handleFullScout = (team: Team) => {
+    if ((team.members ?? []).some((m) => m.ign && m.tagLine && m.region)) setScopeRequest({ kind: 'all', team })
+    else handleScoutAll(team)
   }
 
   const runScoutAll = async (team: Team, scope: FetchScope) => {
@@ -388,6 +402,7 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
           scoutingMemberName={scoutingMemberId}
           onScout={handleScout}
           onScoutAll={() => handleScoutAll(activeTeam)}
+          onFullScout={LIGHT_SCOUT_DEFAULT ? () => handleFullScout(activeTeam) : undefined}
           live={liveScout}
           onCancelLive={() => { if (liveJobId) cancelJob(liveJobId) }}
           onDismissLive={() => dismissScoutLive(activeTeam.id)}
@@ -408,13 +423,18 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
               ? 1
               : (scopeRequest.team.members ?? []).filter((m) => m.ign && m.tagLine && m.region).length
           }
+          unresolvedCount={
+            scopeRequest.kind === 'one'
+              ? (scopeRequest.member.puuid ? 0 : 1)
+              : (scopeRequest.team.members ?? []).filter((m) => m.ign && m.tagLine && m.region && !m.puuid).length
+          }
           actionLabel={
             scopeRequest.kind === 'one'
               ? t('team.scouting.scopeTitleOne', {
                   defaultValue: 'Scout {{name}} — how thorough?',
                   name: scopeRequest.member.displayName,
                 })
-              : t('team.scouting.scopeTitleAll', {
+              : LIGHT_SCOUT_DEFAULT ? t('team.scouting.light.fullTitle') : t('team.scouting.scopeTitleAll', {
                   defaultValue: 'Scout all opponents — how thorough?',
                 })
           }
@@ -431,7 +451,7 @@ export function ScoutingTab({ groupId }: { groupId?: string }) {
   )
 }
 
-function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAll, onOpenDossier, live, onCancelLive, onDismissLive, onResumeLive }: {
+function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAll, onFullScout, onOpenDossier, live, onCancelLive, onDismissLive, onResumeLive }: {
   team: Team
   /** Progressive scout of this team (running or just finished), if any. */
   live?: ScoutLive
@@ -445,6 +465,8 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
   scoutingMemberName: string | null
   onScout: (memberId: string) => void
   onScoutAll: () => void
+  /** 12/12: the full scouting (whole season), shown while the light scout is the default. */
+  onFullScout?: () => void
   /** #40: opens the opponent's dossier (group scouting only). */
   onOpenDossier?: () => void
 }) {
@@ -489,6 +511,17 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
   }
 
   const members = team.members ?? []
+  // 12/12: members whose shown pool comes from masteries only (light scout): the mention under the cards says so.
+  const [lightMembers, setLightMembers] = useState<ReadonlySet<string>>(() => new Set())
+  const reportLight = useMemo(() => (memberId: string, light: boolean) => setLightMembers((prev) => {
+    if (prev.has(memberId) === light) return prev
+    const next = new Set(prev)
+    if (light) next.add(memberId); else next.delete(memberId)
+    return next
+  }), [])
+  const scoutable = members.filter((m) => m.ign && m.tagLine && m.region)
+  const fullEta = scoutEstimate('complete', Math.max(1, scoutable.length), { unresolved: scoutable.filter((m) => !m.puuid).length })
+  const showLightMention = members.some((m) => lightMembers.has(m.id))
   const byRole = ROLES.map((role) => ({
     role,
     member: members.find((m) => m.role === role),
@@ -560,7 +593,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                 variant="default"
                 onClick={onScoutAll}
                 disabled={!!scoutingMemberName || members.length === 0}
-                title={t('team.scouting.scoutAllHint', {
+                title={onFullScout ? t('team.scouting.light.scoutAllHint') : t('team.scouting.scoutAllHint', {
                   defaultValue: 'Re-fetch the full season match history (up to 500 games) for every opponent in parallel. ~15s on first scout, near-instant after.',
                 })}
               >
@@ -569,8 +602,13 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                   : <RefreshCw className="h-3 w-3 mr-1" />}
                 {scoutingMemberName
                   ? t('team.scouting.scoutingMember', { defaultValue: 'Scouting…' })
-                  : t('team.scouting.scoutAll', { defaultValue: 'Scout all ({{count}})', count: members.length })}
+                  : onFullScout ? t('team.scouting.light.scoutAll', { count: members.length }) : t('team.scouting.scoutAll', { defaultValue: 'Scout all ({{count}})', count: members.length })}
               </Button>
+              {onFullScout && (
+                <Button size="sm" variant="outline" onClick={onFullScout} disabled={!!scoutingMemberName || scoutable.length === 0} title={t('team.scouting.light.fullHint')}>
+                  {t('team.scouting.light.full', { time: formatEta(fullEta.ms, t) })}
+                </Button>
+              )}
               <CancelLoadButton busy={!!scoutJobId} onCancel={() => { if (scoutJobId) cancelJob(scoutJobId) }} />
             </div>
           )}
@@ -593,7 +631,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                       type="button"
                       onClick={() => onScout(member.id)}
                       disabled={!!scoutingMemberName}
-                      title={t('team.scouting.scoutOneHint')}
+                      title={onFullScout ? t('team.scouting.light.scoutOneHint') : t('team.scouting.scoutOneHint')}
                       aria-label={t('team.scouting.scoutOneAria', { name: member.displayName })}
                       className="text-hextech-gold hover:text-hextech-gold-bright disabled:opacity-30"
                     >
@@ -618,7 +656,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
                       {member.ign}{member.tagLine ? `#${member.tagLine}` : ''}
                     </p>
                   )}
-                  <MemberPoolPreview member={member} live={live?.members[member.id]} version={live?.finishedAt ?? 0} />
+                  <MemberPoolPreview member={member} live={live?.members[member.id]} liveLight={live?.scope === 'light'} version={live?.finishedAt ?? 0} onLight={reportLight} />
                 </>
               ) : (
                 <p className="text-xs text-hextech-text-dim italic text-center py-3">{t('team.scouting.emptySlot')}</p>
@@ -626,6 +664,9 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
             </div>
           ))}
         </div>
+        {showLightMention && (
+          <p className="mt-2 text-xs text-hextech-text-dim" data-light-scout-mention>{t('team.scouting.light.mention')}</p>
+        )}
       </Card>
 
       <ConfirmDialog
@@ -672,7 +713,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
           // that's the whole point of bulk-importing them).
           if (autoScoutAfterImport && p.tagLine) {
             try {
-              await window.api.scoutMember(member.id, 100)
+              await window.api.scoutMember(member.id, 100, LIGHT_SCOUT_DEFAULT ? { light: true } : undefined)
             } catch (err) {
               // Don't fail the import on a scout error — the member is added
               // and the user can retry the scout manually.
@@ -690,7 +731,7 @@ function OpponentDetail({ team, onChange, scoutingMemberName, onScout, onScoutAl
 function livePoolAsEntries(member: TeamMember, pool: ScoutPoolEntry[]): ChampionPoolEntry[] {
   return pool.map((e) => ({
     id: `live-${e.championKey}-${e.role}`, memberId: member.id, championKey: e.championKey, role: e.role, tier: e.tier,
-    playRate: e.games, winRate: e.winRate, masteryPoints: e.masteryPoints, updatedAt: '',
+    playRate: e.games, winRate: e.winRate, masteryPoints: e.masteryPoints, lastPlayedAt: e.lastPlayedAt != null ? new Date(e.lastPlayedAt) : null, updatedAt: '',
   }))
 }
 
@@ -699,9 +740,31 @@ function shortPoints(n: number): string {
   return n >= 1_000_000 ? `${nf((n / 1_000_000), 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
 }
 
-function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; live?: ScoutLiveMember; version?: number }) {
+/** 12/12: ranks and probable role read by the last light scout of a member, kept on this device (no table holds them). */
+interface ScoutRankMemo { ranks: PlayerRanks | null; probableRole: string | null }
+const rankMemoKey = (memberId: string) => `ascend:scoutRank:${memberId}`
+function readRankMemo(memberId: string): ScoutRankMemo | null {
+  try { const raw = localStorage.getItem(rankMemoKey(memberId)); return raw ? (JSON.parse(raw) as ScoutRankMemo) : null } catch { return null }
+}
+
+function MemberPoolPreview({ member, live, liveLight = false, version = 0, onLight }: {
+  member: TeamMember
+  live?: ScoutLiveMember
+  /** The live scout is a light one (its pool is final, not a provisional mastery step). */
+  liveLight?: boolean
+  version?: number
+  onLight?: (memberId: string, light: boolean) => void
+}) {
   const { t } = useTranslation()
   const [pool, setPool] = useState<ChampionPoolEntry[]>([])
+  const [rankMemo, setRankMemo] = useState<ScoutRankMemo | null>(() => readRankMemo(member.id))
+  useEffect(() => { setRankMemo(readRankMemo(member.id)) }, [member.id])
+  useEffect(() => {
+    if (!live || live.ranks === undefined) return
+    const memo: ScoutRankMemo = { ranks: live.ranks ?? null, probableRole: live.probableRole ?? null }
+    setRankMemo(memo)
+    try { localStorage.setItem(rankMemoKey(member.id), JSON.stringify(memo)) } catch { /* quota */ }
+  }, [live, member.id])
   const liveActive = !!live && live.poolSource !== 'none' && (live.status === 'mastery' || live.status === 'running' || live.status === 'done')
 
   // `version` changes when a scout finishes: the pools written at member-done are read again.
@@ -721,16 +784,21 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
   // matches op.gg ("Aatrox 84 games") instead of just the assigned-role
   // subset ("Aatrox TOP 19 games").
   const shown = useMemo(() => (liveActive && live ? livePoolAsEntries(member, live.pool) : pool), [liveActive, live, member, pool])
+  // A full scout's first (mastery) step looks the same but is provisional: only a light scout's pool, or a stored one, counts.
+  const light = isLightPool(shown) && (!liveActive || liveLight || live?.status === 'done')
+  useEffect(() => { onLight?.(member.id, light) }, [onLight, member.id, light])
   const aggregated = useMemo(() => {
-    const byChamp = new Map<string, { championKey: string; games: number; wins: number; primaryRole: string; primaryGames: number; mastery: number }>()
+    const byChamp = new Map<string, { championKey: string; games: number; wins: number; primaryRole: string; primaryGames: number; mastery: number; tier: string; lastPlayedAt: number | null }>()
     for (const e of shown) {
       const games = e.playRate ?? 0
       const wins = e.winRate != null ? Math.round((e.winRate / 100) * games) : 0
       const cur = byChamp.get(e.championKey)
+      const lastPlayedAt = e.lastPlayedAt ? new Date(e.lastPlayedAt).getTime() : null
       if (cur) {
         cur.games += games
         cur.wins += wins
         cur.mastery = Math.max(cur.mastery, e.masteryPoints ?? 0)
+        cur.lastPlayedAt = Math.max(cur.lastPlayedAt ?? 0, lastPlayedAt ?? 0) || null
         if (games > cur.primaryGames) {
           cur.primaryGames = games
           cur.primaryRole = e.role
@@ -743,13 +811,20 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
           primaryRole: e.role,
           primaryGames: games,
           mastery: e.masteryPoints ?? 0,
+          tier: e.tier,
+          lastPlayedAt,
         })
       }
     }
     return Array.from(byChamp.values())
-      .sort((a, b) => b.games - a.games || b.mastery - a.mastery)
+      .sort((a, b) => light
+        ? compareLightEntries({ tier: a.tier, lastPlayedAt: a.lastPlayedAt, masteryPoints: a.mastery }, { tier: b.tier, lastPlayedAt: b.lastPlayedAt, masteryPoints: b.mastery })
+        : b.games - a.games || b.mastery - a.mastery)
       .slice(0, 5)
-  }, [shown])
+  }, [shown, light])
+  const now = Date.now()
+  const rank = rankMemo?.ranks?.solo ?? rankMemo?.ranks?.flex ?? null
+  const otherRole = rankMemo?.probableRole && rankMemo.probableRole !== member.role ? rankMemo.probableRole : null
 
   const status = live && live.status !== 'waiting' ? live : null
   const pct = live && live.total > 0 ? Math.min(100, Math.round((live.processed / live.total) * 100)) : 0
@@ -757,6 +832,12 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
 
   return (
     <div className="space-y-0.5 mt-1">
+      {rankMemo && (
+        <p className="break-words text-xs text-hextech-text-dim" data-scout-rank>
+          {rank ? rankLabel(rank, { tierName: (tier: Tier) => t(`team.lft.tiers.${tier}`), lp: true }) : t('team.scouting.light.unranked')}
+          {otherRole && <span className="text-hextech-gold/80"> · {t('team.scouting.light.probableRole', { role: otherRole })}</span>}
+        </p>
+      )}
       {shown.length === 0 ? (
         live?.status === 'waiting' || live?.status === 'mastery' || live?.status === 'running'
           ? <p className="text-xs text-hextech-text-dim italic mt-1">{t('team.scouting.live.memberWaiting')}</p>
@@ -765,7 +846,7 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
         <>
           <p className="text-xs uppercase tracking-wider text-hextech-text-dim">
             {t('team.scouting.topN', { n: aggregated.length })}
-            {provisional && <span className="ml-1 normal-case italic text-hextech-gold/80" title={t('team.scouting.live.provisionalHint')}>· {live?.poolSource === 'mastery' ? t('team.scouting.live.byMastery') : t('team.scouting.live.partial')}</span>}
+            {provisional && !liveLight && <span className="ml-1 normal-case italic text-hextech-gold/80" title={t('team.scouting.live.provisionalHint')}>· {live?.poolSource === 'mastery' ? t('team.scouting.live.byMastery') : t('team.scouting.live.partial')}</span>}
           </p>
           <div className="flex flex-wrap gap-1">
             {aggregated.map((e) => (
@@ -776,6 +857,11 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
                 label={e.games === 0 && e.mastery > 0 ? shortPoints(e.mastery) : undefined}
                 wins={e.wins}
                 role={e.primaryRole}
+                lightTitle={light ? [
+                  e.championKey,
+                  e.mastery > 0 ? t('team.scouting.light.points', { points: shortPoints(e.mastery) }) : null,
+                  e.lastPlayedAt ? t(`team.scouting.light.recency.${recencyOf(e.lastPlayedAt, now) === 'unknown' ? 'older' : recencyOf(e.lastPlayedAt, now)}`) : null,
+                ].filter(Boolean).join(' · ') : undefined}
               />
             ))}
           </div>
@@ -792,7 +878,7 @@ function MemberPoolPreview({ member, live, version = 0 }: { member: TeamMember; 
             </>
           )}
           {status.status === 'mastery' && <p className="text-xs text-hextech-text-dim italic">{t('team.scouting.live.memberListing')}</p>}
-          {status.status === 'done' && (status.totalMatches ?? 0) === 0 && (
+          {status.status === 'done' && (status.totalMatches ?? 0) === 0 && !liveLight && (
             <p className="text-xs text-hextech-text-dim italic">{t('team.scouting.live.memberNoGames')}</p>
           )}
           {status.status === 'done' && (status.totalMatches ?? 0) > 0 && (
@@ -998,9 +1084,11 @@ const REGIONS: ReadonlyArray<readonly [string, string]> = [
   ['EUW1', 'EUW'], ['EUN1', 'EUNE'], ['NA1', 'NA'], ['KR', 'KR'], ['BR1', 'BR'], ['LA1', 'LAN'], ['LA2', 'LAS'], ['OC1', 'OCE'], ['TR1', 'TR'], ['RU', 'RU'], ['JP1', 'JP'],
 ]
 
-function TinyChampIcon({ championKey, count, wins, role, label }: {
+function TinyChampIcon({ championKey, count, wins, role, label, lightTitle }: {
   championKey: string
   count: number
+  /** Light scout (12/12): the tooltip (points, recency) replaces « 0 games ». */
+  lightTitle?: string
   /** Replaces the count badge (mastery points when no game is known yet). */
   label?: string
   wins?: number
@@ -1013,7 +1101,7 @@ function TinyChampIcon({ championKey, count, wins, role, label }: {
     // 07/12 audit: the win rate and the games sit under the portrait (as pips on it they covered the champion).
     <div
       className="flex w-9 flex-col items-center gap-0.5"
-      title={`${championKey} — ${count} games${wr != null ? ` (${wr}% WR)` : ''}${role ? ` · ${role}` : ''}`}
+      title={lightTitle ?? `${championKey} — ${count} games${wr != null ? ` (${wr}% WR)` : ''}${role ? ` · ${role}` : ''}`}
     >
       {iconUrl ? <img src={iconUrl} alt={championKey} className="h-8 w-8 rounded" /> : <span className="h-8 w-8 rounded bg-raised" aria-hidden />}
       {/* Counter-audit 10/12 (« 57% 11254% 46 »: side by side they overflowed the 36 px column): one figure per line. */}

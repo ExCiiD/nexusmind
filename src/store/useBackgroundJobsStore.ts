@@ -5,6 +5,7 @@ import { isRiotRateLimited } from '@/lib/riotErrors'
 import { isCancelled, isStallTimeout, raceCancellable } from '@/lib/cancellable'
 import type { ScoutEvent } from '@/lib/scoutEngine'
 import { handPoolRoles } from '@/lib/poolRolesCore'
+import { scoutEstimate } from '@/lib/scoutEstimateCore'
 import { createScoutLive, incompleteMemberIds, reduceScoutEvent, totalGames, totalProcessed, type ScoutLive } from './scoutLive'
 
 /**
@@ -195,6 +196,8 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       }],
       scoutLive: { ...s.scoutLive, [args.teamId]: createScoutLive({
         scoutId, teamId: args.teamId, members: args.members, scope: args.scope, label: args.label, roster: args.previous ? undefined : args.members, previous: args.previous, now: startedAt,
+        // 12/12: the time announced before a full scout, counted down until the game lists are read.
+        estimateMs: args.scope === 'light' ? null : scoutEstimate(args.scope, args.members.length, { unresolved: args.members.filter((m) => !m.puuid).length }).ms,
       }) },
     }))
     const patchLive = (fn: (l: ScoutLive) => ScoutLive) => {
@@ -216,7 +219,7 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       patchLive((l) => reduceScoutEvent(l, ev))
     })
     try {
-      const result = await guardJob(id, window.api.scoutTeam!(args.members.map((m) => m.id), { count: scopeToMatchCount(args.scope), scoutId }))
+      const result = await guardJob(id, window.api.scoutTeam!(args.members.map((m) => m.id), { count: scopeToMatchCount(args.scope), scoutId, ...(args.scope === 'light' ? { light: true } : {}) }))
       // The 'done' event normally arrived first; if it was lost, the result closes the scout the same way.
       patchLive((l) => l.phase === 'finished' ? l : { ...l, phase: 'finished', cancelled: result.cancelled, rateLimited: result.rateLimited, stats: result.stats, finishedAt: Date.now() })
     } catch (err) {
@@ -465,7 +468,7 @@ export const useBackgroundJobsStore = create<BackgroundJobsState>((set, get) => 
       let failed = false
       let errorMessage: string | undefined
       try {
-        const res = await guardJob(id, window.api.scoutMember(member.id, scopeToMatchCount(scope)))
+        const res = await guardJob(id, window.api.scoutMember(member.id, scopeToMatchCount(scope), scope === 'light' ? { light: true } : undefined))
         upserted = res.upserted
       } catch (err) {
         console.warn('[background:scoutOne] failed for', member.displayName, err)

@@ -5,6 +5,8 @@ import { tierPool } from '@/lib/threatCore'
 import { championPlaysRole, type Role } from '@/lib/championRoles'
 import { updateRosterMember, upsertPoolEntry, listPoolForMember, removePoolEntry } from '@/lib/teamCore'
 import { RIOT_LIMITS } from '@/lib/riotLimits'
+import { parseLeagueEntries } from '@/lib/rankCore'
+import { isLightPool } from '@/lib/lightScoutCore'
 import { runScout, toTeamResult, registerScout, releaseScout, assertScoutMemberCount, type ScoutDeps, type ScoutEvent, type ScoutMember, type ScoutTeamResult } from '@/lib/scoutEngine'
 
 /**
@@ -43,9 +45,9 @@ async function resolvePuuid(member: RosterLike): Promise<{ puuid: string; region
 export async function scoutMemberWeb(
   member: RosterLike,
   count: number = RIOT_LIMITS.QUICK_SCOUT_MATCH_COUNT,
-  opts: { roleOnly?: boolean; scoutId?: string } = {},
+  opts: { roleOnly?: boolean; scoutId?: string; light?: boolean } = {},
 ): Promise<{ upserted: number; totalMatches: number; sameRoleCount: number }> {
-  const r = await scoutTeamWeb([member], { count, roleOnly: opts.roleOnly, scoutId: opts.scoutId })
+  const r = await scoutTeamWeb([member], { count, roleOnly: opts.roleOnly, scoutId: opts.scoutId, light: opts.light })
   const m = r.members[0]
   if (!m?.ok) {
     if (m?.error?.code === 'RIOT_RATE_LIMITED') throw new riot.RiotWebError(m.error.message, 'rate-limited')
@@ -151,7 +153,7 @@ export function scoutCancelWeb(scoutId: string): { ok: true; found: boolean } {
 
 export async function scoutTeamWeb(
   rosters: RosterLike[],
-  opts: { count?: number; roleOnly?: boolean; scoutId?: string } = {},
+  opts: { count?: number; roleOnly?: boolean; scoutId?: string; light?: boolean } = {},
 ): Promise<ScoutTeamResult> {
   const roleOnly = opts.roleOnly ?? false
   const scoutId = opts.scoutId ?? `scout-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -162,8 +164,29 @@ export async function scoutTeamWeb(
   const deps: ScoutDeps = {
     resolveMember: (m) => resolvePuuid(byId.get(m.id)!),
     getMasteries: async (_m, r) => {
-      const ms = await riot.getChampionMasteries(r.puuid, r.region, RIOT_LIMITS.MAX_MASTERY_COUNT, riot.BACKGROUND).catch(() => [] as Array<{ championId: number; championPoints: number }>)
-      return ms.flatMap((m) => (idToKey[m.championId] ? [{ championKey: idToKey[m.championId], championPoints: m.championPoints }] : []))
+      const ms = await riot.getChampionMasteries(r.puuid, r.region, RIOT_LIMITS.MAX_MASTERY_COUNT, riot.BACKGROUND).catch(() => [] as Awaited<ReturnType<typeof riot.getChampionMasteries>>)
+      return ms.flatMap((m) => (idToKey[m.championId] ? [{
+        championKey: idToKey[m.championId], championPoints: m.championPoints, championLevel: m.championLevel, lastPlayTime: m.lastPlayTime,
+        championSeasonMilestone: m.championSeasonMilestone, milestoneGrades: m.milestoneGrades,
+      }] : []))
+    },
+    // Light scout (12/12): ranks with the masteries, then the mastery pool written without touching a full scout's games
+    // (same rules as the desktop's finalizeLight; the shared table has no last-played date nor auto tier).
+    getRanks: (_m, r) => riot.getLeagueEntriesByPuuid(r.puuid, r.region, riot.BACKGROUND).then(parseLeagueEntries),
+    async finalizeLight(m, _r, pool) {
+      const existing = await listPoolForMember(sb, m.id)
+      const byKey = new Map(existing.map((e) => [`${e.championKey}|${e.role}`, e]))
+      const keep = new Set(pool.map((e) => `${e.championKey}|${e.role}`))
+      if (isLightPool(existing)) {
+        for (const e of existing) if (e.playRate === 0 && !keep.has(`${e.championKey}|${e.role}`)) await removePoolEntry(sb, e.id)
+      }
+      for (const e of pool) {
+        const cur = byKey.get(`${e.championKey}|${e.role}`)
+        const masteryPoints = e.masteryPoints > 0 ? e.masteryPoints : null
+        if (cur && (cur.playRate == null || cur.playRate > 0)) await upsertPoolEntry(sb, m.id, e.championKey, e.role, { masteryPoints })
+        else await upsertPoolEntry(sb, m.id, e.championKey, e.role, { tier: e.tier, playRate: 0, winRate: null, masteryPoints, kda: null })
+      }
+      return pool.length
     },
     getSeasonIds: (_m, r) => riot.getSeasonMatchIds(r.puuid, r.region, undefined, riot.BACKGROUND),
     loadCached: async () => new Map(),
@@ -201,7 +224,7 @@ export async function scoutTeamWeb(
     const members: ScoutMember[] = rosters.map((r) => ({ id: r.id, displayName: r.ign ?? r.id, role: r.role }))
     const result = await runScout(deps, members, {
       scoutId, count: opts.count ?? RIOT_LIMITS.QUICK_SCOUT_MATCH_COUNT, roleOnly,
-      concurrency: RIOT_LIMITS.MATCH_FETCH_CONCURRENCY, maxIds: RIOT_LIMITS.MAX_MATCH_IDS_PER_CALL,
+      concurrency: RIOT_LIMITS.MATCH_FETCH_CONCURRENCY, maxIds: RIOT_LIMITS.MAX_MATCH_IDS_PER_CALL, light: opts.light === true,
       isFatal: (err) => (err as { status?: number })?.status === 401,
     })
     return toTeamResult(result)

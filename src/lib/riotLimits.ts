@@ -61,11 +61,11 @@ export const RIOT_LIMITS = {
   PROXY_PACING_MAX_WAIT_MS: 20 * 60_000,
 } as const
 
-/** Scout / auto-fill depth picked in the scope dialog. */
-export type FetchScope = 'quick' | 'complete'
+/** Scout / auto-fill depth picked in the scope dialog. 'light' (12/12, scouts only): ranks and masteries, no game. */
+export type FetchScope = 'light' | 'quick' | 'complete'
 
 /** The `matchCount` the scout and auto-fill IPC calls expect for a scope:
  *  QUICK_SCOUT_MATCH_COUNT, or -1 for no cap (the entire season). */
 export function scopeToMatchCount(scope: FetchScope): number {
-  return scope === 'quick' ? RIOT_LIMITS.QUICK_SCOUT_MATCH_COUNT : -1
+  return scope === 'quick' || scope === 'light' ? RIOT_LIMITS.QUICK_SCOUT_MATCH_COUNT : -1
 }

@@ -12,6 +12,15 @@ export const REPLAY_LAUNCH_ENABLED = true
 export const REPLAY_KEEP_ENABLED = true
 
 /**
+ * 12/12/2026 (docs/DECISIONS.md, « scouting léger par défaut, laisse une option "full scouting" et donne le temps
+ * estimée »): while the Riot key is a Personal one (100 requests / 2 min for the whole app), a scout reads ranks and
+ * masteries only (2-3 requests per player); the full scout (whole season, game by game) is a secondary button that
+ * shows its estimated time. The day the production key arrives: set this to false (and raise the relay's limits and
+ * RIOT_LIMITS), the scout buttons then go back to the full scout with its scope dialog.
+ */
+export const LIGHT_SCOUT_DEFAULT = true
+
+/**
  * 03/12/2026 · testing a feature on one's own PC before its release (docs/prod/TEST_REPLAY_CLIENT_03-12.md): the
  * environment variable ASCEND_FEATURES (« replay-launch,replay-keep ») turns these on, read by the main process and the
  * preload at start-up. Unset, nothing changes: the constants above decide. Unknown names are ignored. The renderer never

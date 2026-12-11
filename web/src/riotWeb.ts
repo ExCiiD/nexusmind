@@ -208,7 +208,8 @@ export async function getAccountByRiotId(gameName: string, tagLine: string, regi
   return regionalFetch(routing, accountByRiotIdPath(gameName, tagLine), opts) as Promise<{ puuid: string; gameName: string; tagLine: string }>
 }
 
-export async function getChampionMasteries(puuid: string, region: string, count = 20, opts: RiotCallOptions = {}): Promise<Array<{ championId: number; championPoints: number }>> {
+/** Season milestones (championSeasonMilestone, milestoneGrades) and lastPlayTime feed the light scout (12/12). */
+export async function getChampionMasteries(puuid: string, region: string, count = 20, opts: RiotCallOptions = {}): Promise<Array<{ championId: number; championPoints: number; championLevel?: number; lastPlayTime?: number; championSeasonMilestone?: number; milestoneGrades?: string[] }>> {
   const host = PLATFORM_HOSTS[await platformFor(puuid, region, opts)]
   if (!host) throw new RiotWebError(`Unknown region: ${region}`)
   const { data } = await proxyFetch(host, `/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=${Math.min(count, RIOT_LIMITS.MAX_MASTERY_COUNT)}`, undefined, opts)

@@ -21,7 +21,9 @@ import { forgetSessionGameRows, readSessionGameRows } from '../../../src/lib/col
 import { riotIdKey } from '../lcuCore'
 import { uploadTeamMatchJson } from '../teamMatchUpload'
 import { getPrisma } from '../database'
-import { getMatchIds, getMatch, getAccountByRiotId, getChampionMasteries, getSeasonMatchIds, RiotNotFoundError } from '../riotClient'
+import { getMatchIds, getMatch, getAccountByRiotId, getChampionMasteries, getLeagueEntriesByPuuid, getSeasonMatchIds, RiotNotFoundError } from '../riotClient'
+import { parseLeagueEntries } from '../../../src/lib/rankCore'
+import { isLightPool } from '../../../src/lib/lightScoutCore'
 import { RiotAuthError } from '../riotTransport'
 import { runScout, toTeamResult, registerScout, releaseScout, MAX_SCOUT_MEMBERS, type ScoutDeps, type ScoutMember, type ScoutResult } from '../../../src/lib/scoutEngine'
 import { getChampionIdToKey } from '../dataDragon'
@@ -855,7 +857,7 @@ export function registerTeamHandlers() {
   async function scoutMembersDesktop(
     sender: Electron.WebContents | null,
     memberIds: string[],
-    opts: { count?: number; roleOnly?: boolean; scoutId?: string; emitProgress?: boolean },
+    opts: { count?: number; roleOnly?: boolean; scoutId?: string; emitProgress?: boolean; light?: boolean },
   ): Promise<ScoutResult> {
     // Default to UNFILTERED so the champion counts match op.gg's view (a flex player who plays 50 TOP + 34 JG on
     // Aatrox appears as 84 games). Callers can opt back into strict role filtering.
@@ -898,8 +900,44 @@ export function registerTeamHandlers() {
           console.warn('[scout] mastery fetch failed:', (err as Error)?.message)
           return [] as Awaited<ReturnType<typeof getChampionMasteries>>
         })
-        return ms.flatMap((m) => (idToKey[m.championId] ? [{ championKey: idToKey[m.championId], championPoints: m.championPoints }] : []))
+        return ms.flatMap((m) => (idToKey[m.championId] ? [{
+          championKey: idToKey[m.championId], championPoints: m.championPoints, championLevel: m.championLevel, lastPlayTime: m.lastPlayTime,
+          championSeasonMilestone: m.championSeasonMilestone, milestoneGrades: m.milestoneGrades,
+        }] : []))
       })(),
+      // Light scout (12/12): the ranks, read with the masteries (a failure only leaves them out).
+      getRanks: (_m, r) => getLeagueEntriesByPuuid(r.puuid, r.region).then(parseLeagueEntries),
+      // Light scout: the mastery pool, never over the games a full scout stored. An entry with games (playRate > 0) or
+      // written by hand (playRate null) only gets its points refreshed; a hand-picked tier stays; mastery-only entries of
+      // an earlier light scout that left the pool go, unless a full scout's games are there.
+      async finalizeLight(m, _r, pool) {
+        const existing = await prisma.championPoolEntry.findMany({ where: { memberId: m.id } })
+        const byKey = new Map(existing.map((e) => [`${e.championKey}|${e.role}`, e]))
+        const keep = new Set(pool.map((e) => `${e.championKey}|${e.role}`))
+        if (isLightPool(existing)) {
+          const stale = existing.filter((e) => e.playRate === 0 && !keep.has(`${e.championKey}|${e.role}`))
+          if (stale.length > 0) await prisma.championPoolEntry.deleteMany({ where: { id: { in: stale.map((e) => e.id) } } })
+        }
+        let written = 0
+        for (const e of pool) {
+          const cur = byKey.get(`${e.championKey}|${e.role}`)
+          const masteryPoints = e.masteryPoints > 0 ? e.masteryPoints : null
+          if (cur && (cur.playRate == null || cur.playRate > 0)) {
+            await prisma.championPoolEntry.update({ where: { id: cur.id }, data: { masteryPoints } })
+            written++
+            continue
+          }
+          const handPicked = !!cur && cur.autoTier != null && cur.tier !== cur.autoTier
+          const lastPlayedAt = e.lastPlayTime != null ? new Date(e.lastPlayTime) : null
+          await prisma.championPoolEntry.upsert({
+            where: { memberId_championKey_role: { memberId: m.id, championKey: e.championKey, role: e.role } },
+            create: { memberId: m.id, championKey: e.championKey, role: e.role, tier: e.tier, autoTier: e.tier, playRate: 0, winRate: null, masteryPoints, kda: null, firstPlayedAt: null, lastPlayedAt },
+            update: { ...(handPicked ? {} : { tier: e.tier }), autoTier: e.tier, playRate: 0, winRate: null, masteryPoints, kda: null, lastPlayedAt },
+          })
+          written++
+        }
+        return written
+      },
       // E15: incremental, a repeat scout only asks Riot for the games since the last one ("Complete" relists).
       getSeasonIds: (m, r) => getSeasonMatchIdsIncremental(rowById.get(m.id)!, r.puuid, r.region, noCap),
       async loadCached(ids) {
@@ -948,7 +986,7 @@ export function registerTeamHandlers() {
     }
     try {
       const result = await runScout(deps, members, {
-        scoutId, count, roleOnly, concurrency: RIOT_LIMITS.MATCH_FETCH_CONCURRENCY, maxIds: RIOT_LIMITS.MAX_MATCH_IDS_PER_CALL,
+        scoutId, count, roleOnly, concurrency: RIOT_LIMITS.MATCH_FETCH_CONCURRENCY, maxIds: RIOT_LIMITS.MAX_MATCH_IDS_PER_CALL, light: opts.light === true,
         // A signed-out session fails every call: stop the whole scout instead of counting 1 500 "missing" games.
         isFatal: (err) => err instanceof RiotAuthError,
       })
@@ -966,7 +1004,7 @@ export function registerTeamHandlers() {
 
   // Whole team (or several members): progress events on `team:scout-progress`, see the contract.
   validatedHandle('team:scout-team', z.tuple([z.array(idSchema).min(1).max(MAX_SCOUT_MEMBERS), z.object({
-    count: scoutCountSchema.optional(), roleOnly: z.boolean().optional(), scoutId: z.string().min(4).max(64).optional(),
+    count: scoutCountSchema.optional(), roleOnly: z.boolean().optional(), scoutId: z.string().min(4).max(64).optional(), light: z.boolean().optional(),
   }).strict().optional()]), inBackground(async (e, memberIds, opts) => {
     const r = await scoutMembersDesktop(e.sender, memberIds, { ...opts, emitProgress: true })
     return toTeamResult(r)
@@ -984,9 +1022,9 @@ export function registerTeamHandlers() {
 
   // One member (kept for the screens that scout one by one): same engine, same result shape as before.
   validatedHandle('team:scout-member', z.tuple([idSchema, scoutCountSchema.optional(), z.object({
-    roleOnly: z.boolean().optional(), scoutId: z.string().min(4).max(64).optional(),
+    roleOnly: z.boolean().optional(), scoutId: z.string().min(4).max(64).optional(), light: z.boolean().optional(),
   }).strict().optional()]), inBackground(async (e, memberId, count, opts) => {
-    const r = await scoutMembersDesktop(e.sender, [memberId], { count: count ?? 100, roleOnly: opts?.roleOnly, scoutId: opts?.scoutId, emitProgress: opts?.scoutId != null })
+    const r = await scoutMembersDesktop(e.sender, [memberId], { count: count ?? 100, roleOnly: opts?.roleOnly, scoutId: opts?.scoutId, emitProgress: opts?.scoutId != null, light: opts?.light })
     const m = r.members[0]
     if (!m?.ok) throw (m?.error?.cause instanceof Error ? m.error.cause : new Error(m?.error?.message ?? 'Scout failed'))
     return { upserted: m.upserted, totalMatches: m.totalMatches, sameRoleCount: m.sameRoleCount }

@@ -58,6 +58,8 @@ export function ScoutProgressBanner({ live, onCancel, onDismiss, onRetry }: {
   }, [running])
 
   const outcome = scoutOutcome(live)
+  // 12/12: a light scout (ranks + masteries, a few seconds) reads no game: no game counter, no remaining time.
+  const light = live.scope === 'light'
   const { Icon, tone } = OUTCOME_STYLE[outcome]
   const processed = totalProcessed(live)
   const total = totalGames(live)
@@ -75,10 +77,13 @@ export function ScoutProgressBanner({ live, onCancel, onDismiss, onRetry }: {
   let detail: string | null = null
   if (outcome === 'running') {
     const starting = total === 0 && !known
-    title = live.cancelRequested ? t('team.scouting.live.cancelling') : starting ? t('team.scouting.live.starting') : t('team.scouting.live.running')
-    detail = starting
+    title = live.cancelRequested ? t('team.scouting.live.cancelling') : light ? t('team.scouting.light.running') : starting ? t('team.scouting.live.starting') : t('team.scouting.live.running')
+    detail = light ? null : starting
       ? (withMastery > 0 ? t('team.scouting.live.masteryShown', { count: withMastery, total: members.length }) : null)
       : t('team.scouting.live.games', { done: nf(processed), total: nf(total), pct })
+  } else if (outcome === 'done' && light) {
+    title = t('team.scouting.light.done')
+    detail = t('team.scouting.light.doneDetail', { count: doneCount, total: members.length })
   } else if (outcome === 'done') {
     title = t('team.scouting.live.done')
     const games = nf(stats ? stats.fromCache + stats.downloaded : processed)
@@ -123,7 +128,7 @@ export function ScoutProgressBanner({ live, onCancel, onDismiss, onRetry }: {
           {live.plan && live.plan.sharedIds > 0 && (
             <p className="text-[10px] text-hextech-text-dim">{t('team.scouting.live.shared', { count: live.plan.sharedIds, unique: nf(live.plan.uniqueIds) })}</p>
           )}
-          {running && (
+          {running && !light && (
             <p className="text-[10px] text-hextech-text-dim/80 italic">{t('team.scouting.live.provisional')}</p>
           )}
         </div>

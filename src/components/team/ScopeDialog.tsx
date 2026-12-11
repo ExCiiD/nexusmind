@@ -13,16 +13,15 @@ import {
 import { Button } from '@/components/ui/button'
 import type { FetchScope } from '@/lib/riotLimits'
 import { isWebApp } from '@/lib/isWebApp'
+import { scoutEstimate, sustainedPerMinute } from '@/lib/scoutEstimateCore'
+import { formatEta } from './ScoutProgressBanner'
 
 /**
  * Scope of a fetch (champion-pool fill, opponent scout):
- *   - "quick"    : last ~100 games, ~2 min on a Riot Personal API key.
- *                   Default — covers ranked tiers' main/comfort thresholds
- *                   without burning the rate-limit budget.
- *   - "complete" : every season game Riot exposes (capped at 2500). On a
- *                   Personal key this takes 20–30 min per player, so the
- *                   dialog warns explicitly before launching it. On a
- *                   Production key it's near-instant.
+ *   - "quick"    : last ~100 games per player.
+ *   - "complete" : every season game Riot exposes (capped at 2500).
+ * 12/12: each option shows « environ N min », computed from the Riot requests it needs and the relay's background
+ * budget for one player (src/lib/scoutEstimateCore.ts), no longer a fixed guess per player.
  * The type and its matchCount mapping live in src/lib/riotLimits.ts (the
  * background-jobs store uses them too); re-exported for the tabs.
  */
@@ -33,26 +32,24 @@ interface Props {
   /** Number of players that will be processed sequentially with this scope.
    *  Used to show a more accurate time estimate (5 × ~2 min ≠ 1 × ~2 min). */
   playerCount?: number
+  /** Of those, players whose puuid is not known yet (one account request each). */
+  unresolvedCount?: number
   /** Optional verb shown in the title. Defaults to "Fetch". */
   actionLabel?: string
   onCancel: () => void
   onConfirm: (scope: FetchScope) => void
 }
 
-export function ScopeDialog({ open, playerCount = 1, actionLabel, onCancel, onConfirm }: Props) {
-  const { t } = useTranslation()
+export function ScopeDialog({ open, playerCount = 1, unresolvedCount = 0, actionLabel, onCancel, onConfirm }: Props) {
+  const { t, i18n } = useTranslation()
   const [busy, setBusy] = useState<FetchScope | null>(null)
   // The web has no disk cache and its scouts run behind the screen's own requests, not in front of them.
   const web = isWebApp()
 
-  // Rough time hints based on a Personal key (100 req per 120s). These
-  // numbers don't need to be exact — they exist so the user can make an
-  // informed choice between "I want it now" and "I want everything".
-  // Per-player numbers come from observed dev-runs in v0.2.0-beta.39.
-  const quickPerPlayer = 2 // minutes
-  const completePerPlayer = 20 // minutes worst-case
-  const quickTotal = quickPerPlayer * Math.max(1, playerCount)
-  const completeTotal = completePerPlayer * Math.max(1, playerCount)
+  const players = Math.max(1, playerCount)
+  const quick = scoutEstimate('quick', players, { unresolved: unresolvedCount })
+  const complete = scoutEstimate('complete', players, { unresolved: unresolvedCount })
+  const timeText = (e: { requests: number; ms: number }) => t('team.scope.timeAbout', { time: formatEta(e.ms, t), requests: e.requests.toLocaleString(i18n.language) })
 
   const handleChoose = (scope: FetchScope) => {
     setBusy(scope)
@@ -88,12 +85,7 @@ export function ScopeDialog({ open, playerCount = 1, actionLabel, onCancel, onCo
             subtitle={t('team.scope.quickSubtitle', {
               defaultValue: 'Last ~100 games per player · enough for the main/comfort tier thresholds',
             })}
-            time={t('team.scope.timeEstimate', {
-              defaultValue: '~{{min}} min total ({{perPlayer}} min × {{count}} player(s))',
-              min: quickTotal,
-              perPlayer: quickPerPlayer,
-              count: Math.max(1, playerCount),
-            })}
+            time={timeText(quick)}
             accent="emerald"
             onClick={() => handleChoose('quick')}
           />
@@ -106,12 +98,7 @@ export function ScopeDialog({ open, playerCount = 1, actionLabel, onCancel, onCo
             subtitle={t('team.scope.completeSubtitle', {
               defaultValue: 'Every season game Riot still has on record · most accurate game counts',
             })}
-            time={t('team.scope.completeTimeEstimate', {
-              defaultValue: '~{{min}} min total ({{perPlayer}} min × {{count}} player(s)) — much faster on a Production key',
-              min: completeTotal,
-              perPlayer: completePerPlayer,
-              count: Math.max(1, playerCount),
-            })}
+            time={timeText(complete)}
             warning={web ? t('team.scope.completeWarningWeb') : t('team.scope.completeWarning', {
               defaultValue: 'You can keep using the rest of the app, but new Riot calls (other scouts, dashboard refresh) will queue behind this one.',
             })}
@@ -123,6 +110,7 @@ export function ScopeDialog({ open, playerCount = 1, actionLabel, onCancel, onCo
         <div className="text-[10px] text-hextech-text-dim italic flex items-start gap-1.5">
           <Clock className="h-3 w-3 shrink-0 mt-px" />
           <span>
+            {t('team.scope.budgetNote', { perMinute: sustainedPerMinute() })}{' '}
             {web ? t('team.scope.cacheNoteWeb') : t('team.scope.cacheNote', {
               defaultValue: 'Previously-scanned matches are cached on disk — every subsequent fetch is near-instant.',
             })}

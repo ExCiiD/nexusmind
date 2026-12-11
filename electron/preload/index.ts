@@ -926,10 +926,10 @@ const api = {
   upsertChampionPool: (memberId: string, championKey: string, role: string, data: Record<string, unknown>) =>
     ipcRenderer.invoke('team:pool-upsert', memberId, championKey, role, data),
   removeChampionPoolEntry: (entryId: string) => ipcRenderer.invoke('team:pool-remove', entryId),
-  scoutMember: (memberId: string, count?: number, opts?: { roleOnly?: boolean; scoutId?: string }) =>
+  scoutMember: (memberId: string, count?: number, opts?: { roleOnly?: boolean; scoutId?: string; light?: boolean }) =>
     ipcRenderer.invoke('team:scout-member', memberId, count, opts),
   // Progressive team scout (docs/contracts/scouting-progressive.md): events on 'team:scout-progress'.
-  scoutTeam: (memberIds: string[], opts?: { count?: number; roleOnly?: boolean; scoutId?: string }) =>
+  scoutTeam: (memberIds: string[], opts?: { count?: number; roleOnly?: boolean; scoutId?: string; light?: boolean }) =>
     ipcRenderer.invoke('team:scout-team', memberIds, opts),
   scoutCancel: (scoutId: string) => ipcRenderer.invoke('team:scout-cancel', scoutId),
   /** 10/12: stops a long refresh in the main process (electron/main/cancellableWork.ts). */
