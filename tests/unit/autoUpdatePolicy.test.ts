@@ -130,7 +130,7 @@ describe('a failed install never loops', () => {
   })
 
   it('« Voir les nouveautés » opens only the fixed release page', () => {
-    expect(releaseNotesUrl('1.0.0-beta.12')).toBe('https://github.com/ExCiiD/nexusmind/releases/tag/v1.0.0-beta.12')
+    expect(releaseNotesUrl('1.0.0-beta.12')).toBe('https://github.com/ExCiiD/ascend/releases/tag/v1.0.0-beta.12')
     expect(releaseNotesUrl('1.0.0/../../evil')).toBeNull()
     expect(releaseNotesUrl('javascript:alert(1)')).toBeNull()
   })

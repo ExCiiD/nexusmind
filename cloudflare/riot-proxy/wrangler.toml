@@ -20,6 +20,10 @@ USER_INTERACTIVE_RESERVE = "0.2"
 # Cost guard of the R2 store (src/r2Guard.ts), asked by the user on 19/11/2026: at most this much above R2's free
 # tier in a month (USD; 2 USD stays under 2 euros). Past it, the proxy stops using R2 until the next month.
 R2_EXTRA_BUDGET_USD = "2"
+# 12/12 (docs/notes/PLAN_ANTI_COPIE.md § 4.1, src/betaGate.ts): "on" refuses an access token without the top-level
+# claim beta: true (403 beta_required). Switch it on ONLY after the Supabase hook public.custom_access_token_hook has
+# been on for more than an hour (every older token expired), never before: testers would be refused until a refresh.
+REQUIRE_BETA_CLAIM = "off"
 
 # Per-player limit (Workers Rate Limiting binding). 20 calls/min with the development key (was 300, then 60:
 # CyberSecurity, one account must not be able to drain the shared budget). Raise it with the production key.

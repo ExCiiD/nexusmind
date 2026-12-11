@@ -5,6 +5,13 @@
 #   scripts\release.ps1 -PublishOnly  # skip rebuild, just upload existing artifacts
 #   scripts\release.ps1 -NoPublish    # local build only, no GitHub upload
 #   scripts\release.ps1 -AllowDirty   # build even with uncommitted changes (asked otherwise)
+#   scripts\release.ps1 -AlsoLegacyRepo  # beta.4 only: also publish the same files on ExCiiD/nexusmind
+#
+# 12/12 (docs/notes/PLAN_ANTI_COPIE.md): releases go to the public, releases-only repository ExCiiD/ascend
+# (electron-builder.yml `publish.repo`). The source repository is not that one: a release there is tagged on
+# ascend's own default branch (README), never on a source commit. beta.4 is the transition build: beta.1-3 read
+# ExCiiD/nexusmind, so -AlsoLegacyRepo uploads the same installer, blockmap and latest.yml there too (latest.yml
+# last). After the transition the source repository is renamed and made private: never use -AlsoLegacyRepo again.
 #
 # Before any build the script runs the project checks (typecheck, lint,
 # i18n, unit tests) and refuses to go on if one fails. It also refuses a
@@ -24,8 +31,13 @@
 param(
     [switch]$PublishOnly,
     [switch]$NoPublish,
-    [switch]$AllowDirty
+    [switch]$AllowDirty,
+    [switch]$AlsoLegacyRepo
 )
+
+# The releases-only public repository (must match electron-builder.yml) and the one beta.1-3 read.
+$ReleaseRepo = 'ExCiiD/ascend'
+$LegacyRepo = 'ExCiiD/nexusmind'
 
 # 'Continue', not 'Stop': Windows PowerShell 5.1 turns any line a native program (gh, git,
 # npm, electron-builder) writes to stderr into an error, and 'Stop' made that error kill the
@@ -50,6 +62,21 @@ function Get-WorkingTreeFingerprint {
     $bytes = [System.Text.Encoding]::UTF8.GetBytes(($parts -join "`n"))
     $sha = [System.Security.Cryptography.SHA256]::Create()
     return ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '')
+}
+
+# ── 0a. Legal texts complete, third-party notices current (12/12, docs/notes/PLAN_ANTI_COPIE.md § 2).
+#        Before the clean-folder check: notices that changed show up there as uncommitted. ─────
+# The rights holder's legal name is a placeholder until the user gives it: an installer must never ship it.
+if (-not $PublishOnly) {
+    $placeholderFiles = @('LICENSE', 'src/legal/terms.fr.md', 'src/legal/terms.en.md', 'src/legal/privacy.fr.md', 'src/legal/privacy.en.md')
+    $left = @(Select-String -Path ($placeholderFiles | ForEach-Object { Join-Path $repoRoot $_ }) -Pattern 'TITULAIRE DES DROITS|RIGHTS HOLDER:' -SimpleMatch:$false)
+    if ($left.Count -gt 0) {
+        $left | Select-Object -First 10 | ForEach-Object { Write-Host ("    {0}:{1}" -f $_.Filename, $_.LineNumber) }
+        Write-Error "The rights holder's legal name is still a placeholder in the legal texts. Fill it in before a release."
+        exit 1
+    }
+    node scripts/third-party-notices.mjs
+    if ($LASTEXITCODE -ne 0) { Write-Error "Third-party notices could not be written"; exit 1 }
 }
 
 # ── 0. Pre-flight: clean folder and passing checks (skipped with -PublishOnly,
@@ -165,12 +192,13 @@ if (-not $NoPublish) {
     $version = (Get-Content (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).version
     $tag = "v$version"
     # "release not found" on stderr is the normal answer for a new version: judged by the exit code.
-    gh release view $tag --repo ExCiiD/nexusmind --json tagName 2>$null | Out-Null
+    gh release view $tag --repo $ReleaseRepo --json tagName 2>$null | Out-Null
     $releaseExists = ($LASTEXITCODE -eq 0)
     if (-not $releaseExists) {
         Write-Host "[release] Creating GitHub release $tag (pre-release) before uploading..." -ForegroundColor Cyan
         # Pre-release, as `releaseType: prerelease` in electron-builder.yml; change both together at 1.0 GA.
-        gh release create $tag --repo ExCiiD/nexusmind --prerelease --title $version --notes "Ascend $version" --target (git rev-parse HEAD)
+        # No --target: the source commit does not exist in the releases-only repository; the tag goes on its default branch.
+        gh release create $tag --repo $ReleaseRepo --prerelease --title $version --notes "Ascend $version"
         if ($LASTEXITCODE -ne 0) { Write-Error "Could not create the GitHub release $tag"; exit 1 }
     } else {
         Write-Host "[release] GitHub release $tag already exists, uploading into it." -ForegroundColor Cyan
@@ -181,5 +209,30 @@ $publishFlag = if ($NoPublish) { 'never' } else { 'always' }
 Write-Host "[release] Running electron-builder --publish $publishFlag ..." -ForegroundColor Cyan
 npx electron-builder --publish $publishFlag
 if ($LASTEXITCODE -ne 0) { Write-Error "electron-builder failed"; exit $LASTEXITCODE }
+
+# ── 5. Transition (beta.4 only): the same files on the repository beta.1-3 read ─────
+if ($AlsoLegacyRepo -and -not $NoPublish) {
+    $version = (Get-Content (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).version
+    $tag = "v$version"
+    $exe = Join-Path $repoRoot "release/Ascend-Setup-$version.exe"
+    $blockmap = "$exe.blockmap"
+    $yml = Join-Path $repoRoot 'release/latest.yml'
+    foreach ($f in @($exe, $blockmap, $yml)) { if (-not (Test-Path $f)) { Write-Error "Missing $f"; exit 1 } }
+    if ((Select-String -Path $yml -Pattern "^version:\s*$([regex]::Escape($version))\s*$" -Quiet) -ne $true) {
+        Write-Error "release/latest.yml does not describe $version"; exit 1
+    }
+    gh release view $tag --repo $LegacyRepo --json tagName 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[release] Creating $tag on $LegacyRepo (transition)..." -ForegroundColor Cyan
+        gh release create $tag --repo $LegacyRepo --prerelease --title $version --notes "Ascend $version"
+        if ($LASTEXITCODE -ne 0) { Write-Error "Could not create $tag on $LegacyRepo"; exit 1 }
+    }
+    # latest.yml last: an app that reads it must find the installer it names.
+    gh release upload $tag $exe $blockmap --repo $LegacyRepo --clobber
+    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of the installer to $LegacyRepo failed"; exit 1 }
+    gh release upload $tag $yml --repo $LegacyRepo --clobber
+    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of latest.yml to $LegacyRepo failed"; exit 1 }
+    Write-Host "[release] $tag also published on $LegacyRepo (transition)." -ForegroundColor Green
+}
 
 Write-Host "[release] Done. Check the GitHub releases page." -ForegroundColor Green

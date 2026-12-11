@@ -31,6 +31,12 @@ files:
 extraResources:
   - from: resources/ffmpeg-bin/win-x64/ffmpeg.exe
     to: ffmpeg-bin/ffmpeg.exe
+  # 12/12 (docs/notes/PLAN_ANTI_COPIE.md § 2): the licenses of the shipped third-party components (FFmpeg GPL v3,
+  # npm packages), written by scripts/third-party-notices.mjs (scripts/release.ps1 runs it), and Ascend's own LICENSE.
+  - from: build/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
+  - from: LICENSE
+    to: LICENSE.txt
 
 asarUnpack:
   - prisma-client/**/*
@@ -57,7 +63,10 @@ publish:
   # Explicit, so a release built from a git worktree (where .git is a file) still
   # finds the repository ("Cannot detect repository" otherwise, beta.8).
   owner: ExCiiD
-  repo: nexusmind
+  # 12/12 (DECISIONS, docs/notes/PLAN_ANTI_COPIE.md): releases live in the public, releases-only repository
+  # ExCiiD/ascend; the source repository becomes private. beta.4 is the transition build: published on both
+  # repositories (scripts/release.ps1 -AlsoLegacyRepo) so beta.1-3, which read ExCiiD/nexusmind, reach it.
+  repo: ascend
   # `prerelease` while in beta — flips the GitHub release flag automatically
   # so auto-updater clients on the stable channel don't pull it. Switch
   # back to `release` for the first 1.0 GA build.

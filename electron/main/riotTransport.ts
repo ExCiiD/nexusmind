@@ -19,10 +19,24 @@ const PROXY_URL = ((import.meta.env.MAIN_VITE_RIOT_PROXY_URL as string | undefin
 const RIOT_HOST = /^https:\/\/([a-z0-9]+)\.api\.riotgames\.com(\/.*)$/
 
 export class RiotAuthError extends Error {
-  constructor(public readonly code: 'LOGIN_REQUIRED' | 'NOT_CONFIGURED', message: string) {
+  constructor(public readonly code: 'LOGIN_REQUIRED' | 'NOT_CONFIGURED' | 'BETA_REQUIRED', message: string) {
     super(message)
     this.name = 'RiotAuthError'
   }
+}
+
+/**
+ * 12/12 (docs/notes/PLAN_ANTI_COPIE.md § 4.1): the relay's own refusal of an account outside the closed beta
+ * (cloudflare/riot-proxy/src/betaGate.ts, 403 `{ error: 'beta_required' }`), told apart from Riot's 403s.
+ */
+export function isBetaRequiredBody(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && (body as { error?: unknown }).error === 'beta_required'
+}
+
+/** Reads a 403 from the relay without consuming it. Never throws. */
+export async function isBetaRequiredResponse(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false
+  try { return isBetaRequiredBody(await res.clone().json()) } catch { return false }
 }
 
 /** https://euw1.api.riotgames.com/lol/... → <proxy>/euw1/lol/... */

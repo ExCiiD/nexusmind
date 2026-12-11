@@ -149,6 +149,6 @@ export function mayAttemptSilentInstall(marker: RestartMarker | null, toVersion:
 /** The release page shown by « Voir les nouveautés » (a fixed GitHub URL; the version is checked). */
 export function releaseNotesUrl(version: string): string | null {
   return /^\d{1,4}\.\d{1,4}\.\d{1,6}(-[0-9A-Za-z.-]{1,40})?$/.test(version)
-    ? `https://github.com/ExCiiD/nexusmind/releases/tag/v${version}`
+    ? `https://github.com/ExCiiD/ascend/releases/tag/v${version}`
     : null
 }

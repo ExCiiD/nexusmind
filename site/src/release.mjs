@@ -17,7 +17,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 
-const REPO = 'ExCiiD/nexusmind'
+// 12/12 (docs/notes/PLAN_ANTI_COPIE.md): the public, releases-only repository; the source repository (formerly
+// ExCiiD/nexusmind) becomes private. Deploy the site only once ExCiiD/ascend holds the release named below.
+const REPO = 'ExCiiD/ascend'
 const root = new URL('../../', import.meta.url)
 
 /** Last release published on GitHub (v2.0.0-beta.1, from its latest.yml, 10/12/2026). */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-const REPO = 'ExCiiD/nexusmind'
+// 12/12 (docs/notes/PLAN_ANTI_COPIE.md): the public, releases-only repository (the source repository becomes private).
+const REPO = 'ExCiiD/ascend'
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`
 
 export interface LatestRelease {

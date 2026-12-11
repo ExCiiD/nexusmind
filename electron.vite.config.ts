@@ -59,7 +59,15 @@ export default defineConfig({
     // became an empty stub and every frame >= 48 bytes threw "bufferUtil.mask is not a function".
     // Loaded by Node from node_modules, the optional require fails cleanly and ws uses its JS fallback.
     plugins: [externalizeDepsPlugin({ include: ['onnxruntime-node', 'ws'] })],
+    // 12/12 (docs/notes/PLAN_ANTI_COPIE.md § 5): the main process holds the analysis engine (assistant, mistake rules,
+    // lane phase, minimap reading). It is minified (names kept, so stack traces in bug reports still name the
+    // functions) and compiled to V8 bytecode: app.asar then holds .jsc files instead of readable JavaScript. Bytecode
+    // needs the CommonJS output (it is) and the exact Electron that compiled it (shipped together). No source maps.
+    esbuild: { keepNames: true },
     build: {
+      minify: 'esbuild',
+      sourcemap: false,
+      bytecode: true,
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'electron/main/index.ts'),

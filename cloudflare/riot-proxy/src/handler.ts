@@ -10,6 +10,7 @@ import { routeRequest, FORWARDED_HEADERS, backgroundOnly } from './routing'
 import { isImmutableRiotPath, cacheKeyFor, shouldStore, MAX_STORED_BYTES } from './cachePolicy'
 import { recordMetric, type AnalyticsDataset, type Outcome } from './metrics'
 import type { Priority } from './budget'
+import { betaAllowed, BETA_REQUIRED_ERROR, type BetaGateEnv } from './betaGate'
 
 /** The shared store of immutable answers (R2 in production, see index.ts). */
 export interface ResponseStore {
@@ -28,7 +29,7 @@ export interface BudgetGate {
   penalize(host: string, retryAfterSec: number): Promise<void>
 }
 
-export interface HandlerEnv {
+export interface HandlerEnv extends BetaGateEnv {
   RIOT_API_KEY: string
   USER_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }
   /** #46: the per-player limit for background calls only (smaller than USER_LIMITER). */
@@ -37,7 +38,7 @@ export interface HandlerEnv {
 }
 
 export interface HandlerDeps {
-  verifyUser: (req: Request) => Promise<{ sub?: string; is_anonymous?: boolean } | null>
+  verifyUser: (req: Request) => Promise<{ sub?: string; is_anonymous?: boolean; beta?: unknown } | null>
   fetchRiot: (url: string, init: RequestInit) => Promise<Response>
   store?: ResponseStore
   /**
@@ -82,6 +83,8 @@ export async function handleRequest(req: Request, env: HandlerEnv, deps: Handler
   // A real (non-anonymous) Ascend account is required.
   const user = await deps.verifyUser(req)
   if (!user?.sub || user.is_anonymous) return json(401, { error: 'login_required' })
+  // 12/12: the closed beta (betaGate.ts), once REQUIRE_BETA_CLAIM is on.
+  if (!betaAllowed(user, env)) return json(403, { error: BETA_REQUIRED_ERROR })
 
   const now = deps.now ?? Date.now
   const started = now()

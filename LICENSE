@@ -1,21 +1,22 @@
 Ascend — Proprietary License
 
-Copyright (c) 2026 Ascend (GitHub: ExCiiD). All rights reserved.
+Copyright (c) 2026 [RIGHTS HOLDER: legal name to provide] (ExCiiD, publisher of Ascend).
+All rights reserved.
 
 This repository and everything in it (source code, compiled code, engine rules and
 thresholds, database migrations, scripts, designs, texts, images and documentation)
 are the exclusive property of the copyright holder.
 
 No license is granted. Unless you have received prior written permission from the
-copyright holder, you may not:
+copyright holder, and except to the extent that applicable law expressly allows it
+(in France, article L.122-6-1 of the Intellectual Property Code), you may not:
 
   1. copy, reproduce or mirror all or any part of this repository;
   2. modify, adapt, translate or create derivative works from it;
   3. distribute, publish, sublicense, sell, rent or otherwise make it available to
      anyone, in source or compiled form;
   4. decompile, disassemble or reverse engineer the application, or extract its code
-     or rules from the installed application or its packages (app.asar), except to
-     the extent that applicable law expressly allows it;
+     or rules from the installed application or its packages (app.asar);
   5. use any part of it to build, train or improve another product or service.
 
 Being able to view this repository does not give you any right to use it. Making
@@ -32,14 +33,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
 Ascend — Licence propriétaire
 
-Copyright (c) 2026 Ascend (GitHub : ExCiiD). Tous droits réservés.
+Copyright (c) 2026 [TITULAIRE DES DROITS : nom légal à fournir] (ExCiiD, éditeur d'Ascend).
+Tous droits réservés.
 
 Ce dépôt et tout son contenu (code source, code compilé, règles et seuils du moteur,
 migrations de base de données, scripts, maquettes, textes, images et documentation)
 sont la propriété exclusive du titulaire des droits.
 
 Aucune licence n'est accordée. Sauf autorisation écrite préalable du titulaire des
-droits, il est interdit :
+droits, et sauf dans la mesure où la loi applicable l'autorise expressément (en
+France, article L.122-6-1 du Code de la propriété intellectuelle), il est interdit :
 
   1. de copier, reproduire ou dupliquer tout ou partie de ce dépôt ;
   2. de le modifier, l'adapter, le traduire ou en créer des œuvres dérivées ;
@@ -47,8 +50,7 @@ droits, il est interdit :
      de quiconque, sous forme de source ou compilée ;
   4. de décompiler, désassembler ou faire de l'ingénierie inverse de l'application,
      ou d'en extraire le code ou les règles depuis l'application installée ou ses
-     paquets (app.asar), sauf dans la mesure où la loi applicable l'autorise
-     expressément ;
+     paquets (app.asar) ;
   5. d'en utiliser une partie pour construire, entraîner ou améliorer un autre
      produit ou service.
 

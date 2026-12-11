@@ -157,6 +157,13 @@ async function proxyFetch(host: string, path: string, allowedFallbackStatus?: nu
     await new Promise((r) => setTimeout(r, wait * 1000))
   }
   if (!res.ok) {
+    // 12/12: the relay refusing an account outside the closed beta (403 beta_required): never a region fallback.
+    if (res.status === 403) {
+      const body: unknown = await res.clone().json().catch(() => null)
+      if (typeof body === 'object' && body !== null && (body as { error?: unknown }).error === 'beta_required') {
+        throw new RiotWebError('Your Ascend account does not have access to the closed beta. Request access on asc3nd.app.', undefined, undefined, 403)
+      }
+    }
     if (allowedFallbackStatus?.includes(res.status)) return { data: null, status: res.status }
     if (res.status === 401) throw new RiotWebError('Your Ascend session expired — sign in again.', undefined, undefined, 401)
     if (res.status === 404) throw new RiotWebError('Account not found. Check the Game Name and Tag.', undefined, undefined, 404)

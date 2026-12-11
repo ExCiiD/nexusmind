@@ -1,6 +1,6 @@
 # Conditions d'utilisation
 
-Version 0.3 · mise à jour le 19 novembre 2026
+Version 0.4 · mise à jour le 12 décembre 2026
 
 ## 1. Le service
 
@@ -31,7 +31,23 @@ Il est interdit :
 
 Un compte qui enfreint ces règles peut être suspendu ou supprimé.
 
-## 5. Groupes, coachs et équipes
+## 5. Propriété d'Ascend
+
+Ascend (l'application de bureau, l'application web, le site, leur code, les règles et les seuils de son moteur d'analyse, leurs textes, leurs visuels et leur documentation) appartient à son éditeur, [TITULAIRE DES DROITS : nom légal à fournir] (ExCiiD), et est protégé par le droit d'auteur. Le détail figure dans la licence d'Ascend.
+
+Nous vous accordons un droit personnel, gratuit, non exclusif et non transférable d'utiliser Ascend pour votre progression ou celle de votre équipe, tant que vous avez accès à la bêta. Ce droit ne vous rend propriétaire de rien et ne vous permet pas de céder Ascend à quelqu'un d'autre.
+
+Sauf autorisation écrite préalable de l'éditeur, et sauf dans la mesure où la loi vous y autorise expressément (notamment l'article L.122-6-1 du Code de la propriété intellectuelle), il est interdit :
+
+1. de copier, reproduire ou dupliquer tout ou partie d'Ascend ;
+2. de le modifier, l'adapter, le traduire ou en créer des œuvres dérivées ;
+3. de le distribuer, publier, sous-licencier, vendre, louer ou mettre à disposition de quiconque, y compris son installeur ou une version modifiée ;
+4. de décompiler, désassembler ou faire de l'ingénierie inverse de l'application, ou d'en extraire le code ou les règles depuis l'application installée ou ses paquets (`app.asar`) ;
+5. d'en utiliser une partie pour construire, entraîner ou améliorer un autre produit ou service.
+
+L'installeur ne s'obtient que sur asc3nd.app. Une infraction entraîne la suspension ou la suppression du compte, sans préjudice des actions prévues par la loi.
+
+## 6. Groupes, coachs et équipes
 
 - Le créateur d'un groupe et son staff gèrent les membres, les rôles et les invitations.
 - Chaque membre décide de ce qu'il partage avec le groupe ; ce partage se retire à tout moment.
@@ -39,25 +55,27 @@ Un compte qui enfreint ces règles peut être suspendu ou supprimé.
 - Ce que vous publiez dans un groupe (commentaires, retours, logos) doit respecter les autres membres. Le staff du groupe peut le supprimer.
 - Le staff qui crée un lien de rapport ou une adresse de calendrier est responsable de leur diffusion ; ces liens donnent accès sans connexion aux informations qu'ils contiennent, y compris les noms des joueurs.
 
-## 6. Vos données et vos contenus
+## 7. Vos données et vos contenus
 
 Vous restez propriétaire de vos données, notes et enregistrements. Vous nous autorisez uniquement à les stocker et les transmettre dans la mesure nécessaire au fonctionnement du service. Le détail figure dans la politique de confidentialité. Pendant la bêta, gardez aussi des exports locaux (`.nexusmind`).
 
-## 7. Données de Riot Games
+## 8. Données de Riot Games
 
 Les données de jeu proviennent de l'API de Riot Games et restent soumises aux conditions de Riot Games. Ascend n'affiche aucune information pendant les parties et ne procure aucun avantage en jeu.
 
-## 8. Responsabilité
+## 9. Responsabilité
 
 Le service est fourni « en l'état », sans garantie de disponibilité continue ni d'exactitude des statistiques. Dans les limites permises par la loi, l'éditeur n'est pas responsable des pertes de données ni des dommages indirects. Rien dans ces conditions ne limite les droits que la loi vous accorde en tant que consommateur.
 
-## 9. Modifications et fin du service
+## 10. Modifications et fin du service
 
 Ces conditions peuvent évoluer ; les changements importants seront annoncés dans l'application avant de s'appliquer. En cas d'arrêt du service, vous serez prévenu à l'avance pour pouvoir exporter vos données.
 
-## 10. Droit applicable et contact
+## 11. Droit applicable et contact
 
 Ces conditions sont régies par le droit français. Contact : exciid501@gmail.com.
+
+Pour signaler une faille de sécurité : exciid501@gmail.com, avec « Sécurité » en objet. Merci de ne pas la rendre publique avant notre réponse.
 
 ## Mentions Riot Games
 

@@ -19,6 +19,7 @@
  *                                 the legacy shared secret (HS256)
  *   RIOT_APP_LIMITS, INTERACTIVE_RESERVE  vars — the budget (budgetObject.ts)
  *   TOORNAMENT_API_KEY   secret — Tournois v2: the bracket import's Toornament key (bracketRoute.ts, /bracket/...)
+ *   REQUIRE_BETA_CLAIM   var    — 12/12: "on" refuses a token without the top-level claim beta: true (betaGate.ts)
  */
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 import { handleRequest, type BudgetGate, type R2CostGuard, type ResponseStore, type HandlerEnv } from './handler'
@@ -100,12 +101,12 @@ export default {
     // Tournois v2: the external-bracket import (read-only, its own limit; docs/notes/IMPORT_BRACKET_05-12.md).
     if (req.method !== 'OPTIONS' && new URL(req.url).pathname.startsWith(BRACKET_PREFIX)) {
       return handleBracket(req, env, {
-        verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean } | null>,
+        verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean; beta?: unknown } | null>,
         fetchUpstream: (url, init) => fetch(url, init),
       })
     }
     return handleRequest(req, env, {
-      verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean } | null>,
+      verifyUser: (r) => verifyUser(r, env) as Promise<{ sub?: string; is_anonymous?: boolean; beta?: unknown } | null>,
       fetchRiot: (url, init) => fetch(url, init),
       // The store is only used with its cost guard (no Durable Object binding, no R2).
       store: env.MATCH_STORE && env.RIOT_BUDGET ? r2Store(env.MATCH_STORE) : undefined,

@@ -12,8 +12,9 @@
  * Only `content-type` and `content-range` come back; answers above 2 MB or slower than 10 s are refused.
  */
 import { CORS_HEADERS } from './handler'
+import { betaAllowed, BETA_REQUIRED_ERROR, type BetaGateEnv } from './betaGate'
 
-export interface BracketEnv {
+export interface BracketEnv extends BetaGateEnv {
   /** Secret: the Toornament viewer API key (developer.toornament.com). Without it, Toornament answers 503. */
   TOORNAMENT_API_KEY?: string
   /** 60 calls / min per account (wrangler.toml), apart from the Riot budget. */
@@ -21,7 +22,7 @@ export interface BracketEnv {
 }
 
 export interface BracketDeps {
-  verifyUser: (req: Request) => Promise<{ sub?: string; is_anonymous?: boolean } | null>
+  verifyUser: (req: Request) => Promise<{ sub?: string; is_anonymous?: boolean; beta?: unknown } | null>
   fetchUpstream: (url: string, init: RequestInit) => Promise<Response>
 }
 
@@ -99,6 +100,8 @@ export async function handleBracket(req: Request, env: BracketEnv, deps: Bracket
 
   const user = await deps.verifyUser(req)
   if (!user?.sub || user.is_anonymous) return json(401, { error: 'login_required' })
+  // 12/12: the closed beta (betaGate.ts), once REQUIRE_BETA_CLAIM is on.
+  if (!betaAllowed(user, env)) return json(403, { error: BETA_REQUIRED_ERROR })
   if (env.BRACKET_LIMITER) {
     const { success } = await env.BRACKET_LIMITER.limit({ key: user.sub })
     if (!success) return json(429, { error: 'user_rate_limited' }, { 'retry-after': '20', 'x-rate-limit-type': 'proxy-bracket' })

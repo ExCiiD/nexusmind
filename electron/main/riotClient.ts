@@ -13,7 +13,7 @@
 // Undici 7.x added a hard dependency on `webidl.util.markAsUncloneable`
 // (Node 23+) and crashed Electron 33 (Node 20); pinning to ^6.21 fixes
 // that, but the try/catch is the actual safety net.
-import { prepareRiotRequest, riotTransportMode, RiotAuthError } from './riotTransport'
+import { prepareRiotRequest, riotTransportMode, RiotAuthError, isBetaRequiredResponse } from './riotTransport'
 import { currentRiotPriority, PRIORITY_RANK, type RiotPriority } from './riotPriority'
 import { RIOT_LIMITS } from '../../src/lib/riotLimits'
 import { mergeMatchIdsByRecency } from '../../src/lib/scoutingCore'
@@ -393,6 +393,10 @@ async function riotFetch(url: string, allowedFallbackStatus?: number[], attempt 
   }
 
   if (!res.ok) {
+    // 12/12: the relay refusing an account outside the closed beta: never a region fallback, never "key expired".
+    if (await isBetaRequiredResponse(res)) {
+      throw new RiotAuthError('BETA_REQUIRED', 'Your Ascend account does not have access to the closed beta. Request access on asc3nd.app.')
+    }
     if (allowedFallbackStatus?.includes(res.status)) {
       return { data: null, status: res.status }
     }
