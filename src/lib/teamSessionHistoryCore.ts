@@ -15,6 +15,7 @@ import { isCurrentTimeline } from './teamTimelineCore'
 import { getAttendance, getObjectives } from './teamSessionsCore'
 import { listFeedbackForSession, listReviewsForSession } from './teamSessionReviewsCore'
 import { fail } from './supabaseErrors'
+import { isRealPuuid } from './staffLinkedAccountsCore'
 
 /**
  * Team session history (DESIGN_STATE.md § 15), contract docs/contracts/team-session-history.md. Reads what the team
@@ -171,9 +172,11 @@ export function buildHistoryGame(g: HistoryGameInput, index: number, members: Ri
     return m ? { id: m.userId, displayName: m.displayName ?? participantName(p) } : { id: participantName(p), displayName: participantName(p) }
   })
   const enemyPlayers = buildSideStats(theirs, durationSec, (p) => ({ id: participantName(p), displayName: participantName(p) }))
-  // 12/12: our accounts that match nobody of the group, with their puuid (« Relier à… »). Placeholders are left out.
-  const unknown = ours.filter((p) => !matchParticipantToMember(p, members) && typeof (p as any).puuid === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test((p as any).puuid))
-    .map((p) => ({ key: participantName(p), puuid: (p as any).puuid as string, gameName: (p as any).riotIdGameName || participantName(p), tagLine: (p as any).riotIdTagline || null }))
+  // 12/12: our accounts that match nobody of the group (« Relier à… »). A custom game read from the client stores
+  // placeholder puuids (« lcu-unknown-1 »): such an account is still « non inscrit », known by its Riot ID (bug 12/12).
+  const platform = typeof (match?.info as any)?.platformId === 'string' ? String((match?.info as any).platformId).toUpperCase() : null
+  const unknown = ours.filter((p) => !matchParticipantToMember(p, members) && (isRealPuuid((p as any).puuid) || !!((p as any).riotIdGameName || (p as any).summonerName)))
+    .map((p) => ({ key: participantName(p), puuid: isRealPuuid((p as any).puuid) ? (p as any).puuid as string : null, gameName: (p as any).riotIdGameName || participantName(p), tagLine: (p as any).riotIdTagline || null, platform }))
   const gold15 = timeline?.goldDiffByMinute?.[15]
   return {
     ...base,

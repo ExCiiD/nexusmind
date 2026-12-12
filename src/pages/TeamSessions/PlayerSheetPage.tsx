@@ -25,6 +25,8 @@ import { sortByRole } from '@/lib/roleOrder'
 import { useCollab } from '@/hooks/useCollab'
 import { PovSheetProvider } from '@/components/TeamSession/sessionPov'
 import { playerSheetHref, sessionHref } from './sessionLinks'
+import { LinkUnknownButton, canLinkAccounts } from '@/components/team/StaffLinkedAccounts'
+import { unknownSheetRows } from '@/lib/staffLinkedAccountsCore'
 
 
 /**
@@ -35,7 +37,7 @@ import { playerSheetHref, sessionHref } from './sessionLinks'
  */
 export function PlayerSheetPage() {
   const routeParams = useParams<{ calendarEventId: string; sessionId: string; userId: string }>()
-  const { myUserId } = useCollab()
+  const { myUserId, groups } = useCollab()
   const calendarEventId = routeParams.calendarEventId
   const routeSessionId = routeParams.sessionId
   // A guest's id is « guest:<uuid> »: the link encodes the colon (%3A) and the router may hand it back encoded (03/12).
@@ -104,6 +106,12 @@ export function PlayerSheetPage() {
   const sheet = useMemo(() => (detail && userId ? buildPlayerStatsSheet(detail, userId, gameIndex) : null), [detail, userId, gameIndex])
   const sel = useMemo(() => (detail ? selectGame(detail, gameIndex) : null), [detail, gameIndex])
 
+  // 12/12: this player matches nobody of the group (« non inscrit »): « Relier à… » in the header, for the staff.
+  const unknownRows = useMemo(() => unknownSheetRows(detail?.games ?? []), [detail])
+  const linkGroup = useMemo(() => {
+    const g = groups.find((x) => x.id === detail?.header.groupId)
+    return g && canLinkAccounts(g) ? g : null
+  }, [groups, detail?.header.groupId])
   const gameMatchIds = useMemo(() => Object.fromEntries((detail?.games ?? []).map((g) => [g.gameId, g.matchId])), [detail])
 
   const search = (index: number | null) => (index == null ? '' : `?game=${index}`)
@@ -192,6 +200,10 @@ export function PlayerSheetPage() {
           {detail.games.length > 0 && <GameFilter inline games={detail.games} value={gameIndex} onPick={pickGame} />}
           {prev && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(prev.memberId))} aria-label={t('playerSheet.prev', { name: prev.displayName })}><ChevronLeft className="mr-0.5 h-3.5 w-3.5" />{prev.displayName}</Button>}
           {next && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(next.memberId))} aria-label={t('playerSheet.next', { name: next.displayName })}>{next.displayName}<ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>}
+          {linkGroup && userId && unknownRows.has(userId) && (
+            <LinkUnknownButton group={linkGroup} account={unknownRows.get(userId)!} sessionGameId={unknownRows.get(userId)!.sessionGameId}
+              busyKeys={unknownRows.get(userId)!.busyKeys} onLinked={() => { void load() }} />
+          )}
           {/* Export des stats (12/12): this player's games of the session, as the sheet shows them; the last button. */}
           <ExportMenu source={buildSheetSource(sheet, name, role ? roleWord(role) : null, t('statsExport.title.sessionPlayer'), context, 'sessionSheet', t, exportLang(i18n.language), championDisplayName)} />
         </div>

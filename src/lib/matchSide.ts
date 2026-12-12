@@ -11,6 +11,13 @@ export interface SideParticipant {
   summonerName?: string
 }
 
+/**
+ * A real Riot puuid (78 characters today). A custom game read from the client (LCU) stores placeholders such as
+ * « lcu-unknown-1 » instead, numbered per game: the same placeholder is another player in the next game (bug 12/12,
+ * freedom1021). A placeholder never identifies anyone.
+ */
+export const isRealPuuid = (p: unknown): p is string => typeof p === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(p)
+
 export function participantName(p: SideParticipant): string {
   return p.riotIdGameName || p.summonerName || 'Unknown'
 }

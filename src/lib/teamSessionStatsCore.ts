@@ -1,5 +1,5 @@
 import { normalizeRole } from './teamIdentity'
-import { normName, participantName } from './matchSide'
+import { isRealPuuid, normName, participantName } from './matchSide'
 import type { SynergyPlayerStats } from './synergyStats'
 
 /**
@@ -70,16 +70,25 @@ export interface RiotIdMember {
  * Riot ID (B1), nor a member's games to the guest.
  */
 export function matchParticipantToMember(p: RiotMatchParticipant, members: RiotIdMember[]): RiotIdMember | undefined {
-  if (p.puuid) {
+  // Cyber 12/12 (b): a client placeholder (« lcu-unknown-1 ») is nobody's puuid.
+  if (isRealPuuid(p.puuid)) {
     const byPuuid = members.filter((m) => (m.puuid && m.puuid === p.puuid) || (m.accounts ?? []).some((a) => a.puuid && a.puuid === p.puuid))
     // Cyber LA1 (02/12): a puuid two different members claim (a main and someone's linked account) matches nobody.
     if (byPuuid.length > 1) return undefined
     if (byPuuid.length === 1) return byPuuid[0]
   }
-  const name = normName(participantName(p))
+  // Cyber 12/12: names compared trimmed, lower case and NFC; tags also without any space.
+  const nfc = (x: string) => normName(x.normalize('NFC'))
+  const tagOf = (x: string) => nfc(x).replace(/\s/g, '')
+  const name = nfc(participantName(p))
+  // Cyber 12/12 (a): when both the game and the account carry a tag, the tag must match too (a namesake with another
+  // tag is someone else). Without a tag on either side, the name alone, as before.
+  const tag = tagOf((p as { riotIdTagline?: string }).riotIdTagline ?? '')
+  const sameId = (gameName: string, tagLine: string | null | undefined) => nfc(gameName) === name
+    && (!tag || !tagLine || tagOf(tagLine) === tag)
   // 02/12: a linked account's game name counts like the main one (only verified accounts are ever attached).
-  const byName = members.filter((m) => (m.riotId && normName(m.riotId.split('#')[0]) === name)
-    || (m.accounts ?? []).some((a) => a.gameName && normName(a.gameName) === name))
+  const byName = members.filter((m) => (m.riotId && sameId(m.riotId.split('#')[0], m.riotId.split('#')[1]))
+    || (m.accounts ?? []).some((a) => a.gameName && sameId(a.gameName, a.tagLine)))
   const isGuest = (m: RiotIdMember) => !!m.guestId || (typeof m.userId === 'string' && m.userId.startsWith('guest:'))
   if (byName.some(isGuest) && byName.some((m) => !isGuest(m))) return undefined
   return byName[0]

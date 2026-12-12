@@ -45,14 +45,15 @@ describe('staffLinkErrorOf', () => {
 
 describe('unknownSessionAccounts', () => {
   const part = (puuid: string, name: string, teamId = 100) => ({ puuid, riotIdGameName: name, riotIdTagline: 'EUW', teamId, teamPosition: 'TOP' })
-  it('lists our side\'s accounts nobody knows, once each with their games; skips the enemy, the known and placeholders', () => {
+  it('lists our side\'s accounts nobody knows, once each with their games; skips the enemy and the known; a placeholder puuid is kept by its Riot ID', () => {
     const games = [
       { id: 'sg1', matchId: 'M1', ourTeamId: 100, matchJson: { info: { participants: [part(P('f'), 'freedom1021'), part(P('a'), 'Known'), part('lcu-unknown-1', 'X'), part(P('e'), 'Enemy', 200)] } } },
       { id: 'sg2', matchId: 'M2', ourTeamId: 100, matchJson: { info: { participants: [part(P('f'), 'freedom1021')] } } },
     ]
     const out = unknownSessionAccounts(games, new Set([P('a')]))
-    expect(out).toHaveLength(1)
-    expect(out[0]).toMatchObject({ puuid: P('f'), gameName: 'freedom1021', tagLine: 'EUW' })
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ key: P('f'), puuid: P('f'), gameName: 'freedom1021', tagLine: 'EUW' })
+    expect(out[1]).toMatchObject({ key: 'rid:x#euw', puuid: null, gameName: 'X' })
     expect(out[0].games.map((g) => g.sessionGameId)).toEqual(['sg1', 'sg2'])
   })
 })

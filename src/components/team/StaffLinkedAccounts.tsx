@@ -22,6 +22,20 @@ import type {
   MyStaffLinkedAccount, StaffLinkRefusal, StaffLinkResult, StaffLinkTarget, StaffLinkedAccount, UnknownSessionAccount,
 } from '@/lib/staffLinks'
 import { invalidateGroupTryouts } from '@/lib/groupQueries'
+import { isRealPuuid } from '@/lib/staffLinkedAccountsCore'
+
+/** An account seen in a session game: a real puuid, or (custom game read from the client) its Riot ID only. */
+export interface SeenAccount { puuid: string | null; gameName: string; tagLine: string | null; platform?: string | null }
+/**
+ * Links an account seen in a session game. A real puuid goes through the stored match (verified at once); a
+ * placeholder (« lcu-unknown-1 », bug 12/12) through its Riot ID, which the server then resolves with Riot.
+ */
+async function linkSeenAccount(groupId: string, target: StaffLinkTarget, account: SeenAccount, sessionGameId: string, tagLine: string | null): Promise<StaffLinkResult> {
+  if (isRealPuuid(account.puuid)) return api().staffLinkSessionAccount!(groupId, target, sessionGameId, account.puuid)
+  const tag = (tagLine ?? account.tagLine ?? '').replace(/^#/, '').trim()
+  if (!tag) return { ok: false, error: 'no_tag' }
+  return api().staffLinkAccount!(groupId, target, `${account.gameName}#${tag}`, account.platform ?? 'EUW1')
+}
 
 const LINK_ROLES = ['owner', 'coach', 'manager', 'analyst']
 /** Who may link (the user's answer 3: the analyst too). The server checks the same. */
@@ -123,10 +137,15 @@ function AccountRow({ name, tag, tags, line, action, dim }: { name: string; tag:
 }
 
 /** « Comptes » of one player (Management). */
-export function PlayerAccountsButton({ group, entry, nameOf, onChanged, compact }: {
-  group: Group; entry: RosterEntry; nameOf: (userId: string | null) => string; onChanged?: () => void
+type AccountsEntry = Pick<RosterEntry, 'userId' | 'guestId' | 'displayName' | 'riotId' | 'kind'>
+export function PlayerAccountsButton({ group, entry, nameOf, onChanged, compact, label, seenFirst }: {
+  group: Group; entry: AccountsEntry; nameOf: (userId: string | null) => string; onChanged?: () => void
   /** An icon (and the count) only, on a line whose name cell is narrow. */
   compact?: boolean
+  /** The button's text instead of « Comptes » (the trial sheet: « Relier un compte »). */
+  label?: string
+  /** The trial sheet: the accounts seen in the sessions first, all of them, then the Riot ID field. */
+  seenFirst?: boolean
 }) {
   const { t } = useTranslation()
   const target = targetOf(entry)
@@ -146,18 +165,19 @@ export function PlayerAccountsButton({ group, entry, nameOf, onChanged, compact 
   return (
     <AnchoredPanel width={470} ariaLabel={t('staffLinks.panel.title', { name: entry.displayName })}
       buttonClassName={mine.length ? 'border-brand/70 text-brand' : undefined}
-      label={compact
+      label={label ? <><Link2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />{label}</> : compact
         ? <><Link2 className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">{mine.length ? t('staffLinks.button.withCount', { count }) : t('staffLinks.button.label')}</span></>
         : mine.length ? t('staffLinks.button.withCount', { count }) : t('staffLinks.button.label')}>
-      {() => <AccountsPanelBody group={group} entry={entry} target={target} mine={mine} refusals={refusals.filter((r) => entry.userId && r.userId === entry.userId)}
+      {() => <AccountsPanelBody seenFirst={seenFirst} group={group} entry={entry} target={target} mine={mine} refusals={refusals.filter((r) => entry.userId && r.userId === entry.userId)}
         candidates={candidates} loadCandidates={async () => setCandidates(await api().staffLinkCandidates?.(group.id).catch(() => []) ?? [])}
         nameOf={nameOf} reload={async () => { await load(); invalidateGroupTryouts(group.id); onChanged?.() }} />}
     </AnchoredPanel>
   )
 }
 
-function AccountsPanelBody({ group, entry, target, mine, refusals, candidates, loadCandidates, nameOf, reload }: {
-  group: Group; entry: RosterEntry; target: StaffLinkTarget; mine: StaffLinkedAccount[]; refusals: StaffLinkRefusal[]
+function AccountsPanelBody({ group, entry, target, mine, refusals, candidates, loadCandidates, nameOf, reload, seenFirst }: {
+  seenFirst?: boolean
+  group: Group; entry: AccountsEntry; target: StaffLinkTarget; mine: StaffLinkedAccount[]; refusals: StaffLinkRefusal[]
   candidates: UnknownSessionAccount[] | null; loadCandidates: () => Promise<void>; nameOf: (id: string | null) => string; reload: () => Promise<void>
 }) {
   const { t, i18n } = useTranslation()
@@ -174,6 +194,37 @@ function AccountsPanelBody({ group, entry, target, mine, refusals, candidates, l
     const from = l.source === 'session' ? ` · ${t('staffLinks.fromSession')}` : ''
     return l.status === 'verified' ? `${who}${from}` : <>{who}{from} · <span className={l.status === 'pending' ? 'text-ink' : 'text-grave'}>{t(`staffLinks.status.${l.status}`)}</span></>
   }
+  const seen = (
+    <>
+      <SectionTitle>{t('staffLinks.seenTitle')}</SectionTitle>
+      {candidates === null ? <Loader2 className="h-4 w-4 animate-spin text-ink-low" />
+        : candidates.length === 0 ? <p className="text-ink-low">{t('staffLinks.seenNone')}</p>
+          : <div className={seenFirst ? 'max-h-[260px] overflow-y-auto pr-1' : undefined}>
+            {(seenFirst ? candidates : candidates.slice(0, 4)).map((c) => (
+              <AccountRow key={c.key} name={c.gameName} tag={c.tagLine ? `#${c.tagLine}` : ''}
+                line={c.lastPlayedAt ? t('staffLinks.seenLineLast', { count: c.games.length, date: fmtDate(new Date(c.lastPlayedAt).toISOString(), i18n.language) }) : t('staffLinks.seenLine', { count: c.games.length })}
+                action={<Button size="sm" variant="outline" className="h-7 shrink-0" disabled={!!busy || (!c.puuid && !c.tagLine)} title={!c.puuid && !c.tagLine ? t('staffLinks.errors.no_tag') : undefined}
+                  onClick={() => run(c.key, async () => { const ok = feedback(await linkSeenAccount(group.id, target, c, c.games[0].sessionGameId, null), 'staffLinks.linked'); if (ok) await loadCandidates(); return ok })}>
+                  {busy === c.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('staffLinks.linkTo', { name: entry.displayName })}
+                </Button>} />
+            ))}
+          </div>}
+    </>
+  )
+  const form = (
+    <>
+      <SectionTitle>{t('staffLinks.addTitle')}</SectionTitle>
+      <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (!input.trim()) return; void run('add', async () => { const ok = feedback(await api().staffLinkAccount!(group.id, target, input.trim(), platform), 'staffLinks.linked'); if (ok) setInput(''); return ok }) }}>
+        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('staffLinks.inputPlaceholder')} aria-label={t('staffLinks.inputPlaceholder')}
+          className="h-8 min-w-0 flex-1 rounded-md border border-rule-strong bg-ground/60 px-2 text-xs text-ink-hi placeholder:text-ink-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" />
+        <select value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label={t('staffLinks.platform')}
+          className="h-8 rounded-md border border-rule-strong bg-ground/60 px-1.5 text-xs text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
+          {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <Button type="submit" size="sm" className="h-8" disabled={!!busy || !input.trim()}>{busy === 'add' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('staffLinks.link')}</Button>
+      </form>
+    </>
+  )
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
@@ -196,28 +247,7 @@ function AccountsPanelBody({ group, entry, target, mine, refusals, candidates, l
         <AccountRow key={r.id} dim name={r.gameName} tag={`#${r.tagLine}`} tags={<Tag>{t('staffLinks.refusedTag')}</Tag>}
           line={t('staffLinks.refusedLine', { date: fmtDate(r.refusedAt, i18n.language) })} />
       ))}
-      {canLink && <>
-        <SectionTitle>{t('staffLinks.addTitle')}</SectionTitle>
-        <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (!input.trim()) return; void run('add', async () => { const ok = feedback(await api().staffLinkAccount!(group.id, target, input.trim(), platform), 'staffLinks.linked'); if (ok) setInput(''); return ok }) }}>
-          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('staffLinks.inputPlaceholder')} aria-label={t('staffLinks.inputPlaceholder')}
-            className="h-8 min-w-0 flex-1 rounded-md border border-rule-strong bg-ground/60 px-2 text-xs text-ink-hi placeholder:text-ink-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" />
-          <select value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label={t('staffLinks.platform')}
-            className="h-8 rounded-md border border-rule-strong bg-ground/60 px-1.5 text-xs text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">
-            {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-          <Button type="submit" size="sm" className="h-8" disabled={!!busy || !input.trim()}>{busy === 'add' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('staffLinks.link')}</Button>
-        </form>
-        <SectionTitle>{t('staffLinks.seenTitle')}</SectionTitle>
-        {candidates === null ? <Loader2 className="h-4 w-4 animate-spin text-ink-low" />
-          : candidates.length === 0 ? <p className="text-ink-low">{t('staffLinks.seenNone')}</p>
-            : candidates.slice(0, 4).map((c) => (
-              <AccountRow key={c.puuid} name={c.gameName} tag={c.tagLine ? `#${c.tagLine}` : ''} line={t('staffLinks.seenLine', { count: c.games.length })}
-                action={<Button size="sm" variant="outline" className="h-7 shrink-0" disabled={!!busy}
-                  onClick={() => run(c.puuid, async () => { const ok = feedback(await api().staffLinkSessionAccount!(group.id, target, c.games[0].sessionGameId, c.puuid), 'staffLinks.linked'); if (ok) await loadCandidates(); return ok })}>
-                  {busy === c.puuid ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('staffLinks.linkTo', { name: entry.displayName })}
-                </Button>} />
-            ))}
-      </>}
+      {canLink && (seenFirst ? <>{seen}{form}</> : <>{form}{seen}</>)}
       <p className="mt-3 leading-relaxed text-ink-low">{t('staffLinks.rule')}</p>
     </div>
   )
@@ -225,7 +255,7 @@ function AccountsPanelBody({ group, entry, target, mine, refusals, candidates, l
 
 /** « Relier à… » on an account of a session sheet that matches nobody of the group. */
 export function LinkUnknownButton({ group, account, sessionGameId, busyKeys, onLinked }: {
-  group: Group; account: { puuid: string; gameName: string; tagLine: string | null }; sessionGameId: string
+  group: Group; account: SeenAccount; sessionGameId: string
   /** The row keys (user id, guest:<id>) of the players already in these games: they cannot be this account. */
   busyKeys: ReadonlySet<string>
   onLinked?: () => void
@@ -240,7 +270,7 @@ export function LinkUnknownButton({ group, account, sessionGameId, busyKeys, onL
 }
 
 function LinkUnknownBody({ group, account, sessionGameId, busyKeys, close, onLinked }: {
-  group: Group; account: { puuid: string; gameName: string; tagLine: string | null }; sessionGameId: string; busyKeys: ReadonlySet<string>; close: () => void; onLinked?: () => void
+  group: Group; account: SeenAccount; sessionGameId: string; busyKeys: ReadonlySet<string>; close: () => void; onLinked?: () => void
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
@@ -249,6 +279,10 @@ function LinkUnknownBody({ group, account, sessionGameId, busyKeys, close, onLin
   const [query, setQuery] = useState('')
   const [pick, setPick] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // A custom game read from the client may lack the tag: asked here (the Riot ID lookup needs it).
+  const needsTag = !isRealPuuid(account.puuid) && !account.tagLine
+  const [tag, setTag] = useState('')
+  const tagLine = account.tagLine ?? (tag.replace(/^#/, '').trim() || null)
   useEffect(() => { void (window.api.groupRosterList ?? window.api.rosterList)(group.id).then((r) => setRoster(r.filter((e) => e.plays)), () => setRoster([])) }, [group.id])
   const keyOf = (e: RosterEntry) => e.userId ?? (e.guestId ? `guest:${e.guestId}` : e.displayName)
   const shown = (roster ?? []).filter((e) => !query.trim() || e.displayName.toLowerCase().includes(query.trim().toLowerCase()))
@@ -260,14 +294,14 @@ function LinkUnknownBody({ group, account, sessionGameId, busyKeys, close, onLin
     if (!target) return
     setBusy(true)
     try {
-      if (feedback(await api().staffLinkSessionAccount!(group.id, target, sessionGameId, account.puuid), 'staffLinks.linked')) { invalidateGroupTryouts(group.id); close(); onLinked?.() }
+      if (feedback(await linkSeenAccount(group.id, target, account, sessionGameId, tagLine), 'staffLinks.linked')) { invalidateGroupTryouts(group.id); close(); onLinked?.() }
     } finally { setBusy(false) }
   }
   const createTrial = async () => {
-    if (!account.tagLine) return
+    if (!tagLine) return
     setBusy(true)
     try {
-      const r = await window.api.guestAdd(group.id, { input: `${account.gameName}#${account.tagLine}`, lineup: null })
+      const r = await window.api.guestAdd(group.id, { input: `${account.gameName}#${tagLine}`, lineup: null })
       await window.api.rosterSetRoles(group.id, { guestId: r.guest.id }, ['tryout'])
       invalidateGroupTryouts(group.id)
       toast({ title: t('staffLinks.unknown.trialCreated', { name: account.gameName }) })
@@ -293,6 +327,13 @@ function LinkUnknownBody({ group, account, sessionGameId, busyKeys, close, onLin
     <div>
       <p className="text-[13px] font-semibold text-ink-hi">{t('staffLinks.unknown.title', { name: `${account.gameName}${account.tagLine ? `#${account.tagLine}` : ''}` })}</p>
       <p className="mt-1 leading-relaxed text-ink-low">{t('staffLinks.unknown.desc')}</p>
+      {needsTag && (
+        <label className="mt-2 flex items-center gap-2">
+          <span className="shrink-0 text-ink-low">{t('staffLinks.unknown.tagLabel', { name: account.gameName })}</span>
+          <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="#EUW" aria-label={t('staffLinks.unknown.tagLabel', { name: account.gameName })}
+            className="h-8 w-24 rounded-md border border-rule-strong bg-ground/60 px-2 text-xs text-ink-hi placeholder:text-ink-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" />
+        </label>
+      )}
       <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('staffLinks.unknown.search')} aria-label={t('staffLinks.unknown.search')}
         className="mt-2 h-8 w-full rounded-md border border-rule-strong bg-ground/60 px-2 text-xs text-ink-hi placeholder:text-ink-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link" />
       {roster === null ? <Loader2 className="mt-3 h-4 w-4 animate-spin text-ink-low" /> : <>
@@ -302,10 +343,10 @@ function LinkUnknownBody({ group, account, sessionGameId, busyKeys, close, onLin
         {trials.map(row)}
       </>}
       <div className="mt-3 flex items-center justify-between gap-2">
-        <button type="button" disabled={busy || !account.tagLine} onClick={() => void createTrial()} className="text-left text-ink-low hover:text-brand disabled:opacity-50">{t('staffLinks.unknown.createTrial')}</button>
+        <button type="button" disabled={busy || !tagLine} onClick={() => void createTrial()} className="text-left text-ink-low hover:text-brand disabled:opacity-50">{t('staffLinks.unknown.createTrial')}</button>
         <div className="flex shrink-0 gap-1.5">
           <Button size="sm" variant="outline" className="h-8" onClick={close}>{t('common.cancel')}</Button>
-          <Button size="sm" className="h-8" disabled={!picked || busy} onClick={() => void link()}>
+          <Button size="sm" className="h-8" disabled={!picked || busy || (needsTag && !tagLine)} onClick={() => void link()}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : picked ? t('staffLinks.linkTo', { name: picked.displayName }) : t('staffLinks.link')}
           </Button>
         </div>

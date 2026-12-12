@@ -30,6 +30,9 @@ import type { TrialCandidate } from '@/lib/trials'
 import type { SharedRosterMember } from '@/lib/team'
 import { fmtDate } from '@/lib/format'
 import { historyApi } from '@/pages/TeamSessions/historyContract'
+import { PlayerAccountsButton, canLinkAccounts } from '@/components/team/StaffLinkedAccounts'
+import { useCollab } from '@/hooks/useCollab'
+import { invalidateGroupTryouts } from '@/lib/groupQueries'
 
 type Tab = 'general' | 'sessions'
 
@@ -39,6 +42,9 @@ export function TrialSheetPage() {
   const [params, setParams] = useSearchParams()
   // `view`, not `tab`: the player sheet inside keeps its own ?tab= (Laning, Combat…).
   const tab: Tab = params.get('view') === 'sessions' ? 'sessions' : 'general'
+  // 12/12: « Relier un compte » (the staff): an account seen in the group's sessions, or a Riot ID, counts for this candidate.
+  const { groups, nameOf } = useCollab()
+  const linkGroup = useMemo(() => { const g = groups.find((x) => x.id === groupId); return g && canLinkAccounts(g) ? g : null }, [groups, groupId])
 
   // The trial files: the same cache entry as the Essais page (TryoutsView).
   const filesQ = useCachedResource<{ list: TrialCandidate[]; roster: SharedRosterMember[] }>(groupId ? groupKey(groupId, 'trials') : null, async () => {
@@ -115,6 +121,11 @@ export function TrialSheetPage() {
         </p>
         {/* Export des stats (12/12): the candidate's games of the trial (stats only, no staff note), the last button. */}
         <div className="ml-auto flex items-center gap-2">
+          {linkGroup && (candidate.userId || candidate.guestId) && (
+            <PlayerAccountsButton group={linkGroup} nameOf={nameOf} label={t('staffLinks.trialButton')} seenFirst
+              entry={{ userId: candidate.userId, guestId: candidate.guestId, displayName: candidate.displayName, kind: candidate.guestId && !candidate.userId ? 'guest' : 'member', riotId: candidate.guest ? `${candidate.guest.gameName}#${candidate.guest.tagLine}` : null }}
+              onChanged={() => { invalidateGroupTryouts(groupId); void filesQ.load() }} />
+          )}
           {tab === 'general' && combined.games.length > 0 && <GameFilter inline allLabel={t('tryouts.sheet.allGames')} games={combined.games} value={gameIndex} onPick={(i) => set({ game: i == null ? null : String(i) })} />}
           <ExportMenu source={rows.length ? buildSheetSource(sheet, name, roleWord(candidate.role), t('statsExport.title.trial'), periodText, 'trials', t, exportLang(i18n.language), championDisplayName) : null} />
         </div>

@@ -32,6 +32,7 @@ import { FramedTabs } from '@/components/ui/framed-tabs'
 import { useCollab } from '@/hooks/useCollab'
 import { playerSheetHref } from './sessionLinks'
 import { LinkUnknownButton, canLinkAccounts } from '@/components/team/StaffLinkedAccounts'
+import { unknownSheetRows, type UnknownSheetRow } from '@/lib/staffLinkedAccountsCore'
 import type { Group } from '@/lib/collab'
 
 const panel = 'rounded-md border border-rule bg-surface p-4'
@@ -331,21 +332,8 @@ function TeamStatsBlock({ team, single, counted }: { team: TeamTotals; single: b
 /* ─── Block 2: player stats, with the lane duel ─── */
 
 /** 12/12: an account of our side that matches nobody of the group, with a game it played and who else played it. */
-interface UnknownRow { puuid: string; gameName: string; tagLine: string | null; sessionGameId: string; busyKeys: Set<string> }
-/** The unknown accounts of these games, by their row key in the players table (the in-game name). Pure. */
-function unknownOf(games: readonly HistoryGame[]): Map<string, UnknownRow> {
-  const out = new Map<string, UnknownRow>()
-  for (const g of games) {
-    const unknownKeys = new Set((g.unknown ?? []).map((u) => u.key))
-    const busy = g.players.map((p) => p.memberId).filter((k) => !unknownKeys.has(k))
-    for (const u of g.unknown ?? []) {
-      const row = out.get(u.key) ?? { puuid: u.puuid, gameName: u.gameName, tagLine: u.tagLine, sessionGameId: g.gameId, busyKeys: new Set<string>() }
-      for (const k of busy) row.busyKeys.add(k)
-      out.set(u.key, row)
-    }
-  }
-  return out
-}
+type UnknownRow = UnknownSheetRow
+const unknownOf = unknownSheetRows
 
 function PlayerStatsBlock({ players, duels, whole, sheetPath, unknown, linkGroup, onLinked }: {
   players: SynergyPlayerStats[]; duels: TeamSessionHistoryDetail['games'][number]['duels']; whole: boolean; sheetPath: (memberId: string) => string

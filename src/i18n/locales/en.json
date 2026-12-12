@@ -16513,6 +16513,9 @@
     "seenNone": "No unknown account in your sessions.",
     "seenLine_one": "Played with the roster in {{count}} session game",
     "seenLine_other": "Played with the roster in {{count}} session games",
+    "seenLineLast_one": "{{count}} session game with the roster · last on {{date}}",
+    "seenLineLast_other": "{{count}} session games with the roster · last on {{date}}",
+    "trialButton": "Link an account",
     "rule": "A linked account counts as this player everywhere: sessions, team stats, trial file, comparison, SoloQ and their own stats. An account already linked to another player of the group cannot be linked twice.",
     "status": {
       "verified": "Verified",
@@ -16547,6 +16550,7 @@
       "trials": "On trial",
       "inGame": "already in these games",
       "createTrial": "+ Create a trial player with this account",
+      "tagLabel": "{{name}}'s tag",
       "trialCreated": "{{name}} added on trial."
     },
     "notif": {

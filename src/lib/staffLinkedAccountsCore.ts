@@ -8,6 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MemberAccount } from './memberMatch'
 import { parseGuestInput } from './tryoutsLogic'
+import { isRealPuuid } from './matchSide'
 
 export type StaffLinkStatus = 'verified' | 'not_found' | 'conflict' | 'refused' | 'pending'
 export type StaffLinkSource = 'riot_id' | 'opgg' | 'session'
@@ -176,29 +177,77 @@ export function staffLinkedPuuidsOf(links: readonly StaffLinkedAccount[], target
 
 // ── « Relier à… » in a team session sheet ──────────────────────────────────────────────────────────────────────────
 
+/** A real Riot puuid, not a client placeholder (matchSide.isRealPuuid): such an account is known by its Riot ID only. */
+export { isRealPuuid }
+
+/** The normalised Riot ID of an account seen in a game (« name#tag », lower case, no spaces), its key without a puuid. */
+export const seenRiotIdKey = (gameName: string, tagLine: string | null) => `rid:${gameName.normalize('NFC').replace(/\s/g, '').toLowerCase()}#${(tagLine ?? '').normalize('NFC').replace(/\s/g, '').toLowerCase()}`
+
 /** An account on our side of a session game that matches nobody of the group (« non inscrit »). */
-export interface UnknownSessionAccount { puuid: string; gameName: string; tagLine: string | null; role: string | null; games: Array<{ sessionGameId: string; matchId: string }> }
+export interface UnknownSessionAccount {
+  /** The puuid when real, else the Riot ID key (seenRiotIdKey). */
+  key: string
+  /** Null for a placeholder (custom game read from the client): the link then goes through the Riot ID. */
+  puuid: string | null
+  gameName: string
+  tagLine: string | null
+  /** The game's platform (info.platformId), for the Riot ID lookup. */
+  platform: string | null
+  role: string | null
+  /** The start of its last game (ms), null when the match has no date. */
+  lastPlayedAt: number | null
+  games: Array<{ sessionGameId: string; matchId: string }>
+}
 
 /**
  * The accounts on our side of these session games that are no member, no guest and no linked account of the group.
- * `known` = every puuid the group knows (mains, linked, guests, staff links). Placeholders are skipped. Pure.
+ * `known` = every puuid the group knows (mains, linked, guests, staff links); `knownNames` = their game names
+ * (normName), since the session sheet also recognises a player by name. An account with a placeholder puuid is kept
+ * when it has a Riot ID, keyed by it. Pure.
  */
 export function unknownSessionAccounts(
-  games: ReadonlyArray<{ id: string; matchId: string; matchJson: any; ourTeamId: number | null }>, known: ReadonlySet<string>,
+  games: ReadonlyArray<{ id: string; matchId: string; matchJson: any; ourTeamId: number | null }>, known: ReadonlySet<string>, knownNames: ReadonlySet<string> = new Set(),
 ): UnknownSessionAccount[] {
   const out = new Map<string, UnknownSessionAccount>()
   for (const g of games) {
     const ps: any[] = g.matchJson?.info?.participants ?? []
+    const info = g.matchJson?.info ?? {}
+    const at = typeof info.gameStartTimestamp === 'number' ? info.gameStartTimestamp : typeof info.gameCreation === 'number' ? info.gameCreation : null
+    const platform = typeof info.platformId === 'string' && info.platformId ? info.platformId.toUpperCase() : null
     for (const p of ps) {
       if (g.ourTeamId != null && p.teamId !== g.ourTeamId) continue
-      const puuid = typeof p.puuid === 'string' ? p.puuid : ''
-      if (!/^[A-Za-z0-9_-]{20,100}$/.test(puuid) || known.has(puuid)) continue
-      const row: UnknownSessionAccount = out.get(puuid) ?? { puuid, gameName: p.riotIdGameName || p.summonerName || '?', tagLine: p.riotIdTagline || null, role: p.teamPosition || p.individualPosition || null, games: [] }
+      const puuid = isRealPuuid(p.puuid) ? p.puuid : null
+      const gameName: string = (p.riotIdGameName || p.summonerName || '').trim()
+      if (!puuid && !gameName) continue
+      if ((puuid && known.has(puuid)) || (gameName && knownNames.has(gameName.normalize('NFC').toLowerCase()))) continue
+      const tagLine: string | null = p.riotIdTagline || null
+      const key = puuid ?? seenRiotIdKey(gameName, tagLine)
+      const row: UnknownSessionAccount = out.get(key) ?? { key, puuid, gameName: gameName || '?', tagLine, platform, role: p.teamPosition || p.individualPosition || null, lastPlayedAt: null, games: [] }
       row.games.push({ sessionGameId: g.id, matchId: g.matchId })
-      out.set(puuid, row)
+      if (at !== null && (row.lastPlayedAt === null || at > row.lastPlayedAt)) row.lastPlayedAt = at
+      out.set(key, row)
     }
   }
   return [...out.values()]
+}
+
+/** One row per unknown account of a session sheet (by its row key, the in-game name), with who else played. Pure. */
+export interface UnknownSheetRow { puuid: string | null; gameName: string; tagLine: string | null; platform: string | null; sessionGameId: string; busyKeys: Set<string> }
+export function unknownSheetRows(games: ReadonlyArray<{ gameId: string; players: ReadonlyArray<{ memberId: string }>; unknown?: ReadonlyArray<{ key: string; puuid: string | null; gameName: string; tagLine: string | null; platform?: string | null }> }>): Map<string, UnknownSheetRow> {
+  const out = new Map<string, UnknownSheetRow>()
+  for (const g of games) {
+    const unknownKeys = new Set((g.unknown ?? []).map((u) => u.key))
+    const busy = g.players.map((p) => p.memberId).filter((k) => !unknownKeys.has(k))
+    for (const u of g.unknown ?? []) {
+      const row = out.get(u.key) ?? { puuid: u.puuid, gameName: u.gameName, tagLine: u.tagLine, platform: u.platform ?? null, sessionGameId: g.gameId, busyKeys: new Set<string>() }
+      // A real puuid in any game is the better way to link (verified at once from the stored match).
+      if (!row.puuid && u.puuid) { row.puuid = u.puuid; row.sessionGameId = g.gameId }
+      row.tagLine ??= u.tagLine
+      for (const k of busy) row.busyKeys.add(k)
+      out.set(u.key, row)
+    }
+  }
+  return out
 }
 
 // ── The confirmed player's own app (desktop): staff links join the local accounts, so they count in the dashboard ───
@@ -256,16 +305,24 @@ export async function listUnknownSessionAccounts(sb: SupabaseClient, groupId: st
   const { loadSessionMembers } = await import('./sessionRosterCore')
   const members = await loadSessionMembers(sb, groupId)
   const known = new Set<string>()
+  const knownNames = new Set<string>()
+  const addName = (n: string | null | undefined) => { const v = (n ?? '').normalize('NFC').trim().toLowerCase(); if (v) knownNames.add(v) }
   for (const m of members) {
     if (m.puuid) known.add(m.puuid)
-    for (const a of m.accounts ?? []) if (a.puuid) known.add(a.puuid)
+    addName(m.riotId?.split('#')[0])
+    for (const a of m.accounts ?? []) { if (a.puuid) known.add(a.puuid); addName(a.gameName) }
   }
-  const guests = await sb.from('group_guest_players').select('puuid').eq('group_id', groupId)
-  for (const g of (guests.data ?? []) as Array<{ puuid: string | null }>) if (g.puuid) known.add(g.puuid)
-  for (const l of await listGroupStaffLinks(sb, groupId).catch(() => [])) if (l.puuid) known.add(l.puuid)
+  const guests = await sb.from('group_guest_players').select('puuid, game_name').eq('group_id', groupId)
+  for (const g of (guests.data ?? []) as Array<{ puuid: string | null; game_name: string | null }>) { if (g.puuid) known.add(g.puuid); addName(g.game_name) }
+  // Any staff link, resolved or not: a Riot ID already linked (even pending) is not « non inscrit » any more.
+  for (const l of await listGroupStaffLinks(sb, groupId).catch(() => [])) {
+    if (l.status === 'refused' || l.status === 'conflict') continue
+    if (l.puuid) known.add(l.puuid)
+    addName(l.gameName)
+  }
   // A game whose side is unknown is skipped (both teams would look « non inscrit »).
-  return unknownSessionAccounts(rows.filter((r) => r.our_team_id != null).map((r) => ({ id: r.id, matchId: r.match_id, matchJson: r.match_json, ourTeamId: r.our_team_id })), known)
-    .sort((a, b) => b.games.length - a.games.length)
+  return unknownSessionAccounts(rows.filter((r) => r.our_team_id != null).map((r) => ({ id: r.id, matchId: r.match_id, matchJson: r.match_json, ourTeamId: r.our_team_id })), known, knownNames)
+    .sort((a, b) => b.games.length - a.games.length || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
 }
 
 /**

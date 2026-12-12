@@ -16513,6 +16513,9 @@
     "seenNone": "Aucun compte inconnu dans vos sessions.",
     "seenLine_one": "A joué avec le roster dans {{count}} partie de session",
     "seenLine_other": "A joué avec le roster dans {{count}} parties de session",
+    "seenLineLast_one": "{{count}} partie de session avec le roster · dernière le {{date}}",
+    "seenLineLast_other": "{{count}} parties de session avec le roster · dernière le {{date}}",
+    "trialButton": "Relier un compte",
     "rule": "Un compte relié compte partout comme ce joueur : sessions, stats collectives, fiche d’essai, comparaison, SoloQ et ses propres stats. Un compte déjà relié à un autre joueur du groupe ne peut pas l’être une seconde fois.",
     "status": {
       "verified": "Vérifié",
@@ -16547,6 +16550,7 @@
       "trials": "En essai",
       "inGame": "déjà dans ces parties",
       "createTrial": "+ Créer un joueur en essai avec ce compte",
+      "tagLabel": "Tag de {{name}}",
       "trialCreated": "{{name}} ajouté en essai."
     },
     "notif": {

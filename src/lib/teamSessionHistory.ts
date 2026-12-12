@@ -170,7 +170,7 @@ export interface HistoryGame {
    * 12/12: the accounts on our side that match nobody of the group (« non inscrit »): `key` is their row id in
    * `players` (the in-game name), with the puuid the staff links (« Relier à… », staffLinkSessionAccount).
    */
-  unknown?: Array<{ key: string; puuid: string; gameName: string; tagLine: string | null }>
+  unknown?: Array<{ key: string; puuid: string | null; gameName: string; tagLine: string | null; platform?: string | null }>
 }
 
 export interface HistoryObjective {
