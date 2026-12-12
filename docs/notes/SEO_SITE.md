@@ -332,3 +332,53 @@ Choix validé par l'utilisateur, via le Chief : Lee Sin God Fist pour Progressio
 - Le sable de sa main levée reste granuleux, et ses jambes se fondent dans le sable du tableau.
 - La page Draft n'a donc pas de champion pour l'instant. Capture du résultat refusé : `champions-1212/azir-refuse.png`, dans les notes du Chief.
 - Alternative possible : un essai d'Orianna Victorious (`orianna-essai.png`) est presque propre. Il reste une tache grise sous son bras et le haut de l'anneau de sa sphère, coupé par le bord du splash : environ 5 minutes de finition.
+
+## 8. Écart avec HexCore (règle du 12/12) : propositions, rien n'est appliqué
+
+Pages de HexCore lues le 12/12 (hexcore.gg et hexcore.gg/features) :
+- title « League of Legends Team Management Platform » ;
+- description « Roster, scrim calendar, champion pools, compositions and performance analytics - all in one place » ;
+- H1 « The only tool your League of Legends team needs » ;
+- 6 outils : Calendar, Draft, Prepare, History, Statistics, Discord bot ;
+- « It all starts on one calendar », « The best slot, found for you » ;
+- leur Draft Kit : « the picks you open with, who each one plays well with lane by lane, their pick, your answer » ;
+- Prepare : « Paste the other team's op.gg, HexCore reads their pools ».
+
+### Ce qui ressemble
+
+| Page | Ressemblance | Gravité |
+|---|---|---|
+| Gestion d'équipe | Title « LoL team management: schedule, scrims and stats » ≈ leur title + leur description. Plan Planning → Sessions → Stats ≈ leurs Calendar → History → Statistics. Ouverture « Un planning qui part des dispos » ≈ « It all starts on one calendar ». | **Forte** |
+| Draft et scouting | Section Réponses (« menaces, réponses, synergies ») ≈ leur Draft Kit. Scouting « depuis un multi-link » ≈ leur Prepare avec un op.gg. | Moyenne |
+| Accueil (meta description) | La liste « planning, scrims, stats collectives et scouting » ≈ leur liste de fonctions. | Faible |
+| Coaching | Le « rapport hebdo » rappelle leur « weekly recap ». Le contenu est différent : le nôtre parle des reviews, de l'erreur principale et des objectifs. | Faible |
+| Progression | HexCore n'a rien pour le joueur seul. | Aucune |
+
+### Corrections proposées
+
+**Gestion d'équipe.** L'accroche part du joueur et remonte au staff.
+- Title FR : « Équipe LoL : reviews des joueurs, essais et scrims | Ascend ».
+- Title EN : « LoL team: player reviews, tryouts and scrims | Ascend ».
+- Description FR : « Chaque joueur review ses parties dans Ascend ; le staff voit ce travail, suit les joueurs à l'essai et retrouve chaque scrim avec ses moments à revoir. Bêta gratuite. »
+- H1 FR : « Une équipe LoL où le travail de chaque joueur remonte au staff ».
+- Lead FR : « Tes joueurs enregistrent et reviewent leurs parties dans Ascend. Le staff voit ce travail, suit les essais et retrouve chaque scrim, partie par partie. »
+- Nouvel ordre des sections :
+  1. « Le travail des joueurs, sous les yeux du staff » (tableau du staff : reviews, erreur dominante, objectif, forme) ;
+  2. « Les joueurs à l'essai, avec leurs parties » (l'onglet Essais : un joueur à l'essai voit ses parties remonter dès que son compte est lié, et rien de plus tant que la comparaison n'est pas publiée) ;
+  3. « Chaque scrim, partie par partie » (sessions d'équipe enregistrées par l'app des joueurs, moments à revoir) ;
+  4. « La semaine et ses drafts » (planning, avec le lien du Drafter sur chaque scrim) ;
+  5. les stats collectives, en dernier.
+- Lien dans le pied de page : « Équipe : reviews des joueurs, essais et scrims ».
+
+**Draft et scouting.** L'accroche devient le Drafter en ligne et ce qui le relie à la préparation.
+- Title FR : « Drafter LoL en ligne, fearless, lié à tes scrims | Ascend ».
+- Title EN : « Online LoL drafter, fearless, tied to your scrims | Ascend ».
+- Ordre : la salle de draft passe en premier, puis Draft Sim.
+- La section Réponses devient « Ta préparation, dans la salle de draft » : le coach prépare ses réponses dans Draft Sim, et pendant la draft en ligne, seul le responsable de ton équipe les voit en bulles d'aide, sans pop-up. On quitte le registre « leur pick, ta réponse ».
+- Scouting : mettre en avant le scouting léger, avec le rang et le pool tirés des maîtrises en quelques secondes, plutôt que l'import par multi-link.
+
+**Accueil, meta description.**
+- FR : « Ascend enregistre tes parties de LoL et guide ta review. Ton coach voit ton travail, ton équipe draft en ligne et suit ses essais. Windows, bêta gratuite. » (≈ 150 caractères).
+- EN à l'identique.
+
+**Coaching.** Renommer la section « Le rapport de la semaine » en « Le bilan de tes joueurs, chaque semaine ». Le reste est déjà propre à Ascend.
