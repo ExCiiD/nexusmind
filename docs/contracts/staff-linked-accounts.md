@@ -111,3 +111,27 @@ migration, puis déploiement de la fonction Edge. Avant la migration, les lectur
 - Cyber N-1 : pas de nouvelle notification si une notification pour le même joueur et le même Riot ID a moins de 24 h (délier puis relier en boucle).
 - Test PGlite : 80 vérifications (envoi une fois le lien vérifié, pas de doublon, coupé par les préférences, rien
   pour le staff qui relie son propre compte, rollback).
+
+## Correctif du 12/12 (après la beta.5) : comptes sans vrai puuid
+
+- **Bug** : « il n'y a aucun bouton qui le permet ». Les parties personnalisées lues dans le client (LCU) stockent des
+  puuid factices (`lcu-unknown-1`, 13 caractères), numérotés par partie : le même numéro désigne un autre joueur dans la
+  partie suivante. Un compte de notre côté avec un tel puuid n'était jamais « non inscrit », donc jamais proposé.
+- **Détection** : `isRealPuuid` (`staffLinkedAccountsCore`). Un compte de notre côté qui ne correspond à personne est
+  « non inscrit » s'il a un vrai puuid **ou** un Riot ID. Sans vrai puuid, il est repéré par son Riot ID
+  (`seenRiotIdKey`) et garde la plateforme de la partie (`info.platformId`). Un puuid factice ne sert jamais à
+  reconnaître quelqu'un.
+- **Relier** : vrai puuid → `staff_link_session_account` (inchangé) ; sinon `staff_link_account` avec `Nom#TAG` et la
+  plateforme de la partie, puis la fonction Edge trouve le vrai puuid. Si la partie n'a pas de tag, le panneau le
+  demande. Aucune migration.
+- **Parties comptées** : le lien vérifié ajoute le compte au joueur avec son nom de jeu ; la fiche de session le
+  reconnaît par ce nom dans chaque partie, quel que soit le puuid factice.
+- **Boutons** : fiche de session › Équipe et joueurs, en-tête de la fiche joueur de session (« Relier à… »), fiche
+  d'essai (« Relier un compte » : comptes repérés d'abord, avec nombre de parties et date de la dernière, puis le Riot
+  ID ou op.gg). « Repérés » exclut aussi les Riot ID déjà reliés, même en attente.
+- Test : `tests/unit/staffLinkCustomGame.test.ts` (formes copiées de la session AscendTest du 07/12). Captures :
+  `docs/design/comptes-staff-12-12/livre-custom/` (script `.harness/_staffrelier1212b.mjs`).
+- **Avis Cyber (12/12, `docs/AUDIT_SECURITE.md`)** : dans `matchParticipantToMember`, un puuid factice ne reconnaît
+  personne (b). Si la partie et le compte ont tous deux un tag, le nom **et** le tag doivent correspondre (a), comparés
+  sans casse, en NFC, tag sans espaces. Un homonyme d'un autre tag reste « non inscrit » ; un adversaire n'est jamais
+  rattaché. Un joueur qui a changé de tag n'est plus reconnu par son nom dans ses vieilles parties à puuid factice.

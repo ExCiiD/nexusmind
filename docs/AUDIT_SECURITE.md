@@ -4174,3 +4174,11 @@ PGlite d'après la session : 79/79, rollback compris.
 - **B5-2 (déjà là avant, hors sécurité) :** `csvCell` préfixe aussi les nombres négatifs d'une apostrophe (`'-3`), ce qui les transforme en texte dans Excel. Préfixer seulement les cellules texte.
 
 **Verdict : go pour la beta.5.** B5-1 est recommandé avant le commit s'il est rapide, sinon dans la suivante.
+
+## 12/12 — Avis court : parties à puuid factice (`lcu-unknown-N`) et comptes reliés (beta.6)
+
+**OK pour (a) et (b).**
+- (a) : nom **et** tag doivent correspondre quand les deux côtés ont un tag. La comparaison doit être normalisée (casse, espaces, NFC), comme `riotIdPath`.
+- (b) : les puuid factices sont ignorés dans `matchParticipantToMember`.
+- Le serveur ne peut pas être trompé : `staff_link_session_account` refuse un puuid hors de `^[A-Za-z0-9_-]{20,100}$`, donc tout `lcu-unknown-N`. Le seul chemin est `staff_link_account` par Riot ID, résolu par la fonction Edge. `isRealPuuid` doit rester au moins aussi stricte que ce motif, et un puuid factice ne doit jamais être envoyé à la RPC de session.
+- L'effet de bord de (a) (tag changé depuis la partie) est acceptable.
