@@ -283,3 +283,7 @@ h1.v3-lead { font-family: var(--sans); font-weight: 400; letter-spacing: normal;
 .tp-links li > a { color: var(--accent); font: 700 1.0625rem/1.3 var(--sans); }
 .tp-links li > span { color: var(--text); font-size: 0.9375rem; line-height: 1.55; }
 @media (max-width: 52rem) { .tp-links { grid-template-columns: minmax(0, 1fr); } }
+/* A section without a capture: the text takes the width of the page, in two columns on wide screens (no empty half). */
+.tp-solo { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1rem clamp(2rem, 4vw, 3.5rem); align-items: start; }
+.tp-solo .v3-sec-lead { margin-top: 0; max-width: none; }
+@media (max-width: 52rem) { .tp-solo { grid-template-columns: minmax(0, 1fr); } }

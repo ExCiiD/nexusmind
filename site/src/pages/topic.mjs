@@ -39,7 +39,7 @@ export function topicPage(c, ctx, page, all) {
 </section>`
   const sections = page.sections.map(([h2, text, img, alt], i) => {
     const id = `s-${page.id}-${i + 1}`
-    const body = `<div class="v3-text"><h2 class="v3-title tp-title" id="${id}">${T(h2)}</h2><p class="v3-sec-lead">${T(text)}</p></div>`
+    const body = `<div class="v3-text${img ? '' : ' v3-text-wide tp-solo'}"><h2 class="v3-title tp-title" id="${id}">${T(h2)}</h2><p class="v3-sec-lead">${T(text)}</p></div>`
     return `<section class="v3-sec ${i % 2 ? 'v3-s2' : 'v3-s1'}" aria-labelledby="${id}">
   <div class="v3-in${img ? ` v3-split${i % 2 ? ' v3-flip' : ''}` : ''}">
     ${body}${img ? `\n    ${shot(img, L, alt)}` : ''}

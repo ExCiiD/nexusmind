@@ -302,3 +302,9 @@ Décisions de l'utilisateur relayées par le Chief : H1 option B, et les 4 pages
 - la comparaison des essais et l'évaluation des joueurs (en développement).
 
 **Vérifié** à 1440 et 390 : aucun débordement horizontal, aucune erreur console. Captures : `captures/seo-1212/pages`.
+
+**Mise à jour du 12/12 (confirmations du Chief).**
+- Le Drafter et Draft Sim › Réponses et Compositions sont publiés depuis la beta.3, le scouting léger depuis la beta.4. La page Draft les cite désormais, avec 5 sections : Draft Sim, Réponses, salle de draft en ligne, scouting, Journal et stats.
+- Toutes les captures des pages viennent maintenant d'un build de démo du code actuel (v2.0.0-beta.4, données fictives étiquetées). Ce build a été fait dans un dossier temporaire : `site/public/demo` n'a pas été touché et reste en beta.1.
+- Ce build a été fait dans le dossier partagé, avec le travail non commité d'une autre session (essais). Aucun écran d'essai n'apparaît sur les captures.
+- La salle de draft n'a **pas de capture** : il faudrait le worker `draft-room` en local et des noms d'équipe fictifs. Les captures du dossier Drafter sont des maquettes, avec des noms réels et la v0.2.0 : elles sont écartées.
