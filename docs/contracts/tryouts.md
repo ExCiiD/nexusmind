@@ -225,6 +225,36 @@ jargon reste en anglais dans l'interface FR. Grille de départ du top fournie pa
 Sans rôle visé, la fiche propose la grille du top. Le résumé de la fiche montre la moyenne par famille (Technical,
 Tactical, Mental) et la moyenne générale.
 
+### Comparer (décision du 12/12, maquette `docs/notes/essais-comparaison/`)
+
+Essais › **Comparer** : 2 à 4 joueurs d'un même poste, côte à côte. Ce sont des candidats en essai ou invités, et le
+roster du poste : les subs, et le titulaire comme référence. Les joueurs du roster sont comparés **sur les stats
+seulement** : ils n'ont pas de grille, donc aucune migration.
+- `trialsCompare(groupId, players, window)`, sur desktop et web. `players` contient des
+  `{ kind: 'trial', candidateId }` et des `{ kind: 'roster', rosterId }` (une ligne `team_rosters` du groupe, pas
+  d'un adversaire scouté). Le calcul est celui de `trialsTeamStats` (`trialTeamStats`), sur **une seule fenêtre** pour
+  tous. Il lit le cache seulement, sans requête Riot. Une fiche illisible sous RLS, ou une ligne de roster disparue,
+  est laissée de côté. Retour : `{ window, players: [{ key, displayName, games, sources, avgDurationSec, stats }] }`.
+- `rosterSoloqGames(groupId, rosterId, { offset?, refresh? })` : la même page de 12 que `trialsSoloqGames`. Le compte
+  lu est le puuid de la ligne de roster, sinon le puuid vérifié du membre lié. Erreurs : `NOT_FOUND`, `NO_RIOT_ACCOUNT`.
+- Réglages (`src/lib/trialCompare.ts`) :
+  - `COMPARE_DEFAULT_PERIOD` vaut `'last7'` (décision du 12/12) : les 7 derniers jours. Les autres valeurs sont
+    `'trials'` (du début du plus ancien essai comparé jusqu'à maintenant), `'last30'` et `'season'` ;
+  - `COMPARE_MIN_GAMES` vaut 3 (décision du 12/12) : sous ce nombre de parties, un joueur est grisé et sort de la
+    comparaison ;
+  - un écart est net à partir de 1 point sur la grille (`GRID_GAP_NET`) et de 10 points de WR. Le seuil des autres
+    stats est dans `STAT_ROWS`.
+
+### Grille d'équipe partagée (12/12)
+
+Depuis le 12/12, la grille d'un groupe se personnalise : Coaching › Joueurs › Évaluation › « Personnaliser la grille
+d'équipe ». Elle sert aux Essais et à l'évaluation des joueurs du roster (`src/lib/teamEval.ts`, conception dans
+`docs/notes/eval-joueurs/`, migration `20261220100000`).
+- Tant que rien n'est enregistré, c'est la grille ci-dessus.
+- Les clés ne changent jamais ; un critère retiré garde ses notes dans l'historique.
+- La fiche, la grille « Évaluer » et « Comparer » lisent la grille du groupe (`useTeamGrid`). Dans « Comparer », les
+  subs et le titulaire montrent leur moyenne d'évaluation quand ils en ont.
+
 ### Onglet SoloQ d'une fiche (décisions du 29/11)
 
 La section « Parties » d'une fiche a deux onglets :

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Comparer</title>
+<style>
+@font-face { font-family: 'Sofia Sans'; src: url('file:///D:/DEV/NexusMind/NexusMind/src/assets/fonts/sofia-sans-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('file:///D:/DEV/NexusMind/NexusMind/src/assets/fonts/sofia-sans-condensed-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+:root { --bg: rgb(7,8,12); --surface: #0E1118; --rule: #373F50; --ink: rgb(199,207,225); --hi: #F4F6FA; --low: rgb(167,178,205); --gold: #FDC056; --goldbar: rgb(215,179,85); --warn: #F0A35E; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: 'Sofia Sans', system-ui, sans-serif; color: var(--ink); }
+#bg { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 0 0; }
+#area { position: absolute; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+.cond { font-family: 'Sofia Sans Condensed', 'Sofia Sans', sans-serif; }
+.bar1 { display: flex; align-items: center; gap: 14px; min-height: 36px; }
+.back { font-size: 13px; color: var(--low); }
+.title { font-size: 24px; font-weight: 700; color: var(--hi); }
+.pills { display: flex; border: 1px solid var(--rule); border-radius: 6px; padding: 3px; gap: 2px; }
+.pills span { font-size: 13px; padding: 4px 10px; border-radius: 4px; color: var(--ink); }
+.pills span.on { background: #1E2330; color: var(--hi); font-weight: 600; }
+.spacer { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--rule); border-radius: 5px; padding: 4px 8px; color: var(--hi); white-space: nowrap; }
+.chip i { font-style: normal; color: var(--low); font-size: 12px; }
+.chip.add { border-style: dashed; color: var(--gold); }
+.sel { font-size: 13px; color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; padding: 5px 10px; white-space: nowrap; }
+.sel b { color: var(--hi); font-weight: 600; }
+.tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--rule); }
+.tabs span { font-size: 14px; padding: 6px 0 8px; color: var(--low); }
+.tabs span.on { color: var(--hi); font-weight: 600; box-shadow: inset 0 -2px 0 var(--gold); }
+.body { flex: 1; min-height: 0; display: grid; gap: 20px; }
+.panel { min-height: 0; display: flex; flex-direction: column; }
+.ph { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 6px; }
+.ph h3 { font-size: 13px; font-weight: 700; color: var(--hi); text-transform: none; letter-spacing: .02em; }
+.ph small { font-size: 12px; color: var(--low); }
+.tbl { display: grid; flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--rule); }
+.tbl > div { display: flex; align-items: center; border-bottom: 1px solid rgba(55,63,80,.55); padding: 0 8px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.tbl .lbl { color: var(--ink); text-overflow: ellipsis; }
+.tbl .lbl span { overflow: hidden; text-overflow: ellipsis; }
+.tbl .crit { padding-left: 20px; }
+.tbl .hd { align-items: flex-end; padding-bottom: 6px; padding-top: 6px; flex-direction: column; justify-content: flex-end; align-items: flex-start; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+.hd .n { font-size: 14px; font-weight: 700; color: var(--hi); }
+.hd .s { font-size: 11px; color: var(--low); }
+.hd .s.sub { color: var(--gold); }
+.tbl .fam { background: var(--surface); font-weight: 700; color: var(--hi); }
+.tbl .tot { background: #141824; font-weight: 700; color: var(--hi); }
+.num { justify-content: flex-start; gap: 8px; font-variant-numeric: tabular-nums; }
+.num .v { min-width: 28px; }
+.num .track { width: 40px; height: 4px; background: #232838; border-radius: 2px; overflow: hidden; }
+.num .track i { display: block; height: 100%; background: #6B7591; }
+.num.best .v { color: var(--gold); font-weight: 700; }
+.num.best .track i { background: var(--goldbar); }
+.num.muted .v { color: #6B7591; }
+.gap { justify-content: flex-end; color: var(--low); font-variant-numeric: tabular-nums; }
+.gap.big { color: var(--hi); font-weight: 700; }
+.gap.big::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 1px; background: var(--warn); margin-right: 6px; }
+.merge { grid-row: span 19; border-left: 1px dashed var(--rule); border-right: 1px dashed var(--rule); border-bottom: 1px solid var(--rule) !important; flex-direction: column; justify-content: center !important; align-items: center !important; gap: 8px; white-space: normal !important; text-align: center; padding: 0 10px !important; color: var(--low); font-size: 12.5px !important; line-height: 1.4; }
+.merge b { color: var(--hi); font-size: 13px; }
+.merge a { color: var(--gold); font-weight: 600; text-decoration: none; }
+.sec { background: var(--surface); color: var(--hi); font-weight: 700; font-size: 12px !important; }
+.foot { font-size: 11.5px; color: var(--low); line-height: 1.45; display: flex; gap: 18px; flex-wrap: wrap; }
+.foot b { color: var(--gold); font-weight: 700; }
+.foot .w { color: var(--hi); font-weight: 700; }
+.foot .w::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 1px; background: var(--warn); margin-right: 5px; }
+.pop { position: absolute; z-index: 5; background: #121620; border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.55); padding: 8px; width: 300px; font-size: 13px; }
+.pop h4 { font-size: 11px; color: var(--low); font-weight: 700; padding: 6px 8px 4px; }
+.pop .it { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 5px; color: var(--hi); }
+.pop .it i { font-style: normal; font-size: 11.5px; color: var(--low); }
+.pop .it.on { background: #1B2030; }
+.pop .it .ck { width: 14px; height: 14px; border: 1px solid var(--rule); border-radius: 3px; margin-right: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #000; }
+.pop .it.on .ck { background: var(--gold); border-color: var(--gold); }
+.pop .lim { font-size: 11.5px; color: var(--low); padding: 6px 8px 2px; border-top: 1px solid var(--rule); margin-top: 4px; }
+</style></head>
+<body><div id="bg"></div><div id="area"></div>
+<script>
+const q = new URLSearchParams(location.search)
+const W = Number(q.get('w') || 1440), H = { 1024: 768, 1440: 900, 1920: 1080 }[W]
+const STATE = q.get('state') || 'main' // main | nosub | picker
+const TAB = q.get('tab') || 'grid'
+const SR_BOTTOM = { 1024: 724, 1440: 856, 1920: 1036 }[W]
+document.getElementById('bg').style.backgroundImage = `url('real-${W}.png')`
+const area = document.getElementById('area')
+Object.assign(area.style, { left: '248px', top: '132px', width: (W - 248 - 16) + 'px', height: (SR_BOTTOM - 132 - 8) + 'px', padding: '8px 8px 0 8px' })
+
+const fmt = (x, d = 1) => x == null ? '—' : x.toFixed(d).replace('.', ',')
+const CRIT = [
+  ['technical', 'Technical', ['Mechanics (kiting, spacing, last hit)', 'Ability usage & positioning in fights', 'Teamfight phases']],
+  ['tactical', 'Tactical', ['Lane matchups / 2v2 with support', 'Wave management / side-lane farming', 'Map position / tempo', 'Fog usage + vision (safe farming)']],
+  ['mental', 'Mental', ['Concentration', 'Low resource gameplay', 'High resource gameplay']],
+  ['communication', 'Communication', ['Connaissance théorique', 'Communication des connaissances in game', "Flux d'informations (infos utiles / clarté / débit)", "Prise vocale d'initiative / shotcalling"]],
+]
+const P = [
+  { n: 'Talon#7781', s: 'En essai', staff: 3, sc: [4.3, 4.0, 3.7, 4.7, 3.3, 3.0, 3.3, 4.0, 3.7, 4.3, 3.0, 2.7, 2.3, 2.0],
+    st: { games: 6, src: '4 · 2', wr: 67, kda: 3.4, kp: 64, cs: 8.6, dmg: 742, dmgp: 29, gold: 25, vs: 0.48, de: 2.8 }, sq: { games: 84, wr: 56, kda: 3.1, cs: 8.4 } },
+  { n: 'Kestrel#EUW', s: 'En essai', staff: 2, sc: [3.5, 4.0, 4.5, 3.0, 4.0, 4.0, 3.5, 3.5, 4.0, 3.0, 4.0, 3.5, 4.0, 3.5],
+    st: { games: 2, src: '2 · 0', wr: 50, kda: 2.1, kp: 55, cs: 7.9, dmg: 655, dmgp: 26, gold: 24, vs: 0.41, de: 4.0 }, sq: { games: 132, wr: 53, kda: 2.7, cs: 8.1 } },
+  { n: 'Lyss', s: 'Sub', sub: true, staff: 2, sc: [3.5, 3.5, 4.0, 3.5, 4.5, 4.0, 4.5, 4.5, 4.0, 3.5, 4.5, 4.0, 4.5, 4.0],
+    st: { games: 11, src: '5 · 6', wr: 55, kda: 3.0, kp: 60, cs: 8.9, dmg: 701, dmgp: 27, gold: 26, vs: 0.55, de: 3.1 }, sq: { games: 61, wr: 51, kda: 2.9, cs: 8.0 } },
+  { n: 'Nyx#EUW', s: 'En essai', staff: 3, sc: [4.0, 3.7, 3.3, 4.0, 3.7, 3.3, 3.0, 3.0, 2.7, 4.0, 3.3, 3.0, 3.3, 3.7],
+    st: { games: 5, src: '3 · 2', wr: 40, kda: 2.6, kp: 58, cs: 8.2, dmg: 689, dmgp: 27, gold: 25, vs: 0.44, de: 3.6 }, sq: { games: 97, wr: 54, kda: 2.8, cs: 8.3 } },
+]
+const players = P.slice(0, W === 1920 ? 4 : 3)
+if (STATE === 'nosub') players[2].sc = null
+const mean = (xs) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10
+
+// rows of the grid: overall, then family + criteria
+const gridRows = []
+const famOf = (p, fi) => { if (!p.sc) return null; let o = 0; for (let k = 0; k < fi; k++) o += CRIT[k][2].length; return mean(p.sc.slice(o, o + CRIT[fi][2].length)) }
+gridRows.push({ kind: 'tot', label: 'Moyenne générale', vals: players.map((p) => p.sc ? mean(p.sc) : null) })
+let off = 0
+CRIT.forEach(([, fam, crits], fi) => {
+  gridRows.push({ kind: 'fam', label: fam, vals: players.map((p) => famOf(p, fi)) })
+  crits.forEach((c, ci) => gridRows.push({ kind: 'crit', label: c, vals: players.map((p) => p.sc ? p.sc[off + ci] : null) }))
+  off += crits.length
+})
+
+const STATS = [
+  ['sec', 'Avec l\'équipe · 1 → 12 déc.'],
+  ['Parties', (p) => p.st.games, (v) => String(v), 0, 'none'],
+  ['dont flex · scrim', (p) => p.st.src, (v) => v, 0, 'none'],
+  ['WR', (p) => p.st.wr, (v) => v + ' %', 0, 'up', 10],
+  ['KDA', (p) => p.st.kda, (v) => fmt(v), 1, 'up', 0.5],
+  ['KP', (p) => p.st.kp, (v) => v + ' %', 0, 'up', 8],
+  ['CS / min', (p) => p.st.cs, (v) => fmt(v), 1, 'up', 0.6],
+  ['Dmg / min', (p) => p.st.dmg, (v) => String(v), 0, 'up', 80],
+  ['% Dmg', (p) => p.st.dmgp, (v) => v + ' %', 0, 'up', 4],
+  ['% Gold', (p) => p.st.gold, (v) => v + ' %', 0, 'none'],
+  ['VS / min', (p) => p.st.vs, (v) => fmt(v, 2), 2, 'up', 0.1],
+  ['Morts / partie', (p) => p.st.de, (v) => fmt(v), 1, 'down', 0.8],
+  ['sec', 'SoloQ · saison en cours'],
+  ['Parties', (p) => p.sq.games, (v) => String(v), 0, 'none'],
+  ['WR', (p) => p.sq.wr, (v) => v + ' %', 0, 'up', 5],
+  ['KDA', (p) => p.sq.kda, (v) => fmt(v), 1, 'up', 0.5],
+  ['CS / min', (p) => p.sq.cs, (v) => fmt(v), 1, 'up', 0.6],
+]
+
+function headCells(cols) {
+  return players.map((p) => `<div class="hd"><span class="n">${p.n}</span><span class="s ${p.sub ? 'sub' : ''}">${p.s}${p.sc || !p.sub ? ` · ${p.staff} staff` : ''}</span></div>`).join('')
+}
+
+function gridTable(labelW, colW, rowH) {
+  const n = players.length
+  let h = `<div class="tbl" style="grid-template-columns:minmax(0,1fr) repeat(${n},${colW}px) 62px;grid-template-rows:minmax(42px,auto) repeat(${gridRows.length},minmax(${rowH}px,1fr))">`
+  h += `<div class="hd"><span class="s">Moyenne du staff, sur 5</span></div>` + headCells() + `<div class="hd" style="align-items:flex-end"><span class="s">Écart</span></div>`
+  gridRows.forEach((r, ri) => {
+    const cls = r.kind === 'tot' ? 'tot' : r.kind === 'fam' ? 'fam' : ''
+    h += `<div class="lbl ${cls} ${r.kind === 'crit' ? 'crit' : ''}" title="${r.label}"><span>${r.label}</span></div>`
+    const present = r.vals.filter((v) => v != null)
+    const max = Math.max(...present), min = Math.min(...present)
+    r.vals.forEach((v, i) => {
+      if (v == null) { if (ri === 0) h += `<div class="merge">${mergeText(players[i])}</div>`; return }
+      const best = present.length > 1 && v === max && present.filter((x) => x === max).length < present.length
+      h += `<div class="num ${cls} ${best ? 'best' : ''}"><span class="v">${fmt(v)}</span><span class="track"><i style="width:${(v / 5) * 100}%"></i></span></div>`
+    })
+    const g = present.length > 1 ? Math.round((max - min) * 10) / 10 : null
+    h += `<div class="gap ${cls} ${g != null && g >= 1 ? 'big' : ''}">${g == null ? '—' : fmt(g)}</div>`
+  })
+  return h + '</div>'
+}
+function mergeText(p) {
+  return `<b>Pas encore évalué</b><span>Même grille que les candidats ADC</span><a>Évaluer ›</a>`
+}
+
+function statsTable(colW, rowH) {
+  const n = players.length
+  let h = `<div class="tbl" style="grid-template-columns:minmax(0,1fr) repeat(${n},${colW}px) 68px;grid-template-rows:minmax(42px,auto) repeat(${STATS.length},minmax(${rowH}px,1fr))">`
+  h += `<div class="hd"><span class="s">Moyenne par partie</span></div>` + headCells() + `<div class="hd" style="align-items:flex-end"><span class="s">Écart</span></div>`
+  for (const r of STATS) {
+    if (r[0] === 'sec') { h += `<div class="sec" style="grid-column:1 / -1">${r[1]}</div>`; continue }
+    const [label, get, show, dec, dir, thr] = r
+    const isSq = STATS.indexOf(r) > 12
+    const ok = (p) => isSq || p.st.games >= 5
+    const vals = players.map(get)
+    const cmp = players.map((p, i) => (ok(p) ? vals[i] : null)).filter((v) => v != null)
+    const best = dir === 'none' || cmp.length < 2 ? null : dir === 'up' ? Math.max(...cmp) : Math.min(...cmp)
+    h += `<div class="lbl"><span>${label}</span></div>`
+    players.forEach((p, i) => {
+      const v = vals[i]
+      const muted = !ok(p) && !label.startsWith('Parties') && !label.startsWith('dont')
+      h += `<div class="num ${v === best && ok(p) ? 'best' : ''} ${muted ? 'muted' : ''}"><span class="v">${show(v, p)}</span></div>`
+    })
+    let gap = '—', big = false
+    if (dir !== 'none' && cmp.length > 1) { const d = Math.max(...cmp) - Math.min(...cmp); big = d >= thr; gap = label.includes('WR') || label.startsWith('%') || label === 'KP' ? Math.round(d) + ' pts' : fmt(d, dec) }
+    h += `<div class="gap ${big ? 'big' : ''}">${gap}</div>`
+  }
+  return h + '</div>'
+}
+
+const roleP = `<div class="pills cond"><span>Top</span><span>Jungle</span><span>Mid</span><span class="on">ADC</span><span>Support</span></div>`
+const chips = players.map((p) => `<span class="chip">${p.n}${p.sub ? ' <i>sub</i>' : ''} <i>✕</i></span>`).join('') + (players.length < 4 ? `<span class="chip add">+ Ajouter · ${players.length}/4</span>` : '')
+const L1 = `<span><b>En or</b> : la meilleure valeur de la ligne.</span>`, L2 = `<span><span class="w">Écart</span> net : 1 point ou plus sur la grille, au-delà d'un seuil par stat.</span>`, L3 = `<span>Moins de 5 parties avec l'équipe : grisé, hors comparaison.</span>`
+const legend = W === 1024 ? `<div class="foot">${L1}${TAB === 'grid' ? L2.replace(', au-delà d\'un seuil par stat', '') : L3}</div>` : `<div class="foot">${L1}${L2}${L3}</div>`
+
+if (W === 1024) {
+  const rowH = 22
+  area.innerHTML = `
+    <div class="bar1"><span class="back">‹ Fiches</span><span class="title cond">Comparer</span><span class="sel">Poste <b>ADC</b> ▾</span><span class="spacer"></span><span class="sel">Période <b>1 → 12 déc.</b> ▾</span><span class="chip add">+ Ajouter · ${players.length}/4</span></div>
+    <div class="bar1" style="min-height:0;align-items:flex-end"><div class="tabs" style="flex:1"><span class="${TAB === 'grid' ? 'on' : ''}">Grille du staff</span><span class="${TAB === 'stats' ? 'on' : ''}">Stats de jeu</span></div><span style="display:flex;gap:6px;padding-bottom:6px">${players.map((p) => `<span class="chip">${p.n}${p.sub ? ' <i>sub</i>' : ''} <i>✕</i></span>`).join('')}</span></div>
+    <div class="body" style="grid-template-columns:1fr">${TAB === 'grid' ? `<div class="panel">${gridTable(0, 96, 19)}</div>` : `<div class="panel">${statsTable(150, 23)}</div>`}</div>
+    ${legend}`
+} else {
+  const big = W === 1920
+  area.innerHTML = `
+    <div class="bar1"><span class="back">‹ Fiches</span><span class="title cond">Comparer</span>${roleP}<span style="display:flex;gap:6px;margin-left:6px">${chips}</span><span class="spacer"></span><span class="sel">Période <b>1 → 12 déc.</b> · essais en cours ▾</span></div>
+    <div class="body" style="grid-template-columns:minmax(0,${big ? 1.35 : 1.25}fr) minmax(0,1fr)">
+      <div class="panel"><div class="ph"><h3 class="cond">Grille du staff · ADC</h3><small>4 familles · 14 critères</small></div>${gridTable(0, big ? 104 : 92, big ? 34 : 26)}</div>
+      <div class="panel"><div class="ph"><h3 class="cond">Stats de jeu</h3><small>même période pour tous</small></div>${statsTable(big ? 112 : 92, big ? 36 : 28)}</div>
+    </div>
+    ${legend}`
+}
+
+if (STATE === 'picker') {
+  const add = [...document.querySelectorAll('.chip.add')].pop().getBoundingClientRect()
+  const pop = document.createElement('div')
+  pop.className = 'pop'
+  pop.style.left = (add.left) + 'px'; pop.style.top = (add.bottom + 6) + 'px'
+  const it = (n, s, on) => `<div class="it ${on ? 'on' : ''}"><span style="display:flex;align-items:center"><span class="ck">${on ? '✓' : ''}</span>${n}</span><i>${s}</i></div>`
+  pop.innerHTML = `<h4>CANDIDATS ADC</h4>${it('Talon#7781', 'en essai · 6 parties', true)}${it('Kestrel#EUW', 'en essai · 2 parties', true)}${it('Nyx#EUW', 'en essai · 5 parties', false)}${it('Vael#EUW', 'invité · pas encore joué', false)}
+    <h4>ROSTER ADC</h4>${it('Lyss', 'sub · 11 parties', true)}${it('Rook', 'titulaire · référence', false)}
+    <div class="lim">2 à 4 joueurs du même poste : candidats en essai ou invités, et le roster du poste.</div>`
+  document.body.appendChild(pop)
+}
+document.title = 'ready'
+</script></body></html>

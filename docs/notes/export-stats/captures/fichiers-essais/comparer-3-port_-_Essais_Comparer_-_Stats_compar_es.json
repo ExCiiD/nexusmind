@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "title": "Essais › Comparer",
+    "subtitle": "Mid",
+    "period": "5 déc. → 12 déc.",
+    "filters": [
+      {
+        "label": "Poste",
+        "value": "Mid"
+      },
+      {
+        "label": "Période",
+        "value": "5 déc. → 12 déc."
+      }
+    ],
+    "grain": "Une ligne par stat, une colonne par joueur",
+    "columns": [
+      {
+        "key": "stat",
+        "label": "Mesure",
+        "kind": "text"
+      },
+      {
+        "key": "p0",
+        "label": "Saphir#EUW",
+        "kind": "num2"
+      },
+      {
+        "key": "p1",
+        "label": "Soren",
+        "kind": "num2"
+      }
+    ],
+    "source": "asc3nd.app",
+    "notice": "Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  },
+  "rows": [
+    {
+      "stat": "Parties",
+      "p0": 4,
+      "p1": 4
+    },
+    {
+      "stat": "WR",
+      "p0": 50,
+      "p1": 50
+    },
+    {
+      "stat": "KDA",
+      "p0": 2.6,
+      "p1": 2.6
+    },
+    {
+      "stat": "KP",
+      "p0": 58,
+      "p1": 58
+    },
+    {
+      "stat": "CS / min",
+      "p0": 8.2,
+      "p1": 8.2
+    },
+    {
+      "stat": "Dmg / min",
+      "p0": 689,
+      "p1": 689
+    },
+    {
+      "stat": "% Dmg",
+      "p0": 27,
+      "p1": 27
+    },
+    {
+      "stat": "% Gold",
+      "p0": 25,
+      "p1": 25
+    },
+    {
+      "stat": "VS / min",
+      "p0": 0.8,
+      "p1": 0.8
+    },
+    {
+      "stat": "Morts / partie",
+      "p0": 3.6,
+      "p1": 3.6
+    }
+  ]
+}

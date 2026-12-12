@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "title": "Rapport hebdo",
+    "subtitle": null,
+    "period": "07/12/2026 – 14/12/2026",
+    "filters": [
+      {
+        "label": "Rapport",
+        "value": "Hebdomadaire"
+      },
+      {
+        "label": "Période",
+        "value": "07/12/2026 – 14/12/2026"
+      }
+    ],
+    "grain": "Une ligne par joueur sur la période",
+    "columns": [
+      {
+        "key": "player",
+        "label": "Joueur",
+        "kind": "text"
+      },
+      {
+        "key": "games",
+        "label": "Parties",
+        "kind": "int"
+      },
+      {
+        "key": "winRate",
+        "label": "Winrate %",
+        "kind": "pct"
+      },
+      {
+        "key": "reviewsDone",
+        "label": "Reviews faites",
+        "kind": "int"
+      },
+      {
+        "key": "reviewsPending",
+        "label": "Reviews en attente",
+        "kind": "int"
+      },
+      {
+        "key": "mainMistake",
+        "label": "Erreur principale",
+        "kind": "text"
+      },
+      {
+        "key": "mistakeNow",
+        "label": "Occurrences",
+        "kind": "int"
+      },
+      {
+        "key": "mistakeBefore",
+        "label": "Avant",
+        "kind": "int"
+      },
+      {
+        "key": "objectivesDone",
+        "label": "Objectifs tenus",
+        "kind": "int"
+      },
+      {
+        "key": "objectivesSet",
+        "label": "Objectifs posés",
+        "kind": "int"
+      }
+    ],
+    "source": "asc3nd.app",
+    "notice": "Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  },
+  "rows": [
+    {
+      "player": "Kaito",
+      "games": 14,
+      "winRate": 57,
+      "reviewsDone": 9,
+      "reviewsPending": 5,
+      "mainMistake": "Overstay",
+      "mistakeNow": 5,
+      "mistakeBefore": 7,
+      "objectivesDone": 1,
+      "objectivesSet": 2
+    },
+    {
+      "player": "Vexa",
+      "games": 11,
+      "winRate": 45,
+      "reviewsDone": 6,
+      "reviewsPending": 5,
+      "mainMistake": "Mort avant un objectif",
+      "mistakeNow": 4,
+      "mistakeBefore": 6,
+      "objectivesDone": 0,
+      "objectivesSet": 1
+    },
+    {
+      "player": "Nyra",
+      "games": 16,
+      "winRate": 50,
+      "reviewsDone": 12,
+      "reviewsPending": 4,
+      "mainMistake": "Pas de ward avant objectif",
+      "mistakeNow": 6,
+      "mistakeBefore": 9,
+      "objectivesDone": 2,
+      "objectivesSet": 2
+    },
+    {
+      "player": "Rook",
+      "games": 9,
+      "winRate": 44,
+      "reviewsDone": 3,
+      "reviewsPending": 6,
+      "mainMistake": "Mauvais positionnement",
+      "mistakeNow": 7,
+      "mistakeBefore": 5,
+      "objectivesDone": 0,
+      "objectivesSet": 1
+    },
+    {
+      "player": "Lumi",
+      "games": 2,
+      "winRate": 50,
+      "reviewsDone": 1,
+      "reviewsPending": 1,
+      "mainMistake": null,
+      "mistakeNow": null,
+      "mistakeBefore": null,
+      "objectivesDone": 0,
+      "objectivesSet": 0
+    }
+  ]
+}

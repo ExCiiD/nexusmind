@@ -61,3 +61,6 @@ docs/design/carte-mvp/*.png
 # Drafter mock-ups (11/12): PNG renders and Data Dragon images, regenerated from src/ (see LISEZ-MOI.md)
 docs/notes/drafter-11-12/*.png
 docs/notes/drafter-11-12/img/
+# Site captures (12/12): screenshots with champion splash art, regenerated from site/ by the .harness/_champ*1212 and _seo*1212 scripts
+docs/notes/champions-1212/
+docs/notes/seo-pages-1212/

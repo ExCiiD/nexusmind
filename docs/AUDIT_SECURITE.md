@@ -3959,3 +3959,218 @@ Vérifications :
   - Le contrôle du nom du titulaire dans `release.ps1` et `THIRD_PARTY_NOTICES` (FFmpeg GPLv3 avec offre de source) sont bons.
 
 **Verdict : aucun point bloquant pour la beta.4.** À corriger : G1. B1 doit être corrigé avant d'allumer `REQUIRE_BETA_CLAIM`.
+
+## 12/12 — Revue de 20261220100000_team_eval_grid_player_evals (grille d'équipe, évaluations des joueurs)
+
+PGlite `scripts/test-team-eval.mjs` : 55 PASS, 0 FAIL, rollback compris. Rien n'est appliqué en production.
+
+Les six points demandés sont **OK** :
+- **Lecture par le joueur :** seulement ses rounds (`player_id = uid`), `visible_to_player`, et tant qu'il est membre du groupe. Le contrôle est le même pour les rounds et pour les notes (`can_read_eval_round`).
+- **Écriture des notes :** seulement l'auteur, tant qu'il a `can_manage_trials`. L'auteur est forcé par le trigger ; les clés, le groupe et le joueur sont immuables.
+- **Grille :** lue par les membres, écrite par `can_manage_trials`, jamais supprimée.
+- **Clé étrangère `(group_id, family_key)` :** pas de référence d'un groupe à l'autre.
+- **Mode DevAdmin :** passe par `group_role` et `has_group_role`, comme les autres tables.
+- **Realtime :** INSERT et UPDATE sont filtrés par la RLS.
+
+Corrections :
+- **TE-1 (moyen, à corriger avant d'appliquer) :** il manque `revoke truncate, references, trigger on public.team_eval_families, public.team_eval_criteria, public.player_eval_rounds, public.player_eval_scores from authenticated;`. Les privilèges par défaut de Supabase donnent TRUNCATE à `authenticated`, et TRUNCATE ignore la RLS : n'importe quel compte connecté pourrait vider les évaluations de tous les groupes. C'est la même convention que L7-1 et L11-3. Ajouter un test PGlite qui vérifie `has_table_privilege('authenticated', …, 'TRUNCATE') = false` après avoir rejoué les privilèges par défaut.
+- **TE-2 (faible, recommandé) :** le trigger BEFORE INSERT de `player_eval_rounds` s'exécute avant la vérification de la RLS. Un compte sans droit peut donc distinguer `NOT_A_MEMBER` d'un refus RLS, et savoir si un utilisateur est membre d'un groupe dont il connaît les deux uuid. Correctif : commencer le trigger par `if not private.can_manage_trials(new.group_id) then raise exception … using errcode = '42501'`. Même remarque, sans enjeu, pour `LIMIT` dans `team_eval_grid_guard`.
+- **TE-3 (faible) :** les plafonds de 12 catégories et 60 critères comptent sans verrou : deux insertions simultanées peuvent les dépasser. Ajouter `pg_advisory_xact_lock(hashtext('team_eval_grid:' || new.group_id))`, comme pour les plafonds du Drafter. Les notes par round et les rounds par groupe n'ont **aucun plafond** : seul le staff écrit, mais un plafond (par exemple 80 notes par round, 2 000 rounds par groupe) évite les gonflements.
+- **Remarques sans correction :**
+  - DELETE en Realtime : c'est le reste M1 connu, seule la clé primaire part (`round_id`, `criterion`).
+  - Un gestionnaire du roster qui n'est pas l'auteur peut changer `note` et `lane` d'un round en plus de la visibilité. Le trigger le permet, et la conception dit visibilité seulement : si ce n'est pas voulu, limiter le non-auteur à `visible_to_player`.
+
+**Verdict : go après TE-1.** TE-2 et TE-3 sont recommandés dans la même passe.
+
+### Recontrôle (TE-1 à TE-3, et décisions de l'utilisateur du 12/12)
+
+PGlite : 70 PASS, 0 FAIL. Le rollback supprime aussi `my_team_evaluations`, `can_edit_team_grid` et `player_eval_scores_guard`.
+
+- **TE-1 : corrigé.** TRUNCATE, REFERENCES et TRIGGER sont retirés à `authenticated` sur les 4 tables, avec un test.
+- **TE-2 : corrigé.** `FORBIDDEN` (42501) sort avant toute recherche : la réponse est la même que la cible soit membre ou non.
+- **TE-3 : corrigé.** Un verrou advisory protège chaque plafond (grille par groupe, 2 000 rounds par groupe, 80 notes par round).
+- **`AUTHOR_ONLY` : corrigé.** Un gestionnaire qui n'est pas l'auteur ne change que la visibilité.
+- **Auteur masqué côté joueur : OK.**
+  - Les policies select des rounds et des notes sont réservées au staff (`can_read_trials`). Le joueur ne reçoit donc plus non plus d'événements Realtime sur ces tables.
+  - `my_team_evaluations` est en definer, `search_path=''`, sans `created_by`. Elle filtre sur `player_id = auth.uid()`, `visible_to_player` et l'appartenance actuelle au groupe. `p_group` ne sert qu'à filtrer.
+  - Remarque fonctionnelle : la jointure est interne, donc un round visible sans note n'apparaît pas au joueur, même avec une note de round. Mettre un `left join` si c'est voulu.
+- **Grille réservée à l'owner et au head coach : OK.** `can_edit_team_grid` remplace l'ancien droit dans les policies insert et update des deux tables ; la lecture reste ouverte aux membres.
+- **Restes négligeables, acceptés :**
+  - `player_eval_scores_guard` ne s'applique qu'à l'insertion. Un UPDATE qui déplace des notes vers un autre round du même auteur pourrait dépasser le plafond de 80, mais seulement par l'auteur, déjà limité par la RLS.
+  - Les triggers de plafond prennent leur verrou avant la vérification RLS. Le `LIMIT` de la grille révèle seulement qu'un groupe a atteint 12 ou 60, à qui connaît son uuid.
+
+**Verdict : go pour appliquer 20261220100000** (après le go de l'utilisateur).
+
+## 12/12 — Revue de l'IPC d'export des stats (`electron/main/ipc/statsExport.ipc.ts`, non commitée)
+
+**Ce qui est bien fait :**
+- Le chemin vient uniquement de `showSaveDialog`.
+- L'extension est imposée par une liste fermée et ajoutée si l'utilisateur en tape une autre (`x.exe` devient `x.exe.csv`).
+- Le nom proposé est nettoyé.
+- Les schémas zod sont stricts (tuple, enum, plafonds) : 12 Mo pour le base64 du PNG, avec la signature vérifiée ; 8 Mo pour le texte ; 4 Mo pour le HTML.
+- Rien n'est lu et rien n'est envoyé.
+- Le preload n'expose que les deux canaux.
+- Fenêtre PDF : `sandbox`, `contextIsolation`, `javascript:false`, sans preload, `will-navigate` et `window.open` bloqués, `destroy` dans un `finally`.
+- Texte : tout passe par `esc` (`matchupExportCore`), l'accent est une constante et le CSV passe par `csvCell`.
+
+**Correctifs :**
+- **SE-1 (faible, défense en profondeur) :** la fenêtre cachée du PDF peut encore charger des ressources réseau si le HTML en contient un jour : `<img src=https…>`, `url()` en CSS, `<meta http-equiv=refresh>`. Le HTML d'aujourd'hui n'en contient aucune, mais le main ne doit pas dépendre du renderer pour cela.
+  - Donner à la fenêtre une partition en mémoire dédiée (`partition: 'statsexport-pdf'`, sans `persist:`), et y annuler par `session.webRequest.onBeforeRequest` toute URL qui ne commence pas par `data:`.
+  - Ajouter dans `pdf.ts` un `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`.
+- **SE-2 (faible) :** `img()` et les `@font-face` de `card.ts` acceptent n'importe quelle URL. Les limiter à `data:image/` et `data:font/` (ou `data:application/font`), en laissant de côté une ressource qui ne commence pas ainsi. Le SVG exporté reste alors autonome, et un SVG ouvert ailleurs ne contacte aucun hôte.
+- **SE-3 (mineur) :**
+  - Rattacher les deux boîtes de dialogue à la fenêtre qui fait la demande (`BrowserWindow.fromWebContents(e.sender)`), plutôt qu'à la fenêtre qui a le focus.
+  - Prévoir un délai maximal, par exemple 20 s, sur `loadURL` et `printToPDF`, pour qu'une fenêtre cachée ne reste jamais ouverte.
+
+**Remarque retirée (corrigée le 12/12) :** j'avais écrit que le `connect-src` du web n'autorisait pas `ddragon.leagueoflegends.com`. C'était faux : `web/public/_headers` l'autorise, comme la CSP du desktop. Ma recherche avait tronqué la ligne.
+
+**Verdict : OK après SE-1 et SE-2**, SE-3 dans la même passe si possible. Rien de bloquant côté écriture de fichiers.
+
+### Recontrôle (SE-1 à SE-3)
+
+- **SE-1 : corrigé.**
+  - La fenêtre PDF a sa partition en mémoire `statsexport-pdf` : toute requête autre que `data:` est annulée et toute permission refusée.
+  - `pdf.ts` porte une CSP meta `default-src 'none'`.
+- **SE-2 : corrigé.** `img()` et `@font-face` n'acceptent que `data:image/` et `data:font/` (ainsi que `data:application/font…`).
+- **SE-3 : corrigé.** Les boîtes sont rattachées à `fromWebContents(e.sender)`, avec un délai maximal de 20 s sur le chargement et l'impression.
+
+**Verdict : OK.**
+
+## 12/12 — Revue de 20261222100000_staff_linked_accounts (comptes reliés par le staff) + `resolve-staff-linked-account`
+
+PGlite `scripts/test-staff-linked-accounts.mjs` : tout passe, rollback et ré-application compris. Rien n'est appliqué ni déployé.
+
+**Ce qui est bien fait :**
+- Aucune écriture client : `revoke all` puis `select` seul, ce qui retire aussi TRUNCATE.
+- Le puuid n'est jamais fourni par un client. Il vient de la fonction Edge (service role) ou du `match_json` d'une session **du groupe**, avec un contrôle `NOT_IN_GAME` et `SAME_GAME`.
+- La garde BEFORE ne dépend pas de l'écrivain : « main wins », compte vérifié d'un autre utilisateur, main d'un autre invité, refus.
+- Libération dans l'autre sens, par trigger AFTER sur `group_members` et `member_riot_accounts`.
+- Index uniques par puuid et par Riot ID normalisé.
+- Plafonds 10/100 sous verrou advisory. Pas de Realtime.
+- `refuse_staff_linked_account` est réservée à la cible : la réponse `NOT_FOUND` est la même dans tous les cas, et le refus est définitif car le staff ne peut ni supprimer ni réécrire un refus.
+- Fonction Edge :
+  - CORS sur liste ;
+  - `getUser` ;
+  - rôle lu comme `has_group_role` (`role` + `staff_roles`) ;
+  - 404 hors du groupe ;
+  - Riot ID encodé (règle RI1) ;
+  - écriture conditionnée à l'état lu ;
+  - le statut final est celui que la garde a décidé.
+
+**Points demandés :**
+- **(a) Compte d'un tiers attaché à un joueur : acceptable.** Ce sont des données Riot publiques, que le staff peut déjà scouter, et le joueur confirmé peut refuser. Condition côté app : le lien doit être **visible pour le joueur** (« relié par X », avec le bouton Refuser), idéalement avec une notification. Sinon le refus reste théorique. Pour un invité, le staff est seul responsable, ce qui est accepté.
+- **(b) Côté client : OK sous conditions.**
+  - Ces comptes sont marqués comme reliés par le staff dans les comptes locaux.
+  - Ils sont relus à chaque ouverture et **retirés localement** quand le lien disparaît : délien, refus, départ du groupe ou statut `conflict`/`refused`.
+  - Ils ne sont jamais republiés dans `member_riot_accounts`, ni repris d'une sauvegarde cloud qui les republierait.
+- **(c) Lecture ouverte au groupe avec `linked_by` : OK.** C'est la même portée que `member_riot_accounts` (`shares_group_with`). À savoir pour l'utilisateur : les smurfs d'un joueur sont visibles de tout le groupe, candidats en essai compris.
+
+**Correctifs :**
+- **SL-1 (faible-moyen, intégrité) :** aucun trigger de libération sur `group_guest_players`. Si le main d'un invité est vérifié **après** qu'un lien du staff a donné ce puuid à un autre joueur du groupe, les parties comptent pour les deux. Ajouter la même libération (même groupe, `target_guest_id` différent, invité non fusionné) sur insert et update de `puuid`/`puuid_status`.
+- **SL-2 (faible) :** le garde-fou DevAdmin n'est pas posé sur les deux nouvelles tables. La convention de 20261211100100 dit de terminer par `select private.devadmin_guard_all();`. Sans lui, un admin qui a une vue ouverte peut encore appeler les RPC d'écriture dans ses vrais groupes. Même oubli dans 20261220100000 (évaluations d'équipe) : l'ajouter aux deux, ou faire que le Chief relance `devadmin_guard_all()` après chaque application.
+- **SL-3 (faible, à décider) :**
+  - Un refus fait quand le lien n'était pas encore résolu (puuid null) ne bloque que par Riot ID. Après un changement de Riot ID, le même compte peut être relié de nouveau. À accepter, ou résoudre le puuid du refus quand la fonction Edge le connaît.
+  - Les liens vers un invité ensuite **fusionné** restent sur l'invité. Les transférer au membre (en repassant par la garde, refus compris) ou les supprimer à la fusion.
+
+**Verdict : go après SL-1 et SL-2**, SL-3 au choix. Les conditions (a) et (b) sont à tenir dans l'app.
+
+### Recontrôle (SL-1 à SL-3, et conditions (a) et (b))
+
+PGlite : tout passe, rollback et ré-application compris.
+
+- **SL-1 : corrigé.** `staff_links_release_on_guest_main` passe en `conflict` les liens du même groupe vers une autre cible, quand le main d'un invité non fusionné devient vérifié.
+- **SL-2 : corrigé.** `select private.devadmin_guard_all();` termine la migration. Rappel au Chief : l'ajouter aussi à 20261220100000, ou le relancer après l'avoir appliquée.
+- **SL-3 : corrigé.**
+  - La garde refuse aussi par Riot ID tant que le refus n'a pas de puuid, puis lui donne le puuid résolu.
+  - `staff_refusal_applies` passe en `refused` les liens existants dès qu'un refus apprend son puuid.
+  - `resolveRefusal` (fonction Edge) n'est accessible qu'au joueur qui a refusé : 404 pour les autres. L'écriture se fait sous condition `puuid is null`, et un doublon supprime le refus en double sans jamais retirer le blocage.
+  - À la fusion d'un invité, ses liens passent au membre par un UPDATE de la cible, qui repasse par la garde (membre, refus, « main wins »).
+  - Reste accepté : si le compte a changé de Riot ID entre le refus et sa résolution, le puuid trouvé peut être celui d'un autre compte. Cela ne bloque alors qu'un lien vers ce joueur, sans effet ailleurs. Autre reste : le plafond de 10 liens par joueur n'est pas revérifié à la fusion.
+- **(a) et (b) : tenus côté app**, d'après la session qui les a écrits. Je ne les ai pas relus dans le code client. Le lien est affiché avec un refus confirmé. `myStaffTiedPuuids` empêche toute republication, même depuis une sauvegarde cloud. Les comptes locaux sont retirés quand le lien n'est plus vérifié. La notification est proposée pour plus tard.
+
+**Verdict : go pour appliquer 20261222100000 et déployer `resolve-staff-linked-account`**, après le go de l'utilisateur.
+
+## 12/12 — Revue de 20261221100000_trial_close_drops_tryout (un essai clos retire le rôle `tryout`)
+
+Correction de mon rappel précédent : 20261220100000 se termine bien par `devadmin_guard_all()` (ligne 326).
+
+- **Sécurité : OK.**
+  - Trigger AFTER `update of status` en `security definer`, avec `search_path=''`, `revoke` de `public`, `anon` et `authenticated`.
+  - Il ne s'exécute que sur une transition vers `kept` ou `rejected`, déjà réservée à `can_manage_trials` par la RLS de `trial_candidates`.
+  - Il ne touche que `roles`, le rôle de roster (starter, sub, tryout), jamais `role` ni `staff_roles` : **aucune élévation de droits possible**.
+  - Il est limité au même groupe et à la personne du dossier, et seulement si elle porte `tryout` sans autre essai ouvert.
+  - Un membre garde toujours au moins un rôle. Les invités fusionnés sont exclus.
+  - Pas de nouvelle table, donc pas de garde DevAdmin à ajouter.
+  - Les XP de staff (`member_roles`) restent dédoublonnés par `staff_xp_pay_row`, et il n'y a pas de boucle possible : `tryout` disparaît après le premier passage.
+  - Rollback correct.
+- **À savoir (décision utilisateur, déjà notée « PROPOSAL » dans le fichier) :** l'assistant coach, qui a `can_manage_trials` mais pas `can_manage_roster`, fait passer un joueur de `tryout` à `sub` en le marquant gardé. C'est un petit changement de roster qu'il ne pouvait pas faire jusqu'ici. Acceptable si « gardé = sub » est confirmé.
+- **À corriger (TC-1, faible) :** aucun test PGlite ne couvre ce trigger. Ajouter à `scripts/test-tryouts-guests.mjs` :
+  - un essai rejeté qui retire `tryout` ;
+  - un essai gardé qui donne `sub` ;
+  - le cas d'un autre essai ouvert qui garde le rôle ;
+  - un membre dont `tryout` est le seul rôle ;
+  - le cas d'un invité fusionné ;
+  - le rollback.
+
+**Verdict : go après TC-1** (les tests), sous réserve que l'utilisateur confirme « gardé = sub ».
+
+### Ajout : notification `staff_account_linked` (point (a))
+
+PGlite d'après la session : 79/79, rollback compris.
+
+- **Liste des types : OK.** Je l'ai comparée à `pg_get_constraintdef` en production (SELECT, 12/12) : identique, plus `staff_account_linked`. Aucune autre migration en attente ne réécrit cette liste. Le rollback supprime les notifications de ce type, puis remet la liste de production.
+- **Trigger : OK.**
+  - `staff_link_notify` est en definer, avec `search_path=''`, `revoke` fait.
+  - Il passe par `private.notify` (préférences, heures calmes).
+  - Il n'envoie qu'à la cible membre, seulement quand le lien devient `verified`, jamais à un membre du staff qui relie son propre compte.
+  - Il n'envoie qu'une fois par lien et par cible.
+- **Contenu : OK.** `linkId`, le Riot ID, le nom du groupe et `byName` ne sont lus que par le destinataire (RLS de `notifications`). Le refus depuis la cloche passe par `refuse_staff_linked_account`, qui revérifie que l'appelant est la cible.
+- **N-1 (faible, recommandé) :** un membre du staff peut répéter délier/relier, ce qui envoie une notification à chaque nouveau lien. Le plafond de 10 liens ne joue pas, puisque chaque délien libère une place. Ajouter un dédoublonnage dans `staff_link_notify` : ne pas renvoyer si une notification `staff_account_linked` pour la même cible et le même Riot ID (ou le même groupe) existe depuis moins de 24 h.
+
+**Verdict : OK pour l'ajout, N-1 recommandé.** Le go global de 20261222100000 tient toujours.
+
+### Recontrôle 20261221100000 (TC-1 et bloc d'exception GROUP_FULL)
+
+- **Tests TC-1 : faits** (20/20 d'après la session roster). L'utilisateur a confirmé « gardé = sub ».
+- **Bloc d'exception : OK.**
+  - Il n'attrape que `P0001` dont le message est exactement `GROUP_FULL`, l'erreur que lève `group_caps_guard` (20261212100000) quand les places de sub sont prises. Toute autre erreur est relancée par `raise;`.
+  - Le sous-bloc annule seulement la mise à jour des rôles : le joueur garde `tryout`, et le statut `kept` est enregistré.
+  - Rien d'autre n'est avalé. Aucun contournement de plafond n'est possible, puisque l'échec laisse les rôles intacts.
+
+**Verdict : go pour appliquer 20261221100000.**
+
+## 12/12 — Revue de la release 2.0.0-beta.5 (diff `origin/main..` + non commité, 117 fichiers, hors docs/site/migrations)
+
+1. **IPC d'export (`statsExport.ipc.ts`) : OK.** SE-1 à SE-3 sont bien dans le diff :
+   - partition `statsexport-pdf` qui ne laisse passer que `data:`, toute permission refusée ;
+   - `fromWebContents(e.sender)` ;
+   - délai de 20 s ;
+   - CSP meta du PDF ;
+   - `safeImage` et `safeFont`, testés avec des URL `https://` refusées.
+
+   Le preload n'expose que les deux canaux.
+2. **IPC `teamEval` et `staffLinks` : OK.**
+   - Tous les handlers passent par `validatedHandle` avec des tuples zod stricts (uuid, puuid regex, `max(80)` notes, `max(50)` joueurs).
+   - Les droits restent côté serveur (RLS et RPC), sans service role côté client.
+   - Contrôle croisé : aucun canal du preload sans handler, aucun handler sans preload, pour `staffLinks`, `team-grid`, `player-evals`, `statsexport`, `trials` et `roster`.
+3. **Comptes reliés en local (`cloud/staffLinks.ts`, `staff-linked-local.json`) : OK.**
+   - Le fichier est dans `userData` et ne contient que des puuids.
+   - Seuls les comptes que la synchro a ajoutés sont retirés : `Account` n'a aucune relation en cascade, donc rien d'autre n'est perdu.
+   - La publication (`linkedAccounts.ts`) exclut les puuids ajoutés par la synchro et ceux liés par un lien ou un refus (`myStaffTiedPuuids`).
+4. **Front : OK.**
+   - Échappement par `esc` ; `csvCell` contre l'injection de formules.
+   - `assertSafeColumns` refuse puuid, données brutes et préparation de draft.
+   - Pseudos adverses masqués par défaut (`publicCard`).
+   - Presse-papiers et téléchargement seulement sur action de l'utilisateur.
+   - `MyEvalTab` et `my_team_evaluations` sans auteur.
+   - La grille du staff part dans les données et le PDF, jamais dans l'image (CompareView).
+   - Aucun `innerHTML`, `dangerouslySetInnerHTML`, `eval` ni `openExternal` ajouté.
+5. **Web : OK.** Les mêmes cœurs partagés et les mêmes RPC. Aucun nouvel hôte.
+6. **CSP : inchangée** (ni `index.html` ni `_headers` dans le diff). L'icône DDragon et les polices `data:` sont déjà autorisées des deux côtés.
+7. **`release.ps1` : mieux qu'avant.** `-PublishOnly` envoie les fichiers de `release/` octet pour octet, l'installeur scanné, après avoir vérifié que le `sha512` de `latest.yml` est celui de l'exe. `latest.yml` part en dernier.
+
+**Non bloquant :**
+- **B5-1 (faible) :** dans `syncStaffLinkedLocal`, si `myStaffTiedPuuids` échoue (`.catch(() => [])`), un compte lié par le staff revenu d'une sauvegarde cloud peut être republié dans `member_riot_accounts`. C'est sans effet côté serveur : même utilisateur, la garde ne libère pas le lien et rien ne fuit. Mieux vaut quand même **ne pas publier** quand la liste liée n'a pas pu être lue (renvoyer un signal d'échec et sauter `syncMyLinkedAccounts`).
+- **B5-2 (déjà là avant, hors sécurité) :** `csvCell` préfixe aussi les nombres négatifs d'une apostrophe (`'-3`), ce qui les transforme en texte dans Excel. Préfixer seulement les cellules texte.
+
+**Verdict : go pour la beta.5.** B5-1 est recommandé avant le commit s'il est rapide, sinon dans la suivante.

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Sofia Sans'; src: url('../../../../../src/assets/fonts/sofia-sans-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('../../../../../src/assets/fonts/sofia-sans-condensed-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 794px; height: 1123px; overflow: hidden; background: #fff; }
+body { font-family: 'Sofia Sans', sans-serif; color: #1D2230; font-size: 10.5px; padding: 40px 44px 0; position: relative; }
+.c { font-family: 'Sofia Sans Condensed', sans-serif; }
+header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 14px; border-bottom: 2px solid #1D2230; }
+.id { display: flex; gap: 12px; align-items: center; }
+.tag { width: 46px; height: 46px; border: 2px solid #B97E12; border-radius: 6px; display: grid; place-items: center; font: 800 20px 'Sofia Sans Condensed'; color: #B97E12; }
+h1 { font: 800 26px/1 'Sofia Sans Condensed'; letter-spacing: .01em; }
+h1 + p { color: #5A6275; margin-top: 4px; font-size: 11px; }
+.meta { text-align: right; color: #5A6275; line-height: 1.55; font-size: 10px; }
+.meta b { color: #1D2230; font-weight: 700; }
+.mark { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font: 800 12px 'Sofia Sans Condensed'; letter-spacing: .14em; color: #1D2230; margin-bottom: 4px; }
+.mark img { height: 16px; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 16px; }
+.filters span { border: 1px solid #C9CEDA; border-radius: 4px; padding: 3px 8px; font-size: 9.5px; color: #3A4152; }
+.filters span b { color: #1D2230; }
+h2 { font: 800 13px 'Sofia Sans Condensed'; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+h2 small { font: 500 9.5px 'Sofia Sans'; letter-spacing: 0; text-transform: none; color: #5A6275; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid #C9CEDA; border-radius: 4px; margin-bottom: 24px; }
+.kpis > div { padding: 12px 12px; }
+.kpis > div + div { border-left: 1px solid #C9CEDA; }
+.kpis .l { font: 700 9px 'Sofia Sans Condensed'; letter-spacing: .08em; text-transform: uppercase; color: #5A6275; }
+.kpis .v { font: 800 24px/1.1 'Sofia Sans Condensed'; margin-top: 3px; }
+.kpis .s { font-size: 9px; color: #5A6275; margin-top: 2px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-bottom: 18px; }
+th { font: 700 9px 'Sofia Sans Condensed'; letter-spacing: .06em; text-transform: uppercase; color: #5A6275; text-align: right; padding: 0 4px 5px; border-bottom: 1.5px solid #1D2230; }
+th.g { text-align: center; border-bottom: 1px solid #C9CEDA; padding-bottom: 3px; }
+td { text-align: right; padding: 7px 4px; border-bottom: 1px solid #E2E5EC; }
+th:first-child, td:first-child { text-align: left; }
+td:first-child b { font-weight: 700; }
+td:first-child small { color: #5A6275; margin-left: 4px; }
+td.hi { background: #FBEFD5; font-weight: 700; }
+tr.tot td { border-top: 1.5px solid #1D2230; border-bottom: 0; font-weight: 700; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.box { border: 1px solid #C9CEDA; border-radius: 4px; padding: 12px 14px; }
+.vb { display: flex; align-items: flex-end; gap: 10px; height: 110px; border-bottom: 1px solid #1D2230; margin-top: 6px; }
+.vb div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.vb i { width: 70%; background: #B9C0CF; display: block; }
+.vb div.now i { background: #B97E12; }
+.vb b { font: 700 11px 'Sofia Sans Condensed'; margin-bottom: 3px; }
+.vl { display: flex; gap: 10px; margin-top: 4px; }
+.vl span { flex: 1; text-align: center; font-size: 9px; color: #5A6275; }
+.hb { display: grid; grid-template-columns: 64px 1fr 72px; gap: 8px; align-items: center; margin-top: 9px; }
+.hb .t { height: 12px; background: #EEF0F4; position: relative; }
+.hb .t i { position: absolute; left: 0; top: 0; bottom: 0; background: #B9C0CF; }
+.hb .t i.a { background: #B97E12; }
+.hb .t u { position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px dashed #1D2230; }
+.hb em { font-style: normal; text-align: right; font-weight: 700; }
+.hb em small { font-weight: 400; color: #5A6275; }
+.cap { font-size: 9px; color: #5A6275; margin-top: 8px; }
+.sh { display: grid; grid-template-columns: 92px 1fr 96px; gap: 8px; align-items: center; margin-top: 12px; }
+.sh small { color: #5A6275; }
+.t2 { display: flex; flex-direction: column; gap: 2px; }
+.t2 i { display: block; height: 6px; }
+.t2 i.g { background: #B9C0CF; } .t2 i.d { background: #B97E12; }
+.sh em { font-style: normal; text-align: right; }
+.ob { margin: 4px 0 0; } .ob td { padding: 6px 4px; }
+footer { position: absolute; left: 44px; right: 44px; bottom: 26px; border-top: 1px solid #C9CEDA; padding-top: 7px; display: flex; justify-content: space-between; font-size: 8.5px; color: #5A6275; }
+footer b { color: #1D2230; }
+</style></head>
+<body>
+<header>
+  <div class="id"><div class="tag">AE</div><div><h1>Ascend Esport — Bilan collectif</h1><p>Stats collectives · Joueurs · rapport d'analyste</p></div></div>
+  <div class="meta"><div class="mark"><img src="../../../../../src/assets/brand/ascend-marque-or.svg">ASCEND</div>
+    Période <b>13 nov. – 12 déc. 2026</b> (30 j)<br>Exporté le <b>12/12/2026</b> par <b>Coach</b></div>
+</header>
+<div class="filters"><span>Sources : <b>flex, scrim, tournoi</b></span><span>Min. du roster : <b>3</b></span><span>Joueurs : <b>5 sur 12 titulaires</b></span><span>Patch : <b>tous</b></span></div>
+
+<h2>Chiffres clés <small>63 parties jouées ensemble</small></h2>
+<div class="kpis">
+  <div><div class="l">Winrate</div><div class="v">54 %</div><div class="s">34 V – 29 D</div></div>
+  <div><div class="l">KDA équipe</div><div class="v">3,7</div><div class="s">24,4 / 18,3 / 44,1</div></div>
+  <div><div class="l">Gold / min</div><div class="v">1 996</div><div class="s">Dmg / min 3 369</div></div>
+  <div><div class="l">Vision / partie</div><div class="v">192,8</div><div class="s">76,6 posées · 26,2 détruites</div></div>
+  <div><div class="l">Durée moy.</div><div class="v">29:41</div><div class="s">plus courte 21:05</div></div>
+</div>
+
+<h2>Joueurs <small>moyenne par partie · surligné : meilleur de l'équipe</small></h2>
+<table>
+  <tr><th></th><th class="g" colspan="2">Bilan</th><th class="g" colspan="4">Combat</th><th class="g" colspan="3">Économie</th><th class="g" colspan="4">Impact</th><th class="g" colspan="2">Vision</th></tr>
+  <tr><th>Joueur</th><th>Parties</th><th>WR</th><th>K</th><th>D</th><th>A</th><th>KDA</th><th>CS/M</th><th>G/M</th><th>Gold</th><th>Dmg/M</th><th>KP</th><th>%Gold</th><th>%Dmg</th><th>VS</th><th>Pink</th></tr>
+  <tr><td><b>Kaito</b><small>Top</small></td><td>63</td><td>59 %</td><td>3,5</td><td>3,2</td><td>6,8</td><td>3,24</td><td>7,3</td><td>404</td><td>12 327</td><td>744</td><td>54 %</td><td>20,6 %</td><td>21,4 %</td><td>23,1</td><td>2,0</td></tr>
+  <tr><td><b>Vexa</b><small>Jungle</small></td><td>59</td><td>51 %</td><td>5,0</td><td>4,0</td><td>10,1</td><td>3,81</td><td>5,6</td><td>375</td><td>11 429</td><td>581</td><td>71 %</td><td>19,6 %</td><td>16,6 %</td><td>39,5</td><td>4,4</td></tr>
+  <tr><td><b>Nyra</b><small>Mid</small></td><td>63</td><td>49 %</td><td>6,3</td><td class="hi">3,1</td><td>6,8</td><td class="hi">4,18</td><td>7,9</td><td>444</td><td>13 551</td><td>896</td><td>66 %</td><td>22,4 %</td><td>27,1 %</td><td>28,3</td><td>2,8</td></tr>
+  <tr><td><b>Rook</b><small>ADC</small></td><td>62</td><td>56 %</td><td>8,0</td><td>3,6</td><td>6,0</td><td>3,86</td><td class="hi">8,5</td><td class="hi">500</td><td>15 239</td><td class="hi">964</td><td>68 %</td><td>24,4 %</td><td>29,4 %</td><td>24,1</td><td>1,9</td></tr>
+  <tr><td><b>Lumi</b><small>Support</small></td><td>63</td><td>54 %</td><td>1,5</td><td>4,4</td><td class="hi">14,4</td><td>3,61</td><td>1,1</td><td>273</td><td>8 328</td><td>185</td><td class="hi">72 %</td><td>13,0 %</td><td>5,5 %</td><td class="hi">77,8</td><td class="hi">8,0</td></tr>
+  <tr class="tot"><td>Équipe · 5</td><td>63</td><td>54 %</td><td>24,4</td><td>18,3</td><td>44,1</td><td>3,74</td><td>30,5</td><td>1 996</td><td>60 875</td><td>3 369</td><td>66 %</td><td>—</td><td>—</td><td>192,8</td><td>19,0</td></tr>
+</table>
+
+<div class="two">
+  <div class="box">
+    <h2>Winrate par semaine <small>parties entre ()</small></h2>
+    <div class="vb">
+      <div><b>47 %</b><i style="height:47%"></i></div>
+      <div><b>50 %</b><i style="height:50%"></i></div>
+      <div><b>56 %</b><i style="height:56%"></i></div>
+      <div class="now"><b>61 %</b><i style="height:61%"></i></div>
+    </div>
+    <div class="vl"><span>13 nov. (15)</span><span>20 nov. (16)</span><span>27 nov. (16)</span><span>4 déc. (16)</span></div>
+    <p class="cap">Échelle de 0 à 100 %. Semaine en cours en or.</p>
+  </div>
+  <div class="box">
+    <h2>Winrate par source et par side</h2>
+    <div class="hb"><span>Flex</span><span class="t"><i style="width:58%"></i><u></u></span><em>58 % <small>(31)</small></em></div>
+    <div class="hb"><span>Scrim</span><span class="t"><i style="width:48%"></i><u></u></span><em>48 % <small>(25)</small></em></div>
+    <div class="hb"><span>Tournoi</span><span class="t"><i class="a" style="width:57%"></i><u></u></span><em>57 % <small>(7)</small></em></div>
+    <div class="hb" style="margin-top:14px"><span>Side bleu</span><span class="t"><i style="width:59%"></i><u></u></span><em>59 % <small>(34)</small></em></div>
+    <div class="hb"><span>Side rouge</span><span class="t"><i style="width:48%"></i><u></u></span><em>48 % <small>(29)</small></em></div>
+    <p class="cap">Trait pointillé : 50 %.</p>
+  </div>
+</div>
+
+<div class="two" style="margin-top:22px">
+  <div class="box"><h2>Part du gold → part des dégâts <small>par partie</small></h2><div class="sh"><span><b>Kaito</b> <small>Top</small></span><span class="t2"><i class="g" style="width:64.375%"></i><i class="d" style="width:66.875%"></i></span><em>20,6 → <b>21,4</b> %</em></div><div class="sh"><span><b>Vexa</b> <small>Jungle</small></span><span class="t2"><i class="g" style="width:61.25000000000001%"></i><i class="d" style="width:51.87500000000001%"></i></span><em>19,6 → <b>16,6</b> %</em></div><div class="sh"><span><b>Nyra</b> <small>Mid</small></span><span class="t2"><i class="g" style="width:70%"></i><i class="d" style="width:84.6875%"></i></span><em>22,4 → <b>27,1</b> %</em></div><div class="sh"><span><b>Rook</b> <small>ADC</small></span><span class="t2"><i class="g" style="width:76.25%"></i><i class="d" style="width:91.875%"></i></span><em>24,4 → <b>29,4</b> %</em></div><div class="sh"><span><b>Lumi</b> <small>Support</small></span><span class="t2"><i class="g" style="width:40.625%"></i><i class="d" style="width:17.1875%"></i></span><em>13,0 → <b>5,5</b> %</em></div><p class="cap">Barre grise : part du gold de l'équipe. Barre or : part des dégâts. Échelle 0–32 %.</p></div>
+  <div class="box"><h2>Winrate par objectif <small>moyenne équipe 54 %</small></h2><table class="ob"><tr><th>Objectif pris</th><th>Parties</th><th>Winrate</th><th>Écart / moy.</th></tr><tr><td>Premier drake</td><td>36</td><td><b>64 %</b></td><td>+10 pts</td></tr><tr><td>Grubs (3 et plus)</td><td>41</td><td><b>61 %</b></td><td>+7 pts</td></tr><tr><td>Herald</td><td>33</td><td><b>58 %</b></td><td>+4 pts</td></tr><tr><td>Première tour</td><td>35</td><td><b>66 %</b></td><td>+12 pts</td></tr><tr><td>Premier baron</td><td>27</td><td><b>81 %</b></td><td>+27 pts</td></tr><tr><td>Âme de drake</td><td>14</td><td><b>86 %</b></td><td>+32 pts</td></tr></table></div>
+</div>
+<footer><span><b>asc3nd.app</b> · Stats calculées par Ascend à partir des parties de l'équipe. Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games.</span><span>page <b>1</b> / 3</span></footer>
+</body></html>

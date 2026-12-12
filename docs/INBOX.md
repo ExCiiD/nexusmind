@@ -11,6 +11,8 @@ Claude checks this file at the start of each session and will ask about any
 
 ## Pending
 
+- [ ] (2026-12-12) **SEO déployé** (4 pages FR/EN, H1, champions Lee Sin / Leona / Swain, beta.4 sur ExCiiD/ascend). Google Search Console : propriété Domaine, sitemap, demandes d'indexation et import Bing faits par l'utilisateur le 12/12 (confirmation Google en attente). Suivi du classement dans quelques semaines (notes/SEO_SITE.md).
+
 - [ ] (2026-12-12) **Beta.3 publiée** (GitHub v2.0.0-beta.3, worker draft, web et site déployés, politique 0.8 en ligne, purge Drafter allumée). Suite : redéployer le bot Discord puis appliquer `20261211160000_drop_announcements` ; non bloquants de `audits/AUDIT_BETA3.md` (espace vide matchup / Demandes d'accès / Rapport hebdo, 4 winrates avec remakes, note V/D Historique) ; annonce in-app d'une nouvelle politique.
 - [ ] (2026-12-12) **Protection contre la copie** (demande de l'utilisateur, pour ouvrir la bêta fermée à plus de monde) : le dépôt GitHub ExCiiD/nexusmind est PUBLIC et sans licence. Pistes : dépôt privé avec installeurs hébergés ailleurs, licence tous droits réservés et clause des conditions, moteur côté serveur, app inutilisable sans accès validé, obscurcissement.
 - [ ] (2026-12-12) **Scouting trop lent** (question de l'utilisateur) : aucune source tierce légale ; leviers = clé de production Riot (dossier `prod/DEMANDE_CLE_PROD.md`, à déposer par l'utilisateur), cache partagé des matchs, scouting progressif.

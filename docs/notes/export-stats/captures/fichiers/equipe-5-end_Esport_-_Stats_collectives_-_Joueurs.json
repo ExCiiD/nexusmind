@@ -1,0 +1,332 @@
+{
+  "meta": {
+    "title": "Stats collectives",
+    "subtitle": null,
+    "period": "30 j",
+    "filters": [
+      {
+        "label": "Sources",
+        "value": "Toutes les sources"
+      },
+      {
+        "label": "Période",
+        "value": "30 j"
+      },
+      {
+        "label": "Min. du roster",
+        "value": "3"
+      },
+      {
+        "label": "Joueurs",
+        "value": "5 / 5"
+      }
+    ],
+    "grain": "Une ligne par joueur (moyenne par partie)",
+    "columns": [
+      {
+        "key": "player",
+        "label": "Joueur",
+        "kind": "text"
+      },
+      {
+        "key": "role",
+        "label": "Rôle",
+        "kind": "text"
+      },
+      {
+        "key": "games",
+        "label": "Parties",
+        "kind": "int"
+      },
+      {
+        "key": "wins",
+        "label": "Victoires",
+        "kind": "int"
+      },
+      {
+        "key": "winRate",
+        "label": "Winrate %",
+        "kind": "pct"
+      },
+      {
+        "key": "kills",
+        "label": "Kills",
+        "kind": "num1"
+      },
+      {
+        "key": "deaths",
+        "label": "Morts",
+        "kind": "num1"
+      },
+      {
+        "key": "assists",
+        "label": "Assists",
+        "kind": "num1"
+      },
+      {
+        "key": "kda",
+        "label": "KDA",
+        "kind": "num2"
+      },
+      {
+        "key": "cs",
+        "label": "CS",
+        "kind": "num1"
+      },
+      {
+        "key": "csPerMin",
+        "label": "CS/min",
+        "kind": "num1"
+      },
+      {
+        "key": "gold",
+        "label": "Gold",
+        "kind": "int"
+      },
+      {
+        "key": "goldPerMin",
+        "label": "Gold/min",
+        "kind": "int"
+      },
+      {
+        "key": "xpPerMin",
+        "label": "XP/min",
+        "kind": "int"
+      },
+      {
+        "key": "damage",
+        "label": "Dégâts",
+        "kind": "int"
+      },
+      {
+        "key": "damagePerMin",
+        "label": "Dégâts/min",
+        "kind": "int"
+      },
+      {
+        "key": "damageTaken",
+        "label": "Dégâts subis",
+        "kind": "int"
+      },
+      {
+        "key": "damagePerGold",
+        "label": "Dégâts par gold",
+        "kind": "num2"
+      },
+      {
+        "key": "kpPct",
+        "label": "Kill part. %",
+        "kind": "pct"
+      },
+      {
+        "key": "goldPct",
+        "label": "Part du gold %",
+        "kind": "pct"
+      },
+      {
+        "key": "damagePct",
+        "label": "Part des dégâts %",
+        "kind": "pct"
+      },
+      {
+        "key": "damageTakenPct",
+        "label": "Part des dégâts subis %",
+        "kind": "pct"
+      },
+      {
+        "key": "visionPct",
+        "label": "Part de la vision %",
+        "kind": "pct"
+      },
+      {
+        "key": "ccPct",
+        "label": "Part du CC %",
+        "kind": "pct"
+      },
+      {
+        "key": "visionScore",
+        "label": "Score de vision",
+        "kind": "num1"
+      },
+      {
+        "key": "wardsPlaced",
+        "label": "Wards posées",
+        "kind": "num1"
+      },
+      {
+        "key": "wardsKilled",
+        "label": "Wards détruites",
+        "kind": "num1"
+      },
+      {
+        "key": "controlWards",
+        "label": "Pinks",
+        "kind": "num1"
+      },
+      {
+        "key": "ccTime",
+        "label": "Temps de CC (s)",
+        "kind": "num1"
+      }
+    ],
+    "source": "asc3nd.app",
+    "notice": "Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  },
+  "rows": [
+    {
+      "player": "Kaito",
+      "role": "Top",
+      "games": 63,
+      "wins": 37,
+      "winRate": 59,
+      "kills": 3.534129072481826,
+      "deaths": 3.198971601840561,
+      "assists": 6.826356978452465,
+      "kda": 3.238692723928302,
+      "cs": 222.84564483108264,
+      "csPerMin": 7.30641458462566,
+      "gold": 12327.180667536417,
+      "goldPerMin": 404.1698579520137,
+      "xpPerMin": 530.6314762893652,
+      "damage": 22678.166536873283,
+      "damagePerMin": 743.5464438319109,
+      "damageTaken": 31316.469482682398,
+      "damagePerGold": 1.8396880153299082,
+      "kpPct": 54,
+      "goldPct": 20.6,
+      "damagePct": 21.4,
+      "damageTakenPct": 29.8,
+      "visionPct": 13.2,
+      "ccPct": 24,
+      "visionScore": 23.078401472740065,
+      "wardsPlaced": 11.518925418538473,
+      "wardsKilled": 3.057757147287371,
+      "controlWards": 1.982960815027338,
+      "ccTime": 26.215640393838118
+    },
+    {
+      "player": "Nyra",
+      "role": "Mid",
+      "games": 63,
+      "wins": 31,
+      "winRate": 49,
+      "kills": 6.312615291942198,
+      "deaths": 3.1346058362566893,
+      "assists": 6.798893362455951,
+      "kda": 4.182825318176452,
+      "cs": 242.3296397312915,
+      "csPerMin": 7.945234089550541,
+      "gold": 13551.348665899295,
+      "goldPerMin": 444.30651363604244,
+      "xpPerMin": 520.167085583679,
+      "damage": 27313.75868927583,
+      "damagePerMin": 895.5330717795354,
+      "damageTaken": 17784.74647804245,
+      "damagePerGold": 2.0155749337339652,
+      "kpPct": 66,
+      "goldPct": 22.4,
+      "damagePct": 27.1,
+      "damageTakenPct": 16.9,
+      "visionPct": 14.6,
+      "ccPct": 13.7,
+      "visionScore": 28.298834272325895,
+      "wardsPlaced": 12.415934735431772,
+      "wardsKilled": 3.3385995433649978,
+      "controlWards": 2.808667923366962,
+      "ccTime": 16.064408008411718
+    },
+    {
+      "player": "Lumi",
+      "role": "Support",
+      "games": 63,
+      "wins": 34,
+      "winRate": 54,
+      "kills": 1.4814695725475762,
+      "deaths": 4.40976110806957,
+      "assists": 14.423958611019868,
+      "kda": 3.606868443386098,
+      "cs": 33.941794490666034,
+      "csPerMin": 1.1128457210054437,
+      "gold": 8327.648119627334,
+      "goldPerMin": 273.03764326646996,
+      "xpPerMin": 375.9118569962177,
+      "damage": 5635.859080640534,
+      "damagePerMin": 184.7822649390339,
+      "damageTaken": 7985.145910929957,
+      "damagePerGold": 0.6767647959761226,
+      "kpPct": 72,
+      "goldPct": 13,
+      "damagePct": 5.5,
+      "damageTakenPct": 7.9,
+      "visionPct": 39.5,
+      "ccPct": 22.2,
+      "visionScore": 77.84671644085354,
+      "wardsPlaced": 33.31464783351387,
+      "wardsKilled": 9.364156302476374,
+      "controlWards": 7.980947758286236,
+      "ccTime": 25.985355420990548
+    },
+    {
+      "player": "Rook",
+      "role": "ADC",
+      "games": 62,
+      "wins": 35,
+      "winRate": 56,
+      "kills": 8.01498253129189,
+      "deaths": 3.643296358167798,
+      "assists": 6.037924639519269,
+      "kda": 3.85719573410666,
+      "cs": 258.6379992410717,
+      "csPerMin": 8.479934401346615,
+      "gold": 15239.199151183106,
+      "goldPerMin": 499.64587380928214,
+      "xpPerMin": 490.8760503834002,
+      "damage": 29400.57566029,
+      "damagePerMin": 963.9533003373771,
+      "damageTaken": 13775.008007189728,
+      "damagePerGold": 1.9292730128805664,
+      "kpPct": 68,
+      "goldPct": 24.4,
+      "damagePct": 29.4,
+      "damageTakenPct": 13.4,
+      "visionPct": 12.2,
+      "ccPct": 5.1,
+      "visionScore": 24.103633831040764,
+      "wardsPlaced": 10.327857135153307,
+      "wardsKilled": 2.537516015326379,
+      "controlWards": 1.8792970084055778,
+      "ccTime": 6.018412748350954
+    },
+    {
+      "player": "Vexa",
+      "role": "Jungle",
+      "games": 59,
+      "wins": 30,
+      "winRate": 51,
+      "kills": 5.047086572551675,
+      "deaths": 3.9612503829944177,
+      "assists": 10.061706116339986,
+      "kda": 3.8141473595694575,
+      "cs": 171.3008462556828,
+      "csPerMin": 5.616421188710912,
+      "gold": 11429.389468270536,
+      "goldPerMin": 374.73408092690283,
+      "xpPerMin": 476.0860829768079,
+      "damage": 17730.256877503944,
+      "damagePerMin": 581.3198976230801,
+      "damageTaken": 32718.680417543597,
+      "damagePerGold": 1.5512864380661304,
+      "kpPct": 71,
+      "goldPct": 19.6,
+      "damagePct": 16.6,
+      "damageTakenPct": 32,
+      "visionPct": 20.5,
+      "ccPct": 35,
+      "visionScore": 39.46698627178231,
+      "wardsPlaced": 9.031448600656097,
+      "wardsKilled": 7.93992803943247,
+      "controlWards": 4.365611565511492,
+      "ccTime": 43.27292555806363
+    }
+  ]
+}

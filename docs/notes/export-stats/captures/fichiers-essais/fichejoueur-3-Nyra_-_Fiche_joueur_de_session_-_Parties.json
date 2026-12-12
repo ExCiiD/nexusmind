@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "title": "Fiche joueur de session",
+    "subtitle": "Orianna ×2 · 2 parties · 2 V – 0 D · 65:30 · 11 déc.",
+    "period": "Orianna ×2 · 2 parties · 2 V – 0 D · 65:30 · 11 déc.",
+    "filters": [],
+    "grain": "Une ligne par partie",
+    "columns": [
+      {
+        "key": "game",
+        "label": "Partie n°",
+        "kind": "int"
+      },
+      {
+        "key": "champion",
+        "label": "Champion",
+        "kind": "text"
+      },
+      {
+        "key": "win",
+        "label": "Victoire",
+        "kind": "bool"
+      },
+      {
+        "key": "kills",
+        "label": "Kills",
+        "kind": "int"
+      },
+      {
+        "key": "deaths",
+        "label": "Morts",
+        "kind": "int"
+      },
+      {
+        "key": "assists",
+        "label": "Assists",
+        "kind": "int"
+      },
+      {
+        "key": "kda",
+        "label": "KDA",
+        "kind": "num2"
+      },
+      {
+        "key": "cs",
+        "label": "CS",
+        "kind": "int"
+      },
+      {
+        "key": "csPerMin",
+        "label": "CS/min",
+        "kind": "num1"
+      },
+      {
+        "key": "damagePerMin",
+        "label": "Dégâts/min",
+        "kind": "int"
+      },
+      {
+        "key": "goldPerMin",
+        "label": "Gold/min",
+        "kind": "int"
+      },
+      {
+        "key": "visionScore",
+        "label": "Score de vision",
+        "kind": "int"
+      },
+      {
+        "key": "kpPct",
+        "label": "Kill part. %",
+        "kind": "pct"
+      },
+      {
+        "key": "damagePct",
+        "label": "Part des dégâts %",
+        "kind": "pct"
+      },
+      {
+        "key": "duration",
+        "label": "Durée",
+        "kind": "duration"
+      }
+    ],
+    "source": "asc3nd.app",
+    "notice": "Ascend isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  },
+  "rows": [
+    {
+      "game": 1,
+      "champion": "Orianna",
+      "win": true,
+      "kills": 6,
+      "deaths": 3,
+      "assists": 8,
+      "kda": 4.666666666666667,
+      "cs": 150,
+      "csPerMin": 5.6000000000000005,
+      "damagePerMin": 760,
+      "goldPerMin": 380,
+      "visionScore": 34,
+      "kpPct": 63,
+      "damagePct": 27,
+      "duration": 1910
+    },
+    {
+      "game": 2,
+      "champion": "Orianna",
+      "win": true,
+      "kills": 7,
+      "deaths": 3,
+      "assists": 8,
+      "kda": 5,
+      "cs": 150,
+      "csPerMin": 5.6000000000000005,
+      "damagePerMin": 760,
+      "goldPerMin": 380,
+      "visionScore": 34,
+      "kpPct": 63,
+      "damagePct": 27,
+      "duration": 2020
+    }
+  ]
+}

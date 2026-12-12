@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Sofia Sans'; src: url('../../../../../src/assets/fonts/sofia-sans-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+@font-face { font-family: 'Sofia Sans Condensed'; src: url('../../../../../src/assets/fonts/sofia-sans-condensed-latin.woff2') format('woff2-variations'); font-weight: 1 1000; }
+:root { --ground:#07080C; --surface:#0E1118; --raised:#161C28; --rule:#373F50; --rule-strong:#4B556A; --accent:#E5A93C; --text:#C7CFE1; --hi:#F4F6FA; --low:#A7B2CD; --win:#2ED573; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #222; font-family: 'Sofia Sans', sans-serif; color: var(--text); }
+.card { position: relative; background: var(--ground); overflow: hidden; margin: 0 0 40px; }
+.frame { position: absolute; inset: 36px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; padding: 44px 52px 36px; }
+.cond { font-family: 'Sofia Sans Condensed', sans-serif; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { height: 38px; }
+.brand span { font-family: 'Sofia Sans Condensed'; font-weight: 800; letter-spacing: .14em; font-size: 22px; color: var(--hi); }
+.kicker { font-family: 'Sofia Sans Condensed'; font-weight: 700; letter-spacing: .12em; font-size: 20px; color: var(--low); text-transform: uppercase; }
+.rule { height: 1.5px; background: var(--rule); margin: 30px 0; }
+.foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: var(--low); }
+.foot b { font-weight: 600; color: var(--text); letter-spacing: .04em; }
+.up { color: var(--win); font-weight: 700; }
+.lbl { font-family: 'Sofia Sans Condensed'; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--low); }
+/* 1 — ma semaine */
+#c1 { width: 1080px; height: 1080px; }
+.who { display: flex; align-items: center; gap: 18px; margin-top: 36px; }
+.who img { width: 44px; height: 44px; }
+.who h1 { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 64px; color: var(--hi); line-height: 1; }
+.who small { font-size: 22px; color: var(--low); margin-left: 6px; }
+.hero { display: flex; align-items: flex-end; gap: 36px; margin-top: 30px; }
+.hero .big { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 210px; line-height: .8; color: var(--accent); letter-spacing: -.02em; }
+.hero .side { padding-bottom: 8px; }
+.hero .side p { font-size: 26px; color: var(--text); margin-top: 8px; }
+.chip { display: inline-block; border: 1.5px solid rgba(46,213,115,.45); background: rgba(46,213,115,.1); color: var(--win); font-weight: 700; font-size: 22px; padding: 6px 14px; border-radius: 6px; margin-top: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.5px solid var(--rule); border-radius: 8px; }
+.kpis > div { padding: 22px 24px; }
+.kpis > div + div { border-left: 1.5px solid var(--rule); }
+.kpis .v { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 58px; color: var(--hi); line-height: 1; margin-top: 10px; }
+.kpis .d { font-size: 20px; margin-top: 8px; }
+.kpis .lbl { font-size: 18px; }
+.champs { display: flex; gap: 18px; margin-top: 36px; }
+.streak { margin-top: 40px; }
+.streak .row { display: flex; gap: 10px; margin-top: 12px; }
+.streak .row span { flex: 1; height: 66px; border-radius: 6px; display: grid; place-items: center; font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 24px; border: 1.5px solid var(--rule); color: var(--low); }
+.streak .row span.w { border-color: rgba(46,213,115,.5); background: rgba(46,213,115,.12); color: var(--win); }
+.champ { flex: 1; display: flex; align-items: center; gap: 16px; border: 1.5px solid var(--rule); border-radius: 8px; padding: 14px; background: var(--raised); }
+.champ img { width: 64px; height: 64px; border-radius: 6px; }
+.champ b { display: block; font-size: 24px; color: var(--hi); font-weight: 700; }
+.champ span { font-size: 19px; color: var(--low); }
+/* 2 — équipe 16:9 */
+#c2 { width: 1200px; height: 675px; }
+#c2 .frame { inset: 28px; padding: 34px 40px 26px; }
+.split { display: grid; grid-template-columns: 400px 1fr; gap: 40px; margin-top: 26px; align-items: stretch; }
+.split > div:first-child { display: flex; flex-direction: column; }
+.split > div:first-child .mini { margin-top: auto; }
+.team { display: flex; align-items: center; gap: 16px; }
+.tag { width: 60px; height: 60px; border: 1.5px solid var(--accent); border-radius: 8px; display: grid; place-items: center; font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 26px; color: var(--accent); }
+.team h1 { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 44px; color: var(--hi); line-height: 1; }
+.team p { font-size: 17px; color: var(--low); margin-top: 4px; }
+.wr { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 150px; color: var(--accent); line-height: .85; margin-top: 30px; }
+.wr + p { font-size: 21px; margin-top: 10px; }
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 26px; border-top: 1.5px solid var(--rule); padding-top: 18px; }
+.mini .v { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 38px; color: var(--hi); line-height: 1; margin-top: 6px; }
+.mini .lbl { font-size: 14px; }
+table { width: 100%; border-collapse: collapse; }
+th { font-family: 'Sofia Sans Condensed'; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 15px; color: var(--low); text-align: right; padding: 0 0 12px; }
+th:first-child, td:first-child { text-align: left; }
+td { border-top: 1.5px solid var(--rule); padding: 0; height: 84px; text-align: right; font-size: 26px; color: var(--hi); font-weight: 600; font-variant-numeric: tabular-nums; }
+td .p { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+td .p img { width: 28px; height: 28px; }
+td .p small { font-size: 16px; color: var(--low); font-weight: 500; }
+td.best { color: var(--accent); }
+.src { display: flex; gap: 10px; margin-top: 22px; }
+.src span { flex: 1; border: 1.5px solid var(--rule); border-radius: 6px; padding: 8px 12px; font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 26px; color: var(--hi); display: flex; justify-content: space-between; align-items: baseline; }
+.src em { font-style: normal; font-family: 'Sofia Sans'; font-weight: 500; font-size: 15px; color: var(--low); }
+/* 3 — progression */
+#c3 { width: 1080px; height: 1080px; }
+.prog h1 { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 54px; color: var(--hi); line-height: 1.05; margin-top: 34px; }
+.delta { display: flex; align-items: baseline; gap: 26px; margin-top: 22px; }
+.delta .from { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 96px; color: var(--low); }
+.delta .arr { font-size: 60px; color: var(--low); }
+.delta .to { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 150px; color: var(--accent); line-height: .9; }
+.delta .chip { font-size: 26px; margin: 0 0 0 10px; align-self: center; }
+.bars { display: flex; align-items: flex-end; gap: 26px; height: 470px; margin-top: 40px; border-bottom: 1.5px solid var(--rule-strong); }
+.bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.bar i { display: block; width: 100%; background: var(--rule-strong); border-radius: 4px 4px 0 0; }
+.bar.last i { background: var(--accent); }
+.bar b { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-size: 32px; color: var(--hi); margin-bottom: 10px; }
+.weeks { display: flex; gap: 26px; margin-top: 12px; }
+.weeks span { flex: 1; text-align: center; font-size: 19px; color: var(--low); }
+.note { font-size: 20px; color: var(--low); margin-top: 22px; }
+</style></head>
+<body>
+
+<!-- 1 — Ma semaine (1080×1080) -->
+<div class="card" id="c1"><div class="frame">
+  <div class="top"><div class="brand"><img src="../../../../../src/assets/brand/ascend-marque-or.svg"><span>ASCEND</span></div><div class="kicker">Ma semaine · 7 – 13 déc.</div></div>
+  <div class="who"><img src="../../../../../src/assets/roles/jungle-gold.svg"><h1>ExCiiD</h1><small>Jungle · Émeraude II</small></div>
+  <div class="hero">
+    <div class="big">58%</div>
+    <div class="side"><div class="lbl" style="font-size:22px">Winrate</div><p>12 parties · 7 V – 5 D</p><span class="chip">▲ +14 pts vs semaine d'avant</span></div>
+  </div>
+  <div class="rule"></div>
+  <div class="kpis">
+    <div><div class="lbl">KDA</div><div class="v">3,10</div><div class="d up">▲ +0,6</div></div>
+    <div><div class="lbl">CS / min</div><div class="v">6,4</div><div class="d up">▲ +0,5</div></div>
+    <div><div class="lbl">Kill part.</div><div class="v">61%</div><div class="d up">▲ +5 pts</div></div>
+    <div><div class="lbl">Vision / min</div><div class="v">1,4</div><div class="d up">▲ +0,2</div></div>
+  </div>
+  <div class="champs">
+    <div class="champ"><img src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/LeeSin.png"><div><b>Lee Sin</b><span>5 parties · 60 %</span></div></div>
+    <div class="champ"><img src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/JarvanIV.png"><div><b>Jarvan IV</b><span>4 parties · 50 %</span></div></div>
+    <div class="champ"><img src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Vi.png"><div><b>Vi</b><span>3 parties · 67 %</span></div></div>
+  </div>
+  <div class="streak"><div class="lbl" style="font-size:18px">Les 12 parties, dans l'ordre</div><div class="row"><span class="w">V</span><span>D</span><span class="w">V</span><span class="w">V</span><span>D</span><span class="w">V</span><span>D</span><span class="w">V</span><span>D</span><span>D</span><span class="w">V</span><span class="w">V</span></div></div>
+  <div class="foot"><span>5 parties reviewées cette semaine</span><b>asc3nd.app</b></div>
+</div></div>
+
+<!-- 2 — Équipe (1200×675) -->
+<div class="card" id="c2"><div class="frame">
+  <div class="top"><div class="brand"><img src="../../../../../src/assets/brand/ascend-marque-or.svg" style="height:30px"><span style="font-size:19px">ASCEND</span></div><div class="kicker" style="font-size:17px">Stats d'équipe · 30 derniers jours</div></div>
+  <div class="split">
+    <div>
+      <div class="team"><div class="tag">AE</div><div><h1>ASCEND ESPORT</h1><p>Flex, scrim et tournoi · 5 titulaires</p></div></div>
+      <div class="wr">54%</div><p>de victoires sur <b style="color:var(--hi)">63 parties</b> ensemble</p>
+      <div class="src"><span><em>Flex</em>58%</span><span><em>Scrim</em>48%</span><span><em>Tournoi</em>57%</span></div>
+      <div class="mini">
+        <div><div class="lbl">KDA équipe</div><div class="v">3,7</div></div>
+        <div><div class="lbl">Gold / min</div><div class="v">1 996</div></div>
+        <div><div class="lbl">Vision / partie</div><div class="v">192,8</div></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Joueur</th><th>KDA</th><th>KP</th><th>Dmg / min</th><th>CS / min</th></tr>
+      <tr><td><span class="p"><img src="../../../../../src/assets/roles/top-gold.svg">Kaito <small>Top</small></span></td><td>3,24</td><td>54%</td><td>744</td><td>7,3</td></tr>
+      <tr><td><span class="p"><img src="../../../../../src/assets/roles/jungle-gold.svg">Vexa <small>Jungle</small></span></td><td>3,81</td><td>71%</td><td>581</td><td>5,6</td></tr>
+      <tr><td><span class="p"><img src="../../../../../src/assets/roles/mid-gold.svg">Nyra <small>Mid</small></span></td><td class="best">4,18</td><td>66%</td><td>896</td><td>7,9</td></tr>
+      <tr><td><span class="p"><img src="../../../../../src/assets/roles/bot-gold.svg">Rook <small>ADC</small></span></td><td>3,86</td><td>68%</td><td class="best">964</td><td class="best">8,5</td></tr>
+      <tr><td><span class="p"><img src="../../../../../src/assets/roles/support-gold.svg">Lumi <small>Support</small></span></td><td>3,61</td><td class="best">72%</td><td>185</td><td>1,1</td></tr>
+    </table>
+  </div>
+  <div class="foot" style="font-size:15px;margin-top:22px"><span>En or : meilleur de l'équipe sur la colonne</span><b>asc3nd.app</b></div>
+</div></div>
+
+<!-- 3 — Progression (1080×1080) -->
+<div class="card" id="c3"><div class="frame prog">
+  <div class="top"><div class="brand"><img src="../../../../../src/assets/brand/ascend-marque-or.svg"><span>ASCEND</span></div><div class="kicker">Progression · ExCiiD</div></div>
+  <h1>CS / MIN, SEMAINE PAR SEMAINE</h1>
+  <div class="delta"><span class="from">5,7</span><span class="arr">→</span><span class="to">6,6</span><span class="chip">▲ +0,9 en 6 semaines</span></div>
+  <div class="bars">
+    <div class="bar"><b>5,7</b><i style="height:57%"></i></div>
+    <div class="bar"><b>5,9</b><i style="height:63%"></i></div>
+    <div class="bar"><b>5,8</b><i style="height:60%"></i></div>
+    <div class="bar"><b>6,1</b><i style="height:70%"></i></div>
+    <div class="bar"><b>6,3</b><i style="height:77%"></i></div>
+    <div class="bar last"><b>6,6</b><i style="height:87%"></i></div>
+  </div>
+  <div class="weeks"><span>2 nov.</span><span>9 nov.</span><span>16 nov.</span><span>23 nov.</span><span>30 nov.</span><span>7 déc.</span></div>
+  <p class="note">Moyenne par semaine · 61 parties classées · axe à partir de 4,0</p>
+  <div class="foot"><span>Jungle · Lee Sin, Jarvan IV, Vi</span><b>asc3nd.app</b></div>
+</div></div>
+
+</body></html>
