@@ -28,6 +28,7 @@ export const PAGES = {
         ['Un plan de progression avec une échéance', "Ton bilan se fait en six étapes guidées : les LP gagnés ou perdus, ce qui les a fait bouger, ce qui ne dépendait pas de toi, puis tes points à travailler. Ascend en tire un objectif pour tes sessions, affiché avant chaque partie.", 'bilan', 'Mon bilan dans Ascend : la rétrospection, avec les LP depuis le dernier bilan et trois colonnes de notes'],
       ],
       link: 'Review de parties et suivi de progression',
+      champion: 'leesin', // Lee Sin, God Fist (12/12): the monk's discipline, the work outside the game
     },
     {
       id: 'coaching',
@@ -60,6 +61,7 @@ export const PAGES = {
         ["Le roster d'un coup d'œil", "Le tableau du staff montre, pour chaque joueur, sa forme, son humeur, ses parties de la semaine, ses reviews, son erreur dominante, son objectif et les alertes. Le bien-être, avec le consentement du joueur, et les tâches sont dans le même espace.", 'management', "Management, vue d'ensemble : le tableau du staff avec la forme, l'humeur, les parties, les reviews, l'erreur dominante et l'objectif de chaque joueur"],
       ],
       link: "Gestion d'équipe : planning, scrims et stats",
+      champion: 'jarvan', // Jarvan IV, Victorious (12/12): the leader with his banner, the team's captain
     },
     {
       id: 'draft',
@@ -95,6 +97,7 @@ export const PAGES = {
         ['A progression plan with a deadline', 'Your review of the period takes six guided steps: the LP won or lost, what moved them, what was out of your hands, then what to work on. Ascend turns it into a goal for your sessions, shown before every game.', 'bilan', 'My review in Ascend: the retrospective, with the LP since the last one and three columns of notes'],
       ],
       link: 'Game review and progress tracking',
+      champion: 'leesin', // Lee Sin, God Fist (12/12): the monk's discipline, the work outside the game
     },
     {
       id: 'coaching',
@@ -127,6 +130,7 @@ export const PAGES = {
         ['The roster at a glance', "The staff board shows each player's form, mood, games this week, reviews, main mistake, goal and alerts. Well-being, with the player's consent, and tasks sit in the same space.", 'management', "Management, overview: the staff board with each player's form, mood, games, reviews, main mistake and goal"],
       ],
       link: 'Team management: schedule, scrims and stats',
+      champion: 'jarvan', // Jarvan IV, Victorious (12/12): the leader with his banner, the team's captain
     },
     {
       id: 'draft',

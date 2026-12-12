@@ -10,6 +10,7 @@ import { PAGE_UI } from '../copy/pages.mjs'
 const SIZES = {
   v3: JSON.parse(readFileSync(new URL('../../public/media/v3/sizes.json', import.meta.url), 'utf8')),
   pages: JSON.parse(readFileSync(new URL('../../public/media/pages/sizes.json', import.meta.url), 'utf8')),
+  champions: JSON.parse(readFileSync(new URL('../../public/media/champions/sizes.json', import.meta.url), 'utf8')),
 }
 
 /** `v3:name` is a home page capture (media/v3/screen-name-lang), `name` one of media/pages (name-lang). */
@@ -47,7 +48,12 @@ export function topicPage(c, ctx, page, all) {
 </section>`
   })
   const others = all.filter((p) => p.id !== page.id)
-  const more = `<section class="v3-sec v3-s3 tp-more" aria-labelledby="h-more">
+  // A champion (12/12, the user: « bien détourés, en HD et bien fondus », chosen with the Chief): below the fold, so the
+  // LCP never waits for it; lazy, decorative, on the section's bottom edge, its fades baked into the file.
+  const [cw, ch] = page.champion ? SIZES.champions[page.champion] ?? [] : []
+  if (page.champion && !cw) throw new Error(`media/champions/${page.champion}.webp is missing`)
+  const champ = cw ? `\n  <div class="tp-champ tp-champ-${page.champion}" aria-hidden="true"><img src="/media/champions/${page.champion}.webp" width="${cw}" height="${ch}" alt="" loading="lazy" decoding="async"></div>` : ''
+  const more = `<section class="v3-sec v3-s3 tp-more${cw ? ' tp-more-champ' : ''}" aria-labelledby="h-more">
   <div class="v3-in">
     <h2 class="v3-title tp-title" id="h-more">${T(ui.more)}</h2>
     <ul class="tp-links">
@@ -55,6 +61,7 @@ export function topicPage(c, ctx, page, all) {
       <li><a href="${esc(c.home)}">${T(ui.homeLink)}</a><span>${T(ui.faqText)} <a href="${esc(c.home)}#${esc(c.faq.id)}">${T(ui.faq)}</a></span></li>
     </ul>
   </div>
+${champ}
 </section>`
   return { main: [hero, ...sections, more].join('\n') }
 }

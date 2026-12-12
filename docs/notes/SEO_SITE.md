@@ -308,3 +308,27 @@ Décisions de l'utilisateur relayées par le Chief : H1 option B, et les 4 pages
 - Toutes les captures des pages viennent maintenant d'un build de démo du code actuel (v2.0.0-beta.4, données fictives étiquetées). Ce build a été fait dans un dossier temporaire : `site/public/demo` n'a pas été touché et reste en beta.1.
 - Ce build a été fait dans le dossier partagé, avec le travail non commité d'une autre session (essais). Aucun écran d'essai n'apparaît sur les captures.
 - La salle de draft n'a **pas de capture** : il faudrait le worker `draft-room` en local et des noms d'équipe fictifs. Les captures du dossier Drafter sont des maquettes, avec des noms réels et la v0.2.0 : elles sont écartées.
+
+## 7. Champions détourés (12/12)
+
+Choix validé par l'utilisateur, via le Chief : Lee Sin God Fist pour Progression, Jarvan IV Victorious pour Gestion d'équipe, Azir (skin de base) pour Draft.
+
+**Détourage.**
+- Même méthode que pour Yi et Viktor : BiRefNet lite sur CPU seulement, 2 threads, priorité basse, un champion à la fois. Environ 21 s de calcul par champion, sans GPU.
+- Finition : `.harness/_champfinish1212.cjs`. On y a ajouté deux règles de nettoyage et des fondus intégrés à l'image :
+  - effacer, dans un polygone, ce qui est semi-transparent (la bannière de Jarvan IV) en gardant ce qui est plein (sa lance) ;
+  - effacer par couleur ;
+  - un fondu en bas pour chacun, et un fondu en haut pour Jarvan IV, dont la lance et la hampe touchent le bord haut du splash.
+- Médias : `site/public/media/champions` (`.harness/_champmedia1212.cjs`). Taille native, sans agrandissement par IA : Lee Sin pèse 39 Ko, Jarvan IV 52 Ko.
+
+**Intégration.**
+- Chaque champion est placé dans le bloc « Aussi dans Ascend », à droite des liens, posé sur le bord bas de la section. Il est en lazy-load, décoratif (`aria-hidden`), et toujours sous la ligne de flottaison : il ne compte pas dans le LCP.
+- En dessous de 64rem de large, il passe sous la liste des liens.
+- Mesuré à 1440 et 1100 : aucun chevauchement entre l'image et la liste. Le débordement est contenu par la section.
+
+**Azir n'est pas livré.**
+- Le fond du splash est crème et lumineux, très proche de son or.
+- La pointe de sa lance, fendue en deux et détachée du manche, ressort avec des bords déchirés.
+- Le sable de sa main levée reste granuleux, et ses jambes se fondent dans le sable du tableau.
+- La page Draft n'a donc pas de champion pour l'instant. Capture du résultat refusé : `champions-1212/azir-refuse.png`, dans les notes du Chief.
+- Alternative possible : un essai d'Orianna Victorious (`orianna-essai.png`) est presque propre. Il reste une tache grise sous son bras et le haut de l'anneau de sa sphère, coupé par le bord du splash : environ 5 minutes de finition.
