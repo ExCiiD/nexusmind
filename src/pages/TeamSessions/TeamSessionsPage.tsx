@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildTeamSessionsSource } from '@/lib/statsExport/sources/screens'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Hourglass, Loader2, Radio, RefreshCw, X } from 'lucide-react'
@@ -117,6 +119,8 @@ export function TeamSessionsPage() {
   const now = useMemo(() => Date.now(), [page]) // eslint-disable-line react-hooks/exhaustive-deps -- one clock per list read
   const rows = useMemo(() => (page?.sessions ?? []).filter((r) => inPeriod(r.startsAt, f.period, now)), [page, f.period, now])
 
+  const exportSource = useMemo(() => (group && rows.length ? buildTeamSessionsSource(rows.map((r) => ({ title: r.title, kind: t(`teamSessions.type.${r.kind}`), opponent: r.opponent, startsAt: r.startsAt, games: r.games.length, wins: r.wins, losses: r.losses, playedSec: r.playedSec, objectivesHeld: r.objectives.held, objectivesTotal: r.objectives.total, review: t(`statsExport.review.${r.review}`) })), page?.summary ?? null, group.name, [{ label: t('statsExport.filter.type'), value: t(`teamSessions.type.${f.type}`) }, { label: t('statsExport.filter.period'), value: t(`sessionsPage.period.${f.period}`) }], t(`sessionsPage.period.${f.period}`), t, exportLang(i18n.language)) : null), [group, rows, page, f.type, f.period, t, i18n.language])
+
   const review = useSessionsReview(meetings ? null : groupId, reviewSourceOf(f.type), reviewPeriodOf(f.period))
   // 05/12: the moments a member removed (« Ce n'est pas un moment à revoir ») are gone for the whole group.
   const dismissals = useDismissals(meetings ? null : groupId)
@@ -221,7 +225,11 @@ export function TeamSessionsPage() {
                 </button>
               ))}
             </div>
-            <Link to={statsHref()} className="mb-2 text-[13px] font-semibold text-brand hover:underline">{t('sessionsPage.toStats')}</Link>
+            <span className="mb-2 flex items-center gap-3">
+              <Link to={statsHref()} className="text-[13px] font-semibold text-brand hover:underline">{t('sessionsPage.toStats')}</Link>
+              {/* Export des stats (12/12): the sessions of the period as listed (same rights), the last button of the row. */}
+              <ExportMenu source={exportSource} />
+            </span>
           </div>
 
           {liveHere.map((x) => (

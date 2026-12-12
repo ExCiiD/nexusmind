@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildSheetSource } from '@/lib/statsExport/sources/screens'
+import { roleWord } from '@/lib/statsExport/fmt'
 import { useTranslation } from 'react-i18next'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -41,7 +44,7 @@ export function PlayerSheetPage() {
     if (!raw) return raw
     try { return decodeURIComponent(raw) } catch { return raw }
   }, [routeParams.userId])
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [detail, setDetail] = useState<TeamSessionHistoryDetail | null | undefined>(undefined)
@@ -189,6 +192,8 @@ export function PlayerSheetPage() {
           {detail.games.length > 0 && <GameFilter inline games={detail.games} value={gameIndex} onPick={pickGame} />}
           {prev && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(prev.memberId))} aria-label={t('playerSheet.prev', { name: prev.displayName })}><ChevronLeft className="mr-0.5 h-3.5 w-3.5" />{prev.displayName}</Button>}
           {next && <Button variant="outline" size="sm" className="h-7 px-2.5" onClick={() => navigate(sheetPath(next.memberId))} aria-label={t('playerSheet.next', { name: next.displayName })}>{next.displayName}<ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>}
+          {/* Export des stats (12/12): this player's games of the session, as the sheet shows them; the last button. */}
+          <ExportMenu source={buildSheetSource(sheet, name, role ? roleWord(role) : null, t('statsExport.title.sessionPlayer'), context, 'sessionSheet', t, exportLang(i18n.language), championDisplayName)} />
         </div>
       </header>
 

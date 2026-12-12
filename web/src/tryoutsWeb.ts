@@ -2,10 +2,10 @@ import { sb, currentUserId } from './supabase'
 import * as core from '@/lib/tryoutsCore'
 import * as trials from '@/lib/trialsCore'
 import type { TrialsApi } from '@/lib/trials'
-import { loadSoloqGames, soloqTargetOf } from '@/lib/trialSoloqCore'
+import { loadSoloqGames, soloqTargetOf, soloqTargetOfRoster, type SoloqTarget } from '@/lib/trialSoloqCore'
 import { getRankedSoloIdsSince } from './riotWeb'
 import { matchBodies } from './teamStatsWeb'
-import { loadTrialTeamStats } from '@/lib/trialTeamStatsData'
+import { loadTrialCompare, loadTrialTeamStats } from '@/lib/trialTeamStatsData'
 import { lobbyDeps } from './refonteDataWeb'
 import * as riot from './riotWeb'
 import { detectGuestGames, listTeamGuests, type GuestDetectDeps } from '@/lib/guestDetectData'
@@ -37,21 +37,27 @@ export const tryoutsWebApi: TryoutsWebApi = {
   guestResolve: (guestId) => core.resolveGuest(sb, guestId),
   guestGamesList: (groupId) => core.listGuestGames(sb, groupId),
   guestDetectGames: (groupId) => guestDetectGames(groupId),
-  // Same core as the desktop. Bodies from the tab's LRU (shared with the team stats), then the proxy (R2 store, then Riot).
-  trialsSoloqGames: async (candidateId, opts) => loadSoloqGames({
-    listIds: (puuid, platform, start, count, sinceSec) => getRankedSoloIdsSince(puuid, platform ?? 'EUW1', start, count, sinceSec),
-    bodies: (ids, platform) => matchBodies(new Map([[platform ?? ids[0]?.split('_')[0] ?? 'EUW1', ids]])),
-  }, await soloqTargetOf(sb, candidateId), opts ?? {}),
-  trialsTeamStats: (candidateId) => loadTrialTeamStats(sb, candidateId, {
-    bodies: (ids) => {
-      const byRegion = new Map<string, string[]>()
-      for (const id of ids) { const p = id.split('_')[0] || 'EUW1'; byRegion.set(p, [...(byRegion.get(p) ?? []), id]) }
-      return matchBodies(byRegion)
-    },
-    lobby: lobbyDeps,
-  }),
+  trialsSoloqGames: async (candidateId, opts) => soloqPage(await soloqTargetOf(sb, candidateId), opts ?? {}),
+  rosterSoloqGames: async (groupId, rosterId, opts) => soloqPage(await soloqTargetOfRoster(sb, groupId, rosterId), opts ?? {}),
+  trialsTeamStats: (candidateId) => loadTrialTeamStats(sb, candidateId, { bodies: bodiesByRegion, lobby: lobbyDeps }),
+  // 12/12 (Essais › Comparer): same core as the desktop; bodies from the tab's LRU, then the proxy's R2 store.
+  trialsCompare: (groupId, players, window) => loadTrialCompare(sb, groupId, players, window, { bodies: bodiesByRegion, lobby: lobbyDeps }),
   statsSelectionGet: async (groupId) => core.getStatsSelection(sb, await currentUserId(), groupId),
   statsSelectionSet: async (groupId, keys) => core.setStatsSelection(sb, await currentUserId(), groupId, keys),
+}
+
+// Same core as the desktop. Bodies from the tab's LRU (shared with the team stats), then the proxy (R2 store, then Riot).
+function soloqPage(target: SoloqTarget, opts: { offset?: number; refresh?: boolean }) {
+  return loadSoloqGames({
+    listIds: (puuid, platform, start, count, sinceSec) => getRankedSoloIdsSince(puuid, platform ?? 'EUW1', start, count, sinceSec),
+    bodies: (ids, platform) => matchBodies(new Map([[platform ?? ids[0]?.split('_')[0] ?? 'EUW1', ids]])),
+  }, target, opts)
+}
+
+function bodiesByRegion(ids: string[]) {
+  const byRegion = new Map<string, string[]>()
+  for (const id of ids) { const p = id.split('_')[0] || 'EUW1'; byRegion.set(p, [...(byRegion.get(p) ?? []), id]) }
+  return matchBodies(byRegion)
 }
 
 const detectDeps: GuestDetectDeps = {

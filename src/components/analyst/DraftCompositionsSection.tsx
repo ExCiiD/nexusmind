@@ -9,6 +9,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { RoleGlyph } from '@/components/team/RoleGlyph'
+import { PlayerStatusBadge } from '@/components/team/PlayerStatusBadge'
+import { useGroupRoster } from '@/hooks/useGroupRoster'
+import { defaultOfLane, type RosterPlayer } from '@/lib/rosterCore'
 import { useToast } from '@/hooks/useToast'
 import { championDisplayName } from '@/lib/championDisplay'
 import type { Team } from '@/lib/ipc'
@@ -30,11 +33,6 @@ const toDraft = (c: DraftComposition): Draft => ({
 })
 const sameDraft = (a: Draft, b: Draft) => JSON.stringify({ ...a, updatedAt: '' }) === JSON.stringify({ ...b, updatedAt: '' })
 
-const laneOfMember = (role: string | null | undefined): CompLane | null => {
-  const r = (role ?? '').toUpperCase()
-  return r === 'BOTTOM' ? 'ADC' : r === 'UTILITY' ? 'SUPPORT' : (COMP_LANES as readonly string[]).includes(r) ? r as CompLane : null
-}
-
 /**
  * Drafter lot 7, Draft Sim › Compositions (maquette 10, SPEC 6.4): the team's compositions, general or tied to an
  * opponent. 5 lanes with alternatives, each pick flex (passe-partout, the default) or situational with its linked lanes
@@ -47,6 +45,8 @@ export function DraftCompositionsSection({ groupId, team }: { groupId: string; t
   const { toast } = useToast()
   const canEdit = useAnalystCanEdit(groupId)
   const { state, retry, reload, update } = useDraftLibrary(groupId)
+  // 12/12 (DECISIONS « Un seul roster partout »): each lane's player is the roster's (rosterCore), an empty lane stays empty.
+  const roster = useGroupRoster(groupId, team?.members)
   const comps = useMemo(() => (state.kind === 'ready' ? state.lib.compositions : []), [state])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -125,13 +125,12 @@ export function DraftCompositionsSection({ groupId, team }: { groupId: string; t
 
   const shown = draft
   const pickInfo = shown && pick ? compPicks(shown).find((p) => p.champion === pick) ?? null : null
-  const players = new Map((team?.members ?? []).map((m) => [laneOfMember(m.role), m.displayName || m.ign || ''] as const))
   const listItems: Array<DraftComposition | Draft> = draft?.id === null ? [...comps, draft] : comps
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[300px_minmax(0,1fr)]" style={{ height: LIBRARY_HEIGHT }} data-testid="draft-compositions">
+    <div className="grid min-h-0 grid-cols-1 items-start gap-3 xl:grid-cols-[300px_minmax(0,1fr)]" data-testid="draft-compositions">
       {/* The compositions of the group */}
-      <aside aria-label={t('draftLibrary.comps.listLabel')} className="hidden min-h-0 flex-col gap-2 xl:flex">
+      <aside aria-label={t('draftLibrary.comps.listLabel')} className="hidden min-h-0 flex-col gap-2 xl:flex" style={{ maxHeight: LIBRARY_HEIGHT }}>
         <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
           {listItems.length === 0 && <li className="rounded-lg border border-hextech-border-dim bg-hextech-dark px-3 py-6 text-center text-sm text-ink-low">{t(canEdit ? 'draftLibrary.comps.none' : 'draftLibrary.comps.noneRead')}</li>}
           {listItems.map((c) => {
@@ -171,7 +170,7 @@ export function DraftCompositionsSection({ groupId, team }: { groupId: string; t
       {!shown
         ? <div className="grid place-items-center rounded-lg border border-hextech-border-dim bg-hextech-dark"><EmptyState icon={Users} title={t('draftLibrary.comps.emptyTitle')} description={t(canEdit ? 'draftLibrary.comps.emptyDesc' : 'draftLibrary.comps.emptyDescRead')} /></div>
         : (
-          <section aria-label={shown.name} className="flex min-h-0 min-w-0 flex-col gap-2">
+          <section aria-label={shown.name} className="flex min-h-0 min-w-0 flex-col gap-2" style={{ maxHeight: LIBRARY_HEIGHT }}>
             <header className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-hextech-border-dim bg-hextech-dark px-3 py-2">
               {canEdit
                 ? <Input value={shown.name} maxLength={LIBRARY_LIMITS.name} onChange={(e) => set({ name: e.target.value })} aria-label={t('draftLibrary.comps.name')}
@@ -212,7 +211,7 @@ export function DraftCompositionsSection({ groupId, team }: { groupId: string; t
             <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(210px,280px)] gap-2">
               <ol className="flex min-h-0 flex-col gap-1.5 overflow-y-auto" aria-label={t('draftLibrary.comps.lanesLabel')}>
                 {shown.champions.map((e) => (
-                  <LaneRow key={e.lane} entry={e} player={players.get(e.lane) ?? ''} canEdit={canEdit} selected={pick}
+                  <LaneRow key={e.lane} entry={e} player={defaultOfLane(roster.byLane[e.lane])} canEdit={canEdit} selected={pick}
                     onSelect={setPick} onAdd={() => setPicker({ kind: 'lane', lane: e.lane })}
                     onIrreplaceable={(on) => { setLanes((l) => setIrreplaceable(l, e.lane, on)); if (on && pick && e.alternatives.some((a) => a.champion === pick)) setPick(e.champion) }}
                     onRemove={(c) => { setLanes((l) => removePick(l, c)); if (pick === c) setPick(null) }} />
@@ -261,7 +260,7 @@ const KIND_TONE: Record<PickKind, string> = { flex: 'text-hextech-green border-b
 
 function LaneRow({ entry, player, canEdit, selected, onSelect, onAdd, onIrreplaceable, onRemove }: {
   entry: CompLaneEntry
-  player: string
+  player: RosterPlayer | null
   canEdit: boolean
   selected: string | null
   onSelect: (c: string) => void
@@ -273,13 +272,15 @@ function LaneRow({ entry, player, canEdit, selected, onSelect, onAdd, onIrreplac
   const picks = entry.champion ? [entry, ...entry.alternatives] : []
   const canAdd = canEdit && !entry.irreplaceable && picks.length < 1 + LIBRARY_LIMITS.alternatives
   return (
-    <li className="flex flex-1 items-stretch gap-2 rounded-lg border border-hextech-border-dim bg-hextech-dark px-2 py-1">
+    <li className="flex shrink-0 items-stretch gap-2 rounded-lg border border-hextech-border-dim bg-hextech-dark px-2 py-1">
       <div className="flex w-[6.5rem] shrink-0 flex-col justify-center gap-1 xl:w-[7.5rem] [@media(max-height:820px)]:flex-row [@media(max-height:820px)]:items-center [@media(max-height:820px)]:justify-between">
         <span className="flex items-center gap-2">
           <RoleGlyph role={entry.lane} tone="gold" className="h-5 w-5 shrink-0" />
           <span className="min-w-0">
             <span className="block font-display text-sm font-bold text-hextech-gold">{t(`draftLibrary.lanes.${entry.lane}`)}</span>
-            {player && <span className="block truncate text-xs text-ink-low">{player}</span>}
+            {player
+              ? <span className="flex min-w-0 items-center gap-1 text-xs text-ink-low"><span className="truncate">{player.name}</span>{player.status !== 'starter' && <PlayerStatusBadge status={player.status} />}</span>
+              : <span className="block truncate text-xs italic text-ink-low">{t('draftLibrary.comps.emptyLane')}</span>}
           </span>
         </span>
         {entry.champion && (canEdit || entry.irreplaceable) && (

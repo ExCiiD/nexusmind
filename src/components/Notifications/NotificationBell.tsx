@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { cn } from '@/lib/utils'
 import type { AppNotification } from '@/lib/notifications'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
+import { useToast } from '@/hooks/useToast'
 
 /** Task I: every 2 min while visible, plus on focus; paused when hidden (useVisiblePolling). */
 const POLL_MS = 120_000
 
 /** Routes that exist on the desktop app; anything else (e.g. `/scrims`, web-only) opens the web app instead. */
-const DESKTOP_ROUTES = ['/review', '/session', '/coaching', '/management', '/planning']
+const DESKTOP_ROUTES = ['/review', '/session', '/coaching', '/management', '/planning', '/settings']
 
 /**
  * Server notifications still link to '/coaching' (set by the database
@@ -43,6 +44,8 @@ export function linkOf(n: AppNotification): string | null {
   if (n.type === 'tournament_result_question' && typeof (n.data as Record<string, unknown> | null)?.matchId === 'string' && /^[0-9a-f-]{36}$/.test((n.data as Record<string, string>).matchId)) {
     return `/planning?tournamentResult=${(n.data as Record<string, string>).matchId}`
   }
+  // 12/12: « Compte relié par le staff » opens my accounts (Paramètres on the desktop, Compte on the web).
+  if (n.type === 'staff_account_linked') return window.api.cloudOpenWeb ? '/settings?section=comptes' : '/account'
   // 07/12: the week's tournament reminder opens the Planning's « Tournois » tab, whatever link the server stored.
   if (n.type === 'tournament_week_reminder') return '/planning?tab=tournois'
   // 07/12: a wellbeing alert opens its event in the Planning.
@@ -113,6 +116,22 @@ export function NotificationBell() {
   const [items, setItems] = useState<AppNotification[] | null>(null)
   const [unread, setUnread] = useState(0)
   const [busy, setBusy] = useState(false)
+  // 12/12 (comptes reliés par le staff): « Refuser » right in the notification, confirmed by a second click.
+  const { toast } = useToast()
+  const [refuseAsk, setRefuseAsk] = useState<string | null>(null)
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set())
+  const refuse = async (n: AppNotification) => {
+    const linkId = typeof (n.data as Record<string, unknown> | null)?.linkId === 'string' ? (n.data as Record<string, string>).linkId : null
+    const call = (window.api as { staffLinkRefuse?: (id: string) => Promise<{ ok: boolean; error?: string }> }).staffLinkRefuse
+    if (!linkId || !call) return
+    const r = await call(linkId).catch(() => ({ ok: false, error: 'generic' }))
+    setRefuseAsk(null)
+    if (r.ok || r.error === 'NOT_FOUND') {
+      setRefused((prev) => new Set(prev).add(n.id))
+      if (!n.read) { window.api.notificationsMarkRead?.(n.id).catch(() => {}); setItems((prev) => prev?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? null); setUnread((u) => Math.max(0, u - 1)) }
+      toast({ title: t(r.ok ? 'staffLinks.mine.refused' : 'staffLinks.notif.gone') })
+    } else toast({ title: t(`staffLinks.errors.${r.error ?? 'generic'}`, { defaultValue: t('staffLinks.errors.generic') }), variant: 'destructive' })
+  }
   // Nothing to show when there is no signed-in cloud account (local-only use,
   // or the login screen itself) — same gate as CloudAccountCard / SyncIndicator.
   // Signed in: from the shared collab store (useCollab already follows sign-in / sign-out), not a cloudStatus of its own.
@@ -213,6 +232,17 @@ export function NotificationBell() {
                             </span>
                             {external && <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-low" aria-hidden />}
                           </button>
+                          {n.type === 'staff_account_linked' && (
+                            <div className="flex items-center gap-2 pb-3 pl-5">
+                              {refused.has(n.id) ? <span className="text-xs text-ink-low">{t('staffLinks.notif.done')}</span> : refuseAsk === n.id ? <>
+                                <span className="text-xs text-ink">{t('staffLinks.notif.confirm')}</span>
+                                <button type="button" onClick={() => { void refuse(n) }} className="rounded-md border border-grave/60 px-2 py-1 text-xs font-semibold text-grave hover:bg-grave/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('staffLinks.mine.confirm')}</button>
+                                <button type="button" onClick={() => setRefuseAsk(null)} className="rounded-md px-2 py-1 text-xs text-ink-low hover:text-ink-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('common.cancel')}</button>
+                              </> : (
+                                <button type="button" onClick={() => setRefuseAsk(n.id)} className="rounded-md border border-rule-strong px-2 py-1 text-xs font-semibold text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link">{t('staffLinks.notif.refuse')}</button>
+                              )}
+                            </div>
+                          )}
                         </li>
                       )
                     })}

@@ -166,6 +166,11 @@ export interface HistoryGame {
   duels: DuelRow[]
   /** The cached timeline (objective frieze, gold difference). Null: call teamObjectivesGameTimeline(gameId). */
   timeline: TeamGameTimeline | null
+  /**
+   * 12/12: the accounts on our side that match nobody of the group (« non inscrit »): `key` is their row id in
+   * `players` (the in-game name), with the puuid the staff links (« Relier à… », staffLinkSessionAccount).
+   */
+  unknown?: Array<{ key: string; puuid: string; gameName: string; tagLine: string | null }>
 }
 
 export interface HistoryObjective {
@@ -203,6 +208,8 @@ export interface TeamSessionHistoryDetail {
     /** 10/12: see TeamSessionHistoryRow.unplanned. */
     unplanned?: boolean
     createdBy?: string | null
+    /** 12/12: the session's group (« Relier à… » links an unknown account to one of its players). */
+    groupId?: string
   }
   games: HistoryGame[]
   /** "Whole session": the games whose stats are ready, combined. Null when there are none. */

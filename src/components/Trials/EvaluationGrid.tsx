@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/lib/utils'
-import { FAMILIES, gridFor, isGridKey, mineByCriterion, othersOn, type Family } from '@/lib/tryoutsGrid'
+import { mineByCriterion, othersOn } from '@/lib/tryoutsGrid'
+import { laneGrid, type TeamGrid } from '@/lib/teamEval'
 import { tryoutsErrorKey } from '@/lib/tryoutsView'
 import type { TrialCandidate } from '@/lib/trials'
 
@@ -15,8 +16,10 @@ interface Cell { score: number | null; note: string; noteOpen: boolean }
  * « Évaluer » pane (tryouts-6): the lane's grid, 1 to 5 per criterion, an optional note, a free criterion on top.
  * Decision 29/11: each staff member starts from their OWN scores; the others' scores are in a tooltip.
  */
-export function EvaluationGrid({ candidate, myUserId, nameOf, locale, context, onDirty, onDone, onCancel }: {
+export function EvaluationGrid({ candidate, grid: teamGrid, myUserId, nameOf, locale, context, onDirty, onDone, onCancel }: {
   candidate: TrialCandidate
+  /** 12/12: the group's team-play grid (useTeamGrid). */
+  grid: TeamGrid
   myUserId: string | null
   nameOf: (userId: string | null) => string
   locale: string
@@ -29,7 +32,9 @@ export function EvaluationGrid({ candidate, myUserId, nameOf, locale, context, o
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const grid = useMemo(() => gridFor(candidate.role), [candidate.role])
+  const lane = useMemo(() => laneGrid(teamGrid, candidate.role), [teamGrid, candidate.role])
+  const grid = lane.criteria
+  const isGridKey = (k: string) => grid.some((g) => g.key === k)
   const initial = useMemo(() => {
     const m: Record<string, Cell> = {}
     for (const [k, e] of mineByCriterion(candidate.evaluations, myUserId)) m[k] = { score: e.score, note: e.note ?? '', noteOpen: !!e.note }
@@ -42,7 +47,7 @@ export function EvaluationGrid({ candidate, myUserId, nameOf, locale, context, o
   const set = (k: string, patch: Partial<Cell>) => setCells((c) => ({ ...c, [k]: { ...(c[k] ?? { score: null, note: '', noteOpen: false }), ...patch } }))
   const keys = [...grid.map((g) => g.key as string), ...Object.keys(cells).filter((k) => !isGridKey(k))]
   const rated = grid.filter((g) => cells[g.key]?.score != null).length
-  const familyAvg = (f: Family) => {
+  const familyAvg = (f: string) => {
     const xs = grid.filter((g) => g.family === f && cells[g.key]?.score != null).map((g) => cells[g.key].score as number)
     return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1).replace('.', ',') : null
   }
@@ -121,14 +126,14 @@ export function EvaluationGrid({ candidate, myUserId, nameOf, locale, context, o
         <p className="mt-1 text-xs text-ink-low">{t('tryouts.grid.sub', { role: t(`tryouts.roles.${candidate.role}`) })}{context ? ` · ${context}` : ''}</p>
         <p className="mt-1 text-xs text-ink-low">{t('tryouts.grid.mine')}</p>
       </div>
-      {FAMILIES.map((f) => (
-        <section key={f} className="border-t border-rule pt-2" aria-label={t(`tryouts.family.${f}`)}>
+      {lane.families.map((fam, i) => (
+        <section key={fam.key} className="border-t border-rule pt-2" aria-label={fam.label}>
           <div className="flex items-baseline justify-between text-xs text-ink-low">
-            <h3 className="normal-case">{t(`tryouts.family.${f}`)}</h3>
-            {familyAvg(f) && <span>{t('tryouts.grid.average', { value: familyAvg(f) })}</span>}
+            <h3 className="normal-case">{fam.label}</h3>
+            {familyAvg(fam.key) && <span>{t('tryouts.grid.average', { value: familyAvg(fam.key) })}</span>}
           </div>
-          {grid.filter((g) => g.family === f).map((g) => row(g.key, g.label))}
-          {f === 'mental' && keys.filter((k) => !isGridKey(k)).map((k) => row(k, k))}
+          {grid.filter((g) => g.family === fam.key).map((g) => row(g.key, g.label))}
+          {i === lane.families.length - 1 && keys.filter((k) => !isGridKey(k)).map((k) => row(k, k))}
         </section>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2 text-xs text-ink-low">

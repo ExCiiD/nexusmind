@@ -47,6 +47,8 @@ const inviteInput = guestInput.extend({
   periodStart: dateOnly.nullable().optional(),
   periodEnd: dateOnly.nullable().optional(),
 })
+const compareRef = z.union([z.object({ kind: z.literal('trial'), candidateId: uuid }).strict(), z.object({ kind: z.literal('roster'), rosterId: uuid }).strict()])
+const soloqOpts = z.object({ offset: z.number().int().min(0).max(1000).optional(), refresh: z.boolean().optional() }).strict().optional()
 const lineupTarget = z.union([z.object({ userId: uuid }).strict(), z.object({ guestId: uuid }).strict()])
 const statsKeys = z.array(z.string().min(1).max(120)).max(30).nullable()
 
@@ -55,6 +57,9 @@ export function registerTryoutsHandlers() {
   validatedHandle('trials:soloq-games', z.tuple([uuid, z.object({ offset: z.number().int().min(0).max(1000).optional(), refresh: z.boolean().optional() }).strict().optional()]),
     (_e, candidateId, opts) => tryouts.trialsSoloqGames(candidateId, opts ?? {}))
   validatedHandle('trials:team-stats', z.tuple([uuid]), (_e, candidateId) => tryouts.trialsTeamStats(candidateId))
+  validatedHandle('trials:compare', z.tuple([uuid, z.array(compareRef).min(1).max(4), z.object({ from: z.number().finite(), to: z.number().finite() }).strict()]),
+    (_e, groupId, players, window) => tryouts.trialsCompare(groupId, players, window))
+  validatedHandle('roster:soloq-games', z.tuple([uuid, uuid, soloqOpts]), (_e, groupId, rosterId, opts) => tryouts.rosterSoloqGames(groupId, rosterId, opts ?? {}))
   validatedHandle('trials:invite', z.tuple([uuid, inviteInput]), (_e, groupId, input) => tryouts.trialsInvite(groupId, input))
 
   validatedHandle('roster:list', z.tuple([uuid]), (_e, groupId) => tryouts.rosterList(groupId))

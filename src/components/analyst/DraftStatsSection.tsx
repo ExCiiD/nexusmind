@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildDraftStatsSource } from '@/lib/statsExport/sources/screens'
+import { useTeamSection } from '@/components/team/TeamSection'
+import { championDisplayName } from '@/lib/championDisplay'
 import { useTranslation } from 'react-i18next'
 import { BarChart3 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -41,7 +45,8 @@ type State = { kind: 'loading' } | { kind: 'error'; cause: string } | { kind: 'r
 type Tab = 'bans' | 'against' | 'ours'
 
 export function DraftStatsSection({ groupId }: { groupId: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const groupName = useTeamSection().groups.find((g) => g.id === groupId)?.name ?? ''
   const [state, setState] = useState<State>(() => {
     const hit = cache.get(groupId)
     return hit && Date.now() - hit.at < CACHE_MS ? { kind: 'ready', entries: hit.entries } : { kind: 'loading' }
@@ -70,6 +75,18 @@ export function DraftStatsSection({ groupId }: { groupId: string }) {
   const opponents = useMemo(() => (entries ? draftOpponents(entries) : []), [entries])
   const stats = useMemo(() => (entries ? draftStats(entries, filters) : null), [entries, filters])
   const set = (patch: Partial<DraftStatsFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  // Export des stats (12/12): the PLAYED games' figures under these filters; no preparation reaches it (rule 2).
+  const exportSource = useMemo(() => {
+    if (!stats || stats.games === 0) return null
+    const opp = filters.opponentKey ? opponents.find((o) => o.key === filters.opponentKey)?.name ?? '' : t('draftStats.filters.allOpponents')
+    const periodWord = t(`team.lot20.periods.${filters.period}`)
+    return buildDraftStatsSource(stats, groupName, [
+      { label: t('draftStats.filters.source'), value: t(`team.collective.sources.${filters.source}`) },
+      { label: t('draftStats.filters.period'), value: periodWord },
+      { label: t('draftStats.filters.minRoster'), value: String(filters.minRoster) },
+      { label: t('draftStats.filters.opponent'), value: opp },
+    ], periodWord, t, exportLang(i18n.language), championDisplayName)
+  }, [stats, filters, opponents, groupName, t, i18n.language])
 
   if (state.kind === 'loading') return <div className="space-y-3" aria-busy="true" aria-label={t('draftStats.loading')}><Skeleton className="h-9 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (state.kind === 'error') return <ErrorState title={t('draftStats.error')} cause={state.cause} onRetry={() => setAttempt((n) => n + 1)} />
@@ -101,12 +118,15 @@ export function DraftStatsSection({ groupId }: { groupId: string }) {
             {opponents.map((o) => <SelectItem key={o.key} value={o.key}>{o.name}</SelectItem>)}
           </SelectContent>
         </Select>
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-3">
         {stats && (
-          <span className="ml-auto text-right font-mono text-xs text-hextech-text-dim">
+          <span className="text-right font-mono text-xs text-hextech-text-dim">
             {t('draftStats.summary', { games: stats.games, wins: stats.global.wins, losses: stats.global.decided - stats.global.wins })}
             {stats.rosterUnknown > 0 && <> · {t('draftStats.rosterUnknown', { count: stats.rosterUnknown })}</>}
           </span>
         )}
+        <ExportMenu source={exportSource} />
+        </span>
       </div>
       <FramedTabs label={t('draftStats.tabs.label')} value={tab} onChange={setTab} size="sm" className="shrink-0 self-start"
         items={[{ id: 'bans', label: t('draftStats.tabs.bans') }, { id: 'against', label: t('draftStats.tabs.against') }, { id: 'ours', label: t('draftStats.tabs.ours') }]} />

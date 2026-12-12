@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/useToast'
 import { ToastAction } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import type { Group } from '@/lib/collab'
-import { summarize, criterionLabel } from '@/lib/tryoutsGrid'
+import { summarizeTrial, type TeamGrid } from '@/lib/teamEval'
 import { isFlex, periodFigures, tryoutsErrorKey } from '@/lib/tryoutsView'
 import { SoloqTab } from './SoloqTab'
 import { RiotIdField, riotFieldShown } from './RiotIdField'
@@ -27,7 +27,7 @@ const TEAM_PAGE = 5
 const fmt = (n: number | null) => (n == null ? '—' : n.toFixed(1).replace('.', ','))
 
 /** The candidate's file (tryouts-1 / 1b / 3): status, period, Équipe / SoloQ tabs, evaluation summary, notes. */
-export function CandidateDetail({ candidate: c, group, canWrite, locale, notice, starterOfRole, onChanged, onEvaluate, onEdit, onRemoved, onRejected }: {
+export function CandidateDetail({ candidate: c, group, canWrite, locale, notice, starterOfRole, grid, onChanged, onEvaluate, onEdit, onRemoved, onRejected }: {
   candidate: TrialCandidate
   group: Group
   canWrite: boolean
@@ -36,6 +36,8 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
   notice?: { title: string; body?: string; tone: 'ok' | 'warn' } | null
   /** « ADC titulaire aujourd'hui : Rook » */
   starterOfRole: string | null
+  /** 12/12: the group's team-play grid (useTeamGrid). */
+  grid: TeamGrid
   onChanged: () => void
   onEvaluate: () => void
   onEdit: () => void
@@ -65,7 +67,7 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
   // After « Ajouter », the keyboard lands on the new file's title.
   useEffect(() => { if (notice) titleRef.current?.focus() }, [notice])
   const fig = periodFigures(c)
-  const sum = summarize(c.evaluations)
+  const sum = summarizeTrial(c.evaluations, grid, c.role)
   const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '…')
   const mergeUser = guest?.mergeCandidateUserId ? group.members.find((m) => m.userId === guest.mergeCandidateUserId) : null
   const mergedUser = guest?.mergedUserId ? group.members.find((m) => m.userId === guest.mergedUserId) : null
@@ -244,14 +246,14 @@ export function CandidateDetail({ candidate: c, group, canWrite, locale, notice,
           <span>{t('tryouts.eval.count', { count: c.evaluations.length })}</span>
         </div>
         {sum.rated === 0 && sum.free.length === 0 ? <p className="text-sm text-ink-low">{t('tryouts.eval.none')}</p> : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {(['technical', 'tactical', 'mental'] as const).map((f) => (
-              <div key={f}><div className="text-xs text-ink">{t(`tryouts.family.${f}`)}</div><div className="font-display text-2xl font-bold text-ink-hi tabular-nums">{fmt(sum.byFamily[f])}<span className="ml-1 text-xs font-normal text-ink-low">/ 5</span></div></div>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            {sum.families.map((f) => (
+              <div key={f.key}><div className="truncate text-xs text-ink" title={f.label}>{f.label}</div><div className="font-display text-2xl font-bold text-ink-hi tabular-nums">{fmt(f.value)}<span className="ml-1 text-xs font-normal text-ink-low">/ 5</span></div></div>
             ))}
             <div><div className="text-xs text-ink">{t('tryouts.eval.overall')}</div><div className="font-display text-2xl font-bold text-brand tabular-nums">{fmt(sum.overall)}<span className="ml-1 text-xs font-normal text-ink-low">/ 5</span></div></div>
           </div>
         )}
-        {sum.weakest && <p className="text-xs text-ink-low">{t('tryouts.eval.weakest', { criterion: criterionLabel(sum.weakest.key, c.role), score: fmt(sum.weakest.score) })}</p>}
+        {sum.weakest && <p className="text-xs text-ink-low">{t('tryouts.eval.weakest', { criterion: sum.weakest.label, score: fmt(sum.weakest.score) })}</p>}
         {sum.free.length > 0 && <p className="text-xs text-ink-low">{sum.free.map((e) => `${e.criterion} ${e.score}/5`).join(' · ')}</p>}
         {canWrite && <div className="text-right"><button className="text-xs font-semibold text-brand hover:text-ink-hi" onClick={onEvaluate}>{sum.rated > 0 ? t('tryouts.eval.seeGrid') : t('tryouts.eval.start')}</button></div>}
       </div>

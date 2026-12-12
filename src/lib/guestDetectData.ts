@@ -20,6 +20,7 @@ import {
   type MatchForDetection,
 } from './tryoutsLogic'
 import { seasonStartMs } from './lobbyFormCore'
+import { listGroupStaffLinks, staffLinkedPuuidsOf, type StaffLinkedAccount } from './staffLinkedAccountsCore'
 import type { GuestDetectResult, GuestGame, GuestPlayer } from './trials'
 
 export interface GuestDetectDeps {
@@ -105,17 +106,39 @@ export function candidateIds(
   })
 }
 
+/** The guests plus one entry per verified account the staff linked to each (same guest id, that account's puuid). Pure. */
+export function withLinkedGuestAccounts(guests: readonly GuestPlayer[], links: readonly StaffLinkedAccount[]): GuestPlayer[] {
+  const out: GuestPlayer[] = [...guests]
+  const known = new Set(guests.map((g) => g.puuid))
+  for (const g of guests) {
+    for (const a of staffLinkedPuuidsOf(links, { guestId: g.id })) {
+      if (known.has(a.puuid)) continue
+      known.add(a.puuid)
+      out.push({ ...g, puuid: a.puuid, platform: a.platform || g.platform })
+    }
+  }
+  return out
+}
+
 export async function detectGuestGames(sb: SupabaseClient, groupId: string, uid: string, deps: GuestDetectDeps): Promise<GuestDetectResult> {
   const now = (deps.now ?? Date.now)()
   const seasonStart = seasonStartMs(now)
   const sinceSec = Math.floor(seasonStart / 1000)
-  const [members, guests, known, roles] = await Promise.all([
+  const [members, guests, known, roles, staffLinks] = await Promise.all([
     readRosterMembers(sb, groupId), listGuests(sb, groupId), listGuestGames(sb, groupId), myRoles(sb, groupId, uid),
+    listGroupStaffLinks(sb, groupId).catch(() => [] as StaffLinkedAccount[]),
   ])
-  const open = guests.filter((g) => !g.mergedUserId && g.puuid)
-  if (open.length === 0) return { scanned: 0, found: 0, recorded: 0 }
+  const own = guests.filter((g) => !g.mergedUserId && g.puuid)
+  if (own.length === 0) return { scanned: 0, found: 0, recorded: 0 }
+  // 12/12 (comptes reliés par le staff): each verified account the staff linked to a guest IS that guest (same id, so
+  // its games are recorded for the guest), and each one linked to a member who plays counts as that member.
+  const open = withLinkedGuestAccounts(own, staffLinks)
   const trials = await readTrialStatuses(sb, groupId, roles)
   const groupPuuids = detectionMemberPuuids(members, guests)
+  for (const m of members) {
+    if (!m.userId || !m.puuid || !groupPuuids.has(m.puuid)) continue
+    for (const a of staffLinkedPuuidsOf(staffLinks, { userId: m.userId })) groupPuuids.add(a.puuid)
+  }
   const teammateGuests = new Set(open.filter((g) => guestCountsForTeam(g, trials)).map((g) => g.puuid as string))
   const knownKeys = new Set(known.filter(hasGameDetails).map((g) => `${g.guestId}|${g.matchId}`))
   const recordedKeys = new Set(known.map((g) => `${g.guestId}|${g.matchId}`))

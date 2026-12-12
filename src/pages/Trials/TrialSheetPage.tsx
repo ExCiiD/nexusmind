@@ -7,6 +7,10 @@
  * - « Détails des sessions »: the sessions, each opening the player's sheet of that session, and its games' sheets.
  */
 import { useMemo } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildSheetSource } from '@/lib/statsExport/sources/screens'
+import { roleWord } from '@/lib/statsExport/fmt'
+import { championDisplayName } from '@/lib/championDisplay'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/ui/data-state'
@@ -30,7 +34,7 @@ import { historyApi } from '@/pages/TeamSessions/historyContract'
 type Tab = 'general' | 'sessions'
 
 export function TrialSheetPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { groupId = '', candidateId = '' } = useParams<{ groupId: string; candidateId: string }>()
   const [params, setParams] = useSearchParams()
   // `view`, not `tab`: the player sheet inside keeps its own ?tab= (Laning, Combat…).
@@ -109,9 +113,11 @@ export function TrialSheetPage() {
         <p className="min-w-0 flex-1 truncate text-[13px] text-ink-low">
           {[t('tryouts.sheet.trial', { period: periodText }), t('tryouts.sheet.summary', { sessions: rows.length, games }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`].join(' · ')}
         </p>
-        {tab === 'general' && combined.games.length > 0 && (
-          <div className="ml-auto"><GameFilter inline allLabel={t('tryouts.sheet.allGames')} games={combined.games} value={gameIndex} onPick={(i) => set({ game: i == null ? null : String(i) })} /></div>
-        )}
+        {/* Export des stats (12/12): the candidate's games of the trial (stats only, no staff note), the last button. */}
+        <div className="ml-auto flex items-center gap-2">
+          {tab === 'general' && combined.games.length > 0 && <GameFilter inline allLabel={t('tryouts.sheet.allGames')} games={combined.games} value={gameIndex} onPick={(i) => set({ game: i == null ? null : String(i) })} />}
+          <ExportMenu source={rows.length ? buildSheetSource(sheet, name, roleWord(candidate.role), t('statsExport.title.trial'), periodText, 'trials', t, exportLang(i18n.language), championDisplayName) : null} />
+        </div>
       </header>
 
       {tab === 'sessions' ? (

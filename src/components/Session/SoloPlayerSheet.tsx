@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildSessionSource } from '@/lib/statsExport/sources/screens'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -25,7 +27,7 @@ export function soloGameRank(games: ReadonlyArray<Pick<SoloGameInput, 'id' | 'ga
  * `missing` are hidden, not shown as 0, and the timeline blocks say why they are empty.
  */
 export function SoloPlayerSheet({ games, onBack, sessionId = null, live = true, backLabel }: { games: SoloGameInput[]; onBack: () => void; sessionId?: string | null; live?: boolean; backLabel?: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const user = useUserStore((s) => s.user)
   const [params, setParams] = useSearchParams()
   const userId = user?.id ?? 'me'
@@ -64,6 +66,7 @@ export function SoloPlayerSheet({ games, onBack, sessionId = null, live = true, 
 
   const roleShort = role === 'SUPPORT' ? 'SUP' : role === 'JUNGLE' ? 'JGL' : role
   const context = [champs, t('teamSessions.detail.gamesCount', { count: played.length }), `${wins} ${t('teamSessions.winShort')} – ${losses} ${t('teamSessions.lossShort')}`, seconds > 0 ? formatClock(seconds) : null].filter(Boolean).join(' · ')
+  const exportSource = useMemo(() => (games.length ? buildSessionSource(games.map((g) => ({ matchId: g.id, champion: g.champion, kills: g.kills ?? 0, deaths: g.deaths ?? 0, assists: g.assists ?? 0, cs: g.cs ?? 0, visionScore: g.visionScore ?? 0, duration: g.duration ?? 0, win: g.win, gameEndAt: g.gameEndAt })), user?.summonerName || name, context, t, exportLang(i18n.language), championDisplayName) : null), [games, user?.summonerName, name, context, t, i18n.language])
 
   return (
     // Layout audit 02/12: the team player sheet's layout (one-line header, figures band, 4 tabs), max 1280 px.
@@ -76,7 +79,11 @@ export function SoloPlayerSheet({ games, onBack, sessionId = null, live = true, 
         {roleShort && <span className="rounded border border-hextech-gold/70 px-1.5 text-[11px] font-bold text-hextech-gold">{roleShort}</span>}
         <span className="rounded bg-hextech-gold/15 px-1.5 py-0.5 text-[11px] font-bold text-hextech-gold">{t(live ? 'playerSheet.soloLive' : 'playerSheet.soloEnded')}</span>
         <p className="min-w-0 truncate text-[13px] text-ink-low">{context}</p>
-        {games.length > 0 && <div className="ml-auto"><GameFilter inline games={sheet.series} value={gameIndex} onPick={pick} /></div>}
+        {/* Export des stats (12/12): this session's games (the player's own), the last button of the header, kept on the right with the filter. */}
+        <div className="ml-auto flex items-center gap-2">
+          {games.length > 0 && <GameFilter inline games={sheet.series} value={gameIndex} onPick={pick} />}
+          <ExportMenu source={exportSource} />
+        </div>
       </header>
 
       {state === 'error' && (

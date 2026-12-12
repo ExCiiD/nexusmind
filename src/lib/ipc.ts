@@ -18,9 +18,12 @@ import type { MyTeamApi } from './myTeam'
 import type { OrganisationApi } from './organisation'
 import type { ReportApi } from './report'
 import type { AnalystApi } from './analyst'
+import type { StatsExportApi } from './statsExport/api'
 import type { DraftPrepApi } from './draftPrep'
 import type { DraftLibraryApi } from './draftLibraryCore'
 import type { TrialsApi } from './trials'
+import type { StaffLinksApi } from './staffLinks'
+import type { TeamEvalApi } from './teamEval'
 import type { TeamFollowupApi } from './teamFollowup'
 import type { TournamentsApi } from './tournaments'
 import type { TournamentCardsApi } from './tournamentCardsData'
@@ -408,7 +411,7 @@ export interface SavedAccount {
   _count: { sessions: number }
 }
 
-export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & SharedReviewsApi & ReportApi & TrialsApi & TeamFollowupApi & TournamentsApi & TournamentCardsApi & PlayerProfileApi & SessionPovsApi & TeamMistakeLabApi & ReviewDismissalsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & UnplannedTeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & DraftLibraryApi & DraftPrepApi & StaffXpApi & PersonalReviewApi & MatchupsApi & InputDisplayApi & {
+export type AscendAPI = CollabApi & FeedbackApi & NotificationsApi & TeamShareApi & CalendarApi & VodReviewApi & WellbeingApi & TeamOpsApi & SharedReviewsApi & ReportApi & TrialsApi & StaffLinksApi & TeamEvalApi & TeamFollowupApi & TournamentsApi & TournamentCardsApi & PlayerProfileApi & SessionPovsApi & TeamMistakeLabApi & ReviewDismissalsApi & ExternalRoflApi & ReplayKeepApi & RefonteDataApi & ScrimsReadApi & DiscussionApi & TeamSessionApi & UnplannedTeamSessionApi & TeamSessionReviewApi & TeamSessionHistoryApi & SessionPrepApi & MyTeamApi & OrganisationApi & AnalystApi & DraftLibraryApi & DraftPrepApi & StaffXpApi & PersonalReviewApi & MatchupsApi & InputDisplayApi & StatsExportApi & {
   connectRiot: (gameName: string, tagLine: string, region: string, displayName?: string) => Promise<any>
   /**
    * Onboarding v2 (29/11, v2/6-onboarding-compte.png, « Compte trouvé »): looks a Riot ID up without connecting it, through

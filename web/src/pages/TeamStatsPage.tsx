@@ -52,9 +52,10 @@ export function TeamStatsPage() {
     <div className="flex w-full flex-col gap-4 md:h-full md:min-h-0 max-xl:[&_[data-lower-panel]]:min-h-[118px]">
       <TeamSectionHeader title={t('team.statsTitle')} subtitle={t('team.statsSubtitle')} section={section} />
       {/* The Stats tab's import controls sit at the right end of this row (ImportSlotContext, 02/12). */}
-      <div className="relative">
-        <SectionTabs tabs={tabs} active={tab} onChange={setTab} />
-        <div ref={setImportSlot} className="absolute bottom-1.5 right-0 flex items-center" />
+      {/* 12/12 (export des stats): the controls in the row, not over it, so the tabs scroll before they reach them (1024). */}
+      <div className="flex items-end gap-3 border-b border-rule">
+        <div className="min-w-0 flex-1 [&_[data-testid=section-tabs]]:border-b-0"><SectionTabs tabs={tabs} active={tab} onChange={setTab} /></div>
+        <div ref={setImportSlot} className="flex shrink-0 items-center pb-1.5" />
       </div>
 
       {loading || (group && teamState === 'loading') ? (

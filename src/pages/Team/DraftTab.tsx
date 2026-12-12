@@ -33,6 +33,7 @@ import { useCachedResource } from '@/hooks/useCachedResource'
 import { groupKey } from '@/lib/groupQueries'
 import { useTrialPools } from '@/pages/Team/TrialPoolSection'
 import { PlayerStatusBadge } from '@/components/team/PlayerStatusBadge'
+import { useProfileLaneOf } from '@/hooks/useGroupRoster'
 import { buildLaneCandidates, DRAFT_LANES, laneOf as draftLaneOf, lineupStorageKey, parseLineup, resolveLineup, type DraftLane, type LaneCandidate, type Lineup } from '@/lib/draftLineupCore'
 import { extraLanesOf, handPoolRoles, loadGroupPoolRoles, loadManualPoolRoles } from '@/lib/poolRolesCore'
 
@@ -473,6 +474,7 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   const lineupGroup = opponentsGroupId ?? groupId ?? null
   const rosterQ = useCachedResource(lineupGroup ? groupKey(lineupGroup, 'roster') : null, () => window.api.rosterList(lineupGroup!))
   const trialPools = useTrialPools(lineupGroup)
+  const profileLaneOf = useProfileLaneOf()
   // Beta.2 audit: the hand-added roles (Champion Pool) come from the synced preference, read once.
   const [rolesTick, setRolesTick] = useState(0)
   useEffect(() => { void loadManualPoolRoles().then(() => setRolesTick((n) => n + 1)) }, [])
@@ -481,10 +483,12 @@ export function DraftTab({ myTeam, groupId, opponentsGroupId, myUserId, nameOf, 
   const laneCandidates = useMemo(() => buildLaneCandidates(
     myTeam?.members ?? [],
     rosterQ.data ?? [],
-    trialPools.available ? DRAFT_LANES.flatMap((l) => trialPools.byRole[l] ?? []) : [],
+    trialPools.available ? trialPools.all : [],
     // 11/12: a player is also offered in the lanes they play besides their main one (as in Champion Pool).
     (m) => extraLanesOf(m as TeamMember, handPoolRoles(m as TeamMember)),
-  ), [myTeam, rosterQ.data, trialPools.available, trialPools.byRole, rolesTick]) // eslint-disable-line react-hooks/exhaustive-deps
+    // 12/12: one roster on every screen (rosterCore); the profile's lane for a player the staff set none for.
+    profileLaneOf,
+  ), [myTeam, rosterQ.data, trialPools.available, trialPools.all, rolesTick, profileLaneOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const [savedLineup, setSavedLineup] = useState<Lineup | null>(null)
   useEffect(() => {
     if (!myTeam) return

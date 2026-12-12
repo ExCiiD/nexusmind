@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { laneLabel } from '@/lib/laneLabel'
+import { PlayerEvalTab } from '@/components/TeamEval/PlayerEvalTab'
+import { laneOf } from '@/lib/teamEval'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { playerProfilePath } from '@/lib/playerProfilePath'
@@ -27,6 +29,10 @@ import type { StaffNote } from '@/lib/teamOps'
 import type { NameOf } from '@/hooks/useCollab'
 import { localizeConclusion } from '@/lib/autoConclusion'
 import { playsInGroup } from '@/lib/permissions'
+import { useGroupTeam } from '@/components/team/GroupTeamGate'
+import { PlayerStatusBadge } from '@/components/team/PlayerStatusBadge'
+import { useGroupRoster } from '@/hooks/useGroupRoster'
+import type { RosterStatus } from '@/lib/rosterCore'
 import {
   NOTE_TAGS, composeNote, groupByDay, mainRole, parseNote, playerStatus, reviewStats, topChampions,
   type NoteTag, type SessionDay,
@@ -40,13 +46,13 @@ interface Props {
   nameOf: NameOf
 }
 
-interface PlayerRef { userId: string; groupId: string; name: string; group: string }
+interface PlayerRef { userId: string; groupId: string; name: string; group: string; lane?: string | null; status?: RosterStatus }
 
 /** Section headings of the dossier (V3: Sofia Sans 16/600, no kicker, no icon). */
 const h3 = 't-panel'
 /** Layout audit 02/12: a card's own padding (12 × 14 px), never a card in a card. */
 const panel = 'rounded-lg border border-rule bg-surface px-3.5 py-3'
-type DossierTab = 'plan' | 'journal' | 'notes'
+type DossierTab = 'plan' | 'journal' | 'notes' | 'eval'
 /** Dates on the day: JJ/MM only (lot 3). */
 const dayMonth = (v: string | number | null | undefined, lang: string) =>
   (v ? new Date(typeof v === 'number' ? v : Date.parse(v)).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' }) : '—')
@@ -59,7 +65,18 @@ const dayMonth = (v: string | number | null | undefined, lang: string) =>
  */
 export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
   const { t } = useTranslation()
+  // 12/12 (DECISIONS « Un seul roster partout »): the players are the roster's (rosterCore), starters AND subs (the
+  // user: « un sub ne devrait pas être exclu, il est lui aussi coachable »), in lane order, with the roster's lane.
+  // Trials have their own tab (Essais); a guest without an account has no dossier.
+  const here = staffGroups.length === 1 ? staffGroups[0] : null
+  const { team: groupTeam } = useGroupTeam(here?.id ?? null)
+  const groupRoster = useGroupRoster(here?.id ?? null, groupTeam?.members)
   const players = useMemo<PlayerRef[]>(() => {
+    if (here && groupRoster.players.length > 0) {
+      return groupRoster.players
+        .filter((p) => p.userId && p.status !== 'trial')
+        .map((p) => ({ userId: p.userId as string, groupId: here.id, name: p.name, group: here.name, lane: p.lane, status: p.status }))
+    }
     const seen = new Map<string, PlayerRef>()
     for (const g of staffGroups) {
       for (const m of g.members) {
@@ -71,8 +88,10 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
       }
     }
     return [...seen.values()]
-  }, [staffGroups])
+  }, [staffGroups, here, groupRoster.players])
   const [selected, setSelected] = useState<string>('')
+  const [sp] = useSearchParams()
+  const evalOpen = sp.get('ptab') === 'eval'
 
   useEffect(() => {
     if (!selected && players[0]) setSelected(players[0].userId)
@@ -102,7 +121,8 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
   // Layout audit 02/12 (mock-ups 43-coaching-joueurs-*): the roster is a row of chips above the dossier (it was a side
   // column stretched over 2 464 px), the dossier is in 3 tabs.
   return (
-    <div className="space-y-3" data-testid="coaching-players">
+    // 12/12: the Évaluation tab fills the area (its grid scrolls inside), the other tabs keep their flow.
+    <div className={evalOpen ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'} data-testid="coaching-players">
       {(() => { const rosterNav = (
       // DECISIONS 10/12 « Onglets »: the roster is the shared framed tabs, not pills.
       <nav aria-label={t('coachingV2.rosterLabel')} className="flex flex-wrap items-center gap-1.5">
@@ -116,7 +136,8 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
               label: p.name,
               trail: (
                 <>
-                  <span className="font-normal text-ink-low">{[laneLabel(info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ')}</span>
+                  <span className="font-normal text-ink-low">{[laneLabel(p.lane !== undefined ? p.lane : info?.role), players.some((x) => x.group !== p.group) ? p.group : null].filter(Boolean).join(' · ')}</span>
+                  {p.status === 'sub' && <PlayerStatusBadge status="sub" />}
                   {info?.alert && (
                     <span className="h-2 w-2 shrink-0 rounded-full bg-fatale" title={t('coachingV2.alertDot')}>
                       <span className="sr-only">{t('coachingV2.alertDot')}</span>
@@ -127,12 +148,12 @@ export function PlayersSection({ staffGroups, myUserId, nameOf }: Props) {
             }
           })} />
       </nav>
-      ); return player ? <PlayerView key={player.userId} player={player} myUserId={myUserId} nameOf={nameOf} roster={rosterNav} /> : rosterNav })()}
+      ); return player ? <PlayerView key={player.userId} player={player} group={staffGroups.find((g) => g.id === player.groupId) ?? null} myUserId={myUserId} nameOf={nameOf} roster={rosterNav} /> : rosterNav })()}
     </div>
   )
 }
 
-function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; myUserId: string; nameOf: NameOf; roster: React.ReactNode }) {
+function PlayerView({ player, group, myUserId, nameOf, roster }: { player: PlayerRef; group: Group | null; myUserId: string; nameOf: NameOf; roster: React.ReactNode }) {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const fundamentals = useLocalizedFundamentals()
@@ -167,7 +188,7 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
   const role = laneLabel(mainRole(list))
   const champs = topChampions(list)
   const [params, setParams] = useSearchParams()
-  const tab: DossierTab = (['plan', 'journal', 'notes'] as const).find((x) => x === params.get('ptab')) ?? 'plan'
+  const tab: DossierTab = (['plan', 'journal', 'notes', 'eval'] as const).find((x) => x === params.get('ptab')) ?? 'plan'
   // 07/12 (audit v2: a 200 px hole beside the taller composer at 1920): the composer opens inside the objectives panel.
   const [assigning, setAssigning] = useState(false)
   const setTab = (x: DossierTab) => setParams((p) => { const n = new URLSearchParams(p); n.set('ptab', x); return n }, { replace: true })
@@ -184,10 +205,12 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
     { id: 'plan', label: t('coachingV2.tabs.plan') },
     { id: 'journal', label: t('coachingV2.tabs.journal', { count: days.length }) },
     { id: 'notes', label: t('coachingV2.tabs.notes') },
+    // 12/12: the team-play evaluation (docs/notes/eval-joueurs/).
+    ...(group ? [{ id: 'eval' as const, label: t('teamEval.tab') }] : []),
   ]
 
   return (
-    <div className="min-w-0 space-y-3" data-testid="player-dossier">
+    <div className={cn('min-w-0', tab === 'eval' ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3')} data-testid="player-dossier">
       {/* One line: the player, their lane, review discipline and champions; the alert (or the status) on the right. */}
       {/* Audit 10/12 (Divers): the status keeps clear of the panel's scrollbar. */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-3">
@@ -251,6 +274,9 @@ function PlayerView({ player, myUserId, nameOf, roster }: { player: PlayerRef; m
           {sessions === null ? <Loader2 className="h-5 w-5 animate-spin text-ink-low" aria-hidden />
             : <SessionJournal days={days} label={label} player={player} myUserId={myUserId} nameOf={nameOf} />}
         </section>
+      )}
+      {tab === 'eval' && group && (
+        <PlayerEvalTab group={group} player={{ userId: player.userId, name: player.name }} lane={laneOf(player.lane ?? mainRole(list))} myUserId={myUserId} nameOf={nameOf} />
       )}
       {tab === 'notes' && (
         <div className="space-y-3">

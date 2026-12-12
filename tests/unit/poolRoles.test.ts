@@ -65,15 +65,15 @@ describe('laneSlots with extra lanes', () => {
     const slots = laneSlots(members, [], [], { SUPPORT: memberKey('excid') }, extra)
     expect(slots[4].shown?.key).toBe(memberKey('excid'))
     expect(slots[1].shown?.key).toBe(memberKey('excid'))
-    expect(slots[1].options.every((o) => o.kind !== 'member' || !o.offRole)).toBe(true)
+    expect(slots[1].options.filter((o) => o.kind !== 'member' || !o.offRole).map((o) => o.key)).toEqual([memberKey('excid')])
   })
   it('an empty lane stays empty by default (nothing invented), with the off-role player to pick', () => {
     const top = laneSlots([m('excid', 'JUNGLE', ['TOP'])], [], [], {}, extra)[0]
     expect(top.shown).toBeNull()
     expect(top.options.map((o) => o.key)).toEqual([memberKey('excid')])
   })
-  it('without extra lanes, as before', () => {
-    expect(laneSlots(members, [], [])[4].options.map((o) => o.key)).toEqual([memberKey('lumi')])
+  it('without extra lanes: the lane\'s own player, then every other player off-role (12/12, drafts with anyone)', () => {
+    expect(laneSlots(members, [], [])[4].options.map((o) => [o.key, o.kind === 'member' && !!o.offRole])).toEqual([[memberKey('lumi'), false], [memberKey('excid'), true]])
   })
 })
 
@@ -87,7 +87,7 @@ describe('Draft Sim lineup with extra lanes', async () => {
   const c = buildLaneCandidates(members, [], [], extra)
   it('the jungler is offered in Support after the lane\'s own player, marked off-role', () => {
     expect(c.SUPPORT.map((x) => [x.key, !!x.offRole])).toEqual([['m:lumi', false], ['m:vexa', true]])
-    expect(c.JUNGLE.map((x) => x.key)).toEqual(['m:vexa'])
+    expect(c.JUNGLE.map((x) => [x.key, !!x.offRole])).toEqual([['m:vexa', false], ['m:lumi', true]])
   })
   it('never picked by default; picked when saved', () => {
     const def = resolveLineup(c, null)

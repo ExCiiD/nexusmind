@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { fail } from './supabaseErrors'
 import { normalizeRole } from './teamIdentity'
 import type { SoloqGameRow, SoloqGamesResult, TrialRole } from './trials'
+import { listGroupStaffLinks, staffLinkedPuuidsOf, type StaffLinkTarget } from './staffLinkedAccountsCore'
 
 /**
  * SoloQ tab of a trial file (user decision of 29/11/2026, docs/contracts/tryouts.md "Onglet SoloQ"): the candidate's
@@ -94,38 +95,86 @@ export function soloqSummary(rows: readonly SoloqGameRow[]): SoloqGamesResult['s
   }
 }
 
-export interface SoloqTarget { puuid: string; platform: string | null; source: 'guest' | 'member'; riotId: string | null }
+export interface SoloqTarget {
+  puuid: string
+  platform: string | null
+  source: 'guest' | 'member'
+  riotId: string | null
+  /** 12/12: the other verified accounts the staff linked to this player; their games are merged in. */
+  extra?: Array<{ puuid: string; platform: string | null }>
+}
 
 const isMissing = (e: { code?: string } | null) => e?.code === '42703' || e?.code === '42P01' || e?.code === 'PGRST205'
 
 /**
  * Whose games to show. The trial file read under RLS gives the rights. A guest with a server-resolved puuid wins
- * (it is the account the staff added), else the linked member's verified puuid.
+ * (it is the account the staff added), else the linked member's verified puuid. 12/12 (comptes reliés par le staff,
+ * user decision): the verified accounts the staff linked to this guest or member count as the same player, their
+ * games merged in (`extra`); one of them stands in when the player has no own verified account.
  */
 export async function soloqTargetOf(sb: SupabaseClient, candidateId: string): Promise<SoloqTarget> {
   const { data: cand, error } = await sb.from('trial_candidates').select('id, group_id, user_id, guest_id').eq('id', candidateId).maybeSingle()
   if (error && !isMissing(error)) fail(error, 'read candidate')
   if (!cand) throw new Error('NOT_FOUND')
   const c = cand as { group_id: string; user_id: string | null; guest_id: string | null }
+  let own: SoloqTarget | null = null
   if (c.guest_id) {
     const { data: g, error: gErr } = await sb.from('group_guest_players')
       .select('game_name, tag_line, platform, puuid, puuid_status').eq('id', c.guest_id).maybeSingle()
     if (gErr && !isMissing(gErr)) fail(gErr, 'read guest')
     const guest = g as { game_name: string; tag_line: string; platform: string; puuid: string | null; puuid_status: string | null } | null
     if (guest?.puuid && guest.puuid_status === 'verified') {
-      return { puuid: guest.puuid, platform: guest.platform, source: 'guest', riotId: `${guest.game_name}#${guest.tag_line}` }
+      own = { puuid: guest.puuid, platform: guest.platform, source: 'guest', riotId: `${guest.game_name}#${guest.tag_line}` }
     }
   }
-  if (c.user_id) {
+  if (!own && c.user_id) {
     const { data: m, error: mErr } = await sb.from('group_members')
       .select('riot_id, puuid, puuid_status').eq('group_id', c.group_id).eq('user_id', c.user_id).maybeSingle()
     if (mErr && !isMissing(mErr)) fail(mErr, 'read member')
     const member = m as { riot_id: string | null; puuid?: string | null; puuid_status?: string | null } | null
     if (member?.puuid && member.puuid_status === 'verified') {
-      return { puuid: member.puuid, platform: null, source: 'member', riotId: member.riot_id }
+      own = { puuid: member.puuid, platform: null, source: 'member', riotId: member.riot_id }
     }
   }
-  throw new Error('NO_RIOT_ACCOUNT')
+  const targets: StaffLinkTarget[] = [...(c.guest_id ? [{ guestId: c.guest_id }] : []), ...(c.user_id ? [{ userId: c.user_id }] : [])]
+  return withStaffLinks(sb, c.group_id, targets, own, c.guest_id ? 'guest' : 'member')
+}
+
+/**
+ * 12/12 (Essais › Comparer): the account of a row of the group's own published roster (team_rosters: a sub, the
+ * starter): its puuid, else the verified puuid of the member it is linked to, plus the accounts the staff linked to
+ * that member. Read under RLS (group members); a scouted opponent's row is NOT_FOUND. The trials' readers are checked
+ * by the caller's screen, the roster being readable by the whole group anyway.
+ */
+export async function soloqTargetOfRoster(sb: SupabaseClient, groupId: string, rosterId: string): Promise<SoloqTarget> {
+  const { data: row, error } = await sb.from('team_rosters')
+    .select('id, user_id, ign, tag_line, puuid, scouting_id').eq('group_id', groupId).eq('id', rosterId).maybeSingle()
+  if (error && !isMissing(error)) fail(error, 'read roster')
+  const r = row as { user_id: string | null; ign: string | null; tag_line: string | null; puuid: string | null; scouting_id: string | null } | null
+  if (!r || r.scouting_id) throw new Error('NOT_FOUND')
+  const riotId = r.ign ? `${r.ign}${r.tag_line ? `#${r.tag_line}` : ''}` : null
+  let own: SoloqTarget | null = r.puuid ? { puuid: r.puuid, platform: null, source: 'member', riotId } : null
+  if (!own && r.user_id) {
+    const { data: m, error: mErr } = await sb.from('group_members')
+      .select('riot_id, puuid, puuid_status').eq('group_id', groupId).eq('user_id', r.user_id).maybeSingle()
+    if (mErr && !isMissing(mErr)) fail(mErr, 'read member')
+    const member = m as { riot_id: string | null; puuid?: string | null; puuid_status?: string | null } | null
+    if (member?.puuid && member.puuid_status === 'verified') own = { puuid: member.puuid, platform: null, source: 'member', riotId: member.riot_id ?? riotId }
+  }
+  return withStaffLinks(sb, groupId, r.user_id ? [{ userId: r.user_id }] : [], own, 'member')
+}
+
+/** The player's own account plus the verified accounts the staff linked to them; NO_RIOT_ACCOUNT without any. */
+async function withStaffLinks(sb: SupabaseClient, groupId: string, targets: StaffLinkTarget[], own: SoloqTarget | null, source: SoloqTarget['source']): Promise<SoloqTarget> {
+  const links = targets.length ? await listGroupStaffLinks(sb, groupId).catch(() => []) : []
+  const linked = targets.flatMap((t) => staffLinkedPuuidsOf(links, t))
+  const accounts = [...(own ? [{ puuid: own.puuid, platform: own.platform }] : []), ...linked.map((l) => ({ puuid: l.puuid, platform: l.platform as string | null }))]
+  const seen = new Set<string>()
+  const unique = accounts.filter((a) => (seen.has(a.puuid) ? false : (seen.add(a.puuid), true)))
+  if (unique.length === 0) throw new Error('NO_RIOT_ACCOUNT')
+  const [first, ...extra] = unique
+  const base: SoloqTarget = own ?? { puuid: first.puuid, platform: first.platform, source, riotId: null }
+  return extra.length ? { ...base, extra } : base
 }
 
 export interface SoloqDeps {
@@ -174,6 +223,7 @@ function idChunk(deps: SoloqDeps, target: SoloqTarget, entry: IdEntry, chunk: nu
  * are asked only when the page is. A page already loaded comes back from the cache with no Riot call.
  */
 export async function loadSoloqGames(deps: SoloqDeps, target: SoloqTarget, opts: { offset?: number; refresh?: boolean } = {}): Promise<SoloqGamesResult> {
+  if (target.extra?.length) return loadSoloqMulti(deps, target, opts)
   const now = deps.now?.() ?? Date.now()
   const offset = clampSoloqOffset(opts.offset)
   const since = seasonStartMs(now)
@@ -212,6 +262,81 @@ export async function loadSoloqGames(deps: SoloqDeps, target: SoloqTarget, opts:
       source: target.source, riotId: target.riotId, games, summary: soloqSummary(games),
       offset, nextOffset: hasMore ? nextOffset : null, hasMore,
       listed: pageIds.length, unreadable: pageIds.filter((id) => !bodies.has(id)).length, fetchedAt: new Date(now).toISOString(),
+    }
+  })()
+  pageCache.set(pageKey, { at: now, page })
+  trim(pageCache, MAX_PAGES)
+  page.then((r) => { if (r.unreadable > 0) pageCache.delete(pageKey) }, () => pageCache.delete(pageKey))
+  return page
+}
+
+/** An account's id entry for the season (created, or renewed past the TTL / on refresh). */
+function accountEntry(puuid: string, since: number, now: number, refresh: boolean): IdEntry {
+  const key = `${puuid}|${since}`
+  let entry = idCache.get(key)
+  if (!entry || refresh || now - entry.at >= SOLOQ_CACHE_TTL_MS) {
+    entry = { at: now, chunks: new Map() }
+    idCache.set(key, entry)
+    trim(idCache, MAX_ACCOUNTS)
+  }
+  return entry
+}
+
+/** Riot match ids grow with time on a platform: the number orders games of several accounts (most recent first). */
+const idOrder = (id: string) => Number(id.split('_')[1]) || 0
+
+/**
+ * 12/12 (comptes reliés par le staff): a page over several accounts of the same player. Each account's ids are listed
+ * as far as the page needs (same cached chunks as one account), merged newest first, then only the page's bodies are
+ * read, each from its account's platform.
+ */
+async function loadSoloqMulti(deps: SoloqDeps, target: SoloqTarget, opts: { offset?: number; refresh?: boolean }): Promise<SoloqGamesResult> {
+  const now = deps.now?.() ?? Date.now()
+  const offset = clampSoloqOffset(opts.offset)
+  const since = seasonStartMs(now)
+  const accounts = [{ puuid: target.puuid, platform: target.platform }, ...(target.extra ?? [])]
+  const multiKey = `${accounts.map((a) => a.puuid).sort().join('+')}|${since}`
+  if (opts.refresh) for (const k of [...pageCache.keys()]) if (k.startsWith(`${multiKey}|`)) pageCache.delete(k)
+  const entries = accounts.map((a) => accountEntry(a.puuid, since, now, !!opts.refresh))
+  const pageKey = `${multiKey}|${offset}|${Math.min(...entries.map((e) => e.at))}`
+  const cached = pageCache.get(pageKey)
+  if (cached && now - cached.at < SOLOQ_CACHE_TTL_MS) return cached.page
+
+  const page = (async (): Promise<SoloqGamesResult> => {
+    const sinceSec = Math.floor(since / 1000)
+    const need = offset + SOLOQ_PAGE_SIZE + 1
+    // Each account's ids, chunk after chunk, until it has `need` or its season list ends.
+    const lists = await Promise.all(accounts.map(async (a, i) => {
+      const ids: string[] = []
+      let full = false
+      for (let chunk = 0; ids.length < need; chunk++) {
+        const c = await idChunk(deps, { ...target, puuid: a.puuid, platform: a.platform }, entries[i], chunk, sinceSec)
+        ids.push(...c)
+        full = c.length === SOLOQ_IDS_CHUNK
+        if (!full) break
+      }
+      return { account: a, ids, more: full || ids.length >= need }
+    }))
+    const merged = lists.flatMap((l) => l.ids.map((id) => ({ id, account: l.account }))).sort((x, y) => idOrder(y.id) - idOrder(x.id))
+    const seen = new Set<string>()
+    const unique = merged.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)))
+    const slice = unique.slice(offset, offset + SOLOQ_PAGE_SIZE)
+    const nextOffset = offset + SOLOQ_PAGE_SIZE
+    const hasMore = slice.length === SOLOQ_PAGE_SIZE && nextOffset <= SOLOQ_MAX_OFFSET && (unique.length > nextOffset || lists.some((l) => l.more))
+    const games: SoloqGameRow[] = []
+    let unreadable = 0
+    await Promise.all(accounts.map(async (a) => {
+      const ids = slice.filter((m) => m.account === a).map((m) => m.id)
+      if (!ids.length) return
+      const bodies = await deps.bodies(ids, a.platform)
+      unreadable += ids.filter((id) => !bodies.has(id)).length
+      games.push(...soloqRows(ids.map((id) => bodies.get(id)).filter(Boolean), a.puuid, since))
+    }))
+    games.sort((x, y) => y.playedAt.localeCompare(x.playedAt))
+    return {
+      source: target.source, riotId: target.riotId, games, summary: soloqSummary(games),
+      offset, nextOffset: hasMore ? nextOffset : null, hasMore,
+      listed: slice.length, unreadable, fetchedAt: new Date(now).toISOString(),
     }
   })()
   pageCache.set(pageKey, { at: now, page })

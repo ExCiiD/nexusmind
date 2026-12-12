@@ -18,6 +18,8 @@ import type { RosterEntry } from '@/lib/trials'
 import { canManageRoster } from '@/lib/permissions'
 import { ChamferBox } from '@/components/ui/chamfer-box'
 import { useDevAdminStore } from '@/lib/devadminStore'
+import { PlayerAccountsButton, canLinkAccounts } from '@/components/team/StaffLinkedAccounts'
+import { useCollab } from '@/hooks/useCollab'
 import './StaffDashboardSection.css'
 
 /** A column title whose computation is explained on hover (and on keyboard focus). */
@@ -56,6 +58,9 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
   const roster = rosterQ.data ?? []
   // Lot 25 (P4): the roster roles are a roster decision, the assistant coach does not take them (canManageRoster).
   const canEdit = !!group && canManageRoster(group.myRole, group.myStaffRoles, group.myCoachLevel)
+  // 12/12: « Comptes » (comptes reliés par le staff), for the staff who may link (owner, coach, manager, analyst).
+  const canLink = canLinkAccounts(group)
+  const { nameOf } = useCollab()
   const byUser = new Map((rows ?? []).map((r) => [r.playerId, r]))
   const lines = roster.length > 0
     ? [...roster.map((e) => ({ entry: e as RosterEntry | null, row: e.userId ? byUser.get(e.userId) ?? null : null, id: e.userId ?? e.guestId ?? e.displayName, name: e.displayName })),
@@ -118,11 +123,13 @@ export function StaffDashboardSection({ staffGroups }: { staffGroups: Group[] })
                       <span className="truncate font-semibold text-ink-hi">{name}</span>
                       {entry && <RoleBadges roles={entry.roles} className="truncate" />}
                       {entry && canEdit && group && <RolesPicker group={group} entry={entry} onChanged={() => { invalidateGroupTryouts(group.id); void rosterQ.load() }} />}
+                      {entry && r && canLink && group && <PlayerAccountsButton compact group={group} entry={entry} nameOf={nameOf} />}
                     </span>
                     {!r ? (
                       <span role="cell" className="sd-empty">
                         <span className="sd-empty-mark" aria-hidden />
                         {emptyReason(entry)}
+                        {entry && canLink && group && <PlayerAccountsButton group={group} entry={entry} nameOf={nameOf} />}
                       </span>
                     ) : <>
                     <span role="cell" className="tabular-nums text-ink">

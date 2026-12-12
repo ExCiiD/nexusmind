@@ -1,4 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildPersonalSource } from '@/lib/statsExport/sources/personal'
+import { roleWord } from '@/lib/statsExport/fmt'
+import { championDisplayName } from '@/lib/championDisplay'
+import { useInsightGames } from '@/pages/DetailedStats/StatsInsightsTab'
 import { ChampName } from '@/components/ChampName'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -146,13 +151,18 @@ export function HistoryPage() {
 }
 
 function PageHeader() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // Export des stats (12/12): the player's own games, the history the page lists (nobody else's).
+  const games = useInsightGames()
+  const user = useUserStore((s) => s.user)
+  const source = useMemo(() => (games && games.length ? { ...buildPersonalSource({ games, name: user?.summonerName || user?.displayName || '', role: user?.mainRole ? roleWord(user.mainRole) : null, champName: championDisplayName }, t, exportLang(i18n.language)), screen: 'history' as const, title: t('history.title') } : null), [games, user?.summonerName, user?.displayName, user?.mainRole, t, i18n.language])
   return (
     // Layout audit 02/12: the header on one line; the filters and the pagination stay at the top while the list scrolls
     // (a long list is the one legitimate scroll).
     <div className="flex min-h-10 items-baseline gap-3">
       <h1 className="t-page shrink-0">{t('history.title')}</h1>
-      <p className="truncate text-sm text-ink-low">{t('history.subtitle')}</p>
+      <p className="min-w-0 truncate text-sm text-ink-low">{t('history.subtitle')}</p>
+      <ExportMenu source={source} className="ml-auto self-center" />
     </div>
   )
 }

@@ -107,7 +107,8 @@ const spellsLine = (r: MatchupRow) => r.content.spells.map((s) => `${s.slot}${s.
  */
 export function csvCell(v: unknown): string {
   let s = String(v ?? '').replace(/\r\n?/g, '\n')
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  // Cyber B5-2: a plain negative number stays a number for the spreadsheet; anything else starting like a formula is text.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(?:[.,]\d+)?$/.test(s)) s = `'${s}`
   return `"${s.replace(/"/g, '""')}"`
 }
 

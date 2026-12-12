@@ -102,6 +102,8 @@ import { registerAssistantHandlers } from './assistant/assistant.ipc'
 import { startSyncService } from './sync/syncService'
 import { registerCollabHandlers } from './ipc/collab.ipc'
 import { registerTryoutsHandlers } from './ipc/tryouts.ipc'
+import { registerStaffLinksHandlers } from './ipc/staffLinks.ipc'
+import { registerTeamEvalHandlers } from './ipc/teamEval.ipc'
 import { registerTeamFollowupHandlers } from './ipc/teamFollowup.ipc'
 import { registerTournamentsHandlers } from './ipc/tournaments.ipc'
 import { registerTournamentCardsHandlers } from './ipc/tournamentCards.ipc'
@@ -133,6 +135,7 @@ import { registerLftHandlers } from './ipc/lft.ipc'
 import { registerPersonalReviewHandlers } from './ipc/personalReview.ipc'
 import { registerMatchupsHandlers } from './ipc/matchups.ipc'
 import { registerDraftFileHandlers } from './ipc/draftFiles.ipc'
+import { registerStatsExportHandlers } from './ipc/statsExport.ipc'
 import { registerInputDisplayHandlers } from './ipc/inputDisplay.ipc'
 import { discardInputTrack, saveInputTrack, startInputCapture, stopInputCapture } from './inputCapture'
 import { startMatchupRunesWatcher } from './matchupRunes'
@@ -743,6 +746,8 @@ async function bootstrap() {
   registerSyncHandlers()
   registerCollabHandlers()
   registerTryoutsHandlers()
+  registerStaffLinksHandlers()
+  registerTeamEvalHandlers()
   registerTeamFollowupHandlers()
   registerTournamentsHandlers()
   registerTournamentCardsHandlers()
@@ -772,6 +777,7 @@ async function bootstrap() {
   registerPersonalReviewHandlers()
   registerMatchupsHandlers()
   registerDraftFileHandlers()
+  registerStatsExportHandlers()
   registerInputDisplayHandlers()
   // « Fiches matchup »: the automatic rune import in champ select runs only when the player turned it on (off by default).
   void startMatchupRunesWatcher()

@@ -31,6 +31,8 @@ import { SessionReplays } from '@/components/TeamSession/SessionReplays'
 import { FramedTabs } from '@/components/ui/framed-tabs'
 import { useCollab } from '@/hooks/useCollab'
 import { playerSheetHref } from './sessionLinks'
+import { LinkUnknownButton, canLinkAccounts } from '@/components/team/StaffLinkedAccounts'
+import type { Group } from '@/lib/collab'
 
 const panel = 'rounded-md border border-rule bg-surface p-4'
 
@@ -72,7 +74,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
-  const myUserIdForPov = useCollab().myUserId ?? null
+  const collab = useCollab()
+  const myUserIdForPov = collab.myUserId ?? null
   const view: 'collective' | 'team' | 'notes' = params.get('view') === 'team' ? 'team' : params.get('view') === 'notes' ? 'notes' : 'collective'
   const setView = (v: 'collective' | 'team' | 'notes') => setParams((prev) => { const n = new URLSearchParams(prev); n.set('view', v); return n }, { replace: true })
   const [detail, setDetail] = useState<TeamSessionHistoryDetail | null | undefined>(undefined)
@@ -129,6 +132,11 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
   const navigate = useNavigate()
   useEffect(() => { if (legacyPlayer && detail) navigate(sheetPath(legacyPlayer), { replace: true }) })
   const sel = useMemo(() => (detail ? selectGame(detail, gameIndex) : null), [detail, gameIndex])
+  // 12/12 (comptes reliés par le staff): the session's group, when I may link accounts in it (« Relier à… »).
+  const linkGroup = useMemo<Group | null>(() => {
+    const g = collab.groups.find((x) => x.id === detail?.header.groupId)
+    return g && canLinkAccounts(g) ? g : null
+  }, [collab.groups, detail?.header.groupId])
   const collective = useCollective(sessionId, detail?.games.filter((g) => g.stats === 'ready' && g.timeline).length ?? 0)
   useScrollMemory(detail !== undefined && collective.state.status !== 'loading')
   const gameMatchIds = useMemo(() => Object.fromEntries((detail?.games ?? []).map((g) => [g.gameId, g.matchId])), [detail])
@@ -250,7 +258,8 @@ export function TeamSessionHistoryView({ sessionId, calendarEventId, canManage, 
                 )}
                 {view === 'team' && sel.team && <TeamStatsBlock team={sel.team} single={!!sel.game} counted={sel.counted} />}
                 {view === 'team' && sel.game?.timeline && <GamesFrieze games={[sel.game.timeline]} pageSize={1} />}
-                {view === 'team' && sel.players.length > 0 && <PlayerStatsBlock players={sel.players} duels={sel.duels} whole={!sel.game} sheetPath={sheetPath} />}
+                {view === 'team' && sel.players.length > 0 && <PlayerStatsBlock players={sel.players} duels={sel.duels} whole={!sel.game} sheetPath={sheetPath}
+                  unknown={unknownOf(sel.game ? [sel.game] : detail.games)} linkGroup={linkGroup} onLinked={() => { void load() }} />}
               </div>
             </>
           ))}
@@ -321,7 +330,27 @@ function TeamStatsBlock({ team, single, counted }: { team: TeamTotals; single: b
 
 /* ─── Block 2: player stats, with the lane duel ─── */
 
-function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: SynergyPlayerStats[]; duels: TeamSessionHistoryDetail['games'][number]['duels']; whole: boolean; sheetPath: (memberId: string) => string }) {
+/** 12/12: an account of our side that matches nobody of the group, with a game it played and who else played it. */
+interface UnknownRow { puuid: string; gameName: string; tagLine: string | null; sessionGameId: string; busyKeys: Set<string> }
+/** The unknown accounts of these games, by their row key in the players table (the in-game name). Pure. */
+function unknownOf(games: readonly HistoryGame[]): Map<string, UnknownRow> {
+  const out = new Map<string, UnknownRow>()
+  for (const g of games) {
+    const unknownKeys = new Set((g.unknown ?? []).map((u) => u.key))
+    const busy = g.players.map((p) => p.memberId).filter((k) => !unknownKeys.has(k))
+    for (const u of g.unknown ?? []) {
+      const row = out.get(u.key) ?? { puuid: u.puuid, gameName: u.gameName, tagLine: u.tagLine, sessionGameId: g.gameId, busyKeys: new Set<string>() }
+      for (const k of busy) row.busyKeys.add(k)
+      out.set(u.key, row)
+    }
+  }
+  return out
+}
+
+function PlayerStatsBlock({ players, duels, whole, sheetPath, unknown, linkGroup, onLinked }: {
+  players: SynergyPlayerStats[]; duels: TeamSessionHistoryDetail['games'][number]['duels']; whole: boolean; sheetPath: (memberId: string) => string
+  unknown?: Map<string, UnknownRow>; linkGroup?: Group | null; onLinked?: () => void
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [open, setOpen] = useState<string | null>(null)
@@ -351,11 +380,18 @@ function PlayerStatsBlock({ players, duels, whole, sheetPath }: { players: Syner
                 <Fragment key={p.memberId}>
                   <tr className="cursor-pointer hover:bg-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link"
                     tabIndex={0}
-                    onClick={() => navigate(sheetPath(p.memberId))}
+                    // 12/12: a click inside the « Relier à… » panel (rendered on <body>) is not a click on the row.
+                    onClick={(e) => { if (e.currentTarget.contains(e.target as Node)) navigate(sheetPath(p.memberId)) }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate(sheetPath(p.memberId)) }}>
                     <td className="sticky left-0 z-10 bg-surface px-2 py-2 font-semibold text-ink-hi">
                       {p.displayName}
-                      {whole && <span className="ml-1 font-normal text-ink-low">({t('teamSessions.detail.gamesCount', { count: p.gamesPlayed })})</span>}
+                      {whole && !unknown?.has(p.memberId) && <span className="ml-1 font-normal text-ink-low">({t('teamSessions.detail.gamesCount', { count: p.gamesPlayed })})</span>}
+                      {unknown?.has(p.memberId) && <>
+                        <span className="ml-1 font-normal text-ink-low">{unknown.get(p.memberId)!.tagLine ? `#${unknown.get(p.memberId)!.tagLine} · ` : '· '}{t('staffLinks.unknown.notRegistered')}</span>
+                        {linkGroup && <span className="ml-2 inline-block">
+                          <LinkUnknownButton group={linkGroup} account={unknown.get(p.memberId)!} sessionGameId={unknown.get(p.memberId)!.sessionGameId} busyKeys={unknown.get(p.memberId)!.busyKeys} onLinked={onLinked} />
+                        </span>}
+                      </>}
                     </td>
                     <td className="px-2 py-2 text-[11px] font-medium text-ink-low">{p.role === 'MID' ? 'Mid' : p.role === 'JUNGLE' ? 'Jungle' : p.role === 'TOP' ? 'Top' : p.role === 'SUPPORT' ? 'Support' : p.role}</td>
                     <td className="max-w-[140px] truncate px-2 py-1.5 text-ink" title={champ}>{p.byChampion.length === 0 ? '—' : <span className="flex items-center gap-1">{p.byChampion.slice(0, 5).map((c) => <ChampName key={c.championKey} id={c.championKey} size={20} />)}{p.byChampion.length > 5 && <span className="text-xs text-ink-low">+{p.byChampion.length - 5}</span>}</span>}</td>

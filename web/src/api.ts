@@ -16,6 +16,8 @@ import { sessionPrepWebApi } from './sessionPrepWeb'
 import { myTeamWebApi } from './myTeamWeb'
 import { organisationWebApi } from './organisationWeb'
 import { tryoutsWebApi } from './tryoutsWeb'
+import { staffLinksWebApi } from './staffLinksWeb'
+import { teamEvalWebApi } from './teamEvalWeb'
 import { teamFollowupWebApi } from './teamFollowupWeb'
 import { tournamentsWebApi } from './tournamentsWeb'
 import { tournamentCardsWebApi } from './tournamentCardsWeb'
@@ -516,6 +518,9 @@ export const webApi = {
   trialsSetStatus: (id: string, status: 'invited' | 'trialing' | 'kept' | 'rejected') => trialsCore.setCandidateStatus(sb, id, status),
   // 29/11: tryouts, guest players, starters / subs, team stats selection (docs/contracts/tryouts.md)
   ...tryoutsWebApi,
+  // 12/12: comptes reliés par le staff
+  ...staffLinksWebApi,
+  ...teamEvalWebApi,
   // 03/12 Lot 19: Coaching › Suivi équipe
   ...teamFollowupWebApi,
   ...tournamentsWebApi,

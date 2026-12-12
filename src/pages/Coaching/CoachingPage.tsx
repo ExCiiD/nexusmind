@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Segmented } from '@/components/analyst/shared'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Film, FileBarChart, GraduationCap, ListTree, Swords, Target, Users, Link2, Flag } from 'lucide-react'
+import { Loader2, Film, FileBarChart, GraduationCap, ListTree, Swords, Target, Users, Link2, Flag, ClipboardCheck } from 'lucide-react'
 import { PanelErrorBoundary } from '@/components/PanelErrorBoundary'
 import { GroupTeamGate } from '@/components/team/GroupTeamGate'
+import { MyEvalTab } from '@/components/TeamEval/MyEvalTab'
 import { NoGroupNotice, SectionTabs, TeamSectionHeader, useTabParam, useTeamSection, type SectionTab } from '@/components/team/TeamSection'
 import { effectiveRoles, isLegacyStaff } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -20,10 +21,10 @@ import { DraftPrepSection } from '@/components/analyst/DraftPrepSection'
 import { PlayerFollowupTab, TeamFollowupSection } from './followup/TeamFollowupSection'
 import { coachingDefaultTab } from './coachingDefaultTab'
 
-type TabId = 'myPlan' | 'team' | 'resources' | 'pool' | 'draft' | 'scouting' | 'players' | 'followup' | 'vod' | 'reports'
+type TabId = 'myPlan' | 'team' | 'resources' | 'myEval' | 'pool' | 'draft' | 'scouting' | 'players' | 'followup' | 'vod' | 'reports'
 /** Lot 19: the tabs that fill the window (no page scroll), the others keep their own height. */
 // 03/12: Scouting fills the height too (its synergy area scrolls inside; the page never scrolls).
-const FILL_TABS: readonly TabId[] = ['myPlan', 'team', 'resources', 'followup', 'scouting']
+const FILL_TABS: readonly TabId[] = ['myPlan', 'team', 'resources', 'myEval', 'followup', 'scouting']
 
 /**
  * Coaching: preparing and reviewing play with the group picked in the
@@ -59,6 +60,8 @@ export function CoachingPage() {
     // Revue UX (DECISIONS 11/12): the player's own dev plan left for Mon plan › « Mon coach » (?tab=myPlan falls back).
     { id: 'team' as const, label: t('followup.player.tabs.team'), icon: Users, show: playerView },
     { id: 'resources' as const, label: t('followup.player.tabs.resources'), icon: Link2, show: playerView },
+    // 12/12: the team-play evaluations the staff shows the player (signed « le staff »).
+    { id: 'myEval' as const, label: t('teamEval.mine.tab'), icon: ClipboardCheck, show: playerView },
     { id: 'pool' as const, label: t('team.tabs.pool'), icon: ListTree, show: hasGroup && canLinkTeams },
     { id: 'draft' as const, label: t('team.tabs.draft'), icon: Swords, show: hasGroup && canLinkTeams },
     { id: 'scouting' as const, label: t('team.tabs.scouting'), icon: Target, show: hasGroup && canLinkTeams },
@@ -81,7 +84,7 @@ export function CoachingPage() {
   const k = group?.id ?? 'none'
   // 10/12: the players' reviews fill the window (video, notes and analysis scroll inside), like the follow-up.
   // Drafter lot 11: Draft Sim › Préparation fills the window too (the champion grid scrolls inside).
-  const fill = !!group && (FILL_TABS.includes(tab) || (tab === 'vod' && vodView === 'shared') || (tab === 'draft' && (!params.get('draftView') || params.get('draftView') === 'answers' || params.get('draftView') === 'comps')))
+  const fill = !!group && (FILL_TABS.includes(tab) || (tab === 'players' && params.get('ptab') === 'eval') || (tab === 'vod' && vodView === 'shared') || (tab === 'draft' && (!params.get('draftView') || params.get('draftView') === 'answers' || params.get('draftView') === 'comps')))
   // 03/12 (the page never scrolls): the other tabs scroll in their own area under the tabs. 07/12: Joueurs too — its
   // « Plan et objectifs » (axis cards, 1:1 timeline, objectives and their composer) is taller than the screen.
   const scrollTab = !!group && !fill
@@ -102,6 +105,11 @@ export function CoachingPage() {
             {(tab === 'team' || tab === 'resources') && (
               <PanelErrorBoundary key={`${tab}-${k}`} label="Team follow-up">
                 <PlayerFollowupTab groupId={group.id} myUserId={myUserId} nameOf={nameOf} view={tab} />
+              </PanelErrorBoundary>
+            )}
+            {tab === 'myEval' && (
+              <PanelErrorBoundary key={`myEval-${k}`} label="My evaluation">
+                <MyEvalTab groupId={group.id} />
               </PanelErrorBoundary>
             )}
             {tab === 'followup' && (

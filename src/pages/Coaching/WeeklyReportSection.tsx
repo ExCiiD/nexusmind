@@ -1,5 +1,7 @@
 import { problemLabel } from '@/lib/problemLabel'
 import { useCallback, useEffect, useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildWeeklyReportSource } from '@/lib/statsExport/sources/screens'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ClipboardCopy, FileBarChart, Link2, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -233,6 +235,8 @@ export function WeeklyReportSection({ staffGroups }: { staffGroups: Group[] }) {
                 {sharing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1 h-3.5 w-3.5" />}
                 {t('weeklyReport.share', { defaultValue: 'Share link' })}
               </Button>
+              {/* Export des stats (12/12): the report as shown (same staff rights), the last button of the row. */}
+              <ExportMenu source={group ? buildWeeklyReportSource(report, group.name, `${new Date(`${report.weekStart}T00:00:00Z`).toLocaleDateString(i18n.language)} – ${new Date(`${report.weekEnd}T00:00:00Z`).toLocaleDateString(i18n.language)}`, t(`statsExport.reportMode.${mode}`), t, exportLang(i18n.language)) : null} />
             </div>
           )}
         </div>

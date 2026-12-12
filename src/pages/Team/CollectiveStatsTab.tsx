@@ -53,6 +53,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Switch } from '@/components/ui/switch'
 import { teamRecap, type TeamGameRecord } from '@/lib/teamRecapCore'
 import { COLLECTIVE_MIN_KEY, COLLECTIVE_UNPLANNED_KEY, collectiveExcludedKey, collectiveRolesKey } from '@/lib/collectiveFilterStore'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildCollectiveSource } from '@/lib/statsExport/sources/collective'
+import { championDisplayName } from '@/lib/championDisplay'
 import { FirstRunInvite, GamesCoverage, GamesFriezeV2, ObjectiveWinrates, RecapView, useGameLinks } from './CollectiveTeamViews'
 
 type Stats = ViewStats
@@ -208,6 +211,19 @@ export function CollectiveStatsTab({ team, view = 'recap' }: { team: Team; view?
   const sel = useCountedPlayers(team.groupId, rows, team.members ?? [], isGuest)
   const counted = useMemo(() => rows.filter((p) => sel.counted(p)), [rows, sel])
   const out = useMemo(() => rows.filter((p) => !sel.counted(p)), [rows, sel])
+  // Export des stats (12/12): built from this view only (the counted players, the games the filters keep), same rights.
+  const exportSource = useMemo(() => {
+    if (!stats || stats.matchCount === 0) return null
+    const lang = exportLang(i18n.language)
+    const periodWord = t(`team.lot20.periods.${period}`)
+    const filters = [
+      { label: t('statsExport.filter.source'), value: t(`team.collective.sources.${source}`) },
+      { label: t('statsExport.filter.period'), value: periodWord },
+      ...(source === 'scrim' || source === 'tournament' ? [] : [{ label: t('statsExport.filter.min'), value: String(minTogether) }]),
+      { label: t('statsExport.filter.players'), value: `${counted.length} / ${rows.length}` },
+    ]
+    return buildCollectiveSource({ stats: { ...stats, players: counted }, teamName: team.name, teamTag: team.tag ?? undefined, filters, period: periodWord, champName: championDisplayName }, t, lang)
+  }, [stats, counted, rows.length, source, period, minTogether, team.name, team.tag, t, i18n.language])
   // v2: the players seen at several roles in the team games (the role filter is offered for them only).
   const multiRole = rows.filter((p) => (stats?.rolesPlayed?.[p.memberId]?.length ?? 0) >= 2 || !!roles[p.memberId])
   const onPlayers = (next: string[] | null) => {
@@ -348,6 +364,7 @@ export function CollectiveStatsTab({ team, view = 'recap' }: { team: Team; view?
       {staff && importer.button}
       {refresh}
       {cancelBtn}
+      <ExportMenu source={exportSource} compact />
     </span>
   )
 

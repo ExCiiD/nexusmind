@@ -46,6 +46,10 @@ describe('CSV', () => {
     expect(csvCell('-cmd')).toBe(`"'-cmd"`)
     expect(csvCell('@a')).toBe(`"'@a"`)
     expect(csvCell('ok')).toBe('"ok"')
+    // Cyber B5-2: a negative number stays a number; a formula after a minus is still neutralised.
+    expect(csvCell(-3)).toBe('"-3"')
+    expect(csvCell('-1,5')).toBe('"-1,5"')
+    expect(csvCell('-1+cmd')).toBe(`"'-1+cmd"`)
   })
   it('has a BOM, a header and one CRLF line per matchup, ; in French', () => {
     const csv = boardCsv(board())

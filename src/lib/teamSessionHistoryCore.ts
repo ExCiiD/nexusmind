@@ -171,6 +171,9 @@ export function buildHistoryGame(g: HistoryGameInput, index: number, members: Ri
     return m ? { id: m.userId, displayName: m.displayName ?? participantName(p) } : { id: participantName(p), displayName: participantName(p) }
   })
   const enemyPlayers = buildSideStats(theirs, durationSec, (p) => ({ id: participantName(p), displayName: participantName(p) }))
+  // 12/12: our accounts that match nobody of the group, with their puuid (« Relier à… »). Placeholders are left out.
+  const unknown = ours.filter((p) => !matchParticipantToMember(p, members) && typeof (p as any).puuid === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test((p as any).puuid))
+    .map((p) => ({ key: participantName(p), puuid: (p as any).puuid as string, gameName: (p as any).riotIdGameName || participantName(p), tagLine: (p as any).riotIdTagline || null }))
   const gold15 = timeline?.goldDiffByMinute?.[15]
   return {
     ...base,
@@ -181,6 +184,7 @@ export function buildHistoryGame(g: HistoryGameInput, index: number, members: Ri
     players,
     enemyPlayers,
     duels: buildDuelRows(players, enemyPlayers),
+    ...(unknown.length ? { unknown } : {}),
   }
 }
 
@@ -495,6 +499,7 @@ export async function getTeamSessionHistoryDetail(sb: SupabaseClient, sessionId:
       losses: games.filter((g) => g.win === false).length,
       responsibleUserIds: s.responsible_user_ids ?? [],
       status: s.status as TeamSessionStatus,
+      groupId: s.group_id,
       ...(slot.deleted && s.unplanned !== true ? { eventDeleted: true } : {}),
       ...unplannedFields(s),
     },

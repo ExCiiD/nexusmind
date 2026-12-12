@@ -62,6 +62,8 @@ export interface TrialPools {
   loading: boolean
   /** The active candidates of each role, picker order. */
   byRole: Record<Role, TrialCandidate[]>
+  /** 12/12: every trial file, closed ones included (rosterCore: a closed trial is no player any more). */
+  all: TrialCandidate[]
   /** The candidate each slot shows. */
   shown: Record<Role, TrialCandidate | null>
   choose: (role: Role, candidateId: string) => void
@@ -137,6 +139,7 @@ export function useTrialPools(groupId: string | null | undefined): TrialPools {
     available: !!q.data,
     loading: !q.data && !q.failed && !!groupId,
     byRole,
+    all: list,
     shown,
     choose,
     soloqOf: (id) => soloq[id],

@@ -42,6 +42,7 @@ import { TrialPoolBoard, slotCounts, starterFor, trialMeta, useTrialPools } from
 import { LaneSlotsRow } from './LaneSlotsRow'
 import { useRosterEntries } from '@/components/team/PlayerStatusBadge'
 import { laneSlots, type LaneOption } from '@/lib/laneSlotsCore'
+import { useProfileLaneOf } from '@/hooks/useGroupRoster'
 import { laneOf, type Lane } from '@/lib/roleOrder'
 import { iconUrl } from '@/lib/profile'
 import { extraLanesOf, handPoolRoles, loadGroupPoolRoles, loadManualPoolRoles, setHandPoolRoles } from '@/lib/poolRolesCore'
@@ -99,7 +100,6 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
 
   // One slot per lane (DECISIONS 02/12): the starter by default, a sub or a trial player swapped in, remembered per lane.
   const trials = useTrialPools(groupId)
-  const allTrials = useMemo(() => Object.values(trials.byRole).flat(), [trials.byRole])
   const [chosen, setChosen] = useState<Partial<Record<Lane, string>>>(() => readChosen(team?.id))
   useEffect(() => { setChosen(readChosen(team?.id)) }, [team?.id])
   const rosterEntries = useRosterEntries(groupId)
@@ -118,7 +118,9 @@ export function ChampPoolTab({ team, onChange, groupId }: Props) {
       .catch((err) => toast({ title: t(/NOT_STAFF/.test(String((err as Error)?.message ?? err)) ? 'team.pool.slots.staffOnly' : 'team.pool.slots.roleError'), variant: 'destructive' }))
       .finally(() => setRolesTick((n) => n + 1))
   }
-  const slots = useMemo(() => laneSlots(members, rosterEntries, allTrials, chosen, extraLanes), [members, rosterEntries, allTrials, chosen, extraLanes])
+  // 12/12: one roster on every screen (rosterCore): every trial file (a closed one ends the trial), the profile lane.
+  const profileLaneOf = useProfileLaneOf()
+  const slots = useMemo(() => laneSlots(members, rosterEntries, trials.all, chosen, extraLanes, profileLaneOf), [members, rosterEntries, trials.all, chosen, extraLanes, profileLaneOf])
   const [selectedLane, setSelectedLane] = useState<Lane | null>(null)
   const lane = (selectedLane && slots.find((s) => s.lane === selectedLane)?.shown ? selectedLane : null) ?? slots.find((s) => s.shown)?.lane ?? null
   const current: LaneOption | null = slots.find((s) => s.lane === lane)?.shown ?? null

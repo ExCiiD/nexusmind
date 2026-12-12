@@ -45,6 +45,8 @@ export type NotificationType =
   | 'review_shared'
   /** 10/12: the coach annotated my shared review (data: groupId, sharedReviewId, title, coachName, count). */
   | 'review_coach_note'
+  /** 12/12 (20261222100000): the staff linked a Riot account to me (data: groupId, groupName, linkId, gameName, tagLine, byName). */
+  | 'staff_account_linked'
 
 /** Every type the server sends — kept in step with the `notifications_type_check`
  *  constraint (supabase/migrations/20261118185457_notification_types_fix.sql). */
@@ -57,6 +59,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   'event_request_accepted', 'event_request_declined', 'tournament_week_reminder', 'tournament_result_question',
   'wellbeing_low_suggestion', 'wellbeing_event_at_risk', 'wellbeing_recovery_check', 'wellbeing_scrim_cancel_planned',
   'wellbeing_sub_needed', 'wellbeing_event_cleared', 'wellbeing_scrim_auto_cancelled', 'review_shared', 'review_coach_note',
+  'staff_account_linked',
 ]
 
 export interface AppNotification {

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildProfileSource } from '@/lib/statsExport/sources/screens'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Lock, Check, X, Sparkles, Trophy, Mountain } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -45,7 +47,7 @@ const EDIT_TABS: EditTab[] = ['icon', 'banner', 'titles', 'bio']
 const panel = 'rounded-2xl border border-hextech-border-dim/70 panel-surface p-5 backdrop-blur-sm'
 
 export function ProfilePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const user = useUserStore((s) => s.user)
   const [stats, setStats] = useState<ProfileStats | null>(null)
@@ -123,6 +125,8 @@ export function ProfilePage() {
           </>) : (
             <Button onClick={startEdit} className="gap-1.5"><Pencil className="h-4 w-4" />{t('profile.edit')}</Button>
           )}
+          {/* Export des stats (12/12): the player's own counters, the last button of the row. */}
+          {!editing && <ExportMenu source={stats ? buildProfileSource(stats, user?.summonerName || user?.displayName || '', t, exportLang(i18n.language)) : null} />}
         </div>
       </div>
 

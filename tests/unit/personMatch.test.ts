@@ -40,10 +40,11 @@ describe('the beta.35 Support picker: 4 entries for 2 people', () => {
     const support = laneSlots(members, roster, trials)[4]
     expect(support.options).toHaveLength(2)
     expect(support.options.map((o) => [o.kind, o.name, o.status, o.kind === 'member' ? o.candidate?.id : null])).toEqual([
-      ['member', 'Sxynix#King', 'trial', 't-sx'],
+      // 12/12 (rosterCore): trials in the trials picker's order, most recent first.
       ['member', 'Gridouu#BAKA', 'trial', 't-gr'],
+      ['member', 'Sxynix#King', 'trial', 't-sx'],
     ])
-    expect(support.options[0].kind === 'member' && support.options[0].member.champPool?.length).toBe(3)
+    expect(support.options[1].kind === 'member' && support.options[1].member.champPool?.length).toBe(3)
   })
 
   it('a slot remembered on the trial entry finds the merged person', () => {

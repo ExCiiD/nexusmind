@@ -8,6 +8,8 @@ import { isLegacyStaff } from '@/lib/permissions'
 import { riotIdKey } from '@/lib/playerCard'
 import { guestSyncInputs, teamSyncMembers } from '@/lib/tryoutsLogic'
 import { planGroupTeamSync } from '@/lib/groupTeamSyncCore'
+import { laneOf } from '@/lib/roleOrder'
+import { useUserStore } from '@/store/useUserStore'
 import { useCachedResource } from '@/hooks/useCachedResource'
 import { OWN_TEAMS_KEY, groupKey } from '@/lib/groupQueries'
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh'
@@ -72,7 +74,12 @@ async function doSync(group: Group): Promise<Team> {
   const g = guestSyncInputs(guests)
   // 02/12: a guest's lane (a trial's target role) wins over the published roster, which an older sync could have
   // filled with another lane (« Gridouu · Top » while trying Support).
-  const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => g.lanes.get(k) ?? lanes.get(k), { adoptPublishedLanes: true })
+  // 12/12 (DECISIONS « Un seul roster partout », rosterCore rule 2): a player the staff set no lane for takes the lane of
+  // their profile (this device knows its own), not the first free lane (« ExCiiD · Top » while his profile says jungle).
+  const me = useUserStore.getState().user
+  const myKey = me ? riotIdKey(me.summonerName, me.tagLine) : null
+  const myLane = laneOf(me?.mainRole)
+  const plan = planGroupTeamSync(teamSyncMembers(group.members, guests), current, (k) => g.lanes.get(k) ?? lanes.get(k) ?? (myKey && k === myKey ? myLane : null), { adoptPublishedLanes: true })
   for (const id of plan.remove) await window.api.removeTeamMember(id)
   for (const m of plan.add) await window.api.addTeamMember(team.id, { ...m, region: g.platforms.get(riotIdKey(m.ign, m.tagLine) ?? '') ?? region })
   // #38: a player who renamed their Riot account (same puuid) keeps their team

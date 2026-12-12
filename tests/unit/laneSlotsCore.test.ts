@@ -26,14 +26,22 @@ describe('laneSlots', () => {
   it('five lanes in order; starters first, then subs, then trials; the starter by default', () => {
     const slots = laneSlots(members, roster, [trial('t-mid', 'MID'), trial('t-sup', 'SUPPORT', 'invited')])
     expect(slots.map((s) => s.lane)).toEqual(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'])
-    expect(slots[2].options.map((o) => [o.key, o.status])).toEqual([[memberKey('nyra'), 'starter'], [memberKey('subMid'), 'sub'], [trialKey('t-mid'), 'trial']])
+    expect(slots[2].options.filter((o) => !(o.kind === 'member' && o.offRole)).map((o) => [o.key, o.status])).toEqual([[memberKey('nyra'), 'starter'], [memberKey('subMid'), 'sub'], [trialKey('t-mid'), 'trial']])
     expect(slots[2].shown?.key).toBe(memberKey('nyra'))
   })
 
-  it('invents no starter: a lane of subs shows a sub, a player off the roster has no status', () => {
+  it('invents no starter: a lane of subs shows a sub; a team line off the roster is no player (12/12, rosterCore)', () => {
     const slots = laneSlots(members, roster, [])
     expect(slots[1].shown).toMatchObject({ key: memberKey('vexa'), status: 'sub' })
-    expect(slots[3].shown).toMatchObject({ key: memberKey('rook'), status: null })
+    expect(slots[3].shown).toBeNull()
+    expect(slots[3].options.every((o) => o.kind === 'member' && o.offRole)).toBe(true)
+  })
+
+  it('12/12: a lane with a trial only is empty by default; any roster player can be picked there, off-role', () => {
+    const slots = laneSlots(members, roster, [trial('t-sup', 'SUPPORT')])
+    expect(slots[4].shown).toBeNull()
+    const picked = laneSlots(members, roster, [], { SUPPORT: memberKey('kaito') })
+    expect(picked[4].shown).toMatchObject({ key: memberKey('kaito'), offRole: true, status: 'starter' })
   })
 
   it('remembers a swap per lane; a lane with only a trial shows it; an empty lane shows nobody', () => {

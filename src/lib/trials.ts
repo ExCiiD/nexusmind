@@ -332,6 +332,13 @@ export interface TrialsApi {
    * scrim, tournament), current season, and its « Moyenne de N parties » sources (docs/contracts/tryouts.md).
    */
   trialsTeamStats: (candidateId: string) => Promise<import('./trialTeamStatsCore').TrialTeamStats>
+  /**
+   * 12/12 (Essais › Comparer): the team stats of 2 to 4 players (trial files, rows of the group's roster) over one
+   * window, the same calculation as trialsTeamStats. Cache only, no Riot call. Same rights as reading the trials.
+   */
+  trialsCompare: (groupId: string, players: import('./trialCompare').ComparePlayerRef[], window: { from: number; to: number }) => Promise<import('./trialCompare').TrialCompareResult>
+  /** 12/12: trialsSoloqGames for a row of the group's roster (a sub, the starter). Errors: NOT_FOUND, NO_RIOT_ACCOUNT. */
+  rosterSoloqGames: (groupId: string, rosterId: string, opts?: { offset?: number; refresh?: boolean }) => Promise<SoloqGamesResult>
 
   /** 29/11: the players the team stats show for me. `roster` is rosterList's answer. */
   statsSelectionGet: (groupId: string) => Promise<string[] | null>

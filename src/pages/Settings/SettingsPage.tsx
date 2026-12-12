@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { CloudAccountCard } from '@/components/Cloud/CloudAccountCard'
@@ -37,9 +37,11 @@ import { YOUTUBE_TERMS_URL } from '@/components/Recording/YoutubeTermsNote'
 import { NotificationPrefsCard } from '@/components/Notifications/NotificationPrefsCard'
 import { RecentNotificationsCard } from '@/components/Notifications/RecentNotificationsCard'
 import './SettingsSpread.css'
+import { MyStaffLinkedAccounts } from '@/components/team/StaffLinkedAccounts'
 
 interface AccountEntry {
   id: string
+  puuid: string
   gameName: string
   tagLine: string
   region: string
@@ -98,7 +100,11 @@ export function SettingsPage() {
 
   // Perf gain 3: the linked accounts through the shared cache (the key the Stats landing page uses).
   const accountsQ = useCachedResource<AccountEntry[]>(ACCOUNTS_KEY, () => window.api.listAccounts() as Promise<AccountEntry[]>)
-  const accounts = accountsQ.data ?? NO_ACCOUNTS
+  // 12/12: the accounts the staff linked to me show as « Relié par le staff » (MyStaffLinkedAccounts), not as accounts
+  // I added myself: their line is replaced, so they are refused there, never deleted like my own.
+  const [staffPuuids, setStaffPuuids] = useState<ReadonlySet<string>>(new Set())
+  const onStaffLoaded = useCallback((p: string[]) => setStaffPuuids(new Set(p)), [])
+  const accounts = useMemo(() => (accountsQ.data ?? NO_ACCOUNTS).filter((a) => !staffPuuids.has(a.puuid)), [accountsQ.data, staffPuuids])
   const loadingAccounts = accountsQ.loading
   const setAccounts = accountsQ.set
   // Each account's server (« Auto » or picked by hand), desktop (docs/contracts/account-region.md).
@@ -1014,7 +1020,7 @@ export function SettingsPage() {
             <div className="flex items-center gap-2 text-sm text-hextech-text-dim py-2">
               <Loader2 className="h-4 w-4 animate-spin" />
             </div>
-          ) : accounts.length === 0 ? (
+          ) : accounts.length === 0 && staffPuuids.size === 0 ? (
             <p className="text-sm text-hextech-text-dim">{t('settings.accounts.empty')}</p>
           ) : (
             <div className="space-y-2">
@@ -1072,6 +1078,7 @@ export function SettingsPage() {
               ))}
             </div>
           )}
+          <div className="space-y-2"><MyStaffLinkedAccounts onLoaded={onStaffLoaded} onRefused={() => { void accountsQ.load() }} /></div>
 
           {/* Add form toggle */}
           {!showAddForm ? (

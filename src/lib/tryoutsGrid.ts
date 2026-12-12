@@ -2,29 +2,38 @@ import type { TrialEvaluation, TrialRole } from './trials'
 
 /**
  * Per-lane evaluation grid of the tryouts (DECISIONS 29/11, docs/contracts/tryouts.md § Grille d'évaluation par lane):
- * three fixed families, ten criteria per lane, each noted 1 to 5. The stored `criterion` is the stable key
+ * four fixed families, fourteen criteria per lane, each noted 1 to 5 (12/12: « Communication » added for every role). The stored `criterion` is the stable key
  * (`technical.mechanics`); a free criterion (typed text, not a key) stays possible. LoL jargon stays in English in
  * both languages, so the labels live here and not in the locale files.
  */
-export const FAMILIES = ['technical', 'tactical', 'mental'] as const
+export const FAMILIES = ['technical', 'tactical', 'mental', 'communication'] as const
 export type Family = (typeof FAMILIES)[number]
 
-/** The ten slots, shared by every lane; the label depends on the lane. */
+/** The fourteen slots, shared by every lane; the label depends on the lane (communication: the same for every lane). */
 export const GRID_SLOTS = [
   'technical.mechanics', 'technical.abilities', 'technical.teamfights',
   'tactical.angles', 'tactical.lane', 'tactical.tempo', 'tactical.vision',
   'mental.focus', 'mental.low', 'mental.high',
+  'communication.theory', 'communication.ingame', 'communication.flow', 'communication.shotcalling',
 ] as const
 export type GridKey = (typeof GRID_SLOTS)[number]
 
 const MENTAL = ['Low resource gameplay', 'High resource gameplay'] as const
 
+/** 12/12 (user decision): the same four communication criteria for every role. */
+const COMMUNICATION = [
+  'Connaissance théorique',
+  'Communication des connaissances in game',
+  "Flux d'informations (infos utiles / clarté / débit)",
+  "Prise vocale d'initiative / shotcalling",
+] as const
+
 const LABELS: Record<TrialRole, readonly [string, string, string, string, string, string, string, string]> = {
   TOP: ['Mechanics (spacing, reaction time)', 'Ability usage & skillshot accuracy', 'Teamfight phases', 'Engage angles / threat analysis', 'Lane matchups / jungle pathing', 'Map position / lane assignments / tempo', 'Fog usage + vision', 'Concentration'],
-  JUNGLE: ['Mechanics (clear speed, kiting camps)', 'Smite & objective control', 'Teamfight phases', 'Gank angles / lane priority read', 'Jungle pathing / jungle tracking', 'Objective setup / tempo', 'Fog usage + vision / counter-jungle', 'Concentration / shotcalling'],
+  JUNGLE: ['Mechanics (clear speed, kiting camps)', 'Smite & objective control', 'Teamfight phases', 'Gank angles / lane priority read', 'Jungle pathing / jungle tracking', 'Objective setup / tempo', 'Fog usage + vision / counter-jungle', 'Concentration'],
   MID: ['Mechanics (spacing, trades)', 'Ability usage & skillshot accuracy', 'Teamfight phases', 'Lane matchups / prio', 'Roams / side-lane timing', 'Map position / tempo', 'Fog usage + vision', 'Concentration'],
   ADC: ['Mechanics (kiting, spacing, last hit)', 'Ability usage & positioning in fights', 'Teamfight phases', 'Lane matchups / 2v2 with support', 'Wave management / side-lane farming', 'Map position / tempo', 'Fog usage + vision (safe farming)', 'Concentration'],
-  SUPPORT: ['Mechanics (spacing, reaction time, peel)', 'Ability usage & engage/skillshot accuracy', 'Teamfight phases', 'Engage angles / threat analysis', '2v2 lane / roam timing', 'Map position / tempo', 'Vision control (wards, sweep, denial)', 'Concentration / communication'],
+  SUPPORT: ['Mechanics (spacing, reaction time, peel)', 'Ability usage & engage/skillshot accuracy', 'Teamfight phases', 'Engage angles / threat analysis', '2v2 lane / roam timing', 'Map position / tempo', 'Vision control (wards, sweep, denial)', 'Concentration'],
 }
 
 export interface GridCriterion { key: GridKey; family: Family; label: string }
@@ -32,7 +41,7 @@ export interface GridCriterion { key: GridKey; family: Family; label: string }
 /** The grid of a lane (the top's grid without a target role). */
 export function gridFor(role: TrialRole | null | undefined): GridCriterion[] {
   const l = LABELS[role ?? 'TOP']
-  const labels = [l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], MENTAL[0], MENTAL[1]]
+  const labels = [l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], MENTAL[0], MENTAL[1], ...COMMUNICATION]
   return GRID_SLOTS.map((key, i) => ({ key, family: key.split('.')[0] as Family, label: labels[i] }))
 }
 
@@ -87,7 +96,7 @@ export interface GridSummary {
 
 /** Family averages and the general average over the grid criteria; an unrated criterion is not counted. */
 export function summarize(evals: readonly TrialEvaluation[]): GridSummary {
-  const per: Record<Family, number[]> = { technical: [], tactical: [], mental: [] }
+  const per: Record<Family, number[]> = { technical: [], tactical: [], mental: [], communication: [] }
   const all: number[] = []
   let weakest: GridSummary['weakest'] = null
   const free: TrialEvaluation[] = []
@@ -100,5 +109,5 @@ export function summarize(evals: readonly TrialEvaluation[]): GridSummary {
     all.push(mean)
     if (!weakest || mean < weakest.score) weakest = { key: c, score: Math.round(mean * 10) / 10 }
   }
-  return { byFamily: { technical: avg(per.technical), tactical: avg(per.tactical), mental: avg(per.mental) }, overall: avg(all), weakest, free, rated: all.length }
+  return { byFamily: { technical: avg(per.technical), tactical: avg(per.tactical), mental: avg(per.mental), communication: avg(per.communication) }, overall: avg(all), weakest, free, rated: all.length }
 }

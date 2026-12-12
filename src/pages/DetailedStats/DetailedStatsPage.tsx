@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildMatchSource } from '@/lib/statsExport/sources/screens'
+import { championDisplayName } from '@/lib/championDisplay'
+import { useUserStore } from '@/store/useUserStore'
 import { GameIcon, GameIconLabel } from '@/components/GameIcon'
 import { ChampName } from '@/components/ChampName'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -21,7 +25,8 @@ import { PartialBadge, PartialNote } from '@/components/ui/partial-badge'
 type StatsTab = 'laning' | 'combat' | 'vision'
 
 export function DetailedStatsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const user = useUserStore((st) => st.user)
   const { matchId } = useParams<{ matchId: string }>()
   const navigate = useNavigate()
   const [compareOpponent, setCompareOpponent] = useState(false)
@@ -141,6 +146,8 @@ export function DetailedStatsPage() {
               )}
             </Button>
           )}
+          {/* Export des stats (12/12): this game's measures, the last button of the tab row. */}
+          <ExportMenu source={buildMatchSource(stats, user?.summonerName || user?.displayName || '', t, exportLang(i18n.language), championDisplayName)} />
         </div>
       </div>
 

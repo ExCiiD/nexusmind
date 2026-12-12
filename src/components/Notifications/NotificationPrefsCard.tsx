@@ -47,7 +47,7 @@ function HourField({ value, onChange, label, invalidText }: { value: string | nu
 
 /** Final check 10/12 (F6): the 31 types in 4 families, so the list reads by subject instead of one long wrap. */
 const FAMILIES: Array<{ id: 'coaching' | 'planning' | 'tournaments' | 'wellbeing'; types: NotificationType[] }> = [
-  { id: 'coaching', types: ['review_comment', 'mention', 'review_pending', 'objective_assigned', 'objective_overdue', 'task_assigned', 'review_shared', 'review_coach_note', 'player_inactive', 'dev_plan_period_ending'] },
+  { id: 'coaching', types: ['review_comment', 'mention', 'review_pending', 'objective_assigned', 'objective_overdue', 'task_assigned', 'review_shared', 'review_coach_note', 'staff_account_linked', 'player_inactive', 'dev_plan_period_ending'] },
   { id: 'planning', types: ['scrim_created', 'scrim_updated', 'scrim_reminder_24h', 'scrim_reminder_1h', 'scrim_low_availability', 'scrim_availability_missing', 'calendar_event_request', 'event_confirmed', 'event_declined', 'event_response_reminder', 'event_request_accepted', 'event_request_declined'] },
   { id: 'tournaments', types: ['tournament_week_reminder', 'tournament_result_question'] },
   { id: 'wellbeing', types: ['wellbeing_alert', 'weekly_load_alert', 'wellbeing_low_suggestion', 'wellbeing_event_at_risk', 'wellbeing_recovery_check', 'wellbeing_scrim_cancel_planned', 'wellbeing_sub_needed', 'wellbeing_event_cleared', 'wellbeing_scrim_auto_cancelled'] },

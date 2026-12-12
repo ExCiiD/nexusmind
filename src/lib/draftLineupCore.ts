@@ -1,12 +1,15 @@
 /**
  * Draft Sim · the lineup (DECISIONS 02/12; statuses: docs/contracts/player-status.md). One player per lane, picked among
- * the lane's players (starters, subs, trial players). Default, like the Champion Pool row: the lane's first starter,
- * else its first sub, else its first trial player, so the draft has five players without a click (Chief 02/12). The pools, threats and role
+ * the lane's players (starters, subs, trial players). 12/12: the roster is rosterCore's (one roster on every
+ * screen); default = the lane's starter, else its sub; a trial or another lane's player only when the staff picks them. The pools, threats and role
  * guesses of the simulation read the picked players. Pure: the page feeds it the team roster (members' lanes), the
  * group roster (statuses, guests' lanes) and the active trial candidates (trial pools).
  */
 
-import { fullerRiotId, samePerson, type PersonKeys } from './personMatch'
+import type { TeamMember } from './ipc'
+import type { RosterEntry, TrialCandidate } from './trials'
+import { fullerRiotId } from './personMatch'
+import { buildRoster, playersOfLane, type RosterInputs, type RosterPlayer } from './rosterCore'
 
 export type DraftLane = 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUPPORT'
 export const DRAFT_LANES: readonly DraftLane[] = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT']
@@ -40,12 +43,11 @@ export interface LineupRosterInput {
   roles: readonly string[]
   trialId?: string | null
 }
-export interface LineupTrialInput { id: string; displayName: string; role: string; guestId?: string | null }
+export interface LineupTrialInput { id: string; displayName: string; role: string; guestId?: string | null; userId?: string | null; status?: string }
 
 /** A lane's saved pick: a candidate key. */
 export type Lineup = Partial<Record<DraftLane, string>>
 
-const STATUS_RANK: Record<LaneStatus, number> = { starter: 0, sub: 1, trial: 2 }
 const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
 
 export function laneOf(role: string | null | undefined): DraftLane | null {
@@ -56,26 +58,11 @@ export function laneOf(role: string | null | undefined): DraftLane | null {
   return (DRAFT_LANES as readonly string[]).includes(r) ? (r as DraftLane) : null
 }
 
-/** The contract's rule: an open trial wins, then starter, then sub; staff who do not play → null. */
-function statusOfEntry(e: LineupRosterInput): LaneStatus | null {
-  if (e.status !== undefined) return e.status
-  if (e.roles.includes('tryout')) return 'trial'
-  if (e.roles.includes('starter')) return 'starter'
-  if (e.roles.includes('sub')) return 'sub'
-  return null
-}
-
-function rosterEntryOf(m: LineupMemberInput, roster: readonly LineupRosterInput[]): LineupRosterInput | undefined {
-  const riotId = m.ign && m.tagLine ? norm(`${m.ign}#${m.tagLine}`) : ''
-  return (m.puuid ? roster.find((r) => r.puuid === m.puuid) : undefined)
-    ?? (riotId ? roster.find((r) => norm(r.riotId) === riotId) : undefined)
-    ?? roster.find((r) => norm(r.displayName) === norm(m.displayName))
-}
-
 /**
- * Every lane's players, starters first, then subs, then trial players; each person once (02/12: a trial player is a
- * team member, a roster line and a trial file at once): the member keeps the pool, the trial file joins it, the label
- * is the fullest Riot ID.
+ * Every lane's players (12/12, DECISIONS « Un seul roster partout »: rosterCore's roster, the same on every screen):
+ * the lane's starter, its subs, its trial players; then every other player of the roster, marked off-role, those
+ * who also play the lane first (11/12), so the staff can draft with anyone (12/12, the user: « je veux pouvoir faire
+ * des drafts avec des personnes différentes »). Each person once; a trial player's file joins their member line.
  */
 export function buildLaneCandidates(
   members: readonly LineupMemberInput[],
@@ -83,69 +70,45 @@ export function buildLaneCandidates(
   trials: readonly LineupTrialInput[],
   /** 11/12: the lanes a member also plays (src/lib/poolRolesCore.ts extraLanesOf); listed there after the lane's own players. */
   extraLanes: (m: LineupMemberInput) => readonly DraftLane[] = () => [],
+  /** 12/12: the lane on a player's profile, for a player with no lane set by the staff (rosterCore rule 2). */
+  profileLaneOf?: RosterInputs['profileLaneOf'],
 ): Record<DraftLane, LaneCandidate[]> {
+  const r = buildRoster({
+    entries: roster.map((e) => ({ ...e, userId: e.userId ?? null, guestId: e.guestId ?? null, displayName: e.displayName ?? e.riotId ?? '', lane: e.lane ?? null, trialId: e.trialId ?? null, status: e.status ?? null, roles: e.roles })) as unknown as RosterEntry[],
+    teamMembers: members.map((m) => ({ id: m.id, teamId: '', displayName: m.displayName, role: m.role, ign: m.ign ?? null, tagLine: m.tagLine ?? null, puuid: m.puuid ?? null })) as TeamMember[],
+    trials: trials.map((c) => ({ id: c.id, displayName: c.displayName, role: c.role, guestId: c.guestId ?? null, guest: null, userId: c.userId ?? null, status: c.status ?? 'trialing' })) as unknown as TrialCandidate[],
+    profileLaneOf,
+  })
+  const memberById = new Map(members.map((m) => [m.id, m]))
+  const candidateOf = (p: RosterPlayer, lane: DraftLane, offRole: boolean): LaneCandidate => ({
+    key: p.teamMemberId ? `m:${p.teamMemberId}` : p.trialId && p.id.startsWith('t:') ? `t:${p.trialId}` : `g:${p.guestId ?? p.userId ?? norm(p.name)}`,
+    // A member who is also a trial file reads by their full Riot ID (one person, 02/12); a plain member by their name.
+    name: p.teamMemberId ? (p.trialId && p.isTrial ? fullerRiotId(p.keys.riotId, memberById.get(p.teamMemberId)?.displayName) : memberById.get(p.teamMemberId)?.displayName) || p.name : p.name, lane, status: p.status, memberId: p.teamMemberId, trialId: p.trialId, ...(offRole ? { offRole: true } : {}),
+  })
   const out = Object.fromEntries(DRAFT_LANES.map((l) => [l, [] as LaneCandidate[]])) as Record<DraftLane, LaneCandidate[]>
-  const used = new Set<LineupRosterInput>()
-  const trialIds = new Set<string>()
-  const seen: Array<{ c: LaneCandidate; keys: PersonKeys }> = []
-  const find = (keys: PersonKeys) => seen.find((x) => samePerson(x.keys, keys))
-  const add = (c: LaneCandidate, keys: PersonKeys) => { out[c.lane].push(c); seen.push({ c, keys }) }
-  for (const m of members) {
-    const lane = laneOf(m.role)
-    if (!lane) continue
-    const entry = rosterEntryOf(m, roster)
-    if (entry) used.add(entry)
-    // No group roster (a team without a group): the team's players count as starters. In a group, a player the
-    // roster does not know is a sub, never a starter by default.
-    const status = entry ? statusOfEntry(entry) : roster.length === 0 ? 'starter' : 'sub'
-    if (!status) continue
-    const keys: PersonKeys = { guestId: entry?.guestId ?? null, puuid: m.puuid ?? entry?.puuid ?? null, riotId: (m.ign && m.tagLine ? `${m.ign}#${m.tagLine}` : null) ?? entry?.riotId ?? null, name: m.displayName }
-    if (find(keys)) continue
-    add({ key: `m:${m.id}`, name: m.displayName, lane, status, memberId: m.id, trialId: entry?.trialId ?? null }, keys)
-  }
-  for (const e of roster) {
-    if (used.has(e)) continue
-    const lane = laneOf(e.lane)
-    const status = statusOfEntry(e)
-    if (!lane || !status) continue
-    const trial = trials.find((c) => (e.trialId && c.id === e.trialId) || (e.guestId && c.guestId === e.guestId))
-    if (trial) trialIds.add(trial.id)
-    const keys: PersonKeys = { guestId: e.guestId ?? null, puuid: e.puuid, riotId: e.riotId, name: e.displayName }
-    const same = find(keys)
-    // The same person already listed (a member): the trial file joins them, the label takes the full Riot ID.
-    if (same) { same.c.trialId ??= trial?.id ?? e.trialId ?? null; same.c.name = fullerRiotId(e.riotId, same.c.name) ?? same.c.name; continue }
-    add({ key: `g:${e.guestId ?? e.userId ?? norm(e.displayName)}`, name: e.displayName ?? e.riotId ?? '?', lane, status, memberId: null, trialId: trial?.id ?? e.trialId ?? null }, keys)
-  }
-  for (const c of trials) {
-    const lane = laneOf(c.role)
-    if (!lane || trialIds.has(c.id)) continue
-    const keys: PersonKeys = { guestId: c.guestId ?? null, name: c.displayName }
-    const same = find(keys)
-    if (same) { same.c.trialId ??= c.id; continue }
-    add({ key: `t:${c.id}`, name: c.displayName, lane, status: 'trial', memberId: null, trialId: c.id }, keys)
-  }
-  for (const lane of DRAFT_LANES) out[lane].sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.name.localeCompare(b.name))
-  // 11/12: the members of other lanes who also play this one, after its own players (never picked by default).
-  for (const m of members) {
-    const main = laneOf(m.role)
-    const own = out[main ?? 'TOP'].find((c) => c.key === `m:${m.id}`)
-    if (!main || !own) continue
-    for (const lane of extraLanes(m)) {
-      if (lane === main || out[lane].some((c) => c.key === own.key)) continue
-      out[lane].push({ ...own, lane, offRole: true })
+  for (const line of r.lanes) {
+    const lane = line.lane as DraftLane
+    out[lane] = playersOfLane(line).map((p) => candidateOf(p, lane, false))
+    const others = r.players.filter((p) => p.lane !== lane)
+    const plays = (p: RosterPlayer) => { const m = p.teamMemberId ? memberById.get(p.teamMemberId) : undefined; return !!m && extraLanes(m).includes(lane) }
+    for (const p of [...others.filter(plays), ...others.filter((p) => !plays(p))]) {
+      const c = candidateOf(p, lane, true)
+      if (!out[lane].some((x) => x.key === c.key)) out[lane].push(c)
     }
   }
   return out
 }
 
-/** The picked players: a saved pick when that player is still a candidate of the lane, else the lane's first (starter → sub → trial); null only for a lane with nobody. */
+/**
+ * The picked players: the staff's saved pick when that player is still in the roster, else the lane's starter, else
+ * its sub; a lane with a trial only, or nobody, stays empty (rosterCore rule 4: a trial is placed by the staff only).
+ */
 export function resolveLineup(candidates: Record<DraftLane, LaneCandidate[]>, saved: Lineup | null | undefined): Record<DraftLane, LaneCandidate | null> {
   return Object.fromEntries(DRAFT_LANES.map((lane) => {
     const list = candidates[lane]
     const s = saved?.[lane]
     const kept = s ? list.find((c) => c.key === s) : undefined
-    // A player of another lane only when picked: an empty lane stays empty.
-    return [lane, kept ?? list.find((c) => !c.offRole) ?? null]
+    return [lane, kept ?? list.find((c) => !c.offRole && c.status === 'starter') ?? list.find((c) => !c.offRole && c.status === 'sub') ?? null]
   })) as Record<DraftLane, LaneCandidate | null>
 }
 

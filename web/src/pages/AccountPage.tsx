@@ -17,6 +17,7 @@ import { DownloadButton } from '../DownloadButton'
 import { WellbeingPrivacyCard } from '@/components/Wellbeing/WellbeingPrivacyCard'
 import { NotificationPrefsCard } from '@/components/Notifications/NotificationPrefsCard'
 import { RiotLegalNotice } from '@/components/legal/RiotLegalNotice'
+import { MyStaffLinkedAccounts } from '@/components/team/StaffLinkedAccounts'
 
 type TabId = 'account' | 'notifications' | 'privacy' | 'discord'
 const TAB_IDS: readonly TabId[] = ['account', 'notifications', 'privacy', 'discord']
@@ -63,6 +64,8 @@ export function AccountPage() {
               <OwnerHandoverNotice />
             </CardContent>
           </Card>
+          {/* 12/12: the accounts the staff linked to me (« Ce n'est pas mon compte »); nothing without one. */}
+          <div className="space-y-2"><MyStaffLinkedAccounts title /></div>
           <AccessInvitesCard webUrl={window.location.origin} />
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">

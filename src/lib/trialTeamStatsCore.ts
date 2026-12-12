@@ -27,6 +27,8 @@ export interface StatsIdentity {
 export interface TrialTeamPlayer extends StatsIdentity {
   /** The id the row gets (RosterEntry key, or the trial file id). */
   id: string
+  /** 12/12: the accounts the staff linked to this player (comptes reliés), counted as them. */
+  alts?: StatsIdentity[]
 }
 
 export interface CustomGameRow { durationSec: number; participantsJson: string; gameType: string; gameDate?: string | Date | null }
@@ -171,20 +173,22 @@ export function trialTeamStats(
 ): TrialTeamStats {
   const now = opts.now ?? Date.now()
   const window = opts.window ?? { from: Date.UTC(new Date(now).getUTCFullYear(), 0, 1), to: now + 1 }
-  const games = gamesOf([player], own, window)
-  const stats = rowOf(player.id, player.displayName, [player], games)
+  const who: StatsIdentity[] = [player, ...(player.alts ?? [])]
+  const games = gamesOf(who, own, window)
+  const stats = rowOf(player.id, player.displayName, who, games)
   const sources = zero()
   const sourceWins = zero()
   const perGame: PerGameRow[] = []
   for (const g of games) {
-    const values = rowOf(player.id, player.displayName, [player], [g])
+    const values = rowOf(player.id, player.displayName, who, [g])
     if (!values) continue
     sources[g.source]++
     if (values.wins > 0) sourceWins[g.source]++
     perGame.push({ matchId: g.key, playedAt: g.playedAt, source: g.source, win: values.wins > 0, durationSec: g.durationSec, values })
   }
 
-  const roster = (opts.roster ?? []).filter((r) => r.puuid !== player.puuid || !player.puuid)
+  const mine = new Set(who.map((x) => x.puuid).filter(Boolean))
+  const roster = (opts.roster ?? []).filter((r) => !r.puuid || !mine.has(r.puuid))
   const rosterGames = opts.rosterGames ?? { riot: [], customs: [] }
   const role = opts.role ?? null
   let reference: TrialReference = { kind: 'none', role, displayName: null, players: 0, games: 0, stats: null, avgDurationSec: null, window: null }

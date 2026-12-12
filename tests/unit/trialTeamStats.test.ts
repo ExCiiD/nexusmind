@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { REFERENCE_MIN_GAMES, trialTeamStats, type TeamRosterRef } from '../../src/lib/trialTeamStatsCore'
-import { loadTrialTeamStats, trialWindow } from '../../src/lib/trialTeamStatsData'
+import { linkedIdentities, loadTrialCompare, loadTrialTeamStats, trialWindow } from '../../src/lib/trialTeamStatsData'
 import { resetLobbyFormCacheForTests } from '../../src/lib/lobbyFormData'
 import { aggregateMatchLike, matchLikeFromRiot } from '../../src/lib/scoutingCore'
 
@@ -146,7 +146,42 @@ describe('loadTrialTeamStats', () => {
     expect(out.perGame).toHaveLength(1)
   })
 
+  it('Comparer (12/12): one window for everyone, one bodies call, files I cannot read and unknown roster rows left out', async () => {
+    const inside = body(440, at(20))
+    const outside = body(440, at(2))
+    const sb = sbWith({
+      'trial_candidates[]': [{ id: 'c1', user_id: null, guest_id: 'gu1', display_name: 'Talon' }],
+      'group_guest_players[]': [{ id: 'gu1', display_name: 'Talon', game_name: 'Talon', puuid: P('t'), puuid_status: 'verified' }],
+      'group_guest_games[]': [{ guest_id: 'gu1', match_id: 'EUW1_1' }, { guest_id: 'gu1', match_id: 'EUW1_2' }],
+      'group_members[]': [], team_rosters: [], team_scouting: [], team_custom_games: [],
+    })
+    const bodies = vi.fn(async () => new Map<string, unknown>([['EUW1_1', inside], ['EUW1_2', outside]]))
+    const window = { from: Date.UTC(2026, 10, 15), to: NOW }
+    const out = await loadTrialCompare(sb, 'g1', [{ kind: 'trial', candidateId: 'c1' }, { kind: 'trial', candidateId: 'hidden' }, { kind: 'roster', rosterId: 'gone' }], window,
+      { bodies, lobby: { listIds: vi.fn(async () => []), bodies: vi.fn(async () => new Map()) }, now: () => NOW })
+    expect(bodies).toHaveBeenCalledTimes(1)
+    expect(out.window).toEqual(window)
+    expect(out.players).toHaveLength(1)
+    expect(out.players[0]).toMatchObject({ key: 't:c1', displayName: 'Talon', games: 1, sources: { flex: 1, scrim: 0, tournament: 0 } })
+  })
+
   it('NOT_FOUND when RLS hides the trial file (a player)', async () => {
     await expect(loadTrialTeamStats(sbWith({}), 'c1', { bodies: vi.fn(), lobby: { listIds: vi.fn(), bodies: vi.fn() } })).rejects.toThrow('NOT_FOUND')
+  })
+})
+
+describe('comptes reliés par le staff (12/12)', () => {
+  beforeEach(() => { n = 0 })
+  it('a game played on a linked account counts as the player', () => {
+    const onAlt = body(440, at(21), { puuid: P('z') })
+    const own = body(440, at(20))
+    const out = trialTeamStats({ ...player, alts: [{ puuid: P('z'), ign: 'Smurf', displayName: 'Talon' }] }, { riot: [own, onAlt], customs: [] }, { window: WINDOW, now: NOW })
+    expect(out.games).toBe(2)
+    expect(trialTeamStats(player, { riot: [own, onAlt], customs: [] }, { window: WINDOW, now: NOW }).games).toBe(1)
+  })
+  it('linkedIdentities: verified links of the guest and the member, the own account left out', () => {
+    const link = (puuid: string | null, o: Record<string, unknown>) => ({ id: puuid ?? 'x', groupId: 'g', targetUserId: null, targetGuestId: null, gameName: 'Smurf', tagLine: 'EUW', platform: 'EUW1', puuid, status: 'verified', source: 'riot_id', sourceSessionId: null, linkedBy: null, linkedAt: '', ...o }) as never
+    const links = [link(P('z'), { targetGuestId: 'gu1' }), link(P('y'), { targetUserId: 'u1' }), link(P('w'), { targetUserId: 'u1', status: 'pending' }), link(P('t'), { targetGuestId: 'gu1' })]
+    expect(linkedIdentities(links, [{ guestId: 'gu1' }, { userId: 'u1' }], 'Talon', P('t')).map((i) => i.puuid)).toEqual([P('z'), P('y')])
   })
 })

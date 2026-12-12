@@ -8,6 +8,8 @@ import { useToast } from '@/hooks/useToast'
 import { championDisplayName } from '@/lib/championDisplay'
 import { getChampionRoles } from '@/lib/championRoles'
 import type { Team } from '@/lib/ipc'
+import { useGroupRoster } from '@/hooks/useGroupRoster'
+import { playerOfTeamMember, type Roster } from '@/lib/rosterCore'
 import {
   ANSWER_KINDS, LIBRARY_LIMITS, answersProblem, type AnswerKind, type DraftAnswer, type DraftThreat,
 } from '@/lib/draftLibraryCore'
@@ -24,13 +26,23 @@ const laneOf = (role: string | null | undefined): Lane | null => {
 }
 const mainLane = (champion: string): Lane | null => laneOf(getChampionRoles(champion)[0])
 
-/** The team's players with their pool (champion keys, best first), from the group's team (Champion Pool). */
-function teamPools(team: Team | null): Array<{ name: string; lane: Lane | null; pool: string[] }> {
-  return (team?.members ?? []).map((m) => ({
-    name: m.displayName || m.ign || '',
-    lane: laneOf(m.role),
-    pool: [...(m.champPool ?? [])].sort((a, b) => (b.masteryPoints ?? 0) - (a.masteryPoints ?? 0)).map((e) => e.championKey),
-  }))
+/**
+ * The team's players with their pool (champion keys, best first), from the group's team (Champion Pool). 12/12
+ * (DECISIONS « Un seul roster partout »): the lane and the order are the roster's (rosterCore): starter, sub, then
+ * trial of each lane, so a lane's player is its starter; a team line the roster does not know is left out.
+ */
+const STATUS_RANK = { starter: 0, sub: 1, trial: 2 } as const
+function teamPools(team: Team | null, roster: Roster): Array<{ name: string; lane: Lane | null; pool: string[] }> {
+  const known = roster.players.length > 0
+  return (team?.members ?? [])
+    .map((m) => ({ m, p: playerOfTeamMember(roster, m.id) }))
+    .filter(({ p }) => !known || p)
+    .sort((a, b) => (a.p ? STATUS_RANK[a.p.status] : 3) - (b.p ? STATUS_RANK[b.p.status] : 3))
+    .map(({ m, p }) => ({
+      name: m.displayName || m.ign || '',
+      lane: known ? laneOf(p?.lane) : laneOf(m.role),
+      pool: [...(m.champPool ?? [])].sort((a, b) => (b.masteryPoints ?? 0) - (a.masteryPoints ?? 0)).map((e) => e.championKey),
+    }))
 }
 
 /**
@@ -62,7 +74,8 @@ export function DraftAnswersSection({ groupId, team }: { groupId: string; team: 
   const threats = useMemo(() => (state.kind === 'ready' ? state.lib.threats : []), [state])
   const threat = threats.find((x) => x.champion === threatSel) ?? threats[0] ?? null
   const answer = threat?.answers.find((a) => a.champion === answerSel) ?? threat?.answers[0] ?? null
-  const pools = useMemo(() => teamPools(team), [team])
+  const roster = useGroupRoster(groupId, team?.members)
+  const pools = useMemo(() => teamPools(team, roster), [team, roster])
 
   const failed = (err: unknown) => {
     const conflict = /DRAFT_LIBRARY_CONFLICT/.test(err instanceof Error ? err.message : String(err))

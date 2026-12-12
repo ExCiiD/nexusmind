@@ -30,26 +30,31 @@ describe('draft lineup', () => {
     expect(laneOf('FILL')).toBeNull()
   })
 
-  it('lists every player once: starters, subs, then trial players; guests by their lane; no staff', () => {
+  it('lists every player once (12/12: rosterCore): own players of the lane first, then the others off-role; no staff', () => {
     const c = buildLaneCandidates(members, roster, trials)
-    expect(c.TOP.map((x) => [x.name, x.status])).toEqual([['Kaito', 'starter'], ['Mira', 'sub'], ['Brisk#EUW', 'trial']])
-    expect(c.MID.map((x) => x.key)).toEqual(['m:c'])
-    expect(c.SUPPORT).toEqual([{ key: 'g:g1', name: 'Gridouu', lane: 'SUPPORT', status: 'trial', memberId: null, trialId: 't9' }])
-    // In a group, a member the roster does not know is a sub, never a starter.
-    expect(c.ADC[0]).toMatchObject({ name: 'Rook', status: 'sub' })
+    const own = (l: keyof typeof c) => c[l].filter((x) => !x.offRole)
+    expect(own('TOP').map((x) => [x.name, x.status])).toEqual([['Kaito', 'starter'], ['Mira', 'sub'], ['Brisk#EUW', 'trial']])
+    expect(own('MID').map((x) => x.key)).toEqual(['m:c'])
+    expect(own('SUPPORT')).toEqual([{ key: 'g:g1', name: 'Gridouu', lane: 'SUPPORT', status: 'trial', memberId: null, trialId: 't9' }])
+    // Every other player can be picked on a lane (12/12: drafts with different people), marked off-role.
+    expect(c.SUPPORT.filter((x) => x.offRole).map((x) => x.name)).toContain('Kaito')
+    // In a group, a team line the roster does not know is no player; the staff is none either.
+    expect(c.ADC.filter((x) => !x.offRole)).toEqual([])
+    expect(Object.values(c).flat().map((x) => x.name)).not.toContain('Coach')
     // Without a group roster, the team's players are its starters.
-    expect(buildLaneCandidates(members, [], [])).toMatchObject({ ADC: [{ name: 'Rook', status: 'starter' }] })
+    expect(buildLaneCandidates(members, [], []).ADC[0]).toMatchObject({ name: 'Rook', status: 'starter' })
   })
 
-  it('preselects the starter, else the first sub, else the first trial player; keeps a saved pick', () => {
+  it('preselects the starter, else the sub; a lane with a trial only stays empty; keeps any saved pick', () => {
     const c = buildLaneCandidates(members, roster, trials)
     const def = resolveLineup(c, null)
     expect(def.TOP?.name).toBe('Kaito')
-    expect(def.JUNGLE?.name).toBe('Vexa') // no starter: the first sub
-    expect(def.SUPPORT?.name).toBe('Gridouu') // no starter, no sub: the first trial player
-    expect(resolveLineup(buildLaneCandidates([], roster, []), null).TOP).toBeNull() // nobody in the lane
+    expect(def.JUNGLE?.name).toBe('Vexa') // no starter: the sub
+    expect(def.SUPPORT).toBeNull() // a trial is placed by the staff only
+    expect(def.ADC).toBeNull() // nobody in the lane: nobody from another lane
+    expect(resolveLineup(c, { SUPPORT: 'g:g1' }).SUPPORT?.name).toBe('Gridouu')
+    expect(resolveLineup(c, { SUPPORT: 'm:b' }).SUPPORT).toMatchObject({ name: 'Mira', offRole: true })
     expect(resolveLineup(c, { TOP: 't:t1', JUNGLE: 'm:e' }).TOP?.name).toBe('Brisk#EUW')
-    expect(resolveLineup(c, { JUNGLE: 'm:e' }).JUNGLE?.name).toBe('Vexa')
     expect(resolveLineup(c, { TOP: 'm:gone' }).TOP?.name).toBe('Kaito')
   })
 

@@ -9,6 +9,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MemberAccount } from './memberMatch'
+import { guestOwnerId, listGroupStaffLinks, staffLinkAccountsByOwner, type StaffLinkedAccount } from './staffLinkedAccountsCore'
 
 const fold = (s: string | null | undefined) => (s ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 const keyOf = (name: string | null | undefined, tag: string | null | undefined) => {
@@ -59,23 +60,40 @@ export async function syncMyLinkedAccounts(sb: SupabaseClient, uid: string, loca
 export interface AccountOwner { userId: string; puuid: string | null; riotId: string | null; accounts: MemberAccount[] }
 
 /**
- * The group's members with their VERIFIED linked accounts (unverified, not_found or conflict rows are never used: a
- * declared account proves nothing). Members without any are left out. Empty before the migration.
+ * The group's players with their VERIFIED linked accounts (unverified, not_found or conflict rows are never used: a
+ * declared account proves nothing). Players without any are left out. Empty before the migrations.
+ * 12/12: also the accounts the STAFF linked (group_staff_linked_accounts, staffLinkedAccountsCore): a member's under
+ * their user id, a guest's under guest:<id> (sessionRosterCore's key), matched on the guest's verified puuid or Riot ID.
  */
 export async function listGroupLinkedAccounts(sb: SupabaseClient, groupId: string): Promise<AccountOwner[]> {
   const { data: members, error: mErr } = await sb.from('group_members').select('user_id, riot_id, puuid, puuid_status').eq('group_id', groupId)
   if (mErr || !members?.length) return []
   const ids = (members as Array<{ user_id: string }>).map((m) => m.user_id)
-  const { data, error } = await sb.from('member_riot_accounts').select('user_id, game_name, tag_line, puuid')
-    .in('user_id', ids).eq('puuid_status', 'verified')
-  if (error || !data?.length) return []
+  const [own, staff, guestsRes] = await Promise.all([
+    sb.from('member_riot_accounts').select('user_id, game_name, tag_line, puuid').in('user_id', ids).eq('puuid_status', 'verified'),
+    listGroupStaffLinks(sb, groupId).catch(() => [] as StaffLinkedAccount[]),
+    // Best effort: without guests (or before the tryouts migration) the members' accounts still count.
+    (async () => { try { return await sb.from('group_guest_players').select('id, game_name, tag_line, puuid, puuid_status, merged_user_id').eq('group_id', groupId) } catch { return { data: [], error: null } } })(),
+  ])
   const byUser = new Map<string, MemberAccount[]>()
-  for (const r of data as Array<{ user_id: string; game_name: string; tag_line: string; puuid: string | null }>) {
+  for (const r of (own.error ? [] : own.data ?? []) as Array<{ user_id: string; game_name: string; tag_line: string; puuid: string | null }>) {
     byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), { puuid: r.puuid, gameName: r.game_name, tagLine: r.tag_line }])
   }
-  return (members as Array<{ user_id: string; riot_id: string | null; puuid: string | null; puuid_status: string | null }>)
+  const guests = (guestsRes.error ? [] : (guestsRes.data as unknown[] | null) ?? []) as Array<{ id: string; game_name: string; tag_line: string; puuid: string | null; puuid_status: string | null; merged_user_id: string | null }>
+  for (const [owner, accounts] of staffLinkAccountsByOwner(staff, guests.map((g) => ({ id: g.id, mergedUserId: g.merged_user_id })))) {
+    const have = new Set((byUser.get(owner) ?? []).map((a) => a.puuid))
+    byUser.set(owner, [...(byUser.get(owner) ?? []), ...accounts.filter((a) => !have.has(a.puuid))])
+  }
+  if (!byUser.size) return []
+  const out: AccountOwner[] = (members as Array<{ user_id: string; riot_id: string | null; puuid: string | null; puuid_status: string | null }>)
     .filter((m) => byUser.has(m.user_id))
     .map((m) => ({ userId: m.user_id, puuid: m.puuid_status === 'verified' ? m.puuid : null, riotId: m.riot_id, accounts: byUser.get(m.user_id)! }))
+  for (const g of guests) {
+    const accounts = byUser.get(guestOwnerId(g.id))
+    if (!accounts || g.merged_user_id) continue
+    out.push({ userId: guestOwnerId(g.id), puuid: g.puuid_status === 'verified' ? g.puuid : null, riotId: `${g.game_name}#${g.tag_line}`, accounts })
+  }
+  return out
 }
 
 /**

@@ -170,11 +170,16 @@ async function buildInputs(source: CollectiveSource, from: number, minTogether: 
     const resolved = roster.filter((m): m is CollectiveRosterMember & { puuid: string; region: string } => !!m.puuid && !!m.region)
     const index = new Map<string, Set<string>>()
     const regionOf = new Map<string, string>()
-    await Promise.all(resolved.map(async (m) => {
-      // One player's list failing only drops that player's games.
-      const ids = await listOnce(deps, m.puuid, m.region, sinceSec, now, refresh).catch(() => [] as string[])
-      indexMatchIds(index, m.puuid, ids)
-      for (const id of ids) if (!regionOf.has(id)) regionOf.set(id, m.region)
+    // 12/12: every account of a player (main, own linked accounts, accounts the staff linked) is listed, and the index
+    // counts the PLAYER (row id) once, so a player's smurf brings his flex games and two of his accounts never make two.
+    await Promise.all(resolved.flatMap((m) => {
+      const puuids = [...new Set([m.puuid, ...(m.accounts ?? []).map((a) => a.puuid).filter((p): p is string => !!p)])]
+      return puuids.map(async (puuid) => {
+        // One account's list failing only drops that account's games.
+        const ids = await listOnce(deps, puuid, m.region, sinceSec, now, refresh).catch(() => [] as string[])
+        indexMatchIds(index, m.id, ids)
+        for (const id of ids) if (!regionOf.has(id)) regionOf.set(id, m.region)
+      })
     }))
     const wanted = sharedMatchIds(index, minTogether)
     let done = 0

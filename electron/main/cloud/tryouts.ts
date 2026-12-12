@@ -9,10 +9,11 @@ import { getSupabase, requireSessionUserId } from './supabase'
 import { getPrisma } from '../database'
 import * as core from '../../../src/lib/tryoutsCore'
 import * as trials from '../../../src/lib/trialsCore'
-import { loadSoloqGames, soloqTargetOf } from '../../../src/lib/trialSoloqCore'
+import { loadSoloqGames, soloqTargetOf, soloqTargetOfRoster, type SoloqTarget } from '../../../src/lib/trialSoloqCore'
 import { getMatchIdsPage } from '../riotClient'
 import { getMatchesBulkCached } from '../ipc/team.ipc'
-import { loadTrialTeamStats } from '../../../src/lib/trialTeamStatsData'
+import { loadTrialCompare, loadTrialTeamStats } from '../../../src/lib/trialTeamStatsData'
+import type { ComparePlayerRef } from '../../../src/lib/trialCompare'
 import { lobbyDeps } from '../refonteData'
 import { withRiotPriority } from '../riotPriority'
 import { findGuestsInMatch } from '../../../src/lib/tryoutsLogic'
@@ -145,8 +146,21 @@ async function cachedBodies(ids: string[]): Promise<Map<string, unknown>> {
   return out
 }
 
+/** 12/12 (Essais › Comparer): the players' team stats over one window, MatchCache only (no Riot call). */
+export function trialsCompare(groupId: string, players: ComparePlayerRef[], window: { from: number; to: number }) {
+  return withRiotPriority('interactive', () => loadTrialCompare(getSupabase(), groupId, players, window, { bodies: cachedBodies, lobby: lobbyDeps }))
+}
+
 export async function trialsSoloqGames(candidateId: string, opts: { offset?: number; refresh?: boolean } = {}) {
-  const target = await soloqTargetOf(getSupabase(), candidateId)
+  return soloqPage(await soloqTargetOf(getSupabase(), candidateId), opts)
+}
+
+/** 12/12: the SoloQ page of a row of the group's roster (a sub, the starter). */
+export async function rosterSoloqGames(groupId: string, rosterId: string, opts: { offset?: number; refresh?: boolean } = {}) {
+  return soloqPage(await soloqTargetOfRoster(getSupabase(), groupId, rosterId), opts)
+}
+
+function soloqPage(target: SoloqTarget, opts: { offset?: number; refresh?: boolean }) {
   return loadSoloqGames({
     listIds: (puuid, platform, start, count, sinceSec) => getMatchIdsPage(puuid, platform ?? 'EUW1', 420, sinceSec, start, count),
     bodies: (ids, platform) => getMatchesBulkCached(ids, platform ?? ids[0]?.split('_')[0] ?? 'EUW1'),

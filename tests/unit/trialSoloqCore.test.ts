@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  clampSoloqOffset, loadSoloqGames, resetSoloqCacheForTests, seasonStartMs, soloqRows, soloqSummary, soloqTargetOf,
+  clampSoloqOffset, loadSoloqGames, resetSoloqCacheForTests, seasonStartMs, soloqRows, soloqSummary, soloqTargetOf, soloqTargetOfRoster,
   type SoloqTarget,
 } from '../../src/lib/trialSoloqCore'
 
@@ -172,5 +172,55 @@ describe('soloqTargetOf', () => {
     await expect(soloqTargetOf(none, 'c1')).rejects.toThrow('NO_RIOT_ACCOUNT')
     const unverified = sbWith({ trial_candidates: { group_id: 'g1', user_id: 'u1', guest_id: null }, group_members: { riot_id: 'X#EUW', puuid: ME, puuid_status: 'conflict' } })
     await expect(soloqTargetOf(unverified, 'c1')).rejects.toThrow('NO_RIOT_ACCOUNT')
+  })
+})
+
+describe('soloqTargetOfRoster (12/12, Essais › Comparer)', () => {
+  function sbWith(tables: Record<string, unknown>) {
+    return {
+      from: vi.fn((t: string) => {
+        const c: Record<string, unknown> = {}
+        for (const m of ['select', 'eq']) c[m] = vi.fn().mockReturnValue(c)
+        c.maybeSingle = vi.fn(() => Promise.resolve({ data: tables[t] ?? null, error: null }))
+        return c
+      }),
+    } as never
+  }
+
+  it('is NOT_FOUND for a missing row or a scouted opponent', async () => {
+    await expect(soloqTargetOfRoster(sbWith({}), 'g1', 'r1')).rejects.toThrow('NOT_FOUND')
+    await expect(soloqTargetOfRoster(sbWith({ team_rosters: { user_id: null, ign: 'Opp', tag_line: 'EUW', puuid: ME, scouting_id: 's1' } }), 'g1', 'r1')).rejects.toThrow('NOT_FOUND')
+  })
+
+  it("uses the row's puuid, else the linked member's verified one, else NO_RIOT_ACCOUNT", async () => {
+    expect(await soloqTargetOfRoster(sbWith({ team_rosters: { user_id: null, ign: 'Lyss', tag_line: 'EUW', puuid: ME, scouting_id: null } }), 'g1', 'r1'))
+      .toEqual({ puuid: ME, platform: null, source: 'member', riotId: 'Lyss#EUW' })
+    expect(await soloqTargetOfRoster(sbWith({ team_rosters: { user_id: 'u1', ign: 'Lyss', tag_line: null, puuid: null, scouting_id: null }, group_members: { riot_id: 'Lyss#EUW', puuid: ME, puuid_status: 'verified' } }), 'g1', 'r1'))
+      .toEqual({ puuid: ME, platform: null, source: 'member', riotId: 'Lyss#EUW' })
+    await expect(soloqTargetOfRoster(sbWith({ team_rosters: { user_id: 'u1', ign: 'Lyss', tag_line: null, puuid: null, scouting_id: null }, group_members: { riot_id: 'Lyss#EUW', puuid: ME, puuid_status: 'conflict' } }), 'g1', 'r1'))
+      .rejects.toThrow('NO_RIOT_ACCOUNT')
+  })
+})
+
+describe('comptes reliés par le staff (12/12): one SoloQ list over several accounts', () => {
+  beforeEach(() => resetSoloqCacheForTests())
+  const ALT = 'a'.repeat(30)
+  it('merges both accounts newest first, each body read for its own account', async () => {
+    const mine = ['EUW1_900', 'EUW1_700', 'EUW1_500']
+    const alt = ['EUW1_800', 'EUW1_600']
+    const listIds = vi.fn(async (puuid: string) => (puuid === ME ? mine : alt))
+    const bodies = vi.fn(async (ids: string[]) => new Map(ids.map((id) => {
+      const n = Number(id.split('_')[1])
+      return [id, match(id, { gameStartTimestamp: Date.UTC(2026, 10, 1) + n * 60_000 }, { puuid: alt.includes(id) ? ALT : ME })] as [string, unknown]
+    })))
+    const out = await loadSoloqGames({ listIds, bodies, now: () => NOW }, { puuid: ME, platform: 'EUW1', source: 'guest', riotId: 'Tryout#EUW', extra: [{ puuid: ALT, platform: 'EUW1' }] })
+    expect(listIds).toHaveBeenCalledTimes(2)
+    expect(out.games.map((g) => g.matchId)).toEqual(['EUW1_900', 'EUW1_800', 'EUW1_700', 'EUW1_600', 'EUW1_500'])
+    expect(out).toMatchObject({ listed: 5, unreadable: 0, hasMore: false, summary: { games: 5 } })
+  })
+  it('a target without extra accounts keeps the one-account path', async () => {
+    const listIds = vi.fn(async () => ['EUW1_1'])
+    await loadSoloqGames({ listIds, bodies: vi.fn(async () => new Map()), now: () => NOW }, { puuid: ME, platform: 'EUW1', source: 'member', riotId: null })
+    expect(listIds).toHaveBeenCalledTimes(1)
   })
 })

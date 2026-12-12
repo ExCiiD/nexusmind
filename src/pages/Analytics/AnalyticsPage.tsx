@@ -15,14 +15,24 @@ import { Skeleton, SkeletonKpiTiles } from '@/components/ui/data-state'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { ANALYTICS_KEY, BADGES_KEY } from '@/lib/pageQueries'
 import { ProgressionTabs } from './ProgressionTabs'
+import { ExportMenu, exportLang } from '@/components/StatsExport/ExportMenu'
+import { buildPersonalSource } from '@/lib/statsExport/sources/personal'
+import { championDisplayName } from '@/lib/championDisplay'
+import { roleWord } from '@/lib/statsExport/fmt'
+import { useInsightGames } from '@/pages/DetailedStats/StatsInsightsTab'
 
 const LS_TAB_KEY = 'analytics_tab'
 const LS_SECTION_KEY = 'analytics_section'
 
 export function AnalyticsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const user = useUserStore((s) => s.user)
+  // Export des stats (12/12): the player's own history, the one the Analyse sections read (nobody else's).
+  const insightGames = useInsightGames()
+  const exportSource = useMemo(() => (insightGames && insightGames.length
+    ? buildPersonalSource({ games: insightGames, name: user?.summonerName || user?.displayName || '', role: user?.mainRole ? roleWord(user.mainRole) : null, champName: championDisplayName }, t, exportLang(i18n.language))
+    : null), [insightGames, user?.summonerName, user?.displayName, user?.mainRole, t, i18n.language])
   const progressData = useGameStore((s) => s.progressData)
   const kpiTimeline = useGameStore((s) => s.kpiTimeline)
   const loadStats = useGameStore((s) => s.loadStats)
@@ -125,6 +135,8 @@ export function AnalyticsPage() {
             <TabsTrigger value="progress">{t('analytics.tabs.progress')}</TabsTrigger>
             <TabsTrigger value="badges">{t('analytics.tabs.achievements')}</TabsTrigger>
           </TabsList>
+          {/* Export des stats: the last button at the right end of the tab row, as on every stats page. */}
+          <ExportMenu source={exportSource} className="ml-auto" />
         </div>
 
         <TabsContent value="analysis" className="mt-0 min-h-0 flex-1 flex-col data-[state=active]:flex">
