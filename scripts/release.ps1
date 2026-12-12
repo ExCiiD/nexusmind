@@ -2,7 +2,7 @@
 # ------------------------
 # Usage:
 #   scripts\release.ps1            # full pipeline: build + publish prerelease
-#   scripts\release.ps1 -PublishOnly  # skip rebuild, just upload existing artifacts
+#   scripts\release.ps1 -PublishOnly  # no build, no repack: upload release/ files byte for byte (the scanned installer)
 #   scripts\release.ps1 -NoPublish    # local build only, no GitHub upload
 #   scripts\release.ps1 -AllowDirty   # build even with uncommitted changes (asked otherwise)
 #   scripts\release.ps1 -AlsoLegacyRepo  # beta.4 only: also publish the same files on ExCiiD/nexusmind
@@ -205,15 +205,10 @@ if (-not $NoPublish) {
     }
 }
 
-$publishFlag = if ($NoPublish) { 'never' } else { 'always' }
-Write-Host "[release] Running electron-builder --publish $publishFlag ..." -ForegroundColor Cyan
-npx electron-builder --publish $publishFlag
-if ($LASTEXITCODE -ne 0) { Write-Error "electron-builder failed"; exit $LASTEXITCODE }
-
-# ── 5. Transition (beta.4 only): the same files on the repository beta.1-3 read ─────
-if ($AlsoLegacyRepo -and -not $NoPublish) {
+# The built files of this version, checked before any upload: latest.yml names this version and the sha512 of
+# exactly this installer (an app that reads latest.yml must find the installer it describes, byte for byte).
+function Get-BuiltArtifacts {
     $version = (Get-Content (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).version
-    $tag = "v$version"
     $exe = Join-Path $repoRoot "release/Ascend-Setup-$version.exe"
     $blockmap = "$exe.blockmap"
     $yml = Join-Path $repoRoot 'release/latest.yml'
@@ -221,6 +216,47 @@ if ($AlsoLegacyRepo -and -not $NoPublish) {
     if ((Select-String -Path $yml -Pattern "^version:\s*$([regex]::Escape($version))\s*$" -Quiet) -ne $true) {
         Write-Error "release/latest.yml does not describe $version"; exit 1
     }
+    $sha512 = [System.Security.Cryptography.SHA512]::Create()
+    $stream = [System.IO.File]::OpenRead($exe)
+    try { $exeSha512 = [Convert]::ToBase64String($sha512.ComputeHash($stream)) } finally { $stream.Dispose() }
+    if ((Select-String -Path $yml -Pattern ("^sha512:\s*" + [regex]::Escape($exeSha512) + "\s*$") -Quiet) -ne $true) {
+        Write-Error "release/latest.yml does not describe this installer (sha512 differs): rebuild, never edit latest.yml"; exit 1
+    }
+    return @{ Version = $version; Tag = "v$version"; Exe = $exe; Blockmap = $blockmap; Yml = $yml }
+}
+
+# Uploads the files as they are on disk: installer and blockmap first, latest.yml last.
+function Send-BuiltArtifacts([hashtable]$a, [string]$repo) {
+    gh release upload $a.Tag $a.Exe $a.Blockmap --repo $repo --clobber
+    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of the installer to $repo failed"; exit 1 }
+    gh release upload $a.Tag $a.Yml --repo $repo --clobber
+    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of latest.yml to $repo failed"; exit 1 }
+}
+
+if ($PublishOnly) {
+    # 12/12 (beta.4 open point): -PublishOnly used to run electron-builder again, which repacked the NSIS installer,
+    # so the file uploaded was not the one scanned (VirusTotal) and its SHA-256 changed. Now the files already in
+    # release/ are uploaded byte for byte; nothing is built or packed.
+    $art = Get-BuiltArtifacts
+    $sha256 = (Get-FileHash -Algorithm SHA256 -Path $art.Exe).Hash
+    Write-Host ("[release] Uploading the installer as built: {0}" -f $art.Exe) -ForegroundColor Cyan
+    Write-Host ("[release] SHA-256 {0}" -f $sha256) -ForegroundColor Cyan
+    Send-BuiltArtifacts $art $ReleaseRepo
+    Write-Host ("[release] {0} published on {1}." -f $art.Tag, $ReleaseRepo) -ForegroundColor Green
+} else {
+    $publishFlag = if ($NoPublish) { 'never' } else { 'always' }
+    Write-Host "[release] Running electron-builder --publish $publishFlag ..." -ForegroundColor Cyan
+    npx electron-builder --publish $publishFlag
+    if ($LASTEXITCODE -ne 0) { Write-Error "electron-builder failed"; exit $LASTEXITCODE }
+    $built = Get-BuiltArtifacts
+    Write-Host ("[release] Installer: {0}" -f $built.Exe) -ForegroundColor Green
+    Write-Host ("[release] SHA-256 {0}" -f (Get-FileHash -Algorithm SHA256 -Path $built.Exe).Hash) -ForegroundColor Green
+}
+
+# ── 5. Transition (beta.4 only): the same files on the repository beta.1-3 read ─────
+if ($AlsoLegacyRepo -and -not $NoPublish) {
+    $art = Get-BuiltArtifacts
+    $tag = $art.Tag
     gh release view $tag --repo $LegacyRepo --json tagName 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[release] Creating $tag on $LegacyRepo (transition)..." -ForegroundColor Cyan
@@ -228,10 +264,7 @@ if ($AlsoLegacyRepo -and -not $NoPublish) {
         if ($LASTEXITCODE -ne 0) { Write-Error "Could not create $tag on $LegacyRepo"; exit 1 }
     }
     # latest.yml last: an app that reads it must find the installer it names.
-    gh release upload $tag $exe $blockmap --repo $LegacyRepo --clobber
-    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of the installer to $LegacyRepo failed"; exit 1 }
-    gh release upload $tag $yml --repo $LegacyRepo --clobber
-    if ($LASTEXITCODE -ne 0) { Write-Error "Upload of latest.yml to $LegacyRepo failed"; exit 1 }
+    Send-BuiltArtifacts $art $LegacyRepo
     Write-Host "[release] $tag also published on $LegacyRepo (transition)." -ForegroundColor Green
 }
 
