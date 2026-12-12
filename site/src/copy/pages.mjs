@@ -62,6 +62,7 @@ export const PAGES = {
         ["Le roster d'un coup d'œil", "Le tableau du staff montre, pour chaque joueur, sa forme, son humeur, ses parties de la semaine, ses reviews, son erreur dominante, son objectif et les alertes. Le bien-être, avec le consentement du joueur, et les tâches sont dans le même espace.", 'management', "Management, vue d'ensemble : le tableau du staff avec la forme, l'humeur, les parties, les reviews, l'erreur dominante et l'objectif de chaque joueur"],
       ],
       link: "Gestion d'équipe : planning, scrims et stats",
+      champion: ['leona', 1], // Leona, Solar Eclipse (12/12): the one who engages for the team
     },
     {
       id: 'draft',
@@ -132,6 +133,7 @@ export const PAGES = {
         ['The roster at a glance', "The staff board shows each player's form, mood, games this week, reviews, main mistake, goal and alerts. Well-being, with the player's consent, and tasks sit in the same space.", 'management', "Management, overview: the staff board with each player's form, mood, games, reviews, main mistake and goal"],
       ],
       link: 'Team management: schedule, scrims and stats',
+      champion: ['leona', 1], // Leona, Solar Eclipse (12/12): the one who engages for the team
     },
     {
       id: 'draft',
