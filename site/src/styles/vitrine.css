@@ -288,18 +288,7 @@ h1.v3-lead { font-family: var(--sans); font-weight: 400; letter-spacing: normal;
 .tp-solo .v3-sec-lead { margin-top: 0; max-width: none; }
 @media (max-width: 52rem) { .tp-solo { grid-template-columns: minmax(0, 1fr); } }
 
-/* Champions of the search-intent pages (12/12): in « Also in Ascend », on the section's bottom edge, right of the links.
-   The list keeps the left part, so the figure never covers text; the section's overflow keeps it inside its frame. */
-.tp-more-champ { padding-bottom: clamp(4rem, 9vw, 6.75rem); }
-.tp-more-champ .v3-in { padding-right: min(34vw, 30rem); }
-.tp-champ { position: absolute; z-index: 1; right: max(var(--v3-pad), calc((100vw - var(--v3-max)) / 2 - 2rem)); bottom: 0; pointer-events: none; }
-.tp-champ img { display: block; height: auto; }
-.tp-champ-leesin img { width: min(30vw, 27rem); }
-.tp-champ-jarvan img { width: min(32vw, 30rem); }
-@media (max-width: 64rem) {
-  .tp-more-champ { padding-bottom: 0; }
-  .tp-more-champ .v3-in { padding-right: 0; }
-  .tp-champ { position: relative; right: auto; display: flex; justify-content: center; margin-top: 2rem; }
-  .tp-champ-leesin img { width: min(78vw, 24rem); }
-  .tp-champ-jarvan img { width: min(92vw, 30rem); }
-}
+/* Champions of the search-intent pages (12/12): under a section's text, in its column; the section keeps it in its frame. */
+.tp-champ { margin-top: 1.5rem; pointer-events: none; }
+.tp-champ img { display: block; height: auto; width: min(100%, 26rem); }
+@media (max-width: 64rem) { .tp-champ { display: flex; justify-content: center; } .tp-champ img { width: min(80vw, 22rem); } }
