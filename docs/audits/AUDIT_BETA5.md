@@ -117,3 +117,19 @@ adverses masqués par défaut, aucun auteur exposé, grille absente des images, 
 celle scannée). Il envoie les fichiers de `release/` **tels quels** (`gh release upload`, installeur et blockmap, puis `latest.yml`),
 après avoir vérifié que `latest.yml` décrit cette version et le **sha512 de cet installeur précis**. Le SHA-256 est affiché au build
 et à la publication. Vérifié sur les fichiers de la beta.4 : le sha512 calculé est celui de `latest.yml`.
+
+## Build
+
+- `scripts\release.ps1 -NoPublish` depuis le dossier principal, arbre propre, HEAD `1412f21e` (chore(release): 2.0.0-beta.5) :
+  contrôles relancés par le script (typecheck, lint, i18n, **4 981 / 4 981**), **aucune ligne « cannot find path for dependency »**.
+- Installeur : `release/Ascend-Setup-2.0.0-beta.5.exe` (232 715 293 octets), **SHA-256 `F17389BAC13216DA2A906FDAE972790973B5C3FF4EDE502C36964828C8F624A5`**.
+  `latest.yml` décrit 2.0.0-beta.5 et le sha512 de ce fichier (contrôle de `Get-BuiltArtifacts`).
+- `app-update.yml` : `owner: ExCiiD`, `repo: ascend`, `provider: github`, `releaseType: prerelease`.
+- `app.asar` (55 Mo, 3 424 entrées) : `prisma-client` (22), `@supabase/auth-js` (77), `@supabase/realtime-js` (52), `js-yaml` (37),
+  `fs-extra` (42). `app.asar.unpacked` : `uiohook-napi`, `ffmpeg-static`, `onnxruntime-node`, `prisma-client` (moteur `.dll.node`).
+- Bytecode V8 : `out/main/index.js` n'est qu'un chargeur de 72 octets (`bytecode-loader.cjs` puis `index.jsc`, 4,8 Mo) ; `minimapWorker.jsc`
+  et les chunks du main sont aussi en `.jsc`.
+- Démarrage de `release/win-unpacked/Ascend.exe` avec un profil isolé (`NEXUSMIND_USER_DATA`) : fenêtre « Ascend » sur l'accueil,
+  **0 erreur console** (lu par CDP après un rechargement). Processus arrêté ensuite, aucun shell laissé dans `release/`.
+- **Non publié.** Publication : `scripts\release.ps1 -PublishOnly` après le scan VirusTotal et le go de l'utilisateur ; le fichier
+  envoyé est celui-ci, octet pour octet.
