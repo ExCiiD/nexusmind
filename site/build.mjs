@@ -122,10 +122,31 @@ for (const lang of ['fr', 'en']) {
       description: c.meta.description,
       alternates: lang === 'fr' ? { fr: c.home, en: alt, 'x-default': c.home } : { fr: alt, en: c.home, 'x-default': alt },
       og: { title: c.meta.ogTitle, description: c.meta.ogDescription },
+      // SEO (12/12, docs/notes/SEO_SITE.md): the publisher, the site and the app, then the questions of the page as they
+      // are printed. Facts only: no rating, no review, no user count (nothing of the kind exists yet).
       jsonLd: {
-        '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Ascend', applicationCategory: 'GameApplication',
-        operatingSystem: 'Windows 10, Windows 11', softwareVersion: RELEASE.version, downloadUrl: ctx.urls.download, inLanguage: lang,
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: c.meta.jsonLd,
+        '@context': 'https://schema.org',
+        '@graph': [
+          ...(siteUrl ? [
+            { '@type': 'Organization', '@id': `${siteUrl}/#org`, name: 'Ascend', url: `${siteUrl}/`, sameAs: ['https://github.com/ExCiiD/ascend'] },
+            { '@type': 'WebSite', '@id': `${siteUrl}/#website`, name: 'Ascend', url: `${siteUrl}/`, inLanguage: ['fr', 'en'], publisher: { '@id': `${siteUrl}/#org` } },
+          ] : []),
+          {
+            '@type': 'SoftwareApplication', name: 'Ascend', applicationCategory: 'GameApplication', applicationSubCategory: 'League of Legends',
+            operatingSystem: 'Windows 10, Windows 11', softwareVersion: RELEASE.version, downloadUrl: ctx.urls.download, inLanguage: lang,
+            ...(siteUrl ? { url: `${siteUrl}${c.home}`, publisher: { '@id': `${siteUrl}/#org` } } : {}),
+            ...(siteUrl && ctx.assets.og ? { image: `${siteUrl}${ctx.assets.og}` } : {}),
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: c.meta.jsonLd,
+          },
+          {
+            '@type': 'FAQPage', inLanguage: lang,
+            mainEntity: c.faq.items.map(([q, a]) => ({
+              '@type': 'Question', name: q,
+              // The answer as the page prints it, with [[words|link]] reduced to its words.
+              acceptedAnswer: { '@type': 'Answer', text: a.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, '$1') },
+            })),
+          },
+        ],
       },
       isHome: true,
       hasAccess: true,

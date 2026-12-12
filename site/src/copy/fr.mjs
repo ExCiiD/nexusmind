@@ -11,11 +11,12 @@ export default {
   locale: 'fr-FR',
   home: '/',
   meta: {
-    title: "Ascend — l'enregistrement, la review et le suivi de progression de tes parties de LoL, au même endroit",
-    description: "Ascend enregistre tes parties de League of Legends, te guide dans ta review et tient ton suivi de progression : un seul outil pour tout ton post-game. Pour les joueurs ranked et leurs coachs. Windows 10 et 11, bêta fermée.",
+    // SEO (12/12, docs/notes/SEO_SITE.md): about 60 characters, the searched words first; every feature named is in the app.
+    title: "Ascend : review LoL, suivi de progression et coaching d'équipe",
+    description: "Ascend enregistre tes parties de LoL et guide ta review. Pour ton coach et ton équipe : planning, scrims, stats collectives et scouting. Windows, bêta gratuite.",
     ogTitle: 'Tout ton post-game, dans un seul outil.',
     ogDescription: "Ascend enregistre tes parties de LoL, te guide dans ta review et tient ton suivi de progression au même endroit.",
-    jsonLd: "Outil de suivi de progression pour League of Legends : enregistrement des parties, review guidée et notes, objectifs par session, plan de progression, outils pour les coachs et les équipes.",
+    jsonLd: "Outil de progression et de coaching pour League of Legends : enregistrement et review des parties, objectifs de session, plan de progression et, pour les équipes, planning, scrims, stats collectives, préparation de draft et scouting.",
   },
   skip: 'Aller au contenu',
   brandNote: 'Bêta fermée',

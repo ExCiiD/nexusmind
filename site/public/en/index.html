@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ascend — recording, review and progress tracking for your LoL games, in one place</title>
-<meta name="description" content="Ascend records your League of Legends games, guides your review and keeps your progress tracking: one tool for your whole post-game. For ranked players and their coaches. Windows 10 and 11, closed beta.">
+<title>Ascend: LoL game review, progress tracking and team coaching</title>
+<meta name="description" content="Ascend records your LoL games and guides your review. For your coach and team: schedule, scrims, team stats and scouting. Windows, free beta.">
 <link rel="canonical" href="https://asc3nd.app/en/">
 <link rel="alternate" hreflang="fr" href="https://asc3nd.app/">
 <link rel="alternate" hreflang="en" href="https://asc3nd.app/en/">
@@ -26,7 +26,7 @@
 <link rel="preload" href="/assets/fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=dbc6c54583">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Ascend","applicationCategory":"GameApplication","operatingSystem":"Windows 10, Windows 11","softwareVersion":"2.0.0-beta.3","downloadUrl":"https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.3/Ascend-Setup-2.0.0-beta.3.exe","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Progress tracking tool for League of Legends: game recording, guided review and notes, session objectives, progression plan, tools for coaches and teams."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://asc3nd.app/#org","name":"Ascend","url":"https://asc3nd.app/","sameAs":["https://github.com/ExCiiD/ascend"]},{"@type":"WebSite","@id":"https://asc3nd.app/#website","name":"Ascend","url":"https://asc3nd.app/","inLanguage":["fr","en"],"publisher":{"@id":"https://asc3nd.app/#org"}},{"@type":"SoftwareApplication","name":"Ascend","applicationCategory":"GameApplication","applicationSubCategory":"League of Legends","operatingSystem":"Windows 10, Windows 11","softwareVersion":"2.0.0-beta.4","downloadUrl":"https://github.com/ExCiiD/ascend/releases/download/v2.0.0-beta.4/Ascend-Setup-2.0.0-beta.4.exe","inLanguage":"en","url":"https://asc3nd.app/en/","publisher":{"@id":"https://asc3nd.app/#org"},"image":"https://asc3nd.app/assets/og-en.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Progress and coaching tool for League of Legends: game recording and review, session objectives, progression plan and, for teams, schedule, scrims, team stats, draft preparation and scouting."},{"@type":"FAQPage","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Is it a cheat? Can Riot ban me?","acceptedAnswer":{"@type":"Answer","text":"Ascend doesn't modify the game or inject anything into the client: it records the game window the way OBS or Discord do, reads, read-only, the match data the game and the League of Legends client make available on your PC (including the client's match history for custom games), and never writes to the game's files or settings. Ascend follows Riot's rules for third-party apps. Ascend is independent of Riot Games (notice at the bottom of the page)."}},{"@type":"Question","name":"Windows says “Windows protected your PC” (SmartScreen).","acceptedAnswer":{"@type":"Answer","text":"The installer is not signed yet, so Windows does not know it. Click “More info”, then “Run anyway”."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Everything described here is free during the beta, and a complete free version will always remain available."}},{"@type":"Question","name":"Does it work on Mac?","acceptedAnswer":{"@type":"Answer","text":"The desktop app is for Windows 10 and 11. The web app (reviews, coaching, schedule, scrims) works on every device but does not record games."}}]}]}</script>
 <script src="/assets/site.js?v=c9890dc8f2" defer></script>
 </head>
 <body class="v3">
@@ -44,7 +44,7 @@
     <div class="top-tools">
       <div class="lang"><a href="/" hreflang="fr" lang="fr" aria-label="FR, Version française">FR</a><span class="lang-on" aria-current="true">EN</span></div>
       <a class="top-login" href="https://app.asc3nd.app">Sign in</a>
-      <a class="v3-btn v3-btn-gold v3-btn-sm top-cta" data-download href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.3/Ascend-Setup-2.0.0-beta.3.exe">Download</a>
+      <a class="v3-btn v3-btn-gold v3-btn-sm top-cta" data-download href="https://github.com/ExCiiD/ascend/releases/download/v2.0.0-beta.4/Ascend-Setup-2.0.0-beta.4.exe">Download</a>
       <button type="button" class="top-toggle" aria-controls="top-nav" aria-expanded="false" hidden><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span class="vh">Menu</span></button>
     </div>
   </div>
@@ -62,10 +62,10 @@
     </div>
     <p class="v3-lead">A tool that gives you a framework and makes all the work outside the game easier.</p>
     <div class="v3-actions">
-      <a class="v3-btn v3-btn-gold" data-download href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.3/Ascend-Setup-2.0.0-beta.3.exe">Download for Windows</a>
+      <a class="v3-btn v3-btn-gold" data-download href="https://github.com/ExCiiD/ascend/releases/download/v2.0.0-beta.4/Ascend-Setup-2.0.0-beta.4.exe">Download for Windows</a>
       <a class="v3-btn v3-btn-ghost" href="#demo">Try the demo</a>
     </div>
-    <p class="v3-note"><span>v<span data-version>2.0.0-beta.3</span></span> · Windows 10 and 11 · closed beta, free: you need an access code. <a href="#access">Request access</a></p>
+    <p class="v3-note"><span>v<span data-version>2.0.0-beta.4</span></span> · Windows 10 and 11 · closed beta, free: you need an access code. <a href="#access">Request access</a></p>
   </div>
   <div class="v3-hero-foot" aria-hidden="true"><span>Outside the game · League of Legends</span><span>Nothing touches the game client</span></div>
 </section>
@@ -183,7 +183,7 @@
     <div class="access-text">
       <h2 id="h-access">Request access</h2>
       <p class="sec-lead">The beta is closed. Access opens in waves; we reach you on Discord or by email when your turn comes.</p>
-      <p class="cta-code">Already have a code? <a data-download href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.3/Ascend-Setup-2.0.0-beta.3.exe">Download for Windows</a> <span class="ver">v<span data-version>2.0.0-beta.3</span> · <span data-size>221 MB</span></span></p>
+      <p class="cta-code">Already have a code? <a data-download href="https://github.com/ExCiiD/ascend/releases/download/v2.0.0-beta.4/Ascend-Setup-2.0.0-beta.4.exe">Download for Windows</a> <span class="ver">v<span data-version>2.0.0-beta.4</span> · <span data-size>222 MB</span></span></p>
     </div>
     <form class="access-form" action="/api/access" method="post" data-access-form>
       <input type="hidden" name="lang" value="en">
@@ -254,10 +254,10 @@
     <div class="foot-top">
       <div class="foot-brand">
         <p class="brand" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><path d="M69.87 98.83 L130.13 98.83 L167.6 196 L133.8 196 L122.74 157.98 L77.26 157.98 L66.2 196 L32.4 196 Z M82.18 141.08 L117.82 141.08 L105.53 98.83 L94.47 98.83 Z" fill="var(--text-hi)"/><path d="M104.04 4 L108.3 23.92 L96.91 30.78 L96.38 17.22 Z" fill="var(--accent)"/><path d="M80.01 32.02 L85.15 44.58 L91.78 58.79 L92.84 69.23 L91.22 86.98 L69.49 91.2 Z" fill="var(--accent)"/><path d="M119.54 34.37 L132 87.95 L110.07 84.87 L107.52 67.24 L109.92 57.01 L108.27 41.42 Z" fill="var(--accent)"/></svg><span>Ascend</span></p>
-        <p class="foot-tag">Outside the game · League of Legends · v2.0.0-beta.3</p>
+        <p class="foot-tag">Outside the game · League of Legends · v2.0.0-beta.4</p>
       </div>
       <nav class="foot-cols" aria-label="Site links">
-        <div class="foot-col"><p class="foot-head">Product</p><ul><li><a href="#features">Features</a></li><li><a href="#demo">Demo</a></li><li><a href="https://github.com/ExCiiD/nexusmind/releases/download/v2.0.0-beta.3/Ascend-Setup-2.0.0-beta.3.exe" data-download>Download</a></li><li><a href="https://github.com/ExCiiD/nexusmind/releases">Release notes</a></li></ul></div>
+        <div class="foot-col"><p class="foot-head">Product</p><ul><li><a href="#features">Features</a></li><li><a href="#demo">Demo</a></li><li><a href="https://github.com/ExCiiD/ascend/releases/download/v2.0.0-beta.4/Ascend-Setup-2.0.0-beta.4.exe" data-download>Download</a></li><li><a href="https://github.com/ExCiiD/ascend/releases">Release notes</a></li></ul></div>
         <div class="foot-col"><p class="foot-head">Help</p><ul><li><a href="#questions">Questions</a></li><li><a href="#access">Request access</a></li><li><a href="https://app.asc3nd.app">Open the web app</a></li><li><a href="mailto:exciid501@gmail.com">Write to us</a></li></ul></div>
         <div class="foot-col"><p class="foot-head">Legal</p><ul><li><a href="/en/terms">Terms of use</a></li><li><a href="/en/privacy">Privacy policy</a></li></ul></div>
       </nav>
@@ -266,6 +266,6 @@
     
   </div>
 </footer>
-<script type="application/json" id="data-release">{"version":"2.0.0-beta.3","api":"https://api.github.com/repos/ExCiiD/nexusmind/releases?per_page=5","sizeUnit":"MB","locale":"en"}</script>
+<script type="application/json" id="data-release">{"version":"2.0.0-beta.4","api":"https://api.github.com/repos/ExCiiD/ascend/releases?per_page=5","sizeUnit":"MB","locale":"en"}</script>
 </body>
 </html>

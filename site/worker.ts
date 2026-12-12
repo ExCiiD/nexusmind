@@ -25,6 +25,9 @@ export default {
     }
     const target = redirectTarget(req.url, SITE_HOST, SITE_ALIASES)
     if (target) return redirectResponse(target)
+    // SEO (12/12, docs/notes/SEO_SITE.md): /en answered a temporary 307 to /en/ (the assets' trailing-slash rule);
+    // a permanent 301 tells search engines which address to keep.
+    if (path === '/en') return Response.redirect(new URL('/en/', req.url).toString(), 301)
     // Drafter (11/12/2026): asc3nd.app/d/<series> opens the draft room of the web app.
     const draft = draftShortLinkTarget(path)
     if (draft) return draftShortLinkResponse(draft)

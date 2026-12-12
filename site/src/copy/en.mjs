@@ -7,11 +7,12 @@ export default {
   locale: 'en',
   home: '/en/',
   meta: {
-    title: 'Ascend — recording, review and progress tracking for your LoL games, in one place',
-    description: 'Ascend records your League of Legends games, guides your review and keeps your progress tracking: one tool for your whole post-game. For ranked players and their coaches. Windows 10 and 11, closed beta.',
+    // SEO (12/12, docs/notes/SEO_SITE.md): about 60 characters, the searched words first; every feature named is in the app.
+    title: 'Ascend: LoL game review, progress tracking and team coaching',
+    description: 'Ascend records your LoL games and guides your review. For your coach and team: schedule, scrims, team stats and scouting. Windows, free beta.',
     ogTitle: 'Your whole post-game, in one tool.',
     ogDescription: 'Ascend records your LoL games, guides your review and keeps your progress tracking in one place.',
-    jsonLd: 'Progress tracking tool for League of Legends: game recording, guided review and notes, session objectives, progression plan, tools for coaches and teams.',
+    jsonLd: 'Progress and coaching tool for League of Legends: game recording and review, session objectives, progression plan and, for teams, schedule, scrims, team stats, draft preparation and scouting.',
   },
   skip: 'Skip to content',
   brandNote: 'Closed beta',
