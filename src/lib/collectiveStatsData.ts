@@ -26,7 +26,6 @@ import { buildSessionsReview, type ReviewSessionMeta, type SessionsReview, type 
 import { matchIdOfSourceFile, type SessionGameRow } from './sessionCustomGames'
 import { extractTeamTimeline, isCurrentTimeline, needsLocalReread } from './teamTimelineCore'
 import { memberMatcher } from './memberMatch'
-import { normalizeRole } from './teamIdentity'
 import type { TeamGameTimeline } from './analyst'
 
 export interface CollectiveRosterMember extends CollectiveMember { region: string | null }
@@ -422,14 +421,15 @@ export async function rereadLocalSummaries(
 
 /**
  * v2 (10/12): the session games the page's shared filters keep (Fiche joueur). A game counts when at least
- * `minTogether` of the players still counted are on our side (a scrim or a tournament: one), each at the role chosen
- * for him; an unplanned session's games leave when the toggle is off. No filter = every game (unchanged).
+ * `minTogether` of the players still counted are on our side (a scrim or a tournament: one), whatever role they
+ * played (12/12); an unplanned session's games leave when the toggle is off. No filter = every game (unchanged).
  */
 export function filterSessionGames(games: readonly DatedSessionGame[], members: readonly RiotIdMember[], f: Pick<SessionsReviewOptions, 'unplanned' | 'minTogether' | 'roles' | 'excluded'>): DatedSessionGame[] {
+  // 12/12: the role chosen for a player no longer decides whether a game counts (filterRecords' rule): every checked
+  // player present counts toward « min du roster », whatever role he played.
   const excluded = new Set(f.excluded ?? [])
-  const roles = f.roles ?? {}
   const min = f.minTogether ?? 0
-  if (f.unplanned !== false && !excluded.size && !Object.keys(roles).length && min <= 1) return [...games]
+  if (f.unplanned !== false && !excluded.size && min <= 1) return [...games]
   const byPuuid = new Map<string, string>()
   for (const m of members) {
     if (m.puuid) byPuuid.set(m.puuid, m.userId)
@@ -444,8 +444,6 @@ export function filterSessionGames(games: readonly DatedSessionGame[], members: 
     for (const p of ours) {
       const id = p.puuid ? byPuuid.get(p.puuid) : undefined
       if (!id || excluded.has(id)) continue
-      const role = roles[id]
-      if (role && normalizeRole(p.teamPosition || p.individualPosition) !== role) continue
       n++
     }
     return n >= (g.source === 'flex' ? min : 1)

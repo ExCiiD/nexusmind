@@ -42,6 +42,18 @@ describe('collectiveStats v2: roles', () => {
     expect(rowOf(top, 'x')?.gamesPlayed).toBe(1)
     expect(rowOf(top, 'jgl')?.gamesPlayed).toBe(3)
   })
+  it('12/12 bug: a role chosen for a player never hides the games the roster played together (min 4, ExCiiD supp, flex at top)', () => {
+    // AscendTest: Ayura, Njörd, Suoma and ExCiiD (at top) played 4 flex together; ExCiiD's role filter was « SUPPORT ».
+    const four = [1, 2, 3, 4].map((d) => ({ ...game(d, d % 2 === 0, 'TOP'), participants: [part(P('a'), 'BOTTOM', true), ...game(d, true, 'TOP').participants] }))
+    const s = collectiveStats([...members, { id: 'adc', displayName: 'Adc', ign: 'Adc', role: 'ADC', puuid: P('d') }],
+      four.map((g) => ({ ...g, participants: g.participants.map((p: any) => p.puuid === P('a') ? { ...p, puuid: P('d') } : p) })),
+      { ...opts, minTogether: 4, roles: { x: 'SUPPORT' } })
+    expect(s.matchCount).toBe(4)
+    expect(s.games?.length).toBe(4)
+    // His own row keeps the role chosen: no support game, so no flex for him.
+    expect(rowOf(s, 'x')?.gamesPlayed ?? 0).toBe(0)
+    expect(rowOf(s, 'jgl')?.gamesPlayed).toBe(4)
+  })
   it('an unchecked row no longer counts toward « min du roster »', () => {
     const s = collectiveStats(members, all, { ...opts, excluded: ['mid'] })
     // Game 3 (x at top) has jgl + mid + x: without mid, 2 players < 3.
@@ -61,8 +73,9 @@ describe('player sheet filters (filterSessionGames)', () => {
   const games = [sg(all[0]), sg(all[1], true), sg(all[2])]
   it('no filter keeps every game', () => { expect(filterSessionGames(games, sheetMembers, {})).toHaveLength(3) })
   it('role, unplanned, min and unchecked players', () => {
-    // x counted at top only, top unchecked: only game 3 (jgl, mid, x top) still has 3.
-    expect(filterSessionGames(games, sheetMembers, { roles: { 'u-x': 'TOP' }, excluded: ['u-top'], minTogether: 3 }).map((g) => g.input.matchId)).toEqual([all[2].matchId])
+    // 12/12: x's role choice no longer counts here; top unchecked: every game still has jgl, mid and x.
+    expect(filterSessionGames(games, sheetMembers, { roles: { 'u-x': 'TOP' }, excluded: ['u-top'], minTogether: 3 })).toHaveLength(3)
+    expect(filterSessionGames(games, sheetMembers, { excluded: ['u-top', 'u-x'], minTogether: 3 })).toHaveLength(0)
     expect(filterSessionGames(games, sheetMembers, { unplanned: false })).toHaveLength(2)
     expect(filterSessionGames(games, sheetMembers, { excluded: ['u-mid'], minTogether: 3 })).toHaveLength(2)
   })

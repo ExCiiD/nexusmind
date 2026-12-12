@@ -215,10 +215,16 @@ export function playerCounts(r: RecordPlayer, f: Pick<RecapFilters, 'counted' | 
   return !role || r.role === role
 }
 
+/**
+ * 12/12 (bug « les flex du roster ne sont pas récupérées »): « min du roster » counts every checked roster player present,
+ * whatever role he played. The role chosen for a player only narrows HIS rows (playerCounts, collectiveStats' player
+ * rows): it never hides a game the others played together (decision of 10/12, « ne change rien pour les autres joueurs »).
+ * Before, ExCiiD set to SUPPORT with min 4 hid every flex where he played top with Ayura, Njörd and Suoma.
+ */
 export function filterRecords<T extends Pick<TeamGameRecord, 'roster' | 'source' | 'unplanned'>>(games: readonly T[], f: RecapFilters): T[] {
   return games.filter((g) => {
     if (g.unplanned && !f.unplanned) return false
-    const n = g.roster.filter((r) => playerCounts(r, f)).length
+    const n = g.roster.filter((r) => f.counted(r.memberId)).length
     return n >= (g.source === 'flex' ? f.minTogether : 1)
   })
 }

@@ -29,12 +29,12 @@ describe('filterRecords (shared filters)', () => {
     // Unchecking a player lowers the count of the games he played.
     expect(filterRecords([flex], { ...all, counted: (id) => id !== 'c' })).toEqual([])
   })
-  it('a role filter keeps the player only in the games at that role (ExCiiD supp vs top)', () => {
+  it('12/12: a role filter never hides a game the roster played together (ExCiiD supp vs top)', () => {
     const asTop = rec({ key: 'top', roster: [{ memberId: 'x', role: 'TOP' }, { memberId: 'b', role: 'JUNGLE' }, { memberId: 'c', role: 'MID' }] })
     const asSupp = rec({ key: 'supp', roster: [{ memberId: 'x', role: 'SUPPORT' }, { memberId: 'b', role: 'JUNGLE' }, { memberId: 'c', role: 'MID' }] })
     expect(filterRecords([asTop, asSupp], all).map((g) => g.key)).toEqual(['top', 'supp'])
-    expect(filterRecords([asTop, asSupp], { ...all, roleOf: { x: 'SUPPORT' } }).map((g) => g.key)).toEqual(['supp'])
-    expect(filterRecords([asTop, asSupp], { ...all, roleOf: { x: 'TOP' } }).map((g) => g.key)).toEqual(['top'])
+    expect(filterRecords([asTop, asSupp], { ...all, roleOf: { x: 'SUPPORT' } }).map((g) => g.key)).toEqual(['top', 'supp'])
+    expect(filterRecords([asTop, asSupp], { ...all, roleOf: { x: 'TOP' } }).map((g) => g.key)).toEqual(['top', 'supp'])
   })
   it('drops the games of unplanned team sessions when the toggle is off', () => {
     const g = rec({ unplanned: true })
