@@ -43,7 +43,8 @@ export default {
     left: 'Reach your ceiling',
     right: 'Breakthrough',
     repeat: 'Repeat',
-    lead: "Un outil pour t'offrir un cadre et rendre tout le travail hors game plus facile.",
+    // The page's H1 (12/12, DECISIONS « H1 option B »).
+    lead: "L'outil de review et de suivi de progression pour League of Legends. Pour toi, ton coach et ton équipe.",
     demo: 'Essayer la démo',
     note: "Windows 10 et 11 · bêta fermée et gratuite : il te faut un code d'accès.",
     foot: ['Hors partie · League of Legends', 'Rien ne touche au client du jeu'],

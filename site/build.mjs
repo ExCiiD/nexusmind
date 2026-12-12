@@ -34,6 +34,8 @@ import { faqSection, home } from './src/pages/home.mjs'
 import { LEGAL, legalPage, notFoundPage } from './src/pages/legal.mjs'
 import { invitePage } from './src/pages/invite.mjs'
 import { ogCard } from './src/pages/og.mjs'
+import { topicPage } from './src/pages/topic.mjs'
+import { PAGES, PAGE_UI } from './src/copy/pages.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(here, '..')
@@ -157,6 +159,36 @@ for (const lang of ['fr', 'en']) {
     }),
   })
 }
+// The four search-intent pages (12/12, docs/notes/SEO_SITE.md § 5.2), each with its pair in the other language.
+for (const lang of ['fr', 'en']) {
+  const c = COPY[lang]
+  const ctx = ctxFor(c)
+  const release = jsonBlock('data-release', { version: ctx.release.version, api: ctx.urls.api, sizeUnit: c.download.sizeUnit, locale: c.locale })
+  for (const page of PAGES[lang]) {
+    const twin = PAGES[lang === 'fr' ? 'en' : 'fr'].find((p) => p.id === page.id)
+    const [fr, en] = lang === 'fr' ? [page.path, twin.path] : [twin.path, page.path]
+    pages.push({
+      file: fileOf(page.path),
+      kind: 'marketing',
+      lang,
+      html: shell(c, ctx, {
+        path: page.path,
+        title: page.title,
+        description: page.description,
+        alternates: { fr, en, 'x-default': fr },
+        og: { title: page.title, description: page.description },
+        jsonLd: {
+          '@context': 'https://schema.org', '@type': 'WebPage', name: page.title, description: page.description, inLanguage: lang,
+          ...(siteUrl ? { url: `${siteUrl}${page.path}`, isPartOf: { '@id': `${siteUrl}/#website` }, about: { '@type': 'SoftwareApplication', name: 'Ascend', url: `${siteUrl}${c.home}` } } : {}),
+        },
+        hasAccess: true,
+        langSwitch: { ...c.langSwitch, href: twin.path },
+        main: topicPage(c, ctx, page, PAGES[lang]).main,
+        data: [release],
+      }),
+    })
+  }
+}
 for (const doc of LEGAL) {
   const c = COPY[doc.lang]
   const text = await read(path.join(here, 'src', 'legal', `${doc.source}.html`))
@@ -175,7 +207,8 @@ for (const p of pages) await emit(p.file, p.html)
 /* The product pages of the first site, merged into the home page by the refonte v2: their addresses (shared on
  * Discord and indexed) answer a permanent redirect to the home page of their language. Cloudflare's static assets
  * read this file; serve.mjs follows it too. Their old files are removed so nothing serves them any more. */
-const GONE = [['/entrainement-solo', '/'], ['/environnement-equipe', '/'], ['/en/solo-training', '/en/'], ['/en/team-environment', '/en/']]
+// 12/12 (SEO): each old address now leads to the page that took its subject over.
+const GONE = [['/entrainement-solo', '/review-progression-lol'], ['/environnement-equipe', '/gestion-equipe-lol'], ['/en/solo-training', '/en/lol-review-progress-tracker'], ['/en/team-environment', '/en/lol-team-management']]
 for (const [from] of GONE) await rm(path.join(out, fileOf(from)), { force: true })
 await emit('_redirects', `${GONE.flatMap(([from, to]) => [`${from} ${to} 301`, `${from}.html ${to} 301`]).join('\n')}\n`)
 
@@ -225,6 +258,17 @@ if (siteUrl) {
 // Both languages say the same things: same keys, same list lengths.
 const shape = (v, at = '') => (Array.isArray(v) ? [`${at}[${v.length}]`, ...v.flatMap((x, i) => shape(x, `${at}.${i}`))]
   : v && typeof v === 'object' ? Object.keys(v).flatMap((k) => shape(v[k], `${at}.${k}`)) : [at])
+// The search-intent pages too: same pages, same sections, in the same order.
+for (const [k, v] of [['PAGES', PAGES], ['PAGE_UI', PAGE_UI]]) {
+  const a = new Set(shape(v.fr)); const b = new Set(shape(v.en))
+  for (const x of a) check(b.has(x), `${k}: ${x} exists in French only`)
+  for (const x of b) check(a.has(x), `${k}: ${x} exists in English only`)
+}
+PAGES.fr.forEach((p, i) => check(PAGES.en[i].id === p.id, `PAGES: page ${i} is ${p.id} in French and ${PAGES.en[i].id} in English`))
+for (const p of [...PAGES.fr, ...PAGES.en]) {
+  check(p.title.length <= 62, `PAGES: ${p.path} title is ${p.title.length} characters (62 at most)`)
+  check(p.description.length <= 160, `PAGES: ${p.path} description is ${p.description.length} characters (160 at most)`)
+}
 const frShape = new Set(shape(fr))
 const enShape = new Set(shape(en))
 for (const k of frShape) check(enShape.has(k), `copy: ${k} exists in French only`)

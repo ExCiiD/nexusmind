@@ -8,6 +8,7 @@ import { icon } from '../lib/icons.mjs'
 import { brandMark } from '../lib/mark.mjs'
 import { megabytes } from '../release.mjs'
 import { num } from '../lib/html.mjs'
+import { PAGES, PAGE_UI } from '../copy/pages.mjs'
 
 /** JSON that can sit inside a <script> data block: no `<`, no line separators. */
 export const jsonBlock = (id, value) =>
@@ -185,6 +186,7 @@ function footer(c, ctx, page) {
       </div>
       <nav class="foot-cols" aria-label="${tx(c.footer.label, L)}">
         ${col(c.footer.product, [li(homeAnchor(c, page, c.features.id), c.navbar.features), li(homeAnchor(c, page, 'demo'), c.navbar.demo), li(ctx.urls.download, c.navbar.download, ' data-download'), li(ctx.urls.all, c.footer.releaseNotes)])}
+        ${col(PAGE_UI[L].forWho, PAGES[L].map((p) => li(p.path, p.link)))}
         ${col(c.footer.help, [li(homeAnchor(c, page, c.faq.id), c.footer.questions), li(homeAnchor(c, page, c.access.id), c.navbar.access), li(ctx.webApp, c.download.webApp), li(`mailto:${ctx.contact}`, c.footer.contact)])}
         ${col(c.footer.legal, [li(c.footer.termsHref, c.footer.terms), li(c.footer.privacyHref, c.footer.privacy)])}
       </nav>

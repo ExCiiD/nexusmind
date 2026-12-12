@@ -39,7 +39,8 @@ export default {
     left: 'Reach your ceiling',
     right: 'Breakthrough',
     repeat: 'Repeat',
-    lead: 'A tool that gives you a framework and makes all the work outside the game easier.',
+    // The page's H1 (12/12, DECISIONS « H1 option B »).
+    lead: 'The review and progress tracking tool for League of Legends. For you, your coach and your team.',
     demo: 'Try the demo',
     note: 'Windows 10 and 11 · closed beta, free: you need an access code.',
     foot: ['Outside the game · League of Legends', 'Nothing touches the game client'],

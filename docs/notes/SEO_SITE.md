@@ -275,3 +275,30 @@ Sources des observations du § 3 (recherches du 12/12/2026) :
 - DEEPLOL Pro : https://pro.deeplol.gg
 - Team Data Portal de Riot : https://lolesports.com/news/how-secure-data-is-leveling-up-lol-esports-professional-competition
 - Esports.net FR : https://www.esports.net/fr/actualites/lol/nouvelle-regle-coaching-en-jeu/
+
+---
+
+## 6. Suite du 12/12 : décisions appliquées (non déployées)
+
+Décisions de l'utilisateur relayées par le Chief : H1 option B, et les 4 pages dédiées en FR et EN, qui remplacent la règle du 29/11 « une page par langue ».
+
+**H1 de l'accueil.**
+- Le H1 est maintenant la phrase visible sous le logo (`hero.lead`, FR et EN).
+- Le logo A S C E N D est passé dans un `<p>`, avec les mêmes classes. Une règle `h1.v3-lead` garde à la phrase l'apparence du paragraphe qu'elle remplace.
+- Contrôle pixel (`captures/seo-1212/before` et `after`, scripts `.harness/_seohero1212.mjs` et `_seodiff1212*.cjs`) :
+  - 1920, 1440 et 390 en EN, 1920 et 1440 en FR : logo au repos et A fissuré identiques, 0 pixel différent ;
+  - **390 FR** : la phrase prend 3 lignes au lieu de 2, et le bloc centré remonte de 13 px. Le dessin du A au repos est identique (écart maximal 3/255 sur les lettres). Au survol, 20 pixels d'anticrénelage changent, à cause de la nouvelle position sous-pixel.
+
+**Pages.**
+- Textes : `site/src/copy/pages.mjs`. Rendu : `site/src/pages/topic.mjs`. Médias : `site/public/media/pages`, tirés de la démo (données fictives étiquetées), via `.harness/_seoscreens1212.mjs` et `_seomedia1212.cjs`.
+- Ajoutées au sitemap, avec les paires hreflang FR/EN et `x-default` en FR, et un JSON-LD `WebPage`.
+- Liens vers ces pages : depuis l'accueil (sections Plan, Suivi, Équipe) et depuis une colonne « Pour qui » dans le pied de page de toutes les pages.
+- Les anciennes adresses `/entrainement-solo` et `/environnement-equipe` (et leurs versions EN) redirigent maintenant en 301 vers la page Progression ou Équipe correspondante.
+
+**Volontairement absents des textes**, en attendant une confirmation de leur mise en ligne :
+- la salle de draft en ligne (Drafter) ;
+- le sous-onglet « Réponses » de Draft Sim ;
+- le scouting léger de la beta.4 ;
+- la comparaison des essais et l'évaluation des joueurs (en développement).
+
+**Vérifié** à 1440 et 390 : aucun débordement horizontal, aucune erreur console. Captures : `captures/seo-1212/pages`.

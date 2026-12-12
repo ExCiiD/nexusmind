@@ -11,6 +11,10 @@
 import { readFileSync } from 'node:fs'
 import { esc, tx } from '../lib/html.mjs'
 import { demoCopy } from '../copy/demo.mjs'
+import { PAGES } from '../copy/pages.mjs'
+
+/** Links from a home section to the search-intent pages that tell more (12/12, SEO_SITE.md § 5.3). */
+const more = (L, ids) => `<p class="v3-more">${PAGES[L].filter((p) => ids.includes(p.id)).map((p) => `<a href="${esc(p.path)}">${tx(p.link, L)}</a>`).join('')}</p>`
 
 const SIZES = JSON.parse(readFileSync(new URL('../../public/media/v3/sizes.json', import.meta.url), 'utf8'))
 
@@ -81,11 +85,13 @@ function hero(c, ctx) {
   <div class="v3-hero-in">
     <div class="v3-lockup">
       <p class="v3-mantra" aria-hidden="true"><span class="m-left" data-aura="left">${spread(h.left)}</span><span class="m-right" data-aura="right">${spread(h.right)}</span></p>
-      <h1 id="h-hero" class="v3-word" data-aura="center"><span class="vh">${T(h.name)}</span><span class="v3-letters" aria-hidden="true">${crackedA()}<span>S</span><span>C</span><span>E</span><span>N</span><span>D</span></span></h1>
+      <p class="v3-word" data-aura="center"><span class="vh">${T(h.name)}</span><span class="v3-letters" aria-hidden="true">${crackedA()}<span>S</span><span>C</span><span>E</span><span>N</span><span>D</span></span></p>
       <p class="v3-repeat" aria-hidden="true" data-aura="center">${spread(h.repeat)}</p>
       <p class="vh">${T(h.left)}, ${T(h.right)}, ${T(h.repeat)}.</p>
     </div>
-    <p class="v3-lead">${T(h.lead)}</p>
+    <!-- SEO (12/12, DECISIONS « H1 option B »): the H1 is the visible line under the wordmark; the wordmark (and the
+         cracked A) is a paragraph, drawn exactly as before. -->
+    <h1 id="h-hero" class="v3-lead">${T(h.lead)}</h1>
     <div class="v3-actions">
       <a class="v3-btn v3-btn-gold" data-download href="${esc(ctx.urls.download)}">${T(c.download.cta)}</a>
       <a class="v3-btn v3-btn-ghost" href="#${esc(demoCopy[L].id)}">${T(h.demo)}</a>
@@ -134,6 +140,7 @@ export function home(c, ctx) {
       <p class="v3-kicker">${T(F.plan.kicker)}</p>
       ${title('h-plan', F.plan.title, L)}
       <p class="v3-sec-lead">${T(F.plan.lead)}</p>
+      ${more(L, ['progression'])}
     </div>
     ${screen('bilan', L, F.plan.alt)}
   </div>
@@ -170,6 +177,7 @@ export function home(c, ctx) {
       <p class="v3-kicker">${T(F.track.kicker)}</p>
       ${title('h-track', F.track.title, L)}
       <p class="v3-sec-lead">${T(F.track.lead)}</p>
+      ${more(L, ['progression'])}
     </div>
     <div class="v3-pair">
       <figure class="v3-shot">${img(`screen-mistakes-${L}`, F.track.labAlt, { sizes: '(min-width: 64rem) 38rem, 100vw', small: `screen-mistakes-${L}-760` })}<figcaption>${T(F.track.lab)}</figcaption></figure>
@@ -185,6 +193,7 @@ export function home(c, ctx) {
         <p class="v3-kicker">${T(F.team.kicker)}</p>
         ${title('h-team', F.team.title, L)}
         <p class="v3-sec-lead">${T(F.team.lead)}</p>
+        ${more(L, ['coaching', 'team', 'draft'])}
       </div>
       ${screen('teamfollow', L, F.team.shotAlt)}
     </div>
