@@ -81,6 +81,7 @@ export const PAGES = {
         ['Le Journal et les stats de draft', "Le Journal range les drafts de vos parties, série par série, et s'exporte en PDF, en CSV ou en fichier .ascdraft. Les stats de draft montrent ce que les adversaires bannissent contre vous, vos champions les plus bannis et les bans par side.", 'draftstats', 'Draft Sim, onglet Stats : les champions bannis contre l’équipe, ses champions les plus bannis et les bans par side'],
       ],
       link: 'Drafter, Draft Sim et scouting des adversaires',
+      champion: ['swain', 1], // Swain, Chosen of the Wolf (12/12): the strategist, beside the preparation the room shows
     },
   ],
   en: [
@@ -151,6 +152,7 @@ export const PAGES = {
         ['The draft log and draft stats', 'The Log keeps your games’ drafts, series by series, and exports them as PDF, CSV or an .ascdraft file. Draft stats show what opponents ban against you, your most banned champions and the bans per side.', 'draftstats', 'Draft Sim, Stats tab: the champions banned against the team, its most banned champions and the bans per side'],
       ],
       link: 'Drafter, Draft Sim and opponent scouting',
+      champion: ['swain', 1], // Swain, Chosen of the Wolf (12/12): the strategist, beside the preparation the room shows
     },
   ],
 }

@@ -382,3 +382,8 @@ Pages de HexCore lues le 12/12 (hexcore.gg et hexcore.gg/features) :
 - EN à l'identique.
 
 **Coaching.** Renommer la section « Le rapport de la semaine » en « Le bilan de tes joueurs, chaque semaine ». Le reste est déjà propre à Ascend.
+
+**Champions, état final (12/12).**
+- Un champion par page : Lee Sin God Fist (Progression), Leona Solar Eclipse (Gestion d'équipe), Swain Chosen of the Wolf (Draft). La page Coaching n'en a pas.
+- Chacun est placé sous le texte de la 2e section de sa page, dans la colonne du texte. Il est en lazy-load, n'apparaît jamais dans le hero, et ses fondus sont intégrés à l'image (`_champfinish1212.cjs`).
+- Jarvan IV a été retiré, et Azir a été refusé : son détourage n'était pas propre.
