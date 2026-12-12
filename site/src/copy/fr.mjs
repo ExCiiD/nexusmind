@@ -13,7 +13,7 @@ export default {
   meta: {
     // SEO (12/12, docs/notes/SEO_SITE.md): about 60 characters, the searched words first; every feature named is in the app.
     title: "Ascend : review LoL, suivi de progression et coaching d'équipe",
-    description: "Ascend enregistre tes parties de LoL et guide ta review. Pour ton coach et ton équipe : planning, scrims, stats collectives et scouting. Windows, bêta gratuite.",
+    description: "Ascend enregistre tes parties de LoL et guide ta review. Ton coach voit ton travail, ton équipe draft en ligne et suit ses essais. Windows, bêta gratuite.",
     ogTitle: 'Tout ton post-game, dans un seul outil.',
     ogDescription: "Ascend enregistre tes parties de LoL, te guide dans ta review et tient ton suivi de progression au même endroit.",
     jsonLd: "Outil de progression et de coaching pour League of Legends : enregistrement et review des parties, objectifs de session, plan de progression et, pour les équipes, planning, scrims, stats collectives, préparation de draft et scouting.",
